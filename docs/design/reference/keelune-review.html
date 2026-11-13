@@ -11,6 +11,23 @@ body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system
 .review-pages a { padding:7px 12px; border-radius:8px; color:inherit; text-decoration:none; }
 .review-pages a[aria-current=page] { color:#215779; background:#e2f3ff; font-weight:600; }
 .review-pages a:focus-visible { outline:2px solid #4d5ed2; outline-offset:2px; }
+.vault-info-panel{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text,var(--ink));box-shadow:0 8px 26px #20283d25}
+.vault-info-panel header{display:flex;align-items:center;gap:9px}
+.vault-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;background:var(--selection);color:var(--on-selection,var(--blue))}
+.vault-info-panel h2{flex:1;min-width:0;margin:0;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.vault-info-panel header button{width:30px;height:30px}
+.vault-info-panel dl{margin:12px 0 0;background:var(--canvas,var(--bg));border-radius:10px;font-size:13px}
+.vault-info-field{display:grid;gap:3px;padding:9px 11px}
+.vault-info-field + .vault-info-field{border-top:1px solid var(--line)}
+.vault-info-panel dt{color:var(--muted,var(--secondary));font-size:12px}
+.vault-info-panel dd{margin:0;overflow-wrap:anywhere}
+.vault-info-field.version{grid-template-columns:1fr auto;align-items:center}
+.vault-info-field.version dd{padding:2px 7px;border-radius:6px;background:var(--mint);color:var(--on-mint,var(--mint-ink));font-size:12px;font-weight:600}
+.vault-info-panel:focus{outline:none}
+.vault-info-panel svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vault-info-close{display:grid;place-items:center;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted,var(--secondary));cursor:pointer}
+.vault-info-close:hover{background:var(--canvas,var(--bg))}
+.vault-info-field.version dd[data-unknown]{background:transparent;color:var(--muted,var(--secondary))}
 @scope (#access-view) {
 :scope{color-scheme:light;--canvas:#f6f7fb;--surface:#fff;--navigation:#eef1f7;--text:#20283d;--muted:#626c80;--accent:#4d5ed2;--on-accent:#fff;--selection:#e2f3ff;--on-selection:#215779;--line:#dbe1ed;--focus:#4d5ed2;--rose:#fbe7ed;--on-rose:#963553;--mint:#dff5f1;--on-mint:#166c6a;--apricot:#fff0da;--on-apricot:#875019;--error:#ab3546;--toast:#20283d;--on-toast:#fff;--shadow:0 20px 52px #26385412;--radius:14px;font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
 :scope[data-theme=dark]{color-scheme:dark;--canvas:#1a1f2d;--surface:#222a3a;--navigation:#30394d;--text:#edf1fb;--muted:#b9c2d6;--accent:#b4bdff;--on-accent:#222a3a;--selection:#304b66;--on-selection:#d4edff;--line:#46516a;--focus:#b4bdff;--rose:#54334a;--on-rose:#ffd8e4;--mint:#224b49;--on-mint:#b9f0e6;--apricot:#5b4630;--on-apricot:#ffdfb1;--error:#ffadba;--toast:#e6ecfb;--on-toast:#20283d;--shadow:0 20px 52px #0004}
@@ -38,7 +55,7 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .history-control{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;width:32px;height:36px;padding:0;color:var(--muted)}
 .history-control:hover,.history-control[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
 .history-remove:hover,.history-remove:focus-visible{background:var(--rose);color:var(--on-rose)}
-.history-control .ico{width:16px;height:16px}
+.history-control .ico{width:17px;height:17px;stroke-width:1.9}
 .popover{max-height:min(407px,var(--menu-space,68dvh))}
 .history-heading{display:flex;justify-content:space-between;align-items:center;padding:5px 8px 6px;font-size:13px;font-weight:650}
 .history-count{color:var(--muted);font-size:12px;font-weight:400}
@@ -56,18 +73,6 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .recent-list .history-item .vault-row{flex:1;min-width:0;min-height:39px;gap:5px}
 .history-item .vault-row:focus-visible,.history-item .history-control:focus-visible{outline-offset:-2px}
 .history-empty{margin:0;padding:14px 8px;color:var(--muted);font-size:13px}
-.history-info-panel{position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 8px 26px #20283d25}
-.history-info-panel header{display:flex;align-items:center;gap:9px}
-.history-info-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;background:var(--selection);color:var(--on-selection)}
-.history-info-panel h2{flex:1;min-width:0;margin:0;font-size:15px;font-weight:650;overflow-wrap:anywhere}
-.history-info-panel header button{width:30px;height:30px}
-.history-info-panel dl{margin:12px 0 0;background:var(--canvas);border-radius:10px;font-size:13px}
-.history-info-field{display:grid;gap:3px;padding:9px 11px}
-.history-info-field + .history-info-field{border-top:1px solid var(--line)}
-.history-info-panel dt{color:var(--muted);font-size:12px}
-.history-info-panel dd{margin:0;overflow-wrap:anywhere}
-.history-info-field.version{grid-template-columns:1fr auto;align-items:center}
-.history-info-field.version dd{padding:2px 7px;border-radius:6px;background:var(--mint);color:var(--on-mint);font-size:12px;font-weight:600}
 @media(max-width:560px){.history-item .history-control{width:44px;height:44px}.recent-list .history-item .vault-row{min-height:44px}}
 }
 @scope (#dashboard-view) {
@@ -100,23 +105,18 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .vault-state { color:var(--secondary); font-size:12px; line-height:17px; }
 .vault-lock { display:none; position:absolute; bottom:1px; right:1px; padding:2px; border-radius:5px; border:1px solid var(--nav); background:var(--selection); color:var(--blue); }
 .vault-lock svg { width:12px; height:12px; }
-.vault-info { position:absolute; top:calc(100% - 5px); left:4px; width:260px; max-width:calc(100vw - 90px); border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 8px 28px #27345016; padding:14px; z-index:8; font-size:13px; }
-.vault-info strong { display:block; overflow-wrap:anywhere; }
-.vault-info p { margin-top:6px; }
-.vault-info p { color:var(--secondary); }
 .navigation { display:flex; flex-direction:column; gap:6px; }
 .nav-item { position:relative; width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 6px; border-radius:11px; text-align:left; white-space:nowrap; }
 .nav-item:hover { background:#edf1f6; }
 .nav-item[aria-pressed=true] { background:var(--selection); color:var(--blue); }
 .nav-icon,.group-monogram { width:32px; height:32px; display:grid; place-items:center; flex:none; border-radius:10px; background:var(--tile); color:var(--tone); }
-.nav-icon svg { width:21px; height:21px; }
+.nav-icon svg { width:23px; height:23px; stroke-width:2; }
 .sky { --tile:#e2f3ff; --tone:#176399; }.rose { --tile:var(--rose); --tone:var(--rose-ink); }.mint { --tile:var(--mint); --tone:var(--mint-ink); }.amber { --tile:var(--amber); --tone:var(--amber-ink); }
 .nav-item[aria-pressed=true] .nav-icon { background:transparent; }
 .vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
 .vault-tools .nav-item { min-height:44px; }
 .vault-tools .nav-label { font-weight:600; }
 .vault-tools .nav-icon { background:var(--mint); color:var(--mint-ink); }
-.vault-tools .nav-icon svg { width:21px; height:21px; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
 .group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
 .group-heading-actions { display:flex; align-items:center; gap:8px; }
@@ -163,7 +163,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .row { width:100%; min-height:55px; display:flex; align-items:center; gap:11px; padding:7px 8px; border-radius:11px; text-align:left; }
 .row:hover { background:#f4f7fb; }.row[aria-pressed=true] { background:var(--selection); color:var(--blue); }
 .badge { width:39px; height:39px; border-radius:11px; display:grid; place-items:center; background:var(--tile); color:var(--tone); flex:none; }
-.badge svg { width:65%; height:65%; stroke-width:2; }
+.badge svg { width:70%; height:70%; stroke-width:2; }
 .row-text { flex:1; min-width:0; }.entry-title { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:15px; }
 .row small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .row-star { color:var(--gold); flex:none; margin-left:5px; }.row-star svg { width:19px; height:19px; fill:currentColor; stroke-width:1.2; }
@@ -190,7 +190,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-history { margin-inline-start:auto; display:flex; align-items:center; gap:2px; padding:2px; background:var(--action); border-radius:9px; }
 .editor-history .icon-button { width:32px; height:32px; background:transparent; color:var(--secondary); }
 .editor-history .icon-button:hover:enabled,.editor-icon:hover:enabled { background:var(--selection); color:var(--blue); }
-.editor-history svg,.editor-icon svg { width:18px; height:18px; }
+.editor-history svg,.editor-icon svg { width:19px; height:19px; stroke-width:1.9; }
 .editor-title { display:block; width:100%; border:0; border-bottom:1px solid transparent; outline:0; padding:0; min-height:32px; resize:none; field-sizing:content; background:transparent; color:var(--ink); font:inherit; line-height:32px; }
 .editor-title:hover { border-bottom-color:var(--line); }
 .editor-title:focus { border-bottom-color:var(--blue); }
@@ -426,9 +426,8 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 }
 .identity{gap:3px}.identity .vault{width:auto;min-width:0;flex:1}.identity .vault:hover{background:none}
 .vault-info-trigger{width:28px;height:28px;border-radius:8px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg{width:17px;height:17px}
-.vault-info{width:270px;max-width:calc(100vw - 42px);top:calc(100% - 7px);left:0;right:auto}.vault-info dl{margin:9px 0 0;display:grid;grid-template-columns:56px minmax(0,1fr);gap:7px 8px}.vault-info dt{color:var(--secondary)}.vault-info dd{margin:0;overflow-wrap:anywhere}.vault-info p{font-size:12px}
-.rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}.rail .vault-info{left:calc(100% + 12px);right:auto;top:40px}
-@media(max-width:620px){.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}.sidebar .vault-info{left:calc(100% + 6px);right:auto;top:40px;max-width:calc(100vw - 90px)}}
+.rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}
+@media(max-width:620px){.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}}
 }
 .gen-dialog { --g-text:var(--ink,var(--text)); --g-muted:var(--secondary,var(--muted)); --g-soft:var(--bg,var(--canvas)); --g-primary:var(--blue,var(--accent)); --g-on-primary:var(--on-accent,#fff); width:min(410px,calc(100% - 28px)); max-height:calc(100dvh - 26px); box-sizing:border-box; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--g-text); box-shadow:0 14px 46px #20283d25; overflow:auto; }
 .gen-dialog::backdrop { background:#20283d34; }
@@ -468,7 +467,6 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   <a href="#access" data-review-page="access">打开与解锁</a>
   <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
 </nav>
-<section id="access-view" aria-label="打开与解锁">
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
 <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
 <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
@@ -479,6 +477,74 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 <symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
 <symbol id="icon-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
 </defs></svg>
+        <section id="vault-info-panel" class="vault-info-panel" popover="manual" aria-labelledby="vault-info-title" tabindex="-1">
+          <header>
+            <span class="vault-info-mark"><svg aria-hidden="true"><use href="#icon-lock"/></svg></span>
+            <h2 id="vault-info-title"></h2>
+            <button type="button" id="vault-info-close" class="vault-info-close" aria-label="关闭密码库信息"><svg aria-hidden="true"><use href="#icon-close"/></svg></button>
+          </header>
+          <dl>
+            <div class="vault-info-field"><dt>文件名</dt><dd id="vault-info-file"></dd></div>
+            <div class="vault-info-field"><dt>所在目录</dt><dd id="vault-info-directory"></dd></div>
+            <div class="vault-info-field version"><dt>格式版本</dt><dd id="vault-info-version"></dd></div>
+          </dl>
+        </section>
+<script>
+const personalVault = {id:'personal', name:'个人密码库', file:'Personal.kdbx', path:'文稿 / 私人', version:'4.1', color:'mint'};
+const vaultInfo = (() => {
+  const get = id => document.getElementById('vault-info-' + id);
+  const panel = get('panel');
+  let anchor = null;
+
+  function close(restoreFocus = false) {
+    if (!anchor) return;
+    const trigger = anchor;
+    anchor = null;
+    trigger.setAttribute('aria-expanded','false');
+    panel.hidePopover();
+    if (restoreFocus && trigger.isConnected) trigger.focus({preventScroll:true});
+  }
+
+  function toggle(entry, trigger, {beside, alignLeft} = {}) {
+    if (anchor === trigger) { close(true); return; }
+    close();
+    trigger.closest('#access-view, #dashboard-view').append(panel);
+    anchor = trigger;
+    trigger.setAttribute('aria-expanded','true');
+    get('title').textContent = entry.name;
+    get('file').textContent = entry.file || '未知';
+    get('directory').textContent = entry.path || '未知';
+    get('version').textContent = entry.version ? 'KDBX ' + entry.version : '未知';
+    get('version').toggleAttribute('data-unknown', !entry.version);
+    panel.showPopover();
+    const rect = trigger.getBoundingClientRect();
+    const width = panel.offsetWidth, height = panel.offsetHeight;
+    const inset = 12, gap = 8;
+    const side = beside ? beside.right + gap : 0;
+    const fitsBeside = beside && side + width <= innerWidth - inset;
+    const left = fitsBeside ? side : alignLeft ?? rect.right - width;
+    const top = fitsBeside ? rect.top : rect.bottom + gap + height <= innerHeight - inset
+      ? rect.bottom + gap : rect.top - height - gap;
+    panel.style.left = Math.max(inset, Math.min(left, innerWidth - width - inset)) + 'px';
+    panel.style.top = Math.max(inset, Math.min(top, innerHeight - height - inset)) + 'px';
+    get('close').focus({preventScroll:true});
+  }
+
+  get('close').onclick = () => close(true);
+  document.addEventListener('click', event => {
+    if (anchor && !anchor.contains(event.target) && !panel.contains(event.target)) close();
+  });
+  document.addEventListener('keydown', event => {
+    if (anchor && event.key === 'Escape') {
+      event.preventDefault();
+      close(true);
+    }
+  });
+  window.addEventListener('resize', () => close());
+  return {close, toggle, anchoredIn: container => anchor && container.contains(anchor)};
+})();
+</script>
+<section id="access-view" aria-label="打开与解锁">
 <main class="review">
   <header class="review-bar">
     <span class="review-title">Keelune · 打开与解锁</span>
@@ -512,18 +578,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
           <button class="chooser-trigger" id="trigger" aria-expanded="false" aria-controls="history-menu"></button>
         </div>
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
-        <section id="history-info-panel" class="history-info-panel" popover="manual" aria-labelledby="history-info-title" tabindex="-1">
-          <header>
-            <span class="history-info-mark" id="history-info-mark"></span>
-            <h2 id="history-info-title"></h2>
-            <button type="button" id="history-info-close" class="history-control" aria-label="关闭密码库信息"></button>
-          </header>
-          <dl>
-            <div class="history-info-field"><dt>文件名</dt><dd id="history-info-file"></dd></div>
-            <div class="history-info-field"><dt>所在目录</dt><dd id="history-info-directory"></dd></div>
-            <div class="history-info-field version"><dt>格式版本</dt><dd id="history-info-version"></dd></div>
-          </dl>
-        </section>
+
       </div>
       <p class="status-line" id="selection-status" hidden></p>
       <form class="form" id="form">
@@ -560,7 +615,7 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 const $ = id => document.getElementById(id);
 const icon = name => '<svg class="ico" aria-hidden="true"><use href="#icon-'+name+'"/></svg>';
 const base = [
-  {id:'personal', name:'个人密码库', file:'Personal.kdbx', path:'文稿 / 私人', color:'mint'},
+  personalVault,
   {id:'read', name:'个人密码库', file:'Personal-Archive.kdbx', path:'外置磁盘 / 备份', color:'apricot', readonly:true},
   {id:'team', name:'Team', file:'Team.kdbx', path:'文稿 / 工作', color:'rose'},
   {id:'missing', name:'旅行密码库', file:'Travel.kdbx', path:'外置磁盘', color:'mint', unavailable:true},
@@ -582,46 +637,13 @@ function identity(entry) {
   node.append(title);
   return node;
 }
-const infoPanel = $('history-info-panel');
-let infoAnchor;
-function closeHistoryInfo(restoreFocus = false) {
-  if (!infoAnchor) return;
-  const anchor = infoAnchor;
-  infoAnchor = null;
-  anchor.setAttribute('aria-expanded','false');
-  infoPanel.hidePopover();
-  if (restoreFocus && anchor.isConnected) anchor.focus({preventScroll:true});
-}
-function showHistoryInfo(entry, anchor) {
-  if (infoAnchor === anchor) { closeHistoryInfo(true); return; }
-  closeHistoryInfo();
-  infoAnchor = anchor;
-  anchor.setAttribute('aria-expanded','true');
-  $('history-info-title').textContent = entry.name;
-  $('history-info-file').textContent = entry.file;
-  $('history-info-directory').textContent = entry.path || '未知';
-  $('history-info-version').textContent = entry.version ? 'KDBX ' + entry.version : '未知';
-  infoPanel.showPopover();
-  const rect = anchor.getBoundingClientRect(), menu = $('history-menu').getBoundingClientRect();
-  const width = infoPanel.offsetWidth, height = infoPanel.offsetHeight;
-  const side = Math.max(rect.right, menu.right) + 8;
-  const fitsBeside = side + width <= innerWidth - 12;
-  const left = fitsBeside ? side : rect.right - width;
-  const top = fitsBeside ? rect.top : (rect.bottom + height + 18 <= innerHeight ? rect.bottom + 6 : rect.top - height - 6);
-  infoPanel.style.left = Math.max(12,Math.min(left,innerWidth-width-12)) + 'px';
-  infoPanel.style.top = Math.max(12,Math.min(top,innerHeight-height-12)) + 'px';
-  infoPanel.focus({preventScroll:true});
-}
-$('history-info-mark').innerHTML = icon('lock');
-$('history-info-close').innerHTML = icon('close');
-$('history-info-close').onclick = () => closeHistoryInfo(true);
 function removeRecent(id, item) {
   const menu = $('history-menu');
   const search = menu.querySelector('input');
   const list = item.parentElement;
   const scroll = list.scrollTop;
   const next = item.nextElementSibling || item.previousElementSibling;
-  closeHistoryInfo();
+  vaultInfo.close();
   recent = recent.filter(entry => entry.id !== id);
   render(search?.value || '');
   if ($('chooser').hidden) {
@@ -648,10 +670,10 @@ function historyItem(entry) {
   for (const letter of entry.id) color = (color * 31 + letter.codePointAt(0)) % tones.length;
   item.style.setProperty('--row-fill', tones[color]);
   info.setAttribute('aria-label',entry.name + '的密码库信息');
-  info.setAttribute('aria-controls','history-info-panel');
+  info.setAttribute('aria-controls','vault-info-panel');
   info.setAttribute('aria-expanded','false');
   info.innerHTML = icon('info');
-  info.onclick = () => showHistoryInfo(entry,info);
+  info.onclick = () => vaultInfo.toggle(entry, info, {beside: $('history-menu').getBoundingClientRect()});
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'history-control history-remove';
@@ -701,7 +723,7 @@ function menuAction(text, symbol, action) {
   return button;
 }
 function closeMenu(restoreFocus = false) {
-  closeHistoryInfo();
+  vaultInfo.close();
   $('trigger').setAttribute('aria-expanded','false');
   $('history-menu').hidden = true;
   if (restoreFocus && !$('chooser').hidden) $('trigger').focus();
@@ -782,7 +804,7 @@ function render(historyQuery = '') {
       menu.append(searchBox);
     }
     function fill() {
-      closeHistoryInfo();
+      vaultInfo.close();
       const query = (search?.value || '').trim().toLowerCase();
       const matches = recent.filter(entry => [entry.name,entry.file,entry.path]
         .some(value => value?.toLowerCase().includes(query)));
@@ -797,7 +819,7 @@ function render(historyQuery = '') {
       list.scrollTop = 0;
     }
     list.addEventListener('scroll', () => {
-      if (infoAnchor && list.contains(infoAnchor)) closeHistoryInfo(true);
+      if (vaultInfo.anchoredIn(list)) vaultInfo.close(true);
     });
     fill();
     menu.append(list);
@@ -873,7 +895,7 @@ $('picker').addEventListener('close', () => {
   else if (!$('chooser').hidden) $('trigger').focus();
   else pickerTrigger?.focus();
 });
-window.addEventListener('resize', () => { closeHistoryInfo(); if (!$('history-menu').hidden) sizeMenu(); });
+window.addEventListener('resize', () => { vaultInfo.close(); if (!$('history-menu').hidden) sizeMenu(); });
 $('password').addEventListener('input', () => error());
 $('form').addEventListener('submit', event => {
   event.preventDefault();
@@ -894,13 +916,11 @@ document.addEventListener('click', event => {
     if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
     return;
   }
-  if (infoAnchor && !infoPanel.contains(event.target) && !event.target.closest('.history-info')) closeHistoryInfo();
-  if (!$('chooser').contains(event.target)) closeMenu();
+  if (!$('chooser').contains(event.target) && !event.target.closest('#vault-info-panel')) closeMenu();
 });
 document.addEventListener('keydown', event => {
   if (document.getElementById('access-view').hidden) return;
-  if (infoAnchor && event.key === 'Escape') { event.preventDefault(); closeHistoryInfo(true); return; }
-  if ($('history-menu').hidden || infoPanel.contains(event.target)) return;
+  if (event.defaultPrevented || $('history-menu').hidden || event.target.closest('#vault-info-panel')) return;
   if (event.key === 'Escape') {event.preventDefault();closeMenu(true);return;}
   if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
   if (event.target.matches('input') && event.key !== 'ArrowDown') return;
@@ -927,12 +947,7 @@ reset('many');
           <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span></span>
           <span class="vault-lock" id="vault-lock" data-icon="lock" hidden></span>
         </div>
-        <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info" title="密码库信息"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
-        <section class="vault-info" id="vault-info" hidden aria-label="密码库信息">
-          <strong>密码库信息</strong>
-          <dl><dt>文件</dt><dd>Personal.kdbx</dd><dt>所在目录</dt><dd>/Users/demo/Documents/密码库</dd><dt>格式版本</dt><dd>KDBX 4.1</dd></dl>
-          <p id="access-note" hidden>只读</p>
-        </section>
+        <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
       </div>
       <nav class="navigation" aria-label="密码库导航">
         <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="key"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
@@ -1067,28 +1082,28 @@ reset('many');
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs = {
- key:'<circle cx="7" cy="10" r="4"/><path d="m10 13 9 7m-3-2 2-3m-5 1 2-3"/>',
- star:'<path d="m12 3 2.8 5.7 6.3.9-4.55 4.4 1.1 6.25L12 17.3l-5.65 2.95 1.1-6.25L2.9 9.6l6.3-.9z"/>',
- tag:'<path d="M3 4h8l9 9-7 7-9-9zM8 8h.01"/>',
- folder:'<path d="M3 6h7l2 2h9v11H3z"/>',
+ key:'<circle cx="7.75" cy="7.75" r="4.75"/><path d="m11.1 11.1 9.65 9.65m-5.5-5.5 2.5-2.5m.5 5.5 2.5-2.5"/>',
+ star:'<path d="m12 2.8 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z"/>',
+ tag:'<path d="M3 4a1 1 0 0 1 1-1h6l10.4 10.4a1.4 1.4 0 0 1 0 2l-5 5a1.4 1.4 0 0 1-2 0L3 10zM7.5 7.5h.01"/>',
+ folder:'<path d="M2.75 7a2 2 0 0 1 2-2H10l2 2h7.25a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H4.75a2 2 0 0 1-2-2z"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
  sidebar:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/>',
  search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
  sort:'<path d="M4 7h16M4 12h16M4 17h16M9 4v6m6-1v6m-5-1v6"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
- card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M6 15h4"/>',
- wifi:'<path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0m-3 4h.01"/>',
+ card:'<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 10h18M6.5 15h4"/>',
+ wifi:'<path d="M2.5 8a14.5 14.5 0 0 1 19 0M5.7 12a9.5 9.5 0 0 1 12.6 0m-9.4 4a4.8 4.8 0 0 1 6.2 0M12 20h.01"/>',
  terminal:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
- note:'<path d="M6 3h9l4 4v14H6zM9 11h7m-7 4h7"/>',
+ note:'<path d="M5 4a1 1 0 0 1 1-1h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM14 3v5h5M8.5 12h7m-7 4h7"/>',
  copy:'<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M15 7V3H4v14h4"/>',
- eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>',
- 'remove-circle':'<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
+ eye:'<path d="M2.5 12a11 11 0 0 1 19 0 11 11 0 0 1-19 0Z"/><circle cx="12" cy="12" r="3.2"/>',
+ 'remove-circle':'<circle cx="12" cy="12" r="8.75"/><path d="M8.5 12h7"/>',
  more:'<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>',
  back:'<path d="m14 5-7 7 7 7"/>',
  empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
  undo:'<path d="M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5"/>',
  redo:'<path d="m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
- 'key-plus':'<circle cx="7" cy="9" r="3.5"/><path d="m9.6 11.5 7 7m-3-3 2-2m0 4 2-2M18 3v6m-3-3h6"/>',
+ 'key-plus':'<circle cx="7.5" cy="8.5" r="4.3"/><path d="m10.55 11.55 8.2 8.2m-4.7-4.7 2.3-2.3m.2 4.8 2.3-2.3M19 2.5v7m-3.5-3.5h7"/>',
  chevron:'<path d="m6 9 6 6 6-6"/>'
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
@@ -1742,12 +1757,12 @@ function renderAccess(){
  const readonly=state.access==='read';
  $('#access-label').hidden=!readonly;
  $('#vault-lock').hidden=!readonly;
- $('#access-note').hidden=!readonly;
+ vaultInfo.close();
  $('#new-entry').disabled=readonly;
  $('#new-group').hidden=readonly;
  renderDetail();
 }
-$('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');};
+$('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';vaultInfo.close();};
 $('.sidebar').addEventListener('click',event=>{const nav=event.target.closest('[data-nav]');if(!nav)return;state.section=nav.dataset.nav;render();$('#rows').scrollTop=0;$('#workspace').classList.remove('show-detail');});
 $('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
 $('#query').addEventListener('input',event=>{state.query=event.target.value.trim();render();$('#rows').scrollTop=0;});
@@ -1756,10 +1771,13 @@ $('#sort-menu').onclick=event=>{const option=event.target.closest('[data-order]'
 $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelectorAll('button')];const index=options.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();options[(index+(event.key==='ArrowDown'?1:2))%3].focus();}};
 $('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
 $('#access').onchange=renderAccess;
-$('#vault-info-trigger').onclick=()=>{
-  const open=$('#vault-info').hidden;
-  $('#vault-info').hidden=!open;
-  $('#vault-info-trigger').setAttribute('aria-expanded',String(open));
+$('#vault-info-trigger').onclick = event => {
+  const trigger = event.currentTarget;
+  const compact = $('#workspace').classList.contains('rail') || matchMedia('(max-width:620px)').matches;
+  vaultInfo.toggle(personalVault, trigger, {
+    beside: compact ? $('.sidebar').getBoundingClientRect() : null,
+    alignLeft: trigger.parentElement.getBoundingClientRect().left,
+  });
 };
 $('#vault-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
 $('#new-entry').onclick=newEditor;
@@ -1796,9 +1814,9 @@ window.addEventListener('resize',() => {
   $('#field-popover').hidePopover();
 });
 document.addEventListener('click', event => {
-  if (document.getElementById('dashboard-view').hidden) return;if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');}});
+  if (document.getElementById('dashboard-view').hidden) return;if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}});
 document.addEventListener('keydown', event => {
-  if (document.getElementById('dashboard-view').hidden) return;if(event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open && !dialog.open && !$('#generator').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+  if (document.getElementById('dashboard-view').hidden) return;if(!event.defaultPrevented && event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open && !dialog.open && !$('#generator').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
 render();renderAccess();
 if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 
