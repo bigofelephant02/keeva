@@ -68,11 +68,7 @@ class VaultAccessPresentation {
   final Set<String> unavailableRecent;
   final ValueChanged<String>? onRecent;
 
-  Widget buildPage(
-    ActionRegistry commands, {
-    bool requireReopen = false,
-    VoidCallback? onGenerate,
-  }) {
+  Widget buildPage(ActionRegistry commands, {bool requireReopen = false}) {
     final visibleName = requireReopen ? null : name;
     final visibleError =
         error ?? (requireReopen ? vaultConnectionInterruptedMessage : null);
@@ -86,7 +82,6 @@ class VaultAccessPresentation {
         loading: restoring,
       ),
       commands: commands,
-      onGenerate: onGenerate,
       password: password,
       onUnlock: busy || canReselect || visibleName == null ? null : unlock,
       name: visibleName,
@@ -130,7 +125,6 @@ class VaultAccessPage extends StatelessWidget {
     required this.unlockControls,
     required this.onOpen,
     required this.onCreate,
-    this.onGenerate,
     required this.feedback,
     required this.title,
     required this.focusKey,
@@ -142,7 +136,6 @@ class VaultAccessPage extends StatelessWidget {
     required ActionRegistry commands,
     required TextEditingController password,
     required ValueChanged<String>? onUnlock,
-    VoidCallback? onGenerate,
     String? name,
     String? vaultTitle,
     String? selection,
@@ -188,7 +181,6 @@ class VaultAccessPage extends StatelessWidget {
       state: state,
       onOpen: commands.callback(AppCommand.open),
       onCreate: commands.callback(AppCommand.newVault),
-      onGenerate: onGenerate,
       feedback: feedback,
       unlockControls: _VaultUnlockControls(
         password: password,
@@ -222,7 +214,7 @@ class VaultAccessPage extends StatelessWidget {
   final VaultAccessState state;
   final Widget selector, unlockControls;
   final Widget? feedback;
-  final VoidCallback? onOpen, onCreate, onGenerate;
+  final VoidCallback? onOpen, onCreate;
   final String title;
   final Key focusKey;
   final bool hasRecent;
@@ -325,23 +317,7 @@ class VaultAccessPage extends StatelessWidget {
             ),
           ),
         );
-        if (phase == VaultAccessPhase.loading || onGenerate == null)
-          return form;
-        return Stack(
-          children: [
-            Positioned.fill(child: form),
-            PositionedDirectional(
-              top: KSpace.sm,
-              end: KSpace.md,
-              child: KTextAction.icon(
-                key: const Key('access-password-generator'),
-                onPressed: onGenerate,
-                icon: const Icon(Icons.casino_outlined, size: 17),
-                label: const Text('生成密码'),
-              ),
-            ),
-          ],
-        );
+        return form;
       },
     ),
   );

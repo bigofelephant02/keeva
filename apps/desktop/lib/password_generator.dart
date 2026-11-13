@@ -315,7 +315,21 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
               focusNode: triggerFocus,
               tooltip: '生成密码',
               onPressed: widget.enabled ? openPreview : null,
-              icon: const Icon(Icons.casino_outlined, semanticLabel: '生成密码'),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? null
+                      : KDesign.of(context).palette[KColorRole.workspaceMint],
+                ),
+                foregroundColor: WidgetStatePropertyAll(
+                  KDesign.of(context).palette[KColorRole.onWorkspaceMint],
+                ),
+              ),
+              icon: const KEntryGlyphIcon(
+                glyph: KEntryGlyph.login,
+                withPlus: true,
+                size: 18,
+              ),
             ),
           ),
         );
@@ -387,212 +401,253 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
     ],
   ];
 
-  Widget _panel(BuildContext context) => SizedBox(
-    width: 340,
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '生成密码',
-                  style: Theme.of(context).textTheme.titleMedium,
+  Widget _panel(BuildContext context) {
+    final design = KDesign.of(context);
+    final blue = design.palette[KColorRole.onWorkspaceSky];
+    final onBlue = design.dark ? design.background : design.surface;
+    final primaryStyle = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.disabled) ? design.navigation : blue,
+      ),
+      foregroundColor: WidgetStatePropertyAll(onBlue),
+    );
+    return SizedBox(
+      width: 340,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '生成密码',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (!widget.showUseAction)
+                  KIconButton(
+                    key: const Key('cancel-generated-password'),
+                    tooltip: '关闭密码生成器',
+                    onPressed: closePreview,
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            KSegmentedChoice<bool>(
+              key: const Key('generator-mode'),
+              style: ButtonStyle(
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? design.navigationSelection
+                      : design.navigation,
+                ),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? design.onNavigationSelection
+                      : design.secondary,
                 ),
               ),
-              if (!widget.showUseAction)
-                KIconButton(
-                  key: const Key('cancel-generated-password'),
-                  tooltip: '关闭密码生成器',
-                  onPressed: closePreview,
-                  icon: const Icon(Icons.close),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          KSegmentedChoice<bool>(
-            key: const Key('generator-mode'),
-            segments: const [
-              ButtonSegment(value: false, label: Text('随机密码')),
-              ButtonSegment(value: true, label: Text('易记密码短语')),
-            ],
-            selected: {phraseMode},
-            onSelectionChanged: busy || !widget.enabled
-                ? null
-                : (selection) => updateOptions(() {
-                    phraseMode = selection.single;
-                    preview = null;
-                    error = null;
-                  }),
-          ),
-          const SizedBox(height: 12),
-          if (!widget.showUseAction) ..._candidate(context),
-          if (phraseMode)
-            Wrap(
-              spacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text('单词数量'),
-                KChoice<int>(
-                  key: const Key('generator-words'),
-                  value: words,
-                  items: [
-                    for (var n = 6; n <= 12; n++)
-                      DropdownMenuItem(value: n, child: Text('$n 个单词')),
-                  ],
-                  onChanged: busy || !widget.enabled
-                      ? null
-                      : (value) => updateOptions(() {
-                          words = value!;
-                          preview = null;
-                        }),
-                ),
-                if (!widget.showUseAction) ...[
-                  const Text('分隔符'),
-                  KChoice<String>(
-                    key: const Key('generator-separator'),
-                    value: separator,
-                    items: const [
-                      DropdownMenuItem(value: '-', child: Text('连字符 -')),
-                      DropdownMenuItem(value: '.', child: Text('圆点 .')),
-                      DropdownMenuItem(value: ' ', child: Text('空格')),
+              segments: const [
+                ButtonSegment(value: false, label: Text('随机密码')),
+                ButtonSegment(value: true, label: Text('易记密码短语')),
+              ],
+              selected: {phraseMode},
+              onSelectionChanged: busy || !widget.enabled
+                  ? null
+                  : (selection) => updateOptions(() {
+                      phraseMode = selection.single;
+                      preview = null;
+                      error = null;
+                    }),
+            ),
+            const SizedBox(height: 12),
+            if (!widget.showUseAction) ..._candidate(context),
+            if (phraseMode)
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('单词数量'),
+                  KChoice<int>(
+                    key: const Key('generator-words'),
+                    value: words,
+                    items: [
+                      for (var n = 6; n <= 12; n++)
+                        DropdownMenuItem(value: n, child: Text('$n 个单词')),
                     ],
                     onChanged: busy || !widget.enabled
                         ? null
-                        : (value) => updateOptions(() => separator = value!),
-                  ),
-                ],
-              ],
-            ),
-          if (!phraseMode) ...[
-            Wrap(
-              spacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                const Text('长度'),
-                KChoice<int>(
-                  key: const Key('generator-length'),
-                  value: length,
-                  items: [
-                    for (var n = 8; n <= 128; n++)
-                      DropdownMenuItem(value: n, child: Text('$n 个字符')),
-                  ],
-                  onChanged: busy || !widget.enabled
-                      ? null
-                      : (value) => updateOptions(() {
-                          length = value!;
-                          preview = null;
-                        }),
-                ),
-              ],
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final option in {
-                  1: '大写字母',
-                  2: '小写字母',
-                  4: '数字',
-                  8: '符号',
-                }.entries)
-                  FilterChip(
-                    label: Text(option.value),
-                    selected: classes & option.key != 0,
-                    onSelected: busy || !widget.enabled
-                        ? null
-                        : (selected) => updateOptions(() {
-                            classes = selected
-                                ? classes | option.key
-                                : classes & ~option.key;
+                        : (value) => updateOptions(() {
+                            words = value!;
                             preview = null;
-                            error = null;
                           }),
                   ),
-              ],
-            ),
-            if (widget.showUseAction)
-              _exclusionOptions()
-            else
-              KDisclosure(
-                key: const Key('generator-exclusion-options'),
-                controller: exclusions,
-                title: const Text('字符排除'),
-                tilePadding: EdgeInsets.zero,
-                dense: true,
-                children: [_exclusionOptions()],
+                  if (!widget.showUseAction) ...[
+                    const Text('分隔符'),
+                    KChoice<String>(
+                      key: const Key('generator-separator'),
+                      value: separator,
+                      items: const [
+                        DropdownMenuItem(value: '-', child: Text('连字符 -')),
+                        DropdownMenuItem(value: '.', child: Text('圆点 .')),
+                        DropdownMenuItem(value: ' ', child: Text('空格')),
+                      ],
+                      onChanged: busy || !widget.enabled
+                          ? null
+                          : (value) => updateOptions(() => separator = value!),
+                    ),
+                  ],
+                ],
               ),
-          ],
-          if (!phraseMode && classes == 0) const Text('请至少选择一种字符类型'),
-          if (!phraseMode && !validExclusion) const Text('请使用英文键盘字符'),
-          if (error != null)
-            Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (busy) ...[
-            const SizedBox(height: 8),
-            const LinearProgressIndicator(),
-          ],
-          if (widget.showUseAction) ..._candidate(context),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            children: [
-              if (widget.showUseAction)
-                KTextAction(
-                  key: const Key('cancel-generated-password'),
-                  onPressed: closePreview,
-                  child: const Text('取消'),
-                ),
-              KTextAction.icon(
-                key: const Key('generate-password'),
-                onPressed:
-                    busy ||
-                        !widget.enabled ||
-                        (!phraseMode && (classes == 0 || !validExclusion))
-                    ? null
-                    : generatePreview,
-                icon: const Icon(Icons.refresh),
-                label: Text(preview == null ? '生成' : '重新生成'),
+            if (!phraseMode) ...[
+              Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('长度'),
+                  KChoice<int>(
+                    key: const Key('generator-length'),
+                    value: length,
+                    items: [
+                      for (var n = 8; n <= 128; n++)
+                        DropdownMenuItem(value: n, child: Text('$n 个字符')),
+                    ],
+                    onChanged: busy || !widget.enabled
+                        ? null
+                        : (value) => updateOptions(() {
+                            length = value!;
+                            preview = null;
+                          }),
+                  ),
+                ],
               ),
-              if (!widget.showUseAction && widget.copy != null)
-                KPrimaryAction(
-                  key: const Key('copy-generated-password'),
-                  onPressed: widget.enabled && !busy && preview != null
-                      ? copyPreview
-                      : null,
-                  child: Text(copiedPreview ? '已复制' : '复制密码'),
-                )
-              else if (preview != null && widget.copy != null)
-                KIconButton(
-                  key: const Key('copy-generated-password'),
-                  preventRepeat: true,
-                  tooltip: '复制候选密码',
-                  onPressed: widget.enabled && !busy ? copyPreview : null,
-                  icon: const Icon(Icons.copy_outlined),
-                ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final option in {
+                    1: '大写字母',
+                    2: '小写字母',
+                    4: '数字',
+                    8: '符号',
+                  }.entries)
+                    FilterChip(
+                      label: Text(option.value),
+                      selectedColor: design.navigationSelection,
+                      backgroundColor: design.navigation,
+                      disabledColor: design.navigation,
+                      checkmarkColor: design.onNavigationSelection,
+                      labelStyle: design.typography.control.copyWith(
+                        color: design.text,
+                      ),
+                      selected: classes & option.key != 0,
+                      onSelected: busy || !widget.enabled
+                          ? null
+                          : (selected) => updateOptions(() {
+                              classes = selected
+                                  ? classes | option.key
+                                  : classes & ~option.key;
+                              preview = null;
+                              error = null;
+                            }),
+                    ),
+                ],
+              ),
               if (widget.showUseAction)
-                KPrimaryAction(
-                  key: const Key('use-generated-password'),
-                  onPressed: preview == null || busy || !widget.enabled
-                      ? null
-                      : () {
-                          final value = preview!.value;
-                          widget.onGenerated(value);
-                          preview = null;
-                          closePreview();
-                        },
-                  child: const Text('使用此密码'),
+                _exclusionOptions()
+              else
+                KDisclosure(
+                  key: const Key('generator-exclusion-options'),
+                  controller: exclusions,
+                  title: const Text('字符排除'),
+                  tilePadding: EdgeInsets.zero,
+                  dense: true,
+                  children: [_exclusionOptions()],
                 ),
             ],
-          ),
-        ],
+            if (!phraseMode && classes == 0) const Text('请至少选择一种字符类型'),
+            if (!phraseMode && !validExclusion) const Text('请使用英文键盘字符'),
+            if (error != null)
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (busy) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(),
+            ],
+            if (widget.showUseAction) ..._candidate(context),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                if (widget.showUseAction)
+                  KTextAction(
+                    key: const Key('cancel-generated-password'),
+                    onPressed: closePreview,
+                    child: const Text('取消'),
+                  ),
+                KTextAction.icon(
+                  key: const Key('generate-password'),
+                  style: kTonalActionStyle(
+                    context,
+                    KDesign.of(context).navigationSelection,
+                    KDesign.of(context).onNavigationSelection,
+                  ),
+                  onPressed:
+                      busy ||
+                          !widget.enabled ||
+                          (!phraseMode && (classes == 0 || !validExclusion))
+                      ? null
+                      : generatePreview,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(preview == null ? '生成' : '重新生成'),
+                ),
+                if (!widget.showUseAction && widget.copy != null)
+                  KPrimaryAction(
+                    key: const Key('copy-generated-password'),
+                    style: primaryStyle,
+                    onPressed: widget.enabled && !busy && preview != null
+                        ? copyPreview
+                        : null,
+                    child: Text(copiedPreview ? '已复制' : '复制密码'),
+                  )
+                else if (preview != null && widget.copy != null)
+                  KTextAction(
+                    key: const Key('copy-generated-password'),
+                    style: kTonalActionStyle(
+                      context,
+                      KDesign.of(context).palette[KColorRole.workspaceMint],
+                      KDesign.of(context).palette[KColorRole.onWorkspaceMint],
+                    ),
+                    onPressed: widget.enabled && !busy ? copyPreview : null,
+                    child: Text(copiedPreview ? '已复制' : '复制密码'),
+                  ),
+                if (widget.showUseAction)
+                  KPrimaryAction(
+                    key: const Key('use-generated-password'),
+                    style: primaryStyle,
+                    onPressed: preview == null || busy || !widget.enabled
+                        ? null
+                        : () {
+                            final value = preview!.value;
+                            widget.onGenerated(value);
+                            preview = null;
+                            closePreview();
+                          },
+                    child: const Text('使用此密码'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

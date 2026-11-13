@@ -30,9 +30,11 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .recent-list .identity small{margin-top:1px}.recent-list .row-status span{background:var(--canvas);padding:2px 5px;border-radius:4px}
 
 
-.current-vault{display:flex;align-items:center;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding-right:5px}
+.current-vault{display:flex;align-items:center;background:transparent;border-radius:12px;padding-right:5px}
 .current-vault .chooser-trigger{grid-template-columns:minmax(0,1fr) 18px;flex:1;min-width:0;min-height:47px;padding-inline:12px;border:0;border-radius:11px}
-.current-vault .chooser-trigger:hover,.current-vault .chooser-trigger[aria-expanded=true]{background:var(--selection)}
+.current-vault .chooser-trigger:hover{background:var(--canvas)}
+.current-vault .chooser-trigger:focus-visible{outline:0;text-decoration:underline}
+.current-vault .chooser-trigger[aria-expanded=true]{background:transparent}
 .history-info{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;width:36px;height:36px;padding:0;color:var(--muted)}
 .history-info:hover,.history-info[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
 .history-info .ico{width:16px;height:16px}
@@ -44,8 +46,11 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .history-search input{height:35px;width:100%;padding:0 8px 0 31px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font-size:13px}
 .recent-list{overscroll-behavior:contain;scrollbar-gutter:stable}
 .history-item{display:flex;align-items:center;gap:3px;border-radius:8px;padding-right:2px;min-height:39px}
-.history-item+.history-item{margin-top:2px}
-.history-item:hover{background:var(--canvas)}
+.recent-list .row-status .read-only-status { background:var(--apricot); color:var(--on-apricot); }
+.recent-list .row-status .unavailable-status { background:var(--rose); color:var(--on-rose); }
+.history-item{background:color-mix(in srgb,var(--row-fill) 65%,var(--surface))}
+.history-item+.history-item{margin-top:3px}
+.history-item:hover{background:color-mix(in srgb,var(--row-fill) 88%,var(--surface))}
 .history-item.is-current{background:var(--selection)}
 .recent-list .history-item .vault-row{flex:1;min-width:0;min-height:39px;gap:5px}
 .history-item .vault-row:focus-visible,.history-item .history-info:focus-visible{outline-offset:-2px}
@@ -342,7 +347,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .editor-section + .editor-section { border:0; padding-top:0; margin-top:18px; }
 .entry-shell .editor-section-head { margin-bottom:5px; }
 .entry-shell .field-tools { display:flex; align-items:center; gap:5px; }
-.entry-shell .manage-fields[aria-pressed=true] { color:var(--blue); background:var(--selection); }
 .entry-fields-card { border:1px solid var(--editor-border); border-radius:12px; padding:0 12px; }
 .entry-fields-card:empty { display:none; }
 .entry-shell .editor-row { display:block; margin:0; padding:8px 0; }
@@ -377,9 +381,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .field-popover button { width:100%; min-height:34px; padding:4px 8px; display:flex; align-items:center; gap:7px; border-radius:6px; text-align:start; font-size:13px; }
 .field-popover button:hover,.field-popover button:focus-visible { background:var(--selection); color:var(--blue); outline-offset:-2px; }
 .field-popover svg { width:16px; height:16px; color:var(--blue); }
+.editor-title-row { display:flex; align-items:center; gap:6px; }
+.editor-title-row .editor-title { min-width:0; }
 .entry-shell .editor-row .field-manage-action { height:32px; min-height:32px; }
-.entry-shell .title-manage-row { display:flex; align-items:center; justify-content:space-between; padding:6px 5px; }
-.entry-shell .title-manage-row .editor-label { padding-inline:2px; }
 @container editor (max-width:480px) {
   .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); min-height:0; }
   .entry-shell .entry-actions { grid-column:1/-1; grid-row:1; }
@@ -603,6 +607,10 @@ function historyItem(entry) {
   const info = document.createElement('button');
   info.type = 'button';
   info.className = 'history-info';
+  const tones = ['var(--rose)', 'var(--mint)', 'var(--apricot)'];
+  let color = 0;
+  for (const letter of entry.id) color = (color * 31 + letter.codePointAt(0)) % tones.length;
+  item.style.setProperty('--row-fill', tones[color]);
   info.setAttribute('aria-label',entry.name + '的密码库信息');
   info.setAttribute('aria-controls','history-info-panel');
   info.setAttribute('aria-expanded','false');
@@ -628,6 +636,7 @@ function row(entry, isCandidate = false) {
   if (entry.unavailable || entry.readonly) {
     const status = document.createElement('span');
     status.textContent = entry.unavailable ? '不可用' : '只读';
+    status.className = entry.unavailable ? 'unavailable-status' : 'read-only-status';
     end.append(status);
     if (entry.unavailable) el.classList.add('is-unavailable');
   }
@@ -929,7 +938,7 @@ reset('many');
       <header class="editor-identity">
         <span id="editor-badge"></span>
         <div class="detail-identity">
-          <h2><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span></h2>
+          <h2 class="editor-title-row"><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span><span id="editor-title-action"></span></h2>
           <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
           <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
         </div>
@@ -943,7 +952,6 @@ reset('many');
           <h3 id="editor-fields-label">字段</h3>
           <div class="field-tools">
             <button type="button" class="tinted-action" data-action="fields" aria-controls="field-popover" aria-expanded="false"><span data-icon="plus"></span>添加字段</button>
-            <button type="button" class="editor-icon manage-fields" data-action="manage-fields" aria-label="管理字段" title="管理字段" aria-pressed="false" data-icon="more"></button>
             <div class="field-popover" id="field-popover" popover aria-label="添加字段"></div>
           </div>
         </div>
@@ -1028,6 +1036,7 @@ const glyphs = {
  note:'<path d="M6 3h9l4 4v14H6zM9 11h7m-7 4h7"/>',
  copy:'<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M15 7V3H4v14h4"/>',
  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>',
+ 'remove-circle':'<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
  more:'<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>',
  back:'<path d="m14 5-7 7 7 7"/>',
  empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
@@ -1264,7 +1273,6 @@ function editSelectedEntry(template) {
   const title = find('[name=title]'), group = find('[name=group]');
   const addButton = find('[data-action=fields]'), addMenu = find('#field-popover');
   const detailsScroll = detail.querySelector('.editor-scroll')?.scrollTop || 0;
-  let managing = false;
   const artwork = entry || template;
   const initialGroup = groups.some(item => item.id === state.section) ? state.section : '';
   const initial = {
@@ -1289,10 +1297,11 @@ function editSelectedEntry(template) {
         (field.protected && !visible.has(field.key) ? 'type="password" autocomplete="new-password"' : 'type="text"') +
         (field.key === 'url' ? ' inputmode="url"' : '') + '>';
     const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
-    const actions = managing
-      ? (Object.hasOwn(standardFields,field.key) ? '' : manageAction(field,'edit-field','编辑')) + manageAction(field,'remove-field','移除')
-      : (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
-        (field.key === 'password' ? icon('generate','生成密码','key-plus') : '');
+    if (field.removed) return entryFieldRow(field.label,'<span>已移除</span>',fieldAction(field,'restore-field','撤销'));
+    const actions = (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
+      (field.key === 'password' ? icon('generate','生成密码','key-plus') : '') +
+      (Object.hasOwn(standardFields,field.key) ? '' : fieldAction(field,'edit-field','编辑')) +
+      fieldAction(field,'remove-field','移除');
     return entryFieldRow(field.label,control,actions,id);
   };
   function update() {
@@ -1306,16 +1315,16 @@ function editSelectedEntry(template) {
     }
   }
   function renderEditor() {
-    title.hidden = !titleField();
+    title.hidden = !titleField() || titleField().removed;
     title.value = titleField()?.value || '';
-    find('#editor-no-title').hidden = Boolean(titleField());
+    find('#editor-no-title').hidden = Boolean(titleField() && !titleField().removed);
     const fields = baseFields();
-    const titleAction = managing && titleField() ?
-      '<div class="title-manage-row"><span class="editor-label">标题</span>' + manageAction(titleField(),'remove-field','移除') + '</div>' : '';
-    find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('') + titleAction;
-    find('[data-action=manage-fields]').setAttribute('aria-pressed',String(managing));
-    find('[data-action=manage-fields]').disabled = !current.fields.length && !managing;
-    fields.forEach((field,index) => { find('#draft-field-' + index).value = field.value; });
+    const draftTitle = titleField();
+    find('#editor-title-action').innerHTML = !draftTitle ? '' : draftTitle.removed
+      ? fieldAction(draftTitle,'restore-field','撤销')
+      : fieldAction(draftTitle,'remove-field','移除');
+    find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('');
+    fields.forEach((field,index) => { if (!field.removed) find('#draft-field-' + index).value = field.value; });
     group.value = current.group;
     const tags = current.tags.join('、') || '无标签';
     find('#editor-tag-summary').textContent = tags;
@@ -1354,7 +1363,7 @@ function editSelectedEntry(template) {
   }
 
   function openAddFields() {
-    const options = Object.entries(standardFields).filter(([key]) => !current.fields.some(field => field.key === key));
+    const options = Object.entries(standardFields).filter(([key]) => !current.fields.some(field => field.key === key && !field.removed));
     if (!options.length) { customField(); return; }
     addMenu.innerHTML = [...options,['custom','自定义字段']].map(([key,label]) =>
       '<button type="button" data-add="' + key + '">' + svg('plus') + label + '</button>').join('');
@@ -1391,6 +1400,11 @@ function editSelectedEntry(template) {
     const key = button.dataset.add;
     closeAddMenu();
     if (key === 'custom') { customField(); return; }
+    if (current.fields.some(field => field.key === key && field.removed)) {
+      change(next => { delete next.fields.find(field => field.key === key).removed; });
+      focusField(key);
+      return;
+    }
     change(next => next.fields.push(makeField(key)));
     focusField(key);
   };
@@ -1444,8 +1458,10 @@ function editSelectedEntry(template) {
     });
     focusField(name);
   }
-  function manageAction(field, action, label) {
-    return '<button type="button" class="editor-quiet field-manage-action' + (action === 'remove-field' ? ' danger' : '') +
+  function fieldAction(field, action, label) {
+    if (action === 'remove-field') return entryAction(label + field.label,'remove-circle',
+      'data-action="' + action + '" data-key="' + escapeText(field.key) + '"');
+    return '<button type="button" class="editor-quiet field-manage-action' +
       '" data-action="' + action + '" data-key="' + escapeText(field.key) +
       '" aria-label="' + label + escapeText(field.label) + '">' + label + '</button>';
   }
@@ -1577,18 +1593,18 @@ function editSelectedEntry(template) {
         if (addMenu.matches(':popover-open')) closeAddMenu();
         else openAddFields();
         break;
-      case 'manage-fields':
-        closeCustom();
-        managing = !managing;
-        renderEditor();
-        break;
       case 'edit-field': customField(button.dataset.key); break;
       case 'remove-field': {
         const key = button.dataset.key;
         if (customKey === key) closeCustom();
         visible.delete(key);
-        change(next => { next.fields = next.fields.filter(field => field.key !== key); });
-        (find('[data-action=remove-field]') || find('[data-action=manage-fields]')).focus({preventScroll:true});
+        change(next => { next.fields.find(field => field.key === key).removed = true; });
+        find('[data-action=restore-field]')?.focus({preventScroll:true});
+        break;
+      }
+      case 'restore-field': {
+        const key = button.dataset.key;
+        change(next => { delete next.fields.find(field => field.key === key).removed; });
         break;
       }
       case 'apply-custom': applyCustom(); break;
@@ -1626,8 +1642,8 @@ function editSelectedEntry(template) {
     event.preventDefault();
     if (!custom.hidden) { applyCustom(); return; }
     if (!dirty()) return;
-    const titleValue = titleField()?.value.trim();
-    if (titleField() && !titleValue) {
+    const titleValue = titleField()?.removed ? null : titleField()?.value.trim();
+    if (titleField() && !titleField().removed && !titleValue) {
       find('#editor-title-error').hidden = false;
       title.setAttribute('aria-invalid','true');
       title.focus();
@@ -1638,8 +1654,8 @@ function editSelectedEntry(template) {
       icon:artwork.icon, tone:artwork.tone, favorite:false, created:now};
     const fallbackTitle = titleValue || '无标题';
     const titleKey = saved.title === fallbackTitle ? saved.titleKey : fallbackTitle.toUpperCase();
-    Object.assign(saved, current, {title:fallbackTitle, titleKey, modified:now});
-    for (const key of ['username','password','url','notes']) saved[key] = current.fields.find(field => field.key === key)?.value;
+    Object.assign(saved, current, {fields:current.fields.filter(field => !field.removed), title:fallbackTitle, titleKey, modified:now});
+    for (const key of ['username','password','url','notes']) saved[key] = saved.fields.find(field => field.key === key)?.value;
     if (!entry) {
       entries.push(saved);
       state.section = 'all';

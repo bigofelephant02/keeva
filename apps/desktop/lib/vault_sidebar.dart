@@ -25,6 +25,7 @@ class VaultSidebarPane extends StatelessWidget {
     this.compact = false,
     this.groupCount,
     this.groupAction,
+    this.onGenerate,
   });
 
   factory VaultSidebarPane.workspace({
@@ -47,6 +48,7 @@ class VaultSidebarPane extends StatelessWidget {
     List<Widget> footer = const [],
     Widget? heading,
     Widget? groupAction,
+    VoidCallback? onGenerate,
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
     compact: compact,
@@ -93,12 +95,13 @@ class VaultSidebarPane extends StatelessWidget {
     footer: footer,
     heading: heading,
     groupAction: groupAction,
+    onGenerate: onGenerate,
   );
 
   final VaultSidebarSections sections;
   final Widget? heading, groupAction;
   final List<Widget> groups, footer;
-  final VoidCallback? onEntries;
+  final VoidCallback? onEntries, onGenerate;
   final bool compact;
   final int? groupCount;
 
@@ -129,6 +132,29 @@ class VaultSidebarPane extends StatelessWidget {
               ),
             if (heading case final heading?) heading,
             sections,
+            if (onGenerate case final generate?) ...[
+              const SizedBox(height: KSpace.sm),
+              Divider(height: 1, color: KDesign.of(context).separator),
+              const SizedBox(height: KSpace.xs),
+              VaultSidebarItem(
+                key: const Key('workspace-password-generator'),
+                title: Text(
+                  '生成密码',
+                  style: KDesign.of(context).typography.control
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+                leading: const _SidebarGlyph(
+                  Icons.key_outlined,
+                  KColorRole.workspaceMint,
+                  KColorRole.onWorkspaceMint,
+                  glyph: KEntryGlyph.login,
+                  withPlus: true,
+                ),
+                compact: compact,
+                tooltip: '生成密码',
+                onTap: generate,
+              ),
+            ],
             SizedBox(
               height: 45,
               child: compact
@@ -291,6 +317,7 @@ class VaultSidebarIdentity extends StatelessWidget {
       location: location,
       filename: filename,
       accessExplanation: accessExplanation,
+      beside: compact,
     );
     final vault = compact
         ? Column(mainAxisSize: MainAxisSize.min, children: [identity, info])
@@ -969,9 +996,16 @@ class VaultTagFilterItem extends StatelessWidget {
 }
 
 class _SidebarGlyph extends StatelessWidget {
-  const _SidebarGlyph(this.icon, this.fill, this.foreground, {this.glyph});
+  const _SidebarGlyph(
+    this.icon,
+    this.fill,
+    this.foreground, {
+    this.glyph,
+    this.withPlus = false,
+  });
 
   final KEntryGlyph? glyph;
+  final bool withPlus;
 
   final IconData icon;
   final KColorRole fill, foreground;
@@ -991,6 +1025,7 @@ class _SidebarGlyph extends StatelessWidget {
             ? Icon(icon, size: 21, color: palette[foreground])
             : KEntryGlyphIcon(
                 glyph: glyph!,
+                withPlus: withPlus,
                 size: 21,
                 color: palette[foreground],
               ),

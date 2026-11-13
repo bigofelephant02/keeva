@@ -1105,13 +1105,6 @@ Future<void> openCustomFieldForm(WidgetTester tester) async {
   }
 }
 
-Future<void> openFieldManagement(WidgetTester tester) async {
-  final manage = find.byKey(const Key('workspace-manage-fields'));
-  await tester.ensureVisible(manage);
-  await tester.tap(manage);
-  await tester.pumpAndSettle();
-}
-
 Future<void> submitTotpSetup(WidgetTester tester, String uri) async {
 
   final add = find.byKey(const Key('workspace-add-totp'));
@@ -4321,7 +4314,6 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await openFieldManagement(tester);
     await revealWorkspaceControl(tester, const Key('workspace-remove-Title'));
     await tester.tap(find.byKey(const Key('workspace-remove-Title')));
     await tester.pumpAndSettle();
@@ -4356,7 +4348,6 @@ void main() {
       await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
-      await openFieldManagement(tester);
       for (final name in ['UserName', 'Password', 'URL', 'Notes', 'Title']) {
         await revealWorkspaceControl(tester, Key('workspace-remove-$name'));
         await tester.tap(find.byKey(Key('workspace-remove-$name')));
@@ -4383,7 +4374,6 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised without custom',
     );
-    await openFieldManagement(tester);
     await revealWorkspaceControl(tester, const Key('workspace-remove-Synthetic custom'));
     await tester.tap(
       find.byKey(const Key('workspace-remove-Synthetic custom')),
@@ -5748,7 +5738,6 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
-    await openFieldManagement(tester);
     await revealWorkspaceControl(tester, const Key('workspace-remove-Synthetic second'));
     expect(find.text('上移'), findsNothing);
     expect(find.text('下移'), findsNothing);

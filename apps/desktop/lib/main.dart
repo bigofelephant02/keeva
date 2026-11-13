@@ -3016,11 +3016,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final standaloneGeneratorDialogs = DraftDialogs();
 
   Future<void> showStandaloneGenerator() async {
-    if (standaloneGeneratorDialogs.isOpen) return;
+    if (token == null || standaloneGeneratorDialogs.isOpen) return;
     final started = operation;
     final clipboard = ref.read(platformServicesProvider).clipboard;
     final preferences = ref.read(appPreferencesProvider.notifier);
-    bool current() => mounted && started == operation && standaloneGeneratorDialogs.isOpen;
+    bool current() => mounted && token != null && started == operation && standaloneGeneratorDialogs.isOpen;
     await standaloneGeneratorDialogs.show<void>(
       context,
       (dialog) => KAlertDialog(
@@ -4478,6 +4478,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         location: openingFlow.recentVaults.where((item) => item.current).firstOrNull,
         compact: layout.sidebarCollapsed,
       ),
+      onGenerate: showStandaloneGenerator,
       groupAction: writable
           ? KIconButton(
               key: const Key('new-group'),
@@ -4497,22 +4498,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             )
           : null,
       footer: [
-        if (layout.sidebarCollapsed)
-          Center(
-            child: KIconButton(
-              key: const Key('workspace-password-generator'),
-              tooltip: '生成密码',
-              icon: const Icon(Icons.casino_outlined),
-              onPressed: showStandaloneGenerator,
-            ),
-          )
-        else
-          KTextAction.icon(
-            key: const Key('workspace-password-generator'),
-            onPressed: showStandaloneGenerator,
-            icon: const Icon(Icons.casino_outlined, size: 18),
-            label: const Text('生成密码'),
-          ),
         if (dirty)
           if (layout.sidebarCollapsed)
             const KTooltip(
@@ -4676,12 +4661,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
     ),
     showAppActions: !services.hasSystemAppMenu,
-    toolbarGenerator: KIconButton(
-      key: const Key('toolbar-password-generator'),
-      tooltip: '生成密码',
-      icon: const Icon(Icons.casino_outlined, size: 18),
-      onPressed: showStandaloneGenerator,
-    ),
     toolbarVaultInfo: VaultInfoButton(
       name: title,
       filename: name,
@@ -4845,7 +4824,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       accessPage: (_) => access.buildPage(
         commands,
         requireReopen: sessionController.connectionInterrupted,
-        onGenerate: windowEntryBusy ? null : showStandaloneGenerator,
       ),
     );
     return PopScope(

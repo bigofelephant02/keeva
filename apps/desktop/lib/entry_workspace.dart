@@ -279,13 +279,21 @@ class EntryWorkspace extends StatefulWidget {
 }
 
 class _EntryWorkspaceState extends State<EntryWorkspace> {
+  ButtonStyle fieldActionStyle(BuildContext context) {
+    final design = KDesign.of(context);
+    return kTonalActionStyle(
+      context,
+      design.navigationSelection,
+      design.onNavigationSelection,
+    );
+  }
+
   static const standard = ['Title', 'UserName', 'Password', 'URL', 'Notes'];
   static const _customField = 'custom';
   final customForm = GlobalKey();
   final newFieldName = TextEditingController();
   bool generating = false;
   bool addingField = false, protectNewField = true;
-  bool managingFields = false;
   String? addFieldError;
   EntryDraftField? renamingField;
 
@@ -434,6 +442,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         if (available.isEmpty)
           KTextAction.icon(
             key: const Key('workspace-add-field'),
+            style: fieldActionStyle(context),
             onPressed: enabled ? () => startCustomField() : null,
             icon: const Icon(Icons.add, size: 16),
             label: const Text('添加字段'),
@@ -441,6 +450,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         else
           KMenu<String>(
             key: const Key('workspace-add-field'),
+            style: fieldActionStyle(context),
             trailingWidth: 184,
             enabled: enabled,
             onSelected: (name) {
@@ -465,25 +475,17 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               ],
             ),
           ),
-        KIconButton(
-          key: const Key('workspace-manage-fields'),
-          tooltip: managingFields ? '完成字段管理' : '管理字段',
-          isSelected: managingFields,
-          onPressed: enabled
-              ? () => setState(() => managingFields = !managingFields)
-              : null,
-          icon: Icon(managingFields ? Icons.check : Icons.more_horiz),
-        ),
       ],
     );
   }
 
-  Widget removeField(EntryDraftField field) => KTextAction(
+  Widget removeField(EntryDraftField field) => KIconButton(
     key: Key('workspace-remove-${field.name}'),
     onPressed: inputBlocked || generating
         ? null
         : () => setRemoved(field, true),
-    child: Text('移除', semanticsLabel: '移除${label(field.name)}'),
+    tooltip: '移除${label(field.name)}',
+    icon: const Icon(Icons.remove_circle_outline, size: 17),
   );
 
   Widget customFieldForm() => KDetailSection(
@@ -535,8 +537,9 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                   }),
                   child: const Text('取消'),
                 ),
-                KPrimaryAction(
+                KTextAction(
                   key: const Key('workspace-confirm-field'),
+                  style: fieldActionStyle(context),
                   onPressed: inputBlocked ? null : addField,
                   child: Text(renamingField == null ? '添加' : '完成'),
                 ),
@@ -568,49 +571,42 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final sensitive = field.protected;
     final hidden = sensitive && !field.visible;
     final actions = [
-      if (!heading && managingFields) ...[
-        if (!standard.contains(field.name))
-          KTextAction(
-            onPressed: canChange ? () => startCustomField(field) : null,
-            child: const Text('编辑'),
+      if (!heading && !standard.contains(field.name))
+        KTextAction(
+          onPressed: canChange ? () => startCustomField(field) : null,
+          child: const Text('编辑'),
+        ),
+      if (sensitive)
+        KIconButton(
+          tooltip: hidden ? '显示${label(field.name)}' : '隐藏${label(field.name)}',
+          padding: EdgeInsets.zero,
+          onPressed: canChange
+              ? () => setState(() => field.visible = !field.visible)
+              : null,
+          icon: Icon(
+            hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           ),
-        removeField(field),
-      ] else ...[
-        if (sensitive)
-          KIconButton(
-            tooltip: hidden
-                ? '显示${label(field.name)}'
-                : '隐藏${label(field.name)}',
-            padding: EdgeInsets.zero,
-            onPressed: canChange
-                ? () => setState(() => field.visible = !field.visible)
-                : null,
-            icon: Icon(
-              hidden
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-            ),
-          ),
-        if (field.name == 'Password')
-          PasswordGenerator(
-            generate: widget.generatePassword,
-            copy: widget.copyGeneratedPassword,
-            enabled: !inputBlocked,
-            onBusyChanged: (value) {
-              if (mounted) {
-                setState(() => generating = value);
-                widget.onGeneratingChanged?.call(value);
-              }
-            },
-            onGenerated: (value) {
-              setState(() {
-                field.controller.text = value;
-                field.visible = false;
-              });
-              widget.onDraftChanged();
-            },
-          ),
-      ],
+        ),
+      if (field.name == 'Password')
+        PasswordGenerator(
+          generate: widget.generatePassword,
+          copy: widget.copyGeneratedPassword,
+          enabled: !inputBlocked,
+          onBusyChanged: (value) {
+            if (mounted) {
+              setState(() => generating = value);
+              widget.onGeneratingChanged?.call(value);
+            }
+          },
+          onGenerated: (value) {
+            setState(() {
+              field.controller.text = value;
+              field.visible = false;
+            });
+            widget.onDraftChanged();
+          },
+        ),
+      removeField(field),
     ];
     final decoration = heading && !sensitive
         ? KDetailHeader.titleDecoration(context, hint: '标题')
@@ -710,10 +706,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final otp = widget.fields
         .where((field) => field.name == 'otp' && !field.removed)
         .firstOrNull;
-    final fields = orderedEntryFields(
-      widget.fields.where((field) => managingFields || !field.removed),
-      (field) => field.name,
-    );
+    final fields = orderedEntryFields(widget.fields, (field) => field.name);
     return KDetailPane(
       scrollKey: const Key('workspace-scroll'),
       scrollIdentity: widget.scrollIdentity,
@@ -760,14 +753,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           actions: fieldTools(),
           fields: [
             for (final field in fields) fieldRow(context, field),
-            if (managingFields && title != null)
-              title.removed
-                  ? fieldRow(context, title)
-                  : KDetailField(
-                      label: '标题',
-                      actions: [removeField(title)],
-                      value: const SizedBox.shrink(),
-                    ),
+            if (title != null && title.removed) fieldRow(context, title),
           ],
         ),
         if (addingField) customFieldForm(),
@@ -801,6 +787,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               actions: [
                 KTextAction(
                   key: const Key('workspace-add-totp'),
+                  style: kTonalActionStyle(
+                    context,
+                    design.palette[KColorRole.workspaceMint],
+                    design.palette[KColorRole.onWorkspaceMint],
+                  ),
                   onPressed: inputBlocked || generating
                       ? null
                       : widget.onAddTotp,
@@ -824,10 +815,16 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
                 ],
               ),
               actions: [
-                KTextAction(
+                KTextAction.icon(
                   key: const Key('workspace-add-attachment'),
                   onPressed: inputBlocked ? null : widget.onAddAttachment,
-                  child: const Text('添加附件'),
+                  style: kTonalActionStyle(
+                    context,
+                    design.palette[KColorRole.workspaceAmber],
+                    design.palette[KColorRole.onWorkspaceAmber],
+                  ),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('添加附件'),
                 ),
               ],
             ),
@@ -895,24 +892,40 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
               spacing: KSpace.sm,
               runSpacing: KSpace.sm,
               children: [
-                KButton(
-                  widget.submissionBlocked
-                      ? '关闭'
-                      : widget.staged
-                      ? '保留修改并关闭'
-                      : '取消',
+                KTextAction(
                   key: const Key('workspace-cancel'),
-                  kind: KButtonKind.quiet,
-                  disabledFill: design.navigation,
+                  style:
+                      kTonalActionStyle(
+                        context,
+                        design.palette[KColorRole.workspaceCancel],
+                        design.palette[KColorRole.onWorkspaceCancel],
+                        border:
+                            design.palette[KColorRole.workspaceCancelBorder],
+                      ).copyWith(
+                        minimumSize: WidgetStatePropertyAll(
+                          Size(76, design.metrics.target),
+                        ),
+                      ),
                   onPressed: widget.saving ? null : widget.onCancel,
+                  child: Text(
+                    widget.submissionBlocked
+                        ? '关闭'
+                        : widget.staged
+                        ? '保留修改并关闭'
+                        : '取消',
+                  ),
                 ),
                 KButton(
                   widget.staged ? '重试保存' : '保存',
                   key: const Key('workspace-save'),
                   kind: KButtonKind.primary,
                   busy: widget.saving,
-                  colors: (design.onNavigationSelection, design.surface),
-                  disabledFill: design.navigation,
+                  colors: (
+                    design.palette[KColorRole.onWorkspaceSky],
+                    design.dark ? design.background : design.surface,
+                  ),
+                  disabledFill:
+                      design.palette[KColorRole.workspaceSaveDisabled],
                   onPressed:
                       widget.saving ||
                           widget.submissionBlocked ||

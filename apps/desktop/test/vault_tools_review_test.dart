@@ -70,7 +70,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('recent-info-1')));
       await tester.pumpAndSettle();
       expect(find.text('/synthetic/location-1'), findsOneWidget);
-      expect(find.text('4.0'), findsOneWidget);
+      expect(find.text('KDBX 4.0'), findsOneWidget);
       expect(selected, isNull);
       await tester.tapAt(const Offset(6, 6));
       await tester.pumpAndSettle();
@@ -93,12 +93,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('generated-preview')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('lock')));
+    await tester.tap(find.byKey(const Key('workspace-password-generator')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('unlock')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('access-password-generator')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('generated-preview')), findsOneWidget);
     await tester.tap(find.byKey(const Key('copy-generated-password')));
     await tester.pumpAndSettle();
     expect(find.text('已复制'), findsOneWidget);
@@ -109,5 +105,13 @@ void main() {
       find.byKey(const Key('generated-preview')),
     );
     expect(preview.data?.split('-').length, 6);
+
+    await tester.tap(find.byKey(const Key('cancel-generated-password')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lock')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('unlock')), findsOneWidget);
+    expect(find.text('生成密码'), findsNothing);
+    expect(find.byTooltip('生成密码'), findsNothing);
   });
 }

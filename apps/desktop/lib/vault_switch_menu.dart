@@ -51,7 +51,10 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
     if (!open) return;
     portal.hide();
     setState(() => open = false);
-    if (restoreFocus) triggerFocus.requestFocus();
+    if (restoreFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
+      triggerFocus.requestFocus();
+    }
   }
 
   void toggle() {
@@ -126,7 +129,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
               child: GestureDetector(
                 excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
-                onTap: close,
+                onTap: () => close(restoreFocus: false),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -150,16 +153,16 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
         );
       },
       child: Material(
-        color: design.background,
+        color: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.control),
-          side: BorderSide(color: design.separator),
         ),
         child: Row(
           children: [
             Expanded(
               child: KTextAction(
                 focusNode: triggerFocus,
+                focusIndicator: KActionFocus.fill,
                 onPressed: widget.enabled ? toggle : null,
                 style: ButtonStyle(
                   minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
@@ -167,8 +170,15 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                     EdgeInsets.symmetric(horizontal: KSpace.md),
                   ),
                   foregroundColor: WidgetStatePropertyAll(design.text),
-                  backgroundColor: WidgetStatePropertyAll(
-                    open ? design.navigationSelection : null,
+                  textStyle: WidgetStateProperty.resolveWith(
+                    (states) => design.typography.control.copyWith(
+                      decoration:
+                          states.contains(WidgetState.focused) &&
+                              FocusManager.instance.highlightMode ==
+                                  FocusHighlightMode.traditional
+                          ? TextDecoration.underline
+                          : TextDecoration.none,
+                    ),
                   ),
                 ),
                 child: Row(
@@ -246,6 +256,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                             search.isEmpty
                                 ? '${matches.length} 个'
                                 : '${matches.length} / ${widget.recent.length}',
+                            textDirection: TextDirection.ltr,
                             style: design.typography.caption.copyWith(
                               color: design.secondary,
                             ),
@@ -319,14 +330,29 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
   Widget _row(KDesign design, RecentVaultLocation entry) {
     final name = entry.title ?? vaultFileLabel(entry.filename);
     final current = entry.current;
-    final status = widget.unavailable.contains(entry.id)
+    final palette = design.palette;
+    const tones = [
+      KColorRole.workspaceRose,
+      KColorRole.workspaceMint,
+      KColorRole.workspaceAmber,
+    ];
+    final toneIndex = entry.id.codeUnits.fold(
+      0,
+      (hash, char) => (hash * 31 + char) % tones.length,
+    );
+    final fill = palette[tones[toneIndex]];
+    final unavailable = widget.unavailable.contains(entry.id);
+    final status = unavailable
         ? '不可用'
         : entry.readOnly
         ? '只读'
         : null;
-    return DecoratedBox(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 3),
       decoration: BoxDecoration(
-        color: current ? design.navigationSelection : null,
+        color: current
+            ? design.navigationSelection
+            : Color.alphaBlend(fill.withValues(alpha: .65), design.elevated),
         borderRadius: BorderRadius.circular(KRadius.control),
       ),
       child: Row(
@@ -342,9 +368,20 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                         close(restoreFocus: false);
                         widget.onRecent!(entry.id);
                       },
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(
+                style: ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(
+                    Size(0, design.profile.touch ? 44 : 39),
+                  ),
+                  padding: const WidgetStatePropertyAll(
                     EdgeInsets.symmetric(horizontal: KSpace.sm),
+                  ),
+                  foregroundColor: WidgetStatePropertyAll(
+                    current ? design.onNavigationSelection : design.text,
+                  ),
+                  textStyle: WidgetStatePropertyAll(
+                    design.typography.control.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 child: Row(
@@ -357,10 +394,26 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                       ),
                     ),
                     if (status != null)
-                      Text(
-                        status,
-                        style: design.typography.caption.copyWith(
-                          color: design.secondary,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              palette[unavailable
+                                  ? KColorRole.workspaceRose
+                                  : KColorRole.workspaceAmber],
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          status,
+                          style: design.typography.caption.copyWith(
+                            color:
+                                palette[unavailable
+                                    ? KColorRole.onWorkspaceRose
+                                    : KColorRole.onWorkspaceAmber],
+                          ),
                         ),
                       ),
                     if (current)
@@ -383,6 +436,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
             key: ValueKey('recent-info-${entry.id}'),
             name: name,
             location: entry,
+            beside: true,
           ),
         ],
       ),
@@ -395,7 +449,14 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
     VaultMenuAction action,
     bool enabled,
   ) => KTextAction.icon(
-    style: const ButtonStyle(alignment: AlignmentDirectional.centerStart),
+    style: ButtonStyle(
+      alignment: AlignmentDirectional.centerStart,
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? KDesign.of(context).disabled
+            : KDesign.of(context).text,
+      ),
+    ),
     onPressed: enabled
         ? () {
             close();

@@ -1,8 +1,9 @@
 part of '../product_controls.dart';
 
 class KTextAction extends TextButton {
-  const KTextAction({super.key, required super.onPressed, super.onLongPress, super.onHover, super.onFocusChange, ButtonStyle? style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, super.isSemanticButton, required super.child}) : _customStyle = style;
+  const KTextAction({super.key, required super.onPressed, this.focusIndicator = KActionFocus.outline, super.onLongPress, super.onHover, super.onFocusChange, ButtonStyle? style, super.focusNode, super.autofocus, super.clipBehavior, super.statesController, super.isSemanticButton, required super.child}) : _customStyle = style;
   final ButtonStyle? _customStyle;
+  final KActionFocus focusIndicator;
   factory KTextAction.icon({Key? key, required VoidCallback? onPressed, VoidCallback? onLongPress,
     ButtonStyle? style, FocusNode? focusNode, bool autofocus = false,
     Clip clipBehavior = Clip.antiAlias, WidgetStatesController? statesController,
@@ -17,8 +18,28 @@ class KTextAction extends TextButton {
   // Route custom styling through that State's theme hook so raw widget.style
   // cannot bypass Keelune's disabled, pressed and keyboard-focus rules.
   @override ButtonStyle themeStyleOf(BuildContext context) =>
-      kActionStyle(context, 'KTextAction', _customStyle)
+      kActionStyle(context, 'KTextAction', _customStyle, focusIndicator: focusIndicator)
           .merge(super.themeStyleOf(context));
+}
+
+/// Shared treatment for a compact action on a paired tonal surface.
+ButtonStyle kTonalActionStyle(BuildContext context, Color fill, Color ink, {Color? border}) {
+  final design = KDesign.of(context);
+  return ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(0, design.profile.touch ? 44 : 34)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+    textStyle: WidgetStatePropertyAll(design.typography.control.copyWith(fontWeight: FontWeight.w600)),
+    foregroundColor: WidgetStateProperty.resolveWith((states) =>
+      states.contains(WidgetState.disabled) ? design.disabled : ink),
+    backgroundColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) return design.navigation;
+      if (states.contains(WidgetState.pressed)) return Color.lerp(fill, ink, .14);
+      if (states.contains(WidgetState.hovered)) return Color.lerp(fill, ink, .08);
+      return fill;
+    }),
+    side: border == null ? null : WidgetStateProperty.resolveWith((states) =>
+      BorderSide(color: states.contains(WidgetState.focused) ? design.focus : border)),
+  );
 }
 
 class KPrimaryAction extends FilledButton {

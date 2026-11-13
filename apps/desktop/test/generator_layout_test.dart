@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune/password_generator.dart';
 
 void main() {
@@ -13,6 +14,7 @@ void main() {
     String? used, copied;
     await tester.pumpWidget(
       MaterialApp(
+        theme: KeepluneTheme.create(Brightness.light),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: const TextScaler.linear(2)),

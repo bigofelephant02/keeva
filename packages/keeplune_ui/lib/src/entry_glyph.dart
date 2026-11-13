@@ -8,11 +8,13 @@ class KEntryGlyphIcon extends StatelessWidget {
     required this.glyph,
     this.size,
     this.color,
+    this.withPlus = false,
   });
 
   final KEntryGlyph glyph;
   final double? size;
   final Color? color;
+  final bool withPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +26,7 @@ class KEntryGlyphIcon extends StatelessWidget {
           painter: _KEntryGlyphPainter(
             glyph,
             color ?? theme.color ?? KDesign.of(context).text,
+            withPlus,
           ),
         ),
       ),
@@ -34,10 +37,24 @@ class KEntryGlyphIcon extends StatelessWidget {
 /// A single optical grid for the default entry artwork. The paths scale with
 /// the tile; custom KDBX images continue to use their original pixels and color.
 class _KEntryGlyphPainter extends CustomPainter {
-  const _KEntryGlyphPainter(this.glyph, this.color);
+  const _KEntryGlyphPainter(this.glyph, this.color, this.withPlus);
 
   final KEntryGlyph glyph;
   final Color color;
+  final bool withPlus;
+
+  static final _keyPlus = Path()
+    ..addOval(const Rect.fromLTWH(3.5, 5.5, 7, 7))
+    ..moveTo(9.6, 11.5)
+    ..lineTo(16.6, 18.5)
+    ..moveTo(13.6, 15.5)
+    ..lineTo(15.6, 13.5)
+    ..moveTo(15.6, 17.5)
+    ..lineTo(17.6, 15.5)
+    ..moveTo(18, 3)
+    ..lineTo(18, 9)
+    ..moveTo(15, 6)
+    ..lineTo(21, 6);
 
   static final _paths = <KEntryGlyph, Path>{
     KEntryGlyph.login: Path()
@@ -157,7 +174,7 @@ class _KEntryGlyphPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 24, size.height / 24);
     canvas.drawPath(
-      _paths[glyph]!,
+      withPlus ? _keyPlus : _paths[glyph]!,
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
@@ -171,5 +188,7 @@ class _KEntryGlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_KEntryGlyphPainter oldDelegate) =>
-      oldDelegate.glyph != glyph || oldDelegate.color != color;
+      oldDelegate.glyph != glyph ||
+      oldDelegate.color != color ||
+      oldDelegate.withPlus != withPlus;
 }

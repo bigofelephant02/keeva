@@ -28,11 +28,14 @@ Widget _surface(BuildContext context, Widget child) => Theme(
   child: child,
 );
 
+enum KActionFocus { outline, fill }
+
 ButtonStyle kActionStyle(
   BuildContext context,
   String role,
-  ButtonStyle? custom,
-) {
+  ButtonStyle? custom, {
+  KActionFocus focusIndicator = KActionFocus.outline,
+}) {
   final d = _design(context);
   final filled = role == 'KPrimaryAction';
   final tonal = role == 'KSecondaryAction';
@@ -101,7 +104,8 @@ ButtonStyle kActionStyle(
       return color;
     }),
     side: WidgetStateProperty.resolveWith((states) {
-      if (!states.contains(WidgetState.disabled) &&
+      if (focusIndicator == KActionFocus.outline &&
+          !states.contains(WidgetState.disabled) &&
           states.contains(WidgetState.focused) &&
           FocusManager.instance.highlightMode ==
               FocusHighlightMode.traditional) {

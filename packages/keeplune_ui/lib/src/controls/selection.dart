@@ -150,25 +150,43 @@ class KSegmentedChoice<T> extends SegmentedButton<T> {
 class _KSegmentedChoiceState<T> extends State<SegmentedButton<T>> {
   @override Widget build(BuildContext context) {
     final d = _design(context);
-    final items = [for (final segment in widget.segments)
-      KTextAction(
-        onPressed: widget.onSelectionChanged == null || !segment.enabled ? null : () {
-          final next = widget.multiSelectionEnabled ? {...widget.selected} : <T>{};
-          if (widget.selected.contains(segment.value)) {
-            if (widget.multiSelectionEnabled) next.remove(segment.value);
-            else if (!widget.emptySelectionAllowed) return;
-          } else { next.add(segment.value); }
-          if (next.isNotEmpty || widget.emptySelectionAllowed) widget.onSelectionChanged!(next);
-        },
-        style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(widget.selected.contains(segment.value) ? d.onSecondaryContainer : d.secondary),
-          backgroundColor: WidgetStatePropertyAll(widget.selected.contains(segment.value) ? d.secondaryContainer : Colors.transparent)),
-        child: segment.label ?? segment.icon ?? const SizedBox.shrink(),
-      )];
+    final items = [for (final segment in widget.segments) _segment(d, segment)];
     return DecoratedBox(decoration: BoxDecoration(color: d.navigation, borderRadius: BorderRadius.circular(KRadius.control)),
       child: Padding(padding: const EdgeInsets.all(4), child: widget.direction == Axis.horizontal
         ? Row(mainAxisSize: MainAxisSize.min, children: [for (final item in items) Flexible(child: item)])
         : Column(mainAxisSize: MainAxisSize.min, children: items)));
   }
-}
 
+  Widget _segment(KDesign design, ButtonSegment<T> segment) {
+    final selected = widget.selected.contains(segment.value);
+    final defaults = ButtonStyle(
+      foregroundColor: WidgetStatePropertyAll(selected ? design.onSecondaryContainer : design.secondary),
+      backgroundColor: WidgetStatePropertyAll(selected ? design.secondaryContainer : Colors.transparent),
+    );
+    final style = widget.style;
+    return Semantics(
+      selected: selected,
+      child: KTextAction(
+        onPressed: widget.onSelectionChanged == null || !segment.enabled ? null : () {
+          final next = widget.multiSelectionEnabled ? {...widget.selected} : <T>{};
+          if (selected) {
+            if (widget.multiSelectionEnabled) next.remove(segment.value);
+            else if (!widget.emptySelectionAllowed) return;
+          } else { next.add(segment.value); }
+          if (next.isNotEmpty || widget.emptySelectionAllowed) widget.onSelectionChanged!(next);
+        },
+        style: defaults.copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            final segmentStates = { ...states, if (selected) WidgetState.selected };
+            return style?.foregroundColor?.resolve(segmentStates) ?? defaults.foregroundColor!.resolve(states);
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            final segmentStates = { ...states, if (selected) WidgetState.selected };
+            return style?.backgroundColor?.resolve(segmentStates) ?? defaults.backgroundColor!.resolve(states);
+          }),
+        ),
+        child: segment.label ?? segment.icon ?? const SizedBox.shrink(),
+      ),
+    );
+  }
+}
