@@ -13,7 +13,7 @@ For substantial work, define the user task, layout behavior, interaction states,
 
 For Keelune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` and follow its links to the latest user-approved references for the affected page. When the conversation mentions a recent HTML review, check the related design commits as well. Use the November 11 navigation review for Dashboard sidebar, favorites and list grouping, and the base Dashboard for proportions, color and detail hierarchy. A newer user decision takes precedence for the part it changes. Update conflicting guidance before applying the design to Flutter. Preview fixtures and demo actions stay in the preview. The references below are generic workflow guidance.
 
-Use `docs/design/reference/vault-access-review.html` for welcome and unlock, including the full-width file identity control, anchored recent-file list and floating file-error feedback.
+Use `docs/design/reference/keelune-review.html` as the single interactive HTML review file. Update its page views for subsequent reviews, including welcome, unlock, Dashboard and entry editing. Align Flutter after the relevant HTML changes are approved.
 
 Read only the relevant reference:
 

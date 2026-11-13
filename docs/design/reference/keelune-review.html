@@ -1,0 +1,1863 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keelune · 统一 UI 设计稿</title>
+<style>
+body { margin:0; background:#f6f7fb; color:#20283d; font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+[hidden] { display:none!important; }
+.review-pages { min-height:52px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:4px 16px; box-sizing:border-box; border-bottom:1px solid #dbe1ed; background:white; }
+.review-pages a { padding:7px 12px; border-radius:8px; color:inherit; text-decoration:none; }
+.review-pages a[aria-current=page] { color:#215779; background:#e2f3ff; font-weight:600; }
+.review-pages a:focus-visible { outline:2px solid #4d5ed2; outline-offset:2px; }
+@scope (#access-view) {
+:scope{color-scheme:light;--canvas:#f6f7fb;--surface:#fff;--navigation:#eef1f7;--text:#20283d;--muted:#626c80;--accent:#4d5ed2;--on-accent:#fff;--selection:#e2f3ff;--on-selection:#215779;--line:#dbe1ed;--focus:#4d5ed2;--rose:#fbe7ed;--on-rose:#963553;--mint:#dff5f1;--on-mint:#166c6a;--apricot:#fff0da;--on-apricot:#875019;--error:#ab3546;--toast:#20283d;--on-toast:#fff;--shadow:0 20px 52px #26385412;--radius:14px;font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+:scope[data-theme=dark]{color-scheme:dark;--canvas:#1a1f2d;--surface:#222a3a;--navigation:#30394d;--text:#edf1fb;--muted:#b9c2d6;--accent:#b4bdff;--on-accent:#222a3a;--selection:#304b66;--on-selection:#d4edff;--line:#46516a;--focus:#b4bdff;--rose:#54334a;--on-rose:#ffd8e4;--mint:#224b49;--on-mint:#b9f0e6;--apricot:#5b4630;--on-apricot:#ffdfb1;--error:#ffadba;--toast:#e6ecfb;--on-toast:#20283d;--shadow:0 20px 52px #0004}
+*{box-sizing:border-box}:scope{margin:0;background:var(--canvas);color:var(--text);font-size:15px}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}[hidden]{display:none!important}
+.review{max-width:1150px;margin:auto;padding:20px clamp(12px,3vw,30px) 24px}.review-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.review-title{font-weight:650;font-size:14px}.review-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.review-controls select,.review-controls button{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px}
+.window{isolation:isolate;position:relative;min-height:min(690px,calc(100dvh - 115px));background:var(--surface);border:1px solid var(--line);border-radius:19px;box-shadow:var(--shadow);display:grid;place-items:center;padding:46px 22px;overflow:clip}.auth{width:min(100%,360px);display:grid;justify-items:stretch;gap:0}.hero{text-align:center;margin:0 0 14px}.logo{width:58px;height:58px;border-radius:13px;display:block;margin:0 auto 21px}.hero h1{font-size:28px;line-height:1.25;letter-spacing:-.045em;margin:0;font-weight:730}.hero p{margin:9px 0 0;color:var(--muted);font-size:14px}.chooser{position:relative;min-width:0}.chooser-trigger{border:1px solid transparent;background:var(--canvas);padding:8px 11px;display:grid;grid-template-columns:32px minmax(0,1fr) 18px;gap:10px;align-items:center;text-align:left;width:100%;border-radius:12px;min-height:53px}.chooser-trigger:hover,.chooser-trigger[aria-expanded=true]{border-color:var(--line);background:var(--navigation)}.identity{min-width:0;display:grid;gap:2px}.identity strong{font-size:14px;font-weight:650;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.identity small{font-size:12px;color:var(--muted);line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chooser-trigger>svg{color:var(--muted)}
+.badge{height:32px;width:32px;display:grid;place-items:center;flex:none;border-radius:9px;background:var(--mint);color:var(--on-mint)}.badge.rose{background:var(--rose);color:var(--on-rose)}.badge.apricot{background:var(--apricot);color:var(--on-apricot)}.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.popover{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:2;display:flex;flex-direction:column;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--surface);box-shadow:0 10px 30px #24365328;max-height:min(350px,var(--menu-space,60dvh));overflow:hidden}.popover[data-placement=above]{top:auto;bottom:calc(100% + 6px)}.recent-list{min-height:0;overflow:auto}.menu-label{font-size:12px;color:var(--muted);padding:7px 8px 4px}.vault-row,.menu-action{width:100%;border:0;background:transparent;text-align:left;border-radius:8px;display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 8px}.vault-row:hover,.menu-action:hover{background:var(--canvas)}.vault-row[aria-current=true]{background:var(--selection);color:var(--on-selection)}.row-status{color:var(--muted);font-size:11px;white-space:nowrap}.menu-actions{flex:none;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}.menu-action{min-height:38px;grid-template-columns:21px 1fr;color:var(--text);font-size:13px}
+.form{margin-top:22px}.form label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.field{position:relative}.field input{width:100%;height:42px;background:var(--canvas);border:1px solid var(--line);border-radius:10px;padding:0 12px}.field input:disabled{background:var(--navigation)}.field input[aria-invalid=true]{border-color:var(--error)}.field-error{display:block;min-height:22px;margin-top:4px;color:var(--error);font-size:12px}.primary,.secondary{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:40px;border:1px solid transparent;border-radius:10px;font-weight:650;font-size:14px;padding:8px 12px}.primary{background:var(--accent);color:var(--on-accent)}.primary:hover:not(:disabled){filter:brightness(1.08)}.primary:disabled{background:var(--navigation);color:var(--muted)}.secondary{background:transparent;color:var(--accent);margin-top:8px}.secondary:hover{background:var(--canvas)}.welcome-actions{margin-top:19px}.status-line{min-height:19px;font-size:12px;line-height:19px;color:var(--muted);text-align:center;margin:6px 0 0}.status-line[data-float]{height:0;min-height:0;margin:0}.toast{position:absolute;z-index:3;bottom:15px;left:50%;transform:translateX(-50%);max-width:calc(100% - 28px);width:max-content;display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--toast);color:var(--on-toast);border-radius:11px;font-size:13px;box-shadow:0 4px 15px #17233d18;pointer-events:none}.spinner{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:100%;animation:spin .75s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}dialog::backdrop{background:#15203350}dialog h2{font-size:18px;margin:0 0 6px}dialog p{font-size:13px;color:var(--muted);margin:0 0 12px}dialog .vault-row{margin-bottom:3px}dialog .secondary{margin-top:10px}
+.review-notes{display:flex;flex-wrap:wrap;gap:7px 22px;margin:12px 2px;color:var(--muted);font-size:12px;line-height:1.6}
+@media(max-width:560px){.review{padding:10px 8px}.review-bar{margin-inline:5px}.window{border-radius:14px;min-height:660px;padding:34px 16px}.hero h1{font-size:25px}.primary,.secondary,.menu-action{min-height:44px}.field input{height:44px}.vault-row{min-height:48px}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
+.access-generator{position:absolute;top:16px;right:16px;border:1px solid var(--line);border-radius:9px;background:var(--canvas);color:var(--text);padding:8px 11px;font-size:13px}.access-generator span{color:var(--on-selection)}.access-generator:hover{background:var(--selection)}
+.recent-list{padding:0 1px}.recent-list .vault-row{grid-template-columns:minmax(0,1fr) auto;min-height:41px;padding:7px 9px;gap:8px}.recent-list .vault-row + .vault-row{margin-top:2px}
+.recent-list .identity strong{font-weight:600}.recent-list .row-status{display:flex;align-items:center;gap:4px}.recent-list .row-status .ico{width:15px;height:15px;color:var(--on-selection)}
+.recent-list .vault-row[aria-current=true] .identity strong{color:var(--on-selection)}.recent-list .vault-row.is-unavailable .identity strong{color:var(--muted)}
+.recent-list .identity small{margin-top:1px}.recent-list .row-status span{background:var(--canvas);padding:2px 5px;border-radius:4px}
+.window{padding-top:65px;padding-bottom:100px}@media(max-width:560px){.access-generator{min-height:38px;top:12px;right:12px}.window{padding-top:62px;padding-bottom:64px}}
+
+
+.current-vault{display:flex;align-items:center;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding-right:5px}
+.current-vault .chooser-trigger{grid-template-columns:minmax(0,1fr) 18px;flex:1;min-width:0;min-height:47px;padding-inline:12px;border:0;border-radius:11px}
+.current-vault .chooser-trigger:hover,.current-vault .chooser-trigger[aria-expanded=true]{background:var(--selection)}
+.history-info{flex:none;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;width:36px;height:36px;padding:0;color:var(--muted)}
+.history-info:hover,.history-info[aria-expanded=true]{background:var(--selection);color:var(--on-selection)}
+.history-info .ico{width:16px;height:16px}
+.popover{max-height:min(407px,var(--menu-space,68dvh))}
+.history-heading{display:flex;justify-content:space-between;align-items:center;padding:5px 8px 6px;font-size:13px;font-weight:650}
+.history-count{color:var(--muted);font-size:12px;font-weight:400}
+.history-search{flex:none;position:relative;margin:0 4px 5px}
+.history-search .ico{position:absolute;left:9px;top:10px;color:var(--muted);pointer-events:none;width:15px;height:15px}
+.history-search input{height:35px;width:100%;padding:0 8px 0 31px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font-size:13px}
+.recent-list{overscroll-behavior:contain;scrollbar-gutter:stable}
+.history-item{display:flex;align-items:center;gap:3px;border-radius:8px;padding-right:2px;min-height:39px}
+.history-item+.history-item{margin-top:2px}
+.history-item:hover{background:var(--canvas)}
+.history-item.is-current{background:var(--selection)}
+.recent-list .history-item .vault-row{flex:1;min-width:0;min-height:39px;gap:5px}
+.history-item .vault-row:focus-visible,.history-item .history-info:focus-visible{outline-offset:-2px}
+.history-empty{margin:0;padding:14px 8px;color:var(--muted);font-size:13px}
+.history-info-panel{position:fixed;inset:auto;margin:0;width:min(292px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 8px 26px #20283d25}
+.history-info-panel header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.history-info-panel h2{margin:0;font-size:14px;overflow-wrap:anywhere}
+.history-info-panel header button{width:30px;height:30px;font-size:20px}
+.history-info-panel dl{display:grid;grid-template-columns:65px minmax(0,1fr);gap:8px;margin:7px 0 1px;font-size:13px}
+.history-info-panel dt{color:var(--muted)}.history-info-panel dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:560px){.history-item .history-info{width:42px;height:44px}.recent-list .history-item .vault-row{min-height:44px}}
+}
+@scope (#dashboard-view) {
+:scope { color-scheme:light; --bg:#f6f7fb; --surface:#fff; --nav:#f7f8fb; --ink:#20283d; --secondary:#626c80; --line:#e3e7ef; --selection:#e2f3ff; --blue:#176399; --action:#f1f3f7; --rose:#ffe9ed; --rose-ink:#ab3f59; --mint:#dff8f5; --mint-ink:#197b80; --amber:#fff0dc; --amber-ink:#a2591f; --gold:#e0a000; }
+* { box-sizing:border-box; }
+:scope { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; }
+button,input,select { font:inherit; }
+button { cursor:pointer; color:inherit; border:0; background:none; }
+button:disabled { cursor:default; opacity:.45; }
+button:focus-visible,a:focus-visible { outline:2px solid #277cba; outline-offset:3px; }
+button:active:not(:disabled) { opacity:.7; }
+svg { display:block; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+h1,h2,p { margin:0; } h1,h2 { font-size:24px; line-height:32px; font-weight:650; letter-spacing:-.4px; }
+small { color:var(--secondary); font-size:13px; line-height:18px; }
+[hidden] { display:none!important; }
+.preview { max-width:1320px; padding:0 24px; margin:28px auto; }
+.review-bar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 14px; font-size:13px; color:var(--secondary); }
+.review-bar strong { color:var(--ink); font-size:14px; font-weight:600; }
+.review-bar .spacer { flex:1; }
+.review-bar select { font-size:13px; background:white; border:1px solid var(--line); border-radius:7px; padding:5px 7px; color:var(--ink); }
+.workspace { --sidebar:240px; display:grid; grid-template-columns:var(--sidebar) 360px minmax(0,1fr); height: min(820px, calc(100dvh - 110px)); min-height:590px; border:1px solid #dce1ec; border-radius:17px; background:var(--surface); box-shadow:0 12px 36px #2734500a; overflow:hidden; }
+.workspace.rail { --sidebar:76px; }
+.sidebar { position:relative; z-index:3; display:flex; flex-direction:column; padding:20px 16px; background:var(--nav); border-right:1px solid var(--line); min-height:0; }
+.identity { position:relative; display:flex; align-items:center; min-height:68px; margin-bottom:14px; flex:none; }
+.vault { position:relative; display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:4px; text-align:left; border-radius:10px; }
+.vault:hover { background:#edf1f6; }
+.vault-mark { width:36px; height:36px; object-fit:contain; flex:none; }
+.vault-copy { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.vault-name { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:550; font-size:14px; }
+.vault-state { color:var(--secondary); font-size:12px; line-height:17px; }
+.vault-lock { display:none; position:absolute; bottom:1px; right:1px; padding:2px; border-radius:5px; border:1px solid var(--nav); background:var(--selection); color:var(--blue); }
+.vault-lock svg { width:12px; height:12px; }
+.vault-info { position:absolute; top:calc(100% - 5px); left:4px; width:260px; max-width:calc(100vw - 90px); border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 8px 28px #27345016; padding:14px; z-index:8; font-size:13px; }
+.vault-info strong { display:block; overflow-wrap:anywhere; }
+.vault-info p { margin-top:6px; }
+.vault-info p { color:var(--secondary); }
+.navigation { display:flex; flex-direction:column; gap:6px; }
+.nav-item { position:relative; width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 6px; border-radius:11px; text-align:left; white-space:nowrap; }
+.nav-item:hover { background:#edf1f6; }
+.nav-item[aria-pressed=true] { background:var(--selection); color:var(--blue); }
+.nav-icon,.group-monogram { width:32px; height:32px; display:grid; place-items:center; flex:none; border-radius:10px; background:var(--tile); color:var(--tone); }
+.nav-icon svg { width:21px; height:21px; }
+.sky { --tile:#e2f3ff; --tone:#176399; }.rose { --tile:var(--rose); --tone:var(--rose-ink); }.mint { --tile:var(--mint); --tone:var(--mint-ink); }.amber { --tile:var(--amber); --tone:var(--amber-ink); }
+.nav-item[aria-pressed=true] .nav-icon { background:transparent; }
+.count { margin-left:auto; color:var(--secondary); font-size:12px; }
+.group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
+.group-heading-actions { display:flex; align-items:center; gap:8px; }
+.group-add { display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:8px; }
+.group-add:hover { background:#edf1f6; color:var(--ink); }
+.group-add svg { width:18px; height:18px; }
+.group-monogram { font-size:15px; font-weight:600; }
+.group-list { flex:1; min-height:0; overflow-y:auto; overflow-x:clip; }
+.group-list .nav-item { margin-bottom:6px; }
+.footer { padding:16px 4px 0; }
+.icon-button { width:36px; height:36px; border-radius:10px; background:var(--action); display:inline-grid; place-items:center; flex:none; }
+.icon-button:hover { background:#e8edf4; }
+.lock { background:#9bddff; color:#164968; }
+.lock:hover { background:#7bd0fb; }
+.rail .sidebar { padding-left:16px; padding-right:16px; }
+.rail .vault-copy,.rail .nav-label,.rail .count { display:none; }
+.rail .vault { justify-content:center; padding:4px 0; }
+.rail .vault-lock { display:block; }
+.rail .nav-item { justify-content:center; padding:6px; }
+.rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:#fff; color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
+.rail .group-list { overflow:visible; }
+.list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
+.list-heading { display:flex; align-items:center; gap:9px; min-height:36px; margin-bottom:14px; }
+.list-heading h1 { flex:1; font-size:23px; white-space:nowrap; }
+.sidebar-toggle { background:transparent; width:30px; }
+.sidebar-toggle svg { width:20px; }
+.new { border:1px solid #f5dbb6; background:#fff1de; color:#89470f; font-size:13px; border-radius:9px; padding:5px 9px; height:32px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.new svg { width:15px; height:15px; }
+.search { display:flex; gap:8px; margin-bottom:8px; }
+.search-box { display:flex; align-items:center; flex:1; min-width:0; gap:8px; height:38px; background:var(--bg); border:1px solid #dce1ec; border-radius:9px; padding:0 10px; }
+.search-box:focus-within { border-color:#3384b9; box-shadow:0 0 0 2px #3384b918; }
+.search-box svg { width:17px; height:17px; color:#788397; }
+.search input { width:100%; min-width:0; border:0; background:transparent; outline:0; padding:0; color:var(--ink); font-size:14px; }
+.sort-wrap { position:relative; }
+.sort-menu { position:absolute; z-index:8; top:45px; right:0; padding:5px; width:180px; border:1px solid var(--line); border-radius:12px; background:white; box-shadow:0 7px 24px #20283d14; }
+.sort-option { display:flex; align-items:center; gap:9px; width:100%; height:38px; padding:0 9px; font-size:14px; border-radius:7px; text-align:left; }
+.sort-option:hover { background:var(--action); }.sort-option[aria-checked=true] { color:var(--blue); background:#edf7ff; }
+.sort-option .check { width:14px; flex:none; }.sort-option .direction { margin-left:auto; }
+.rows { overflow-y:auto; flex:1; min-height:0; scrollbar-gutter:stable; padding-right:2px; }
+.list-section { margin:0 0 10px; }
+.section-label { font-size:12px; font-weight:550; color:#77808e; margin:0; height:31px; padding:9px 8px 5px; line-height:17px; }
+.row { width:100%; min-height:55px; display:flex; align-items:center; gap:11px; padding:7px 8px; border-radius:11px; text-align:left; }
+.row:hover { background:#f4f7fb; }.row[aria-pressed=true] { background:var(--selection); color:var(--blue); }
+.badge { width:39px; height:39px; border-radius:11px; display:grid; place-items:center; background:var(--tile); color:var(--tone); flex:none; }
+.badge svg { width:65%; height:65%; stroke-width:2; }
+.row-text { flex:1; min-width:0; }.entry-title { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:15px; }
+.row small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.row-star { color:var(--gold); flex:none; margin-left:5px; }.row-star svg { width:19px; height:19px; fill:currentColor; stroke-width:1.2; }
+.list-footer { color:var(--secondary); font-size:12px; padding:9px 8px 0; }
+.detail { padding:20px; overflow-y:auto; min-width:0; }
+.text-action { height:36px; padding:0 12px; border-radius:9px; background:var(--action); font-size:14px; }
+.favorite[aria-pressed=true] { background:#fff4d8; color:var(--gold); }.favorite[aria-pressed=true] svg { fill:currentColor; stroke-width:1.2; }
+.detail-identity { min-width:0; flex:1; }.detail-identity h2 { overflow-wrap:anywhere; }.location { margin-top:6px; display:flex; gap:6px; align-items:center; }.location svg { width:14px; height:14px; }
+.url { color:var(--blue); }.modified { font-size:12px; color:var(--secondary); margin-top:18px; }
+.empty { height:100%; min-height:180px; display:grid; place-content:center; text-align:center; color:var(--secondary); gap:10px; font-size:14px; }.empty svg { margin:auto; width:28px; height:28px; color:#8d98aa; }.empty p { font-size:13px; }
+.notice { position:fixed; z-index:20; top:20px; left:50%; transform:translateX(-50%); padding:10px 15px; max-width:calc(100% - 32px); background:#fff; border:1px solid var(--line); border-radius:11px; box-shadow:0 5px 20px #27345012; font-size:14px; }
+.group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
+.group-dialog::backdrop { background:#20283d33; }
+.group-dialog h2 { margin-bottom:14px; font-size:18px; line-height:24px; }
+.group-dialog label { display:block; margin-bottom:5px; color:var(--secondary); font-size:13px; }
+.group-dialog input { width:100%; height:38px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--ink); }
+.group-dialog input:focus { outline:0; border-color:#3384b9; box-shadow:0 0 0 2px #3384b918; }
+.group-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+.group-dialog-actions .confirm { background:var(--selection); color:var(--blue); }
+.group-dialog-actions .confirm:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+.detail.editing { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
+.entry-editor { display:flex; flex-direction:column; flex:1; min-height:0; width:100%; max-width:720px; }
+.editor-scroll { min-height:0; flex:1; overflow-y:auto; padding:0 3px 16px; margin:0 -3px; }
+.editor-history { margin-inline-start:auto; display:flex; align-items:center; gap:2px; padding:2px; background:var(--action); border-radius:9px; }
+.editor-history .icon-button { width:32px; height:32px; background:transparent; color:var(--secondary); }
+.editor-history .icon-button:hover:enabled,.editor-icon:hover:enabled { background:var(--selection); color:var(--blue); }
+.editor-history svg,.editor-icon svg { width:18px; height:18px; }
+.editor-title { display:block; width:100%; border:0; border-bottom:1px solid transparent; outline:0; padding:0; min-height:32px; resize:none; field-sizing:content; background:transparent; color:var(--ink); font:inherit; line-height:32px; }
+.editor-title:hover { border-bottom-color:var(--line); }
+.editor-title:focus { border-bottom-color:var(--blue); }
+.editor-section { margin-bottom:18px; }
+.editor-row { display:grid; grid-template-columns:minmax(4.5rem,6rem) minmax(0,1fr); align-items:center; gap:8px; margin-bottom:9px; }
+.editor-label { font-size:13px; color:var(--secondary); }
+.editor-control { display:flex; align-items:center; width:100%; min-height:42px; border:1px solid var(--line); border-radius:9px; background:var(--bg); padding:0 4px 0 10px; }
+.editor-control:focus-within { border-color:var(--blue); background:var(--surface); }
+.editor-control input,.editor-control textarea { flex:1; min-width:0; border:0; outline:0; padding:8px 0; background:transparent; color:var(--ink); font:inherit; }
+.editor-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; color:var(--secondary); border-radius:7px; }
+.editor-control.notes-control { align-items:flex-start; padding-top:4px; }
+.notes-control textarea { min-height:72px; resize:vertical; }
+.editor-notes-label { display:block; margin-bottom:6px; }
+.editor-metadata { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 12px; }
+.editor-choice { position:relative; min-width:0; }
+.editor-choice > label,.editor-choice-label { display:block; margin-bottom:5px; }
+.editor-select { position:relative; display:flex; align-items:center; gap:7px; min-height:40px; width:100%; border:1px solid var(--line); border-radius:9px; padding:0 9px; background:var(--bg); color:var(--ink); text-align:start; }
+.editor-select:focus-within { border-color:var(--blue); }
+.editor-select svg { width:16px; height:16px; color:var(--secondary); }
+.editor-select select { appearance:none; width:100%; min-width:0; align-self:stretch; border:0; outline:0; background:transparent; color:inherit; font-size:14px; text-overflow:ellipsis; }
+.editor-select span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+.editor-select::-webkit-details-marker { display:none; }
+.editor-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:10px 0 12px; background:var(--surface); }
+.editor-footer .text-action { min-width:68px; }
+.editor-cancel { background:transparent; color:var(--secondary); }
+.editor-cancel:hover { background:var(--action); }
+.editor-save { background:var(--blue); color:var(--surface); }
+.editor-save:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+.editor-error { color:#a12b42; font-size:13px; margin:5px 0 0; }
+.mobile-back { display:none; }
+@media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
+@media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
+@media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .vault-copy,.sidebar .nav-label,.sidebar .count,.sidebar .group-heading span{display:none;} .vault{justify-content:center;padding:4px 0;} .vault-lock{display:block;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
+.rail .group-heading { justify-content:center; padding:0; }
+.rail .group-heading span { display:none; }
+.rail .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
+.rail .group-add { width:36px; height:36px; }
+@media(max-width:620px) {
+  .sidebar .group-heading { justify-content:center; padding:0; }
+  .sidebar .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
+  .sidebar .group-add { width:44px; height:44px; }
+  .workspace.show-detail { grid-template-columns:minmax(0,1fr); }
+  .workspace.show-detail .sidebar { display:none; }
+  .workspace.show-detail .detail.editing { display:flex; }
+  .editor-footer .text-action,.editor-select { min-height:44px; }
+}
+@media(max-width:930px) and (min-width:621px) {
+  .workspace.editing:not(.rail) .list { display:none; }
+  .workspace.editing:not(.rail) .detail { display:flex; }
+}
+@container editor (max-width:420px) {
+  .editor-row { grid-template-columns:minmax(0,1fr); gap:4px; margin-bottom:10px; }
+  .editor-metadata { grid-template-columns:minmax(0,1fr); gap:9px; }
+}
+.editor-scroll { container:editor / inline-size; }
+.workspace.editing .row:not([aria-pressed=true]):hover,
+.workspace.editing .nav-item:not([aria-pressed=true]):hover { background:transparent; }
+@media(prefers-reduced-motion:no-preference) { button { transition:background-color .12s,color .12s; } }
+.entry-editor,.editor-dialog { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
+.editor-scroll { padding-bottom:22px; }
+.editor-identity { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:13px; margin-bottom:24px; }
+.editor-identity .badge { width:62px; height:62px; border-radius:15px; }
+.editor-identity h2 { min-width:0; }
+.editor-identity .location { overflow-wrap:anywhere; }
+.editor-history { align-self:start; margin-top:1px; }
+.editor-title { padding-block:2px; }
+.editor-title::placeholder { color:#6b768b; }
+.editor-section { margin:0; }
+.editor-section + .editor-section { border-top:1px solid var(--line); padding-top:17px; margin-top:18px; }
+.editor-section-head { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; min-height:36px; margin-bottom:9px; }
+.editor-section-head h3 { margin:0; font-size:15px; font-weight:650; }
+.editor-add { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; gap:5px; background:var(--selection); color:var(--blue); padding:0 9px; font-size:13px; font-weight:550; }
+.editor-add:hover { background:#d4edff; }
+.editor-add svg,.editor-quiet svg { width:16px; height:16px; }
+.editor-quiet { min-height:34px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:5px; color:var(--blue); padding:0 8px; font-size:13px; }
+.editor-quiet:hover,.editor-icon:hover:not(:disabled) { background:var(--editor-hover); }
+.editor-row { grid-template-columns:88px minmax(0,1fr); margin-bottom:9px; }
+.editor-row:has(textarea) { align-items:start; }
+.editor-row:has(textarea) > label { margin-top:10px; }
+.editor-row:last-child { margin-bottom:0; }
+.editor-control { min-height:42px; }
+.editor-control:focus-within { outline:2px solid #277cba1a; }
+.editor-control textarea { width:100%; min-height:72px; resize:vertical; }
+.editor-metadata { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+.editor-select { min-height:42px; }
+.editor-select[data-action]:hover { background:var(--editor-hover); }
+.editor-associated { display:flex; align-items:center; gap:9px; min-height:48px; padding:6px 8px; border-radius:10px; border:1px solid var(--editor-border); }
+.editor-associated + .editor-associated { margin-top:7px; }
+.editor-associated .nav-icon { width:30px; height:30px; border-radius:8px; }
+.editor-associated .nav-icon svg { width:17px; height:17px; }
+.editor-associated strong { display:block; font-size:14px; font-weight:550; overflow-wrap:anywhere; }
+.editor-associated small { display:block; font-size:12px; }
+.editor-item-copy { flex:1; min-width:0; }
+.editor-associated .editor-quiet { flex:none; }
+.editor-associated .danger { color:var(--danger); }
+.editor-files { margin:7px 0 0; padding:0; list-style:none; }
+.editor-files:empty { display:none; }
+.editor-files li { display:flex; align-items:center; gap:8px; padding:3px 8px 3px 13px; font-size:13px; }
+.editor-files li span { flex:1; overflow-wrap:anywhere; }
+.editor-files li button { color:var(--danger); }
+.editor-footer .editor-cancel { color:var(--blue); }
+.editor-dialog { width:min(408px,calc(100% - 28px)); max-height:calc(100dvh - 30px); overflow:auto; }
+.editor-dialog h2 { margin-bottom:12px; }
+.editor-dialog label { display:block; }
+.editor-dialog .editor-dialog-input { margin-top:6px; }
+.editor-dialog .group-dialog-actions { position:sticky; bottom:-20px; background:var(--surface); padding:8px 0 5px; margin-top:9px; }
+.editor-dialog .solid { background:var(--blue); color:white; }
+.editor-dialog .solid:disabled { background:var(--action); color:var(--secondary); opacity:1; }
+.editor-choice-list { margin:4px 0 8px; display:grid; gap:3px; }
+.editor-choice-list button,.tag-option { min-height:42px; display:flex; align-items:center; gap:9px; text-align:left; padding:5px 8px; border-radius:8px; width:100%; }
+.editor-choice-list button:hover,.tag-option:hover { background:var(--editor-hover); }
+.editor-choice-list svg { width:17px; height:17px; color:var(--blue); }
+.editor-choice-list button strong { flex:1; font-weight:550; }
+.editor-dialog summary { cursor:pointer; font-size:13px; color:var(--blue); padding:10px 2px; }
+.editor-dialog .tag-option { display:flex; color:var(--ink); font-size:14px; margin-bottom:0; cursor:pointer; }
+.editor-dialog input[type=checkbox] { width:16px; height:16px; padding:0; accent-color:var(--blue); margin:0; }
+.editor-dialog .editor-check { display:flex; gap:8px; align-items:center; margin-top:13px; }
+.editor-dialog .selected-tags { display:flex; flex-wrap:wrap; gap:5px; margin:10px 0; }
+.editor-dialog .selected-tags:empty { display:none; }
+.editor-dialog .selected-tags button { background:var(--mint); color:#12646b; border-radius:7px; padding:4px 8px; overflow-wrap:anywhere; }
+.editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
+.editor-dialog .template-mark { width:32px; height:32px; border-radius:8px; }
+.editor-dialog .template-mark svg { width:20px; height:20px; color:inherit; }
+.editor-dialog .editor-error { margin-top:8px; }
+.workspace.editing .detail { padding-bottom:0; }
+@container editor (max-width:420px) {
+  .editor-row { grid-template-columns:minmax(0,1fr); }
+  .editor-row:has(textarea) > label { margin-top:0; }
+  .editor-identity { grid-template-columns:auto minmax(0,1fr); gap:9px 11px; margin-bottom:15px; }
+  .editor-identity .badge { width:49px; height:49px; border-radius:12px; }
+  .editor-identity .editor-history { grid-column:1/-1; grid-row:1; }
+  .editor-identity h2,.editor-title { font-size:22px; line-height:28px; }
+  .editor-metadata { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:620px) {
+  :scope:has(.workspace.editing) .preview { height:calc(100dvh - 52px); margin:0 auto; padding-block:12px; display:flex; flex-direction:column; }
+  .workspace.editing { min-height:0; height:auto; flex:1; }
+  .workspace.editing .detail { padding:14px 14px 0; }
+  .editor-dialog .tag-option,.editor-choice-list button,.editor-quiet { min-height:44px; }
+  .editor-add { min-height:44px; }
+}
+.entry-shell { --editor-border:#dfe5ef; --editor-hover:#edf4fa; --danger:#a12b42; }
+.detail.entry-view { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0; }
+.entry-shell .editor-scroll { padding-bottom:20px; }
+.entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 130px; min-height:62px; margin-bottom:14px; }
+.entry-shell .editor-title { padding:0; min-height:32px; line-height:32px; }
+.entry-shell .entry-title-value { display:block; border-bottom:1px solid transparent; line-height:32px; white-space:pre-wrap; }
+.entry-shell .entry-actions { display:flex; align-self:start; align-items:center; justify-content:flex-end; gap:5px; min-height:36px; }
+.entry-shell .entry-actions .editor-history { margin:0; }
+.entry-shell .editor-section + .editor-section { border:0; padding-top:0; margin-top:18px; }
+.entry-shell .editor-section-head { margin-bottom:5px; }
+.entry-shell .field-tools { display:flex; align-items:center; gap:5px; }
+.entry-shell .editor-add { color:var(--blue); background:transparent; padding-inline:8px; }
+.entry-shell .editor-add:hover,.entry-shell .editor-add[aria-expanded=true] { background:var(--selection); }
+.entry-shell .manage-fields[aria-pressed=true] { color:var(--blue); background:var(--selection); }
+.entry-fields-card { border:1px solid var(--editor-border); border-radius:12px; padding:0 12px; }
+.entry-fields-card:empty { display:none; }
+.entry-shell .editor-row { display:block; margin:0; padding:8px 0; }
+.entry-shell .editor-row + .editor-row { border-top:1px solid var(--line); }
+.entry-shell .editor-row:has(textarea) > label { margin:0; }
+.entry-shell .editor-label { display:block; padding-inline:7px; }
+.entry-shell .editor-control { gap:1px; padding:0 3px 0 6px; margin-top:1px; min-height:36px; background:transparent; border-color:transparent; }
+.entry-shell .editor-control input,.entry-shell .editor-control textarea { padding:6px 0; min-height:34px; line-height:22px; }
+.entry-shell .editor-control textarea { field-sizing:content; resize:none; }
+.entry-shell .editor-control:has(textarea) { align-items:start; }
+.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
+.entry-shell .editor-control:focus-within:has(input:focus,textarea:focus) { border-color:#5591b5; background:var(--bg); outline:2px solid #277cba15; }
+.entry-shell .reading-value { flex:1; min-width:0; padding:6px 0; line-height:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.entry-shell .reading-value.url { text-decoration:underline; }
+.entry-shell .reading-value.empty-value { color:var(--secondary); }
+.entry-shell .editor-choice .editor-label { padding:0; }
+.entry-shell .editor-select { min-height:40px; }
+.entry-shell .reading-select { background:var(--surface); }
+.entry-shell .reading-select span { white-space:normal; }
+.entry-shell .editor-associated { border-color:var(--editor-border); }
+.entry-shell .editor-associated .editor-quiet { padding-inline:7px; }
+.entry-shell .editor-quiet.danger { color:var(--danger); }
+.entry-shell .editor-custom { margin:8px 0 0; border:1px solid var(--editor-border); background:var(--bg); border-radius:10px; padding:12px; }
+.entry-shell .editor-custom h4 { margin:0 0 8px; font-size:14px; }
+.entry-shell .editor-custom label { padding:0; }
+.entry-shell .editor-custom input[type=text] { width:100%; min-height:37px; padding:0 8px; margin:4px 0 9px; border:1px solid var(--editor-border); border-radius:7px; background:var(--surface); color:var(--ink); }
+.entry-shell .editor-custom .editor-check { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--secondary); }
+.entry-shell .editor-custom .group-dialog-actions { margin-top:8px; }
+.field-popover { position:fixed; inset:auto; margin:0; width:min(184px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:4px; background:var(--surface); color:var(--ink); border:1px solid #dce3ee; border-radius:9px; box-shadow:0 6px 18px #20283d15; }
+.field-popover button { width:100%; min-height:34px; padding:4px 8px; display:flex; align-items:center; gap:7px; border-radius:6px; text-align:start; font-size:13px; }
+.field-popover button:hover,.field-popover button:focus-visible { background:var(--selection); color:var(--blue); outline-offset:-2px; }
+.field-popover svg { width:16px; height:16px; color:var(--blue); }
+.entry-shell .editor-row .field-manage-action { height:32px; min-height:32px; }
+.entry-shell .title-manage-row { display:flex; align-items:center; justify-content:space-between; padding:6px 5px; }
+.entry-shell .title-manage-row .editor-label { padding-inline:2px; }
+@container editor (max-width:480px) {
+  .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); min-height:0; }
+  .entry-shell .entry-actions { grid-column:1/-1; grid-row:1; }
+  .entry-shell .editor-title,.entry-shell .entry-title-value { line-height:28px; min-height:28px; }
+}
+@media (max-width:930px) and (min-width:621px) {
+  .workspace.show-detail:not(.rail) .list { display:none; }
+  .workspace.show-detail:not(.rail) .detail.entry-view { display:flex; }
+  .workspace.show-detail:not(.rail) .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
+}
+@media (max-width:620px) {
+  :scope:has(.workspace.show-detail) .preview { height:calc(100dvh - 52px); margin:0 auto; padding-block:12px; display:flex; flex-direction:column; }
+  .workspace.show-detail { min-height:0; height:auto; flex:1; }
+  .workspace.show-detail .detail.entry-view { display:flex; padding:14px 14px 0; }
+  .entry-shell .entry-actions .mobile-back { display:inline-grid; margin-right:auto; }
+  .field-popover button { min-height:44px; }
+}
+@container editor (max-width:420px) {
+  .entry-shell .detail-identity h2 { font-size:22px; line-height:28px; }
+}
+@media (max-width:620px) {
+  .workspace:not(.show-detail) .detail.entry-view { display:none; }
+}
+.entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr) 140px; }
+.entry-shell .entry-actions #edit-entry { white-space:nowrap; min-width:52px; }
+form.entry-shell .editor-control { background:#f7f9fc; }
+form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
+@container editor (max-width:480px) {
+  .entry-shell .editor-identity { grid-template-columns:auto minmax(0,1fr); }
+}
+@media (max-width:620px) {
+  .entry-shell .editor-section-head { min-height:44px; }
+}
+#review-generator{display:none}.vault-generator{margin-bottom:10px}.vault-generator .nav-icon{background:var(--selection);color:var(--blue)}.vault-generator .nav-label{font-size:13px}
+.identity{gap:3px}.identity .vault{width:auto;min-width:0;flex:1}.identity .vault:hover{background:none}
+.vault-info-trigger{width:28px;height:28px;border-radius:8px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg{width:17px;height:17px}
+.vault-info{width:270px;max-width:calc(100vw - 42px);top:calc(100% - 7px);left:0;right:auto}.vault-info dl{margin:9px 0 0;display:grid;grid-template-columns:56px minmax(0,1fr);gap:7px 8px}.vault-info dt{color:var(--secondary)}.vault-info dd{margin:0;overflow-wrap:anywhere}.vault-info p{font-size:12px}
+.rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}.rail .vault-info{left:calc(100% + 12px);right:auto;top:40px}
+@media(max-width:620px){#review-generator{display:inline-block}.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}.sidebar .vault-info{left:calc(100% + 6px);right:auto;top:40px;max-width:calc(100vw - 90px)}}
+}
+.gen-dialog { --g-text:var(--ink,var(--text)); --g-muted:var(--secondary,var(--muted)); --g-soft:var(--bg,var(--canvas)); --g-primary:var(--blue,var(--accent)); --g-on-primary:var(--on-accent,#fff); width:min(410px,calc(100% - 28px)); max-height:calc(100dvh - 26px); box-sizing:border-box; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--g-text); box-shadow:0 14px 46px #20283d25; overflow:auto; }
+.gen-dialog::backdrop { background:#20283d34; }
+.gen-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+.gen-head h2 { font-size:20px; line-height:28px; margin:0; font-weight:680; }
+.gen-dialog button { border:0; background:none; border-radius:8px; color:inherit; font-weight:550; font-size:13px; }
+.gen-dialog button:focus-visible { outline:2px solid var(--g-primary); outline-offset:2px; }
+.gen-dialog .gen-icon { font-size:22px; line-height:1; min-width:36px; min-height:36px; background:var(--g-soft); color:var(--g-muted); }
+.gen-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--g-soft); padding:3px; border-radius:10px; margin-bottom:15px; }
+.gen-tabs button { min-height:34px; }
+.gen-tabs button[aria-pressed=true] { background:var(--selection); color:var(--blue,var(--on-selection)); }
+.gen-label { display:block; color:var(--g-muted); font-size:12px; margin-bottom:5px; }
+.gen-output { display:flex; align-items:center; overflow-wrap:anywhere; min-height:58px; border:1px solid var(--line); background:var(--g-soft); border-radius:9px; padding:9px 12px; font:15px/1.45 ui-monospace,monospace; user-select:all; }
+.gen-dialog .gen-status { color:var(--g-muted); min-height:18px; margin:5px 0 11px; font-size:12px; }
+.gen-options { display:grid; gap:10px; font-size:13px; }
+.gen-options input,.gen-options select { accent-color:var(--g-primary); }
+.gen-length { display:grid; grid-template-columns:auto minmax(0,1fr) 27px; gap:10px; align-items:center; }
+.gen-length output { text-align:end; font-variant-numeric:tabular-nums; }
+.gen-types { display:flex; flex-wrap:wrap; gap:4px 12px; }
+.gen-types label,.gen-extra label { display:flex; align-items:center; gap:3px; min-height:28px; }
+.gen-extra summary { cursor:pointer; color:var(--g-muted); min-height:24px; }
+.gen-extra input[type=text],.gen-options select { width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:8px; background:var(--g-soft); color:inherit; }
+.gen-phrase { grid-template-columns:auto 1fr; align-items:center; }
+.gen-phrase .gen-length { grid-column:1/-1; }
+.gen-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:7px; padding-top:13px; margin-top:12px; border-top:1px solid var(--line); }
+.gen-actions button { min-height:38px; padding:0 11px; background:var(--g-soft); }
+.gen-actions button:hover:not(:disabled),.gen-dialog .gen-icon:hover { box-shadow:inset 0 0 0 1px var(--line); }
+.gen-actions button:disabled { opacity:.5; }
+.gen-actions #gen-copy.primary-gen,.gen-actions #gen-use { color:var(--g-on-primary); background:var(--g-primary); }
+@media (max-width:620px) { .gen-dialog button { min-height:44px; } }
+</style>
+</head>
+<body>
+<nav class="review-pages" aria-label="设计稿页面">
+  <a href="#access" data-review-page="access">打开与解锁</a>
+  <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
+</nav>
+<section id="access-view" aria-label="打开与解锁">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+<symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+<symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+<symbol id="icon-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+</defs></svg>
+<main class="review">
+  <header class="review-bar">
+    <span class="review-title">Keelune · 打开与解锁</span>
+    <div class="review-controls">
+      <select id="scenario" aria-label="预览状态">
+        <option value="many">解锁 · 20 个密码库</option>
+        <option value="recent">解锁 · 同名历史库</option>
+        <option value="first">首次打开</option>
+        <option value="historyOnly">无当前库 · 有历史</option>
+        <option value="readonly">解锁 · 只读库</option>
+        <option value="rejected">打开失败 · 无权限</option>
+        <option value="lost">当前库 · 访问失效</option>
+        <option value="wrong">解锁 · 密码错误</option>
+        <option value="loading">启动 · 正在恢复</option>
+        <option value="busy">解锁 · 处理中</option>
+        <option value="long">同名同文件名 · 长路径</option>
+        <option value="opened">解锁成功 · 只读</option>
+      </select>
+      <button id="theme" type="button" aria-pressed="false">深色</button>
+    </div>
+  </header>
+  <section class="window" aria-label="Keelune 页面预览">
+    <button type="button" id="access-generator" class="access-generator"><span aria-hidden="true">✦</span> 生成密码</button>
+    <div class="auth">
+      <header class="hero">
+        <img class="logo" src="../../../apps/desktop/branding/keeplune-mark.png" alt="">
+        <h1 id="heading"></h1>
+        <p id="subtitle" hidden>管理本地密码库</p>
+      </header>
+      <div class="chooser" id="chooser">
+        <div class="current-vault">
+          <button class="chooser-trigger" id="trigger" aria-expanded="false" aria-controls="history-menu"></button>
+          <button type="button" class="history-info" id="current-info" aria-label="当前密码库信息" aria-controls="history-info-panel" aria-expanded="false" hidden></button>
+        </div>
+        <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
+        <section id="history-info-panel" class="history-info-panel" popover="manual" aria-labelledby="history-info-title" tabindex="-1">
+          <header><h2 id="history-info-title"></h2><button type="button" id="history-info-close" class="history-info" aria-label="关闭密码库信息">×</button></header>
+          <dl><dt>文件名</dt><dd id="history-info-file"></dd><dt>所在目录</dt><dd id="history-info-directory"></dd><dt>KDBX 版本</dt><dd id="history-info-version"></dd></dl>
+        </section>
+      </div>
+      <p class="status-line" id="selection-status" hidden></p>
+      <form class="form" id="form">
+        <label for="password">主密码</label>
+        <div class="field">
+          <input type="password" id="password" autocomplete="off" aria-describedby="field-error">
+        </div>
+        <span class="field-error" id="field-error" aria-live="polite"></span>
+        <button class="primary" type="submit" id="unlock">解锁</button>
+      </form>
+      <div class="welcome-actions" id="welcome" hidden>
+        <button class="primary" type="button" data-action="open">打开密码库</button>
+        <button class="secondary" type="button" data-action="create">新建密码库</button>
+      </div>
+      <div class="welcome-actions" id="opened" hidden>
+        <button class="secondary" type="button" data-action="lock">锁定密码库</button>
+      </div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </section>
+  <footer class="review-notes">
+    <span>交互预览使用合成数据。任意非空输入可模拟解锁。</span>
+    <span>打开文件的样本面板只用于演示系统返回的结果。</span>
+  </footer>
+</main>
+<dialog id="picker" aria-labelledby="picker-title">
+  <h2 id="picker-title">模拟系统选文件</h2>
+  <p>选择一种返回结果</p>
+  <div id="file-options"></div>
+  <button class="secondary" id="cancel-picker" type="button">取消</button>
+</dialog>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const icon = name => '<svg class="ico" aria-hidden="true"><use href="#icon-'+name+'"/></svg>';
+const base = [
+  {id:'personal', name:'个人密码库', file:'Personal.kdbx', path:'文稿 / 私人', color:'mint'},
+  {id:'read', name:'个人密码库', file:'Personal-Archive.kdbx', path:'外置磁盘 / 备份', color:'apricot', readonly:true},
+  {id:'team', name:'Team', file:'Team.kdbx', path:'文稿 / 工作', color:'rose'},
+  {id:'missing', name:'旅行密码库', file:'Travel.kdbx', path:'外置磁盘', color:'mint', unavailable:true},
+];
+const files = [
+  {id:'new', name:'工作密码库', file:'Work.kdbx', path:'文稿 / 工作', color:'rose'},
+  {id:'read', ...base[1]},
+  {id:'denied', name:'无权限文件', file:'Private.kdbx', path:'文稿', color:'mint', error:'没有权限读取所选密码库。'},
+  {id:'invalid', name:'无法读取的文件', file:'Damaged.kdbx', path:'下载', color:'apricot', error:'所选文件不是可读取的密码库。'},
+  {id:'large', name:'超限文件', file:'Large.kdbx', path:'下载', color:'rose', error:'所选密码库超过可处理的大小。'},
+];
+let recent = [], current, phase, currentUnavailable = false, toastTimer, pending, pickerTrigger;
+const clone = list => list.map(entry => ({version:entry.readonly ? '4.0' : entry.unavailable ? undefined : '4.1',...entry}));
+function identity(entry) {
+  const node = document.createElement('span');
+  node.className = 'identity';
+  const title = document.createElement('strong');
+  title.textContent = entry.name;
+  node.append(title);
+  return node;
+}
+const infoPanel = $('history-info-panel');
+let infoAnchor;
+function closeHistoryInfo(restoreFocus = false) {
+  if (!infoAnchor) return;
+  const anchor = infoAnchor;
+  infoAnchor = null;
+  anchor.setAttribute('aria-expanded','false');
+  infoPanel.hidePopover();
+  if (restoreFocus && anchor.isConnected) anchor.focus({preventScroll:true});
+}
+function showHistoryInfo(entry, anchor) {
+  if (infoAnchor === anchor) { closeHistoryInfo(true); return; }
+  closeHistoryInfo();
+  infoAnchor = anchor;
+  anchor.setAttribute('aria-expanded','true');
+  $('history-info-title').textContent = entry.name;
+  $('history-info-file').textContent = entry.file;
+  $('history-info-directory').textContent = entry.path || '未知';
+  $('history-info-version').textContent = entry.version || '未知';
+  infoPanel.showPopover();
+  const rect = anchor.getBoundingClientRect(), menu = $('history-menu').getBoundingClientRect();
+  const width = infoPanel.offsetWidth, height = infoPanel.offsetHeight;
+  const side = Math.max(rect.right, menu.right) + 8;
+  const fitsBeside = side + width <= innerWidth - 12;
+  const left = fitsBeside ? side : rect.right - width;
+  const top = fitsBeside ? rect.top : (rect.bottom + height + 18 <= innerHeight ? rect.bottom + 6 : rect.top - height - 6);
+  infoPanel.style.left = Math.max(12,Math.min(left,innerWidth-width-12)) + 'px';
+  infoPanel.style.top = Math.max(12,Math.min(top,innerHeight-height-12)) + 'px';
+  infoPanel.focus({preventScroll:true});
+}
+$('history-info-close').onclick = () => closeHistoryInfo(true);
+$('current-info').innerHTML = icon('info');
+$('current-info').onclick = () => { if (current) showHistoryInfo(current,$('current-info')); };
+function historyItem(entry) {
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.classList.toggle('is-current',entry.id === current?.id);
+  const info = document.createElement('button');
+  info.type = 'button';
+  info.className = 'history-info';
+  info.setAttribute('aria-label',entry.name + '的密码库信息');
+  info.setAttribute('aria-controls','history-info-panel');
+  info.setAttribute('aria-expanded','false');
+  info.innerHTML = icon('info');
+  info.onclick = () => showHistoryInfo(entry,info);
+  item.append(row(entry),info);
+  return item;
+}
+function badge(entry) {
+  const el = document.createElement('span');
+  el.className = 'badge ' + (entry.color || '');
+  el.innerHTML = icon('lock');
+  return el;
+}
+function row(entry, isCandidate = false) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'vault-row';
+  el.dataset.id = entry.id;
+  if (entry.id === current?.id && !isCandidate) el.setAttribute('aria-current','true');
+  const end = document.createElement('span');
+  end.className = 'row-status';
+  if (entry.unavailable || entry.readonly) {
+    const status = document.createElement('span');
+    status.textContent = entry.unavailable ? '不可用' : '只读';
+    end.append(status);
+    if (entry.unavailable) el.classList.add('is-unavailable');
+  }
+  if (entry.id === current?.id && !isCandidate) end.insertAdjacentHTML('beforeend',icon('check'));
+  el.append(...(isCandidate ? [badge(entry)] : []), identity(entry), end);
+  el.addEventListener('click', () => choose(entry));
+  return el;
+}
+function menuAction(text, symbol, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'menu-action';
+  button.dataset.action = action;
+  button.innerHTML = icon(symbol);
+  button.append(document.createTextNode(text));
+  return button;
+}
+function closeMenu(restoreFocus = false) {
+  closeHistoryInfo();
+  $('trigger').setAttribute('aria-expanded','false');
+  $('history-menu').hidden = true;
+  if (restoreFocus && !$('chooser').hidden) $('trigger').focus();
+}
+function sizeMenu() {
+  const windowBounds = document.querySelector('.window').getBoundingClientRect();
+  const triggerBounds = $('trigger').getBoundingClientRect();
+  const below = windowBounds.bottom - triggerBounds.bottom - 16;
+  const above = triggerBounds.top - windowBounds.top - 16;
+  const menu = $('history-menu');
+  menu.dataset.placement = below < 220 && above > below ? 'above' : 'below';
+  menu.style.setProperty('--menu-space', Math.max(120, menu.dataset.placement === 'above' ? above : below) + 'px');
+}
+function toggleMenu(open = $('history-menu').hidden, focus = true) {
+  if (!open) return closeMenu(true);
+  $('trigger').setAttribute('aria-expanded','true');
+  sizeMenu();
+  $('history-menu').hidden = false;
+  if (focus) ($('history-menu').querySelector('input') || $('history-menu').querySelector('[aria-current=true], button'))?.focus({preventScroll:true});
+}
+function notice(message) {
+  clearTimeout(toastTimer);
+  const box = $('toast');
+  box.replaceChildren();
+  box.innerHTML = icon('info');
+  box.append(document.createTextNode(message));
+  box.hidden = false;
+  toastTimer = setTimeout(() => box.hidden = true, 3600);
+}
+function error(message = '') {
+  $('field-error').textContent = message;
+  $('password').setAttribute('aria-invalid', String(Boolean(message)));
+}
+function render() {
+  const welcome = phase === 'welcome';
+  const locked = phase === 'lock' || phase === 'busy';
+  const unlocked = phase === 'opened';
+  $('heading').textContent = unlocked ? current.name : locked ? '解锁密码库' : 'Keelune';
+  $('subtitle').hidden = !welcome;
+  $('chooser').hidden = unlocked || phase === 'loading' || (welcome && !recent.length);
+  $('form').hidden = !locked;
+  $('welcome').hidden = !welcome;
+  $('opened').hidden = !unlocked;
+  $('selection-status').toggleAttribute('data-float', locked);
+  $('selection-status').hidden = phase !== 'loading' && !currentUnavailable && !(unlocked && current?.readonly);
+  $('selection-status').textContent = phase === 'loading' ? '正在打开上次使用的密码库…'
+    : currentUnavailable ? '当前文件无法访问，可从列表切换。'
+    : unlocked && current?.readonly ? '只读' : '';
+  const disabled = phase === 'busy' || currentUnavailable;
+  $('password').disabled = $('unlock').disabled = disabled;
+  $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';
+  $('trigger').disabled = phase === 'busy';
+  $('trigger').replaceChildren();
+  const chosen = current || {name:'选择密码库'};
+  $('current-info').hidden = !current;
+  $('trigger').append(identity(chosen));
+  $('trigger').insertAdjacentHTML('beforeend',icon('chevron'));
+  const menu = $('history-menu');
+  menu.replaceChildren();
+  if (recent.length) {
+    const heading = document.createElement('div');
+    heading.className = 'history-heading';
+    heading.append('最近打开');
+    const count = document.createElement('span');
+    count.className = 'history-count';
+    count.setAttribute('aria-live','polite');
+    heading.append(count);
+    menu.append(heading);
+    const list = document.createElement('div');
+    list.className = 'recent-list';
+    let search;
+    if (recent.length > 7) {
+      const searchBox = document.createElement('div');
+      searchBox.className = 'history-search';
+      searchBox.innerHTML = icon('search') + '<input type="search" placeholder="搜索密码库" aria-label="搜索密码库" autocomplete="off">';
+      search = searchBox.querySelector('input');
+      search.oninput = fill;
+      menu.append(searchBox);
+    }
+    function fill() {
+      closeHistoryInfo();
+      const query = (search?.value || '').trim().toLowerCase();
+      const matches = recent.filter(entry => [entry.name,entry.file,entry.path]
+        .some(value => value?.toLowerCase().includes(query)));
+      count.textContent = query ? matches.length + ' / ' + recent.length : recent.length + ' 个';
+      list.replaceChildren(...matches.map(historyItem));
+      if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = '没有匹配的密码库';
+        list.append(empty);
+      }
+      list.scrollTop = 0;
+    }
+    list.addEventListener('scroll', () => {
+      if (infoAnchor && list.contains(infoAnchor)) closeHistoryInfo(true);
+    });
+    fill();
+    menu.append(list);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'menu-actions';
+  actions.append(menuAction('打开其他密码库…','folder','open'),menuAction('新建密码库','plus','create'));
+  menu.append(actions);
+}
+function choose(entry) {
+  if ($('picker').open) $('picker').close(entry.error || entry.unavailable ? 'rejected' : 'chosen');
+  if (entry.error || entry.unavailable) {
+    closeMenu(true);
+    notice(entry.error || '找不到这个密码库文件。');
+    return;
+  }
+  recent = [{...entry},...recent.filter(item => item.id !== entry.id)];
+  current = recent[0];
+  currentUnavailable = false;
+  phase = 'lock';
+  $('password').value = '';
+  error();
+  closeMenu();
+  render();
+  $('password').focus();
+}
+function reset(scenario) {
+  clearTimeout(pending);
+  clearTimeout(toastTimer);
+  $('toast').hidden = true;
+  $('password').value = '';
+  currentUnavailable = scenario === 'lost';
+  recent = scenario === 'first' ? [] : clone(base);
+  if (scenario === 'many') {
+    const more = [
+      '日常登录','家庭','开发环境','项目协作','财务','测试环境','基础设施','旅行备份',
+      '设备与网络','资料归档','合作项目','个人项目','学习与订阅','旧设备归档','年度归档','工作备份',
+    ];
+    recent.splice(2,0,...more.map((name,index) => ({
+      id:'recent-'+index, name, file:'Vault-'+(index+1)+'.kdbx',
+      path:index === 11 ? '/Users/demo/Documents/项目' : '/Users/demo/Documents/密码库',
+      version:index % 3 ? '4.1' : '4.0',
+    })));
+  }
+  if (scenario === 'long') recent.splice(1,0,{
+    id:'other-personal', name:'个人密码库', file:'Personal.kdbx',
+    path:'外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录', color:'rose'
+  });
+  current = ['first','historyOnly','loading'].includes(scenario) ? null
+    : recent.find(entry => entry.id === (['readonly','opened'].includes(scenario) ? 'read' : 'personal'));
+  phase = ['first','historyOnly'].includes(scenario) ? 'welcome'
+    : scenario === 'opened' ? 'opened'
+    : scenario === 'loading' ? 'loading' : scenario === 'busy' ? 'busy' : 'lock';
+  closeMenu();
+  error(scenario === 'wrong' ? '主密码不正确，请重试。' : '');
+  render();
+  if (['many','recent','long'].includes(scenario)) toggleMenu(true,false);
+  if (scenario === 'rejected') notice('没有权限读取所选密码库。');
+  if (scenario === 'lost') notice('当前密码库已无法访问。');
+}
+$('trigger').addEventListener('click', () => toggleMenu());
+$('scenario').addEventListener('change', event => reset(event.target.value));
+$('theme').addEventListener('click', () => {
+  const dark = document.getElementById('access-view').dataset.theme !== 'dark';
+  document.getElementById('access-view').dataset.theme = dark ? 'dark' : 'light';
+  $('theme').textContent = dark ? '浅色' : '深色';
+  $('theme').setAttribute('aria-pressed',String(dark));
+});
+$('file-options').append(...files.map(entry => row(entry,true)));
+$('cancel-picker').addEventListener('click', () => $('picker').close());
+$('picker').addEventListener('close', () => {
+  if ($('picker').returnValue === 'chosen' && phase === 'lock') $('password').focus();
+  else if (!$('chooser').hidden) $('trigger').focus();
+  else pickerTrigger?.focus();
+});
+window.addEventListener('resize', () => { closeHistoryInfo(); if (!$('history-menu').hidden) sizeMenu(); });
+$('password').addEventListener('input', () => error());
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  if ($('password').disabled) return;
+  if (!$('password').value.length) { error('请输入主密码。'); $('password').focus(); return; }
+  $('password').value = '';
+  error();
+  phase = 'busy'; render();
+  pending = setTimeout(() => {phase = 'opened'; render();}, 520);
+});
+document.addEventListener('click', event => {
+  if (document.getElementById('access-view').hidden) return;
+  const action = event.target.closest('[data-action]');
+  if (action) {
+    closeMenu();
+    if (action.dataset.action === 'open') { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
+    if (action.dataset.action === 'create') notice('新建密码库沿用现有流程。');
+    if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
+    return;
+  }
+  if (infoAnchor && !infoPanel.contains(event.target) && !event.target.closest('.history-info')) closeHistoryInfo();
+  if (!$('chooser').contains(event.target)) closeMenu();
+});
+document.addEventListener('keydown', event => {
+  if (document.getElementById('access-view').hidden) return;
+  if (infoAnchor && event.key === 'Escape') { event.preventDefault(); closeHistoryInfo(true); return; }
+  if ($('history-menu').hidden || infoPanel.contains(event.target)) return;
+  if (event.key === 'Escape') {event.preventDefault();closeMenu(true);return;}
+  if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  if (event.target.matches('input') && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  const buttons = [...$('history-menu').querySelectorAll('.vault-row,.menu-action')];
+  const index = buttons.indexOf(document.activeElement);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+    : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next]?.focus({preventScroll:true});
+});
+$('access-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
+reset('many');
+
+})();
+</script>
+</section>
+<section id="dashboard-view" aria-label="Dashboard 与条目编辑">
+<main class="preview">
+  <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><button id="review-generator" class="text-action" type="button">生成密码</button><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
+  <article class="workspace" id="workspace">
+    <aside class="sidebar">
+      <div class="identity">
+        <div class="vault" id="vault">
+          <img class="vault-mark" src="../../../apps/desktop/branding/keeplune-mark.png" alt="">
+          <span class="vault-copy"><span class="vault-name">个人密码库</span><span class="vault-state" id="access-label" hidden>只读</span></span>
+          <span class="vault-lock" id="vault-lock" data-icon="lock" hidden></span>
+        </div>
+        <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info" title="密码库信息"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
+        <section class="vault-info" id="vault-info" hidden aria-label="密码库信息">
+          <strong>密码库信息</strong>
+          <dl><dt>文件</dt><dd>Personal.kdbx</dd><dt>所在目录</dt><dd>/Users/demo/Documents/密码库</dd><dt>格式版本</dt><dd>KDBX 4.1</dd></dl>
+          <p id="access-note" hidden>只读</p>
+        </section>
+      </div>
+      <nav class="navigation" aria-label="密码库导航">
+        <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="key"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
+        <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
+        <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
+      </nav>
+      <div class="group-heading">
+        <span>分组</span>
+        <div class="group-heading-actions">
+          <span id="group-count"></span>
+          <button type="button" class="group-add" id="new-group" title="新建分组" aria-label="新建分组" data-icon="plus" hidden></button>
+        </div>
+      </div>
+      <nav class="group-list" id="group-list" aria-label="分组"></nav>
+      <div class="footer"><button class="nav-item vault-generator" id="vault-generator" type="button" aria-label="生成密码" title="生成密码"><span class="nav-icon sky" data-icon="dice"></span><span class="nav-label">生成密码</span></button><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
+    </aside>
+    <section class="list" aria-label="条目列表">
+      <div class="list-heading"><button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button><h1 id="list-title">全部条目</h1><button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button></div>
+      <div class="search"><label class="search-box"><span data-icon="search"></span><input id="query" placeholder="搜索条目" aria-label="搜索条目" autocomplete="off"></label><div class="sort-wrap"><button class="icon-button" id="sort" aria-label="排序：标题，升序" title="排序：标题，升序" aria-expanded="false" aria-haspopup="menu" data-icon="sort"></button><div class="sort-menu" id="sort-menu" role="menu" hidden></div></div></div>
+      <div class="rows" id="rows"></div><div class="list-footer" id="total"></div>
+    </section>
+    <section class="detail" id="detail" aria-label="条目详情"></section>
+  </article>
+</main>
+<div class="notice" id="notice" role="status" hidden></div>
+<dialog class="group-dialog" id="group-dialog" aria-labelledby="group-dialog-title">
+  <form id="group-form" method="dialog">
+    <h2 id="group-dialog-title">新建分组</h2>
+    <label for="group-name">分组名称</label>
+    <input id="group-name" autocomplete="off" required autofocus>
+    <div class="group-dialog-actions">
+      <button type="button" class="text-action" id="cancel-group">取消</button>
+      <button type="submit" class="text-action confirm" id="create-group" disabled>创建</button>
+    </div>
+  </form>
+</dialog>
+<template id="entry-editor-template">
+  <form class="entry-editor entry-shell" aria-label="编辑条目" autocomplete="off" novalidate tabindex="-1">
+    <div class="editor-scroll">
+      <header class="editor-identity">
+        <span id="editor-badge"></span>
+        <div class="detail-identity">
+          <h2><textarea rows="1" class="editor-title" name="title" aria-label="条目标题" placeholder="条目标题" aria-describedby="editor-title-error"></textarea><span class="entry-title-value" id="editor-no-title" hidden>无标题</span></h2>
+          <p class="editor-error" id="editor-title-error" hidden>请输入条目标题。</p>
+          <small class="location"><span data-icon="folder"></span><span id="editor-location"></span></small>
+        </div>
+        <div class="entry-actions"><button type="button" class="icon-button mobile-back" data-action="cancel" aria-label="返回详情" data-icon="back"></button><div class="editor-history" role="group" aria-label="草稿撤销与重做">
+          <button type="button" class="icon-button" data-action="undo" aria-label="撤销" title="撤销" data-icon="undo" disabled></button>
+          <button type="button" class="icon-button" data-action="redo" aria-label="重做" title="重做" data-icon="redo" disabled></button>
+        </div></div>
+      </header>
+      <section class="editor-section" aria-labelledby="editor-fields-label">
+        <div class="editor-section-head">
+          <h3 id="editor-fields-label">字段</h3>
+          <div class="field-tools">
+            <button type="button" class="editor-add" data-action="fields" aria-controls="field-popover" aria-expanded="false"><span data-icon="plus"></span>添加字段</button>
+            <button type="button" class="editor-icon manage-fields" data-action="manage-fields" aria-label="管理字段" title="管理字段" aria-pressed="false" data-icon="more"></button>
+            <div class="field-popover" id="field-popover" popover aria-label="添加字段"></div>
+          </div>
+        </div>
+        <div id="editor-fields" class="entry-fields-card"></div>
+        <div class="editor-custom" hidden>
+          <h4>自定义字段</h4>
+          <label class="editor-label" for="draft-field-name">字段名称</label>
+          <input type="text" id="draft-field-name">
+          <label class="editor-check"><input type="checkbox" id="draft-protected">保护此字段</label>
+          <p class="editor-error" role="alert" hidden></p>
+          <div class="group-dialog-actions">
+            <button type="button" class="editor-quiet" data-action="cancel-custom">取消</button>
+            <button type="button" class="text-action confirm" data-action="apply-custom">添加</button>
+          </div>
+        </div>
+      </section>
+      <section class="editor-section" aria-label="分组与标签">
+        <div class="editor-metadata">
+          <div class="editor-choice">
+            <label class="editor-label" for="editor-group">分组</label>
+            <div class="editor-select"><i data-icon="folder" aria-hidden="true"></i><select id="editor-group" name="group"></select><i data-icon="chevron" aria-hidden="true"></i></div>
+          </div>
+          <div class="editor-choice">
+            <div class="editor-label editor-choice-label" id="editor-tags-label">标签</div>
+            <button type="button" class="editor-select" data-action="tags" aria-haspopup="dialog" aria-labelledby="editor-tags-label editor-tag-summary"><i data-icon="tag"></i><span id="editor-tag-summary"></span><i data-icon="chevron"></i></button>
+          </div>
+        </div>
+      </section>
+      <section class="editor-section" aria-label="验证码与附件">
+        <div id="editor-otp" class="editor-associated"></div>
+        <div class="editor-associated">
+          <span class="nav-icon amber" data-icon="paperclip"></span>
+          <div class="editor-item-copy"><strong>附件</strong><small id="editor-file-count" hidden></small></div>
+          <button type="button" class="editor-quiet" data-action="files">添加附件</button>
+          <input id="editor-files-input" type="file" multiple hidden>
+        </div>
+        <ul id="editor-files" class="editor-files"></ul>
+      </section>
+    </div>
+    <div class="editor-footer">
+      <button type="button" class="text-action editor-cancel" data-action="cancel">取消</button>
+      <button type="submit" class="text-action editor-save" id="editor-save" disabled>保存</button>
+    </div>
+  </form>
+</template>
+<dialog class="group-dialog editor-dialog" id="editor-dialog" aria-labelledby="editor-dialog-title">
+  <form id="editor-dialog-form" novalidate autocomplete="off">
+    <h2 id="editor-dialog-title"></h2>
+    <div id="editor-dialog-content"></div>
+    <div class="group-dialog-actions">
+      <button type="button" class="text-action" id="editor-dialog-cancel">关闭</button>
+      <button type="submit" class="text-action solid" id="editor-dialog-apply" hidden>完成</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="group-dialog" id="discard-entry" aria-labelledby="discard-title">
+  <form method="dialog">
+    <h2 id="discard-title">放弃未保存的修改？</h2>
+    <div class="group-dialog-actions">
+      <button class="text-action" value="continue" autofocus>继续编辑</button>
+      <button class="text-action confirm" value="discard">放弃修改</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const glyphs = {
+ key:'<circle cx="7" cy="10" r="4"/><path d="m10 13 9 7m-3-2 2-3m-5 1 2-3"/>',
+ star:'<path d="m12 3 2.8 5.7 6.3.9-4.55 4.4 1.1 6.25L12 17.3l-5.65 2.95 1.1-6.25L2.9 9.6l6.3-.9z"/>',
+ tag:'<path d="M3 4h8l9 9-7 7-9-9zM8 8h.01"/>',
+ folder:'<path d="M3 6h7l2 2h9v11H3z"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ sidebar:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M9 5v14"/>',
+ search:'<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/>',
+ sort:'<path d="M4 7h16M4 12h16M4 17h16M9 4v6m6-1v6m-5-1v6"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M6 15h4"/>',
+ wifi:'<path d="M3 8a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 4a4 4 0 0 1 6 0m-3 4h.01"/>',
+ terminal:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
+ note:'<path d="M6 3h9l4 4v14H6zM9 11h7m-7 4h7"/>',
+ copy:'<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M15 7V3H4v14h4"/>',
+ eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/>',
+ more:'<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>',
+ back:'<path d="m14 5-7 7 7 7"/>',
+ empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
+ undo:'<path d="M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5"/>',
+ redo:'<path d="m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
+ dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+ chevron:'<path d="m6 9 6 6 6-6"/>'
+};
+const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
+function drawIcons(root){
+ root.querySelectorAll('[data-icon]').forEach(el => el.innerHTML=svg(el.dataset.icon));
+}
+drawIcons(document);
+// Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
+const groups=[{id:'work',name:'工作',tone:'amber'},{id:'empty',name:'空分组',tone:'mint'}];
+const entries=[
+ {id:1,title:'Atlas 账号',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'个人'},
+ {id:2,title:'Aurora 控制台',titleKey:'AURORA',icon:'key',tone:'mint',favorite:false,created:'2026-10-24',modified:'2026-11-09',tag:'工作'},
+ {id:3,title:'Beacon 邮箱',titleKey:'BEACON',icon:'key',tone:'amber',favorite:true,created:'2026-10-16',modified:'2026-10-28',tag:'个人'},
+ {id:4,title:'北辰测试卡',titleKey:'BEICHEN',icon:'card',tone:'rose',favorite:false,created:'2026-09-25',modified:'2026-11-02',tag:'个人'},
+ {id:5,title:'部署备忘',titleKey:'BUSHU',icon:'note',tone:'amber',favorite:false,created:'2026-09-14',modified:'2026-10-16',tag:'工作'},
+ {id:6,title:'家庭 Wi-Fi',titleKey:'JIATING',icon:'wifi',tone:'mint',favorite:true,created:'2026-08-13',modified:'2026-09-09',tag:'个人'},
+ {id:7,title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,created:'2026-08-01',modified:'2026-09-03',tag:'工作'},
+ {id:8,title:'云端控制台',titleKey:'YUNDUAN',icon:'key',tone:'amber',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
+ {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'}
+].map(e=>({
+ ...e,group:'work',username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
+ password:'synthetic-only',url:'https://example.invalid',
+ notes:'用于登录演示工作区。',tags:[e.tag],type:e.icon,otp:e.id===2 ? 1 : false,
+}));
+const state={section:'all',active:1,order:'title',descending:false,query:'',access:$('#access').value};
+let noticeTimer;
+const badge=e=>`<span class="badge ${e.tone}">${svg(e.icon)}</span>`;
+const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
+function notice(text){$('#notice').textContent=text;$('#notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#notice').hidden=true,2300);}
+function renderGroups(){
+ $('#group-count').textContent=groups.length;
+ const groupButtons=groups.map(group=>{
+   const button=document.createElement('button');
+   button.className=`nav-item ${group.tone}`;
+   button.dataset.nav=group.id;
+   button.dataset.tip=group.name;
+   button.setAttribute('aria-pressed',String(state.section===group.id));
+   button.setAttribute('aria-label',`分组：${group.name}`);
+   button.innerHTML='<span class="group-monogram"></span><span class="nav-label"></span>';
+   button.firstElementChild.textContent=Array.from(group.name)[0];
+   button.lastElementChild.textContent=group.name;
+   return button;
+ });
+ $('#group-list').replaceChildren(...groupButtons);
+}
+function renderSort(){
+ $('#sort-menu').innerHTML=[['title','标题'],['created','创建日期'],['modified','修改日期']].map(([key,label])=>`<button class="sort-option" role="menuitemradio" aria-checked="${state.order===key}" data-order="${key}"><span class="check">${state.order===key?'✓':''}</span>${label}<span class="direction">${state.order===key?(state.descending?'↓':'↑'):''}</span></button>`).join('');
+ const label=`排序：${{title:'标题',created:'创建日期',modified:'修改日期'}[state.order]}，${state.descending?'降序':'升序'}`;$('#sort').title=label;$('#sort').setAttribute('aria-label',label);
+}
+function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
+function render(){
+ $('#all-count').textContent=entries.length;$('#favorite-count').textContent=entries.filter(e=>e.favorite).length;
+ renderGroups();renderSort();
+ document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
+ const group=groups.find(g=>g.id===state.section);
+ $('#list-title').textContent=state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',tags:'标签：工作'}[state.section]);
+ const list=entries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes('工作'))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+   const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
+ });
+ if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
+ let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
+ const title=escapeText(e.title);
+ html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username || '')}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
+ if(current!==null)html+='</section>';
+ $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${state.query?'没有搜索结果':'暂无条目'}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
+ $('#total').textContent=`${list.length} 个条目`;
+ renderDetail();
+}
+const fieldOrder = {username:0,password:1,url:2,notes:4};
+function fieldsFor(entry) {
+  return entry.fields || Object.keys(standardFields)
+    .filter(key => entry[key] !== undefined).map(key => makeField(key,entry[key]));
+}
+function orderedFields(fields) {
+  return fields.filter(field => field.key !== 'title')
+    .sort((a,b) => (fieldOrder[a.key] ?? 3) - (fieldOrder[b.key] ?? 3));
+}
+function entryAction(label, icon, attributes) {
+  return '<button type="button" class="editor-icon" aria-label="' + escapeText(label) +
+    '" title="' + escapeText(label) + '" ' + attributes + '>' + svg(icon) + '</button>';
+}
+function entryFieldRow(label, value, actions='', id='') {
+  const caption = id ? '<label class="editor-label" for="' + id + '">' + escapeText(label) + '</label>'
+    : '<div class="editor-label">' + escapeText(label) + '</div>';
+  return '<div class="editor-row">' + caption + '<div class="editor-control">' + value + actions + '</div></div>';
+}
+function renderDetail() {
+  const entry = entries.find(item => item.id === state.active);
+  const detail = $('#detail');
+  detail.classList.remove('entry-view');
+  if (!entry) {
+    detail.innerHTML = '<div class="empty">选择条目查看详情</div>';
+    return;
+  }
+  const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
+  const view = document.createElement('div');
+  view.className = 'entry-editor entry-shell';
+  view.append(form.querySelector('.editor-scroll'));
+  const find = selector => view.querySelector(selector);
+  find('.editor-title').remove();
+  find('#editor-title-error').remove();
+  const title = find('#editor-no-title');
+  title.hidden = false;
+  title.textContent = entry.title;
+  find('#editor-badge').innerHTML = badge(entry);
+  find('#editor-location').textContent = locationName(entry.group);
+  find('.entry-actions').innerHTML =
+    '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
+    (state.access === 'write' ? '<button type="button" class="text-action" id="edit-entry">编辑</button>' : '') +
+    '<button type="button" class="icon-button favorite" id="favorite" aria-label="' + (entry.favorite ? '取消收藏' : '收藏') +
+    '" aria-pressed="' + entry.favorite + '">' + svg('star') + '</button>' +
+    '<button type="button" class="icon-button" data-preview="更多操作" aria-label="更多操作">' + svg('more') + '</button>';
+  find('.field-tools').remove();
+  find('.editor-custom').remove();
+  const fields = orderedFields(fieldsFor(entry));
+  find('#editor-fields').innerHTML = fields.map((field,index) => {
+    const masked = field.protected && field.value;
+    const value = masked ? '••••••••••' : field.value;
+    const content = '<span class="reading-value' + (field.key === 'url' && value ? ' url' : '') +
+      (value ? '' : ' empty-value') + '">' + escapeText(value || '未填写') + '</span>';
+    const actions = (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
+      (field.value ? entryAction('复制' + field.label,'copy','data-copy="' + escapeText(field.label) + '"') : '');
+    return entryFieldRow(field.label,content,actions);
+  }).join('');
+  find('#editor-fields').onclick = event => {
+    const button = event.target.closest('[data-read-reveal]');
+    if (!button) return;
+    const field = fields[Number(button.dataset.readReveal)];
+    const visible = button.getAttribute('aria-pressed') === 'true';
+    button.closest('.editor-control').querySelector('.reading-value').textContent = visible ? '••••••••••' : field.value;
+    button.setAttribute('aria-pressed',String(!visible));
+    button.title = (visible ? '显示' : '隐藏') + field.label;
+    button.setAttribute('aria-label',button.title);
+  };
+  const groupName = groups.find(item => item.id === entry.group)?.name || '密码库根目录';
+  const readChoice = (selector, icon, value) => {
+    const control = document.createElement('div');
+    control.className = 'editor-select reading-select';
+    control.innerHTML = svg(icon) + '<span>' + escapeText(value) + '</span>';
+    find(selector).replaceWith(control);
+  };
+  readChoice('#editor-group','folder',groupName);
+  find('.editor-select:has(.reading-select)').replaceWith(find('.reading-select'));
+  readChoice('[data-action=tags]','tag',entry.tags.join('、') || '无标签');
+  find('label[for=editor-group]').removeAttribute('for');
+  const otp = find('#editor-otp');
+  otp.hidden = !entry.otp;
+  if (entry.otp) otp.innerHTML = '<span class="nav-icon mint">' + svg('timer') +
+    '</span><div class="editor-item-copy"><strong>一次性验证码</strong><small>已设置</small></div>';
+  const files = entry.files || [];
+  find('#editor-files-input').remove();
+  find('[data-action=files]').remove();
+  const count = find('#editor-file-count');
+  count.hidden = false;
+  count.textContent = files.length + ' 个附件';
+  count.closest('.editor-associated').hidden = !files.length;
+  find('#editor-files').innerHTML = files.map(name => '<li><span>' + escapeText(name) + '</span></li>').join('');
+  find('[aria-label=验证码与附件]').hidden = !entry.otp && !files.length;
+  const modified = document.createElement('p');
+  modified.className = 'modified';
+  modified.textContent = '最近修改 · ' + entry.modified.replaceAll('-',' / ');
+  find('.editor-scroll').append(modified);
+  drawIcons(view);
+  detail.classList.add('entry-view');
+  detail.replaceChildren(view);
+}
+const standardFields = {title:'标题', username:'用户名', password:'密码', url:'网址', notes:'备注'};
+const templates = [
+  {name:'登录账号', icon:'key', tone:'rose', fields:['title','username','password','url','notes']},
+  {name:'安全笔记', icon:'note', tone:'amber', fields:['title','notes']},
+  {name:'银行卡', icon:'card', tone:'mint', fields:['title','持卡人','卡号','有效期','安全码','notes']},
+  {name:'身份信息', icon:'identity', tone:'sky', fields:['title','姓名','证件号码','出生日期','notes']},
+  {name:'服务器 / SSH', icon:'terminal', tone:'rose', fields:['title','username','password','主机','端口','私钥','notes']},
+];
+Object.assign(glyphs, {
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 6v5l3 2m4-9 2-2"/>',
+  paperclip:'<path d="m9 14 6.7-6.7a2 2 0 0 1 2.8 2.8l-8.1 8.1a4 4 0 0 1-5.7-5.7l9.2-9.2"/>',
+  identity:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><path d="M5.5 16a3 3 0 0 1 6 0m3-6h4m-4 4h4"/>',
+});
+const makeField = (key, value='') => ({
+  key, label:standardFields[key] || key, value,
+  protected:['password','卡号','安全码','证件号码','私钥'].includes(key),
+});
+const dialog = $('#editor-dialog');
+const dialogContent = $('#editor-dialog-content');
+const dialogApply = $('#editor-dialog-apply');
+let submitPanel;
+function editorPanel(title, content, {action, onApply, focus, onDismiss} = {}) {
+  $('#editor-dialog-title').textContent = title;
+  dialogContent.innerHTML = content;
+  dialogApply.textContent = action || '';
+  dialogApply.hidden = !action;
+  dialogApply.disabled = false;
+  $('#editor-dialog-cancel').textContent = action ? '取消' : '关闭';
+  submitPanel = onApply;
+  if (!dialog.open) dialog.showModal();
+  dialog.onclose = onDismiss || null;
+  if (focus) dialogContent.querySelector(focus)?.focus();
+}
+$('#editor-dialog-cancel').onclick = () => dialog.close();
+$('#editor-dialog-form').onsubmit = event => {
+  event.preventDefault();
+  if (!dialogApply.hidden && !dialogApply.disabled) submitPanel?.();
+};
+const draftButton = (action, label, className='editor-quiet') =>
+  '<button type="button" class="' + className + '" data-action="' + action + '">' + label + '</button>';
+function newEditor() {
+  if (state.access !== 'write' || $('form.entry-editor')) return;
+  editorPanel('新建条目', '<div class="editor-choice-list">' +
+    templates.map((template,index) => '<button type="button" data-template="' + index +
+      '"><span class="nav-icon template-mark ' + template.tone + '">' + svg(template.icon) +
+      '</span><strong>' + template.name + '</strong>' + svg('chevron') + '</button>').join('') + '</div>');
+  dialogContent.querySelectorAll('[data-template]').forEach(button => {
+    button.onclick = () => {
+      dialog.close();
+      editSelectedEntry(templates[Number(button.dataset.template)]);
+    };
+  });
+}
+
+function editSelectedEntry(template) {
+  const entry = template ? null : entries.find(item => item.id === state.active);
+  if ((!entry && !template) || state.access !== 'write' || $('form.entry-editor')) return;
+  const workspace = $('#workspace'), detail = $('#detail'), discard = $('#discard-entry');
+  const form = $('#entry-editor-template').content.firstElementChild.cloneNode(true);
+  const find = selector => form.querySelector(selector);
+  const title = find('[name=title]'), group = find('[name=group]');
+  const addButton = find('[data-action=fields]'), addMenu = find('#field-popover');
+  const detailsScroll = detail.querySelector('.editor-scroll')?.scrollTop || 0;
+  let managing = false;
+  const artwork = entry || template;
+  const initialGroup = groups.some(item => item.id === state.section) ? state.section : '';
+  const initial = {
+    fields: entry ? fieldsFor(entry) : template.fields.map(key => makeField(key)),
+    group: entry?.group ?? initialGroup,
+    tags: entry?.tags ?? [],
+    otp: entry?.otp ?? false,
+    files: entry?.files ?? [],
+  };
+  let current = structuredClone(initial);
+  const undo = [], redo = [], visible = new Set();
+  let previousInput = null;
+  const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+  const dirty = () => !same(current,initial);
+  const baseFields = () => orderedFields(current.fields);
+  const titleField = () => current.fields.find(field => field.key === 'title');
+  const fieldMarkup = (field,index) => {
+    const id = 'draft-field-' + index;
+    const control = field.key === 'notes'
+      ? '<textarea id="' + id + '" rows="1" data-index="' + index + '"></textarea>'
+      : '<input id="' + id + '" data-index="' + index + '" ' +
+        (field.protected && !visible.has(field.key) ? 'type="password" autocomplete="new-password"' : 'type="text"') +
+        (field.key === 'url' ? ' inputmode="url"' : '') + '>';
+    const icon = (action,description,name) => entryAction(description,name,'data-action="' + action + '" data-index="' + index + '"');
+    const actions = managing
+      ? (Object.hasOwn(standardFields,field.key) ? '' : manageAction(field,'edit-field','编辑')) + manageAction(field,'remove-field','移除')
+      : (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
+        (field.key === 'password' ? icon('generate','生成密码','dice') : '');
+    return entryFieldRow(field.label,control,actions,id);
+  };
+  function update() {
+    find('#editor-save').disabled = !dirty();
+    find('[data-action=undo]').disabled = !undo.length;
+    find('[data-action=redo]').disabled = !redo.length;
+    find('#editor-location').textContent = locationName(current.group);
+    if (!titleField() || titleField().value.trim()) {
+      find('#editor-title-error').hidden = true;
+      title.removeAttribute('aria-invalid');
+    }
+  }
+  function renderEditor() {
+    title.hidden = !titleField();
+    title.value = titleField()?.value || '';
+    find('#editor-no-title').hidden = Boolean(titleField());
+    const fields = baseFields();
+    const titleAction = managing && titleField() ?
+      '<div class="title-manage-row"><span class="editor-label">标题</span>' + manageAction(titleField(),'remove-field','移除') + '</div>' : '';
+    find('#editor-fields').innerHTML = fields.map(fieldMarkup).join('') + titleAction;
+    find('[data-action=manage-fields]').setAttribute('aria-pressed',String(managing));
+    find('[data-action=manage-fields]').disabled = !current.fields.length && !managing;
+    fields.forEach((field,index) => { find('#draft-field-' + index).value = field.value; });
+    group.value = current.group;
+    const tags = current.tags.join('、') || '无标签';
+    find('#editor-tag-summary').textContent = tags;
+    find('[data-action=tags]').title = tags;
+    find('#editor-otp').innerHTML = '<span class="nav-icon mint">' + svg('timer') +
+      '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
+      (current.otp ? '<small>已设置</small>' : '') + '</div>' +
+      draftButton('otp',current.otp ? '更换' : '设置') +
+      (current.otp ? draftButton('remove-otp','移除','editor-quiet danger') : '');
+    const count = find('#editor-file-count');
+    count.hidden = !current.files.length;
+    count.textContent = current.files.length + ' 个附件';
+    find('#editor-files').innerHTML = current.files.map((name,index) => '<li><span>' + escapeText(name) +
+      '</span><button type="button" class="editor-quiet" data-action="remove-file" data-index="' + index +
+      '" aria-label="移除附件 ' + escapeText(name) + '">移除</button></li>').join('');
+    update();
+  }
+  function change(edit, key = null) {
+    const next = structuredClone(current);
+    edit(next);
+    if (same(next,current)) return;
+    if (!key || previousInput !== key) undo.push(current);
+    redo.length = 0;
+    previousInput = key;
+    current = next;
+    if (key) update();
+    else renderEditor();
+  }
+  function step(from,to) {
+    if (!from.length) return;
+    to.push(current);
+    current = from.pop();
+    previousInput = null;
+    visible.clear();
+    renderEditor();
+  }
+
+  function openAddFields() {
+    const options = Object.entries(standardFields).filter(([key]) => !current.fields.some(field => field.key === key));
+    if (!options.length) { customField(); return; }
+    addMenu.innerHTML = [...options,['custom','自定义字段']].map(([key,label]) =>
+      '<button type="button" data-add="' + key + '">' + svg('plus') + label + '</button>').join('');
+    addMenu.showPopover();
+    positionAddMenu();
+    addButton.setAttribute('aria-expanded','true');
+    addMenu.firstElementChild.focus({preventScroll:true});
+  }
+  function positionAddMenu() {
+    const anchor = addButton.getBoundingClientRect();
+    const menu = addMenu.getBoundingClientRect();
+    addMenu.style.left = Math.max(12,Math.min(innerWidth - menu.width - 12, anchor.right - menu.width)) + 'px';
+    addMenu.style.top = (anchor.bottom + menu.height + 18 <= innerHeight
+      ? anchor.bottom + 6 : Math.max(12,anchor.top - menu.height - 6)) + 'px';
+  }
+  function closeAddMenu() {
+    if (!addMenu.matches(':popover-open')) return;
+    addMenu.hidePopover();
+    addButton.setAttribute('aria-expanded','false');
+  }
+  addMenu.addEventListener('toggle', () => {
+    addButton.setAttribute('aria-expanded',String(addMenu.matches(':popover-open')));
+  });
+  addMenu.addEventListener('keydown', event => {
+    if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const items = [...addMenu.querySelectorAll('button')];
+    const index = items.indexOf(document.activeElement);
+    items[(index + items.length + (event.key === 'ArrowDown' ? 1 : -1)) % items.length].focus();
+  });
+  addMenu.onclick = event => {
+    const button = event.target.closest('[data-add]');
+    if (!button) return;
+    const key = button.dataset.add;
+    closeAddMenu();
+    if (key === 'custom') { customField(); return; }
+    change(next => next.fields.push(makeField(key)));
+    focusField(key);
+  };
+  function focusField(key) {
+    const position = baseFields().findIndex(field => field.key === key);
+    (key === 'title' ? title : find('#draft-field-' + position))?.focus();
+  }
+  const custom = find('.editor-custom'), customName = find('#draft-field-name');
+  const customProtection = find('#draft-protected'), customError = find('.editor-custom .editor-error');
+  const customApply = find('[data-action=apply-custom]');
+  let customKey;
+  function customField(key) {
+    const existing = current.fields.find(field => field.key === key);
+    customKey = key;
+    custom.hidden = false;
+    customError.hidden = true;
+    customName.value = existing?.label || '';
+    customProtection.checked = existing?.protected ?? true;
+    find('.editor-custom h4').textContent = existing ? '编辑自定义字段' : '自定义字段';
+    customApply.textContent = existing ? '完成' : '添加';
+    customApply.disabled = !customName.value.trim();
+    customName.focus();
+  }
+  function closeCustom() {
+    custom.hidden = true;
+    customName.value = '';
+    customKey = undefined;
+  }
+  customName.oninput = () => {
+    customError.hidden = true;
+    customApply.disabled = !customName.value.trim();
+  };
+  function applyCustom() {
+    const name = customName.value.trim(), key = customKey;
+    const existing = current.fields.find(field => field.key === key);
+    const reserved = Object.keys(standardFields).some(item => item === name.toLowerCase()) ||
+      Object.values(standardFields).includes(name) || name.toLowerCase() === 'otp';
+    const duplicate = current.fields.some(field => field.key !== key && field.key.toLowerCase() === name.toLowerCase());
+    if (!name || reserved || duplicate) {
+      customError.hidden = false;
+      customError.textContent = !name ? '请输入字段名称。' : '请使用其他字段名称。';
+      customName.focus();
+      return;
+    }
+    const replacement = {key:name, label:name, value:existing?.value || '', protected:customProtection.checked};
+    closeCustom();
+    if (existing) visible.delete(key);
+    change(next => {
+      if (existing) next.fields = next.fields.map(field => field.key === key ? replacement : field);
+      else next.fields.push(replacement);
+    });
+    focusField(name);
+  }
+  function manageAction(field, action, label) {
+    return '<button type="button" class="editor-quiet field-manage-action' + (action === 'remove-field' ? ' danger' : '') +
+      '" data-action="' + action + '" data-key="' + escapeText(field.key) +
+      '" aria-label="' + label + escapeText(field.label) + '">' + label + '</button>';
+  }
+  function tagsPanel() {
+    const chosen = new Set(current.tags);
+    const tags = new Set([...entries.flatMap(entry => entry.tags),...current.tags,'常用','基础设施','家庭']);
+    editorPanel('选择标签',
+      '<label for="editor-tag-query">搜索或新建标签</label><input id="editor-tag-query" type="search" placeholder="搜索标签">' +
+      '<div id="editor-selected-tags" class="selected-tags"></div><div id="editor-tag-list"></div>',
+      {action:'完成', focus:'#editor-tag-query', onApply() {
+        change(next => { next.tags = [...chosen]; });
+        dialog.close();
+      }});
+    const search = $('#editor-tag-query'), list = $('#editor-tag-list'), picked = $('#editor-selected-tags');
+    function paintTags() {
+      const query = search.value.trim(), visibleTags = [...tags].filter(tag => tag.toLowerCase().includes(query.toLowerCase()));
+      picked.innerHTML = [...chosen].map(tag => '<button type="button" data-untag="' + escapeText(tag) +
+        '" aria-label="取消选择' + escapeText(tag) + '">' + escapeText(tag) + ' ×</button>').join('');
+      list.innerHTML = visibleTags.map(tag => '<label class="tag-option"><input type="checkbox" data-tag="' + escapeText(tag) +
+        '" ' + (chosen.has(tag) ? 'checked' : '') + '><span>' + escapeText(tag) + '</span></label>').join('');
+      if (query && ![...tags].some(tag => tag.toLowerCase() === query.toLowerCase())) {
+        list.insertAdjacentHTML('beforeend','<div class="editor-choice-list"><button type="button" id="draft-new-tag">' +
+          svg('plus') + '<strong>新建「' + escapeText(query) + '」</strong></button></div>');
+      }
+      if (!list.childElementCount) list.innerHTML = '<p class="tag-empty">没有匹配的标签。</p>';
+    }
+    search.oninput = paintTags;
+    list.onchange = event => {
+      const tag = event.target.dataset.tag;
+      if (!tag) return;
+      event.target.checked ? chosen.add(tag) : chosen.delete(tag);
+      paintTags();
+      [...list.querySelectorAll('input')].find(input => input.dataset.tag === tag)?.focus();
+    };
+    list.onclick = event => {
+      if (!event.target.closest('#draft-new-tag')) return;
+      const tag = search.value.trim();
+      tags.add(tag);
+      chosen.add(tag);
+      search.value = '';
+      paintTags();
+      search.focus();
+    };
+    picked.onclick = event => {
+      const button = event.target.closest('[data-untag]');
+      if (!button) return;
+      chosen.delete(button.dataset.untag);
+      paintTags();
+      search.focus();
+    };
+    paintTags();
+  }
+  function otpPanel() {
+    editorPanel(current.otp ? '更换验证码' : '设置验证码',
+      '<label for="editor-otp-key">密钥或配置链接</label><input id="editor-otp-key" type="password" placeholder="粘贴密钥或 otpauth 链接">' +
+      '<p class="editor-error" role="alert" hidden></p>', {
+        action:current.otp ? '更换' : '添加', focus:'#editor-otp-key',
+        onApply() {
+          const value = $('#editor-otp-key').value.trim();
+          const uri = URL.canParse(value) ? new URL(value) : null;
+          const key = uri?.protocol === 'otpauth:' && uri.host === 'totp' ? uri.searchParams.get('secret') || '' : value;
+          if (!/^[a-z2-7]{8,}=*$/i.test(key.replace(/\s+/g,''))) {
+            const error = dialogContent.querySelector('.editor-error');
+            error.textContent = '请输入有效的密钥或 TOTP 配置链接。';
+            error.hidden = false;
+            return;
+          }
+          change(next => { next.otp = (Number(next.otp) || 0) + 1; });
+          dialog.close();
+        },
+        onDismiss:() => {
+          if (dialog.open) return;
+          dialogContent.replaceChildren();
+          find('[data-action=otp]')?.focus();
+        },
+      });
+  }
+
+  const muted = [$('.sidebar'),$('.list'),$('#access')];
+  function closeEditor() {
+    muted.forEach(element => { element.inert = false; });
+    workspace.classList.remove('editing');
+    detail.classList.remove('editing');
+    const scroll = find('.editor-scroll').scrollTop;
+    discard.onclose = null;
+    render();
+    if (entry) {
+      detail.querySelector('.editor-scroll')?.scrollTo({top:scroll});
+      $('#edit-entry')?.focus({preventScroll:true});
+    } else if (innerWidth <= 930) {
+      detail.querySelector('#edit-entry')?.focus({preventScroll:true});
+    } else {
+      $('#new-entry')?.focus({preventScroll:true});
+    }
+  }
+  function cancel() {
+    if (!dirty()) { closeEditor(); return; }
+    discard.returnValue = '';
+    discard.onclose = () => { if (discard.returnValue === 'discard') closeEditor(); };
+    discard.showModal();
+  }
+  drawIcons(form);
+  find('#editor-badge').innerHTML = badge(artwork);
+  group.replaceChildren(new Option('密码库根目录',''),...groups.map(item => new Option(item.name,item.id)));
+  form.addEventListener('focusout', () => { previousInput = null; });
+  form.addEventListener('input', event => {
+    const target = event.target;
+    if (target === title) change(next => { next.fields.find(field => field.key === 'title').value = target.value; },'title');
+    else if (target.dataset.index !== undefined && target.matches('input,textarea')) {
+      const key = baseFields()[Number(target.dataset.index)].key;
+      change(next => { next.fields.find(field => field.key === key).value = target.value; },key);
+    }
+  });
+  group.onchange = () => change(next => { next.group = group.value; });
+  const filesInput = find('#editor-files-input');
+  filesInput.onchange = () => {
+    change(next => { next.files = [...new Set([...next.files,...Array.from(filesInput.files,file => file.name)])]; });
+    filesInput.value = '';
+  };
+  form.addEventListener('click', event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    switch (button.dataset.action) {
+      case 'cancel': cancel(); break;
+      case 'undo': step(undo,redo); break;
+      case 'redo': step(redo,undo); break;
+      case 'fields':
+        if (addMenu.matches(':popover-open')) closeAddMenu();
+        else openAddFields();
+        break;
+      case 'manage-fields':
+        closeCustom();
+        managing = !managing;
+        renderEditor();
+        break;
+      case 'edit-field': customField(button.dataset.key); break;
+      case 'remove-field': {
+        const key = button.dataset.key;
+        if (customKey === key) closeCustom();
+        visible.delete(key);
+        change(next => { next.fields = next.fields.filter(field => field.key !== key); });
+        (find('[data-action=remove-field]') || find('[data-action=manage-fields]')).focus({preventScroll:true});
+        break;
+      }
+      case 'apply-custom': applyCustom(); break;
+      case 'cancel-custom':
+        closeCustom();
+        addButton.focus();
+        break;
+      case 'tags': tagsPanel(); break;
+      case 'otp': otpPanel(); break;
+      case 'remove-otp':
+        change(next => { next.otp = false; });
+        find('[data-action=otp]').focus();
+        break;
+      case 'files': filesInput.click(); break;
+      case 'remove-file': change(next => next.files.splice(index,1)); break;
+      case 'reveal': {
+        const field = baseFields()[index], input = find('#draft-field-' + index);
+        const show = !visible.has(field.key);
+        show ? visible.add(field.key) : visible.delete(field.key);
+        input.type = show ? 'text' : 'password';
+        button.title = (show ? '隐藏' : '显示') + field.label;
+        button.setAttribute('aria-label',button.title);
+        break;
+      }
+      case 'generate':
+        window.openKeeluneGenerator(button, value => {
+          visible.delete('password');
+          change(next => { next.fields.find(field => field.key === 'password').value = value; });
+          find('[data-action=generate]')?.focus();
+        });
+        break;
+    }
+  });
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!custom.hidden) { applyCustom(); return; }
+    if (!dirty()) return;
+    const titleValue = titleField()?.value.trim();
+    if (titleField() && !titleValue) {
+      find('#editor-title-error').hidden = false;
+      title.setAttribute('aria-invalid','true');
+      title.focus();
+      return;
+    }
+    const now = new Date().toISOString().slice(0,10);
+    const saved = entry || {id:Math.max(...entries.map(item => item.id)) + 1,
+      icon:artwork.icon, tone:artwork.tone, favorite:false, created:now};
+    const fallbackTitle = titleValue || '无标题';
+    const titleKey = saved.title === fallbackTitle ? saved.titleKey : fallbackTitle.toUpperCase();
+    Object.assign(saved, current, {title:fallbackTitle, titleKey, modified:now});
+    for (const key of ['username','password','url','notes']) saved[key] = current.fields.find(field => field.key === key)?.value;
+    if (!entry) {
+      entries.push(saved);
+      state.section = 'all';
+      state.query = '';
+      $('#query').value = '';
+      state.active = saved.id;
+    }
+    closeEditor();
+  };
+  form.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      form.requestSubmit();
+    } else if (event.key === 'Enter' && event.target === customName) {
+      event.preventDefault();
+      if (!customApply.disabled) applyCustom();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (addMenu.matches(':popover-open')) { closeAddMenu(); addButton.focus(); }
+      else if (!custom.hidden) { closeCustom(); addButton.focus(); }
+      else cancel();
+    }
+  });
+  muted.forEach(element => { element.inert = true; });
+  workspace.classList.add('editing','show-detail');
+  detail.classList.add('editing');
+  detail.replaceChildren(form);
+  renderEditor();
+  find('.editor-scroll').scrollTop = entry ? detailsScroll : 0;
+  find('.editor-scroll').addEventListener('scroll',() => {
+    if (addMenu.matches(':popover-open')) closeAddMenu();
+  });
+  form.focus({preventScroll:true});
+}
+function renderAccess(){
+ state.access=$('#access').value;
+ const readonly=state.access==='read';
+ $('#access-label').hidden=!readonly;
+ $('#vault-lock').hidden=!readonly;
+ $('#access-note').hidden=!readonly;
+ $('#new-entry').disabled=readonly;
+ $('#new-group').hidden=readonly;
+ renderDetail();
+}
+$('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');};
+$('.sidebar').addEventListener('click',event=>{const nav=event.target.closest('[data-nav]');if(!nav)return;state.section=nav.dataset.nav;render();$('#rows').scrollTop=0;$('#workspace').classList.remove('show-detail');});
+$('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
+$('#query').addEventListener('input',event=>{state.query=event.target.value.trim();render();$('#rows').scrollTop=0;});
+$('#sort').onclick=()=>{const open=$('#sort-menu').hidden;$('#sort-menu').hidden=!open;$('#sort').setAttribute('aria-expanded',String(open));if(open)$('#sort-menu [aria-checked=true]').focus();};
+$('#sort-menu').onclick=event=>{const option=event.target.closest('[data-order]');if(!option)return;const next=option.dataset.order;state.descending=next===state.order?!state.descending:next!=='title';state.order=next;$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');render();$('#rows').scrollTop=0;$('#sort').focus();};
+$('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelectorAll('button')];const index=options.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();options[(index+(event.key==='ArrowDown'?1:2))%3].focus();}};
+$('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
+$('#access').onchange=renderAccess;
+$('#vault-info-trigger').onclick=()=>{
+  const open=$('#vault-info').hidden;
+  $('#vault-info').hidden=!open;
+  $('#vault-info-trigger').setAttribute('aria-expanded',String(open));
+};
+for (const trigger of [$('#review-generator'), $('#vault-generator')]) {
+  trigger.onclick=()=>window.openKeeluneGenerator(trigger);
+}
+$('#new-entry').onclick=newEditor;
+const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
+$('#new-group').onclick=()=>{
+ groupForm.reset();
+ createGroup.disabled=true;
+ groupDialog.showModal();
+};
+groupName.oninput=()=>{createGroup.disabled=!groupName.value.trim();};
+$('#cancel-group').onclick=()=>groupDialog.close();
+groupForm.onsubmit=event=>{
+ event.preventDefault();
+ const name=groupName.value.trim();
+ if(!name || state.access!=='write')return;
+ const id=`group-${groups.length + 1}`;
+ groups.push({id,name,tone:'amber'});
+ state.section=id;
+ state.query='';
+ $('#query').value='';
+ groupDialog.close();
+ $('#workspace').classList.remove('show-detail');
+ render();
+ $('#rows').scrollTop=0;
+};
+$('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
+window.addEventListener('resize',() => {
+  if (!document.querySelector('#field-popover:popover-open')) return;
+  $('#field-popover').hidePopover();
+});
+document.addEventListener('click', event => {
+  if (document.getElementById('dashboard-view').hidden) return;if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}if(!event.target.closest('.identity')){$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');}});
+document.addEventListener('keydown', event => {
+  if (document.getElementById('dashboard-view').hidden) return;if(event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open && !dialog.open && !$('#generator').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#vault-info').hidden=true;$('#vault-info-trigger').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+render();renderAccess();
+if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
+
+})();
+</script>
+</section>
+<dialog id="generator" class="gen-dialog" aria-labelledby="gen-title">
+  <div class="gen-head"><h2 id="gen-title">生成密码</h2><button type="button" class="gen-icon" id="gen-close" aria-label="关闭">×</button></div>
+  <div class="gen-tabs" role="group" aria-label="生成类型">
+    <button type="button" aria-pressed="true" data-gen-mode="random">随机密码</button>
+    <button type="button" aria-pressed="false" data-gen-mode="phrase">易记短语</button>
+  </div>
+  <label class="gen-label" for="gen-output">候选密码</label>
+  <output id="gen-output" class="gen-output" dir="ltr" aria-live="polite"></output>
+  <p id="gen-status" class="gen-status" role="status"></p>
+  <div class="gen-options" id="gen-random">
+    <label class="gen-length">长度 <input type="range" id="gen-length" min="12" max="64" value="24"><output id="gen-length-value" for="gen-length">24</output></label>
+    <div class="gen-types" aria-label="字符类型">
+      <label><input type="checkbox" value="upper" checked> 大写</label><label><input type="checkbox" value="lower" checked> 小写</label>
+      <label><input type="checkbox" value="number" checked> 数字</label><label><input type="checkbox" value="symbol" checked> 符号</label>
+    </div>
+    <details class="gen-extra">
+      <summary>字符排除</summary>
+      <label><input type="checkbox" id="gen-ambiguous" checked> 排除易混淆字符</label>
+      <label for="gen-exclude">排除指定字符</label>
+      <input id="gen-exclude" type="text" autocomplete="off" placeholder="例如 @#%">
+    </details>
+  </div>
+  <div class="gen-options gen-phrase" id="gen-phrase" hidden>
+    <label class="gen-length">词数 <input type="range" id="gen-words" min="4" max="10" value="6"><output id="gen-word-value" for="gen-words">6</output></label>
+    <label for="gen-separator">分隔符</label>
+    <select id="gen-separator"><option value="-">连字符 -</option><option value=".">圆点 .</option><option value=" ">空格</option></select>
+  </div>
+  <div class="gen-actions">
+    <button type="button" id="gen-refresh">重新生成</button>
+    <button type="button" id="gen-copy">复制密码</button>
+    <button type="button" id="gen-use" hidden>填入密码字段</button>
+  </div>
+</dialog>
+<script type="text/plain" id="gen-wordlist">abacus abdomen abdominal abide abiding ability ablaze able abnormal abrasion abrasive abreast abridge abroad abruptly absence absentee absently absinthe absolute absolve abstain abstract absurd accent acclaim acclimate accompany account accuracy accurate accustom acetone achiness aching acid acorn acquaint acquire acre acrobat acronym acting action activate activator active activism activist activity actress acts acutely acuteness aeration aerobics aerosol aerospace afar affair affected affecting affection affidavit affiliate affirm affix afflicted affluent afford affront aflame afloat aflutter afoot afraid afterglow afterlife aftermath aftermost afternoon aged ageless agency agenda agent aggregate aghast agile agility aging agnostic agonize agonizing agony agreeable agreeably agreed agreeing agreement aground ahead ahoy aide aids aim ajar alabaster alarm albatross album alfalfa algebra algorithm alias alibi alienable alienate aliens alike alive alkaline alkalize almanac almighty almost aloe aloft aloha alone alongside aloof alphabet alright although altitude alto aluminum alumni always amaretto amaze amazingly amber ambiance ambiguity ambiguous ambition ambitious ambulance ambush amendable amendment amends amenity amiable amicably amid amigo amino amiss ammonia ammonium amnesty amniotic among amount amperage ample amplifier amplify amply amuck amulet amusable amused amusement amuser amusing anaconda anaerobic anagram anatomist anatomy anchor anchovy ancient android anemia anemic aneurism anew angelfish angelic anger angled angler angles angling angrily angriness anguished angular animal animate animating animation animator anime animosity ankle annex annotate announcer annoying annually annuity anointer another answering antacid antarctic anteater antelope antennae anthem anthill anthology antibody antics antidote antihero antiquely antiques antiquity antirust antitoxic antitrust antiviral antivirus antler antonym antsy anvil anybody anyhow anymore anyone anyplace anything anytime anyway anywhere aorta apache apostle appealing appear appease appeasing appendage appendix appetite appetizer applaud applause apple appliance applicant applied apply appointee appraisal appraiser apprehend approach approval approve apricot april apron aptitude aptly aqua aqueduct arbitrary arbitrate ardently area arena arguable arguably argue arise armadillo armband armchair armed armful armhole arming armless armoire armored armory armrest army aroma arose around arousal arrange array arrest arrival arrive arrogance arrogant arson art ascend ascension ascent ascertain ashamed ashen ashes ashy aside askew asleep asparagus aspect aspirate aspire aspirin astonish astound astride astrology astronaut astronomy astute atlantic atlas atom atonable atop atrium atrocious atrophy attach attain attempt attendant attendee attention attentive attest attic attire attitude attractor attribute atypical auction audacious audacity audible audibly audience audio audition augmented august authentic author autism autistic autograph automaker automated automatic autopilot available avalanche avatar avenge avenging avenue average aversion avert aviation aviator avid avoid await awaken award aware awhile awkward awning awoke awry axis babble babbling babied baboon backache backboard backboned backdrop backed backer backfield backfire backhand backing backlands backlash backless backlight backlit backlog backpack backpedal backrest backroom backshift backside backslid backspace backspin backstab backstage backtalk backtrack backup backward backwash backwater backyard bacon bacteria bacterium badass badge badland badly badness baffle baffling bagel bagful baggage bagged baggie bagginess bagging baggy bagpipe baguette baked bakery bakeshop baking balance balancing balcony balmy balsamic bamboo banana banish banister banjo bankable bankbook banked banker banking banknote bankroll banner bannister banshee banter barbecue barbed barbell barber barcode barge bargraph barista baritone barley barmaid barman barn barometer barrack barracuda barrel barrette barricade barrier barstool bartender barterer bash basically basics basil basin basis basket batboy batch bath baton bats battalion battered battering battery batting battle bauble bazooka blabber bladder blade blah blame blaming blanching blandness blank blaspheme blasphemy blast blatancy blatantly blazer blazing bleach bleak bleep blemish blend bless blighted blimp bling blinked blinker blinking blinks blip blissful blitz blizzard bloated bloating blob blog bloomers blooming blooper blot blouse blubber bluff bluish blunderer blunt blurb blurred blurry blurt blush blustery boaster boastful boasting boat bobbed bobbing bobble bobcat bobsled bobtail bodacious body bogged boggle bogus boil bok bolster bolt bonanza bonded bonding bondless boned bonehead boneless bonelike boney bonfire bonnet bonsai bonus bony boogeyman boogieman book boondocks booted booth bootie booting bootlace bootleg boots boozy borax boring borough borrower borrowing boss botanical botanist botany botch both bottle bottling bottom bounce bouncing bouncy bounding boundless bountiful bovine boxcar boxer boxing boxlike boxy breach breath breeches breeching breeder breeding breeze breezy brethren brewery brewing briar bribe brick bride bridged brigade bright brilliant brim bring brink brisket briskly briskness bristle brittle broadband broadcast broaden broadly broadness broadside broadways broiler broiling broken broker bronchial bronco bronze bronzing brook broom brought browbeat brownnose browse browsing bruising brunch brunette brunt brush brussels brute brutishly bubble bubbling bubbly buccaneer bucked bucket buckle buckshot buckskin bucktooth buckwheat buddhism buddhist budding buddy budget buffalo buffed buffer buffing buffoon buggy bulb bulge bulginess bulgur bulk bulldog bulldozer bullfight bullfrog bullhorn bullion bullish bullpen bullring bullseye bullwhip bully bunch bundle bungee bunion bunkbed bunkhouse bunkmate bunny bunt busboy bush busily busload bust busybody buzz cabana cabbage cabbie cabdriver cable caboose cache cackle cacti cactus caddie caddy cadet cadillac cadmium cage cahoots cake calamari calamity calcium calculate calculus caliber calibrate calm caloric calorie calzone camcorder cameo camera camisole camper campfire camping campsite campus canal canary cancel candied candle candy cane canine canister cannabis canned canning cannon cannot canola canon canopener canopy canteen canyon capable capably capacity cape capillary capital capitol capped capricorn capsize capsule caption captivate captive captivity capture caramel carat caravan carbon cardboard carded cardiac cardigan cardinal cardstock carefully caregiver careless caress caretaker cargo caring carless carload carmaker carnage carnation carnival carnivore carol carpenter carpentry carpool carport carried carrot carrousel carry cartel cartload carton cartoon cartridge cartwheel carve carving carwash cascade case cash casing casino casket cassette casually casualty catacomb catalog catalyst catalyze catapult cataract catatonic catcall catchable catcher catching catchy caterer catering catfight catfish cathedral cathouse catlike catnap catnip catsup cattail cattishly cattle catty catwalk caucasian caucus causal causation cause causing cauterize caution cautious cavalier cavalry caviar cavity cedar celery celestial celibacy celibate celtic cement census ceramics ceremony certainly certainty certified certify cesarean cesspool chafe chaffing chain chair chalice challenge chamber chamomile champion chance change channel chant chaos chaperone chaplain chapped chaps chapter character charbroil charcoal charger charging chariot charity charm charred charter charting chase chasing chaste chastise chastity chatroom chatter chatting chatty cheating cheddar cheek cheer cheese cheesy chef chemicals chemist chemo cherisher cherub chess chest chevron chevy chewable chewer chewing chewy chief chihuahua childcare childhood childish childless childlike chili chill chimp chip chirping chirpy chitchat chivalry chive chloride chlorine choice chokehold choking chomp chooser choosing choosy chop chosen chowder chowtime chrome chubby chuck chug chummy chump chunk churn chute cider cilantro cinch cinema cinnamon circle circling circular circulate circus citable citadel citation citizen citric citrus city civic civil clad claim clambake clammy clamor clamp clamshell clang clanking clapped clapper clapping clarify clarinet clarity clash clasp class clatter clause clavicle claw clay clean clear cleat cleaver cleft clench clergyman clerical clerk clever clicker client climate climatic cling clinic clinking clip clique cloak clobber clock clone cloning closable closure clothes clothing cloud clover clubbed clubbing clubhouse clump clumsily clumsy clunky clustered clutch clutter coach coagulant coastal coaster coasting coastland coastline coat coauthor cobalt cobbler cobweb cocoa coconut cod coeditor coerce coexist coffee cofounder cognition cognitive cogwheel coherence coherent cohesive coil coke cola cold coleslaw coliseum collage collapse collar collected collector collide collie collision colonial colonist colonize colony colossal colt coma come comfort comfy comic coming comma commence commend comment commerce commode commodity commodore common commotion commute commuting compacted compacter compactly compactor companion company compare compel compile comply component composed composer composite compost composure compound compress comprised computer computing comrade concave conceal conceded concept concerned concert conch concierge concise conclude concrete concur condense condiment condition condone conducive conductor conduit cone confess confetti confidant confident confider confiding configure confined confining confirm conflict conform confound confront confused confusing confusion congenial congested congrats congress conical conjoined conjure conjuror connected connector consensus consent console consoling consonant constable constant constrain constrict construct consult consumer consuming contact container contempt contend contented contently contents contest context contort contour contrite control contusion convene convent copartner cope copied copier copilot coping copious copper copy coral cork cornball cornbread corncob cornea corned corner cornfield cornflake cornhusk cornmeal cornstalk corny coronary coroner corporal corporate corral correct corridor corrode corroding corrosive corsage corset cortex cosigner cosmetics cosmic cosmos cosponsor cost cottage cotton couch cough could countable countdown counting countless country county courier covenant cover coveted coveting coyness cozily coziness cozy crabbing crabgrass crablike crabmeat cradle cradling crafter craftily craftsman craftwork crafty cramp cranberry crane cranial cranium crank crate crave craving crawfish crawlers crawling crayfish crayon crazed crazily craziness crazy creamed creamer creamlike crease creasing creatable create creation creative creature credible credibly credit creed creme creole crepe crept crescent crested cresting crestless crevice crewless crewman crewmate crib cricket cried crier crimp crimson cringe cringing crinkle crinkly crisped crisping crisply crispness crispy criteria critter croak crock crook croon crop cross crouch crouton crowbar crowd crown crucial crudely crudeness cruelly cruelness cruelty crumb crummiest crummy crumpet crumpled cruncher crunching crunchy crusader crushable crushed crusher crushing crust crux crying cryptic crystal cubbyhole cube cubical cubicle cucumber cuddle cuddly cufflink culinary culminate culpable culprit cultivate cultural culture cupbearer cupcake cupid cupped cupping curable curator curdle cure curfew curing curled curler curliness curling curly curry curse cursive cursor curtain curtly curtsy curvature curve curvy cushy cusp cussed custard custodian custody customary customer customize customs cut cycle cyclic cycling cyclist cylinder cymbal cytoplasm cytoplast dab dad daffodil dagger daily daintily dainty dairy daisy dallying dance dancing dandelion dander dandruff dandy danger dangle dangling daredevil dares daringly darkened darkening darkish darkness darkroom darling darn dart darwinism dash dastardly data datebook dating daughter daunting dawdler dawn daybed daybreak daycare daydream daylight daylong dayroom daytime dazzler dazzling deacon deafening deafness dealer dealing dealmaker dealt dean debatable debate debating debit debrief debtless debtor debug debunk decade decaf decal decathlon decay deceased deceit deceiver deceiving december decency decent deception deceptive decibel decidable decimal decimeter decipher deck declared decline decode decompose decorated decorator decoy decrease decree dedicate dedicator deduce deduct deed deem deepen deeply deepness deface defacing defame default defeat defection defective defendant defender defense defensive deferral deferred defiance defiant defile defiling define definite deflate deflation deflator deflected deflector defog deforest defraud defrost deftly defuse defy degraded degrading degrease degree dehydrate deity dejected delay delegate delegator delete deletion delicacy delicate delicious delighted delirious delirium deliverer delivery delouse delta deluge delusion deluxe demanding demeaning demeanor demise democracy democrat demote demotion demystify denatured deniable denial denim denote dense density dental dentist denture deny deodorant deodorize departed departure depict deplete depletion deplored deploy deport depose depraved depravity deprecate depress deprive depth deputize deputy derail deranged derby derived desecrate deserve deserving designate designed designer designing deskbound desktop deskwork desolate despair despise despite destiny destitute destruct detached detail detection detective detector detention detergent detest detonate detonator detoxify detract deuce devalue deviancy deviant deviate deviation deviator device devious devotedly devotee devotion devourer devouring devoutly dexterity dexterous diabetes diabetic diabolic diagnoses diagnosis diagram dial diameter diaper diaphragm diary dice dicing dictate dictation dictator difficult diffused diffuser diffusion diffusive dig dilation diligence diligent dill dilute dime diminish dimly dimmed dimmer dimness dimple diner dingbat dinghy dinginess dingo dingy dining dinner diocese dioxide diploma dipped dipper dipping directed direction directive directly directory direness dirtiness disabled disagree disallow disarm disarray disaster disband disbelief disburse discard discern discharge disclose discolor discount discourse discover discuss disdain disengage disfigure disgrace dish disinfect disjoin disk dislike disliking dislocate dislodge disloyal dismantle dismay dismiss dismount disobey disorder disown disparate disparity dispatch dispense dispersal dispersed disperser displace display displease disposal dispose disprove dispute disregard disrupt dissuade distance distant distaste distill distinct distort distract distress district distrust ditch ditto ditzy dividable divided dividend dividers dividing divinely diving divinity divisible divisibly division divisive divorcee dizziness dizzy doable docile dock doctrine document dodge dodgy doily doing dole dollar dollhouse dollop dolly dolphin domain domelike domestic dominion dominoes donated donation donator donor donut doodle doorbell doorframe doorknob doorman doormat doornail doorpost doorstep doorstop doorway doozy dork dormitory dorsal dosage dose dotted doubling douche dove down dowry doze drab dragging dragonfly dragonish dragster drainable drainage drained drainer drainpipe dramatic dramatize drank drapery drastic draw dreaded dreadful dreadlock dreamboat dreamily dreamland dreamless dreamlike dreamt dreamy drearily dreary drench dress drew dribble dried drier drift driller drilling drinkable drinking dripping drippy drivable driven driver driveway driving drizzle drizzly drone drool droop drop-down dropbox dropkick droplet dropout dropper drove drown drowsily drudge drum dry dubbed dubiously duchess duckbill ducking duckling ducktail ducky duct dude duffel dugout duh duke duller dullness duly dumping dumpling dumpster duo dupe duplex duplicate duplicity durable durably duration duress during dusk dust dutiful duty duvet dwarf dweeb dwelled dweller dwelling dwindle dwindling dynamic dynamite dynasty dyslexia dyslexic each eagle earache eardrum earflap earful earlobe early earmark earmuff earphone earpiece earplugs earring earshot earthen earthlike earthling earthly earthworm earthy earwig easeful easel easiest easily easiness easing eastbound eastcoast easter eastward eatable eaten eatery eating eats ebay ebony ebook ecard eccentric echo eclair eclipse ecologist ecology economic economist economy ecosphere ecosystem edge edginess edging edgy edition editor educated education educator eel effective effects efficient effort eggbeater egging eggnog eggplant eggshell egomaniac egotism egotistic either eject elaborate elastic elated elbow eldercare elderly eldest electable election elective elephant elevate elevating elevation elevator eleven elf eligible eligibly eliminate elite elitism elixir elk ellipse elliptic elm elongated elope eloquence eloquent elsewhere elude elusive elves email embargo embark embassy embattled embellish ember embezzle emblaze emblem embody embolism emboss embroider emcee emerald emergency emission emit emote emoticon emotion empathic empathy emperor emphases emphasis emphasize emphatic empirical employed employee employer emporium empower emptier emptiness empty emu enable enactment enamel enchanted enchilada encircle enclose enclosure encode encore encounter encourage encroach encrust encrypt endanger endeared endearing ended ending endless endnote endocrine endorphin endorse endowment endpoint endurable endurance enduring energetic energize energy enforced enforcer engaged engaging engine engorge engraved engraver engraving engross engulf enhance enigmatic enjoyable enjoyably enjoyer enjoying enjoyment enlarged enlarging enlighten enlisted enquirer enrage enrich enroll enslave ensnare ensure entail entangled entering entertain enticing entire entitle entity entomb entourage entrap entree entrench entrust entryway entwine enunciate envelope enviable enviably envious envision envoy envy enzyme epic epidemic epidermal epidermis epidural epilepsy epileptic epilogue epiphany episode equal equate equation equator equinox equipment equity equivocal eradicate erasable erased eraser erasure ergonomic errand errant erratic error erupt escalate escalator escapable escapade escapist escargot eskimo esophagus espionage espresso esquire essay essence essential establish estate esteemed estimate estimator estranged estrogen etching eternal eternity ethanol ether ethically ethics euphemism evacuate evacuee evade evaluate evaluator evaporate evasion evasive even everglade evergreen everybody everyday everyone evict evidence evident evil evoke evolution evolve exact exalted example excavate excavator exceeding exception excess exchange excitable exciting exclaim exclude excluding exclusion exclusive excretion excretory excursion excusable excusably excuse exemplary exemplify exemption exerciser exert exes exfoliate exhale exhaust exhume exile existing exit exodus exonerate exorcism exorcist expand expanse expansion expansive expectant expedited expediter expel expend expenses expensive expert expire expiring explain expletive explicit explode exploit explore exploring exponent exporter exposable expose exposure express expulsion exquisite extended extending extent extenuate exterior external extinct extortion extradite extras extrovert extrude extruding exuberant fable fabric fabulous facebook facecloth facedown faceless facelift faceplate faceted facial facility facing facsimile faction factoid factor factsheet factual faculty fade fading failing falcon fall false falsify fame familiar family famine famished fanatic fancied fanciness fancy fanfare fang fanning fantasize fantastic fantasy fascism fastball faster fasting fastness faucet favorable favorably favored favoring favorite fax feast federal fedora feeble feed feel feisty feline felt-tip feminine feminism feminist feminize femur fence fencing fender ferment fernlike ferocious ferocity ferret ferris ferry fervor fester festival festive festivity fetal fetch fever fiber fiction fiddle fiddling fidelity fidgeting fidgety fifteen fifth fiftieth fifty figment figure figurine filing filled filler filling film filter filth filtrate finale finalist finalize finally finance financial finch fineness finer finicky finished finisher finishing finite finless finlike fiscally fit five flaccid flagman flagpole flagship flagstick flagstone flail flakily flaky flame flammable flanked flanking flannels flap flaring flashback flashbulb flashcard flashily flashing flashy flask flatbed flatfoot flatly flatness flatten flattered flatterer flattery flattop flatware flatworm flavored flavorful flavoring flaxseed fled fleshed fleshy flick flier flight flinch fling flint flip flirt float flock flogging flop floral florist floss flounder flyable flyaway flyer flying flyover flypaper foam foe fog foil folic folk follicle follow fondling fondly fondness fondue font food fool footage football footbath footboard footer footgear foothill foothold footing footless footman footnote footpad footpath footprint footrest footsie footsore footwear footwork fossil foster founder founding fountain fox foyer fraction fracture fragile fragility fragment fragrance fragrant frail frame framing frantic fraternal frayed fraying frays freckled freckles freebase freebee freebie freedom freefall freehand freeing freeload freely freemason freeness freestyle freeware freeway freewill freezable freezing freight french frenzied frenzy frequency frequent fresh fretful fretted friction friday fridge fried friend frighten frightful frigidity frigidly frill fringe frisbee frisk fritter frivolous frolic from front frostbite frosted frostily frosting frostlike frosty froth frown frozen fructose frugality frugally fruit frustrate frying gab gaffe gag gainfully gaining gains gala gallantly galleria gallery galley gallon gallows gallstone galore galvanize gambling game gaming gamma gander gangly gangrene gangway gap garage garbage garden gargle garland garlic garment garnet garnish garter gas gatherer gathering gating gauging gauntlet gauze gave gawk gazing gear gecko geek geiger gem gender generic generous genetics genre gentile gentleman gently gents geography geologic geologist geology geometric geometry geranium gerbil geriatric germicide germinate germless germproof gestate gestation gesture getaway getting getup giant gibberish giblet giddily giddiness giddy gift gigabyte gigahertz gigantic giggle giggling giggly gigolo gilled gills gimmick girdle giveaway given giver giving gizmo gizzard glacial glacier glade gladiator gladly glamorous glamour glance glancing glandular glare glaring glass glaucoma glazing gleaming gleeful glider gliding glimmer glimpse glisten glitch glitter glitzy gloater gloating gloomily gloomy glorified glorifier glorify glorious glory gloss glove glowing glowworm glucose glue gluten glutinous glutton gnarly gnat goal goatskin goes goggles going goldfish goldmine goldsmith golf goliath gonad gondola gone gong good gooey goofball goofiness goofy google goon gopher gore gorged gorgeous gory gosling gossip gothic gotten gout gown grab graceful graceless gracious gradation graded grader gradient grading gradually graduate graffiti grafted grafting grain granddad grandkid grandly grandma grandpa grandson granite granny granola grant granular grape graph grapple grappling grasp grass gratified gratify grating gratitude gratuity gravel graveness graves graveyard gravitate gravity gravy gray grazing greasily greedily greedless greedy green greeter greeting grew greyhound grid grief grievance grieving grievous grill grimace grimacing grime griminess grimy grinch grinning grip gristle grit groggily groggy groin groom groove grooving groovy grope ground grouped grout grove grower growing growl grub grudge grudging grueling gruffly grumble grumbling grumbly grumpily grunge grunt guacamole guidable guidance guide guiding guileless guise gulf gullible gully gulp gumball gumdrop gumminess gumming gummy gurgle gurgling guru gush gusto gusty gutless guts gutter guy guzzler gyration habitable habitant habitat habitual hacked hacker hacking hacksaw had haggler haiku half halogen halt halved halves hamburger hamlet hammock hamper hamster hamstring handbag handball handbook handbrake handcart handclap handclasp handcraft handcuff handed handful handgrip handgun handheld handiness handiwork handlebar handled handler handling handmade handoff handpick handprint handrail handsaw handset handsfree handshake handstand handwash handwork handwoven handwrite handyman hangnail hangout hangover hangup hankering hankie hanky haphazard happening happier happiest happily happiness happy harbor hardcopy hardcore hardcover harddisk hardened hardener hardening hardhat hardhead hardiness hardly hardness hardship hardware hardwired hardwood hardy harmful harmless harmonica harmonics harmonize harmony harness harpist harsh harvest hash hassle haste hastily hastiness hasty hatbox hatchback hatchery hatchet hatching hatchling hate hatless hatred haunt haven hazard hazelnut hazily haziness hazing hazy headache headband headboard headcount headdress headed header headfirst headgear heading headlamp headless headlock headphone headpiece headrest headroom headscarf headset headsman headstand headstone headway headwear heap heat heave heavily heaviness heaving hedge hedging heftiness hefty helium helmet helper helpful helping helpless helpline hemlock hemstitch hence henchman henna herald herbal herbicide herbs heritage hermit heroics heroism herring herself hertz hesitancy hesitant hesitate hexagon hexagram hubcap huddle huddling huff hug hula hulk hull human humble humbling humbly humid humiliate humility humming hummus humongous humorist humorless humorous humpback humped humvee hunchback hundredth hunger hungrily hungry hunk hunter hunting huntress huntsman hurdle hurled hurler hurling hurray hurricane hurried hurry hurt husband hush husked huskiness hut hybrid hydrant hydrated hydration hydrogen hydroxide hyperlink hypertext hyphen hypnoses hypnosis hypnotic hypnotism hypnotist hypnotize hypocrisy hypocrite ibuprofen ice iciness icing icky icon icy idealism idealist idealize ideally idealness identical identify identity ideology idiocy idiom idly igloo ignition ignore iguana illicitly illusion illusive image imaginary imagines imaging imbecile imitate imitation immature immerse immersion imminent immobile immodest immorally immortal immovable immovably immunity immunize impaired impale impart impatient impeach impeding impending imperfect imperial impish implant implement implicate implicit implode implosion implosive imply impolite important importer impose imposing impotence impotency impotent impound imprecise imprint imprison impromptu improper improve improving improvise imprudent impulse impulsive impure impurity iodine iodize ion ipad iphone ipod irate irk iron irregular irrigate irritable irritably irritant irritate islamic islamist isolated isolating isolation isotope issue issuing italicize italics item itinerary itunes ivory ivy jab jackal jacket jackknife jackpot jailbird jailbreak jailer jailhouse jalapeno jam janitor january jargon jarring jasmine jaundice jaunt java jawed jawless jawline jaws jaybird jaywalker jazz jeep jeeringly jellied jelly jersey jester jet jiffy jigsaw jimmy jingle jingling jinx jitters jittery job jockey jockstrap jogger jogging john joining jokester jokingly jolliness jolly jolt jot jovial joyfully joylessly joyous joyride joystick jubilance jubilant judge judgingly judicial judiciary judo juggle juggling jugular juice juiciness juicy jujitsu jukebox july jumble jumbo jump junction juncture june junior juniper junkie junkman junkyard jurist juror jury justice justifier justify justly justness juvenile kabob kangaroo karaoke karate karma kebab keenly keenness keep keg kelp kennel kept kerchief kerosene kettle kick kiln kilobyte kilogram kilometer kilowatt kilt kimono kindle kindling kindly kindness kindred kinetic kinfolk king kinship kinsman kinswoman kissable kisser kissing kitchen kite kitten kitty kiwi kleenex knapsack knee knelt knickers knoll koala kooky kosher krypton kudos kung labored laborer laboring laborious labrador ladder ladies ladle ladybug ladylike lagged lagging lagoon lair lake lance landed landfall landfill landing landlady landless landline landlord landmark landmass landmine landowner landscape landside landslide language lankiness lanky lantern lapdog lapel lapped lapping laptop lard large lark lash lasso last latch late lather latitude latrine latter latticed launch launder laundry laurel lavender lavish laxative lazily laziness lazy lecturer left legacy legal legend legged leggings legible legibly legislate lego legroom legume legwarmer legwork lemon lend length lens lent leotard lesser letdown lethargic lethargy letter lettuce level leverage levers levitate levitator liability liable liberty librarian library licking licorice lid life lifter lifting liftoff ligament likely likeness likewise liking lilac lilly lily limb limeade limelight limes limit limping limpness line lingo linguini linguist lining linked linoleum linseed lint lion lip liquefy liqueur liquid lisp list litigate litigator litmus litter little livable lived lively liver livestock lividly living lizard lubricant lubricate lucid luckily luckiness luckless lucrative ludicrous lugged lukewarm lullaby lumber luminance luminous lumpiness lumping lumpish lunacy lunar lunchbox luncheon lunchroom lunchtime lung lurch lure luridness lurk lushly lushness luster lustfully lustily lustiness lustrous lusty luxurious luxury lying lyrically lyricism lyricist lyrics macarena macaroni macaw mace machine machinist magazine magenta maggot magical magician magma magnesium magnetic magnetism magnetize magnifier magnify magnitude magnolia mahogany maimed majestic majesty majorette majority makeover maker makeshift making malformed malt mama mammal mammary mammogram manager managing manatee mandarin mandate mandatory mandolin manger mangle mango mangy manhandle manhole manhood manhunt manicotti manicure manifesto manila mankind manlike manliness manly manmade manned mannish manor manpower mantis mantra manual many map marathon marauding marbled marbles marbling march mardi margarine margarita margin marigold marina marine marital maritime marlin marmalade maroon married marrow marry marshland marshy marsupial marvelous marxism mascot masculine mashed mashing massager masses massive mastiff matador matchbook matchbox matcher matching matchless material maternal maternity math mating matriarch matrimony matrix matron matted matter maturely maturing maturity mauve maverick maximize maximum maybe mayday mayflower moaner moaning mobile mobility mobilize mobster mocha mocker mockup modified modify modular modulator module moisten moistness moisture molar molasses mold molecular molecule molehill mollusk mom monastery monday monetary monetize moneybags moneyless moneywise mongoose mongrel monitor monkhood monogamy monogram monologue monopoly monorail monotone monotype monoxide monsieur monsoon monstrous monthly monument moocher moodiness moody mooing moonbeam mooned moonlight moonlike moonlit moonrise moonscape moonshine moonstone moonwalk mop morale morality morally morbidity morbidly morphine morphing morse mortality mortally mortician mortified mortify mortuary mosaic mossy most mothball mothproof motion motivate motivator motive motocross motor motto mountable mountain mounted mounting mourner mournful mouse mousiness moustache mousy mouth movable move movie moving mower mowing much muck mud mug mulberry mulch mule mulled mullets multiple multiply multitask multitude mumble mumbling mumbo mummified mummify mummy mumps munchkin mundane municipal muppet mural murkiness murky murmuring muscular museum mushily mushiness mushroom mushy music musket muskiness musky mustang mustard muster mustiness musty mutable mutate mutation mute mutilated mutilator mutiny mutt mutual muzzle myself myspace mystified mystify myth nacho nag nail name naming nanny nanometer nape napkin napped napping nappy narrow nastily nastiness national native nativity natural nature naturist nautical navigate navigator navy nearby nearest nearly nearness neatly neatness nebula nebulizer nectar negate negation negative neglector negligee negligent negotiate nemeses nemesis neon nephew nerd nervous nervy nest net neurology neuron neurosis neurotic neuter neutron never next nibble nickname nicotine niece nifty nimble nimbly nineteen ninetieth ninja nintendo ninth nuclear nuclei nucleus nugget nullify number numbing numbly numbness numeral numerate numerator numeric numerous nuptials nursery nursing nurture nutcase nutlike nutmeg nutrient nutshell nuttiness nutty nuzzle nylon oaf oak oasis oat obedience obedient obituary object obligate obliged oblivion oblivious oblong obnoxious oboe obscure obscurity observant observer observing obsessed obsession obsessive obsolete obstacle obstinate obstruct obtain obtrusive obtuse obvious occultist occupancy occupant occupier occupy ocean ocelot octagon octane october octopus ogle oil oink ointment okay old olive olympics omega omen ominous omission omit omnivore onboard oncoming ongoing onion online onlooker only onscreen onset onshore onslaught onstage onto onward onyx oops ooze oozy opacity opal open operable operate operating operation operative operator opium opossum opponent oppose opposing opposite oppressed oppressor opt opulently osmosis other otter ouch ought ounce outage outback outbid outboard outbound outbreak outburst outcast outclass outcome outdated outdoors outer outfield outfit outflank outgoing outgrow outhouse outing outlast outlet outline outlook outlying outmatch outmost outnumber outplayed outpost outpour output outrage outrank outreach outright outscore outsell outshine outshoot outsider outskirts outsmart outsource outspoken outtakes outthink outward outweigh outwit oval ovary oven overact overall overarch overbid overbill overbite overblown overboard overbook overbuilt overcast overcoat overcome overcook overcrowd overdraft overdrawn overdress overdrive overdue overeager overeater overexert overfed overfeed overfill overflow overfull overgrown overhand overhang overhaul overhead overhear overheat overhung overjoyed overkill overlabor overlaid overlap overlay overload overlook overlord overlying overnight overpass overpay overplant overplay overpower overprice overrate overreach overreact override overripe overrule overrun overshoot overshot oversight oversized oversleep oversold overspend overstate overstay overstep overstock overstuff oversweet overtake overthrow overtime overtly overtone overture overturn overuse overvalue overview overwrite owl oxford oxidant oxidation oxidize oxidizing oxygen oxymoron oyster ozone paced pacemaker pacific pacifier pacifism pacifist pacify padded padding paddle paddling padlock pagan pager paging pajamas palace palatable palm palpable palpitate paltry pampered pamperer pampers pamphlet panama pancake pancreas panda pandemic pang panhandle panic panning panorama panoramic panther pantomime pantry pants pantyhose paparazzi papaya paper paprika papyrus parabola parachute parade paradox paragraph parakeet paralegal paralyses paralysis paralyze paramedic parameter paramount parasail parasite parasitic parcel parched parchment pardon parish parka parking parkway parlor parmesan parole parrot parsley parsnip partake parted parting partition partly partner partridge party passable passably passage passcode passenger passerby passing passion passive passivism passover passport password pasta pasted pastel pastime pastor pastrami pasture pasty patchwork patchy paternal paternity path patience patient patio patriarch patriot patrol patronage patronize pauper pavement paver pavestone pavilion paving pawing payable payback paycheck payday payee payer paying payment payphone payroll pebble pebbly pecan pectin peculiar peddling pediatric pedicure pedigree pedometer pegboard pelican pellet pelt pelvis penalize penalty pencil pendant pending penholder penknife pennant penniless penny penpal pension pentagon pentagram pep perceive percent perch percolate perennial perfected perfectly perfume periscope perish perjurer perjury perkiness perky perm peroxide perpetual perplexed persecute persevere persuaded persuader pesky peso pessimism pessimist pester pesticide petal petite petition petri petroleum petted petticoat pettiness petty petunia phantom phobia phoenix phonebook phoney phonics phoniness phony phosphate photo phrase phrasing placard placate placidly plank planner plant plasma plaster plastic plated platform plating platinum platonic platter platypus plausible plausibly playable playback player playful playgroup playhouse playing playlist playmaker playmate playoff playpen playroom playset plaything playtime plaza pleading pleat pledge plentiful plenty plethora plexiglas pliable plod plop plot plow ploy pluck plug plunder plunging plural plus plutonium plywood poach pod poem poet pogo pointed pointer pointing pointless pointy poise poison poker poking polar police policy polio polish politely polka polo polyester polygon polygraph polymer poncho pond pony popcorn pope poplar popper poppy popsicle populace popular populate porcupine pork porous porridge portable portal portfolio porthole portion portly portside poser posh posing possible possibly possum postage postal postbox postcard posted poster posting postnasal posture postwar pouch pounce pouncing pound pouring pout powdered powdering powdery power powwow pox praising prance prancing pranker prankish prankster prayer praying preacher preaching preachy preamble precinct precise precision precook precut predator predefine predict preface prefix preflight preformed pregame pregnancy pregnant preheated prelaunch prelaw prelude premiere premises premium prenatal preoccupy preorder prepaid prepay preplan preppy preschool prescribe preseason preset preshow president presoak press presume presuming preteen pretended pretender pretense pretext pretty pretzel prevail prevalent prevent preview previous prewar prewashed prideful pried primal primarily primary primate primer primp princess print prior prism prison prissy pristine privacy private privatize prize proactive probable probably probation probe probing probiotic problem procedure process proclaim procreate procurer prodigal prodigy produce product profane profanity professed professor profile profound profusely progeny prognosis program progress projector prologue prolonged promenade prominent promoter promotion prompter promptly prone prong pronounce pronto proofing proofread proofs propeller properly property proponent proposal propose props prorate protector protegee proton prototype protozoan protract protrude proud provable proved proven provided provider providing province proving provoke provoking provolone prowess prowler prowling proximity proxy prozac prude prudishly prune pruning pry psychic public publisher pucker pueblo pug pull pulmonary pulp pulsate pulse pulverize puma pumice pummel punch punctual punctuate punctured pungent punisher punk pupil puppet puppy purchase pureblood purebred purely pureness purgatory purge purging purifier purify purist puritan purity purple purplish purposely purr purse pursuable pursuant pursuit purveyor pushcart pushchair pusher pushiness pushing pushover pushpin pushup pushy putdown putt puzzle puzzling pyramid pyromania python quack quadrant quail quaintly quake quaking qualified qualifier qualify quality qualm quantum quarrel quarry quartered quarterly quarters quartet quench query quicken quickly quickness quicksand quickstep quiet quill quilt quintet quintuple quirk quit quiver quizzical quotable quotation quote rabid race racing racism rack racoon radar radial radiance radiantly radiated radiation radiator radio radish raffle raft rage ragged raging ragweed raider railcar railing railroad railway raisin rake raking rally ramble rambling ramp ramrod ranch rancidity random ranged ranger ranging ranked ranking ransack ranting rants rare rarity rascal rash rasping ravage raven ravine raving ravioli ravishing reabsorb reach reacquire reaction reactive reactor reaffirm ream reanalyze reappear reapply reappoint reapprove rearrange rearview reason reassign reassure reattach reawake rebalance rebate rebel rebirth reboot reborn rebound rebuff rebuild rebuilt reburial rebuttal recall recant recapture recast recede recent recess recharger recipient recital recite reckless reclaim recliner reclining recluse reclusive recognize recoil recollect recolor reconcile reconfirm reconvene recopy record recount recoup recovery recreate rectal rectangle rectified rectify recycled recycler recycling reemerge reenact reenter reentry reexamine referable referee reference refill refinance refined refinery refining refinish reflected reflector reflex reflux refocus refold reforest reformat reformed reformer reformist refract refrain refreeze refresh refried refueling refund refurbish refurnish refusal refuse refusing refutable refute regain regalia regally reggae regime region register registrar registry regress regretful regroup regular regulate regulator rehab reheat rehire rehydrate reimburse reissue reiterate rejoice rejoicing rejoin rekindle relapse relapsing relatable related relation relative relax relay relearn release relenting reliable reliably reliance reliant relic relieve relieving relight relish relive reload relocate relock reluctant rely remake remark remarry rematch remedial remedy remember reminder remindful remission remix remnant remodeler remold remorse remote removable removal removed remover removing rename renderer rendering rendition renegade renewable renewably renewal renewed renounce renovate renovator rentable rental rented renter reoccupy reoccur reopen reorder repackage repacking repaint repair repave repaying repayment repeal repeated repeater repent rephrase replace replay replica reply reporter repose repossess repost repressed reprimand reprint reprise reproach reprocess reproduce reprogram reps reptile reptilian repugnant repulsion repulsive repurpose reputable reputably request require requisite reroute rerun resale resample rescuer reseal research reselect reseller resemble resend resent reset reshape reshoot reshuffle residence residency resident residual residue resigned resilient resistant resisting resize resolute resolved resonant resonate resort resource respect resubmit result resume resupply resurface resurrect retail retainer retaining retake retaliate retention rethink retinal retired retiree retiring retold retool retorted retouch retrace retract retrain retread retreat retrial retrieval retriever retry return retying retype reunion reunite reusable reuse reveal reveler revenge revenue reverb revered reverence reverend reversal reverse reversing reversion revert revisable revise revision revisit revivable revival reviver reviving revocable revoke revolt revolver revolving reward rewash rewind rewire reword rework rewrap rewrite rhyme ribbon ribcage rice riches richly richness rickety ricotta riddance ridden ride riding rifling rift rigging rigid rigor rimless rimmed rind rink rinse rinsing riot ripcord ripeness ripening ripping ripple rippling riptide rise rising risk risotto ritalin ritzy rival riverbank riverbed riverboat riverside riveter riveting roamer roaming roast robbing robe robin robotics robust rockband rocker rocket rockfish rockiness rocking rocklike rockslide rockstar rocky rogue roman romp rope roping roster rosy rotten rotting rotunda roulette rounding roundish roundness roundup roundworm routine routing rover roving royal rubbed rubber rubbing rubble rubdown ruby ruckus rudder rug ruined rule rumble rumbling rummage rumor runaround rundown runner running runny runt runway rupture rural ruse rush rust rut sabbath sabotage sacrament sacred sacrifice sadden saddlebag saddled saddling sadly sadness safari safeguard safehouse safely safeness saffron saga sage sagging saggy said saint sake salad salami salaried salary saline salon saloon salsa salt salutary salute salvage salvaging salvation same sample sampling sanction sanctity sanctuary sandal sandbag sandbank sandbar sandblast sandbox sanded sandfish sanding sandlot sandpaper sandpit sandstone sandstorm sandworm sandy sanitary sanitizer sank santa sapling sappiness sappy sarcasm sarcastic sardine sash sasquatch sassy satchel satiable satin satirical satisfied satisfy saturate saturday sauciness saucy sauna savage savanna saved savings savior savor saxophone say scabbed scabby scalded scalding scale scaling scallion scallop scalping scam scandal scanner scanning scant scapegoat scarce scarcity scarecrow scared scarf scarily scariness scarring scary scavenger scenic schedule schematic scheme scheming schilling schnapps scholar science scientist scion scoff scolding scone scoop scooter scope scorch scorebook scorecard scored scoreless scorer scoring scorn scorpion scotch scoundrel scoured scouring scouting scouts scowling scrabble scraggly scrambled scrambler scrap scratch scrawny screen scribble scribe scribing scrimmage script scroll scrooge scrounger scrubbed scrubber scruffy scrunch scrutiny scuba scuff sculptor sculpture scurvy scuttle secluded secluding seclusion second secrecy secret sectional sector secular securely security sedan sedate sedation sedative sediment seduce seducing segment seismic seizing seldom selected selection selective selector self seltzer semantic semester semicolon semifinal seminar semisoft semisweet senate senator send senior senorita sensation sensitive sensitize sensually sensuous sepia september septic septum sequel sequence sequester series sermon serotonin serpent serrated serve service serving sesame sessions setback setting settle settling setup sevenfold seventeen seventh seventy severity shabby shack shaded shadily shadiness shading shadow shady shaft shakable shakily shakiness shaking shaky shale shallot shallow shame shampoo shamrock shank shanty shape shaping share sharpener sharper sharpie sharply sharpness shawl sheath shed sheep sheet shelf shell shelter shelve shelving sherry shield shifter shifting shiftless shifty shimmer shimmy shindig shine shingle shininess shining shiny ship shirt shivering shock shone shoplift shopper shopping shoptalk shore shortage shortcake shortcut shorten shorter shorthand shortlist shortly shortness shorts shortwave shorty shout shove showbiz showcase showdown shower showgirl showing showman shown showoff showpiece showplace showroom showy shrank shrapnel shredder shredding shrewdly shriek shrill shrimp shrine shrink shrivel shrouded shrubbery shrubs shrug shrunk shucking shudder shuffle shuffling shun shush shut shy siamese siberian sibling siding sierra siesta sift sighing silenced silencer silent silica silicon silk silliness silly silo silt silver similarly simile simmering simple simplify simply sincere sincerity singer singing single singular sinister sinless sinner sinuous sip siren sister sitcom sitter sitting situated situation sixfold sixteen sixth sixties sixtieth sixtyfold sizable sizably size sizing sizzle sizzling skater skating skedaddle skeletal skeleton skeptic sketch skewed skewer skid skied skier skies skiing skilled skillet skillful skimmed skimmer skimming skimpily skincare skinhead skinless skinning skinny skintight skipper skipping skirmish skirt skittle skydiver skylight skyline skype skyrocket skyward slab slacked slacker slacking slackness slacks slain slam slander slang slapping slapstick slashed slashing slate slather slaw sled sleek sleep sleet sleeve slept sliceable sliced slicer slicing slick slider slideshow sliding slighted slighting slightly slimness slimy slinging slingshot slinky slip slit sliver slobbery slogan sloped sloping sloppily sloppy slot slouching slouchy sludge slug slum slurp slush sly small smartly smartness smasher smashing smashup smell smelting smile smilingly smirk smite smith smitten smock smog smoked smokeless smokiness smoking smoky smolder smooth smother smudge smudgy smuggler smuggling smugly smugness snack snagged snaking snap snare snarl snazzy sneak sneer sneeze sneezing snide sniff snippet snipping snitch snooper snooze snore snoring snorkel snort snout snowbird snowboard snowbound snowcap snowdrift snowdrop snowfall snowfield snowflake snowiness snowless snowman snowplow snowshoe snowstorm snowsuit snowy snub snuff snuggle snugly snugness speak spearfish spearhead spearman spearmint species specimen specked speckled specks spectacle spectator spectrum speculate speech speed spellbind speller spelling spendable spender spending spent spew sphere spherical sphinx spider spied spiffy spill spilt spinach spinal spindle spinner spinning spinout spinster spiny spiral spirited spiritism spirits spiritual splashed splashing splashy splatter spleen splendid splendor splice splicing splinter splotchy splurge spoilage spoiled spoiler spoiling spoils spoken spokesman sponge spongy sponsor spoof spookily spooky spool spoon spore sporting sports sporty spotless spotlight spotted spotter spotting spotty spousal spouse spout sprain sprang sprawl spray spree sprig spring sprinkled sprinkler sprint sprite sprout spruce sprung spry spud spur sputter spyglass squabble squad squall squander squash squatted squatter squatting squeak squealer squealing squeamish squeegee squeeze squeezing squid squiggle squiggly squint squire squirt squishier squishy stability stabilize stable stack stadium staff stage staging stagnant stagnate stainable stained staining stainless stalemate staleness stalling stallion stamina stammer stamp stand stank staple stapling starboard starch stardom stardust starfish stargazer staring stark starless starlet starlight starlit starring starry starship starter starting startle startling startup starved starving stash state static statistic statue stature status statute statutory staunch stays steadfast steadier steadily steadying steam steed steep steerable steering steersman stegosaur stellar stem stench stencil step stereo sterile sterility sterilize sterling sternness sternum stew stick stiffen stiffly stiffness stifle stifling stillness stilt stimulant stimulate stimuli stimulus stinger stingily stinging stingray stingy stinking stinky stipend stipulate stir stitch stock stoic stoke stole stomp stonewall stoneware stonework stoning stony stood stooge stool stoop stoplight stoppable stoppage stopped stopper stopping stopwatch storable storage storeroom storewide storm stout stove stowaway stowing straddle straggler strained strainer straining strangely stranger strangle strategic strategy stratus straw stray streak stream street strength strenuous strep stress stretch strewn stricken strict stride strife strike striking strive striving strobe strode stroller strongbox strongly strongman struck structure strudel struggle strum strung strut stubbed stubble stubbly stubborn stucco stuck student studied studio study stuffed stuffing stuffy stumble stumbling stump stung stunned stunner stunning stunt stupor sturdily sturdy styling stylishly stylist stylized stylus suave subarctic subatomic subdivide subdued subduing subfloor subgroup subheader subject sublease sublet sublevel sublime submarine submerge submersed submitter subpanel subpar subplot subprime subscribe subscript subsector subside subsiding subsidize subsidy subsoil subsonic substance subsystem subtext subtitle subtly subtotal subtract subtype suburb subway subwoofer subzero succulent such suction sudden sudoku suds sufferer suffering suffice suffix suffocate suffrage sugar suggest suing suitable suitably suitcase suitor sulfate sulfide sulfite sulfur sulk sullen sulphate sulphuric sultry superbowl superglue superhero superior superjet superman supermom supernova supervise supper supplier supply support supremacy supreme surcharge surely sureness surface surfacing surfboard surfer surgery surgical surging surname surpass surplus surprise surreal surrender surrogate surround survey survival survive surviving survivor sushi suspect suspend suspense sustained sustainer swab swaddling swagger swampland swan swapping swarm sway swear sweat sweep swell swept swerve swifter swiftly swiftness swimmable swimmer swimming swimsuit swimwear swinger swinging swipe swirl switch swivel swizzle swooned swoop swoosh swore sworn swung sycamore sympathy symphonic symphony symptom synapse syndrome synergy synopses synopsis synthesis synthetic syrup system t-shirt tabasco tabby tableful tables tablet tableware tabloid tackiness tacking tackle tackling tacky taco tactful tactical tactics tactile tactless tadpole taekwondo tag tainted take taking talcum talisman tall talon tamale tameness tamer tamper tank tanned tannery tanning tantrum tapeless tapered tapering tapestry tapioca tapping taps tarantula target tarmac tarnish tarot tartar tartly tartness task tassel taste tastiness tasting tasty tattered tattle tattling tattoo taunt tavern thank that thaw theater theatrics thee theft theme theology theorize thermal thermos thesaurus these thesis thespian thicken thicket thickness thieving thievish thigh thimble thing think thinly thinner thinness thinning thirstily thirsting thirsty thirteen thirty thong thorn those thousand thrash thread threaten threefold thrift thrill thrive thriving throat throbbing throng throttle throwaway throwback thrower throwing thud thumb thumping thursday thus thwarting thyself tiara tibia tidal tidbit tidiness tidings tidy tiger tighten tightly tightness tightrope tightwad tigress tile tiling till tilt timid timing timothy tinderbox tinfoil tingle tingling tingly tinker tinkling tinsel tinsmith tint tinwork tiny tipoff tipped tipper tipping tiptoeing tiptop tiring tissue trace tracing track traction tractor trade trading tradition traffic tragedy trailing trailside train traitor trance tranquil transfer transform translate transpire transport transpose trapdoor trapeze trapezoid trapped trapper trapping traps trash travel traverse travesty tray treachery treading treadmill treason treat treble tree trekker tremble trembling tremor trench trend trespass triage trial triangle tribesman tribunal tribune tributary tribute triceps trickery trickily tricking trickle trickster tricky tricolor tricycle trident tried trifle trifocals trillion trilogy trimester trimmer trimming trimness trinity trio tripod tripping triumph trivial trodden trolling trombone trophy tropical tropics trouble troubling trough trousers trout trowel truce truck truffle trump trunks trustable trustee trustful trusting trustless truth try tubby tubeless tubular tucking tuesday tug tuition tulip tumble tumbling tummy turban turbine turbofan turbojet turbulent turf turkey turmoil turret turtle tusk tutor tutu tux tweak tweed tweet tweezers twelve twentieth twenty twerp twice twiddle twiddling twig twilight twine twins twirl twistable twisted twister twisting twisty twitch twitter tycoon tying tyke udder ultimate ultimatum ultra umbilical umbrella umpire unabashed unable unadorned unadvised unafraid unaired unaligned unaltered unarmored unashamed unaudited unawake unaware unbaked unbalance unbeaten unbend unbent unbiased unbitten unblended unblessed unblock unbolted unbounded unboxed unbraided unbridle unbroken unbuckled unbundle unburned unbutton uncanny uncapped uncaring uncertain unchain unchanged uncharted uncheck uncivil unclad unclaimed unclamped unclasp uncle unclip uncloak unclog unclothed uncoated uncoiled uncolored uncombed uncommon uncooked uncork uncorrupt uncounted uncouple uncouth uncover uncross uncrown uncrushed uncured uncurious uncurled uncut undamaged undated undaunted undead undecided undefined underage underarm undercoat undercook undercut underdog underdone underfed underfeed underfoot undergo undergrad underhand underline underling undermine undermost underpaid underpass underpay underrate undertake undertone undertook undertow underuse underwear underwent underwire undesired undiluted undivided undocked undoing undone undrafted undress undrilled undusted undying unearned unearth unease uneasily uneasy uneatable uneaten unedited unelected unending unengaged unenvied unequal unethical uneven unexpired unexposed unfailing unfair unfasten unfazed unfeeling unfiled unfilled unfitted unfitting unfixable unfixed unflawed unfocused unfold unfounded unframed unfreeze unfrosted unfrozen unfunded unglazed ungloved unglue ungodly ungraded ungreased unguarded unguided unhappily unhappy unharmed unhealthy unheard unhearing unheated unhelpful unhidden unhinge unhitched unholy unhook unicorn unicycle unified unifier uniformed uniformly unify unimpeded uninjured uninstall uninsured uninvited union uniquely unisexual unison unissued unit universal universe unjustly unkempt unkind unknotted unknowing unknown unlaced unlatch unlawful unleaded unlearned unleash unless unleveled unlighted unlikable unlimited unlined unlinked unlisted unlit unlivable unloaded unloader unlocked unlocking unlovable unloved unlovely unloving unluckily unlucky unmade unmanaged unmanned unmapped unmarked unmasked unmasking unmatched unmindful unmixable unmixed unmolded unmoral unmovable unmoved unmoving unnamable unnamed unnatural unneeded unnerve unnerving unnoticed unopened unopposed unpack unpadded unpaid unpainted unpaired unpaved unpeeled unpicked unpiloted unpinned unplanned unplanted unpleased unpledged unplowed unplug unpopular unproven unquote unranked unrated unraveled unreached unread unreal unreeling unrefined unrelated unrented unrest unretired unrevised unrigged unripe unrivaled unroasted unrobed unroll unruffled unruly unrushed unsaddle unsafe unsaid unsalted unsaved unsavory unscathed unscented unscrew unsealed unseated unsecured unseeing unseemly unseen unselect unselfish unsent unsettled unshackle unshaken unshaved unshaven unsheathe unshipped unsightly unsigned unskilled unsliced unsmooth unsnap unsocial unsoiled unsold unsolved unsorted unspoiled unspoken unstable unstaffed unstamped unsteady unsterile unstirred unstitch unstopped unstuck unstuffed unstylish unsubtle unsubtly unsuited unsure unsworn untagged untainted untaken untamed untangled untapped untaxed unthawed unthread untidy untie until untimed untimely untitled untoasted untold untouched untracked untrained untreated untried untrimmed untrue untruth unturned untwist untying unusable unused unusual unvalued unvaried unvarying unveiled unveiling unvented unviable unvisited unvocal unwanted unwarlike unwary unwashed unwatched unweave unwed unwelcome unwell unwieldy unwilling unwind unwired unwitting unwomanly unworldly unworn unworried unworthy unwound unwoven unwrapped unwritten unzip upbeat upchuck upcoming upcountry update upfront upgrade upheaval upheld uphill uphold uplifted uplifting upload upon upper upright uprising upriver uproar uproot upscale upside upstage upstairs upstart upstate upstream upstroke upswing uptake uptight uptown upturned upward upwind uranium urban urchin urethane urgency urgent urging urologist urology usable usage useable used uselessly user usher usual utensil utility utilize utmost utopia utter vacancy vacant vacate vacation vagabond vagrancy vagrantly vaguely vagueness valiant valid valium valley valuables value vanilla vanish vanity vanquish vantage vaporizer variable variably varied variety various varmint varnish varsity varying vascular vaseline vastly vastness veal vegan veggie vehicular velcro velocity velvet vendetta vending vendor veneering vengeful venomous ventricle venture venue venus verbalize verbally verbose verdict verify verse version versus vertebrae vertical vertigo very vessel vest veteran veto vexingly viability viable vibes vice vicinity victory video viewable viewer viewing viewless viewpoint vigorous village villain vindicate vineyard vintage violate violation violator violet violin viper viral virtual virtuous virus visa viscosity viscous viselike visible visibly vision visiting visitor visor vista vitality vitalize vitally vitamins vivacious vividly vividness vixen vocalist vocalize vocally vocation voice voicing void volatile volley voltage volumes voter voting voucher vowed vowel voyage wackiness wad wafer waffle waged wager wages waggle wagon wake waking walk walmart walnut walrus waltz wand wannabe wanted wanting wasabi washable washbasin washboard washbowl washcloth washday washed washer washhouse washing washout washroom washstand washtub wasp wasting watch water waviness waving wavy whacking whacky wham wharf wheat whenever whiff whimsical whinny whiny whisking whoever whole whomever whoopee whooping whoops why wick widely widen widget widow width wieldable wielder wife wifi wikipedia wildcard wildcat wilder wildfire wildfowl wildland wildlife wildly wildness willed willfully willing willow willpower wilt wimp wince wincing wind wing winking winner winnings winter wipe wired wireless wiring wiry wisdom wise wish wisplike wispy wistful wizard wobble wobbling wobbly wok wolf wolverine womanhood womankind womanless womanlike womanly womb woof wooing wool woozy word work worried worrier worrisome worry worsening worshiper worst wound woven wow wrangle wrath wreath wreckage wrecker wrecking wrench wriggle wriggly wrinkle wrinkly wrist writing written wrongdoer wronged wrongful wrongly wrongness wrought xbox xerox yahoo yam yanking yapping yard yarn yeah yearbook yearling yearly yearning yeast yelling yelp yen yesterday yiddish yield yin yippee yo-yo yodel yoga yogurt yonder yoyo yummy zap zealous zebra zen zeppelin zero zestfully zesty zigzagged zipfile zipping zippy zips zit zodiac zombie zone zoning zookeeper zoologist zoology zoom</script>
+<script>(() => {
+  const byId = id => document.getElementById(id);
+  const panel = byId('generator'), result = byId('gen-output'), status = byId('gen-status');
+  const copy = byId('gen-copy'), use = byId('gen-use');
+  const words = document.getElementById('gen-wordlist').textContent.trim().split(/\s+/);
+  const alphabets = {
+    upper:'ABCDEFGHIJKLMNOPQRSTUVWXYZ', lower:'abcdefghijklmnopqrstuvwxyz',
+    number:'0123456789', symbol:'!@#$%^&*()-_=+[]{}:,.?',
+  };
+  let mode, candidate, apply, origin;
+  function pick(size) {
+    const buffer = new Uint32Array(1);
+    const limit = 2 ** 32 - (2 ** 32 % size);
+    do crypto.getRandomValues(buffer); while (buffer[0] >= limit);
+    return buffer[0] % size;
+  }
+  function generate() {
+    const length = Number(byId('gen-length').value), count = Number(byId('gen-words').value);
+    byId('gen-length-value').value = length;
+    byId('gen-word-value').value = count;
+    const excluded = new Set(byId('gen-exclude').value +
+      (byId('gen-ambiguous').checked ? 'O0Il1o' : ''));
+    const sets = [...panel.querySelectorAll('#gen-random .gen-types input:checked')]
+      .map(input => [...alphabets[input.value]].filter(char => !excluded.has(char)));
+    if (mode === 'phrase') {
+      candidate = Array.from({length:count}, () => words[pick(words.length)]).join(byId('gen-separator').value);
+    } else if (sets.length && sets.every(set => set.length)) {
+      const pool = sets.flat();
+      const password = sets.map(set => set[pick(set.length)]);
+      while (password.length < length) password.push(pool[pick(pool.length)]);
+      for (let i = password.length - 1; i > 0; i--) {
+        const j = pick(i + 1);
+        [password[i],password[j]] = [password[j],password[i]];
+      }
+      candidate = password.join('');
+    } else candidate = '';
+    result.value = candidate || '—';
+    status.textContent = candidate ? '' : '请保留至少一类可用字符。';
+    copy.disabled = use.disabled = !candidate;
+  }
+  function setMode(next) {
+    mode = next;
+    byId('gen-random').hidden = next !== 'random';
+    byId('gen-phrase').hidden = next !== 'phrase';
+    panel.querySelectorAll('[data-gen-mode]').forEach(button =>
+      button.setAttribute('aria-pressed',String(button.dataset.genMode === next)));
+    generate();
+  }
+  window.openKeeluneGenerator = (trigger, onUse) => {
+    if (panel.open) return;
+    origin = trigger;
+    apply = onUse;
+    use.hidden = !apply;
+    copy.classList.toggle('primary-gen', !apply);
+    setMode('random');
+    panel.showModal();
+  };
+  panel.querySelectorAll('[data-gen-mode]').forEach(button =>
+    button.onclick = () => setMode(button.dataset.genMode));
+  panel.querySelectorAll('input,select').forEach(input =>
+    input.addEventListener(input.matches('select,[type=checkbox]') ? 'change' : 'input', generate));
+  byId('gen-refresh').onclick = generate;
+  byId('gen-close').onclick = () => panel.close();
+  copy.onclick = async () => {
+    const copied = candidate;
+    try {
+      await navigator.clipboard.writeText(copied);
+      if (panel.open && candidate === copied) status.textContent = '已复制。';
+    } catch {
+      if (panel.open && candidate === copied) status.textContent = '无法自动复制，可选中候选密码手动复制。';
+    }
+  };
+  use.onclick = () => {
+    if (!apply || !candidate) return;
+    const submit = apply, password = candidate;
+    origin = null;
+    panel.close();
+    submit(password);
+  };
+  panel.onclose = () => {
+    candidate = '';
+    result.value = '';
+    status.textContent = '';
+    apply = null;
+    origin?.focus({preventScroll:true});
+    origin = null;
+  };
+})();
+</script>
+<script>
+(() => {
+  const views = {access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view')};
+  const links = document.querySelectorAll('[data-review-page]');
+  const generator = document.getElementById('generator');
+  function showPage() {
+    const page = location.hash === '#dashboard' || (!location.hash && new URLSearchParams(location.search).has('edit')) ? 'dashboard' : 'access';
+    if (generator.open) generator.close();
+    for (const [name, view] of Object.entries(views)) view.hidden = name !== page;
+    for (const link of links) {
+      if (link.dataset.reviewPage === page) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
+    }
+    views[page].append(generator);
+    window.dispatchEvent(new Event('resize'));
+  }
+  window.addEventListener('hashchange', showPage);
+  showPage();
+})();
+</script>
+</body>
+</html>
