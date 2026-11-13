@@ -102,8 +102,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .nav-item[aria-pressed=true] .nav-icon { background:transparent; }
 .vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
 .vault-tools .nav-item { min-height:44px; }
-.vault-tools .nav-icon { background:transparent; color:var(--secondary); }
-.vault-tools .nav-icon svg { width:19px; height:19px; }
+.vault-tools .nav-label { font-weight:600; }
+.vault-tools .nav-icon { background:var(--mint); color:var(--mint-ink); }
+.vault-tools .nav-icon svg { width:21px; height:21px; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
 .group-heading { display:flex; align-items:center; justify-content:space-between; height:45px; padding:12px 6px 4px; color:var(--secondary); font-size:12px; flex:none; }
 .group-heading-actions { display:flex; align-items:center; gap:8px; }
@@ -201,11 +202,12 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-select span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
 .editor-select::-webkit-details-marker { display:none; }
 .editor-footer { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding:10px 0 12px; background:var(--surface); }
-.editor-footer .text-action { min-width:68px; }
-.editor-cancel { background:transparent; color:var(--secondary); }
-.editor-cancel:hover { background:var(--action); }
+.editor-footer .text-action { min-width:76px; padding-inline:14px; font-weight:600; }
+.editor-cancel { background:var(--action); color:var(--ink); border:1px solid var(--line); }
+.editor-cancel:hover { background:#e8edf4; }
 .editor-save { background:var(--blue); color:var(--surface); }
-.editor-save:disabled { opacity:1; background:var(--action); color:var(--secondary); }
+.editor-save:hover:enabled { background:#125780; }
+.editor-save:disabled { opacity:1; background:#e9edf3; color:var(--secondary); }
 .editor-error { color:#a12b42; font-size:13px; margin:5px 0 0; }
 .mobile-back { display:none; }
 @media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
@@ -278,7 +280,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-files li { display:flex; align-items:center; gap:8px; padding:3px 8px 3px 13px; font-size:13px; }
 .editor-files li span { flex:1; overflow-wrap:anywhere; }
 .editor-files li button { color:var(--danger); }
-.editor-footer .editor-cancel { color:var(--blue); }
 .editor-dialog { width:min(408px,calc(100% - 28px)); max-height:calc(100dvh - 30px); overflow:auto; }
 .editor-dialog h2 { margin-bottom:12px; }
 .editor-dialog label { display:block; }
@@ -353,7 +354,13 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .reading-select { background:var(--surface); }
 .entry-shell .reading-select span { white-space:normal; }
 .entry-shell .editor-associated { border-color:var(--editor-border); }
-.entry-shell .editor-associated .editor-quiet { padding-inline:7px; }
+.entry-shell .editor-associated .editor-quiet { padding-inline:10px; }
+.entry-shell .editor-associated .feature-action { font-weight:600; }
+.entry-shell .feature-action[data-action="files"] { background:var(--amber); color:var(--amber-ink); }
+.entry-shell .feature-action[data-action="otp"] { background:var(--mint); color:var(--mint-ink); }
+.entry-shell .feature-action:hover { box-shadow:inset 0 0 0 1px currentColor; }
+.entry-shell .editor-icon[data-action="generate"] { background:var(--mint); color:var(--mint-ink); }
+.entry-shell .editor-icon[data-action="generate"]:hover { background:#c9efeb; }
 .entry-shell .editor-quiet.danger { color:var(--danger); }
 .entry-shell .editor-custom { margin:8px 0 0; border:1px solid var(--editor-border); background:var(--bg); border-radius:10px; padding:12px; }
 .entry-shell .editor-custom h4 { margin:0 0 8px; font-size:14px; }
@@ -872,7 +879,7 @@ reset('many');
       </nav>
       <div class="vault-tools">
         <button class="nav-item" id="vault-generator" type="button" aria-label="生成密码" data-tip="生成密码">
-          <span class="nav-icon" data-icon="dice"></span><span class="nav-label">生成密码</span>
+          <span class="nav-icon" data-icon="key-plus"></span><span class="nav-label">生成密码</span>
         </button>
       </div>
       <div class="group-heading">
@@ -963,7 +970,7 @@ reset('many');
         <div class="editor-associated">
           <span class="nav-icon amber" data-icon="paperclip"></span>
           <div class="editor-item-copy"><strong>附件</strong><small id="editor-file-count" hidden></small></div>
-          <button type="button" class="editor-quiet" data-action="files">添加附件</button>
+          <button type="button" class="editor-quiet feature-action" data-action="files"><span data-icon="plus"></span>添加附件</button>
           <input id="editor-files-input" type="file" multiple hidden>
         </div>
         <ul id="editor-files" class="editor-files"></ul>
@@ -1019,7 +1026,7 @@ const glyphs = {
  empty:'<path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5"/>',
  undo:'<path d="M9 7 4 12l5 5M4 12h9a5 5 0 0 1 5 5"/>',
  redo:'<path d="m15 7 5 5-5 5m5-5h-9a5 5 0 0 0-5 5"/>',
- dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+ 'key-plus':'<circle cx="7" cy="9" r="3.5"/><path d="m9.6 11.5 7 7m-3-3 2-2m0 4 2-2M18 3v6m-3-3h6"/>',
  chevron:'<path d="m6 9 6 6 6-6"/>'
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
@@ -1278,7 +1285,7 @@ function editSelectedEntry(template) {
     const actions = managing
       ? (Object.hasOwn(standardFields,field.key) ? '' : manageAction(field,'edit-field','编辑')) + manageAction(field,'remove-field','移除')
       : (field.protected ? icon('reveal',(visible.has(field.key) ? '隐藏' : '显示') + field.label,'eye') : '') +
-        (field.key === 'password' ? icon('generate','生成密码','dice') : '');
+        (field.key === 'password' ? icon('generate','生成密码','key-plus') : '');
     return entryFieldRow(field.label,control,actions,id);
   };
   function update() {
@@ -1309,7 +1316,7 @@ function editSelectedEntry(template) {
     find('#editor-otp').innerHTML = '<span class="nav-icon mint">' + svg('timer') +
       '</span><div class="editor-item-copy"><strong>一次性验证码</strong>' +
       (current.otp ? '<small>已设置</small>' : '') + '</div>' +
-      draftButton('otp',current.otp ? '更换' : '设置') +
+      draftButton('otp',current.otp ? '更换' : '设置','editor-quiet feature-action') +
       (current.otp ? draftButton('remove-otp','移除','editor-quiet danger') : '');
     const count = find('#editor-file-count');
     count.hidden = !current.files.length;
