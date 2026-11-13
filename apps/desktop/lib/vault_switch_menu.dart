@@ -14,7 +14,6 @@ class VaultSwitchMenu extends StatefulWidget {
   const VaultSwitchMenu({
     super.key,
     required this.name,
-    required this.filename,
     required this.current,
     required this.recent,
     required this.unavailable,
@@ -27,7 +26,6 @@ class VaultSwitchMenu extends StatefulWidget {
   });
 
   final String name;
-  final String? filename;
   final RecentVaultLocation? current;
   final List<RecentVaultLocation> recent;
   final Set<String> unavailable;
@@ -159,55 +157,39 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KRadius.control),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: KTextAction(
-                focusNode: triggerFocus,
-                focusIndicator: KActionFocus.fill,
-                onPressed: widget.enabled ? toggle : null,
-                style: ButtonStyle(
-                  minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: KSpace.md),
-                  ),
-                  foregroundColor: WidgetStatePropertyAll(design.text),
-                  textStyle: WidgetStateProperty.resolveWith(
-                    (states) => design.typography.control.copyWith(
-                      decoration:
-                          states.contains(WidgetState.focused) &&
-                              FocusManager.instance.highlightMode ==
-                                  FocusHighlightMode.traditional
-                          ? TextDecoration.underline
-                          : TextDecoration.none,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Icon(
-                      open ? Icons.expand_less : Icons.expand_more,
-                      size: 18,
-                    ),
-                  ],
-                ),
+        child: KTextAction(
+          focusNode: triggerFocus,
+          focusIndicator: KActionFocus.fill,
+          onPressed: widget.enabled ? toggle : null,
+          style: ButtonStyle(
+            minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: KSpace.md),
+            ),
+            foregroundColor: WidgetStatePropertyAll(design.text),
+            textStyle: WidgetStateProperty.resolveWith(
+              (states) => design.typography.control.copyWith(
+                decoration:
+                    states.contains(WidgetState.focused) &&
+                        FocusManager.instance.highlightMode ==
+                            FocusHighlightMode.traditional
+                    ? TextDecoration.underline
+                    : TextDecoration.none,
               ),
             ),
-            if (widget.filename != null)
-              VaultInfoButton(
-                name: widget.name,
-                filename: widget.filename,
-                location: widget.current,
-                enabled: widget.enabled,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-          ],
+              Icon(open ? Icons.expand_less : Icons.expand_more, size: 18),
+            ],
+          ),
         ),
       ),
     );

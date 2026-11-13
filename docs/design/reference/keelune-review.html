@@ -503,13 +503,12 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
       <div class="chooser" id="chooser">
         <div class="current-vault">
           <button class="chooser-trigger" id="trigger" aria-expanded="false" aria-controls="history-menu"></button>
-          <button type="button" class="history-info" id="current-info" aria-label="当前密码库信息" aria-controls="history-info-panel" aria-expanded="false" hidden></button>
         </div>
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
         <section id="history-info-panel" class="history-info-panel" popover="manual" aria-labelledby="history-info-title" tabindex="-1">
           <header><h2 id="history-info-title"></h2><button type="button" id="history-info-close" class="history-info" aria-label="关闭密码库信息">×</button></header>
           <dl><dt>文件名</dt><dd id="history-info-file"></dd><dt>所在目录</dt><dd id="history-info-directory"></dd><dt>KDBX 版本</dt><dd id="history-info-version"></dd></dl>
-          <div class="history-info-actions" id="history-info-actions" hidden><button type="button" id="remove-recent">从最近打开中移除</button></div>
+          <div class="history-info-actions"><button type="button" id="remove-recent">从最近打开中移除</button></div>
         </section>
       </div>
       <p class="status-line" id="selection-status" hidden></p>
@@ -580,12 +579,11 @@ function closeHistoryInfo(restoreFocus = false) {
   infoPanel.hidePopover();
   if (restoreFocus && anchor.isConnected) anchor.focus({preventScroll:true});
 }
-function showHistoryInfo(entry, anchor, inHistory = false) {
+function showHistoryInfo(entry, anchor) {
   if (infoAnchor === anchor) { closeHistoryInfo(true); return; }
   closeHistoryInfo();
   infoAnchor = anchor;
-  infoRecentId = inHistory ? entry.id : null;
-  $('history-info-actions').hidden = !inHistory;
+  infoRecentId = entry.id;
   anchor.setAttribute('aria-expanded','true');
   $('history-info-title').textContent = entry.name;
   $('history-info-file').textContent = entry.file;
@@ -610,8 +608,6 @@ $('remove-recent').onclick = () => {
   render();
   if (!$('chooser').hidden) toggleMenu(true);
 };
-$('current-info').innerHTML = icon('info');
-$('current-info').onclick = () => { if (current) showHistoryInfo(current,$('current-info')); };
 function historyItem(entry) {
   const item = document.createElement('div');
   item.className = 'history-item';
@@ -627,7 +623,7 @@ function historyItem(entry) {
   info.setAttribute('aria-controls','history-info-panel');
   info.setAttribute('aria-expanded','false');
   info.innerHTML = icon('info');
-  info.onclick = () => showHistoryInfo(entry,info,true);
+  info.onclick = () => showHistoryInfo(entry,info);
   item.append(row(entry),info);
   return item;
 }
@@ -722,7 +718,6 @@ function render() {
   $('trigger').disabled = phase === 'busy';
   $('trigger').replaceChildren();
   const chosen = current || {name:'选择密码库'};
-  $('current-info').hidden = !current;
   $('trigger').append(identity(chosen));
   $('trigger').insertAdjacentHTML('beforeend',icon('chevron'));
   const menu = $('history-menu');

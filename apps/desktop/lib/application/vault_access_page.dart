@@ -164,7 +164,6 @@ class VaultAccessPage extends StatelessWidget {
           vaultTitle ??
           current?.title ??
           (name == null ? '最近打开的密码库' : vaultFileLabel(name)),
-      filename: name,
       current: current,
       recent: recent,
       unavailable: reselect && current != null

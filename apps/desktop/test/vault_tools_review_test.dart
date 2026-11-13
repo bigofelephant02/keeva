@@ -32,7 +32,6 @@ void main() {
                 width: 340,
                 child: VaultSwitchMenu(
                   name: '当前库',
-                  filename: entries.first.filename,
                   current: entries.first,
                   recent: entries,
                   unavailable: const {},
@@ -47,6 +46,7 @@ void main() {
           ),
         ),
       );
+      expect(find.byTooltip('密码库信息'), findsNothing);
       await tester.tap(find.text('当前库'));
       await tester.pumpAndSettle();
       expect(find.text('20 个'), findsOneWidget);
@@ -114,7 +114,6 @@ void main() {
                 width: 340,
                 child: VaultSwitchMenu(
                   name: '当前库',
-                  filename: current.filename,
                   current: current,
                   recent: entries.toList(),
                   unavailable: const {},
