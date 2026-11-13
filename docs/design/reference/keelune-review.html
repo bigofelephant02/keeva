@@ -24,12 +24,10 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:17px;border:1px solid var
 .review-notes{display:flex;flex-wrap:wrap;gap:7px 22px;margin:12px 2px;color:var(--muted);font-size:12px;line-height:1.6}
 @media(max-width:560px){.review{padding:10px 8px}.review-bar{margin-inline:5px}.window{border-radius:14px;min-height:660px;padding:34px 16px}.hero h1{font-size:25px}.primary,.secondary,.menu-action{min-height:44px}.field input{height:44px}.vault-row{min-height:48px}}
 @media(prefers-reduced-motion:reduce){.spinner{animation:none}}
-.access-generator{position:absolute;top:16px;right:16px;border:1px solid var(--line);border-radius:9px;background:var(--canvas);color:var(--text);padding:8px 11px;font-size:13px}.access-generator span{color:var(--on-selection)}.access-generator:hover{background:var(--selection)}
 .recent-list{padding:0 1px}.recent-list .vault-row{grid-template-columns:minmax(0,1fr) auto;min-height:41px;padding:7px 9px;gap:8px}.recent-list .vault-row + .vault-row{margin-top:2px}
 .recent-list .identity strong{font-weight:600}.recent-list .row-status{display:flex;align-items:center;gap:4px}.recent-list .row-status .ico{width:15px;height:15px;color:var(--on-selection)}
 .recent-list .vault-row[aria-current=true] .identity strong{color:var(--on-selection)}.recent-list .vault-row.is-unavailable .identity strong{color:var(--muted)}
 .recent-list .identity small{margin-top:1px}.recent-list .row-status span{background:var(--canvas);padding:2px 5px;border-radius:4px}
-.window{padding-top:65px;padding-bottom:100px}@media(max-width:560px){.access-generator{min-height:38px;top:12px;right:12px}.window{padding-top:62px;padding-bottom:64px}}
 
 
 .current-vault{display:flex;align-items:center;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding-right:5px}
@@ -124,8 +122,13 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:#fff; color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .rail .group-list { overflow:visible; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
-.list-heading { display:flex; align-items:center; gap:9px; min-height:36px; margin-bottom:14px; }
-.list-heading h1 { flex:1; font-size:23px; white-space:nowrap; }
+.list-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-height:36px; margin-bottom:14px; }
+.list-heading h1 { flex:1 1 4em; min-width:0; font-size:23px; overflow-wrap:anywhere; }
+.list-actions { display:flex; align-items:center; gap:6px; margin-inline-start:auto; }
+.list-actions .generator-action { width:36px; height:36px; background:transparent; color:var(--secondary); }
+.list-actions .generator-action svg { width:19px; height:19px; }
+.list-actions .generator-action:hover { background:var(--action); color:var(--ink); }
+@media(max-width:620px) { .list-heading h1 { font-size:20px; } .list-actions .generator-action { width:44px; height:44px; } }
 .sidebar-toggle { background:transparent; width:30px; }
 .sidebar-toggle svg { width:20px; }
 .new { border:1px solid #f5dbb6; background:#fff1de; color:#89470f; font-size:13px; border-radius:9px; padding:5px 9px; height:32px; display:flex; align-items:center; gap:4px; white-space:nowrap; }
@@ -397,12 +400,11 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
 @media (max-width:620px) {
   .entry-shell .editor-section-head { min-height:44px; }
 }
-#review-generator{display:none}.vault-generator{margin-bottom:10px}.vault-generator .nav-icon{background:var(--selection);color:var(--blue)}.vault-generator .nav-label{font-size:13px}
 .identity{gap:3px}.identity .vault{width:auto;min-width:0;flex:1}.identity .vault:hover{background:none}
 .vault-info-trigger{width:28px;height:28px;border-radius:8px;background:transparent;color:var(--secondary);padding:0}.vault-info-trigger[aria-expanded=true]{background:var(--selection);color:var(--blue)}.vault-info-trigger svg{width:17px;height:17px}
 .vault-info{width:270px;max-width:calc(100vw - 42px);top:calc(100% - 7px);left:0;right:auto}.vault-info dl{margin:9px 0 0;display:grid;grid-template-columns:56px minmax(0,1fr);gap:7px 8px}.vault-info dt{color:var(--secondary)}.vault-info dd{margin:0;overflow-wrap:anywhere}.vault-info p{font-size:12px}
 .rail .identity{flex-direction:column;min-height:78px;justify-content:center}.rail .identity .vault{width:100%;flex:none}.rail .vault-info{left:calc(100% + 12px);right:auto;top:40px}
-@media(max-width:620px){#review-generator{display:inline-block}.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}.sidebar .vault-info{left:calc(100% + 6px);right:auto;top:40px;max-width:calc(100vw - 90px)}}
+@media(max-width:620px){.sidebar .identity{flex-direction:column;min-height:78px;justify-content:center}.sidebar .identity .vault{width:100%;flex:none}.sidebar .vault-info{left:calc(100% + 6px);right:auto;top:40px;max-width:calc(100vw - 90px)}}
 }
 .gen-dialog { --g-text:var(--ink,var(--text)); --g-muted:var(--secondary,var(--muted)); --g-soft:var(--bg,var(--canvas)); --g-primary:var(--blue,var(--accent)); --g-on-primary:var(--on-accent,#fff); width:min(410px,calc(100% - 28px)); max-height:calc(100dvh - 26px); box-sizing:border-box; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--surface); color:var(--g-text); box-shadow:0 14px 46px #20283d25; overflow:auto; }
 .gen-dialog::backdrop { background:#20283d34; }
@@ -472,7 +474,6 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
     </div>
   </header>
   <section class="window" aria-label="Keelune 页面预览">
-    <button type="button" id="access-generator" class="access-generator"><span aria-hidden="true">✦</span> 生成密码</button>
     <div class="auth">
       <header class="hero">
         <img class="logo" src="../../../apps/desktop/branding/keeplune-mark.png" alt="">
@@ -840,7 +841,6 @@ document.addEventListener('keydown', event => {
     : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
   buttons[next]?.focus({preventScroll:true});
 });
-$('access-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
 reset('many');
 
 })();
@@ -848,7 +848,7 @@ reset('many');
 </section>
 <section id="dashboard-view" aria-label="Dashboard 与条目编辑">
 <main class="preview">
-  <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><button id="review-generator" class="text-action" type="button">生成密码</button><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
+  <div class="review-bar"><strong>Keelune · Dashboard 与条目编辑</strong><span class="spacer"></span><label>访问状态 <select id="access"><option value="read">只读</option><option value="write" selected>可编辑</option></select></label></div>
   <article class="workspace" id="workspace">
     <aside class="sidebar">
       <div class="identity">
@@ -877,10 +877,17 @@ reset('many');
         </div>
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
-      <div class="footer"><button class="nav-item vault-generator" id="vault-generator" type="button" aria-label="生成密码" title="生成密码"><span class="nav-icon sky" data-icon="dice"></span><span class="nav-label">生成密码</span></button><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
+      <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
-      <div class="list-heading"><button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button><h1 id="list-title">全部条目</h1><button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button></div>
+      <div class="list-heading">
+        <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
+        <h1 id="list-title">全部条目</h1>
+        <div class="list-actions">
+          <button class="icon-button generator-action" id="vault-generator" type="button" aria-label="生成密码" title="生成密码" data-icon="dice"></button>
+          <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
+        </div>
+      </div>
       <div class="search"><label class="search-box"><span data-icon="search"></span><input id="query" placeholder="搜索条目" aria-label="搜索条目" autocomplete="off"></label><div class="sort-wrap"><button class="icon-button" id="sort" aria-label="排序：标题，升序" title="排序：标题，升序" aria-expanded="false" aria-haspopup="menu" data-icon="sort"></button><div class="sort-menu" id="sort-menu" role="menu" hidden></div></div></div>
       <div class="rows" id="rows"></div><div class="list-footer" id="total"></div>
     </section>
@@ -1675,9 +1682,7 @@ $('#vault-info-trigger').onclick=()=>{
   $('#vault-info').hidden=!open;
   $('#vault-info-trigger').setAttribute('aria-expanded',String(open));
 };
-for (const trigger of [$('#review-generator'), $('#vault-generator')]) {
-  trigger.onclick=()=>window.openKeeluneGenerator(trigger);
-}
+$('#vault-generator').onclick = event => window.openKeeluneGenerator(event.currentTarget);
 $('#new-entry').onclick=newEditor;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
 $('#new-group').onclick=()=>{
@@ -1701,7 +1706,12 @@ groupForm.onsubmit=event=>{
  render();
  $('#rows').scrollTop=0;
 };
-$('#lock').onclick=()=>notice('锁定入口保留，此样稿不连接密码库。');
+$('#lock').onclick = () => {
+  const scenario = $('#scenario');
+  scenario.value = state.access === 'read' ? 'readonly' : 'many';
+  scenario.dispatchEvent(new Event('change'));
+  location.hash = 'access';
+};
 window.addEventListener('resize',() => {
   if (!document.querySelector('#field-popover:popover-open')) return;
   $('#field-popover').hidePopover();
@@ -1799,7 +1809,7 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
     generate();
   }
   window.openKeeluneGenerator = (trigger, onUse) => {
-    if (panel.open) return;
+    if (panel.open || byId('dashboard-view').hidden) return;
     origin = trigger;
     apply = onUse;
     use.hidden = !apply;
