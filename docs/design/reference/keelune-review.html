@@ -167,12 +167,12 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .amber { --icon-container:var(--icon-orange-container); --icon-ink:var(--icon-on-orange-container); }
 .sidebar .nav-icon,.sidebar .group-monogram { width:28px; height:28px; border-radius:50%; }
 .sidebar .nav-icon { background:var(--nav-icon-fill); color:var(--icon-on-fill); }
+.sidebar .nav-icon.tonal { background:var(--icon-container); color:var(--icon-ink); }
 .sidebar .nav-icon svg { width:var(--icon-command-size); height:var(--icon-command-size); stroke-width:1.8; }
 .navigation .sky { --nav-icon-fill:var(--icon-blue); }
 .navigation .rose { --nav-icon-fill:var(--icon-rose); }
 .navigation .mint { --nav-icon-fill:var(--icon-teal); }
 .vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
-.vault-tools .nav-icon { --nav-icon-fill:var(--icon-neutral-container); color:var(--icon-on-neutral-container); }
 .vault-tools .nav-item { min-height:44px; }
 .vault-tools .nav-label { font-weight:600; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
@@ -181,20 +181,20 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-add { display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:8px; }
 .group-add:hover { background:var(--hover); color:var(--ink); }
 .group-add svg { width:18px; height:18px; }
-.group-monogram { background:var(--icon-neutral-container); color:var(--icon-on-neutral-container); font-size:13px; font-weight:650; line-height:1; }
+.group-monogram { font-size:13px; font-weight:650; line-height:1; }
 .group-list { flex:1; min-height:0; overflow-y:auto; overflow-x:clip; }
 .group-list .nav-item { margin-bottom:6px; }
-.footer { padding:16px 4px 0; }
+.footer { padding:16px 2px 0; }
 .icon-button { width:36px; height:36px; border-radius:10px; background:var(--action); display:inline-grid; place-items:center; flex:none; }
 .icon-button:hover { background:var(--hover); }
-.lock { background:var(--icon-blue-container); color:var(--icon-on-blue-container); }
-.lock:hover { background:var(--selection); color:var(--blue); }
-.lock svg,#sort svg { width:var(--icon-command-size); height:var(--icon-command-size); }
+.lock { background:transparent; padding:0; }
+#sort svg { width:var(--icon-command-size); height:var(--icon-command-size); }
 .rail .sidebar { padding-left:16px; padding-right:16px; }
 .rail .vault-copy,.rail .nav-label,.rail .count { display:none; }
 .rail .vault { justify-content:center; padding:4px 0; }
 .rail .vault-lock { display:block; }
 .rail .nav-item { justify-content:center; padding:6px; }
+.rail .footer { display:flex; justify-content:center; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .rail .group-list { overflow:visible; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
@@ -255,7 +255,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .recycle-actions .text-action { color:var(--secondary); white-space:nowrap; }
 .recycle-actions .text-action:hover { color:var(--danger); background:var(--hover); }
 .restore-target { width:100%; margin-top:5px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--control); color:var(--ink); }
-.sidebar .recycle-icon { --nav-icon-fill:var(--icon-neutral-container); color:var(--icon-on-neutral-container); }
 @media (max-width:620px) { .entry-menu button,.delete-notice button { min-height:44px; } }
 .group-dialog { width:min(320px,calc(100vw - 32px)); padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); box-shadow:0 12px 36px #20283d22; }
 .group-dialog::backdrop { background:#20283d33; }
@@ -312,6 +311,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rail .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
 .rail .group-add { width:36px; height:36px; }
 @media(max-width:620px) {
+  .sidebar .footer { display:flex; justify-content:center; }
   .sidebar .group-heading { justify-content:center; padding:0; }
   .sidebar .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
   .sidebar .group-add { width:44px; height:44px; }
@@ -1044,7 +1044,7 @@ reset('many');
       </nav>
       <div class="vault-tools">
         <button class="nav-item" id="vault-generator" type="button" aria-label="生成密码" data-tip="生成密码">
-          <span class="nav-icon" data-icon="key-plus"></span><span class="nav-label">生成密码</span>
+          <span class="nav-icon tonal mint" data-icon="key-plus"></span><span class="nav-label">生成密码</span>
         </button>
       </div>
       <div class="group-heading">
@@ -1055,8 +1055,8 @@ reset('many');
         </div>
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
-      <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon recycle-icon" data-icon="trash"></span><span class="nav-label">回收站</span></button>
-      <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库" data-icon="lock"></button></div>
+      <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
+      <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span class="nav-icon tonal sky" data-icon="lock"></span></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
       <div class="list-heading">
@@ -1327,7 +1327,7 @@ function renderGroups(){
    button.dataset.tip=group.name;
    button.setAttribute('aria-pressed',String(state.section===group.id));
    button.setAttribute('aria-label',`分组：${group.name}`);
-   button.innerHTML='<span class="group-monogram"></span><span class="nav-label"></span>';
+   button.innerHTML='<span class="group-monogram amber"></span><span class="nav-label"></span>';
    button.firstElementChild.textContent=Array.from(group.name)[0];
    button.lastElementChild.textContent=group.name;
    return button;
