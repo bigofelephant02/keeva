@@ -1226,7 +1226,8 @@ function render(){
  const title=escapeText(e.title);
  html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${e.favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(e.username || '')}</small></span>${e.favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
- $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${state.query?'没有搜索结果':'暂无条目'}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
+ const emptyTitle = state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
+ $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
  renderDetail();
 }
@@ -1662,7 +1663,7 @@ function editSelectedEntry(template) {
   }
 
   const muted = [$('.sidebar'),$('.list'),$('#access')];
-  function closeEditor() {
+  function closeEditor(saved = false) {
     muted.forEach(element => { element.inert = false; });
     workspace.classList.remove('editing');
     detail.classList.remove('editing');
@@ -1672,9 +1673,10 @@ function editSelectedEntry(template) {
     if (entry) {
       detail.querySelector('.editor-scroll')?.scrollTo({top:scroll});
       $('#edit-entry')?.focus({preventScroll:true});
-    } else if (innerWidth <= 930) {
+    } else if (saved) {
       detail.querySelector('#edit-entry')?.focus({preventScroll:true});
     } else {
+      workspace.classList.remove('show-detail');
       $('#new-entry')?.focus({preventScroll:true});
     }
   }
@@ -1784,7 +1786,7 @@ function editSelectedEntry(template) {
       $('#query').value = '';
       state.active = saved.id;
     }
-    closeEditor();
+    closeEditor(true);
   };
   form.addEventListener('keydown', event => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -1826,10 +1828,24 @@ $('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail
 $('.sidebar').addEventListener('click',event=>{const nav=event.target.closest('[data-nav]');if(!nav)return;state.section=nav.dataset.nav;render();$('#rows').scrollTop=0;$('#workspace').classList.remove('show-detail');});
 $('#rows').addEventListener('click',event=>{const row=event.target.closest('[data-entry]');if(!row)return;state.active=Number(row.dataset.entry);render();$('#workspace').classList.add('show-detail');});
 $('#query').addEventListener('input',event=>{state.query=event.target.value.trim();render();$('#rows').scrollTop=0;});
+function returnToList() {
+  const workspace = $('#workspace');
+  if (!workspace.classList.contains('show-detail')) return;
+  workspace.classList.remove('show-detail');
+  const row = $('#rows [aria-pressed=true]');
+  (row || $('#query')).focus({preventScroll:true});
+}
+function closeSort(restoreFocus = false) {
+  if ($('#sort-menu').hidden) return false;
+  $('#sort-menu').hidden = true;
+  $('#sort').setAttribute('aria-expanded','false');
+  if (restoreFocus) $('#sort').focus({preventScroll:true});
+  return true;
+}
 $('#sort').onclick=()=>{const open=$('#sort-menu').hidden;$('#sort-menu').hidden=!open;$('#sort').setAttribute('aria-expanded',String(open));if(open)$('#sort-menu [aria-checked=true]').focus();};
 $('#sort-menu').onclick=event=>{const option=event.target.closest('[data-order]');if(!option)return;const next=option.dataset.order;state.descending=next===state.order?!state.descending:next!=='title';state.order=next;$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');render();$('#rows').scrollTop=0;$('#sort').focus();};
 $('#sort-menu').onkeydown=event=>{const options=[...$('#sort-menu').querySelectorAll('button')];const index=options.indexOf(document.activeElement);if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();options[(index+(event.key==='ArrowDown'?1:2))%3].focus();}};
-$('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){$('#workspace').classList.remove('show-detail');return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
+$('#detail').onclick=event=>{if(event.target.closest('#edit-entry')){editSelectedEntry();return;}if(event.target.closest('#favorite')){const e=entries.find(e=>e.id===state.active);e.favorite=!e.favorite;render();return;}if(event.target.closest('#back')){returnToList();return;}const copy=event.target.closest('[data-copy]');if(copy){notice(`样稿演示：已复制${copy.dataset.copy}`);return;}const preview=event.target.closest('[data-preview]');if(preview)notice(`${preview.dataset.preview}沿用现有流程，本页预览界面。`);};
 $('#access').onchange=renderAccess;
 $('#vault-info-trigger').onclick = event => {
   const trigger = event.currentTarget;
@@ -1874,9 +1890,17 @@ window.addEventListener('resize',() => {
   $('#field-popover').hidePopover();
 });
 document.addEventListener('click', event => {
-  if (document.getElementById('dashboard-view').hidden) return;if(!event.target.closest('.sort-wrap')){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');}});
+  if (!$('#dashboard-view').hidden && !event.target.closest('.sort-wrap')) closeSort();
+});
 document.addEventListener('keydown', event => {
-  if (document.getElementById('dashboard-view').hidden) return;if(!event.defaultPrevented && event.key==='Escape' && !groupDialog.open && !$('#discard-entry').open && !dialog.open && !$('#generator').open){$('#sort-menu').hidden=true;$('#sort').setAttribute('aria-expanded','false');$('#workspace').classList.remove('show-detail');}});
+  if ($('#dashboard-view').hidden || event.defaultPrevented || event.key !== 'Escape' ||
+      groupDialog.open || $('#discard-entry').open || dialog.open || $('#generator').open) return;
+  if (closeSort(true)) {
+    event.preventDefault();
+  } else if ($('#back')?.getClientRects().length) {
+    returnToList();
+  }
+});
 render();renderAccess();
 if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 
