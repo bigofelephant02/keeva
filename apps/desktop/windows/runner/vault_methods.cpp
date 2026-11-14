@@ -2,6 +2,7 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include <shlobj.h>
+#include <shellapi.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 
@@ -136,6 +137,55 @@ void RecoveryScope(const Value* arguments, bool prepare, Result& result) {
   }
   result.Success(Value(static_cast<int64_t>(registration)));
 }
+struct WebsiteLaunch {
+  HWND owner;
+  uint64_t host;
+  KlSessionToken token;
+  decltype(&kl_session_revision) revision;
+};
+
+uint32_t LaunchWebsite(void* raw, const uint8_t* bytes, size_t size, uint64_t revision) noexcept {
+  if (!bytes || !size || size > KL_FIELD_VALUE_MAX_UTF8_BYTES ||
+      std::memchr(bytes, 0, size)) return KL_INVALID_ARGUMENT;
+  auto& request = *static_cast<WebsiteLaunch*>(raw);
+  const auto* text = reinterpret_cast<const char*>(bytes);
+  if (!(size > 7 && std::memcmp(text, "http://", 7) == 0) &&
+      !(size > 8 && std::memcmp(text, "https://", 8) == 0)) return KL_INVALID_ARGUMENT;
+  wchar_t url[KL_FIELD_VALUE_MAX_UTF8_BYTES + 1]{};
+  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text,
+      static_cast<int>(size), url, KL_FIELD_VALUE_MAX_UTF8_BYTES);
+  if (!length) return KL_INVALID_ARGUMENT;
+  uint64_t current = 0;
+  auto status = request.revision(request.host, request.token, &current);
+  if (status == KL_OK) {
+    if (current != revision) {
+      status = KL_CONFLICT;
+    } else if (reinterpret_cast<INT_PTR>(ShellExecuteW(
+        request.owner, L"open", url, nullptr, nullptr, SW_SHOWNORMAL)) <= 32) {
+      status = KL_STORAGE_UNAVAILABLE;
+    }
+  }
+  SecureZeroMemory(url, sizeof(url));
+  return status;
+}
+
+bool OpenWebsite(HWND owner, const Value* arguments) {
+  const auto host = ReadIntegerArgument(arguments, "host");
+  const KlSessionToken token{ReadIntegerArgument(arguments, "handle"),
+                             ReadIntegerArgument(arguments, "epoch")};
+  const auto ticket = ReadIntegerArgument(arguments, "ticket");
+  if (!host || !token.handle || !token.epoch || !ticket) return false;
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  if (!dll) return false;
+  const auto consume = reinterpret_cast<decltype(&kl_website_consume)>(
+      GetProcAddress(dll, "kl_website_consume"));
+  const auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
+      GetProcAddress(dll, "kl_session_revision"));
+  WebsiteLaunch request{owner, host, token, revision};
+  return consume && revision &&
+      consume(host, token, ticket, LaunchWebsite, &request) == KL_OK;
+}
+
 struct Clipboard {
   DWORD sequence = 0;
 
@@ -211,6 +261,8 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
           result->Success(Value(clipboard->Copy(owner, call.arguments())));
         } else if (call.method_name() == "clearSensitiveClipboard") {
           result->Success(Value(clipboard->Clear(owner)));
+        } else if (call.method_name() == "openPreparedWebsite") {
+          result->Success(Value(OpenWebsite(owner, call.arguments())));
         } else {
           result->NotImplemented();
         }

@@ -57,6 +57,12 @@ void main() {
         sessionHandle: session.sessionHandle, epoch: session.epoch,
       );
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
+      expect(await services.websiteLauncher!.open(
+        host: host.toInt(),
+        handle: session.sessionHandle.toInt(),
+        epoch: session.epoch.toInt(),
+        ticket: 1,
+      ), isFalse);
       final locked = services.systemLockEvents!.first.then((_) {
         core.lockVaultSessions(hostHandle: host);
       });
