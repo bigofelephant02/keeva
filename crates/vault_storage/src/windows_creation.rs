@@ -44,10 +44,11 @@ pub struct WindowsNewVaultFile<'a> {
     pub destination: &'a Path,
 }
 
-impl WindowsNewVaultFile<'_> {
-    pub fn read_pinned(&self) -> Result<EncryptedSnapshot, StorageError> {
-        let (_, _directories) = self.pin_destination()?;
-        self.read()
+impl<'a> WindowsNewVaultFile<'a> {
+    pub fn read_pinned(destination: &'a Path) -> Result<EncryptedSnapshot, StorageError> {
+        let file = Self { destination };
+        let (_, _directories) = file.pin_destination()?;
+        file.read()
     }
     fn pin_destination(&self) -> Result<(&Path, Vec<File>), StorageError> {
         use std::path::Component;
