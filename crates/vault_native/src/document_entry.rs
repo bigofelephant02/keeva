@@ -17,12 +17,23 @@ fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
     {
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_SHARE_READ: u32 = 1;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
         // Keep the snapshot handle open without granting write or delete sharing.
         options.share_mode(FILE_SHARE_READ);
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     }
     let file = options.open(path).map_err(|_| Error::NotFound)?;
-    if !file.metadata().map_err(|_| Error::NotFound)?.is_file() {
+    let metadata = file.metadata().map_err(|_| Error::NotFound)?;
+    if !metadata.is_file() {
         return Err(Error::InvalidDatabase);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(Error::InvalidDatabase);
+        }
     }
     Ok(file)
 }
