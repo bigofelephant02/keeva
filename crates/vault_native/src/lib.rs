@@ -84,7 +84,7 @@ enum Status {
     InvalidKeyFile = 12,
     StorageUnavailable = 13,
     RecoveryRequired = 14,
-    #[cfg(all(unix, feature = "local-product"))]
+    
     CommitUncertain = 15,
     #[cfg(all(unix, feature = "local-product"))]
     BackupFailed = 16,

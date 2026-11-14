@@ -18,3 +18,26 @@ pub(crate) fn receipt(
         },
     }
 }
+
+use crate::{Status, api::BridgeVaultCreationError as Error};
+use vault_application::creation::CreationError;
+pub(crate) fn error(s: Status) -> Error {
+    match s {
+        Status::InvalidArgument => Error::InvalidArgument,
+        Status::InvalidHandle => Error::InvalidHandle,
+        Status::StaleEpoch => Error::StaleEpoch,
+        Status::Conflict => Error::Conflict,
+        Status::NotFound => Error::NotFound,
+        Status::ResourceLimit => Error::ResourceLimit,
+        Status::StorageUnavailable => Error::StorageUnavailable,
+        Status::RecoveryRequired => Error::RecoveryRequired,
+        Status::CommitUncertain => Error::CommitUncertain,
+        _ => Error::Internal,
+    }
+}
+pub(crate) fn creation_error(e: CreationError) -> Status {
+    match e {
+        CreationError::Core(e) => Status::from(e),
+        CreationError::Storage(e) => crate::recovery_inspection::storage_status(e),
+    }
+}

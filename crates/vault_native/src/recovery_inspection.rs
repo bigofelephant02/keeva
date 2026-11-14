@@ -11,7 +11,7 @@ pub(crate) fn storage_status(error: StorageError) -> Status {
         StorageError::NotFound => Status::NotFound,
         StorageError::InvalidLocator => Status::InvalidArgument,
         StorageError::RecoveryRequired => Status::RecoveryRequired,
-        #[cfg(all(unix, feature = "local-product"))]
+
         StorageError::CommitUncertain => Status::CommitUncertain,
         _ => Status::StorageUnavailable,
     }

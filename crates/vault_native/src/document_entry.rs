@@ -129,6 +129,12 @@ mod tests {
         let store = vault_storage::windows_creation::WindowsNewVaultFile { destination: &path };
         plan.execute(&host, &store, false).unwrap();
         let receipt = crate::creation_receipt::receipt(owner, 1, 2, &plan);
+        use crate::creation_receipt::{creation_error, error};
+        use vault_application::{creation::CreationError, storage::StorageError};
+        assert!(matches!(
+            error(creation_error(CreationError::Storage(StorageError::CommitUncertain))),
+            crate::api::BridgeVaultCreationError::CommitUncertain
+        ));
         assert!(matches!(receipt.phase, crate::api::BridgeVaultCreationPhase::Created));
         let source = crate::api::open_document_source(owner, path.to_str().unwrap().into()).unwrap();
         let unlocked = unlock_and_claim(owner, source, "fixture-only", false).unwrap();

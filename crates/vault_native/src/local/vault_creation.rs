@@ -5,8 +5,8 @@ use crate::api::{
     BridgeVaultCreationError as Error,
     BridgeVaultCreationReceipt as Receipt,
 };
-use vault_application::creation::{CreationError, NewVaultPhase, NewVaultTicket, PreparedNewVault};
-use crate::creation_receipt::receipt;
+use vault_application::creation::{NewVaultPhase, NewVaultTicket, PreparedNewVault};
+use crate::creation_receipt::{creation_error, error, receipt};
 struct Request {
     owner: u64,
     host: Arc<CoreHost>,
@@ -26,26 +26,6 @@ struct Registration {
 }
 static REQUESTS: Mutex<BTreeMap<u64, Arc<Request>>> = Mutex::new(BTreeMap::new());
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
-fn error(s: Status) -> Error {
-    match s {
-        Status::InvalidArgument => Error::InvalidArgument,
-        Status::InvalidHandle => Error::InvalidHandle,
-        Status::StaleEpoch => Error::StaleEpoch,
-        Status::Conflict => Error::Conflict,
-        Status::NotFound => Error::NotFound,
-        Status::ResourceLimit => Error::ResourceLimit,
-        Status::StorageUnavailable => Error::StorageUnavailable,
-        Status::RecoveryRequired => Error::RecoveryRequired,
-        Status::CommitUncertain => Error::CommitUncertain,
-        _ => Error::Internal,
-    }
-}
-fn creation_error(e: CreationError) -> Status {
-    match e {
-        CreationError::Core(e) => Status::from(e),
-        CreationError::Storage(e) => storage(e),
-    }
-}
 fn validate(r: &Registration) -> Result<(), Status> {
     r.revocation.check()?;
     if !Arc::ptr_eq(
