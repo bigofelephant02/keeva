@@ -20,6 +20,10 @@ mod app_preferences;
 mod backup_location;
 mod clipboard_policy;
 mod document_entry;
+#[cfg(any(windows, all(unix, feature = "local-product")))]
+mod recovery_inspection;
+#[cfg(windows)]
+mod windows_recovery;
 mod frb_generated;
 mod frb_handler;
 mod interaction_policy;
@@ -77,7 +81,6 @@ enum Status {
     NotFound = 11,
     InvalidKeyFile = 12,
     StorageUnavailable = 13,
-    #[cfg(all(unix, feature = "local-product"))]
     RecoveryRequired = 14,
     #[cfg(all(unix, feature = "local-product"))]
     CommitUncertain = 15,
@@ -305,6 +308,8 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 }
 
 fn retire_host_capabilities(handle: u64) {
+    #[cfg(windows)]
+    windows_recovery::clear(handle);
     protected_keychain::registration::clear(Some(handle), None, true);
     #[cfg(all(unix, feature = "local-product"))]
     typed_quick::clear(Some(handle), None);

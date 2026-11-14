@@ -35,3 +35,6 @@ workspace = true
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }
+
+[target.'cfg(windows)'.dependencies]
+vault_application = { workspace = true, features = ["local-write"] }

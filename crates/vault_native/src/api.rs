@@ -2758,7 +2758,11 @@ pub fn query_recovery_state(
     {
         super::local::query_recovery_state_typed(host_handle, source_handle, registration)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_recovery::query(host_handle, source_handle, registration)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, source_handle, registration);
         Err(BridgeRecoveryStateError::InvalidHandle)

@@ -1223,19 +1223,7 @@ fn inspect_recovery_record(
     id: RecoveryId,
     observed: &[u8],
 ) -> Result<(crate::api::BridgeRecoveryDisposition, Option<RecoveryBlob>), Status> {
-    use crate::api::BridgeRecoveryDisposition as Disposition;
-    let blob = match store.read() {
-        Ok(blob) => blob,
-        Err(StorageError::NotFound) => return Ok((Disposition::None, None)),
-        Err(error) => return Err(storage(error)),
-    };
-    let disposition = match blob.disposition(id, observed) {
-        Ok(RecoveryDisposition::Unsaved) => Disposition::Unsaved,
-        Ok(RecoveryDisposition::AlreadySaved) => Disposition::AlreadySaved,
-        Err(StorageError::Conflict) => Disposition::Conflict,
-        Err(error) => return Err(storage(error)),
-    };
-    Ok((disposition, Some(blob)))
+    crate::recovery_inspection::inspect(store.read(), id, observed)
 }
 
 fn require_saved_recovery(

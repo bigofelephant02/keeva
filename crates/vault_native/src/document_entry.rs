@@ -122,6 +122,26 @@ mod tests {
         )
         .unwrap();
         let source = open(owner, path.to_str().unwrap()).unwrap();
+        #[cfg(windows)]
+        {
+            use crate::windows_recovery::{
+                kl_recovery_read_scope_unregister, kl_windows_recovery_read_scope_register,
+            };
+            let directory = dir.path().to_str().unwrap().as_bytes();
+            let selected = path.to_str().unwrap().as_bytes();
+            let mut registration = 0;
+            let status = unsafe {
+                kl_windows_recovery_read_scope_register(
+                    owner, source, directory.as_ptr(), directory.len(),
+                    selected.as_ptr(), selected.len(), &mut registration,
+                )
+            };
+            assert_eq!(status, 0);
+            let recovery = crate::api::query_recovery_state(owner, source, registration).unwrap();
+            assert!(matches!(recovery.disposition, crate::api::BridgeRecoveryDisposition::None));
+            assert_eq!(kl_recovery_read_scope_unregister(owner, registration), 0);
+            assert!(crate::api::query_recovery_state(owner, source, registration).is_err());
+        }
         assert!(matches!(
             unlock_and_claim(owner, source, "wrong-synthetic", false),
             Err(BridgeUnlockError::AuthenticationFailed)

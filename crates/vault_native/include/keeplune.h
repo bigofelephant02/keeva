@@ -548,6 +548,12 @@ typedef struct {
 uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
  const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
+#ifdef _WIN32
+/* UTF-8 absolute paths, read-only recovery registration. */
+uint32_t kl_windows_recovery_read_scope_register(uint64_t host, uint64_t source,
+    const uint8_t *directory, size_t directory_len,
+    const uint8_t *selected, size_t selected_len, uint64_t *registration);
+#endif
 /* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
  * retain/release thread-safe. with_scopes calls action exactly once synchronously
  * on its calling thread while both leases remain valid, propagates its status,
