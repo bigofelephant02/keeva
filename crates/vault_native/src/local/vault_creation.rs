@@ -247,32 +247,10 @@ fn prepare_with_codec(
             .operation
             .try_lock()
             .map_err(|_| Status::Conflict)?;
-        if r.request.creation
-            .plan
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .is_some()
-        {
-            return Err(Status::Conflict);
-        }
-        let plan = r
-            .request
-            .creation.host
-            .prepare_new_vault(
-                r.request.creation.ticket.clone(),
-                codec,
-                title,
-                UnlockCredentials {
-                    password: Some(password),
-                    keyfile: None,
-                },
-            )
-            .map_err(creation_error)?;
-        validate(&r)?;
-        let result = receipt(r.owner, r.request_id, registration, &plan);
-        *r.request.creation.plan.lock().map_err(|_| Status::Internal)? = Some(plan);
-        validate(&r)?;
-        Ok(result)
+        r.request.creation.prepare(codec, title, password, || validate(&r))?;
+        let slot = r.request.creation.plan.lock().map_err(|_| Status::Internal)?;
+        let plan = slot.as_ref().ok_or(Status::NotFound)?;
+        Ok(receipt(r.owner, r.request_id, registration, plan))
     })()
     .map_err(error)
 }

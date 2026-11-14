@@ -117,17 +117,8 @@ mod tests {
         let owner = crate::api::create_document_host().unwrap();
         let host = crate::hosts().get(owner).unwrap();
         let authority = crate::creation_receipt::CreationAuthority::new(host.clone(), std::sync::Arc::new(host.new_vault_ticket().unwrap()));
-        let plan = authority.host.prepare_new_vault(
-            authority.ticket.clone(),
-            &vault_kdbx::NewKdbxVault,
-            "Synthetic",
-            vault_application::UnlockCredentials {
-                password: Some("fixture-only"),
-                keyfile: None,
-            },
-        ).unwrap();
+        authority.prepare(&vault_kdbx::NewKdbxVault, "Synthetic", "fixture-only", || Ok(())).unwrap();
         let store = vault_storage::windows_creation::WindowsNewVaultFile { destination: &path };
-        *authority.plan.lock().unwrap() = Some(plan);
         let mut prepared = authority.plan.lock().unwrap();
         let plan = prepared.as_mut().unwrap();
         plan.execute(&authority.host, &store, false).unwrap();

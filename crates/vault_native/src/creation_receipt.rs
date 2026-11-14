@@ -60,3 +60,33 @@ impl CreationAuthority {
         }
     }
 }
+
+impl CreationAuthority {
+    pub(crate) fn prepare(
+        &self,
+        codec: &dyn vault_application::creation::NewVaultCodec,
+        title: &str,
+        password: &str,
+        validate: impl Fn() -> Result<(), Status>,
+    ) -> Result<(), Status> {
+        let mut slot = self.plan.try_lock().map_err(|_| Status::Conflict)?;
+        if slot.is_some() {
+            return Err(Status::Conflict);
+        }
+        let plan = self
+            .host
+            .prepare_new_vault(
+                self.ticket.clone(),
+                codec,
+                title,
+                vault_application::UnlockCredentials {
+                    password: Some(password),
+                    keyfile: None,
+                },
+            )
+            .map_err(creation_error)?;
+        validate()?;
+        *slot = Some(plan);
+        validate()
+    }
+}
