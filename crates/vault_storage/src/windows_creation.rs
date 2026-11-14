@@ -15,6 +15,31 @@ const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
+fn ordinary_component(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy();
+    if name.ends_with([' ', '.']) || name.contains(':') {
+        return false;
+    }
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    !matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) && !stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+}
+
 pub struct WindowsNewVaultFile<'a> {
     pub destination: &'a Path,
 }
@@ -29,7 +54,7 @@ impl WindowsNewVaultFile<'_> {
         if !local_drive
             || components.next() != Some(Component::RootDir)
             || components.any(|part| match part {
-                Component::Normal(name) => name.as_encoded_bytes().contains(&b':'),
+                Component::Normal(name) => !ordinary_component(name),
                 _ => true,
             })
         {
@@ -146,7 +171,13 @@ mod tests {
 
     #[test]
     fn rejects_alternate_streams_and_device_paths() {
-        for path in [r"C:\vault.kdbx:stream", r"\\.\C:\vault.kdbx"] {
+        for path in [
+            r"C:\vault.kdbx:stream",
+            r"\\.\C:\vault.kdbx",
+            r"C:\NUL.kdbx",
+            r"C:\COM¹.kdbx",
+            r"C:\vault.kdbx.",
+        ] {
             let store = WindowsNewVaultFile {
                 destination: Path::new(path),
             };
