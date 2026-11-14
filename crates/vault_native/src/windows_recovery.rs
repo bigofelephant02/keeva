@@ -1,16 +1,13 @@
 use crate::api::{BridgeRecoveryState, BridgeRecoveryStateError as Error};
 use crate::{Status, guard, hosts};
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeMap, fs::File, io::Read, os::windows::fs::OpenOptionsExt, path::PathBuf,
-    sync::Mutex,
-};
+use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 use vault_application::{
     allocate_handle,
     save::{RecoveryBlob, RecoveryId},
     storage::{
-        ConditionalReplace, EncryptedSnapshot, MAX_SNAPSHOT_BYTES, StorageCapabilities,
-        StorageError, StorageProvider, StorageVersion,
+        ConditionalReplace, EncryptedSnapshot, StorageCapabilities, StorageError, StorageProvider,
+        StorageVersion,
     },
 };
 
@@ -127,52 +124,10 @@ impl StorageProvider for RecoveryDirectory {
     }
 
     fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
-        // Keep the directory and record open without delete sharing while reading.
-        let directory = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(1)
-            .custom_flags(0x02000000 | 0x00200000)
-            .open(&self.0)
-            .map_err(|_| StorageError::Unavailable)?;
-        if !directory.metadata().is_ok_and(|m| {
-            m.is_dir()
-                && !m.is_symlink()
-                && std::os::windows::fs::MetadataExt::file_attributes(&m) & 0x400 == 0
-        }) {
-            return Err(StorageError::Unavailable);
+        vault_storage::windows_creation::WindowsNewVaultFile {
+            destination: &self.0.join(name),
         }
-        let file: File = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(1)
-            .custom_flags(0x00200000)
-            .open(self.0.join(name))
-            .map_err(|error| {
-                if error.kind() == std::io::ErrorKind::NotFound {
-                    StorageError::NotFound
-                } else {
-                    StorageError::Unavailable
-                }
-            })?;
-        let metadata = file.metadata().map_err(|_| StorageError::Unavailable)?;
-        if !metadata.is_file()
-            || std::os::windows::fs::MetadataExt::file_attributes(&metadata) & 0x400 != 0
-        {
-            return Err(StorageError::Unavailable);
-        }
-        if metadata.len() > MAX_SNAPSHOT_BYTES as u64 {
-            return Err(StorageError::ResourceLimit);
-        }
-        let mut bytes = Vec::with_capacity(metadata.len() as usize);
-        file.take(MAX_SNAPSHOT_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| StorageError::Unavailable)?;
-        if bytes.len() as u64 != metadata.len() {
-            return Err(StorageError::Conflict);
-        }
-        Ok(EncryptedSnapshot {
-            bytes,
-            version: StorageVersion(0),
-        })
+        .read_pinned()
     }
 
     fn commit(
