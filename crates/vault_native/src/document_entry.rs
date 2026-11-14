@@ -189,7 +189,12 @@ mod tests {
                 Err(crate::api::BridgeRecoveryStateError::RecoveryRequired)
             ));
             std::fs::remove_file(damaged).unwrap();
-            assert_eq!(kl_recovery_read_scope_unregister(owner, registration), 0);
+            lock_vault_sessions(owner).unwrap();
+            assert!(matches!(
+                crate::api::query_recovery_state(owner, source, registration),
+                Err(crate::api::BridgeRecoveryStateError::InvalidHandle)
+            ));
+            assert_eq!(kl_recovery_read_scope_unregister(owner, registration), 2);
             assert!(crate::api::query_recovery_state(owner, source, registration).is_err());
         }
         assert!(matches!(
