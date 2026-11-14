@@ -250,9 +250,7 @@ class _ReadingEntryTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final directTags = direct.toSet();
-    final inheritedTags = inherited.toSet().difference(directTags);
-    if (directTags.isEmpty && inheritedTags.isEmpty) {
+    if (direct.isEmpty && inherited.isEmpty) {
       return const KEntryMetadataValue('无标签', icon: Icons.label_outline);
     }
     final design = KDesign.of(context);
@@ -295,8 +293,8 @@ class _ReadingEntryTags extends StatelessWidget {
         spacing: KSpace.xs,
         runSpacing: KSpace.xs,
         children: [
-          for (final tag in directTags) label(tag, fromGroup: false),
-          for (final tag in inheritedTags) label(tag, fromGroup: true),
+          for (final tag in direct) label(tag, fromGroup: false),
+          for (final tag in inherited) label(tag, fromGroup: true),
         ],
       ),
     );

@@ -1302,13 +1302,20 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         self.query_document(token, |model, revision| {
+            // Project tag ownership once for every UI. Preserve source order and
+            // raw document tags; a direct tag takes precedence over inheritance.
+            let mut seen = std::collections::HashSet::new();
+            let mut tags = model.entry_tags(id)?;
+            tags.retain(|tag| seen.insert(tag.clone()));
+            let mut inherited_tags = model.entry_inherited_tags(id)?;
+            inherited_tags.retain(|tag| seen.insert(tag.clone()));
             Ok(vault_domain::EntryDetail {
                 epoch: token.epoch,
                 revision,
                 id: id.to_owned(),
                 fields: model.entry_fields(id)?,
-                tags: model.entry_tags(id)?,
-                inherited_tags: model.entry_inherited_tags(id)?,
+                tags,
+                inherited_tags,
                 location: model.entry_location(id)?,
                 icon: model.entry_icon(id)?,
             })

@@ -1713,10 +1713,10 @@ mod tests {
             Ok(synthetic_fields())
         }
         fn entry_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
-            Ok(vec!["direct".into()])
+            Ok(vec!["direct".into(), "direct".into()])
         }
         fn entry_inherited_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
-            Ok(vec!["inherited".into()])
+            Ok(vec!["inherited".into(), "direct".into(), "inherited".into()])
         }
         fn entry_location(
             &self,
