@@ -120,6 +120,10 @@ impl<'a> WindowsFile<'a> {
     }
 
     pub(crate) fn read(&self) -> Result<EncryptedSnapshot, StorageError> {
+        self.read_bounded(MAX_SNAPSHOT_BYTES)
+    }
+
+    pub(crate) fn read_bounded(&self, limit: usize) -> Result<EncryptedSnapshot, StorageError> {
         let file = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
@@ -133,7 +137,7 @@ impl<'a> WindowsFile<'a> {
         if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
             return Err(StorageError::Conflict);
         }
-        if metadata.len() > MAX_SNAPSHOT_BYTES as u64 {
+        if metadata.len() > limit.min(MAX_SNAPSHOT_BYTES) as u64 {
             return Err(StorageError::ResourceLimit);
         }
         let mut bytes = vec![0; metadata.len() as usize];
