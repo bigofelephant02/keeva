@@ -9,13 +9,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/application/document_vaults.dart';
 import 'package:keeplune/application/vault_open_flow.dart';
 import 'package:keeplune/application/window_navigation.dart';
-import 'package:keeplune/vault_creation_fields.dart' show VaultCreationSubmission;
+import 'package:keeplune/vault_creation_fields.dart'
+    show VaultCreationSubmission;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/linux_documents.dart';
-import 'package:keeplune/platform/preference_storage.dart';
+
+import '../synthetic_preference_storage.dart';
 
 import '../synthetic_macos_host.dart' show SyntheticSecureInput;
 
@@ -38,7 +40,8 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
   bool get opening => false;
   @override
   bool get selecting => false;
-  @override bool get restoring => false;
+  @override
+  bool get restoring => false;
   @override
   Future<void> restore({
     required Future<bool> Function() readPreference,
@@ -116,8 +119,11 @@ class Entry extends ChangeNotifier implements VaultEntryUseCase, VaultOpening {
 Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
   overrides: [
     windowNavigationProvider.overrideWith(WindowNavigationController.new),
-    windowSessionProvider.overrideWith((_) => WindowSessionController()
-      ..clearSession(selection: (id: entry.name, filename: entry.name))),
+    windowSessionProvider.overrideWith(
+      (_) =>
+          WindowSessionController()
+            ..clearSession(selection: (id: entry.name, filename: entry.name)),
+    ),
     documentVaultFactoryProvider.overrideWithValue((window, _, _, _) {
       entry.window = window;
       return entry;
@@ -130,70 +136,74 @@ Widget entryApp(Entry entry, {PlatformServices? services}) => ProviderScope(
 );
 
 void main() {
-  testWidgets('expired access shows a toast and keeps the file selection command', (tester) async {
-    final entry = Entry()
-      ..name = 'Unavailable.kdbx';
-    await tester.pumpWidget(entryApp(entry));
-    await tester.pumpAndSettle();
-    final unlock = find.byKey(const Key('unlock'));
-    final initialPosition = tester.getTopLeft(unlock);
-    entry
-      ..error = '文件访问已失效，请重新选择密码库。'
-      ..canReselect = true
-      ..notifyListeners();
-    await tester.pumpAndSettle();
+  testWidgets(
+    'expired access shows a toast and keeps the file selection command',
+    (tester) async {
+      final entry = Entry()..name = 'Unavailable.kdbx';
+      await tester.pumpWidget(entryApp(entry));
+      await tester.pumpAndSettle();
+      final unlock = find.byKey(const Key('unlock'));
+      final initialPosition = tester.getTopLeft(unlock);
+      entry
+        ..error = '文件访问已失效，请重新选择密码库。'
+        ..canReselect = true
+        ..notifyListeners();
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('entry-feedback')), findsNothing);
-    expect(find.text(entry.error!), findsOneWidget);
-    expect(tester.getTopLeft(unlock), initialPosition);
-    await tester.tap(unlock);
-    expect(entry.unlocks, 0);
-    await tester.tap(find.text('重新选择'));
-    await tester.pumpAndSettle();
+      expect(find.byKey(const Key('entry-feedback')), findsNothing);
+      expect(find.text(entry.error!), findsOneWidget);
+      expect(tester.getTopLeft(unlock), initialPosition);
+      await tester.tap(unlock);
+      expect(entry.unlocks, 0);
+      await tester.tap(find.text('重新选择'));
+      await tester.pumpAndSettle();
 
-    expect(entry.name, 'Synthetic.kdbx');
-    expect(entry.unlocked, isFalse);
-  });
+      expect(entry.name, 'Synthetic.kdbx');
+      expect(entry.unlocked, isFalse);
+    },
+  );
 
-  testWidgets('failed unlock clears the submitted password and marks its field', (
-    tester,
-  ) async {
-    final entry = Entry()
-      ..name = 'Synthetic.kdbx'
-      ..rejectPassword = true;
-    await tester.pumpWidget(entryApp(entry));
-    await tester.pumpAndSettle();
-    final field = find.byType(EditableText);
-    await tester.tap(find.byKey(const Key('unlock')));
-    await tester.pumpAndSettle();
-    expect(find.text('请输入主密码'), findsOneWidget);
-    expect(entry.unlocks, 0);
+  testWidgets(
+    'failed unlock clears the submitted password and marks its field',
+    (tester) async {
+      final entry = Entry()
+        ..name = 'Synthetic.kdbx'
+        ..rejectPassword = true;
+      await tester.pumpWidget(entryApp(entry));
+      await tester.pumpAndSettle();
+      final field = find.byType(EditableText);
+      await tester.tap(find.byKey(const Key('unlock')));
+      await tester.pumpAndSettle();
+      expect(find.text('请输入主密码'), findsOneWidget);
+      expect(entry.unlocks, 0);
 
-    await tester.enterText(field, 'synthetic-wrong-password');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+      await tester.enterText(field, 'synthetic-wrong-password');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
 
-    expect(entry.unlocks, 1);
-    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-    expect(find.text(invalidVaultPassword), findsOneWidget);
-    expect(entry.unlocked, isFalse);
+      expect(entry.unlocks, 1);
+      expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+      expect(find.text(invalidVaultPassword), findsOneWidget);
+      expect(entry.unlocked, isFalse);
 
-    await tester.enterText(field, 'synthetic-retry');
-    await tester.pumpAndSettle();
-    expect(find.text(invalidVaultPassword), findsNothing);
-  });
+      await tester.enterText(field, 'synthetic-retry');
+      await tester.pumpAndSettle();
+      expect(find.text(invalidVaultPassword), findsNothing);
+    },
+  );
 
   testWidgets('locked vault opens settings through the shared shortcut', (
     tester,
   ) async {
     const channel = MethodChannel('test/preferences');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (_) async => '{}');
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final entry = Entry()..name = 'Synthetic.kdbx';
     final services = PlatformServices(
       secureInput: const SyntheticSecureInput(),
-      preferences: const JsonPreferenceStorage(channel),
+      preferences: const SyntheticPreferenceStorage(channel),
       documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
     );
     await tester.pumpWidget(entryApp(entry, services: services));
@@ -231,7 +241,9 @@ void main() {
     expect(entry.name, 'Synthetic.kdbx');
   });
 
-  testWidgets('locked vault uses the shared open keyboard command', (tester) async {
+  testWidgets('locked vault uses the shared open keyboard command', (
+    tester,
+  ) async {
     final entry = Entry();
     await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
@@ -244,43 +256,50 @@ void main() {
     expect(find.byKey(const Key('password')), findsOneWidget);
   });
 
-  testWidgets('system lock revokes file work while picker backgrounding does not', (
+  testWidgets(
+    'system lock revokes file work while picker backgrounding does not',
+    (tester) async {
+      final locks = StreamController<Object?>();
+      addTearDown(locks.close);
+      final entry = Entry()..busy = true;
+      await tester.pumpWidget(
+        entryApp(
+          entry,
+          services: PlatformServices(
+            secureInput: const SyntheticSecureInput(),
+            systemLockEvents: locks.stream,
+          ),
+        ),
+      );
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      expect(entry.locks, 0);
+      expect(entry.busy, isTrue);
+
+      locks.add(null);
+      await tester.pump();
+      expect(entry.locks, 1);
+      expect(entry.busy, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    },
+  );
+
+  testWidgets('losing the system lock stream revokes the active document', (
     tester,
   ) async {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry()..busy = true;
-    await tester.pumpWidget(entryApp(
-      entry,
-      services: PlatformServices(
-        secureInput: const SyntheticSecureInput(),
-        systemLockEvents: locks.stream,
+    await tester.pumpWidget(
+      entryApp(
+        entry,
+        services: PlatformServices(
+          secureInput: const SyntheticSecureInput(),
+          systemLockEvents: locks.stream,
+        ),
       ),
-    ));
-    await tester.pump();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pump();
-    expect(entry.locks, 0);
-    expect(entry.busy, isTrue);
-
-    locks.add(null);
-    await tester.pump();
-    expect(entry.locks, 1);
-    expect(entry.busy, isFalse);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-  });
-
-  testWidgets('losing the system lock stream revokes the active document', (tester) async {
-    final locks = StreamController<Object?>();
-    addTearDown(locks.close);
-    final entry = Entry()..busy = true;
-    await tester.pumpWidget(entryApp(
-      entry,
-      services: PlatformServices(
-        secureInput: const SyntheticSecureInput(),
-        systemLockEvents: locks.stream,
-      ),
-    ));
+    );
     await tester.pump();
 
     locks.addError(PlatformException(code: 'session_lock_unavailable'));
@@ -289,21 +308,28 @@ void main() {
     expect(entry.busy, isFalse);
   });
 
-  testWidgets('system lock closes an unfinished creation dialog', (tester) async {
+  testWidgets('system lock closes an unfinished creation dialog', (
+    tester,
+  ) async {
     final locks = StreamController<Object?>();
     addTearDown(locks.close);
     final entry = Entry();
-    await tester.pumpWidget(entryApp(
-      entry,
-      services: PlatformServices(
-        secureInput: const SyntheticSecureInput(),
-        systemLockEvents: locks.stream,
+    await tester.pumpWidget(
+      entryApp(
+        entry,
+        services: PlatformServices(
+          secureInput: const SyntheticSecureInput(),
+          systemLockEvents: locks.stream,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
+    await tester.enterText(
+      find.byKey(const Key('vault-password')),
+      'synthetic-only',
+    );
     locks.add(null);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vault-password')), findsNothing);
@@ -311,19 +337,31 @@ void main() {
     expect(entry.locks, 1);
   });
 
-  testWidgets('retrying the selected creation target freezes the form', (tester) async {
-    final entry = Entry()..creationOutcome = VaultCreationOutcome.retrySameDestination;
+  testWidgets('retrying the selected creation target freezes the form', (
+    tester,
+  ) async {
+    final entry = Entry()
+      ..creationOutcome = VaultCreationOutcome.retrySameDestination;
     await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
-    await tester.enterText(find.byKey(const Key('vault-confirmation')), 'synthetic-only');
+    await tester.enterText(
+      find.byKey(const Key('vault-password')),
+      'synthetic-only',
+    );
+    await tester.enterText(
+      find.byKey(const Key('vault-confirmation')),
+      'synthetic-only',
+    );
     final create = find.byKey(const Key('create-vault'));
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(find.text('重试'), findsOneWidget);
-    expect(tester.widget<TextField>(find.byKey(const Key('vault-password'))).enabled, isFalse);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('vault-password'))).enabled,
+      isFalse,
+    );
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(entry.creates, 2);
@@ -332,20 +370,32 @@ void main() {
     expect(entry.creationCancellations, 1);
   });
 
-  testWidgets('uncertain creation closes without offering another creation', (tester) async {
-    final entry = Entry()..creationOutcome = VaultCreationOutcome.checkDestination;
+  testWidgets('uncertain creation closes without offering another creation', (
+    tester,
+  ) async {
+    final entry = Entry()
+      ..creationOutcome = VaultCreationOutcome.checkDestination;
     await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('vault-password')), 'synthetic-only');
-    await tester.enterText(find.byKey(const Key('vault-confirmation')), 'synthetic-only');
+    await tester.enterText(
+      find.byKey(const Key('vault-password')),
+      'synthetic-only',
+    );
+    await tester.enterText(
+      find.byKey(const Key('vault-confirmation')),
+      'synthetic-only',
+    );
     await tester.tap(find.byKey(const Key('create-vault')));
     await tester.pumpAndSettle();
     expect(find.text('请检查保存位置'), findsOneWidget);
     expect(find.byKey(const Key('create-vault')), findsNothing);
     expect(
-      tester.widget<TextField>(find.byKey(const Key('vault-password'))).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const Key('vault-password')))
+          .controller!
+          .text,
       isEmpty,
     );
     expect(entry.creates, 1);
@@ -359,9 +409,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final entry = Entry();
-    await tester.pumpWidget(
-      entryApp(entry),
-    );
+    await tester.pumpWidget(entryApp(entry));
     await tester.pumpAndSettle();
     await tester.tap(find.text('新建密码库'));
     await tester.pumpAndSettle();

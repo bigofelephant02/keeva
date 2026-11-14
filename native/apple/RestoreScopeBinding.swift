@@ -84,19 +84,12 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
         try requireOpen()
         // Install observers while Rust still owns the exact restored receipt.
         let candidate = try makeCandidate(token: token, writer: writer, authority: authority, previous: nil)
-        let code = kl_restore_scope_unlock_claim(host, source, registration, token, writer, authority)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         candidate.claimEditingOwnership()
         return candidate
     }
     func checkEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
         try requireOpen()
         let code = kl_restore_scope_editing_check(host, source, registration, token, writer, authority)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-    }
-    func claimEditing(token: KlSessionToken, writer: UInt64, authority: UInt64) throws {
-        try requireOpen()
-        let code = kl_restore_scope_editing_claim(host, source, registration, token, writer, authority)
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
     func adoptEditing(token: KlSessionToken, writer: UInt64, authority: UInt64,

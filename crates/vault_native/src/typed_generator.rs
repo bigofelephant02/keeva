@@ -14,6 +14,7 @@ fn generate(
     owner: u64,
     session: u64,
     epoch: u64,
+    expected_revision: Option<u64>,
     kind: Kind<'_>,
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     let host = crate::hosts().get(owner).map_err(BridgeReadError::from)?;
@@ -24,6 +25,9 @@ fn generate(
     let revision = host
         .session_revision(token)
         .map_err(BridgeReadError::from)?;
+    if expected_revision.is_some_and(|expected| expected != revision) {
+        return Err(BridgeReadError::Conflict);
+    }
     let (mut value, entropy_bits) = match kind {
         Kind::Random(options) => {
             let policy = vault_domain::PasswordOptions {
@@ -90,7 +94,7 @@ pub(crate) fn random(
     epoch: u64,
     options: &BridgePasswordOptions,
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
-    generate(owner, session, epoch, Kind::Random(options))
+    generate(owner, session, epoch, None, Kind::Random(options))
 }
 pub(crate) fn phrase(
     owner: u64,
@@ -98,7 +102,24 @@ pub(crate) fn phrase(
     epoch: u64,
     words: u32,
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
-    generate(owner, session, epoch, Kind::Phrase(words))
+    generate(owner, session, epoch, None, Kind::Phrase(words))
+}
+
+pub(crate) fn draft(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    expected_revision: u64,
+    options: Option<BridgePasswordOptions>,
+    words: Option<u32>,
+) -> Result<BridgeGeneratedPassword, BridgeReadError> {
+    let options = options.map(zeroize::Zeroizing::new);
+    let kind = match (options.as_deref(), words) {
+        (Some(options), None) => Kind::Random(options),
+        (None, Some(words)) => Kind::Phrase(words),
+        _ => return Err(BridgeReadError::InvalidArgument),
+    };
+    generate(owner, session, epoch, Some(expected_revision), kind)
 }
 #[cfg(test)]
 #[path = "typed_generator_tests.rs"]

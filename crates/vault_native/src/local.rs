@@ -11,11 +11,13 @@ mod restore_unlock;
 pub(super) use restore_unlock::{
     abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
     authorize_vault_editing_typed, cleanup_saved_recovery_typed,
-    confirm_editing_authorization_typed, restore as restore_vault_typed,
+    confirm_editing_authorization_typed, kl_restore_scope_editing_claim,
+    kl_restore_scope_unlock_claim, restore as restore_vault_typed,
 };
 pub(super) fn clear_source_registrations(owner: Option<u64>) {
     output_scope::clear(owner);
     recovery_read::clear(owner);
+    crate::creation_flow::clear(owner);
     vault_creation::clear(owner);
     restore_unlock::clear(owner);
 }
@@ -48,11 +50,11 @@ mod credentials;
 mod platform_save_port;
 pub(super) mod vault_creation;
 pub(super) use platform_save_port::{
-    attachment_lifecycle, change_master_password_typed,
-    clear_staged_host, clear_staged_session, commit_entry_workspace_typed,
-    discard_staged_attachments_typed, empty_recycle_bin_typed, execute_structural_history_typed,
-    mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed, mutate_metadata_typed,
-    query_save_state_typed, query_structural_history_typed, safe_save_typed,
+    attachment_lifecycle, change_master_password_typed, clear_staged_host, clear_staged_session,
+    commit_entry_workspace_typed, discard_staged_attachments_typed, empty_recycle_bin_typed,
+    execute_structural_history_typed, mutate_entries_typed, mutate_entry_content_typed,
+    mutate_group_typed, mutate_metadata_typed, query_save_state_typed,
+    query_structural_history_typed, safe_save_typed,
 };
 mod saved_location;
 
@@ -116,6 +118,7 @@ static CONTEXTS: Mutex<BTreeMap<u64, Arc<Context>>> = Mutex::new(BTreeMap::new()
 pub(super) fn drain() {
     output_scope::clear(None);
     recovery_read::clear(None);
+    crate::creation_flow::clear(None);
     vault_creation::clear(None);
     restore_unlock::clear(None);
     creation::drain();
@@ -125,6 +128,7 @@ pub(super) fn drain() {
 pub(super) fn remove_host(host: u64) {
     output_scope::clear(Some(host));
     recovery_read::clear(Some(host));
+    crate::creation_flow::clear(Some(host));
     vault_creation::clear(Some(host));
     restore_unlock::clear(Some(host));
     creation::remove_host(host);
@@ -622,7 +626,10 @@ pub unsafe extern "C" fn kl_local_mutate(
                         if !seen.insert(id) {
                             return Err(Status::InvalidArgument);
                         }
-                        vault_domain::VaultMutation::RestoreEntry { id, destination: destination.as_deref() }
+                        vault_domain::VaultMutation::RestoreEntry {
+                            id,
+                            destination: destination.as_deref(),
+                        }
                     }
                     MutationInput::DeleteEntry { id } => {
                         if !seen.insert(id) {
@@ -640,7 +647,10 @@ pub unsafe extern "C" fn kl_local_mutate(
                         if !seen.insert(id) {
                             return Err(Status::InvalidArgument);
                         }
-                        vault_domain::VaultMutation::RestoreGroup { id, destination: destination.as_deref() }
+                        vault_domain::VaultMutation::RestoreGroup {
+                            id,
+                            destination: destination.as_deref(),
+                        }
                     }
                     MutationInput::DeleteGroup { id } => {
                         if !seen.insert(id) {
@@ -735,10 +745,18 @@ pub unsafe extern "C" fn kl_local_mutate(
             },
             MutationInput::TrashEntry { id } => vault_domain::VaultMutation::TrashEntry { id },
             MutationInput::TrashGroup { id } => vault_domain::VaultMutation::TrashGroup { id },
-            MutationInput::RestoreEntry { id, destination } =>
-                vault_domain::VaultMutation::RestoreEntry { id, destination: destination.as_deref() },
-            MutationInput::RestoreGroup { id, destination } =>
-                vault_domain::VaultMutation::RestoreGroup { id, destination: destination.as_deref() },
+            MutationInput::RestoreEntry { id, destination } => {
+                vault_domain::VaultMutation::RestoreEntry {
+                    id,
+                    destination: destination.as_deref(),
+                }
+            }
+            MutationInput::RestoreGroup { id, destination } => {
+                vault_domain::VaultMutation::RestoreGroup {
+                    id,
+                    destination: destination.as_deref(),
+                }
+            }
             MutationInput::DeleteEntry { id } => vault_domain::VaultMutation::DeleteEntry { id },
             MutationInput::DeleteGroup { id } => vault_domain::VaultMutation::DeleteGroup { id },
             MutationInput::EmptyRecycleBin => vault_domain::VaultMutation::EmptyRecycleBin,
@@ -1306,7 +1324,9 @@ pub unsafe extern "C" fn kl_local_recovery_retire_saved(
         }
         require_saved_recovery(&blob, id, observed)?;
         drop(blob);
-        store.retire(expected).map_err(|error| fence.error(storage(error)))
+        store
+            .retire(expected)
+            .map_err(|error| fence.error(storage(error)))
     })
 }
 

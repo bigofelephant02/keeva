@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'src/rust/api.dart' as core;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +13,7 @@ import 'application/settings_pending_work.dart';
 
 export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
 
-const backupLocationCancelRefreshError =
-    '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
+const backupLocationCancelRefreshError = '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
 
 class PreferencesBackupLocationState {
   BackupLocationSnapshot? location;
@@ -23,76 +25,56 @@ class PreferencesBackupLocationState {
     error = null;
   }
 
-  Future<void> run<T extends Object>({
-    required Future<T?> Function() action,
-    required Future<BackupLocationSnapshot?> Function() readAfterCancellation,
+  Future<void> run({
+    required Future<core.BridgeBackupLocationReply> Function() action,
+    required Future<core.BridgeBackupLocationReply> Function() readBack,
     required bool Function() isCurrent,
     required void Function(VoidCallback) update,
-    required void Function(T) accept,
-    required FutureOr<void> Function() reconcileFailure,
   }) async {
-    final original = location;
     update(() {
       changing = true;
       error = null;
     });
-    try {
-      final result = await action();
-      if (!isCurrent()) return;
-      if (result != null) {
-        accept(result);
-      } else if (original != null) {
-        final refreshed = await _refreshCancelledBackupLocation(
-          original,
-          readAfterCancellation,
-          isCurrent,
+    Future<core.BridgeBackupLocationReply> invoke(
+      Future<core.BridgeBackupLocationReply> Function() call,
+    ) async {
+      try {
+        return await call();
+      } on Exception {
+        return const core.BridgeBackupLocationReply(
+          confirmed: false,
+          cancelled: false,
         );
-        if (refreshed != null && isCurrent()) {
-          update(() {
-            location = refreshed.location;
-            error = refreshed.error;
-          });
-        }
       }
-    } on Exception {
-      if (isCurrent()) await reconcileFailure();
+    }
+
+    try {
+      final result = await core.changeBackupLocation(
+        original: location?.toCore(),
+        action: () => invoke(action),
+        readBack: () => invoke(readBack),
+        isCurrent: () async => isCurrent(),
+      );
+      if (result == null || !isCurrent()) return;
+      update(() {
+        location = result.value == null
+            ? null
+            : BackupLocationSnapshot.fromCore(result.value!);
+        error = switch (result.warning) {
+          core.BridgeBackupLocationWarning.none => null,
+          core.BridgeBackupLocationWarning.cancellationUnconfirmed =>
+            backupLocationCancelRefreshError,
+          core.BridgeBackupLocationWarning.changeUnconfirmed =>
+            '已显示当前备份位置，但无法确认本次更改是否完成。',
+          core.BridgeBackupLocationWarning.unavailable =>
+            '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。',
+        };
+      });
     } finally {
       if (isCurrent()) update(() => changing = false);
     }
   }
 }
-
-Future<({BackupLocationSnapshot location, String? error})?>
-_refreshCancelledBackupLocation(
-  BackupLocationSnapshot original,
-  Future<BackupLocationSnapshot?> Function() read,
-  bool Function() isCurrent,
-) async {
-  try {
-    final refreshed = await read();
-    if (!isCurrent()) return null;
-    if (refreshed != null &&
-        refreshed.isDefault == original.isDefault &&
-        refreshed.path == original.path) {
-      return (location: refreshed, error: null);
-    }
-  } on Exception {
-    if (!isCurrent()) return null;
-  }
-  return (
-    location: suspendBackupLocationChanges(original),
-    error: backupLocationCancelRefreshError,
-  );
-}
-
-BackupLocationSnapshot suspendBackupLocationChanges(
-  BackupLocationSnapshot confirmed,
-) => BackupLocationSnapshot(
-  isDefault: confirmed.isDefault,
-  path: confirmed.path,
-  available: confirmed.available,
-  canChange: false,
-);
 
 class AppPreferences {
   final String appearance, listDensity;
@@ -108,28 +90,39 @@ class AppPreferences {
     this.backupEnabled = true,
     this.backupLimit = 12,
   });
-  static const idleChoices = [1, 2, 5, 10, 15, 30];
-  static const clipboardChoices = [15, 30, 60];
-  static const backupChoices = [1, 3, 6, 12];
+  static List<int> get idleChoices => core.preferenceOptions().idle;
+  static List<int> get clipboardChoices => core.preferenceOptions().clipboard;
+  static List<int> get backupChoices => core.preferenceOptions().backups;
 
   /// Older stores may omit keys. A present value must still satisfy the
   /// current contract, especially for backup and clipboard policy.
   static AppPreferences decodeStored(Map<String, dynamic> stored) {
-    final defaults = const AppPreferences().toMap();
-    final parsed = parseSnapshot({
-      for (final entry in defaults.entries)
-        entry.key: stored.containsKey(entry.key) ? stored[entry.key] : entry.value,
-    });
-    if (parsed == null) {
+    try {
+      return _fromCore(core.decodePreferences(raw: jsonEncode(stored)));
+    } on core.BridgeReadError {
       throw PlatformException(
         code: 'preferences',
         message: '无法读取应用设置，请重新打开应用。',
       );
     }
-    return parsed;
   }
 
-  static AppPreferences? parseSnapshot(Object? raw, {AppPreferences? expected}) {
+  static AppPreferences _fromCore(core.BridgeAppPreferences value) =>
+      AppPreferences(
+        appearance: value.appearance,
+        listDensity: value.listDensity,
+        idleMinutes: value.idleMinutes,
+        clipboardSeconds: value.clipboardSeconds,
+        restoreRecentVault: value.restoreRecentVault,
+        restoreNavigation: value.restoreNavigation,
+        backupEnabled: value.backupEnabled,
+        backupLimit: value.backupLimit,
+      );
+
+  static AppPreferences? parseSnapshot(
+    Object? raw, {
+    AppPreferences? expected,
+  }) {
     if (raw case {
       'appearance': final String appearance,
       'listDensity': final String listDensity,
@@ -140,23 +133,12 @@ class AppPreferences {
       'backupEnabled': final bool backupEnabled,
       'backupLimit': final int backupLimit,
     }) {
-      if (!['system', 'light', 'dark'].contains(appearance) ||
-          !['standard', 'compact'].contains(listDensity) ||
-          !idleChoices.contains(idleMinutes) ||
-          !clipboardChoices.contains(clipboardSeconds) ||
-          !backupChoices.contains(backupLimit)) {
+      final AppPreferences parsed;
+      try {
+        parsed = _fromCore(core.decodePreferences(raw: jsonEncode(raw)));
+      } on core.BridgeReadError {
         return null;
       }
-      final parsed = AppPreferences(
-        appearance: appearance,
-        listDensity: listDensity,
-        idleMinutes: idleMinutes,
-        clipboardSeconds: clipboardSeconds,
-        restoreRecentVault: restoreRecentVault,
-        restoreNavigation: restoreNavigation,
-        backupEnabled: backupEnabled,
-        backupLimit: backupLimit,
-      );
       final normalized = parsed.toMap();
       if (!mapEquals(normalized, raw as Map) ||
           (expected != null && !mapEquals(normalized, expected.toMap()))) {
@@ -169,10 +151,16 @@ class AppPreferences {
 
   static const saveUnconfirmedMessage = '无法确认设置是否已保存，更改已保留，请重试。';
 
-  static AppPreferences requireSaveReceipt(Object? raw, AppPreferences expected) {
+  static AppPreferences requireSaveReceipt(
+    Object? raw,
+    AppPreferences expected,
+  ) {
     final saved = parseSnapshot(raw, expected: expected);
     if (saved == null) {
-      throw PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
+      throw PlatformException(
+        code: 'preferences',
+        message: saveUnconfirmedMessage,
+      );
     }
     return saved;
   }
@@ -184,24 +172,33 @@ class AppPreferences {
     required Future<Object?> Function() write,
     required Future<Object?> Function() readBack,
   }) async {
-    PlatformException unconfirmed() =>
-        PlatformException(code: 'preferences', message: saveUnconfirmedMessage);
-    Future<AppPreferences> confirm(Future<Object?> Function() request) async {
-      if (!isCurrent()) throw unconfirmed();
-      final receipt = await request();
-      if (!isCurrent()) throw unconfirmed();
-      return requireSaveReceipt(receipt, expected);
+    Object? unavailable;
+    Future<String?> call(Future<Object?> Function() operation) async {
+      try {
+        return jsonEncode(await operation());
+      } on UnimplementedError catch (error) {
+        unavailable = error;
+        return null;
+      } catch (_) {
+        return null;
+      }
     }
 
     try {
-      return await confirm(write);
-    } on Exception {
-      if (!isCurrent()) throw unconfirmed();
-      try {
-        return await confirm(readBack);
-      } on Exception {
-        throw unconfirmed();
-      }
+      final value = await core.confirmPreferencesSave(
+        expected: jsonEncode(expected.toMap()),
+        write: () => call(write),
+        readBack: () => call(readBack),
+        isCurrent: isCurrent,
+      );
+      if (unavailable != null) throw unavailable!;
+      return _fromCore(value);
+    } on core.BridgeReadError {
+      if (unavailable != null) throw unavailable!;
+      throw PlatformException(
+        code: 'preferences',
+        message: saveUnconfirmedMessage,
+      );
     }
   }
 
@@ -417,7 +414,8 @@ class PreferencesForm extends StatelessWidget {
         label: '空闲后锁定',
         selected: value.idleMinutes,
         options: {
-          for (final minutes in AppPreferences.idleChoices) minutes: '$minutes 分钟',
+          for (final minutes in AppPreferences.idleChoices)
+            minutes: '$minutes 分钟',
         },
         update: (choice) => value.copyWith(idleMinutes: choice),
       ),
@@ -429,7 +427,8 @@ class PreferencesForm extends StatelessWidget {
         label: '复制内容保留时间',
         selected: value.clipboardSeconds,
         options: {
-          for (final seconds in AppPreferences.clipboardChoices) seconds: '$seconds 秒',
+          for (final seconds in AppPreferences.clipboardChoices)
+            seconds: '$seconds 秒',
         },
         update: (choice) => value.copyWith(clipboardSeconds: choice),
       ),
@@ -535,9 +534,10 @@ class PreferencesForm extends StatelessWidget {
               enabled &&
                   onQuickUnlockChanged != null &&
                   quickUnlock?.allowsChange(
-                    quickUnlock?.configured != true,
-                    available: quickUnlockAvailable!,
-                  ) == true
+                        quickUnlock?.configured != true,
+                        available: quickUnlockAvailable!,
+                      ) ==
+                      true
               ? onQuickUnlockChanged
               : null,
         ),
@@ -660,10 +660,14 @@ class PreferencesSaveState {
       if (isCurrent()) update(() => value = saved);
     } on PlatformException catch (failure) {
       if (isCurrent()) {
-        update(() => error = failure.message ?? AppPreferences.saveUnconfirmedMessage);
+        update(
+          () =>
+              error = failure.message ?? AppPreferences.saveUnconfirmedMessage,
+        );
       }
     } on Exception {
-      if (isCurrent()) update(() => error = AppPreferences.saveUnconfirmedMessage);
+      if (isCurrent())
+        update(() => error = AppPreferences.saveUnconfirmedMessage);
     } finally {
       if (isCurrent()) {
         update(() => saving = false);
@@ -692,23 +696,34 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
 
   Future<void> updateLocation(
     Future<BackupLocationSnapshot?> Function() action,
-  ) => pendingWork.run(() => locationState.run(
-    action: action,
-    readAfterCancellation: widget.backupLocationAccess!.read,
-    isCurrent: () => mounted,
-    update: setState,
-    accept: (location) => setState(() => locationState.location = location),
-    reconcileFailure: () {
-      setState(() => locationState.error = '无法确认当前备份位置，请重试。');
-    },
-  ));
+  ) => pendingWork.run(
+    () => locationState.run(
+      action: () async {
+        final value = await action();
+        return core.BridgeBackupLocationReply(
+          value: value?.toCore(),
+          confirmed: value != null,
+          cancelled: value == null,
+        );
+      },
+      readBack: () async => core.BridgeBackupLocationReply(
+        value: (await widget.backupLocationAccess!.read()).toCore(),
+        confirmed: false,
+        cancelled: false,
+      ),
+      isCurrent: () => mounted,
+      update: setState,
+    ),
+  );
 
-  Future<void> save(AppPreferences next) => pendingWork.run(() => saveState.run(
-    next,
-    save: widget.save,
-    isCurrent: () => mounted,
-    update: setState,
-  ));
+  Future<void> save(AppPreferences next) => pendingWork.run(
+    () => saveState.run(
+      next,
+      save: widget.save,
+      isCurrent: () => mounted,
+      update: setState,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -725,12 +740,16 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                 value: value,
                 enabled: !saving && !changingLocation,
                 backupLocation: backupLocation,
-                onChooseBackupLocation: locationError != null || widget.backupLocationAccess == null
+                onChooseBackupLocation:
+                    locationError != null || widget.backupLocationAccess == null
                     ? null
                     : () => updateLocation(widget.backupLocationAccess!.choose),
-                onUseDefaultBackupLocation: locationError != null || widget.backupLocationAccess == null
+                onUseDefaultBackupLocation:
+                    locationError != null || widget.backupLocationAccess == null
                     ? null
-                    : () => updateLocation(widget.backupLocationAccess!.useDefault),
+                    : () => updateLocation(
+                        widget.backupLocationAccess!.useDefault,
+                      ),
                 onChanged: save,
               ),
               if (locationError case final message?)
@@ -740,7 +759,8 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                   action: KTextAction(
                     onPressed: saving || changingLocation
                         ? null
-                        : () => updateLocation(widget.backupLocationAccess!.read),
+                        : () =>
+                              updateLocation(widget.backupLocationAccess!.read),
                     child: const Text('重新读取'),
                   ),
                 ),
@@ -757,7 +777,9 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
       ),
       actions: [
         KTextAction(
-          onPressed: saving || changingLocation ? null : () => Navigator.pop(context),
+          onPressed: saving || changingLocation
+              ? null
+              : () => Navigator.pop(context),
           child: const Text('关闭'),
         ),
       ],

@@ -37,30 +37,26 @@ class GeneratorApi extends SyntheticRustApi {
   }
 
   @override
-  Future<frb.BridgeGeneratedPassword> crateApiGeneratePassword({
+  Future<frb.BridgeGeneratedPassword> crateApiGenerateDraftPassword({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
-    required frb.BridgePasswordOptions options,
+    required BigInt expectedRevision,
+    frb.BridgePasswordOptions? options,
+    int? words,
   }) async {
     check(hostHandle, sessionHandle, epoch);
-    expectSync(options.length, 24);
-    expectSync(options.classes, 15);
-    expectSync(options.excludeSimilar, true);
-    expectSync(options.excluded, '09');
-    return result(false);
-  }
-
-  @override
-  Future<frb.BridgeGeneratedPassword> crateApiGeneratePassphrase({
-    required BigInt hostHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required int words,
-  }) async {
-    check(hostHandle, sessionHandle, epoch);
-    expectSync(words, 6);
-    return result(true);
+    expectSync(expectedRevision, BigInt.from(7));
+    if (words != null) {
+      expectSync(words, 6);
+      expectSync(options, null);
+    } else {
+      expectSync(options!.length, 24);
+      expectSync(options.classes, 15);
+      expectSync(options.excludeSimilar, true);
+      expectSync(options.excluded, '09');
+    }
+    return result(words != null);
   }
 }
 
@@ -113,7 +109,7 @@ void main() {
       expect(api.calls, 1);
     },
   );
-  test('phrase has a separate typed endpoint and retains word count', () async {
+  test('phrase uses the shared draft command and retains word count', () async {
     final value = await generate({'mode': 'phrase', 'words': 6});
     expect(value.value.split(' ').length, 6);
     expect(api.calls, 1);
@@ -130,15 +126,8 @@ void main() {
     await expectLater(generate(), throwsA(isA<PlatformException>()));
     expect(api.calls, 0);
   });
-  test('wrong epoch cannot populate the preview', () async {
-    api.epoch = 2;
-    await expectLater(
-      generate(),
-      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
-    );
-  });
-  test('wrong model revision cannot populate an older workspace', () async {
-    api.revision = 8;
+  test('Rust stale revision is presented as a conflict', () async {
+    api.failure = frb.BridgeReadError.conflict;
     await expectLater(
       generate(),
       throwsA(
@@ -146,53 +135,6 @@ void main() {
       ),
     );
   });
-  test('invalid length result does not become a usable preview', () async {
-    api.value = 'short';
-    await expectLater(
-      generate(),
-      throwsA(
-        isA<PlatformException>().having((e) => e.code, 'code', 'unavailable'),
-      ),
-    );
-  });
-  test(
-    'invalid entropy is rejected instead of replacing strength metadata',
-    () async {
-      api.bits = 1001;
-      await expectLater(generate(), throwsA(isA<PlatformException>()));
-    },
-  );
-  test(
-    'phrase result must contain exactly the requested nonempty words',
-    () async {
-      api.value = 'synthetic  synthetic synthetic synthetic synthetic';
-      await expectLater(
-        generate({'mode': 'phrase', 'words': 6}),
-        throwsA(isA<PlatformException>()),
-      );
-    },
-  );
-  for (final option in <Map<String, dynamic>>[
-    {...random, 'classes': 0},
-    {...random, 'length': 7},
-    {...random, 'excluded': 'not-ascii密'},
-    {...random, 'excluded': List.filled(97, 'x').join()},
-    {...random, 'unknown': true},
-    {'mode': 'phrase', 'words': 5},
-  ]) {
-    test(
-      'invalid transport options make no wire call: ${option.keys.join(',')}/${option['classes']}/${option['length']}/${option['words']}/${(option['excluded'] as String?)?.length}',
-      () async {
-        await expectLater(
-          generate(option),
-          throwsA(
-            isA<PlatformException>().having((e) => e.code, 'code', 'core_1'),
-          ),
-        );
-        expect(api.calls, 0);
-      },
-    );
-  }
   test(
     'Core invalid options retain the established option-error code',
     () async {

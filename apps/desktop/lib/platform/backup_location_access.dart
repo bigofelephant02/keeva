@@ -1,3 +1,5 @@
+import '../src/rust/api.dart' as core;
+
 /// Display-only location metadata. Bookmarks and write authority stay native.
 class BackupLocationSnapshot {
   const BackupLocationSnapshot({
@@ -8,6 +10,19 @@ class BackupLocationSnapshot {
   });
   final bool isDefault, available, canChange;
   final String path;
+  core.BridgeBackupLocation toCore() => core.BridgeBackupLocation(
+    isDefault: isDefault,
+    path: path,
+    available: available,
+    canChange: canChange,
+  );
+  factory BackupLocationSnapshot.fromCore(core.BridgeBackupLocation value) =>
+      BackupLocationSnapshot(
+        isDefault: value.isDefault,
+        path: value.path,
+        available: value.available,
+        canChange: value.canChange,
+      );
   static BackupLocationSnapshot? parse(Object? raw) {
     if (raw is! Map ||
         raw.length != 4 ||
@@ -44,6 +59,7 @@ class BackupLocationSnapshot {
 /// Platform-owned directory access for the shared settings surface.
 abstract interface class BackupLocationAccess {
   Future<BackupLocationSnapshot> read();
+
   /// A null result represents cancellation of the directory picker.
   Future<BackupLocationSnapshot?> choose();
   Future<BackupLocationSnapshot> useDefault();

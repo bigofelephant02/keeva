@@ -20,6 +20,8 @@ import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
+import 'platform/core_runtime.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -111,7 +113,12 @@ void main() {
 @pragma('vm:entry-point')
 void settingsMain() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const SettingsWindowApp(access: ChannelSettingsWindowAccess()));
+  runApp(SettingsWindowApp(
+    access: const ChannelSettingsWindowAccess(),
+    initializeRuntime: () => initializeRustRuntime(
+      ExternalLibrary.process(iKnowHowToUseIt: true),
+    ),
+  ));
 }
 
 class KeepluneApp extends StatelessWidget {
@@ -972,18 +979,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             await refreshStructuralHistory();
             return;
           }
-          if (failure.code == 'core_10') {
+          final action = saveFailureAction(accepted: true, code: failure.code, context: BridgeSaveFailureContext.mutation);
+          if (action == BridgeSaveFailureAction.conflict) {
             await resolveSaveConflict(started);
             return;
           }
-          if ([
-            'core_2',
-            'core_3',
-            'core_4',
-            'core_14',
-            'core_15',
-            'save_unconfirmed',
-          ].contains(failure.code)) {
+          if (action == BridgeSaveFailureAction.stop) {
             setState(() => this.failure(failure));
             return;
           }
@@ -996,7 +997,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               return structuralHistoryRetryDialog(
                 dialog,
                 redo: redo,
-                backupFailed: ['backup', 'core_16'].contains(failure.code),
+                backupFailed: isBackupFailure(code: failure.code),
               );
             },
           );
@@ -1885,18 +1886,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       } on PlatformException catch (error) {
         if (!isCurrent()) return null;
-        if (error.code == 'core_10') {
+        final action = saveFailureAction(accepted: staged, code: error.code, context: BridgeSaveFailureContext.mutation);
+        if (action == BridgeSaveFailureAction.conflict) {
           await resolveSaveConflict(operation);
           return null;
         }
-        if ([
-          'core_2',
-          'core_3',
-          'core_4',
-          'core_14',
-          'core_15',
-          'save_unconfirmed',
-        ].contains(error.code)) {
+        if (action == BridgeSaveFailureAction.stop) {
           rethrow;
         }
         if (!staged) rethrow;
@@ -3999,11 +3994,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
                 );
               } on PlatformException catch (error) {
-                final retryBlocked = [
-                  'credential_unconfirmed',
-                  'core_14',
-                  'core_15',
-                ].contains(error.code);
+                final retryBlocked = credentialRetryBlocked(code: error.code);
                 if (retryBlocked) {
                   proposed = '';
                   secret.clear();
@@ -4119,18 +4110,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             return true;
           } on PlatformException catch (error) {
             if (!isCurrent()) return null;
-            if (['core_2', 'core_3', 'core_4', 'core_10'].contains(error.code) ||
-                (receipt.pendingRevision == null &&
-                    [
-                      'workspace_unconfirmed',
-                      'core_14',
-                      'core_15',
-                    ].contains(error.code))) {
-              rethrow;
-            }
             final staged = receipt.pendingRevision != null;
-            final uncertain =
-                staged && ['core_15', 'save_unconfirmed'].contains(error.code);
+            final action = saveFailureAction(accepted: staged, code: error.code, context: BridgeSaveFailureContext.attachment);
+            if (action == BridgeSaveFailureAction.stop || action == BridgeSaveFailureAction.conflict) rethrow;
+            final uncertain = action == BridgeSaveFailureAction.retryUnconfirmed;
             final previous = editorContext;
             BuildContext? retryContext;
             final retry = await showDialog<bool>(

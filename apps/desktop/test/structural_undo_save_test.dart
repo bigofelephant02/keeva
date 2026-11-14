@@ -67,7 +67,8 @@ void main() {
       false,
     );
     expect(saves, 0);
-    expect(flow.pendingRevision, isNull);
+    // Core retains its accepted receipt; revocation suppresses UI/save publication.
+    expect(flow.pendingRevision, 9);
   });
   test('lock while save is pending cannot acknowledge success', () async {
     var current = true;

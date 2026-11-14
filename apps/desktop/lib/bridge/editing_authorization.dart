@@ -6,55 +6,15 @@ import '../platform/editing_authorization_access.dart';
 import 'editing_state.dart';
 import 'session_write_state.dart';
 
-class _AuthorizationCanceled implements Exception {
-  const _AuthorizationCanceled();
-}
-
 const _maxInteger = 0x7fffffffffffffff;
 bool _positive(Object? value) =>
     value is int && value > 0 && value <= _maxInteger;
-bool _opaque(BigInt value) =>
-    value > BigInt.zero && value <= BigInt.from(_maxInteger);
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空');
 PlatformException _uncertain() => PlatformException(
   code: 'core_15',
   message: '无法确认本次授权结果，请重新打开密码库核对；保留的修改不会被清空',
 );
-
-bool _matchesAuthorization(
-  frb.BridgeEditingAuthorization receipt, {
-  required BridgeUnlockState session,
-  required int source,
-  required int registration,
-  required BigInt revision,
-  int? previousWriter,
-}) =>
-    receipt.host == BigInt.from(session.host) &&
-    receipt.source == BigInt.from(source) &&
-    receipt.sessionHandle == BigInt.from(session.handle) &&
-    receipt.epoch == BigInt.from(session.epoch) &&
-    receipt.registration == BigInt.from(registration) &&
-    _opaque(receipt.writer) &&
-    _opaque(receipt.authority) &&
-    receipt.revision == revision &&
-    receipt.savedRevision >= BigInt.zero &&
-    receipt.savedRevision <= receipt.revision &&
-    receipt.sourceEpoch > BigInt.zero &&
-    receipt.sourceEpoch <= ((BigInt.one << 64) - BigInt.one) &&
-    receipt.reusedWriter == (previousWriter != null) &&
-    (previousWriter == null || receipt.writer == BigInt.from(previousWriter));
-
-Future<void> _confirmAuthorization(frb.BridgeEditingAuthorization receipt) =>
-    frb.confirmEditingAuthorization(
-      hostHandle: receipt.host,
-      sourceHandle: receipt.source,
-      registration: receipt.registration,
-      sessionHandle: receipt.sessionHandle,
-      epoch: receipt.epoch,
-      writer: receipt.writer,
-      authority: receipt.authority,
-    );
 
 /// Directory selection and observer ownership stay on macOS. The Rust operation
 /// exclusively binds/reconciles the writer, preserving the original revision.
@@ -80,77 +40,49 @@ Future<bool> authorizeVaultEditing({
   }
   final grant = scope as EditingSessionScope;
   final registration = grant.registration;
-  frb.BridgeEditingAuthorization? value;
-  bool validReceipt = false, completed = false, missingCapability = false;
-  try {
-    if (!isCurrent() || session == null) throw _stale();
-    final previousWriter = grant.previousWriter;
-    final previousAuthority = grant.previousAuthority;
+  Object? callbackFailure;
+  var completed = false;
+  Future<bool> transport(Future<bool> Function() action) async {
     try {
-      value = await frb.authorizeVaultEditing(
-        hostHandle: BigInt.from(session.host),
-        sourceHandle: BigInt.from(grant.source),
-        registration: BigInt.from(registration),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        expectedRevision: before!.revision,
-        previousWriter: previousWriter == null
-            ? null
-            : BigInt.from(previousWriter),
-        previousAuthority: previousAuthority == null
-            ? null
-            : BigInt.from(previousAuthority),
-      );
-      validReceipt = _matchesAuthorization(
-        value,
-        session: session,
-        source: grant.source,
-        registration: registration,
-        revision: before.revision,
-        previousWriter: previousWriter,
-      );
-      if (!validReceipt) throw _uncertain();
-      if (!isCurrent()) throw const _AuthorizationCanceled();
-      final adopted = await access.adopt(selection, grant.ticket, value);
-      if (!adopted || !isCurrent()) throw const _AuthorizationCanceled();
-      await _confirmAuthorization(value);
-      if (!isCurrent()) throw const _AuthorizationCanceled();
-      final accepted = await access.close(registration, complete: true);
-      if (!accepted || !isCurrent())
-        throw const _AuthorizationCanceled();
-      completed = true;
-      return true;
-    } on frb.BridgeEditingAuthorizationError catch (error) {
-      throw _editingError(error);
-    } on _AuthorizationCanceled {
-      throw _stale();
-    } on UnimplementedError {
-      missingCapability = true;
-      rethrow;
-    } catch (_) {
+      return await action();
+    } catch (error) {
+      callbackFailure ??= error;
+      return false;
+    }
+  }
+
+  try {
+    if (session == null || !isCurrent()) throw _stale();
+    await frb.runEditingHandoff(
+      host: BigInt.from(session.host),
+      source: BigInt.from(grant.source),
+      registration: BigInt.from(registration),
+      session: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      expectedRevision: before!.revision,
+      previousWriter: grant.previousWriter == null
+          ? null
+          : BigInt.from(grant.previousWriter!),
+      previousAuthority: grant.previousAuthority == null
+          ? null
+          : BigInt.from(grant.previousAuthority!),
+      adopt: (value) =>
+          transport(() => access.adopt(selection, grant.ticket, value)),
+      claim: (_) => transport(() => access.close(registration, complete: true)),
+      isCurrent: () async => isCurrent(),
+    );
+    completed = true;
+    return true;
+  } on frb.BridgeEditingAuthorizationError catch (error) {
+    if (error == frb.BridgeEditingAuthorizationError.commitUncertain)
       throw _uncertain();
-    }
+    final failure = callbackFailure;
+    if (failure is UnimplementedError || failure is PlatformException)
+      throw failure!;
+    if (failure != null) throw _uncertain();
+    throw _editingError(error);
   } finally {
-    if (!completed) {
-      try {
-        if (validReceipt && value != null) {
-          await _abandonAuthorization(
-            host: value.host,
-            handle: value.sessionHandle,
-            epoch: value.epoch,
-            writer: value.writer,
-            authority: value.authority,
-            reusedWriter: value.reusedWriter,
-          );
-        }
-      } finally {
-        try {
-          await access.close(registration, complete: false);
-        } on Exception {
-          if (!missingCapability) rethrow;
-        }
-      }
-    }
+    if (!completed) await access.close(registration, complete: false);
   }
 }
 
@@ -226,35 +158,27 @@ Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
     );
   } on MissingPluginException {
     // TODO: Register the document writer scope when bringing up a new host.
-    throw UnimplementedError('Document writer scope is not registered for this host');
+    throw UnimplementedError(
+      'Document writer scope is not registered for this host',
+    );
   }
-  frb.BridgeEditingAuthorization? authorization;
+  var closing = false;
+  Future<bool> close() async {
+    closing = true;
+    await access.closeRestoreScope(host, registration);
+    return true;
+  }
+
   try {
-    authorization = await _authorizeFreshEditing(
+    return await _authorizeFreshEditing(
       session: session,
       source: source,
       registration: registration,
       isCurrent: isCurrent,
-      claim: access.claimEditing,
+      claim: (_) => close(),
     );
-    return authorization;
   } finally {
-    try {
-      await access.closeRestoreScope(host, registration);
-    } catch (_) {
-      final rejected = authorization;
-      if (rejected != null) {
-        await _abandonAuthorization(
-          host: rejected.host,
-          handle: rejected.sessionHandle,
-          epoch: rejected.epoch,
-          writer: rejected.writer,
-          authority: rejected.authority,
-          reusedWriter: rejected.reusedWriter,
-        );
-      }
-      rethrow;
-    }
+    if (!closing) await close();
   }
 }
 
@@ -266,76 +190,35 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
   Future<bool> Function(frb.BridgeEditingAuthorization)? adopt,
   Future<bool> Function(frb.BridgeEditingAuthorization)? claim,
 }) async {
-  frb.BridgeEditingAuthorization? value;
-  var validReceipt = false, confirmed = false;
+  Object? callbackFailure;
+  Future<bool> transport(Future<bool> Function() action) async {
+    try {
+      return await action();
+    } catch (error) {
+      callbackFailure ??= error;
+      return false;
+    }
+  }
+
   try {
-    if (!isCurrent() || !_positive(source) || !_positive(registration)) {
-      throw _stale();
-    }
-    final before = await readSessionWriteState(session, isCurrent: isCurrent);
-    if (!isCurrent()) throw _stale();
-    try {
-      value = await frb.authorizeVaultEditing(
-        hostHandle: BigInt.from(session.host),
-        sourceHandle: BigInt.from(source),
-        registration: BigInt.from(registration),
-        sessionHandle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        expectedRevision: before.revision,
-        previousWriter: null,
-        previousAuthority: null,
-      );
-    } on frb.BridgeEditingAuthorizationError {
-      rethrow;
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      throw _uncertain();
-    }
-    validReceipt = _matchesAuthorization(
-      value,
-      session: session,
-      source: source,
-      registration: registration,
-      revision: before.revision,
+    return await frb.runEditingHandoff(
+      host: BigInt.from(session.host),
+      source: BigInt.from(source),
+      registration: BigInt.from(registration),
+      session: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      adopt: (value) => transport(() async => await adopt?.call(value) ?? true),
+      claim: (value) => transport(() async => await claim?.call(value) ?? true),
+      isCurrent: () async => isCurrent(),
     );
-    if (!validReceipt) throw _uncertain();
-    if (!isCurrent()) throw _stale();
-    if (adopt != null && (!await adopt(value) || !isCurrent())) throw _stale();
-    try {
-      await _confirmAuthorization(value);
-    } on frb.BridgeEditingAuthorizationError {
-      rethrow;
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      throw _uncertain();
-    }
-    if (!isCurrent()) throw _stale();
-    if (claim != null && (!await claim(value) || !isCurrent())) throw _stale();
-    confirmed = true;
-    return value;
   } on frb.BridgeEditingAuthorizationError catch (error) {
+    if (error == frb.BridgeEditingAuthorizationError.commitUncertain)
+      throw _uncertain();
+    final failure = callbackFailure;
+    if (failure is UnimplementedError || failure is PlatformException)
+      throw failure!;
+    if (failure != null) throw _uncertain();
     throw _editingError(error);
-  } on UnimplementedError {
-    rethrow;
-  } on MissingPluginException {
-    // TODO: Register the document writer claim when bringing up a new host.
-    throw UnimplementedError('Document writer claim is not registered for this host');
-  } on PlatformException {
-    rethrow;
-  } catch (_) {
-    throw _uncertain();
-  } finally {
-    if (!confirmed && validReceipt && value != null) {
-      await abandonUnlockVaultEditing(
-        host: BigInt.from(session.host),
-        handle: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        writer: value.writer,
-        authority: value.authority,
-      );
-    }
   }
 }
 

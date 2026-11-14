@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
+
 import 'synthetic_macos_host.dart';
+import 'synthetic_creation_flow.dart';
 
 /// Synthetic typed transport for Widget tests only; never bundled with the app.
 frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
@@ -15,6 +18,619 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
     : null;
 
 class SyntheticRustApi implements RustLibApi {
+  @override
+  Future<frb.BridgeQuickUnlockConfirmation> crateApiConfirmQuickUnlockChange({
+    required bool enabled,
+    required FutureOr<bool> Function() change,
+    required FutureOr<frb.BridgeQuickUnlockObservation?> Function() readBack,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
+    final accepted = await change();
+    if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
+    if (accepted) return frb.BridgeQuickUnlockConfirmation.confirmed;
+    final state = await readBack();
+    if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
+    if (state == null) return frb.BridgeQuickUnlockConfirmation.unconfirmed;
+    return state.working || state.configured == enabled
+        ? frb.BridgeQuickUnlockConfirmation.confirmed
+        : frb.BridgeQuickUnlockConfirmation.failed;
+  }
+
+  @override
+  Future<frb.BridgeBackupLocationResult?> crateApiChangeBackupLocation({
+    frb.BridgeBackupLocation? original,
+    required FutureOr<frb.BridgeBackupLocationReply> Function() action,
+    required FutureOr<frb.BridgeBackupLocationReply> Function() readBack,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return null;
+    final reply = await action();
+    if (!await isCurrent()) return null;
+    if (reply.confirmed && reply.value != null)
+      return frb.BridgeBackupLocationResult(
+        value: reply.value,
+        warning: frb.BridgeBackupLocationWarning.none,
+      );
+    if (reply.cancelled && original == null)
+      return const frb.BridgeBackupLocationResult(
+        warning: frb.BridgeBackupLocationWarning.none,
+      );
+    final read = await readBack();
+    if (!await isCurrent()) return null;
+    if (reply.cancelled &&
+        original != null &&
+        read.value?.path == original.path &&
+        read.value?.isDefault == original.isDefault) {
+      return frb.BridgeBackupLocationResult(
+        value: read.value,
+        warning: frb.BridgeBackupLocationWarning.none,
+      );
+    }
+    if (!reply.cancelled && read.value != null)
+      return frb.BridgeBackupLocationResult(
+        value: read.value,
+        warning: read.confirmed
+            ? frb.BridgeBackupLocationWarning.none
+            : frb.BridgeBackupLocationWarning.changeUnconfirmed,
+      );
+    return frb.BridgeBackupLocationResult(
+      value: original == null
+          ? null
+          : frb.BridgeBackupLocation(
+              isDefault: original.isDefault,
+              path: original.path,
+              available: original.available,
+              canChange: false,
+            ),
+      warning: reply.cancelled
+          ? frb.BridgeBackupLocationWarning.cancellationUnconfirmed
+          : frb.BridgeBackupLocationWarning.unavailable,
+    );
+  }
+
+  @override
+  frb.BridgeSaveFailureAction crateApiSaveFailureAction({
+    required bool accepted,
+    required String code,
+    required frb.BridgeSaveFailureContext context,
+  }) {
+    if (code == 'core_10') return frb.BridgeSaveFailureAction.conflict;
+    if (['core_2', 'core_3', 'core_4', 'core_14'].contains(code))
+      return frb.BridgeSaveFailureAction.stop;
+    if (accepted && ['core_15', 'save_unconfirmed'].contains(code))
+      return context == frb.BridgeSaveFailureContext.attachment
+          ? frb.BridgeSaveFailureAction.retryUnconfirmed
+          : frb.BridgeSaveFailureAction.stop;
+    return crateApiClassifyMutationFailure(accepted: accepted, code: code) ==
+            frb.BridgeMutationFailureKind.submissionUnconfirmed
+        ? frb.BridgeSaveFailureAction.stop
+        : frb.BridgeSaveFailureAction.retry;
+  }
+
+  @override
+  bool crateApiIsBackupFailure({required String code}) =>
+      ['backup', 'core_16'].contains(code);
+
+  @override
+  frb.BridgePreferenceOptions crateApiPreferenceOptions() =>
+      frb.BridgePreferenceOptions(
+        idle: Uint32List.fromList([1, 2, 5, 10, 15, 30]),
+        clipboard: Uint32List.fromList([15, 30, 60]),
+        backups: Uint32List.fromList([1, 3, 6, 12]),
+      );
+  @override
+  frb.BridgeAppPreferences crateApiDecodePreferences({required String raw}) {
+    try {
+      final map = jsonDecode(raw) as Map;
+      final value = frb.BridgeAppPreferences(
+        appearance: map['appearance'] as String? ?? 'system',
+        listDensity: map['listDensity'] as String? ?? 'standard',
+        idleMinutes: map['idleMinutes'] as int? ?? 5,
+        clipboardSeconds: map['clipboardSeconds'] as int? ?? 30,
+        restoreRecentVault: map['restoreRecentVault'] as bool? ?? true,
+        restoreNavigation: map['restoreNavigation'] as bool? ?? false,
+        backupEnabled: map['backupEnabled'] as bool? ?? true,
+        backupLimit: map['backupLimit'] as int? ?? 12,
+      );
+      if (!const ['system', 'light', 'dark'].contains(value.appearance) ||
+          !const ['standard', 'compact'].contains(value.listDensity) ||
+          !crateApiPreferenceOptions().idle.contains(value.idleMinutes) ||
+          !crateApiPreferenceOptions().clipboard.contains(
+            value.clipboardSeconds,
+          ) ||
+          !crateApiPreferenceOptions().backups.contains(value.backupLimit))
+        throw frb.BridgeReadError.invalidArgument;
+      return value;
+    } catch (_) {
+      throw frb.BridgeReadError.invalidArgument;
+    }
+  }
+
+  @override
+  Future<frb.BridgeAppPreferences> crateApiConfirmPreferencesSave({
+    required String expected,
+    required FutureOr<String?> Function() write,
+    required FutureOr<String?> Function() readBack,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    final wanted = crateApiDecodePreferences(raw: expected);
+    for (final action in [write, readBack]) {
+      if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
+      final raw = await action();
+      if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
+      if (raw != null) {
+        try {
+          final value = crateApiDecodePreferences(raw: raw);
+          if (value == wanted) return value;
+        } on frb.BridgeReadError {}
+      }
+    }
+    throw frb.BridgeReadError.internal;
+  }
+
+  @override
+  Future<bool> crateApiRunAttachmentExport({
+    required BigInt host,
+    required BigInt session,
+    required BigInt epoch,
+    required String entryId,
+    required String attachmentName,
+    required BigInt revision,
+    required FutureOr<frb.BridgeAttachmentExportScope?> Function() open,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    var success = false;
+    try {
+      if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
+      final scope = await open();
+      if (scope == null) {
+        if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
+        return false;
+      }
+      if (scope.host != host ||
+          scope.session != session ||
+          scope.epoch != epoch)
+        throw frb.BridgeAttachmentExportError.staleEpoch;
+      if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
+      final result = await crateApiExportEntryAttachment(
+        hostHandle: host,
+        sessionHandle: session,
+        epoch: epoch,
+        registration: scope.registration,
+        entryId: entryId,
+        attachmentName: attachmentName,
+        expectedRevision: revision,
+      );
+      if (result.host != host ||
+          result.sessionHandle != session ||
+          result.epoch != epoch ||
+          result.registration != scope.registration ||
+          result.revision != revision ||
+          !await isCurrent())
+        throw frb.BridgeAttachmentExportError.commitUncertain;
+      success = true;
+      return true;
+    } finally {
+      if (!await close() && success)
+        throw frb.BridgeAttachmentExportError.commitUncertain;
+    }
+  }
+
+  @override
+  frb.BridgeMutationCoordinator crateApiBridgeMutationCoordinatorNew() =>
+      _SyntheticMutationReceipt();
+  late final _creationFlows = SyntheticCreationFlows(this);
+  @override
+  BigInt crateApiStartCreationFlow({BigInt? host, String? selection}) => _creationFlows.start(host, selection);
+  @override
+  Future<void> crateApiCloseCreationFlow({required BigInt flow, required FutureOr<bool> Function(String) close}) => _creationFlows.close(flow, close);
+  @override
+  frb.BridgeCreationOutcome crateApiCreationFlowOutcome({BigInt? flow, String? failure}) => _creationFlows.outcome(flow, failure);
+  @override
+  Future<frb.BridgeCreationSubmission> crateApiSubmitCreationFlow({
+    required BigInt flow, required String title, required String password,
+    required FutureOr<frb.BridgeCreationScopeReply> Function(String, String) open,
+    required FutureOr<frb.BridgeCreationScopeReply> Function(BigInt, BigInt, String) renew,
+    required FutureOr<frb.BridgeCreatedLocationReply> Function(frb.BridgeVaultCreationReceipt, String) activate,
+    required FutureOr<bool> Function(String) close,
+    required FutureOr<bool> Function() isCurrent,
+  }) => _creationFlows.submit(flow: flow, title: title, password: password, open: open, renew: renew, activate: activate, close: close, isCurrent: isCurrent);
+  @override
+  bool crateApiCreationKeepsDestination({
+    required frb.BridgeCreationOutcome outcome,
+  }) =>
+      outcome == frb.BridgeCreationOutcome.openCreated ||
+      outcome == frb.BridgeCreationOutcome.retrySameDestination;
+  @override
+  bool crateApiCredentialRetryBlocked({required String code}) =>
+      const ['credential_unconfirmed', 'core_14', 'core_15'].contains(code);
+  @override
+  frb.BridgeMutationFailureKind crateApiClassifyMutationFailure({
+    required bool accepted,
+    required String code,
+  }) => switch ((accepted, code)) {
+    (
+      false,
+      'workspace_unconfirmed' ||
+          'mutation_unconfirmed' ||
+          'credential_unconfirmed' ||
+          'core_14' ||
+          'core_15' ||
+          'core_255' ||
+          'bridge_unavailable',
+    ) =>
+      frb.BridgeMutationFailureKind.submissionUnconfirmed,
+    (true, 'core_10') => frb.BridgeMutationFailureKind.sourceConflict,
+    (true, 'core_14') => frb.BridgeMutationFailureKind.recoveryRequired,
+    (true, 'core_15' || 'save_unconfirmed') =>
+      frb.BridgeMutationFailureKind.acceptedSaveUnconfirmed,
+    (true, _) => frb.BridgeMutationFailureKind.acceptedSaveFailed,
+    _ => frb.BridgeMutationFailureKind.submissionFailed,
+  };
+  @override
+  Future<frb.BridgeSaveHandoffResult> crateApiRunSaveHandoff({
+    required BigInt host,
+    required BigInt session,
+    required BigInt epoch,
+    required BigInt revision,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() scope,
+    required FutureOr<frb.BridgeSafeSavePolicy?> Function() policy,
+    required FutureOr<bool> Function(BigInt) renew,
+    required FutureOr<bool> Function(BigInt, BigInt) refresh,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    frb.BridgeSaveState? saved;
+    frb.BridgeSaveError? error;
+    String? failure;
+    try {
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+      var reply = await scope();
+      if (reply.failure != null &&
+          !const [
+            'stale',
+            'closed',
+            'core_2',
+            'core_3',
+            'core_4',
+            'save_scope_invalid',
+            'unavailable',
+          ].contains(reply.failure) && await isCurrent()) {
+        Future<void> verifyRevision() async {
+          final state = await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch);
+          if (state.needsRecovery) throw const PlatformExceptionFixture('core_14');
+          if (state.revision != revision) throw const PlatformExceptionFixture('core_10');
+        }
+        await verifyRevision();
+        if (await renew(revision) && await isCurrent()) {
+          await verifyRevision();
+          reply = await scope();
+        }
+      }
+      if (reply.failure != null) throw PlatformExceptionFixture(reply.failure!);
+      final request = reply.request!;
+      if (request.hostHandle != host ||
+          request.sessionHandle != session ||
+          request.epoch != epoch || request.writer == BigInt.zero || request.registration == BigInt.zero)
+        throw const PlatformExceptionFixture('save_scope_invalid');
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+      final settings = await policy();
+      if (settings == null) throw const PlatformExceptionFixture('preferences');
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+      saved = await crateApiSafeSave(
+        request: request,
+        policy: settings,
+        expectedRevision: revision,
+      );
+      if (saved.epoch != epoch ||
+          saved.revision != revision ||
+          saved.savedRevision != revision ||
+          saved.phase != frb.BridgeSavePhase.clean)
+        throw const PlatformExceptionFixture('save_unconfirmed');
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+      await refresh(request.writer, revision);
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+    } on frb.BridgeSaveError catch (value) {
+      error = value;
+      saved = null;
+    } on PlatformExceptionFixture catch (value) {
+      failure = value.code;
+      saved = null;
+    } catch (_) {
+      failure = 'save_unconfirmed';
+      saved = null;
+    }
+    if (!await close() && saved != null) {
+      saved = null;
+      failure = 'save_unconfirmed';
+    }
+    if (saved != null && !await isCurrent()) { saved = null; failure = 'core_4'; }
+    return frb.BridgeSaveHandoffResult(
+      saved: saved,
+      error: error,
+      failure: failure,
+    );
+  }
+
+  // Capability callback fixtures for the Rust-owned workflow. Production
+  // acceptance/rollback rules are exercised in Rust's handoff tests.
+  @override
+  Future<frb.BridgeUnlockHandoff> crateApiRunUnlockHandoff({
+    required String selection,
+    required FutureOr<frb.BridgeUnlockPreparation?> Function(String) prepare,
+    required FutureOr<bool> Function(String) cancelPreparation,
+    required FutureOr<frb.BridgeUnlockAuthentication> Function(
+      frb.BridgeUnlockPreparation,
+    )
+    authenticate,
+    required FutureOr<frb.BridgeEditingAuthorization?> Function(
+      frb.BridgeVaultUnlock,
+    )
+    authorize,
+    required FutureOr<bool> Function(
+      frb.BridgeUnlockHandoff,
+      frb.BridgeRecoveryUnlock?,
+    )
+    handoff,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    final ticket = 'synthetic-unlock-${++_unlockTicket}';
+    if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
+    final scope = await prepare(ticket);
+    if (scope == null ||
+        scope.ticket != ticket ||
+        scope.selection != selection) {
+      await cancelPreparation(ticket);
+      throw frb.BridgeReadError.staleEpoch;
+    }
+    frb.BridgeUnlockHandoff? result;
+    var published = false, closed = false;
+    try {
+      if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
+      final auth = await authenticate(scope);
+      final value = auth.unlock;
+      if (value == null) throw frb.BridgeReadError.internal;
+      if (value.host != scope.host || value.source != scope.source) throw frb.BridgeReadError.invalidArgument;
+      result = frb.BridgeUnlockHandoff(unlock: value);
+      if (value.editable && !scope.requestEditable) throw frb.BridgeReadError.invalidArgument;
+      if (auth.recovery != null) {
+        final recovery = auth.recovery!;
+        if (recovery.registration != scope.recoveryRegistration || recovery.host != scope.host || recovery.source != scope.source || recovery.sessionHandle != value.sessionHandle || recovery.epoch != value.epoch || recovery.writer == BigInt.zero || recovery.authority == BigInt.zero) throw frb.BridgeReadError.invalidArgument;
+        result = frb.BridgeUnlockHandoff(unlock: value, writer: recovery.writer);
+      }
+      if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
+      if (value.editable && scope.canAuthorize) {
+        final grant = await authorize(value);
+        if (grant == null) throw frb.BridgeReadError.internal;
+        result = frb.BridgeUnlockHandoff(
+          unlock: value,
+          writer: grant.writer,
+          authority: grant.authority,
+        );
+      }
+      if (!await handoff(result, auth.recovery) || !await isCurrent()) {
+        throw frb.BridgeReadError.staleEpoch;
+      }
+      if (auth.recovery != null) await claimSyntheticRecovery(auth.recovery!);
+      if (scope.unlockAttempt != null) {
+        crateApiClaimUnlockAttempt(
+          hostHandle: scope.host,
+          sourceHandle: scope.source,
+          attempt: scope.unlockAttempt!,
+          sessionHandle: value.sessionHandle,
+          epoch: value.epoch,
+        );
+      }
+      closed = true;
+      if (!await close() || !await isCurrent())
+        throw frb.BridgeReadError.staleEpoch;
+      published = true;
+      return result;
+    } finally {
+      if (!closed) await close();
+      if (!published && result != null) {
+        await crateApiRetireUnlockResult(
+          hostHandle: result.unlock.host,
+          sessionHandle: result.unlock.sessionHandle,
+          epoch: result.unlock.epoch,
+          writer: result.writer,
+          authority: result.authority,
+        );
+      }
+    }
+  }
+
+  Future<void> claimSyntheticRecovery(frb.BridgeRecoveryUnlock receipt) async {}
+
+  int _unlockTicket = 0;
+
+  @override
+  Future<frb.BridgeEditingAuthorization> crateApiRunEditingHandoff({
+    required BigInt host,
+    required BigInt source,
+    required BigInt registration,
+    required BigInt session,
+    required BigInt epoch,
+    BigInt? expectedRevision,
+    BigInt? previousWriter,
+    BigInt? previousAuthority,
+    required FutureOr<bool> Function(frb.BridgeEditingAuthorization) adopt,
+    required FutureOr<bool> Function(frb.BridgeEditingAuthorization) claim,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent())
+      throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    final BigInt revision;
+    try {
+      revision = (await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch)).revision;
+    } catch (_) { throw frb.BridgeEditingAuthorizationError.commitUncertain; }
+    if (expectedRevision != null && expectedRevision != revision) throw frb.BridgeEditingAuthorizationError.conflict;
+    final frb.BridgeEditingAuthorization value;
+    try {
+      value = await crateApiAuthorizeVaultEditing(hostHandle: host, sourceHandle: source, registration: registration, sessionHandle: session, epoch: epoch, expectedRevision: revision, previousWriter: previousWriter, previousAuthority: previousAuthority);
+    } on frb.BridgeEditingAuthorizationError { rethrow; }
+    catch (_) { throw frb.BridgeEditingAuthorizationError.commitUncertain; }
+    // This fixture stands in for Core's scoped writer registry. Impossible or
+    // foreign registry replies must never reach the UI capability callbacks.
+    if (value.host != host || value.source != source || value.registration != registration || value.sessionHandle != session || value.epoch != epoch || value.revision != revision || value.savedRevision > revision || value.sourceEpoch == BigInt.zero || value.writer == BigInt.zero || value.authority == BigInt.zero || value.reusedWriter != (previousWriter != null)) {
+      throw frb.BridgeEditingAuthorizationError.commitUncertain;
+    }
+    var published = false;
+    try {
+      if (!await isCurrent() || !await adopt(value))
+        throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      await crateApiConfirmEditingAuthorization(
+        hostHandle: host,
+        sourceHandle: source,
+        registration: registration,
+        sessionHandle: session,
+        epoch: epoch,
+        writer: value.writer,
+        authority: value.authority,
+      );
+      if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      if (!await claim(value)) throw frb.BridgeEditingAuthorizationError.commitUncertain;
+      if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      published = true;
+      return value;
+    } on frb.BridgeEditingAuthorizationError { rethrow; }
+    catch (_) { throw frb.BridgeEditingAuthorizationError.commitUncertain; }
+    finally {
+      if (!published)
+        await crateApiAbandonEditingAuthorization(
+          hostHandle: host,
+          sessionHandle: session,
+          epoch: epoch,
+          writer: value.writer,
+          authority: value.authority,
+          reusedWriter: value.reusedWriter,
+        );
+    }
+  }
+
+  @override
+  Future<void> crateApiRetireUnlockResult({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    BigInt? writer,
+    BigInt? authority,
+  }) async {
+    try {
+      if (writer != null && authority != null) {
+        await crateApiAbandonEditingAuthorization(
+          hostHandle: hostHandle,
+          sessionHandle: sessionHandle,
+          epoch: epoch,
+          writer: writer,
+          authority: authority,
+          reusedWriter: false,
+        );
+      } else if (writer != null) {
+        await crateApiAbandonRecoveryUnlock(
+          hostHandle: hostHandle,
+          sessionHandle: sessionHandle,
+          epoch: epoch,
+          writer: writer,
+        );
+      }
+    } on frb.BridgeRecoveryUnlockError catch (error) {
+      if (![frb.BridgeRecoveryUnlockError.invalidHandle, frb.BridgeRecoveryUnlockError.locked, frb.BridgeRecoveryUnlockError.staleEpoch].contains(error)) rethrow;
+    } finally {
+      await crateApiAbandonVaultUnlock(
+        hostHandle: hostHandle,
+        sessionHandle: sessionHandle,
+        epoch: epoch,
+      );
+    }
+  }
+
+  @override
+  frb.BridgeGroupNameCheck crateApiCheckGroupName({required String name}) =>
+      name.trim().isEmpty
+      ? frb.BridgeGroupNameCheck.missing
+      : utf8.encode(name).length > 4096
+      ? frb.BridgeGroupNameCheck.tooLong
+      : name.contains('\u0000')
+      ? frb.BridgeGroupNameCheck.invalid
+      : frb.BridgeGroupNameCheck.valid;
+  @override
+  List<String> crateApiParseGroupTags({required String input}) => input
+      .split(RegExp(r'[,，]'))
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList();
+  @override
+  frb.BridgeInputCheck crateApiCheckMasterPasswordInput({
+    required int bytes,
+    required bool confirmationMatches,
+  }) => bytes == 0
+      ? frb.BridgeInputCheck.missing
+      : bytes > 4096
+      ? frb.BridgeInputCheck.tooLong
+      : !confirmationMatches
+      ? frb.BridgeInputCheck.mismatch
+      : frb.BridgeInputCheck.valid;
+  @override
+  frb.BridgeInputCheck crateApiCheckVaultNameInput({required String name}) =>
+      name.trim().isEmpty
+      ? frb.BridgeInputCheck.missing
+      : utf8.encode(name).length > 4096
+      ? frb.BridgeInputCheck.tooLong
+      : frb.BridgeInputCheck.valid;
+  @override
+  frb.BridgeInputCheck crateApiCheckCustomFieldName({
+    required String name,
+    required List<String> existing,
+  }) {
+    if (name.isEmpty) return frb.BridgeInputCheck.missing;
+    if (utf8.encode(name).length > 4096) return frb.BridgeInputCheck.tooLong;
+    if (RegExp(r'[\x00-\x1f\x7f]').hasMatch(name))
+      return frb.BridgeInputCheck.invalid;
+    if (existing.contains(name)) return frb.BridgeInputCheck.duplicate;
+    if (const [
+      'Title',
+      'UserName',
+      'Password',
+      'URL',
+      'Notes',
+      'otp',
+      'Keeplune.Icon',
+      'Keeplune.Type',
+    ].contains(name)) {
+      return frb.BridgeInputCheck.reserved;
+    }
+    return frb.BridgeInputCheck.valid;
+  }
+
+  @override
+  frb.BridgeTagSelection crateApiSelectDraftTag({
+    required List<String> selected,
+    required String name,
+    required bool choose,
+  }) {
+    final tags = selected.toSet();
+    var check = frb.BridgeInputCheck.valid;
+    if (!choose) {
+      tags.remove(name);
+    } else if (name.isEmpty) {
+      check = frb.BridgeInputCheck.missing;
+    } else if (utf8.encode(name).length > 128) {
+      check = frb.BridgeInputCheck.tooLong;
+    } else if (name.contains(';') || name.runes.any((c) => c < 32 || c == 127)) {
+      check = frb.BridgeInputCheck.invalid;
+    } else if (!tags.contains(name) && tags.length >= 64) {
+      check = frb.BridgeInputCheck.limit;
+    } else {
+      tags.add(name);
+    }
+    return frb.BridgeTagSelection(tags: tags.toList(), check: check);
+  }
+
   @override
   void crateApiAdoptVaultSource({
     required BigInt candidateHost,
@@ -29,24 +645,30 @@ class SyntheticRustApi implements RustLibApi {
   int crateApiSensitiveFieldRevealSeconds() => 30;
 
   @override
-  frb.BridgeMutationRetryAction crateApiMutationRetryAction({BigInt? revision, required bool staged}) =>
-      revision != null && revision > BigInt.zero
-          ? frb.BridgeMutationRetryAction.persistAccepted
-          : staged || revision != null
-              ? frb.BridgeMutationRetryAction.requireConfirmation
-              : frb.BridgeMutationRetryAction.submit;
+  frb.BridgeMutationRetryAction crateApiMutationRetryAction({
+    BigInt? revision,
+    required bool staged,
+  }) => revision != null && revision > BigInt.zero
+      ? frb.BridgeMutationRetryAction.persistAccepted
+      : staged || revision != null
+      ? frb.BridgeMutationRetryAction.requireConfirmation
+      : frb.BridgeMutationRetryAction.submit;
 
   @override
-  BigInt? crateApiAcceptedMutationRevision({required frb.BridgeSaveState result}) =>
+  BigInt? crateApiAcceptedMutationRevision({
+    required frb.BridgeSaveState result,
+  }) =>
       result.phase == frb.BridgeSavePhase.dirty && result.revision > BigInt.zero
-          ? result.revision : null;
+      ? result.revision
+      : null;
 
   @override
   frb.BridgeVaultMetadataCheck crateApiCheckVaultMetadata({
     String? name,
     required bool historyChanged,
   }) {
-    if (name != null && (name.trim().isEmpty || utf8.encode(name).length > 4096)) {
+    if (name != null &&
+        (name.trim().isEmpty || utf8.encode(name).length > 4096)) {
       return frb.BridgeVaultMetadataCheck.invalidName;
     }
     return historyChanged
@@ -56,10 +678,14 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   frb.BridgeDraftFieldCheck crateApiCheckDraftField({
-    required String name, required int bytes, required bool blank, required bool isNew,
+    required String name,
+    required int bytes,
+    required bool blank,
+    required bool isNew,
   }) {
     if (bytes > 8192) return frb.BridgeDraftFieldCheck.tooLong;
-    if (name == 'Title' && blank) return frb.BridgeDraftFieldCheck.titleRequired;
+    if (name == 'Title' && blank)
+      return frb.BridgeDraftFieldCheck.titleRequired;
     if (name == 'otp' && isNew && blank) return frb.BridgeDraftFieldCheck.omit;
     return frb.BridgeDraftFieldCheck.keep;
   }
@@ -69,11 +695,38 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeEntryTemplate template,
   }) {
     final fields = switch (template) {
-      frb.BridgeEntryTemplate.login => ['Title', 'UserName', 'Password', 'URL', 'Notes'],
+      frb.BridgeEntryTemplate.login => [
+        'Title',
+        'UserName',
+        'Password',
+        'URL',
+        'Notes',
+      ],
       frb.BridgeEntryTemplate.secureNote => ['Title', 'Notes'],
-      frb.BridgeEntryTemplate.bankCard => ['Title', '持卡人', '卡号', '有效期', '安全码', 'Notes'],
-      frb.BridgeEntryTemplate.identity => ['Title', '姓名', '证件号码', '出生日期', 'Notes'],
-      frb.BridgeEntryTemplate.server => ['Title', 'UserName', 'Password', '主机', '端口', '私钥', 'Notes'],
+      frb.BridgeEntryTemplate.bankCard => [
+        'Title',
+        '持卡人',
+        '卡号',
+        '有效期',
+        '安全码',
+        'Notes',
+      ],
+      frb.BridgeEntryTemplate.identity => [
+        'Title',
+        '姓名',
+        '证件号码',
+        '出生日期',
+        'Notes',
+      ],
+      frb.BridgeEntryTemplate.server => [
+        'Title',
+        'UserName',
+        'Password',
+        '主机',
+        '端口',
+        '私钥',
+        'Notes',
+      ],
     };
     return [
       for (final name in fields)
@@ -138,8 +791,10 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  int crateApiIdleLockRemainingMs({required int elapsedMs, required int timeoutMs}) =>
-      (timeoutMs - elapsedMs).clamp(0, timeoutMs);
+  int crateApiIdleLockRemainingMs({
+    required int elapsedMs,
+    required int timeoutMs,
+  }) => (timeoutMs - elapsedMs).clamp(0, timeoutMs);
 
   @override
   frb.BridgeClipboardWindow crateApiPrepareClipboardWindow({
@@ -149,7 +804,8 @@ class SyntheticRustApi implements RustLibApi {
     BigInt? notAfter,
   }) {
     final seconds = lifetime ?? 30;
-    if (![15, 30, 60].contains(seconds) || (notBefore == null) != (notAfter == null) ||
+    if (![15, 30, 60].contains(seconds) ||
+        (notBefore == null) != (notAfter == null) ||
         (notBefore != null && (notBefore > now || notAfter! <= now))) {
       throw frb.BridgeReadError.invalidArgument;
     }
@@ -159,7 +815,6 @@ class SyntheticRustApi implements RustLibApi {
       notAfter: notAfter != null && notAfter < deadline ? notAfter : deadline,
     );
   }
-
 
   frb.BridgeQuickUnlockState quickState(
     Map<String, dynamic> raw,
@@ -655,11 +1310,13 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
-  }) async => await coreChannel.invokeListMethod<String>('tagCatalog', {
-    'host': hostHandle.toInt(),
-    'handle': sessionHandle.toInt(),
-    'epoch': epoch.toInt(),
-  }) ?? const [];
+  }) async =>
+      await coreChannel.invokeListMethod<String>('tagCatalog', {
+        'host': hostHandle.toInt(),
+        'handle': sessionHandle.toInt(),
+        'epoch': epoch.toInt(),
+      }) ??
+      const [];
 
   @override
   Future<frb.BridgeEntryPage> crateApiQueryEntryPage({
@@ -700,6 +1357,7 @@ class SyntheticRustApi implements RustLibApi {
         throw frb.BridgeReadError.internal;
       }
     }
+
     final state = await readFixturePage(offset.toInt());
     final options = query.workspace;
     final entries = List<Map>.from(state?['entries'] as List? ?? []);
@@ -732,7 +1390,9 @@ class SyntheticRustApi implements RustLibApi {
         );
         final order = dates != 0
             ? dates
-            : titles != 0 ? titles : (a['id'] as String).compareTo(b['id'] as String);
+            : titles != 0
+            ? titles
+            : (a['id'] as String).compareTo(b['id'] as String);
         return options.descending ? -order : order;
       });
     }
@@ -740,15 +1400,24 @@ class SyntheticRustApi implements RustLibApi {
       epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
       revision: BigInt.from((state?['revision'] as int?) ?? 0),
       offset: offset,
-      total: BigInt.from(favorites == null ? (state?['total'] as int? ?? 0) : entries.length),
+      total: BigInt.from(
+        favorites == null ? (state?['total'] as int? ?? 0) : entries.length,
+      ),
       entries: [
         for (final entry in entries)
           frb.BridgeEntrySummary(
             id: entry['id'] as String,
             title: entry['title'] as String?,
-            titleGroup: RegExp(r'^[A-Z]').stringMatch((entry['title'] as String? ?? '').trim().toUpperCase()) ?? '#',
+            titleGroup:
+                RegExp(r'^[A-Z]').stringMatch(
+                  (entry['title'] as String? ?? '').trim().toUpperCase(),
+                ) ??
+                '#',
             username: entry['username'] as String?,
-            iconIndex: entry['iconIndex'] as int?, entryType: entry['entryType'] as String?, createdAt: null, modifiedAt: null,
+            iconIndex: entry['iconIndex'] as int?,
+            entryType: entry['entryType'] as String?,
+            createdAt: null,
+            modifiedAt: null,
             recycleOrigin: _recycleOrigin(entry['recycle_origin']),
           ),
       ],
@@ -787,7 +1456,10 @@ class SyntheticRustApi implements RustLibApi {
         for (final group in state?['groups'] as List? ?? [])
           frb.BridgeGroupSummary(
             id: group['id'] as String,
-            canReceiveEntries: group['parent'] != null && group['recycled'] != true && group['recycle_bin'] != true,
+            canReceiveEntries:
+                group['parent'] != null &&
+                group['recycled'] != true &&
+                group['recycle_bin'] != true,
             parent: group['parent'] as String?,
             name: (group['name'] as String?) ?? '',
             path: (group['path'] as String?) ?? '',
@@ -984,7 +1656,10 @@ class SyntheticRustApi implements RustLibApi {
           },
           'id': entry.id,
           if (entry.targetGroup != null)
-            (entry.kind == frb.BridgeEntryMutationKind.restore ? 'destination' : 'group'): entry.targetGroup,
+            (entry.kind == frb.BridgeEntryMutationKind.restore
+                    ? 'destination'
+                    : 'group'):
+                entry.targetGroup,
           if ([
             frb.BridgeEntryMutationKind.addTags,
             frb.BridgeEntryMutationKind.removeTags,
@@ -1010,9 +1685,11 @@ class SyntheticRustApi implements RustLibApi {
       frb.BridgeGroupMutationKind.delete => 'delete_group',
     },
     if (mutation.id != null) 'id': mutation.id,
-    if (mutation.kind == frb.BridgeGroupMutationKind.restore && mutation.parent != null)
+    if (mutation.kind == frb.BridgeGroupMutationKind.restore &&
+        mutation.parent != null)
       'destination': mutation.parent,
-    if ((mutation.parent != null && mutation.kind != frb.BridgeGroupMutationKind.restore) ||
+    if ((mutation.parent != null &&
+            mutation.kind != frb.BridgeGroupMutationKind.restore) ||
         mutation.kind == frb.BridgeGroupMutationKind.create)
       'parent': mutation.parent,
     if (mutation.name != null) 'name': mutation.name,
@@ -1283,8 +1960,11 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeEntryWorkspace workspace,
   }) async {
     // Keep fixture events for the attachment dialog while exercising the shared FRB method.
-    if (workspace.id != null && workspace.group == null && workspace.tags == null &&
-        workspace.fields.isEmpty && workspace.removeAttachments.isEmpty &&
+    if (workspace.id != null &&
+        workspace.group == null &&
+        workspace.tags == null &&
+        workspace.fields.isEmpty &&
+        workspace.removeAttachments.isEmpty &&
         workspace.attachmentTokens.length == 1) {
       final state = await _workspaceCall(
         'syntheticAddEntryAttachment',
@@ -1292,7 +1972,10 @@ class SyntheticRustApi implements RustLibApi {
         expectedRevision,
         {'id': workspace.id, 'token': workspace.attachmentTokens.single},
       );
-      return frb.BridgeEntryWorkspaceResult(state: state, entryId: workspace.id!);
+      return frb.BridgeEntryWorkspaceResult(
+        state: state,
+        entryId: workspace.id!,
+      );
     }
     final state = await _workspaceCall(
       'syntheticCommitEntryWorkspace',
@@ -1693,6 +2376,23 @@ class SyntheticRustApi implements RustLibApi {
   );
 
   @override
+  Future<frb.BridgeGeneratedPassword> crateApiGenerateDraftPassword({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt expectedRevision,
+    frb.BridgePasswordOptions? options,
+    int? words,
+  }) async {
+    if ((options == null) == (words == null)) throw frb.BridgeReadError.invalidArgument;
+    final value = options != null
+        ? await crateApiGeneratePassword(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, options: options)
+        : await crateApiGeneratePassphrase(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, words: words!);
+    if (value.epoch != epoch || value.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+    return value;
+  }
+
+  @override
   Future<frb.BridgeGeneratedPassword> crateApiGeneratePassword({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -1736,4 +2436,90 @@ final syntheticRustApi = SyntheticRustApi();
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   RustLib.initMock(api: syntheticRustApi);
   await testMain();
+}
+
+class PlatformExceptionFixture implements Exception {
+  const PlatformExceptionFixture(this.code);
+  final String code;
+}
+
+class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
+  BigInt? revision;
+  bool blocked = false;
+  @override
+  BigInt? pendingRevision() => revision;
+  @override
+  bool retryBlocked() => blocked;
+  @override
+  bool recordAccepted({required BigInt revision}) {
+    if (this.revision != null || blocked) return false;
+    if (revision <= BigInt.zero) {
+      blocked = true;
+      return false;
+    }
+    this.revision = revision;
+    return true;
+  }
+
+  @override
+  frb.BridgeMutationRetryAction nextAction({required bool staged}) {
+    if (blocked || (staged && revision == null)) {
+      blocked = true;
+      return frb.BridgeMutationRetryAction.requireConfirmation;
+    }
+    return revision == null
+        ? frb.BridgeMutationRetryAction.submit
+        : frb.BridgeMutationRetryAction.persistAccepted;
+  }
+
+  @override
+  void recordFailure({required String code}) {
+    if (revision == null &&
+        const [
+          'core_14',
+          'core_15',
+          'core_255',
+          'workspace_unconfirmed',
+          'credential_unconfirmed',
+          'mutation_unconfirmed',
+          'bridge_unavailable',
+          'unknown',
+        ].contains(code))
+      blocked = true;
+  }
+
+  @override
+  Future<bool> run({
+    required bool staged,
+    required FutureOr<frb.BridgeMutationExecution> Function() execute,
+    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<void> Function(BigInt) accepted,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent() ||
+        nextAction(staged: staged) ==
+            frb.BridgeMutationRetryAction.requireConfirmation)
+      return false;
+    if (revision == null) {
+      final result = await execute();
+      if (result.failure != null) {
+        recordFailure(code: result.failure!);
+        return false;
+      }
+      if (result.revision == null) {
+        recordFailure(code: 'mutation_unconfirmed');
+        return false;
+      }
+      if (recordAccepted(revision: result.revision!) && await isCurrent())
+        await accepted(result.revision!);
+    }
+    return await isCurrent() &&
+        !blocked &&
+        revision != null &&
+        await save(revision!) &&
+        await isCurrent();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

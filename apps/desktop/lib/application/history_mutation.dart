@@ -38,13 +38,15 @@ class HistoryMutation {
       _target = target;
       onAccepted();
     }
+
     try {
       final issue = await prepare(staged);
       if (!isCurrent() || issue != null) return failed(issue);
       final saved = await receipt.run(
         isCurrent: isCurrent,
         execute: () => execute((revision) {
-          if (isCurrent()) receipt.recordAccepted(revision, onAccepted: accepted);
+          if (isCurrent())
+            receipt.recordAccepted(revision, onAccepted: accepted);
         }),
         save: save,
         onAccepted: accepted,
@@ -58,8 +60,8 @@ class HistoryMutation {
       rethrow;
     } on PlatformException catch (error) {
       if (!isCurrent()) return failed();
-      if (!staged &&
-          ['mutation_unconfirmed', 'core_14', 'core_15'].contains(error.code)) {
+      receipt.recordFailure(error.code);
+      if (receipt.retryBlocked) {
         onUnconfirmed?.call();
         return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
       }

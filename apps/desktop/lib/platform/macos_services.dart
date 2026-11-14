@@ -10,8 +10,8 @@ import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
 /// admission and recovery remain in Rust; this adapter validates transport only.
-class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
-    VaultFileReferenceAccess {
+class MacosVaultLocations
+    implements VaultSelectionAccess<VaultLocation>, VaultFileReferenceAccess {
   const MacosVaultLocations(this.channel);
   final MethodChannel channel;
   Future<T?> _call<T>(String method, [Object? arguments]) async {
@@ -25,7 +25,9 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
       );
     } on MissingPluginException {
       // TODO: Register the selected-file capability on the host.
-      throw UnimplementedError('Vault location platform method $method is not registered');
+      throw UnimplementedError(
+        'Vault location platform method $method is not registered',
+      );
     }
   }
 
@@ -51,7 +53,10 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
   }
 
   @override
-  Future<VaultLocation> reopen(String reference, {String? currentSelection}) async {
+  Future<VaultLocation> reopen(
+    String reference, {
+    String? currentSelection,
+  }) async {
     final raw = await _call<Object>('reopenFileReference', {
       'selection': currentSelection,
       'reference': reference,
@@ -62,7 +67,9 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
 
   @override
   Future<VaultFileReference> retainFileReference(String selection) async {
-    final raw = await _call<Object>('retainFileReference', {'selection': selection});
+    final raw = await _call<Object>('retainFileReference', {
+      'selection': selection,
+    });
     final file = decodeVaultFileReference(raw);
     String? format;
     if (raw case {'host': final int host, 'source': final int source}) {
@@ -90,9 +97,9 @@ class MacosVaultLocations implements VaultSelectionAccess<VaultLocation>,
       decodeLegacyVaultReferences(await _call<Object>('legacyFileReferences'));
 
   @override
-  Future<void> release(String selection) async =>
-      confirmSelectionRelease(await _call<Object>('closeSelection', {'selection': selection}));
-
+  Future<void> release(String selection) async => confirmSelectionRelease(
+    await _call<Object>('closeSelection', {'selection': selection}),
+  );
 }
 
 class _MacosPreparedVaultLocation extends PreparedVaultLocation {
@@ -106,7 +113,9 @@ class _MacosPreparedVaultLocation extends PreparedVaultLocation {
 
   @override
   Future<void> adopt() async {
-    final accepted = await adapter._call<Object>('adoptSelection', {'selection': selection});
+    final accepted = await adapter._call<Object>('adoptSelection', {
+      'selection': selection,
+    });
     if (accepted == false) {
       throw const PlatformFailure('stale', '文件选择已失效，请重新打开密码库。');
     }
@@ -122,23 +131,36 @@ Future<QuickUnlockContext> readMacosQuickUnlockContext(
 ) async {
   final Object? reply;
   try {
-    reply = await channel.invokeMethod<Object>(
-      'quickUnlockContext',
-      {'selection': selection},
-    );
+    reply = await channel.invokeMethod<Object>('quickUnlockContext', {
+      'selection': selection,
+    });
   } on MissingPluginException {
     // TODO: Register biometric context when implementing quick unlock on a host.
-    throw UnimplementedError('Quick unlock context is not registered for this host');
+    throw UnimplementedError(
+      'Quick unlock context is not registered for this host',
+    );
   }
   final raw = reply is Map ? reply : null;
-  final host = raw?['host'], source = raw?['source'], available = raw?['available'];
+  final host = raw?['host'],
+      source = raw?['source'],
+      available = raw?['available'];
   const maximum = 0x7fffffffffffffff;
-  if (host is! int || host <= 0 || host > maximum ||
-      source is! int || source <= 0 || source > maximum ||
-      raw?['selection'] != selection || available is! bool) {
+  if (host is! int ||
+      host <= 0 ||
+      host > maximum ||
+      source is! int ||
+      source <= 0 ||
+      source > maximum ||
+      raw?['selection'] != selection ||
+      available is! bool) {
     throw PlatformException(code: 'quick_unlock_context_unconfirmed');
   }
-  return (host: host, source: source, selection: selection, available: available);
+  return (
+    host: host,
+    source: source,
+    selection: selection,
+    available: available,
+  );
 }
 
 class MacosCoreRuntime implements CoreRuntime {
@@ -153,7 +175,9 @@ class MacosCoreRuntime implements CoreRuntime {
       ready = await channel.invokeMethod<Object>('initializeVaultHost');
     } on MissingPluginException {
       // TODO: Register the scoped Rust host initialization endpoint.
-      throw UnimplementedError('macOS vault host initialization is not registered');
+      throw UnimplementedError(
+        'macOS vault host initialization is not registered',
+      );
     }
     if (ready != true) throw PlatformException(code: 'unavailable');
     await initializeRustRuntime(ExternalLibrary.process(iKnowHowToUseIt: true));
@@ -169,7 +193,10 @@ Future<void> openMacosPreferencesWindow(MethodChannel channel) async {
     throw UnimplementedError('macOS settings window method is not registered');
   }
   if (opened != true) {
-    throw PlatformException(code: 'window_unavailable', message: '无法打开应用设置，请重试。');
+    throw PlatformException(
+      code: 'window_unavailable',
+      message: '无法打开应用设置，请重试。',
+    );
   }
 }
 
@@ -181,7 +208,9 @@ Future<void> revokeMacosVaultSessions(MethodChannel channel) async {
     }
   } on MissingPluginException {
     // TODO: Register scoped vault session revocation on this host.
-    throw UnimplementedError('macOS vault session revocation method is not registered');
+    throw UnimplementedError(
+      'macOS vault session revocation method is not registered',
+    );
   }
 }
 
@@ -199,7 +228,7 @@ Future<void> requestMacosApplicationExit(MethodChannel channel) async {
 }
 
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
-class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage {
+class MacosWorkspaceWindow implements WorkspaceWindow {
   MacosWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
@@ -218,32 +247,10 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
       return await channel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {
       // TODO: Register native window methods on hosts that expose them.
-      throw UnimplementedError('Window platform method $method is not registered');
+      throw UnimplementedError(
+        'Window platform method $method is not registered',
+      );
     }
-  }
-
-  @override
-  Future<WorkspacePaneWidths?> readPaneWidths() async {
-    final values = await _invokeWindow<Object>('windowPaneWidths');
-    if (values == null) return null;
-    if (values is! Map) throw PlatformException(code: 'window_preferences');
-    final sidebar = values['sidebar'], entries = values['entries'];
-    if (sidebar is! num ||
-        entries is! num ||
-        !sidebar.isFinite ||
-        !entries.isFinite) {
-      throw PlatformException(code: 'window_preferences');
-    }
-    return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
-  }
-
-  @override
-  Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    final saved = await _invokeWindow<bool>('setWindowPaneWidths', {
-      'sidebar': widths.sidebar,
-      'entries': widths.entries,
-    });
-    if (saved != true) throw PlatformException(code: 'window_preferences');
   }
 
   static const _commands = <String, AppCommand>{
@@ -268,7 +275,8 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
     if ((selection != null && selection is! String) ||
         (handle != null && handle is! int) ||
         (epoch != null && epoch is! int) ||
-        (stamp != null && stamp is! int)) return null;
+        (stamp != null && stamp is! int))
+      return null;
     return (
       selection: selection as String?,
       handle: handle as int?,
@@ -295,12 +303,14 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
       'undoTitle': state.undoTitle,
       'redoTitle': state.redoTitle,
     });
-    if (accepted != true) throw PlatformException(code: 'window_presentation_rejected');
+    if (accepted != true)
+      throw PlatformException(code: 'window_presentation_rejected');
   }
 
   @override
   void Function() handleEvents({
-    void Function(WindowTextAction action, String clipboardContext)? onTextAction,
+    void Function(WindowTextAction action, String clipboardContext)?
+    onTextAction,
     void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
@@ -312,107 +322,131 @@ class MacosWorkspaceWindow implements WorkspaceWindow, WorkspacePaneWidthStorage
   }) {
     final registration = Object();
     _eventRegistration = registration;
-    channel.setMethodCallHandler(
-      (call) async {
-        if (call.method == 'locked') {
-          if (call.arguments == null) {
-            _systemLocks.add(null);
-          } else {
-            _systemLocks.addError(PlatformException(code: 'invalid_system_lock_event'));
+    channel.setMethodCallHandler((call) async {
+      if (call.method == 'locked') {
+        if (call.arguments == null) {
+          _systemLocks.add(null);
+        } else {
+          _systemLocks.addError(
+            PlatformException(code: 'invalid_system_lock_event'),
+          );
+        }
+        return null;
+      }
+      if (call.method == 'lockRevocationFailed') {
+        _systemLocks.addError(
+          PlatformException(code: 'vault_revocation_unconfirmed'),
+        );
+        return null;
+      }
+      if (call.method == 'sourceInvalidated') {
+        final payload = call.arguments;
+        final selection = payload is Map ? payload['selection'] : null;
+        final preserveTransfer = payload is Map
+            ? payload['preserveTransfer']
+            : null;
+        if (selection is! String ||
+            selection.isEmpty ||
+            preserveTransfer is! bool) {
+          throw PlatformException(code: 'invalid_vault_selection');
+        }
+        onSourceInvalidated?.call(selection, preserveTransfer);
+        return null;
+      }
+      if (call.method == 'requestClose') {
+        if (onCloseRequested == null) {
+          // TODO: Register the shared close handler when composing the window.
+          throw UnimplementedError('Window close handler is not registered');
+        }
+        final conflictExit = call.arguments;
+        if (conflictExit is! bool) {
+          throw PlatformException(code: 'invalid_window_close_request');
+        }
+        return onCloseRequested(conflictExit);
+      }
+      if (call.method == 'saveApplicationPreferences') {
+        if (onSavePreferences == null) {
+          // TODO: Supply the common preference handler when composing this window.
+          throw UnimplementedError(
+            'Application preferences handler is not registered',
+          );
+        }
+        return onSavePreferences(call.arguments);
+      }
+      if (call.method == 'windowActivity') {
+        final raw = call.arguments;
+        if (raw is Map) {
+          final selection = raw['selection'];
+          final handle = raw['handle'], epoch = raw['epoch'];
+          if (selection is String &&
+              selection.isNotEmpty &&
+              handle is int &&
+              handle > 0 &&
+              epoch is int &&
+              epoch > 0) {
+            _inputActivity.add((
+              selection: selection,
+              handle: handle,
+              epoch: epoch,
+            ));
+          }
+        }
+        return null;
+      }
+      if (call.method == 'quickUnlockRefreshRequested') {
+        onQuickUnlockRefresh?.call();
+        return null;
+      }
+      if (call.method == 'quickUnlockRequested' ||
+          call.method == 'quickUnlockCancelRequested') {
+        final raw = call.arguments;
+        final presentation = raw is Map ? raw['presentation'] : null;
+        final validPresentation =
+            presentation is String &&
+            presentation.isNotEmpty &&
+            presentation.length <= 128;
+        if (call.method == 'quickUnlockCancelRequested') {
+          if (raw is Map && raw.length == 1 && validPresentation) {
+            await onQuickUnlockCancel?.call(presentation);
           }
           return null;
         }
-        if (call.method == 'lockRevocationFailed') {
-          _systemLocks.addError(PlatformException(code: 'vault_revocation_unconfirmed'));
-          return null;
+        final action = raw is Map ? raw['action'] : null;
+        if (raw is! Map ||
+            raw.length != 2 ||
+            !validPresentation ||
+            (action != 'enable' && action != 'disable'))
+          return false;
+        return onQuickUnlockChange?.call(action == 'enable', presentation) ??
+            false;
+      }
+      final command = _commands[call.method];
+      if (command != null && onCommand != null) {
+        await onCommand(command, _commandContext(call.arguments));
+        return null;
+      }
+      if (call.method == 'clipboardContextChanged') {
+        onClipboardContextChanged?.call();
+        return null;
+      }
+      if (call.method == 'editingCommand') {
+        final raw = call.arguments;
+        final context = raw is Map ? raw['context'] : null;
+        final action = switch (raw is Map ? raw['action'] : null) {
+          'copy' => WindowTextAction.copy,
+          'cut' => WindowTextAction.cut,
+          'selectAll' => WindowTextAction.selectAll,
+          _ => null,
+        };
+        if (context is String && context.isNotEmpty && action != null) {
+          onTextAction?.call(action, context);
         }
-        if (call.method == 'sourceInvalidated') {
-          final payload = call.arguments;
-          final selection = payload is Map ? payload['selection'] : null;
-          final preserveTransfer = payload is Map ? payload['preserveTransfer'] : null;
-          if (selection is! String || selection.isEmpty || preserveTransfer is! bool) {
-            throw PlatformException(code: 'invalid_vault_selection');
-          }
-          onSourceInvalidated?.call(selection, preserveTransfer);
-          return null;
-        }
-        if (call.method == 'requestClose') {
-          if (onCloseRequested == null) {
-            // TODO: Register the shared close handler when composing the window.
-            throw UnimplementedError('Window close handler is not registered');
-          }
-          final conflictExit = call.arguments;
-          if (conflictExit is! bool) {
-            throw PlatformException(code: 'invalid_window_close_request');
-          }
-          return onCloseRequested(conflictExit);
-        }
-        if (call.method == 'saveApplicationPreferences') {
-          if (onSavePreferences == null) {
-            // TODO: Supply the common preference handler when composing this window.
-            throw UnimplementedError('Application preferences handler is not registered');
-          }
-          return onSavePreferences(call.arguments);
-        }
-        if (call.method == 'windowActivity') {
-          final raw = call.arguments;
-          if (raw is Map) {
-            final selection = raw['selection'];
-            final handle = raw['handle'], epoch = raw['epoch'];
-            if (selection is String && selection.isNotEmpty &&
-                handle is int && handle > 0 && epoch is int && epoch > 0) {
-              _inputActivity.add((selection: selection, handle: handle, epoch: epoch));
-            }
-          }
-          return null;
-        }
-        if (call.method == 'quickUnlockRefreshRequested') {
-          onQuickUnlockRefresh?.call();
-          return null;
-        }
-        if (call.method == 'quickUnlockRequested' ||
-            call.method == 'quickUnlockCancelRequested') {
-          final raw = call.arguments;
-          final presentation = raw is Map ? raw['presentation'] : null;
-          final validPresentation = presentation is String &&
-              presentation.isNotEmpty && presentation.length <= 128;
-          if (call.method == 'quickUnlockCancelRequested') {
-            if (raw is Map && raw.length == 1 && validPresentation) {
-              await onQuickUnlockCancel?.call(presentation);
-            }
-            return null;
-          }
-          final action = raw is Map ? raw['action'] : null;
-          if (raw is! Map || raw.length != 2 || !validPresentation ||
-              (action != 'enable' && action != 'disable')) return false;
-          return onQuickUnlockChange?.call(action == 'enable', presentation) ?? false;
-        }
-        final command = _commands[call.method];
-        if (command != null && onCommand != null) {
-          await onCommand(command, _commandContext(call.arguments));
-          return null;
-        }
-        if (call.method == 'clipboardContextChanged') {
-          onClipboardContextChanged?.call();
-          return null;
-        }
-        if (call.method == 'editingCommand') {
-          final raw = call.arguments;
-          final context = raw is Map ? raw['context'] : null;
-          final action = switch (raw is Map ? raw['action'] : null) {
-            'copy' => WindowTextAction.copy,
-            'cut' => WindowTextAction.cut,
-            'selectAll' => WindowTextAction.selectAll,
-            _ => null,
-          };
-          if (context is String && context.isNotEmpty && action != null) {
-            onTextAction?.call(action, context);
-          }
-          return null;
-        }
-        throw MissingPluginException('Window event ${call.method} is unavailable');
-      },
-    );
+        return null;
+      }
+      throw MissingPluginException(
+        'Window event ${call.method} is unavailable',
+      );
+    });
     return () {
       if (!identical(_eventRegistration, registration)) return;
       _eventRegistration = null;

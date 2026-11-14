@@ -827,7 +827,7 @@ void main() {
 
     expect(await model.unlock('synthetic-only'), isFalse);
     expect(model.workspace, isNull);
-    expect(model.error, '密码库状态已改变，请重新打开');
+    expect(model.error, '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空');
     expect(core.closed, 2);
     core.reject = false;
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1279,9 +1279,6 @@ void main() {
         case 'prepareDocumentRestoreScope':
           expect(call.arguments, {...source, 'selection': selection});
           return 4;
-        case 'claimDocumentRecovery':
-          expect(call.arguments, {...source, ...writer, 'registration': 4, 'authority': 9});
-          return true;
         case 'prepareDocumentSaveScope':
           expect(call.arguments, {...writer, 'selection': selection});
           return 5;
@@ -1317,7 +1314,6 @@ void main() {
       'prepareDocumentRecoveryReadScope',
       'closeDocumentRecoveryReadScope',
       'prepareDocumentRestoreScope',
-      'claimDocumentRecovery',
       'closeDocumentRestoreScope',
       'prepareDocumentSaveScope',
       'closeDocumentSaveScope',
@@ -1326,7 +1322,7 @@ void main() {
     final workspace = model.workspace as RustVaultWorkspaceAccess;
     await workspace.saveWorkspace(expectedRevision: 1);
     expect(core.saves, 2);
-    expect(calls.skip(7), ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
+    expect(calls.skip(6), ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
 
   test('lock revokes an in-flight startup source before its result arrives', () async {

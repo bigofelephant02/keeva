@@ -273,21 +273,6 @@ class CoreBridge {
         }
     }
     private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding? }
-    // Owns only the exact Rust token claimed for this publication.
-    // A discarded result closes that token unless presentation took ownership.
-    private final class ClaimedUnlockPublication: @unchecked Sendable {
-        let host: UInt64
-        let payload: UnlockPayload
-        private var ownsToken = true
-        init(host: UInt64, payload: UnlockPayload) { self.host = host; self.payload = payload }
-        func transfer() { ownsToken = false }
-        func revoke() {
-            guard ownsToken else { return }
-            ownsToken = false
-            _ = kl_session_close_token(host, payload.token)
-        }
-        deinit { revoke() }
-    }
     private var generation: UInt64 = 0
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
@@ -659,11 +644,6 @@ class CoreBridge {
                 }
             }
         }
-    }
-
-    private func publishClaimedUnlock(_ claim: ClaimedUnlockPublication) throws {
-        try publishUnlocked(claim.payload)
-        claim.transfer()
     }
 
     private func publishUnlocked(_ value: UnlockPayload) throws {
@@ -1052,8 +1032,6 @@ class CoreBridge {
                   attachmentSessionIsCurrent(token.handle, token.epoch) else {
                 choice.close(); editingAuthorizationSelection = nil; result(false); return
             }
-            do { try scope.claimEditing(token: token, writer: candidate.writerHandle, authority: candidate.boundAuthority) }
-            catch { choice.close(); editingAuthorizationSelection = nil; result(failure(error)); return }
             candidate.claimEditingOwnership()
             local = candidate
             writeCapability = choice.grant
@@ -1327,14 +1305,6 @@ class CoreBridge {
             } else {
                 result(nil)
             }
-        case "setWindowPaneWidths":
-            guard Set(args.keys) == Set(["sidebar", "entries"]),
-                  let sidebar = args["sidebar"] as? Double, let entries = args["entries"] as? Double,
-                  sidebar.isFinite, entries.isFinite else {
-                result(FlutterError(code: "window_preferences", message: "无法保存窗口布局", details: nil)); return
-            }
-            UserDefaults.standard.set(["sidebar": sidebar, "entries": entries], forKey: "KeepluneWindowPaneWidths")
-            result(true)
         case "quickUnlockContext":
             guard Set(args.keys) == Set(["selection"]),
                   args["selection"] as? String == selectionID, let selectionID, let source = binding else {
@@ -1771,7 +1741,6 @@ class CoreBridge {
                 guard choice.ticket == ticket, choice.selection == selection, choice.source == source,
                       args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
                       choice.generation == generation else { result(false); return }
-                var claimed: ClaimedUnlockPublication?
                 let response: Any
                 do {
                     let editing: (scope: NativeRestoreScopeRegistration,
@@ -1792,27 +1761,20 @@ class CoreBridge {
                               args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
                         editing = nil
                     }
-                    try choice.attempt.claim(token: token)
-                    let publication = ClaimedUnlockPublication(host: host,
-                        payload: UnlockPayload(token: token, local: editing?.candidate))
-                    claimed = publication
+                    let publication = UnlockPayload(token: token, local: editing?.candidate)
                     if let editing {
-                        try editing.scope.claimEditing(token: token, writer: editing.writer,
-                            authority: editing.authority)
                         editing.candidate.claimEditingOwnership()
                     }
-                    try publishClaimedUnlock(publication)
+                    try publishUnlocked(publication)
                     response = true
                 } catch {
-                    claimed?.revoke()
                     response = failure(error)
                 }
-                closeOrdinaryUnlockScope()
                 result(response)
                 return
             }
-            // Recovery authentication returns a provisional Rust-owned receipt.
-            // Native takes ownership only after its observers and exact claim.
+            // Install platform observers. Rust owns receipt acceptance and
+            // closes this scope after the shared handoff completes.
             guard let choice = restoreUnlockSelection, choice.canPublish,
                   choice.ticket == ticket, choice.selection == selection,
                   choice.scope.source == source else {
@@ -1827,21 +1789,19 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
             }
             work(result, publish: { payload in
-                guard let owned = payload as? ClaimedUnlockPublication,
+                guard let owned = payload as? UnlockPayload,
                       self.restoreUnlockSelection === choice,
                       self.selectionID == selection,
                       self.binding?.source == source,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
-                try self.publishClaimedUnlock(owned)
-                self.closeRestoreUnlockScope()
+                try self.publishUnlocked(owned)
                 return true
             }) {
                 guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
                     throw FileAccessFailure.revoked
                 }
                 let local = try restoreScope.adoptRecovery(token: token, writer: writer, authority: authority)
-                let owned = ClaimedUnlockPublication(host: restoreScope.host,
-                    payload: UnlockPayload(token: token, local: local))
+                let owned = UnlockPayload(token: token, local: local)
                 guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
                     throw FileAccessFailure.revoked
                 }

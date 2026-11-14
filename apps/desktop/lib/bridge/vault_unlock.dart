@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
-import '../platform/document_files.dart' show DocumentEditingAccess, DocumentRestoreAccess;
+import '../platform/document_files.dart'
+    show DocumentEditingAccess, DocumentRestoreAccess;
 import '../platform/vault_unlock_access.dart';
 import 'editing_authorization.dart';
 import 'editing_state.dart';
@@ -12,28 +13,23 @@ const invalidVaultPassword = '无法解锁，请检查主密码。';
 PlatformException? vaultAuthenticationFailure(Object error) => switch (error) {
   frb.BridgeUnlockError.authenticationFailed ||
   frb.BridgeReadError.authenticationFailed => PlatformException(
-    code: 'core_5', message: invalidVaultPassword,
+    code: 'core_5',
+    message: invalidVaultPassword,
   ),
   frb.BridgeUnlockError.unsupportedFormat ||
   frb.BridgeReadError.unsupportedFormat => PlatformException(
     code: 'core_7',
     message: '当前版本暂不支持此密码库，请使用其他客户端检查格式',
   ),
-  frb.BridgeUnlockError.resourceLimit ||
-  frb.BridgeReadError.resourceLimit => PlatformException(
-    code: 'core_9',
-    message: '密码库超出当前安全处理范围，请使用其他客户端检查配置',
-  ),
+  frb.BridgeUnlockError.resourceLimit || frb.BridgeReadError.resourceLimit =>
+    PlatformException(code: 'core_9', message: '密码库超出当前安全处理范围，请使用其他客户端检查配置'),
   frb.BridgeUnlockError.invalidDatabase ||
   frb.BridgeReadError.invalidDatabase => PlatformException(
     code: 'core_6',
     message: '无法读取密码库，请检查文件是否完整',
   ),
-  frb.BridgeUnlockError.invalidKeyFile ||
-  frb.BridgeReadError.invalidKeyFile => PlatformException(
-    code: 'core_12',
-    message: '此密码库可能需要当前版本不支持的解锁凭据',
-  ),
+  frb.BridgeUnlockError.invalidKeyFile || frb.BridgeReadError.invalidKeyFile =>
+    PlatformException(code: 'core_12', message: '此密码库可能需要当前版本不支持的解锁凭据'),
   _ => null,
 };
 
@@ -42,7 +38,12 @@ final _maximumHandle = BigInt.from(_maximum);
 
 /// The platform supplies file authority; the workspace sees a verified Rust session.
 class VaultUnlockReceipt {
-  const VaultUnlockReceipt(this.session, {this.vaultName, this.writer, this.authority});
+  const VaultUnlockReceipt(
+    this.session, {
+    this.vaultName,
+    this.writer,
+    this.authority,
+  });
 
   final BridgeUnlockState session;
   final String? vaultName;
@@ -151,19 +152,20 @@ Future<frb.BridgeVaultUnlock> _authenticatePassword(
   } on PlatformException {
     rethrow;
   } catch (error) {
-    throw vaultAuthenticationFailure(error) ?? switch (error) {
-      frb.BridgeUnlockError.locked ||
-      frb.BridgeReadError.locked ||
-      frb.BridgeUnlockError.staleEpoch ||
-      frb.BridgeReadError.staleEpoch ||
-      frb.BridgeUnlockError.invalidHandle ||
-      frb.BridgeReadError.invalidHandle ||
-      frb.BridgeUnlockError.conflict ||
-      frb.BridgeReadError.conflict ||
-      frb.BridgeUnlockError.notFound ||
-      frb.BridgeReadError.notFound => _staleUnlock(),
-      _ => _unlockFailure(),
-    };
+    throw vaultAuthenticationFailure(error) ??
+        switch (error) {
+          frb.BridgeUnlockError.locked ||
+          frb.BridgeReadError.locked ||
+          frb.BridgeUnlockError.staleEpoch ||
+          frb.BridgeReadError.staleEpoch ||
+          frb.BridgeUnlockError.invalidHandle ||
+          frb.BridgeReadError.invalidHandle ||
+          frb.BridgeUnlockError.conflict ||
+          frb.BridgeReadError.conflict ||
+          frb.BridgeUnlockError.notFound ||
+          frb.BridgeReadError.notFound => _staleUnlock(),
+          _ => _unlockFailure(),
+        };
   }
 }
 
@@ -176,35 +178,58 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
   required DocumentEditingAccess? editingAccess,
   required bool Function() isCurrent,
 }) async {
-  if (!isCurrent()) throw _staleUnlock();
-  final attempt = frb.prepareUnlockAttempt(hostHandle: host, sourceHandle: source);
-  return _completeVaultUnlock(
-    host: host,
-    source: source,
-    selection: selection,
-    requestEditable: editingAccess != null,
-    isCurrent: isCurrent,
-    authenticate: () async => (
-      unlock: await _unlockWithPassword(host, source, attempt, password, editingAccess != null),
-      verifyRecovery: null,
-      recovered: null,
-    ),
-    authorizeWriter: editingAccess == null ? null : (session) => authorizeDocumentEditing(
-      access: editingAccess, session: session, source: source.toInt(), isCurrent: isCurrent,
-    ),
-    handoff: (receipt, _) async {
-      frb.claimUnlockAttempt(
+  BigInt? attempt;
+  Future<void> close() async {
+    final value = attempt;
+    if (value != null) {
+      frb.closeUnlockAttempt(
         hostHandle: host,
         sourceHandle: source,
-        attempt: attempt,
-        sessionHandle: receipt.sessionHandle,
-        epoch: receipt.epoch,
+        attempt: value,
       );
-      return true;
+      attempt = null;
+    }
+  }
+
+  return _completeVaultUnlock(
+    selection: selection,
+    isCurrent: isCurrent,
+    prepare: (ticket) async {
+      attempt = frb.prepareUnlockAttempt(
+        hostHandle: host,
+        sourceHandle: source,
+      );
+      return frb.BridgeUnlockPreparation(
+        host: host,
+        source: source,
+        selection: selection,
+        ticket: ticket,
+        requestEditable: editingAccess != null,
+        canAuthorize: editingAccess != null,
+        unlockAttempt: attempt,
+      );
     },
-    close: () async => frb.closeUnlockAttempt(
-      hostHandle: host, sourceHandle: source, attempt: attempt,
+    cancelPreparation: (_) => close(),
+    authenticate: (scope) async => (
+      unlock: await _unlockWithPassword(
+        host,
+        source,
+        scope.unlockAttempt!,
+        password,
+        scope.requestEditable,
+      ),
+      recovered: null,
     ),
+    authorizeWriter: editingAccess == null
+        ? null
+        : (session) => authorizeDocumentEditing(
+            access: editingAccess,
+            session: session,
+            source: source.toInt(),
+            isCurrent: isCurrent,
+          ),
+    handoff: (_, __) async => true,
+    close: close,
   );
 }
 
@@ -216,19 +241,40 @@ Future<VaultUnlockReceipt> unlockRecoveredDocument({
   required DocumentRestoreAccess access,
   required bool Function() isCurrent,
 }) async {
-  if (!isCurrent()) throw _staleUnlock();
-  final registration = await access.openRestoreScope(selection, host, source);
+  int? registration;
+  Future<void> close() async {
+    final value = registration;
+    if (value != null) {
+      await access.closeRestoreScope(host, value);
+      registration = null;
+    }
+  }
+
   return _completeVaultUnlock(
-    host: host,
-    source: source,
     selection: selection,
-    requestEditable: true,
     isCurrent: isCurrent,
-    authenticate: () async => _recoverWithPassword(
-      host, source, BigInt.from(registration), password, isCurrent,
+    prepare: (ticket) async {
+      registration = await access.openRestoreScope(selection, host, source);
+      return frb.BridgeUnlockPreparation(
+        host: host,
+        source: source,
+        selection: selection,
+        ticket: ticket,
+        requestEditable: true,
+        canAuthorize: false,
+        recoveryRegistration: BigInt.from(registration!),
+      );
+    },
+    cancelPreparation: (_) => close(),
+    authenticate: (scope) => _recoverWithPassword(
+      host,
+      source,
+      scope.recoveryRegistration!,
+      password,
+      isCurrent,
     ),
-    handoff: (_, authentication) => access.claimRecovery(authentication.recovered!),
-    close: () => access.closeRestoreScope(host, registration),
+    handoff: (_, __) async => true,
+    close: close,
   );
 }
 
@@ -238,13 +284,15 @@ Future<frb.BridgeVaultUnlock> _unlockWithPassword(
   BigInt attempt,
   String password,
   bool requestEditable,
-) => _authenticatePassword(() => frb.unlockVault(
-  hostHandle: host,
-  sourceHandle: source,
-  unlockAttempt: attempt,
-  password: password,
-  requestEditable: requestEditable,
-));
+) => _authenticatePassword(
+  () => frb.unlockVault(
+    hostHandle: host,
+    sourceHandle: source,
+    unlockAttempt: attempt,
+    password: password,
+    requestEditable: requestEditable,
+  ),
+);
 
 Future<_UnlockAuthentication> _recoverWithPassword(
   BigInt host,
@@ -254,17 +302,14 @@ Future<_UnlockAuthentication> _recoverWithPassword(
   bool Function() isCurrent,
 ) async {
   final restored = await authenticateSubmittedSave(
-    host: host, source: source, registration: registration,
-    password: password, isCurrent: isCurrent,
+    host: host,
+    source: source,
+    registration: registration,
+    password: password,
+    isCurrent: isCurrent,
   );
-  return (
-    unlock: recoveredVaultUnlock(restored),
-    verifyRecovery: () => verifyRecoveryAuthority(restored, registration: registration),
-    recovered: restored,
-  );
+  return (unlock: recoveredVaultUnlock(restored), recovered: restored);
 }
-
-int _unlockAttempt = 0;
 
 Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required VaultUnlockAccess access,
@@ -272,16 +317,20 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required String password,
   required bool Function() isCurrent,
 }) => _unlockScopedVault<OrdinaryUnlockScope>(
-  access: access, selection: selection,
+  access: access,
+  selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareOrdinary,
   cancelPreparation: access.cancelOrdinaryPreparation,
   authenticate: (scope, host, source) async => (
     unlock: await _unlockWithPassword(
-      host, source, BigInt.from(scope.unlockAttempt), password, scope.requestEditable,
+      host,
+      source,
+      BigInt.from(scope.unlockAttempt),
+      password,
+      scope.requestEditable,
     ),
-    verifyRecovery: null,
-      recovered: null,
+    recovered: null,
   ),
 );
 
@@ -290,7 +339,8 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   required String? selection,
   required bool Function() isCurrent,
 }) => _unlockScopedVault<OrdinaryUnlockScope>(
-  access: access, selection: selection,
+  access: access,
+  selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareOrdinary,
   cancelPreparation: access.cancelOrdinaryPreparation,
@@ -301,8 +351,7 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
       unlockAttempt: BigInt.from(scope.unlockAttempt),
       requestEditable: scope.requestEditable,
     ),
-    verifyRecovery: null,
-      recovered: null,
+    recovered: null,
   ),
 );
 
@@ -312,18 +361,22 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   required String password,
   required bool Function() isCurrent,
 }) => _unlockScopedVault<RecoveryUnlockScope>(
-  access: access, selection: selection,
+  access: access,
+  selection: selection,
   isCurrent: isCurrent,
   prepare: access.prepareRecovery,
   cancelPreparation: access.cancelRecoveryPreparation,
   authenticate: (scope, host, source) => _recoverWithPassword(
-    host, source, BigInt.from(scope.registration), password, isCurrent,
+    host,
+    source,
+    BigInt.from(scope.registration),
+    password,
+    isCurrent,
   ),
 );
 
 typedef _UnlockAuthentication = ({
   frb.BridgeVaultUnlock unlock,
-  VerifiedRecoveryAuthority Function()? verifyRecovery,
   frb.BridgeRecoveryUnlock? recovered,
 });
 
@@ -336,55 +389,62 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
   required Future<void> Function({
     required String selection,
     required String ticket,
-  }) cancelPreparation,
-  required Future<_UnlockAuthentication> Function(S, BigInt, BigInt) authenticate,
+  })
+  cancelPreparation,
+  required Future<_UnlockAuthentication> Function(S, BigInt, BigInt)
+  authenticate,
 }) async {
-  if (!isCurrent() || selection == null || _unlockAttempt == _maximum) {
-    throw _staleUnlock();
-  }
-  final attempt = 'vault-unlock-${++_unlockAttempt}';
-  final S scope;
-  try {
-    scope = await prepare(selection, attempt);
-  } catch (failure) {
-    try {
-      await cancelPreparation(selection: selection, ticket: attempt);
-    } on Exception {
-      if (failure is! UnimplementedError) rethrow;
-    } on UnimplementedError {
-      if (failure is! UnimplementedError) rethrow;
-    }
-    if (failure is UnimplementedError || failure is PlatformException) rethrow;
-    throw PlatformException(code: 'unlock', message: '无法准备解锁，请重新打开密码库');
-  }
-  final scopeMatches = scope.selection == selection && scope.ticket == attempt;
-  if (!scopeMatches) {
-    await cancelPreparation(selection: selection, ticket: attempt);
-    throw _staleUnlock();
-  }
-  final ordinary = scope is OrdinaryUnlockScope ? scope : null;
-  final registration = ordinary?.existingGrantRegistration;
-  final host = BigInt.from(scope.host), source = BigInt.from(scope.source);
+  if (selection == null) throw _staleUnlock();
+  late S scope;
   return _completeVaultUnlock(
-    host: host,
-    source: source,
     selection: selection,
-    requestEditable: scope.requestEditable,
     isCurrent: isCurrent,
-    authenticate: () => authenticate(scope, host, source),
-    authorizeWriter: ordinary == null || registration == null ? null : (session) =>
-        authorizeUnlockVaultEditing(
-          adopt: (receipt) => access.adoptWriter(receipt, scope: ordinary),
-          session: session, source: ordinary.source, registration: registration,
-          ticket: ordinary.ticket, isCurrent: isCurrent,
-        ),
+    prepare: (ticket) async {
+      scope = await prepare(selection, ticket);
+      final ordinary = scope is OrdinaryUnlockScope
+          ? scope as OrdinaryUnlockScope
+          : null;
+      return frb.BridgeUnlockPreparation(
+        host: BigInt.from(scope.host),
+        source: BigInt.from(scope.source),
+        selection: scope.selection,
+        ticket: scope.ticket,
+        requestEditable: scope.requestEditable,
+        canAuthorize: ordinary?.existingGrantRegistration != null,
+        unlockAttempt: ordinary == null
+            ? null
+            : BigInt.from(ordinary.unlockAttempt),
+        recoveryRegistration: scope is RecoveryUnlockScope
+            ? BigInt.from((scope as RecoveryUnlockScope).registration)
+            : null,
+      );
+    },
+    cancelPreparation: (ticket) =>
+        cancelPreparation(selection: selection, ticket: ticket),
+    authenticate: (prepared) =>
+        authenticate(scope, prepared.host, prepared.source),
+    authorizeWriter: (session) {
+      final ordinary = scope as OrdinaryUnlockScope;
+      return authorizeUnlockVaultEditing(
+        adopt: (receipt) => access.adoptWriter(receipt, scope: ordinary),
+        session: session,
+        source: ordinary.source,
+        registration: ordinary.existingGrantRegistration!,
+        ticket: ordinary.ticket,
+        isCurrent: isCurrent,
+      );
+    },
     handoff: (receipt, authentication) {
       final grant = authentication.writer;
       return access.activate(
-        receipt, scope: scope,
+        receipt,
+        scope: scope,
         writeGrant: grant == null
             ? null
-            : (writer: grant.writer.toInt(), authority: grant.authority.toInt()),
+            : (
+                writer: grant.writer.toInt(),
+                authority: grant.authority.toInt(),
+              ),
       );
     },
     close: () => access.endScope(scope),
@@ -395,88 +455,133 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
 /// Transfer one verified Rust receipt and always close the exact file lease.
 /// Native observers may be installed while Rust still owns the provisional token.
 Future<VaultUnlockReceipt> _completeVaultUnlock({
-  required BigInt host,
-  required BigInt source,
   required String selection,
-  required bool requestEditable,
   required bool Function() isCurrent,
-  required Future<_UnlockAuthentication> Function() authenticate,
-  Future<frb.BridgeEditingAuthorization> Function(BridgeUnlockState)? authorizeWriter,
+  required Future<frb.BridgeUnlockPreparation> Function(String) prepare,
+  required Future<void> Function(String) cancelPreparation,
+  required Future<_UnlockAuthentication> Function(frb.BridgeUnlockPreparation)
+  authenticate,
+  Future<frb.BridgeEditingAuthorization> Function(BridgeUnlockState)?
+  authorizeWriter,
   required Future<bool> Function(
     frb.BridgeVaultUnlock,
     ({frb.BridgeRecoveryUnlock? recovered, VerifiedRecoveryAuthority? writer}),
-  ) handoff,
+  )
+  handoff,
   required Future<void> Function() close,
   ({VaultUnlockAccess access, String selection})? presentation,
 }) async {
-  frb.BridgeVaultUnlock? unlocked;
-  VerifiedRecoveryAuthority? recoveryAuthority;
-  frb.BridgeEditingAuthorization? ordinaryWriter;
-  var published = false, scopeEndRequested = false;
-  try {
-    if (!isCurrent()) throw _staleUnlock();
-    final authentication = await authenticate();
-    unlocked = authentication.unlock;
-    recoveryAuthority = authentication.verifyRecovery?.call();
-    final session = verifyVaultUnlockSession(
-      unlocked, host: host, source: source, selection: selection,
-      requestEditable: requestEditable,
-    );
-    if (!isCurrent()) throw _staleUnlock();
-    if (session.editable && authorizeWriter != null) {
-      ordinaryWriter = await authorizeWriter(session);
-      if (!isCurrent()) throw _staleUnlock();
+  Object? callbackFailure;
+  frb.BridgeVaultUnlock? presentationReceipt;
+  frb.BridgeUnlockPreparation? preparedScope;
+  var completed = false;
+  Future<T> transport<T>(Future<T> Function() action, T failed) async {
+    try {
+      return await action();
+    } catch (error) {
+      callbackFailure ??= error;
+      return failed;
     }
-    final writer = recoveryAuthority ?? (ordinaryWriter == null
-        ? null
-        : (writer: ordinaryWriter.writer, authority: ordinaryWriter.authority));
-    if (!await handoff(unlocked, (recovered: authentication.recovered, writer: writer)) ||
-        !isCurrent()) throw _staleUnlock();
-    scopeEndRequested = true;
-    await close();
-    if (!isCurrent()) throw _staleUnlock();
-    published = true;
-    return VaultUnlockReceipt(
-      session,
-      vaultName: unlocked.vaultName,
-      writer: writer?.writer.toInt(),
-      authority: ordinaryWriter?.authority.toInt(),
+  }
+
+  try {
+    final result = await frb.runUnlockHandoff(
+      selection: selection,
+      prepare: (ticket) => transport<frb.BridgeUnlockPreparation?>(() async {
+        return preparedScope = await prepare(ticket);
+      }, null),
+      cancelPreparation: (ticket) => transport(() async {
+        await cancelPreparation(ticket);
+        return true;
+      }, false),
+      isCurrent: () async => isCurrent(),
+      authenticate: (scope) => transport(() async {
+        final value = await authenticate(scope);
+        presentationReceipt = value.unlock;
+        return frb.BridgeUnlockAuthentication(
+          unlock: value.unlock,
+          recovery: value.recovered,
+        );
+      }, const frb.BridgeUnlockAuthentication()),
+      authorize: (value) => transport<frb.BridgeEditingAuthorization?>(
+        () => authorizeWriter!(
+          BridgeUnlockState(
+            host: value.host.toInt(),
+            handle: value.sessionHandle.toInt(),
+            epoch: value.epoch.toInt(),
+            editable: value.editable,
+            selection: selection,
+          ),
+        ),
+        null,
+      ),
+      handoff: (value, recovery) => transport(
+        () => handoff(value.unlock, (
+          recovered: recovery,
+          writer: value.writer == null
+              ? null
+              : (
+                  writer: value.writer!,
+                  authority: recovery?.authority ?? value.authority!,
+                ),
+        )),
+        false,
+      ),
+      close: () => transport(() async {
+        await close();
+        return true;
+      }, false),
     );
-  } on frb.BridgeQuickUnlockError catch (error) {
-    throw quickUnlockError(error);
-  } on frb.BridgeUnlockError catch (error) {
-    throw vaultAuthenticationFailure(error) ?? _staleUnlock();
-  } on UnimplementedError {
-    rethrow;
-  } on PlatformException {
-    rethrow;
-  } catch (_) {
+    completed = true;
+    return VaultUnlockReceipt(
+      BridgeUnlockState(
+        host: result.unlock.host.toInt(),
+        handle: result.unlock.sessionHandle.toInt(),
+        epoch: result.unlock.epoch.toInt(),
+        editable: result.unlock.editable,
+        selection: selection,
+      ),
+      vaultName: result.unlock.vaultName,
+      writer: result.writer?.toInt(),
+      authority: result.authority?.toInt(),
+    );
+  } catch (error) {
+    if (error == frb.BridgeReadError.retirementUnconfirmed) {
+      throw PlatformException(
+        code: 'unlock_retirement_unconfirmed',
+        message: '无法确认解锁操作已结束，请关闭后重新打开密码库。',
+      );
+    }
+    final failure = callbackFailure ?? error;
+    if (failure is frb.BridgeQuickUnlockError) throw quickUnlockError(failure);
+    if (failure is frb.BridgeUnlockError) {
+      throw vaultAuthenticationFailure(failure) ?? _staleUnlock();
+    }
+    if (failure is UnimplementedError || failure is PlatformException)
+      throw failure;
+    if (failure == frb.BridgeReadError.staleEpoch) throw _staleUnlock();
     throw _unlockFailure();
   } finally {
-    try {
-      if (!published && ordinaryWriter != null) {
-        await abandonUnlockVaultEditing(
-          host: ordinaryWriter.host,
-          handle: ordinaryWriter.sessionHandle,
-          epoch: ordinaryWriter.epoch,
-          writer: ordinaryWriter.writer,
-          authority: ordinaryWriter.authority,
-        );
-      }
-    } finally {
-      try {
-        if (!scopeEndRequested) await close();
-      } finally {
-        if (!published && unlocked != null) {
-          await abandonUnpublishedUnlock(
-            unlocked,
-            host: host,
-            source: source,
-            verifiedWriter: recoveryAuthority?.writer,
-            presentation: presentation,
-          );
-        }
-      }
+    // Only clear this presentation. Rust has retired the exact business result.
+    final value = presentationReceipt;
+    final prepared = preparedScope;
+    if (!completed &&
+        presentation != null &&
+        value != null &&
+        prepared != null &&
+        _matchesUnlockReceipt(value, prepared.host, prepared.source)) {
+      await revokePlatformVaultUnlock(
+        presentation.access,
+        VaultUnlockReceipt(
+          BridgeUnlockState(
+            host: prepared.host.toInt(),
+            handle: value.sessionHandle.toInt(),
+            epoch: value.epoch.toInt(),
+            editable: value.editable,
+            selection: selection,
+          ),
+        ),
+      );
     }
   }
 }
@@ -526,7 +631,8 @@ Future<void> abandonUnpublishedUnlock(
         writer: verifiedWriter?.toInt(),
         authority: verifiedAuthority?.toInt(),
       ),
-      revokePresentation: (result) => revokePlatformVaultUnlock(presentation.access, result),
+      revokePresentation: (result) =>
+          revokePlatformVaultUnlock(presentation.access, result),
     );
     return;
   }
@@ -563,56 +669,19 @@ Future<void> _abandonRustUnlock({
   BigInt? authority,
 }) async {
   try {
-    if (writer != null && authority != null) {
-      await abandonUnlockVaultEditing(
-        host: host,
-        handle: handle,
-        epoch: epoch,
-        writer: writer,
-        authority: authority,
-      );
-    } else if (writer != null) {
-      try {
-        await frb.abandonRecoveryUnlock(
-          hostHandle: host,
-          sessionHandle: handle,
-          epoch: epoch,
-          writer: writer,
-        );
-      } on UnimplementedError {
-        rethrow;
-      } on frb.BridgeRecoveryUnlockError catch (failure) {
-        if (!const {
-          frb.BridgeRecoveryUnlockError.invalidHandle,
-          frb.BridgeRecoveryUnlockError.locked,
-          frb.BridgeRecoveryUnlockError.staleEpoch,
-        }.contains(failure)) throw _revocationUnconfirmed();
-      } catch (_) {
-        throw _revocationUnconfirmed();
-      }
-    }
-  } finally {
-    // Retire the exact session even if writer cleanup fails.
-    try {
-      await frb.abandonVaultUnlock(
-        hostHandle: host,
-        sessionHandle: handle,
-        epoch: epoch,
-      );
-    } on UnimplementedError {
-      rethrow;
-    } on frb.BridgeUnlockError catch (failure) {
-      if (!const {
-        frb.BridgeUnlockError.invalidHandle,
-        frb.BridgeUnlockError.locked,
-        frb.BridgeUnlockError.staleEpoch,
-      }.contains(failure)) throw _revocationUnconfirmed();
-    } catch (_) {
-      throw _revocationUnconfirmed();
-    }
+    await frb.retireUnlockResult(
+      hostHandle: host,
+      sessionHandle: handle,
+      epoch: epoch,
+      writer: writer,
+      authority: authority,
+    );
+  } on UnimplementedError {
+    rethrow;
+  } catch (_) {
+    throw _revocationUnconfirmed();
   }
 }
-
 
 PlatformException _recoveryUnlockError(frb.BridgeRecoveryUnlockError error) =>
     switch (error) {

@@ -283,7 +283,10 @@ fn cleanup(r: &Registration, value: &BridgeRecoveryUnlock) {
         let _ = crate::close_session_token_in(
             r.owner,
             &r.host,
-            SessionToken { handle: value.session_handle, epoch: value.epoch },
+            SessionToken {
+                handle: value.session_handle,
+                epoch: value.epoch,
+            },
         );
     }
 }
@@ -555,6 +558,5 @@ impl Drop for Registration {
 }
 
 #[cfg(test)]
-pub(super) use editing_authorization::{
-    kl_restore_scope_editing_check, kl_restore_scope_editing_claim,
-};
+pub(super) use editing_authorization::kl_restore_scope_editing_check;
+pub(crate) use editing_authorization::kl_restore_scope_editing_claim;

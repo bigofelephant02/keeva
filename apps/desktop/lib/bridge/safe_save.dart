@@ -1,6 +1,4 @@
-
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 import '../src/rust/api.dart' as frb;
 import '../platform/safe_write_access.dart';
@@ -96,7 +94,9 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     rethrow;
   } on MissingPluginException {
     // TODO: Register a save scope provider on hosts with writable sessions.
-    throw UnimplementedError('Save scope provider is not registered for this host');
+    throw UnimplementedError(
+      'Save scope provider is not registered for this host',
+    );
   } on PlatformException catch (error) {
     if (error.code == 'save_scope_invalid') rethrow;
     if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
@@ -136,109 +136,90 @@ Future<frb.BridgeSaveState> safeSaveVault(
   required int expectedRevision,
   Future<bool> Function(int revision)? renewAuthorization,
 }) async {
-  var accepted = false;
-  final frb.BridgeSaveState saved;
-  try {
-    saved = await withWriteAccess(session, access, () async {
-      final result = await _saveAuthorizedVault(
-        session,
-        isCurrent: isCurrent,
-        access: access,
-        expectedRevision: expectedRevision,
-        renewAuthorization: renewAuthorization,
-      );
-      accepted = true;
-      return result;
-    });
-  } on Exception {
-    if (accepted) throw _unconfirmed();
-    rethrow;
-  }
-  if (!isCurrent()) throw _revoked();
-  return saved;
+  Object? unavailable;
+  final result = await frb.runSaveHandoff(
+    host: BigInt.from(session.host),
+    session: BigInt.from(session.handle),
+    epoch: BigInt.from(session.epoch),
+    revision: BigInt.from(expectedRevision),
+    scope: () async {
+      try {
+        return frb.BridgeSaveScopeReply(
+          request: (await access.scope(session)).request,
+        );
+      } on UnimplementedError catch (error) {
+        unavailable = error;
+        return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+      } on PlatformException catch (error) {
+        return frb.BridgeSaveScopeReply(failure: error.code);
+      } catch (_) {
+        return const frb.BridgeSaveScopeReply(
+          failure: 'save_scope_unavailable',
+        );
+      }
+    },
+    policy: () async {
+      try {
+        return await access.readPolicy();
+      } on UnimplementedError catch (error) {
+        unavailable = error;
+        return null;
+      } catch (_) {
+        return null;
+      }
+    },
+    renew: (revision) async {
+      try {
+        return await renewAuthorization?.call(revision.toInt()) ?? false;
+      } on UnimplementedError catch (error) {
+        unavailable = error;
+        return false;
+      } catch (_) {
+        return false;
+      }
+    },
+    refresh: (writer, revision) async {
+      final Object value = access;
+      if (value is! SavedLocationRefresh) return true;
+      try {
+        return await value.refresh(
+          session,
+          writer: writer.toInt(),
+          revision: revision.toInt(),
+        );
+      } catch (_) {
+        return false;
+      }
+    },
+    close: () async {
+      try {
+        await access.close(session);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    isCurrent: isCurrent,
+  );
+  if (unavailable != null) throw unavailable!;
+  if (result.error case final error?) throw saveError(error);
+  if (result.saved case final saved?) return saved;
+  throw switch (result.failure) {
+    'core_4' => _revoked(),
+    'core_10' => saveError(frb.BridgeSaveError.conflict),
+    'core_14' => saveError(frb.BridgeSaveError.recoveryRequired),
+    'save_scope_invalid' => invalidSafeWriteScope(),
+    'save_scope_unavailable' => PlatformException(
+      code: 'save_scope_unavailable',
+      message: '保存权限暂时不可用，修改仍保留，请重试保存。',
+    ),
+    'preferences' => PlatformException(
+      code: 'preferences',
+      message: '无法读取保存设置，请重试。',
+    ),
+    _ => _unconfirmed(),
+  };
 }
-
-Future<frb.BridgeSaveState> _saveAuthorizedVault(
-  BridgeUnlockState session, {
-  required bool Function() isCurrent,
-  required SafeWriteAccess access,
-  required int expectedRevision,
-  Future<bool> Function(int revision)? renewAuthorization,
-}) async {
-  if (!isCurrent()) throw _revoked();
-  if (expectedRevision < 0 || expectedRevision > _maxTransportInteger)
-    throw _unconfirmed();
-  late SafeWriteScope scope;
-  try {
-    scope = await prepareSafeWriteScope(
-      session,
-      isCurrent: isCurrent,
-      access: access,
-    );
-  } on PlatformException catch (error) {
-    // No Rust save has run at this point. Renew only this unavailable platform
-    // capability, once, while keeping the original session and revision.
-    if (error.code != 'save_scope_unavailable' || renewAuthorization == null)
-      rethrow;
-    if (!isCurrent()) throw _revoked();
-    if (!await renewAuthorization(expectedRevision)) rethrow;
-    if (!isCurrent()) throw _revoked();
-    scope = await prepareSafeWriteScope(
-      session,
-      isCurrent: isCurrent,
-      access: access,
-    );
-  }
-  if (!isCurrent()) throw _revoked();
-  final policy = await readSafeWritePolicy(access, isCurrent);
-  if (!isCurrent()) throw _revoked();
-  final frb.BridgeSaveState saved;
-  if (kDebugMode) debugPrint('[save] stage=write begin');
-  try {
-    saved = await frb.safeSave(
-      request: scope.request,
-      policy: policy,
-      expectedRevision: BigInt.from(expectedRevision),
-    );
-  } on frb.BridgeSaveError catch (error) {
-    if (kDebugMode) debugPrint('[save] stage=write error=${error.name}');
-    throw saveError(error);
-  } on UnimplementedError {
-    rethrow;
-  } catch (_) {
-    throw _unconfirmed();
-  }
-  if (kDebugMode) debugPrint('[save] stage=write completed');
-  final maximum = BigInt.from(_maxTransportInteger);
-  if (saved.epoch != BigInt.from(session.epoch) ||
-      saved.revision != BigInt.from(expectedRevision) ||
-      saved.revision > maximum ||
-      saved.savedRevision < BigInt.zero ||
-      saved.savedRevision > maximum ||
-      !saved.isClean) {
-    throw _unconfirmed();
-  }
-  if (!isCurrent()) throw _revoked();
-  final Object locationAccess = access;
-  if (locationAccess is! SavedLocationRefresh) return saved;
-  bool refreshed;
-  try {
-    refreshed = await locationAccess.refresh(
-      session,
-      writer: scope.request.writer.toInt(),
-      revision: saved.revision.toInt(),
-    );
-  } on Exception {
-    refreshed = false;
-  }
-  if (!refreshed && kDebugMode) {
-    // The write is confirmed. Only future access to its location is affected.
-    debugPrint('[save] stage=location_refresh unavailable');
-  }
-  if (!isCurrent()) throw _revoked();
-  return saved;
-}
-
 
 Future<T> withWriteAccess<T>(
   BridgeUnlockState session,
@@ -260,5 +241,7 @@ Future<T> withWriteAccess<T>(
   }
 }
 
-Future<void> closeWriteAccess(BridgeUnlockState session, SafeWriteAccess access) =>
-    access.close(session);
+Future<void> closeWriteAccess(
+  BridgeUnlockState session,
+  SafeWriteAccess access,
+) => access.close(session);

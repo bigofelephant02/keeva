@@ -9,7 +9,8 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/main.dart';
 import 'package:keeplune/preferences_dialog.dart';
-import 'package:keeplune/platform/preference_storage.dart';
+
+import 'synthetic_preference_storage.dart';
 
 import 'editing_test.dart' show SyntheticCore;
 import 'synthetic_macos_host.dart';
@@ -35,10 +36,13 @@ class PreferencesBackend {
       case 'preferences':
         return pendingRead?.future ?? preferences;
       case 'readPreferences':
-        return jsonEncode(await (pendingRead?.future ?? Future.value(preferences)));
+        return jsonEncode(
+          await (pendingRead?.future ?? Future.value(preferences)),
+        );
       case 'writePreferences':
         writes++;
-        final value = jsonDecode(call.arguments as String) as Map<String, dynamic>;
+        final value =
+            jsonDecode(call.arguments as String) as Map<String, dynamic>;
         expect(value.keys.toSet(), {
           'appearance',
           'listDensity',
@@ -73,16 +77,18 @@ Widget preferencesFixtureApp() {
   final host = syntheticMacosHost();
   return ProviderScope(
     overrides: [
-      platformServicesProvider.overrideWithValue(PlatformServices(
-        hasSystemAppMenu: host.hasSystemAppMenu,
-        vaultFiles: host.vaultFiles,
-        runtime: host.runtime,
-        vaultUnlockAccess: host.vaultUnlockAccess,
-        entryMetadataStore: host.entryMetadataStore,
-        preferences: const JsonPreferenceStorage(coreChannel),
-        safeWriteAccess: host.safeWriteAccess,
-        workspaceWindow: host.workspaceWindow,
-      )),
+      platformServicesProvider.overrideWithValue(
+        PlatformServices(
+          hasSystemAppMenu: host.hasSystemAppMenu,
+          vaultFiles: host.vaultFiles,
+          runtime: host.runtime,
+          vaultUnlockAccess: host.vaultUnlockAccess,
+          entryMetadataStore: host.entryMetadataStore,
+          preferences: const SyntheticPreferenceStorage(coreChannel),
+          safeWriteAccess: host.safeWriteAccess,
+          workspaceWindow: host.workspaceWindow,
+        ),
+      ),
     ],
     child: KeepluneApp(home: buildVaultWindow()),
   );
@@ -129,19 +135,29 @@ Future<void> native(String name, [Object? value]) =>
           (_) {},
         );
 void main() {
-  test('stored preferences distinguish absent keys from invalid policy values', () {
-    expect(AppPreferences.decodeStored({'clipboardSeconds': 15}).clipboardSeconds, 15);
-    expect(AppPreferences.decodeStored({}).backupLimit, const AppPreferences().backupLimit);
-    expect(
-      () => AppPreferences.decodeStored({'backupEnabled': 'false'}),
-      throwsA(isA<PlatformException>()),
-    );
-  });
+  test(
+    'stored preferences distinguish absent keys from invalid policy values',
+    () {
+      expect(
+        AppPreferences.decodeStored({'clipboardSeconds': 15}).clipboardSeconds,
+        15,
+      );
+      expect(
+        AppPreferences.decodeStored({}).backupLimit,
+        const AppPreferences().backupLimit,
+      );
+      expect(
+        () => AppPreferences.decodeStored({'backupEnabled': 'false'}),
+        throwsA(isA<PlatformException>()),
+      );
+    },
+  );
   test('recent file location defaults on and preserves explicit opt-out', () {
     expect(const AppPreferences().restoreRecentVault, isTrue);
     expect(AppPreferences.decodeStored({}).restoreRecentVault, isTrue);
     expect(
-      AppPreferences.decodeStored({'restoreRecentVault': false}).restoreRecentVault,
+      AppPreferences.decodeStored({'restoreRecentVault': false})
+          .restoreRecentVault,
       isFalse,
     );
   });
@@ -152,21 +168,33 @@ void main() {
       {'idleMinutes': 2.0},
       {'clipboardSeconds': false},
     ]) {
-      expect(() => AppPreferences.decodeStored(invalid), throwsA(isA<PlatformException>()));
+      expect(
+        () => AppPreferences.decodeStored(invalid),
+        throwsA(isA<PlatformException>()),
+      );
     }
   });
   test('settings acknowledgements require a complete matching snapshot', () {
     const expected = AppPreferences();
-    expect(AppPreferences.parseSnapshot(expected.toMap(), expected: expected), isNotNull);
+    expect(
+      AppPreferences.parseSnapshot(expected.toMap(), expected: expected),
+      isNotNull,
+    );
     expect(AppPreferences.parseSnapshot({}, expected: expected), isNull);
-    expect(AppPreferences.parseSnapshot({
-      ...expected.toMap(),
-      'idleMinutes': 5.0,
-    }, expected: expected), isNull);
-    expect(AppPreferences.parseSnapshot(
-      expected.copyWith(listDensity: 'compact').toMap(),
-      expected: expected,
-    ), isNull);
+    expect(
+      AppPreferences.parseSnapshot({
+        ...expected.toMap(),
+        'idleMinutes': 5.0,
+      }, expected: expected),
+      isNull,
+    );
+    expect(
+      AppPreferences.parseSnapshot(
+        expected.copyWith(listDensity: 'compact').toMap(),
+        expected: expected,
+      ),
+      isNull,
+    );
   });
 
   testWidgets('navigation restoration is an explicit saved preference', (
@@ -244,22 +272,19 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets(
-    'closing settings retains the saved appearance',
-    (tester) async {
-      final backend = PreferencesBackend();
-      await setup(tester, backend);
-      await openPreferences(tester);
-      await choose(tester, 'appearance-preference', '深色');
-      await tester.tap(find.text('关闭'));
-      await tester.pumpAndSettle();
-      expect(backend.writes, 1);
-      expect(
-        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark,
-      );
-    },
-  );
+  testWidgets('closing settings retains the saved appearance', (tester) async {
+    final backend = PreferencesBackend();
+    await setup(tester, backend);
+    await openPreferences(tester);
+    await choose(tester, 'appearance-preference', '深色');
+    await tester.tap(find.text('关闭'));
+    await tester.pumpAndSettle();
+    expect(backend.writes, 1);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+  });
   testWidgets('settings failure keeps choices and permits retry', (
     tester,
   ) async {
@@ -275,9 +300,12 @@ void main() {
     expect(backend.writes, 2);
     expect(backend.preferences['appearance'], 'light');
   });
-  testWidgets('a native settings request uses the shared preferences save', (tester) async {
+  testWidgets('a native settings request uses the shared preferences save', (
+    tester,
+  ) async {
     final backend = PreferencesBackend();
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(coreChannel, backend.handle);
     addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
     await tester.pumpWidget(preferencesFixtureApp());
@@ -291,8 +319,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.writes, 1);
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode, ThemeMode.dark);
-    expect(tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity, 'compact');
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      tester.widget<VaultWindow>(find.byType(VaultWindow)).listDensity,
+      'compact',
+    );
   });
 
   testWidgets('saved appearance is loaded by a new application state', (
@@ -366,5 +400,4 @@ void main() {
     await tester.pumpAndSettle();
     await settings;
   });
-
 }

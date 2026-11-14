@@ -245,8 +245,8 @@ void main() {
         }
         core.credentialError = null;
         await submit(tester);
-        expect(core.credentialChanges, 2);
-        expect(core.saves, 1);
+        expect(core.credentialChanges, code == 'unexpected' ? 1 : 2);
+        expect(core.saves, code == 'unexpected' ? 0 : 1);
         expect(core.dirty, isFalse);
         await finish(tester);
       },

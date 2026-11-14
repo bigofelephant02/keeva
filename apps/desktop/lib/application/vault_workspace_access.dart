@@ -636,40 +636,19 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<core.BridgeSaveState> saveWorkspace({
     required int expectedRevision,
     bool Function()? isCommandCurrent,
-  }) {
+  }) async {
     final access = _requireWriteAccess();
     bool current() => active && (isCommandCurrent?.call() ?? true);
     final authorize = authorizeWrite;
-    return safeSaveVault(
+    final saved = await safeSaveVault(
       session,
       expectedRevision: expectedRevision,
       isCurrent: current,
       access: access(),
-      renewAuthorization: authorize == null ? null : (revision) async {
-        Future<core.BridgeSessionWriteState> verifyRevision() async {
-          final state = await writeState(isCommandCurrent: current);
-          if (state.needsRecovery) {
-            throw PlatformException(
-              code: 'core_14',
-              message: '上次保存尚未完成，修改仍保留，请重新打开密码库。',
-            );
-          }
-          if (state.revision != BigInt.from(revision)) {
-            throw PlatformException(
-              code: 'core_10',
-              message: '密码库已改变，修改仍保留。',
-            );
-          }
-          return state;
-        }
-
-        await verifyRevision();
-        if (!current() || !await authorize()) return false;
-        final confirmed = await verifyRevision();
-        if (current()) onWriteAuthorizationChanged?.call(confirmed.canSave);
-        return confirmed.canSave;
-      },
+      renewAuthorization: authorize == null ? null : (_) => authorize(),
     );
+    if (current()) onWriteAuthorizationChanged?.call(true);
+    return saved;
   }
 
   Future<({List<DraftFieldValue> fields, core.BridgeAttachmentPage attachments})?>

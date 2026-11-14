@@ -28,7 +28,7 @@ impl Default for Preferences {
     }
 }
 
-fn valid(value: &Preferences) -> bool {
+pub(crate) fn valid(value: &Preferences) -> bool {
     matches!(value.appearance.as_str(), "system" | "light" | "dark")
         && matches!(value.list_density.as_str(), "standard" | "compact")
         && IDLE_MINUTES.contains(&value.idle_minutes)
@@ -138,4 +138,15 @@ mod tests {
             Err(Error::InvalidArgument)
         ));
     }
+}
+
+pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
+    if raw.len() > 4096 {
+        return Err(Error::ResourceLimit);
+    }
+    let value: Preferences = serde_json::from_str(raw).map_err(|_| Error::InvalidArgument)?;
+    if !valid(&value) {
+        return Err(Error::InvalidArgument);
+    }
+    Ok(value)
 }

@@ -148,6 +148,8 @@ class SyntheticCore {
         };
       case 'navigationLocation':
         if (navigationCompletion != null) return navigationCompletion!.future;
+        // Fixture of the Rust-resolved location, not raw persisted input.
+        if (navigationLocation?['section'] == 'group' && !groupItems.any((g) => g['id'] == navigationLocation?['group'])) return {'section': 'all'};
         return navigationLocation;
       case 'rememberNavigation':
         expectSync(args['handle'], 1);
@@ -4278,7 +4280,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-add-tag')));
     await tester.pumpAndSettle();
-    expect(find.text('标签不能包含分号'), findsOneWidget);
+    expect(find.text('标签不能包含分号或控制字符'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('workspace-tag-input')),
       'undo-tag',

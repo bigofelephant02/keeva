@@ -1,6 +1,11 @@
 import 'dart:async';
 
-import '../bridge/vault_creation.dart' show VaultCreationAttempt, VaultCreationOutcome, nextVaultCreationOutcome;
+import '../bridge/vault_creation.dart'
+    show
+        VaultCreationAttempt,
+        VaultCreationOutcome,
+        VaultCreationOutcomePresentation,
+        nextVaultCreationOutcome;
 import '../platform/contracts.dart' show PlatformFailure, VaultLocation;
 import '../platform/vault_creation_access.dart' show VaultCreationAccess;
 import '../src/rust/api.dart' as core;
@@ -55,15 +60,18 @@ class VaultCreationDestination {
 
   /// Lock must retire its Rust host synchronously, even if the grant closes later.
   void cancel(void Function(PlatformException) onFailure) {
-    unawaited(attempt.close().onError<PlatformException>((failure, _) {
-      onFailure(failure);
-    }));
+    unawaited(
+      attempt.close().onError<PlatformException>((failure, _) {
+        onFailure(failure);
+      }),
+    );
     _releaseHost();
   }
 }
 
 /// A retry can reuse the selection intent only while its destination is live.
-Future<bool Function()?> prepareVaultCreationSelection<T extends VaultLocation>({
+Future<bool Function()?>
+prepareVaultCreationSelection<T extends VaultLocation>({
   required VaultOpenFlow<T> openFlow,
   required bool Function() isCurrent,
   ({VaultCreationAttempt attempt, Future<void> Function() retire})? previous,
@@ -177,15 +185,19 @@ class VaultCreationFlow<T extends VaultLocation> {
         destination = VaultCreationDestination(
           access: access,
           originalSelection: originalSelection,
-          isCurrent: () => current() && openFlow.currentSelection == originalSelection,
-          targetHost: (id: host.toInt(), close: () {
-            final release = closeHost;
-            if (release == null) {
-              core.closeDocumentHost(hostHandle: host);
-            } else {
-              release(host);
-            }
-          }),
+          isCurrent: () =>
+              current() && openFlow.currentSelection == originalSelection,
+          targetHost: (
+            id: host.toInt(),
+            close: () {
+              final release = closeHost;
+              if (release == null) {
+                core.closeDocumentHost(hostHandle: host);
+              } else {
+                release(host);
+              }
+            },
+          ),
         );
         _destination = destination;
       }
@@ -216,7 +228,10 @@ class VaultCreationFlow<T extends VaultLocation> {
           : null;
     } on PlatformException catch (failure) {
       if (!isCurrent()) return null;
-      final outcome = nextVaultCreationOutcome(_destination?.attempt, failure: failure);
+      final outcome = nextVaultCreationOutcome(
+        _destination?.attempt,
+        failure: failure,
+      );
       if (shouldRetireCreationDestination(outcome)) {
         try {
           await close();

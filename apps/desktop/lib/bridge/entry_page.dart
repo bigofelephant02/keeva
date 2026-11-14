@@ -12,7 +12,8 @@ String entryPageErrorMessage(frb.BridgeReadError error) => switch (error) {
   frb.BridgeReadError.authenticationFailed ||
   frb.BridgeReadError.invalidDatabase ||
   frb.BridgeReadError.invalidKeyFile ||
-  frb.BridgeReadError.internal => '无法读取条目列表，请重新打开密码库',
+  frb.BridgeReadError.internal ||
+  frb.BridgeReadError.retirementUnconfirmed => '无法读取条目列表，请重新打开密码库',
 };
 
 /// Minimal list projection from the typed Rust query.

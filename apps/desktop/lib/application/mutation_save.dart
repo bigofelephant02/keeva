@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
-import '../src/rust/api.dart' show BridgeMutationRetryAction, BridgeSaveState, acceptedMutationRevision;
+import '../src/rust/api.dart'
+    show BridgeMutationRetryAction, BridgeSaveState, acceptedMutationRevision;
 import 'accepted_mutation_save.dart';
 
 enum MutationSaveResult { saved, revoked, editUnconfirmed }
@@ -13,22 +14,27 @@ class MutationSaveCoordinator {
   MutationSaveCoordinator({this.onUnconfirmed});
   final void Function()? onUnconfirmed;
   final receipt = AcceptedMutationSaveCoordinator();
-  bool _retryBlocked = false;
-  bool get retryBlocked => _retryBlocked;
+  bool get retryBlocked => receipt.retryBlocked;
+  bool _notified = false;
 
   int _acceptedRevision(BridgeSaveState? result) {
-    final revision = result == null ? null : acceptedMutationRevision(result: result);
+    final revision = result == null
+        ? null
+        : acceptedMutationRevision(result: result);
     if (revision == null) throw _UnconfirmedMutation();
     return revision.toInt();
   }
 
   void recordAccepted(BridgeSaveState result, void Function(bool) onStaged) {
-    receipt.recordAccepted(_acceptedRevision(result), onAccepted: (_) => onStaged(true));
+    receipt.recordAccepted(
+      _acceptedRevision(result),
+      onAccepted: (_) => onStaged(true),
+    );
   }
 
-  void _block() {
-    if (!_retryBlocked) {
-      _retryBlocked = true;
+  void _notifyBlocked() {
+    if (retryBlocked && !_notified) {
+      _notified = true;
       onUnconfirmed?.call();
     }
   }
@@ -41,39 +47,35 @@ class MutationSaveCoordinator {
     required void Function(bool dirty) onStaged,
   }) async {
     if (!isCurrent()) return MutationSaveResult.revoked;
-    if (_retryBlocked || receipt.nextAction(staged: staged) == BridgeMutationRetryAction.requireConfirmation) {
-      _block();
+    if (receipt.nextAction(staged: staged) ==
+        BridgeMutationRetryAction.requireConfirmation) {
+      _notifyBlocked();
       return MutationSaveResult.editUnconfirmed;
     }
     try {
       final saved = await receipt.run(
         isCurrent: isCurrent,
+        staged: staged,
         execute: () async => _acceptedRevision(await submit()),
         onAccepted: (_) => onStaged(true),
         save: save,
       );
       return saved ? MutationSaveResult.saved : MutationSaveResult.revoked;
     } on _UnconfirmedMutation {
-      _block();
+      receipt.recordFailure('mutation_unconfirmed');
+      _notifyBlocked();
       return isCurrent()
           ? MutationSaveResult.editUnconfirmed
           : MutationSaveResult.revoked;
     } on PlatformException catch (error) {
-      if (receipt.pendingRevision == null &&
-          [
-            'core_14',
-            'core_15',
-            'core_255',
-            'mutation_unconfirmed',
-            'bridge_unavailable',
-          ].contains(error.code)) {
-        _block();
-      }
+      receipt.recordFailure(error.code);
+      _notifyBlocked();
       rethrow;
     } on UnimplementedError {
       rethrow;
     } catch (_) {
-      if (receipt.pendingRevision == null) _block();
+      receipt.recordFailure('unknown');
+      _notifyBlocked();
       rethrow;
     }
   }

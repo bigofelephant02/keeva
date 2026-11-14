@@ -21,16 +21,14 @@ class VaultNavigationLocation {
 
   static VaultNavigationLocation? parse(Object? raw) {
     if (raw is! Map) return null;
-    if (raw['section'] == 'recent') {
-      return const VaultNavigationLocation(VaultNavigationSection.all);
-    }
     final section = VaultNavigationSection.values
         .where((section) => section.name == raw['section'])
         .firstOrNull;
     if (section == null) return null;
     final group = raw['group'];
     if (section == VaultNavigationSection.group &&
-        (group is! String || group.isEmpty || group.length > 128)) return null;
+        (group is! String || group.isEmpty || group.length > 128))
+      return null;
     return VaultNavigationLocation(
       section,
       group: section == VaultNavigationSection.group ? group as String : null,
@@ -42,7 +40,6 @@ class VaultNavigationLocation {
     if (group != null) 'group': group,
   };
 }
-
 
 /// Resolve optional stored navigation against the current Rust group projection.
 Future<VaultNavigationLocation?> restoreVaultNavigation({
@@ -61,5 +58,6 @@ Future<VaultNavigationLocation?> restoreVaultNavigation({
     if (!isCurrent()) return null;
     if (!loaded) break;
   }
-  return VaultNavigationLocation.forGroup(hasGroup(group) ? group : null);
+  // Rust resolves missing groups; loading here only makes the selected row visible.
+  return location;
 }

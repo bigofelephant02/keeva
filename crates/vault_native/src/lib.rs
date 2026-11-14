@@ -16,13 +16,14 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 #[cfg(all(unix, feature = "acceptance-storage-probe"))]
 mod acceptance_probe;
 mod api;
-mod clipboard_policy;
-mod interaction_policy;
 mod app_preferences;
 mod backup_location;
+mod clipboard_policy;
 mod document_entry;
 mod frb_generated;
 mod frb_handler;
+mod interaction_policy;
+mod pane_widths;
 
 mod attachments;
 #[cfg(all(unix, feature = "local-product"))]
@@ -32,9 +33,8 @@ mod history;
 mod local;
 mod panic_boundary;
 mod password;
-mod recent_vaults;
-mod workspace_metadata;
 pub mod protected_keychain;
+mod recent_vaults;
 mod typed_generator;
 mod typed_history_reads;
 #[cfg(all(unix, feature = "local-product"))]
@@ -43,6 +43,9 @@ mod typed_totp;
 mod typed_unlock;
 mod typed_website;
 mod typed_write_state;
+mod unlock_handoff;
+mod unlock_retirement;
+mod workspace_metadata;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {
@@ -214,8 +217,9 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
         if previous > 1 || enabled > 1 {
             return Err(Status::InvalidArgument);
         }
-        let clear = workspace_metadata::set_navigation_enabled(path.as_ref(), previous == 1, enabled == 1)
-            .map_err(|_| Status::Internal)?;
+        let clear =
+            workspace_metadata::set_navigation_enabled(path.as_ref(), previous == 1, enabled == 1)
+                .map_err(|_| Status::Internal)?;
         unsafe { out_clear_legacy.write(u32::from(clear)) };
         Ok(())
     })
@@ -226,15 +230,24 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
 /// The directory must be readable UTF-8 and output storage must not alias it.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_location_read(
-    directory: *const u8, directory_len: usize, buffer: *mut u8,
-    capacity: usize, out_len: *mut usize,
+    directory: *const u8,
+    directory_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
-        json_output_limited(buffer, capacity, out_len, backup_location::MAX_REFERENCE, || {
-            let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
-                .map_err(|_| Status::InvalidArgument)?;
-            backup_location::load(path.as_ref())
-        })
+        json_output_limited(
+            buffer,
+            capacity,
+            out_len,
+            backup_location::MAX_REFERENCE,
+            || {
+                let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
+                    .map_err(|_| Status::InvalidArgument)?;
+                backup_location::load(path.as_ref())
+            },
+        )
     })
 }
 
@@ -243,11 +256,16 @@ pub unsafe extern "C" fn kl_backup_location_read(
 /// Both inputs must reference readable storage for their stated lengths.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_location_write(
-    directory: *const u8, directory_len: usize, reference: *const u8,
-    reference_len: usize, migrate_only: u32,
+    directory: *const u8,
+    directory_len: usize,
+    reference: *const u8,
+    reference_len: usize,
+    migrate_only: u32,
 ) -> u32 {
     guard(|| {
-        if migrate_only > 1 { return Err(Status::InvalidArgument); }
+        if migrate_only > 1 {
+            return Err(Status::InvalidArgument);
+        }
         let path = std::str::from_utf8(unsafe { bytes(directory, directory_len, 16 * 1024)? })
             .map_err(|_| Status::InvalidArgument)?;
         let reference = unsafe { bytes(reference, reference_len, backup_location::MAX_REFERENCE)? };
@@ -319,8 +337,10 @@ fn adopt_vault_source(candidate: u64, source: u64, previous: Option<u64>) -> Res
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_adopt_vault_source(candidate: u64, source: u64, previous: u64) -> u32 {
-    guard(|| adopt_vault_source(candidate, source, (previous != 0).then_some(previous))
-        .map_err(Status::from))
+    guard(|| {
+        adopt_vault_source(candidate, source, (previous != 0).then_some(previous))
+            .map_err(Status::from)
+    })
 }
 
 #[unsafe(no_mangle)]
@@ -629,21 +649,25 @@ pub unsafe extern "C" fn kl_vault_unlock_with_keyfile(
             out_token.write(KlSessionToken::default());
         }
         validate_unlock_credential_flags(
-            credential_flags, password, password_len, keyfile, keyfile_len,
+            credential_flags,
+            password,
+            password_len,
+            keyfile,
+            keyfile_len,
         )?;
         let host = host(host_handle)?;
         let encrypted = unsafe { bytes(encrypted, encrypted_len, MAX_DATABASE_BYTES)? };
         let credentials = unsafe {
             read_unlock_credentials(
-                credential_flags, password, password_len, keyfile, keyfile_len,
+                credential_flags,
+                password,
+                password_len,
+                keyfile,
+                keyfile_len,
             )?
         };
         let token = host
-            .unlock_with_credentials(
-                &KdbxCodec,
-                encrypted,
-                credentials,
-            )
+            .unlock_with_credentials(&KdbxCodec, encrypted, credentials)
             .map_err(Status::from)?;
         unsafe {
             out_token.write(KlSessionToken {
@@ -677,12 +701,20 @@ pub unsafe extern "C" fn kl_source_unlock(
             out_token.write(KlSessionToken::default());
         }
         validate_unlock_credential_flags(
-            credential_flags, password, password_len, keyfile, keyfile_len,
+            credential_flags,
+            password,
+            password_len,
+            keyfile,
+            keyfile_len,
         )?;
         let host = host(host_handle)?;
         let credentials = unsafe {
             read_unlock_credentials(
-                credential_flags, password, password_len, keyfile, keyfile_len,
+                credential_flags,
+                password,
+                password_len,
+                keyfile,
+                keyfile_len,
             )?
         };
         let token = host
@@ -1574,3 +1606,11 @@ mod tests {
         }
     }
 }
+
+mod creation_flow;
+
+mod save_handoff;
+
+mod mutation_flow;
+
+mod settings_flow;

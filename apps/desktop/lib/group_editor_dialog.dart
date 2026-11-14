@@ -1,9 +1,13 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import 'application/mutation_save.dart';
-import 'src/rust/api.dart' show BridgeGroupMutation, BridgeGroupMutationKind;
+import 'src/rust/api.dart'
+    show
+        BridgeGroupMutation,
+        BridgeGroupMutationKind,
+        BridgeGroupNameCheck,
+        checkGroupName,
+        parseGroupTags;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
@@ -217,13 +221,17 @@ Widget groupEditorMutation({
             ? null
             : () async {
                 if (saving || !current()) return;
-                if (!staged && utf8.encode(name.text).length > 8192) {
-                  update(() => error = '内容过长，请缩短后重试');
-                  return;
-                }
-                if (!staged && name.text.trim().isEmpty) {
-                  update(() => error = '请输入分组名称');
-                  return;
+                if (!staged) {
+                  final message = switch (checkGroupName(name: name.text)) {
+                    BridgeGroupNameCheck.valid => null,
+                    BridgeGroupNameCheck.missing => '请输入分组名称',
+                    BridgeGroupNameCheck.tooLong => '内容过长，请缩短后重试',
+                    BridgeGroupNameCheck.invalid => '分组名称包含无效字符',
+                  };
+                  if (message != null) {
+                    update(() => error = message);
+                    return;
+                  }
                 }
                 update(() {
                   saving = true;
@@ -240,12 +248,7 @@ Widget groupEditorMutation({
                       name: name.text,
                       tags: id == null || !canEditTags
                           ? null
-                          : tags.text
-                                .split(RegExp(r'[,，]'))
-                                .map((value) => value.trim())
-                                .where((value) => value.isNotEmpty)
-                                .toSet()
-                                .toList(),
+                          : parseGroupTags(input: tags.text),
                     ),
                     current,
                   );

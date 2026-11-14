@@ -1,4 +1,5 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'keelune_theme.dart';
 import 'application/settings_pending_work.dart';
 import 'preferences_dialog.dart';
+import 'src/rust/api.dart' as core;
 
 import 'platform/settings_window_access.dart';
 
@@ -44,8 +46,11 @@ _SettingsSnapshot? _settingsSnapshot(Object? raw) {
   final quickUnlock = QuickUnlockPresentation.parse(raw['quickUnlock']);
   final location = BackupLocationSnapshot.parse(raw['backupLocation']);
   if (available is! bool ||
-      presentation is! String || presentation.isEmpty || presentation.length > 128 ||
-      quickUnlock == null || location == null) {
+      presentation is! String ||
+      presentation.isEmpty ||
+      presentation.length > 128 ||
+      quickUnlock == null ||
+      location == null) {
     return null;
   }
   return (
@@ -65,7 +70,11 @@ bool _matchesWriteReceipt(Object? raw, String origin, String operation) =>
     raw['presentation'] == origin &&
     raw['operation'] == operation;
 
-bool _locationReceipt(_SettingsSnapshot snapshot, String origin, String operation) {
+bool _locationReceipt(
+  _SettingsSnapshot snapshot,
+  String origin,
+  String operation,
+) {
   final raw = snapshot.backupLocationWrite;
   return snapshot.presentation == origin &&
       raw is Map &&
@@ -74,12 +83,17 @@ bool _locationReceipt(_SettingsSnapshot snapshot, String origin, String operatio
       raw['isDefault'] == snapshot.backupLocation.isDefault;
 }
 
-/// This engine owns settings presentation only. It never initializes FRB or a
-/// vault Host; vault actions route through the existing main-window registry.
+/// This engine initializes its Rust bridge for shared rules, but never creates
+/// a vault Host. Vault actions use the existing main-window capability wiring.
 class SettingsWindowApp extends StatefulWidget {
-  const SettingsWindowApp({super.key, required this.access});
+  const SettingsWindowApp({
+    super.key,
+    required this.access,
+    this.initializeRuntime,
+  });
 
   final SettingsWindowAccess access;
+  final Future<void> Function()? initializeRuntime;
   @override
   State<SettingsWindowApp> createState() => _SettingsWindowAppState();
 }
@@ -118,9 +132,18 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       key: FocusNode(debugLabel: key),
   };
 
+  bool runtimeReady = false;
   @override
   void initState() {
     super.initState();
+    load();
+  }
+
+  Future<void> prepareRuntime() async {
+    if (runtimeReady) return;
+    await widget.initializeRuntime?.call();
+    if (!mounted) return;
+    runtimeReady = true;
     widget.access.listen(
       flush: pendingWork.flush,
       changed: (raw) {
@@ -135,7 +158,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         }
       },
     );
-    load();
   }
 
   void accept(
@@ -178,6 +200,8 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     final started = revision, events = snapshotEvents;
     bool current() => mounted && (isCurrent?.call() ?? true);
     try {
+      await prepareRuntime();
+      if (!current()) return;
       final raw = await widget.access.read();
       if (!current()) return;
       final snapshot = _settingsSnapshot(raw);
@@ -250,7 +274,11 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           final snapshot = await readConfirmationSnapshot(origin, current);
           if (snapshot == null || !current()) return null;
           accept(snapshot, updatePreferences: false);
-          return _matchesWriteReceipt(snapshot.preferenceWrite, origin, operation)
+          return _matchesWriteReceipt(
+                snapshot.preferenceWrite,
+                origin,
+                operation,
+              )
               ? snapshot.storedPreferences
               : null;
         },
@@ -265,7 +293,9 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     final events = snapshotEvents;
     final raw = await widget.access.read();
     if (!current()) return null;
-    final snapshot = events == snapshotEvents ? _settingsSnapshot(raw) : latestSnapshot;
+    final snapshot = events == snapshotEvents
+        ? _settingsSnapshot(raw)
+        : latestSnapshot;
     return snapshot?.presentation == origin ? snapshot : null;
   }
 
@@ -279,67 +309,33 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     final origin = presentation;
     if (origin == null) return;
     final started = ++locationRevision,
-        operation = 'backup-location-$locationRevision',
-        original = backupLocation!;
+        operation = 'backup-location-$locationRevision';
     bool current() =>
         mounted && started == locationRevision && presentation == origin;
     deferredLocation = null;
+    core.BridgeBackupLocationReply describe(_SettingsSnapshot? snapshot) =>
+        core.BridgeBackupLocationReply(
+          value: snapshot?.backupLocation.toCore(),
+          confirmed:
+              snapshot != null && _locationReceipt(snapshot, origin, operation),
+          cancelled: false,
+        );
     await locationState.run(
-      action: () => action(presentation: origin, operation: operation),
-      readAfterCancellation: () => readCancelledLocation(origin, current),
+      action: () async {
+        final raw = await action(presentation: origin, operation: operation);
+        if (raw == null)
+          return const core.BridgeBackupLocationReply(
+            confirmed: false,
+            cancelled: true,
+          );
+        final snapshot = _settingsSnapshot(raw);
+        return describe(snapshot?.presentation == origin ? snapshot : null);
+      },
+      readBack: () async =>
+          describe(await readConfirmationSnapshot(origin, current)),
       isCurrent: current,
       update: setState,
-      accept: (raw) {
-        final snapshot = _settingsSnapshot(raw);
-        if (snapshot == null || !_locationReceipt(snapshot, origin, operation)) {
-          throw const FormatException('invalid backup location acknowledgment');
-        }
-        accept(snapshot, locationAcknowledgment: (warning: null));
-      },
-      reconcileFailure: () => reconcileLocationChange(original, origin, operation, current),
     );
-  }
-
-  Future<BackupLocationSnapshot?> readCancelledLocation(
-    String origin,
-    bool Function() current,
-  ) async {
-    final events = snapshotEvents;
-    final raw = await widget.access.read();
-    if (!current()) return null;
-    final snapshot = _settingsSnapshot(raw);
-    if (snapshot == null || snapshot.presentation != origin) return null;
-    return events == snapshotEvents ? snapshot.backupLocation : deferredLocation;
-  }
-
-  Future<void> reconcileLocationChange(
-    BackupLocationSnapshot original,
-    String origin,
-    String operation,
-    bool Function() current,
-  ) async {
-    try {
-      final snapshot = await readConfirmationSnapshot(origin, current);
-      if (!current()) return;
-      if (snapshot == null) {
-        throw const FormatException('invalid location reconciliation');
-      }
-      final confirmed = _locationReceipt(snapshot, origin, operation);
-      accept(
-        snapshot,
-        updatePreferences: false,
-        locationAcknowledgment: (
-          warning: confirmed ? null : '已显示当前备份位置，但无法确认本次更改是否完成。',
-        ),
-      );
-    } on Exception {
-      if (current()) {
-        setState(() {
-          locationState.location = suspendBackupLocationChanges(original);
-          locationState.error = '暂时无法读取当前备份位置；上方保留的是上次确认的位置，本次更改结果未确认。';
-        });
-      }
-    }
   }
 
   Future<void> changeQuickUnlock(bool enabled) async {
@@ -357,25 +353,50 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       actionError = null;
       quickUnlock = waiting;
     });
-    bool current() => mounted && presentation == origin &&
+    bool current() =>
+        mounted &&
+        presentation == origin &&
         identical(quickUnlockRequest, request);
     try {
-      try {
-        final accepted = await widget.access.changeQuickUnlock(enabled, presentation: origin);
-        if (accepted) return;
-      } on Exception {
-        // The reply may be lost after the main window has begun the operation.
-      }
+      final result = await core.confirmQuickUnlockChange(
+        enabled: enabled,
+        change: () async {
+          try {
+            return await widget.access.changeQuickUnlock(
+              enabled,
+              presentation: origin,
+            );
+          } on Exception {
+            return false;
+          }
+        },
+        readBack: () async {
+          try {
+            final snapshot = await readConfirmationSnapshot(origin, current);
+            if (!current() || snapshot == null) return null;
+            accept(snapshot);
+            return core.BridgeQuickUnlockObservation(
+              configured: snapshot.quickUnlock.configured,
+              working: snapshot.quickUnlock.working,
+            );
+          } on Exception {
+            return null;
+          }
+        },
+        isCurrent: () async => current(),
+      );
       if (!current()) return;
-      await load(isCurrent: current);
-      if (!current()) return;
-      if (identical(quickUnlock, waiting)) {
-        setState(() {
-          quickUnlock = null;
-          actionError = '无法确认快速解锁状态，请重新打开设置。';
-        });
-      } else if (quickUnlock?.working != true && quickUnlock?.configured != enabled) {
-        setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
+      switch (result) {
+        case core.BridgeQuickUnlockConfirmation.confirmed:
+        case core.BridgeQuickUnlockConfirmation.revoked:
+          break;
+        case core.BridgeQuickUnlockConfirmation.unconfirmed:
+          setState(() {
+            quickUnlock = null;
+            actionError = '无法确认快速解锁状态，请重新打开设置。';
+          });
+        case core.BridgeQuickUnlockConfirmation.failed:
+          setState(() => actionError = '暂时无法更改快速解锁，请稍后重试。');
       }
     } finally {
       if (identical(quickUnlockRequest, request)) quickUnlockRequest = null;
@@ -426,10 +447,16 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
                             !changingLocation &&
                             quickUnlock?.working != true,
                         backupLocation: backupLocation,
-                        onChooseBackupLocation: () =>
-                            unawaited(changeBackupLocation(widget.access.chooseBackupLocation)),
-                        onUseDefaultBackupLocation: () =>
-                            unawaited(changeBackupLocation(widget.access.useDefaultBackupLocation)),
+                        onChooseBackupLocation: () => unawaited(
+                          changeBackupLocation(
+                            widget.access.chooseBackupLocation,
+                          ),
+                        ),
+                        onUseDefaultBackupLocation: () => unawaited(
+                          changeBackupLocation(
+                            widget.access.useDefaultBackupLocation,
+                          ),
+                        ),
                         onChanged: save,
                         quickUnlockAvailable: quickUnlockAvailable,
                         quickUnlock: quickUnlock,

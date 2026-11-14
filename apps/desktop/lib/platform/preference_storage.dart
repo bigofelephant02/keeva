@@ -20,7 +20,9 @@ Future<T> _requirePreferenceStorage<T>(
     return await invoke();
   } on MissingPluginException {
     // TODO: Register persistent settings storage when bringing up a new host.
-    throw UnimplementedError('Preference storage method $method is not registered');
+    throw UnimplementedError(
+      'Preference storage method $method is not registered',
+    );
   }
 }
 
@@ -42,16 +44,15 @@ class ChannelPreferenceReader implements PreferenceReader {
   }
 }
 
-/// For hosts that supply private, atomic storage for an opaque payload.
-class JsonPreferenceStorage implements PreferenceStorage {
-  const JsonPreferenceStorage(
+/// Read-only snapshots used to migrate legacy host preferences into Rust.
+class JsonPreferenceReader implements PreferenceReader {
+  const JsonPreferenceReader(
     this.channel, {
     this.readMethod = 'readPreferences',
-    this.writeMethod = 'writePreferences',
   });
 
   final MethodChannel channel;
-  final String readMethod, writeMethod;
+  final String readMethod;
 
   @override
   Future<Map<String, dynamic>> read() async {
@@ -60,28 +61,13 @@ class JsonPreferenceStorage implements PreferenceStorage {
       () => channel.invokeMethod<Object>(readMethod),
     );
     if (payload == null) return {};
-    if (payload is! String) throw const FormatException('Invalid preference storage response');
+    if (payload is! String)
+      throw const FormatException('Invalid preference storage response');
     final decoded = jsonDecode(payload);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid preferences');
     }
     return decoded;
-  }
-
-  @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
-    final payload = jsonEncode(value);
-    final saved = await _requirePreferenceStorage(
-      writeMethod,
-      () => channel.invokeMethod<Object>(writeMethod, payload),
-    );
-    if (saved != payload) {
-      throw PlatformException(
-        code: 'preferences',
-        message: '无法确认设置是否已保存，请重试。',
-      );
-    }
-    return value;
   }
 }
 
@@ -105,7 +91,10 @@ class RustPreferenceStorage implements PreferenceStorage {
 
   Future<T> _serialize<T>(Future<T> Function() action) {
     final request = _pending.then((_) => action());
-    _pending = request.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _pending = request.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
     return request;
   }
 
@@ -135,8 +124,12 @@ class RustPreferenceStorage implements PreferenceStorage {
   @override
   Future<Map<String, dynamic>> read() => _serialize(() async {
     final path = await directory();
-    final value = await core.appPreferences(directory: path) ??
-        await core.appPreferences(directory: path, legacy: jsonEncode(await legacy.read()));
+    final value =
+        await core.appPreferences(directory: path) ??
+        await core.appPreferences(
+          directory: path,
+          legacy: jsonEncode(await legacy.read()),
+        );
     if (value == null) throw PlatformException(code: 'preferences');
     final result = _transport(value);
     await _apply(result);
@@ -144,25 +137,26 @@ class RustPreferenceStorage implements PreferenceStorage {
   });
 
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) => _serialize(() async {
-    final updated = await core.updateAppPreferences(
-      directory: await directory(),
-      value: core.BridgeAppPreferences(
-        appearance: value['appearance'] as String,
-        listDensity: value['listDensity'] as String,
-        idleMinutes: value['idleMinutes'] as int,
-        clipboardSeconds: value['clipboardSeconds'] as int,
-        restoreRecentVault: value['restoreRecentVault'] as bool,
-        restoreNavigation: value['restoreNavigation'] as bool,
-        backupEnabled: value['backupEnabled'] as bool,
-        backupLimit: value['backupLimit'] as int,
-      ),
-    );
-    final saved = _transport(updated.value);
-    _clearClipboardPending |= updated.clearClipboard;
-    _clearLegacyNavigationPending |= updated.clearLegacyNavigation;
-    _presented = false;
-    await _apply(saved);
-    return saved;
-  });
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
+      _serialize(() async {
+        final updated = await core.updateAppPreferences(
+          directory: await directory(),
+          value: core.BridgeAppPreferences(
+            appearance: value['appearance'] as String,
+            listDensity: value['listDensity'] as String,
+            idleMinutes: value['idleMinutes'] as int,
+            clipboardSeconds: value['clipboardSeconds'] as int,
+            restoreRecentVault: value['restoreRecentVault'] as bool,
+            restoreNavigation: value['restoreNavigation'] as bool,
+            backupEnabled: value['backupEnabled'] as bool,
+            backupLimit: value['backupLimit'] as int,
+          ),
+        );
+        final saved = _transport(updated.value);
+        _clearClipboardPending |= updated.clearClipboard;
+        _clearLegacyNavigationPending |= updated.clearLegacyNavigation;
+        _presented = false;
+        await _apply(saved);
+        return saved;
+      });
 }

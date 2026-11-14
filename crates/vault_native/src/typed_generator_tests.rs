@@ -231,3 +231,51 @@ fn typed_generator_rejects_real_candidate_revision_changes_after_generation() {
         assert_eq!(f.host.session_revision(f.token).unwrap(), 1);
     }
 }
+
+#[test]
+fn draft_generation_owns_revision_and_mode_validation() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    assert!(matches!(
+        draft(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            1,
+            Some(options(24, 15, true, "")),
+            None
+        ),
+        Err(BridgeReadError::Conflict)
+    ));
+    assert!(matches!(
+        draft(f.owner, f.token.handle, f.token.epoch, 0, None, None),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        draft(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            0,
+            Some(options(24, 15, true, "")),
+            Some(6)
+        ),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    assert!(matches!(
+        draft(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            0,
+            Some(options(7, 15, true, "")),
+            None
+        ),
+        Err(BridgeReadError::InvalidArgument)
+    ));
+    let mut value = draft(f.owner, f.token.handle, f.token.epoch, 0, None, Some(6)).unwrap();
+    assert_eq!(value.revision, 0);
+    zeroize::Zeroize::zeroize(&mut value);
+}

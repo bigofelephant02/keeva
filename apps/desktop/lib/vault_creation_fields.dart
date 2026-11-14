@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'src/rust/api.dart' as core;
+
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -8,12 +10,27 @@ import 'bridge/vault_creation.dart' show VaultCreationOutcome;
 import 'entry_theme.dart';
 import 'secure_input.dart';
 
-String? validateVaultCreation(String title, String password, String confirmation) {
-  if (title.trim().isEmpty) return '请输入密码库名称';
-  if (utf8.encode(title).length > 4096) return '名称过长，请缩短后重试';
-  if (password.isEmpty) return '请输入主密码';
-  if (password != confirmation) return '两次输入的密码不一致';
-  return null;
+String? validateVaultCreation(
+  String title,
+  String password,
+  String confirmation,
+) {
+  final titleError = switch (core.checkVaultNameInput(name: title)) {
+    core.BridgeInputCheck.valid => null,
+    core.BridgeInputCheck.missing => '请输入密码库名称',
+    core.BridgeInputCheck.tooLong => '名称过长，请缩短后重试',
+    _ => '密码库名称包含无效字符',
+  };
+  if (titleError != null) return titleError;
+  return switch (core.checkMasterPasswordInput(
+    bytes: utf8.encode(password).length,
+    confirmationMatches: password == confirmation,
+  )) {
+    core.BridgeInputCheck.valid => null,
+    core.BridgeInputCheck.missing => '请输入主密码',
+    core.BridgeInputCheck.tooLong => '主密码过长，请缩短后重试',
+    _ => '两次输入的密码不一致',
+  };
 }
 
 class VaultCreationFields extends StatelessWidget {
@@ -75,10 +92,16 @@ class VaultCreationFields extends StatelessWidget {
         const SizedBox(height: 16),
         const EntryFieldLabel('主密码'),
         protectedTextField(
-          input('vault-password', password, obscure: obscurePassword,
+          input(
+            'vault-password',
+            password,
+            obscure: obscurePassword,
             decoration: const InputDecoration(
               suffixIcon: SizedBox(width: 34),
-              suffixIconConstraints: BoxConstraints.tightFor(width: 34, height: 20),
+              suffixIconConstraints: BoxConstraints.tightFor(
+                width: 34,
+                height: 20,
+              ),
             ),
           ),
           semanticLabel: '主密码',
@@ -86,7 +109,9 @@ class VaultCreationFields extends StatelessWidget {
             tooltip: obscurePassword ? '显示密码' : '隐藏密码',
             onPressed: enabled ? onTogglePassword : null,
             icon: Icon(
-              obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              obscurePassword
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
             ),
           ),
         ),
@@ -104,7 +129,13 @@ class VaultCreationFields extends StatelessWidget {
   }
 }
 
-enum VaultCreationFormStep { create, retry, chooseAnother, open, checkDestination }
+enum VaultCreationFormStep {
+  create,
+  retry,
+  chooseAnother,
+  open,
+  checkDestination,
+}
 
 class VaultCreationFormResult {
   const VaultCreationFormResult({
@@ -122,8 +153,11 @@ class VaultCreationFormResult {
       VaultCreationOutcome.retrySameDestination => VaultCreationFormStep.retry,
       VaultCreationOutcome.selectAnother => VaultCreationFormStep.chooseAnother,
       VaultCreationOutcome.openCreated => VaultCreationFormStep.open,
-      VaultCreationOutcome.checkDestination => VaultCreationFormStep.checkDestination,
-      VaultCreationOutcome.opened => throw StateError('Creation already completed'),
+      VaultCreationOutcome.checkDestination =>
+        VaultCreationFormStep.checkDestination,
+      VaultCreationOutcome.opened => throw StateError(
+        'Creation already completed',
+      ),
     },
   );
 
@@ -131,15 +165,18 @@ class VaultCreationFormResult {
   final VaultCreationFormStep step;
 
   String get submitLabel => switch (step) {
-    VaultCreationFormStep.create || VaultCreationFormStep.checkDestination => '创建',
+    VaultCreationFormStep.create ||
+    VaultCreationFormStep.checkDestination => '创建',
     VaultCreationFormStep.retry => '重试',
     VaultCreationFormStep.chooseAnother => '选择其他位置',
     VaultCreationFormStep.open => '打开密码库',
   };
 
   bool get fieldsEditable =>
-      step == VaultCreationFormStep.create || step == VaultCreationFormStep.chooseAnother;
-  bool get destinationNeedsCheck => step == VaultCreationFormStep.checkDestination;
+      step == VaultCreationFormStep.create ||
+      step == VaultCreationFormStep.chooseAnother;
+  bool get destinationNeedsCheck =>
+      step == VaultCreationFormStep.checkDestination;
 }
 
 typedef VaultCreationSubmission = ({
@@ -220,7 +257,11 @@ class _VaultCreationFormState extends State<_VaultCreationForm> {
     if (_saving || _result.destinationNeedsCheck) return;
     final title = widget.title.text;
     final password = widget.password.text;
-    final validation = validateVaultCreation(title, password, widget.confirmation.text);
+    final validation = validateVaultCreation(
+      title,
+      password,
+      widget.confirmation.text,
+    );
     if (validation != null) {
       setState(() => _validation = validation);
       return;
@@ -270,7 +311,8 @@ class _VaultCreationFormState extends State<_VaultCreationForm> {
       title: widget.title,
       password: widget.password,
       confirmation: widget.confirmation,
-      enabled: !_saving && _result.fieldsEditable && !_result.destinationNeedsCheck,
+      enabled:
+          !_saving && _result.fieldsEditable && !_result.destinationNeedsCheck,
       obscurePassword: _hidden,
       onTogglePassword: () => setState(() => _hidden = !_hidden),
     ),
@@ -338,7 +380,9 @@ class VaultCreationDialog extends StatelessWidget {
                       child: Text(
                         message,
                         key: const Key('new-vault-error'),
-                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                 ],

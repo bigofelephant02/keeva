@@ -1,18 +1,18 @@
-import '../src/rust/api.dart' show BridgeMutationRetryAction, mutationRetryAction;
+import 'package:flutter/services.dart';
 
-/// UI keeps only the accepted revision. Rust owns the candidate and business
-/// state. Once accepted, every retry persists that exact receipt without
-/// invoking the mutation again or querying a newer candidate.
+import '../src/rust/api.dart';
+
+/// A UI reference to the Rust receipt; retries never reconstruct business state.
 class AcceptedMutationSaveCoordinator {
-  int? _pendingRevision;
-  int? get pendingRevision => _pendingRevision;
+  final _core = BridgeMutationCoordinator();
+  int? get pendingRevision => _core.pendingRevision()?.toInt();
+  bool get retryBlocked => _core.retryBlocked();
   BridgeMutationRetryAction nextAction({bool staged = false}) =>
-      mutationRetryAction(revision: _pendingRevision == null ? null : BigInt.from(_pendingRevision!), staged: staged);
-
+      _core.nextAction(staged: staged);
+  void recordFailure(String code) => _core.recordFailure(code: code);
   void recordAccepted(int revision, {void Function(int)? onAccepted}) {
-    if (_pendingRevision != null) return;
-    _pendingRevision = revision;
-    onAccepted?.call(revision);
+    if (_core.recordAccepted(revision: BigInt.from(revision)))
+      onAccepted?.call(revision);
   }
 
   Future<bool> run({
@@ -20,17 +20,43 @@ class AcceptedMutationSaveCoordinator {
     required Future<int> Function() execute,
     required Future<void> Function(int) save,
     void Function(int)? onAccepted,
+    bool staged = false,
   }) async {
-    if (!isCurrent()) return false;
-    if (nextAction() == BridgeMutationRetryAction.submit) {
-      final accepted = await execute();
-      if (!isCurrent()) return false;
-      recordAccepted(accepted, onAccepted: onAccepted);
-    }
-    final revision = _pendingRevision;
-    if (!isCurrent() || revision == null ||
-        nextAction(staged: true) != BridgeMutationRetryAction.persistAccepted) return false;
-    await save(revision);
-    return isCurrent();
+    Object? failure;
+    StackTrace? trace;
+    final result = await _core.run(
+      staged: staged,
+      execute: () async {
+        try {
+          return BridgeMutationExecution(
+            revision: BigInt.from(await execute()),
+          );
+        } catch (error, stack) {
+          failure = error;
+          trace = stack;
+          return BridgeMutationExecution(
+            failure: error is PlatformException
+                ? error.code
+                : error is UnimplementedError
+                ? 'unavailable'
+                : 'unknown',
+          );
+        }
+      },
+      save: (revision) async {
+        try {
+          await save(revision.toInt());
+          return true;
+        } catch (error, stack) {
+          failure = error;
+          trace = stack;
+          return false;
+        }
+      },
+      accepted: (revision) => onAccepted?.call(revision.toInt()),
+      isCurrent: isCurrent,
+    );
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    return result;
   }
 }

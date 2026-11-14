@@ -153,6 +153,23 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('settings waits for Rust runtime before decoding snapshots', (tester) async {
+    final ready = Completer<void>();
+    final backend = SettingsBackend();
+    const channel = settingsWindowChannel;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, backend.handle);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(SettingsWindowApp(
+      access: const ChannelSettingsWindowAccess(),
+      initializeRuntime: () => ready.future,
+    ));
+    await tester.pump();
+    expect(backend.calls, isEmpty);
+    ready.complete();
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((call) => call.method == 'snapshot'), hasLength(1));
+  });
+
   test('missing persistent storage is reported before reading the save policy', () async {
     final container = ProviderContainer.test(overrides: [
       platformServicesProvider.overrideWithValue(PlatformServices()),

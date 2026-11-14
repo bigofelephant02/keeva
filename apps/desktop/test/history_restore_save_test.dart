@@ -171,7 +171,7 @@ void main() {
   );
 
   testWidgets(
-    'failed restore preserves the version, sanitizes diagnostics and permits a new mutation attempt',
+    'unknown restore acknowledgement preserves the version and blocks duplicate mutation',
     (tester) async {
       final core = HistoryCore()..restoreError = 'unexpected';
       await prepare(tester, core);
@@ -185,9 +185,9 @@ void main() {
       core.restoreError = null;
       await tester.tap(find.text('确认恢复'));
       await tester.pumpAndSettle();
-      expect(core.mutations, 2);
-      expect(core.saves, 1);
-      expect(core.historyTotal, 3);
+      expect(core.mutations, 1);
+      expect(core.saves, 0);
+      expect(core.historyTotal, 2);
       expect(core.dirty, isFalse);
       await finish(tester);
     },

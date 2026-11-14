@@ -34,47 +34,27 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Persist bounded opaque application data in the user’s XDG state directory.
-static void app_state(FlMethodCall* call, const gchar* filename, bool write) {
+// Read-only legacy snapshots. Rust owns current app data and migration.
+static void app_state(FlMethodCall* call, const gchar* filename) {
   constexpr gsize max_size = 64 * 1024;
-  g_autofree gchar* directory =
-      g_build_filename(g_get_user_state_dir(), "keelune", nullptr);
-  g_autofree gchar* path = g_build_filename(directory, filename, nullptr);
-  if (write) {
-    auto* argument = fl_method_call_get_args(call);
-    if (argument != nullptr && fl_value_get_type(argument) == FL_VALUE_TYPE_STRING) {
-      const gchar* value = fl_value_get_string(argument);
-      const gsize size = strlen(value);
-      if (size <= max_size && g_mkdir_with_parents(directory, 0700) == 0 &&
-          g_file_set_contents_full(
-              path, value, size,
-              static_cast<GFileSetContentsFlags>(
-                  G_FILE_SET_CONTENTS_CONSISTENT | G_FILE_SET_CONTENTS_DURABLE),
-              0600, nullptr)) {
-        g_autoptr(FlValue) saved = fl_value_new_string(value);
-        fl_method_call_respond_success(call, saved, nullptr);
-        return;
-      }
-    }
-  } else {
-    g_autoptr(GFile) file = g_file_new_for_path(path);
-    g_autoptr(GError) error = nullptr;
-    g_autoptr(GFileInputStream) stream = g_file_read(file, nullptr, &error);
-    if (stream == nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)) {
-      fl_method_call_respond_success(call, nullptr, nullptr);
-      return;
-    }
-    g_autofree gchar* contents = static_cast<gchar*>(g_malloc(max_size + 1));
-    gsize size = 0;
-    if (stream != nullptr &&
-        g_input_stream_read_all(G_INPUT_STREAM(stream), contents, max_size + 1,
-                                &size, nullptr, nullptr) &&
-        size <= max_size && g_utf8_validate(contents, size, nullptr)) {
-      contents[size] = '\0';
-      g_autoptr(FlValue) value = fl_value_new_string(contents);
-      fl_method_call_respond_success(call, value, nullptr);
-      return;
-    }
+  g_autofree gchar* path = g_build_filename(g_get_user_state_dir(), "keelune", filename, nullptr);
+  g_autoptr(GFile) file = g_file_new_for_path(path);
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GFileInputStream) stream = g_file_read(file, nullptr, &error);
+  if (stream == nullptr && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND)) {
+    fl_method_call_respond_success(call, nullptr, nullptr);
+    return;
+  }
+  g_autofree gchar* contents = static_cast<gchar*>(g_malloc(max_size + 1));
+  gsize size = 0;
+  if (stream != nullptr &&
+      g_input_stream_read_all(G_INPUT_STREAM(stream), contents, max_size + 1,
+                              &size, nullptr, nullptr) &&
+      size <= max_size && g_utf8_validate(contents, size, nullptr)) {
+    contents[size] = '\0';
+    g_autoptr(FlValue) value = fl_value_new_string(contents);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
   }
   fl_method_call_respond_error(call, "app_state", nullptr, nullptr, nullptr);
 }
@@ -366,39 +346,6 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
   fl_method_call_respond_success(call, value, nullptr);
 }
 
-void claim_document_scope(FlMethodCall* call, const char* symbol) {
-  auto* args = fl_method_call_get_args(call);
-  bool claimed = false;
-  if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-    const auto host = output_argument(args, "host");
-    const auto source = output_argument(args, "source");
-    const auto registration = output_argument(args, "registration");
-    const auto writer = output_argument(args, "writer");
-    const auto authority = output_argument(args, "authority");
-    const KlSessionToken token{output_argument(args, "handle"), output_argument(args, "epoch")};
-    if (host != 0 && source != 0 && registration != 0 && writer != 0 &&
-        authority != 0 && token.handle != 0 && token.epoch != 0) {
-      if (void* library = loaded_vault_library()) {
-        auto claim = reinterpret_cast<decltype(&kl_restore_scope_unlock_claim)>(
-            dlsym(library, symbol));
-        if (claim == nullptr) {
-          dlclose(library);
-          fl_method_call_respond_not_implemented(call, nullptr);
-          return;
-        }
-        claimed = claim(host, source, registration, token, writer, authority) == KL_OK;
-        dlclose(library);
-      } else {
-        fl_method_call_respond_error(
-            call, "file_access", "无法确认密码库目录授权。", nullptr, nullptr);
-        return;
-      }
-    }
-  }
-  g_autoptr(FlValue) value = fl_value_new_bool(claimed);
-  fl_method_call_respond_success(call, value, nullptr);
-}
-
 // GTK grants a local file; Rust owns the session-bound staged bytes and token.
 void attachment_input(FlMethodCall* call, GtkWindow* window) {
   auto* args = fl_method_call_get_args(call);
@@ -619,14 +566,6 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
 static void on_document_call(FlMethodChannel*, FlMethodCall* call,
                              gpointer user_data) {
   const gchar* method = fl_method_call_get_name(call);
-  if (g_strcmp0(method, "claimDocumentEditing") == 0) {
-    claim_document_scope(call, "kl_restore_scope_editing_claim");
-    return;
-  }
-  if (g_strcmp0(method, "claimDocumentRecovery") == 0) {
-    claim_document_scope(call, "kl_restore_scope_unlock_claim");
-    return;
-  }
   const bool prepare_save = g_strcmp0(method, "prepareDocumentSaveScope") == 0;
   if (prepare_save || g_strcmp0(method, "closeDocumentSaveScope") == 0) {
     document_scope(call, prepare_save, DocumentScopeKind::Save);
@@ -659,16 +598,15 @@ static void on_document_call(FlMethodChannel*, FlMethodCall* call,
     return;
   }
   if (g_strcmp0(method, "readLastOpened") == 0) {
-    app_state(call, "recent.json", false);
+    app_state(call, "recent.json");
     return;
   }
   if (g_strcmp0(method, "readPreferences") == 0) {
-    app_state(call, "preferences.json", false);
+    app_state(call, "preferences.json");
     return;
   }
-  if (g_strcmp0(method, "readPaneWidths") == 0 ||
-      g_strcmp0(method, "writePaneWidths") == 0) {
-    app_state(call, "pane-widths.json", g_strcmp0(method, "writePaneWidths") == 0);
+  if (g_strcmp0(method, "readPaneWidths") == 0) {
+    app_state(call, "pane-widths.json");
     return;
   }
   if (g_strcmp0(method, "entryMetadataDirectory") == 0) {

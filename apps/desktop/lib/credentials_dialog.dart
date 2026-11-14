@@ -1,5 +1,8 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
+
 import 'dart:convert';
+
+import 'src/rust/api.dart' as core;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,8 +26,8 @@ String credentialsErrorMessage(
   PlatformException error, {
   bool staged = false,
 }) => switch (error.code) {
-  'core_10' || 'conflict' =>
-    staged ? '密码库文件已改变，无法覆盖。请关闭后处理保存冲突。' : '密码库已改变，请关闭后重新打开主密码设置',
+  'core_10' ||
+  'conflict' => staged ? '密码库文件已改变，无法覆盖。请关闭后处理保存冲突。' : '密码库已改变，请关闭后重新打开主密码设置',
   'core_1' || 'master_password_required' => '请输入有效的新主密码',
   'core_7' => '当前密码库不支持修改主密码',
   'unsupported_credentials' => '当前版本仅支持使用主密码，不支持密钥文件或复合凭据',
@@ -76,19 +79,20 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
 
   Future<void> apply() async {
     if (working || retryBlocked) return;
-    // Existing product admission matches vault_kdbx::MAX_PASSWORD_BYTES;
-    // the Rust credential adapter remains authoritative for this bound.
-    if (!staged && utf8.encode(widget.password.text).length > 4096) {
-      setState(() => error = '主密码过长，请缩短后重试');
-      return;
-    }
-    if (!staged && widget.password.text.isEmpty) {
-      setState(() => error = '请输入新的主密码');
-      return;
-    }
-    if (!staged && widget.password.text != widget.confirmation.text) {
-      setState(() => error = '两次输入的密码不一致');
-      return;
+    if (!staged) {
+      final message = switch (core.checkMasterPasswordInput(
+        bytes: utf8.encode(widget.password.text).length,
+        confirmationMatches: widget.password.text == widget.confirmation.text,
+      )) {
+        core.BridgeInputCheck.valid => null,
+        core.BridgeInputCheck.missing => '请输入新的主密码',
+        core.BridgeInputCheck.tooLong => '主密码过长，请缩短后重试',
+        _ => '两次输入的密码不一致',
+      };
+      if (message != null) {
+        setState(() => error = message);
+        return;
+      }
     }
     setState(() {
       working = true;
@@ -223,9 +227,7 @@ class _CredentialsDialogState extends State<CredentialsDialog> {
     ),
     actions: [
       KTextAction(
-        onPressed: working
-            ? null
-            : () => Navigator.pop(context, false),
+        onPressed: working ? null : () => Navigator.pop(context, false),
         child: Text(staged || retryBlocked ? '关闭' : '取消'),
       ),
       KPrimaryAction(

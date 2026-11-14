@@ -337,50 +337,58 @@ void main() {
       isA<PlatformException>().having((e) => e.code, 'code', code);
 
   for (final claimAccepted in [true, false]) {
-    test('document editing claims the exact confirmed receipt: $claimAccepted',
-        () async {
-      const documents = MethodChannel('dev.keeplune/linux-documents');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
-      messenger.setMockMethodCallHandler(documents, (call) async {
-        api.events.add(call.method);
-        switch (call.method) {
-          case 'prepareDocumentRestoreScope':
-            expect(call.arguments, {'selection': 'synthetic', 'host': 2, 'source': 3});
-            return 4;
-          case 'claimDocumentEditing':
-            expect(call.arguments, {
-              'host': 2, 'source': 3, 'registration': 4,
-              'writer': 17, 'authority': 23, 'handle': 1, 'epoch': 1,
-            });
-            return claimAccepted;
-          case 'closeDocumentRestoreScope':
-            expect(call.arguments, {'host': 2, 'registration': 4});
-            return true;
-          default:
-            fail('Unexpected file capability');
+    test(
+      'document editing releases the exact confirmed scope: $claimAccepted',
+      () async {
+        const documents = MethodChannel('dev.keeplune/linux-documents');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
+        messenger.setMockMethodCallHandler(documents, (call) async {
+          api.events.add(call.method);
+          switch (call.method) {
+            case 'prepareDocumentRestoreScope':
+              expect(call.arguments, {
+                'selection': 'synthetic',
+                'host': 2,
+                'source': 3,
+              });
+              return 4;
+            case 'closeDocumentRestoreScope':
+              expect(call.arguments, {'host': 2, 'registration': 4});
+              if (!claimAccepted) throw PlatformException(code: 'core_4');
+              return true;
+            default:
+              fail('Unexpected file capability');
+          }
+        });
+        final result = authorizeDocumentEditing(
+          access: const LinuxDocumentFiles(),
+          session: const BridgeUnlockState(
+            host: 2,
+            handle: 1,
+            epoch: 1,
+            editable: true,
+            selection: 'synthetic',
+          ),
+          source: 3,
+          isCurrent: () => current,
+        );
+        if (claimAccepted) {
+          expect((await result).writer, BigInt.from(17));
+        } else {
+          await expectLater(result, throwsA(failure('core_15')));
         }
-      });
-      final result = authorizeDocumentEditing(
-        access: const LinuxDocumentFiles(),
-        session: const BridgeUnlockState(
-          host: 2, handle: 1, epoch: 1, editable: true, selection: 'synthetic',
-        ),
-        source: 3,
-        isCurrent: () => current,
-      );
-      if (claimAccepted) {
-        expect((await result).writer, BigInt.from(17));
-      } else {
-        await expectLater(result, throwsA(failure('core_4')));
-      }
-      expect(api.events, [
-        'prepareDocumentRestoreScope', 'state', 'authorize', 'confirm',
-        'claimDocumentEditing', if (!claimAccepted) 'abandon-writer',
-        'closeDocumentRestoreScope',
-      ]);
-    });
+        expect(api.events, [
+          'prepareDocumentRestoreScope',
+          'state',
+          'authorize',
+          'confirm',
+          'closeDocumentRestoreScope',
+          if (!claimAccepted) 'abandon-writer',
+        ]);
+      },
+    );
   }
 
   for (final mode in [
@@ -572,7 +580,7 @@ void main() {
   });
   test('failed post-unlock state read revokes the token before any writer is created', () async {
     api.readError = frb.BridgeReadError.internal;
-    await expectLater(unlock(), throwsA(failure('state')));
+    await expectLater(unlock(), throwsA(failure('core_15')));
     expect(calls('unlock'), 1);
     expect(calls('authorize'), 0);
     expect(calls('abandon-token'), 1);
@@ -718,17 +726,14 @@ void main() {
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
   });
-  test(
-    'end scope transport failure revokes the activated receipt',
-    () async {
-      endError = PlatformException(code: 'end');
-      await expectLater(unlock(), throwsA(failure('end')));
-      expect(calls('native:end'), 1);
-      expect(calls('abandon-writer'), 1);
-      expect(calls('abandon-token'), 1);
-      expect(calls('native:revoke'), 1);
-    },
-  );
+  test('end scope transport failure revokes the activated receipt', () async {
+    endError = PlatformException(code: 'end');
+    await expectLater(unlock(), throwsA(failure('end')));
+    expect(calls('native:end'), 1);
+    expect(calls('abandon-writer'), 1);
+    expect(calls('abandon-token'), 1);
+    expect(calls('native:revoke'), 1);
+  });
 
   test('a missing scope closure revokes the activated receipt', () async {
     endError = MissingPluginException();

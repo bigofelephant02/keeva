@@ -62,7 +62,11 @@ Future<int> changeMasterPasswordCandidate(
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  if (password.isEmpty || utf8.encode(password).length > 4096)
+  if (frb.checkMasterPasswordInput(
+        bytes: utf8.encode(password).length,
+        confirmationMatches: true,
+      ) !=
+      frb.BridgeInputCheck.valid)
     throw PlatformException(
       code: 'master_password_required',
       message: '请输入有效的新主密码',

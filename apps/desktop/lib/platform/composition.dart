@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+
+import 'rust_pane_widths.dart';
 
 import 'android_secure_input.dart';
 
@@ -39,16 +42,23 @@ final platformServicesProvider = Provider<PlatformServices>(
 );
 
 final sharedCoreRuntimeProvider = Provider<SharedCoreRuntime>(
-  (ref) => SharedCoreRuntime(ref.watch(platformServicesProvider).requireCoreRuntime()),
+  (ref) => SharedCoreRuntime(
+    ref.watch(platformServicesProvider).requireCoreRuntime(),
+  ),
 );
 
-Future<String> _privateMetadataDirectory(MethodChannel channel, String method) async {
+Future<String> _privateMetadataDirectory(
+  MethodChannel channel,
+  String method,
+) async {
   final String? path;
   try {
     path = await channel.invokeMethod<String>(method);
   } on MissingPluginException {
     // TODO: Provide private metadata storage when bringing up each host.
-    throw UnimplementedError('Entry metadata directory is not registered for this host');
+    throw UnimplementedError(
+      'Entry metadata directory is not registered for this host',
+    );
   } on PlatformException catch (error) {
     throw PlatformFailure(error.code, '无法访问应用存储。');
   }
@@ -62,7 +72,11 @@ Future<String> _entryMetadataDirectory(MethodChannel channel) async {
   try {
     return await _privateMetadataDirectory(channel, 'entryMetadataDirectory');
   } on PlatformFailure catch (error) {
-    throw PlatformException(code: error.code, message: error.message, details: error.details);
+    throw PlatformException(
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    );
   }
 }
 
@@ -73,18 +87,23 @@ PlatformServices _documentServices({
   required VaultRecentHistory recentHistory,
   required MethodChannel metadataChannel,
   required PreferenceReader preferences,
-  WorkspacePaneWidthStorage? paneWidthStorage,
+  Future<String?> Function()? legacyPaneWidths,
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
   SecureInputAccess Function(InputPrivacyContext)? secureInput,
 }) {
-  final metadata = RustWorkspaceMetadata(() => _entryMetadataDirectory(metadataChannel));
-  final clipboard = ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel));
+  final metadata = RustWorkspaceMetadata(
+    () => _entryMetadataDirectory(metadataChannel),
+  );
+  final clipboard = ClipboardRelay.forTransport(
+    const ChannelSensitiveClipboard(_contentChannel),
+  );
   return PlatformServices(
     settingsPresentation: const SettingsPresentation.inline(),
     systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
     runtime: runtime,
-    secureInput: secureInput?.call(clipboard) ?? UnsupportedSecureInput(platform.name),
+    secureInput:
+        secureInput?.call(clipboard) ?? UnsupportedSecureInput(platform.name),
     vaultFiles: files,
     recentHistory: recentHistory,
     websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
@@ -96,7 +115,10 @@ PlatformServices _documentServices({
       legacy: preferences,
       clearClipboard: clipboard.clearOwned,
     ),
-    paneWidthStorage: paneWidthStorage,
+    paneWidthStorage: RustPaneWidths(
+      directory: () => _entryMetadataDirectory(metadataChannel),
+      legacy: legacyPaneWidths,
+    ),
     vaultCreationAccess: creation,
     attachmentExportAccess: attachmentExport,
   );
@@ -111,31 +133,44 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       runtime: DynamicRustRuntime(() => 'libvault_native.so'),
       files: files,
       recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(_contentChannel, 'vaultMetadataDirectory'),
+        directory: () => _privateMetadataDirectory(
+          _contentChannel,
+          'vaultMetadataDirectory',
+        ),
         files: files,
         releaseFileReference: files.releaseFileReference,
       ),
       secureInput: AndroidSecureInputAccess.new,
       metadataChannel: _contentChannel,
-      preferences: const JsonPreferenceStorage(_contentChannel),
+      preferences: const JsonPreferenceReader(_contentChannel),
     );
   }
   if (platform == TargetPlatform.linux) {
     const files = LinuxDocumentFiles();
     return _documentServices(
       platform: platform,
-      runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
-          .parent.uri.resolve('lib/libvault_native.so').toFilePath()),
+      runtime: DynamicRustRuntime(
+        () =>
+            File(Platform.resolvedExecutable).parent.uri
+                .resolve('lib/libvault_native.so')
+                .toFilePath(),
+      ),
       files: files,
       recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(_linuxDocumentChannel, 'entryMetadataDirectory'),
+        directory: () => _privateMetadataDirectory(
+          _linuxDocumentChannel,
+          'entryMetadataDirectory',
+        ),
         files: files,
       ),
       metadataChannel: _linuxDocumentChannel,
-      preferences: const JsonPreferenceStorage(_linuxDocumentChannel),
-      paneWidthStorage: const LinuxWorkspacePaneWidths(),
+      preferences: const JsonPreferenceReader(_linuxDocumentChannel),
+      legacyPaneWidths: () =>
+          _linuxDocumentChannel.invokeMethod<String>('readPaneWidths'),
       creation: const ChannelVaultCreationAccess(_linuxDocumentChannel),
-      attachmentExport: const ChannelAttachmentExportAccess(_linuxDocumentChannel),
+      attachmentExport: const ChannelAttachmentExportAccess(
+        _linuxDocumentChannel,
+      ),
     );
   }
   if (platform == TargetPlatform.macOS) {
@@ -151,48 +186,65 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       hasSystemAppMenu: true,
       vaultFiles: files,
       recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+        directory: () =>
+            _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
         files: files,
       ),
       runtime: const MacosCoreRuntime(channel),
       vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
-      editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(channel),
-      recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
-      recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel).borrowCleanup,
-      readQuickUnlockContext: (selection) => readMacosQuickUnlockContext(channel, selection),
+      editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(
+        channel,
+      ),
+      recoveryReadAccess: const ChannelRecoveryDirectoryAccess(channel)
+          .borrowRead,
+      recoveryCleanupAccess: const ChannelRecoveryDirectoryAccess(channel)
+          .borrowCleanup,
+      readQuickUnlockContext: (selection) =>
+          readMacosQuickUnlockContext(channel, selection),
       useMetaForShortcuts: true,
       workspaceWindow: window,
       applicationExit: () => requestMacosApplicationExit(channel),
       revokeVaultSessions: () => revokeMacosVaultSessions(channel),
-      paneWidthStorage: window,
+      paneWidthStorage: RustPaneWidths(
+        directory: () =>
+            _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+        legacy: () async =>
+            jsonEncode(await channel.invokeMethod<Object>('windowPaneWidths')),
+      ),
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: channelTotpQrImages(channel),
-      safeWriteAccess: (readPolicy) => MacosSafeWriteAccess(channel, readPolicy),
+      safeWriteAccess: (readPolicy) =>
+          MacosSafeWriteAccess(channel, readPolicy),
       vaultCreationAccess: ChannelVaultCreationAccess(
-        channel, bindLocation: files.prepareCandidate,
+        channel,
+        bindLocation: files.prepareCandidate,
       ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
       websiteLauncher: const ChannelWebsiteLauncher(channel),
       clipboard: clipboard,
       vaultNavigationStore: metadata,
       entryMetadataStore: metadata,
-      settingsPresentation: SettingsPresentation.window(() => openMacosPreferencesWindow(channel)),
+      settingsPresentation: SettingsPresentation.window(
+        () => openMacosPreferencesWindow(channel),
+      ),
       preferences: RustPreferenceStorage(
-        directory: () => _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
+        directory: () =>
+            _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
         legacy: const ChannelPreferenceReader(channel),
         clearClipboard: clipboard.clearOwned,
         publish: (preferences, clearLegacyNavigation) async {
-          final accepted = await channel.invokeMethod<bool>('applyPreferencesPresentation', {
-            'preferences': preferences,
-            'clearLegacyNavigation': clearLegacyNavigation,
-          });
+          final accepted = await channel.invokeMethod<bool>(
+            'applyPreferencesPresentation',
+            {
+              'preferences': preferences,
+              'clearLegacyNavigation': clearLegacyNavigation,
+            },
+          );
           if (accepted != true) throw PlatformException(code: 'preferences');
         },
       ),
     );
   }
-  return PlatformServices(
-    secureInput: UnsupportedSecureInput(platform.name),
-  );
+  return PlatformServices(secureInput: UnsupportedSecureInput(platform.name));
 }

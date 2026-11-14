@@ -1,8 +1,8 @@
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'contracts.dart' show VaultLocation, VaultSelectionAccess;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
-abstract interface class DocumentFiles implements VaultSelectionAccess<SelectedDocument> {
+abstract interface class DocumentFiles
+    implements VaultSelectionAccess<SelectedDocument> {
   /// Re-read the same selection. The encrypted staging path can change.
   Future<SelectedDocument> refresh(String selectionId);
 }
@@ -19,13 +19,11 @@ abstract interface class DocumentRestoreScopeAccess {
   Future<void> closeRestoreScope(BigInt host, int registration);
 }
 
-abstract interface class DocumentRestoreAccess implements DocumentRestoreScopeAccess {
-  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt);
-}
+abstract interface class DocumentRestoreAccess
+    implements DocumentRestoreScopeAccess {}
 
-abstract interface class DocumentEditingAccess implements DocumentRestoreScopeAccess {
-  Future<bool> claimEditing(BridgeEditingAuthorization receipt);
-}
+abstract interface class DocumentEditingAccess
+    implements DocumentRestoreScopeAccess {}
 
 /// Resolves the separate capabilities exposed by a document transport.
 extension DocumentFileCapabilities on DocumentFiles {
@@ -33,7 +31,9 @@ extension DocumentFileCapabilities on DocumentFiles {
     final Object transport = this;
     if (transport is DocumentRecoveryAccess) return transport;
     // TODO: Supply recovery inspection on the remaining document hosts.
-    throw UnimplementedError('Document recovery read access is not configured for this host');
+    throw UnimplementedError(
+      'Document recovery read access is not configured for this host',
+    );
   }
 
   DocumentRestoreScopeAccess? get recoveryCleanup => switch (this) {
@@ -45,14 +45,18 @@ extension DocumentFileCapabilities on DocumentFiles {
     final Object transport = this;
     if (transport is DocumentRestoreAccess) return transport;
     // TODO: Supply recovery writer grants on the remaining document hosts.
-    throw UnimplementedError('Document recovery save access is not configured for this host');
+    throw UnimplementedError(
+      'Document recovery save access is not configured for this host',
+    );
   }
 
   DocumentEditingAccess requireEditingWriter() {
     final Object transport = this;
     if (transport is DocumentEditingAccess) return transport;
     // TODO: Supply an editing writer grant with document save support.
-    throw UnimplementedError('Document editing writer is not configured for this host');
+    throw UnimplementedError(
+      'Document editing writer is not configured for this host',
+    );
   }
 }
 

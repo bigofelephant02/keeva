@@ -1,31 +1,17 @@
 import 'package:flutter/services.dart';
 
+import '../src/rust/api.dart' as core;
+
 import 'draft_submission.dart';
 import 'accepted_mutation_save.dart';
 
 enum DraftSaveResult { saved, revoked, invalidTotp }
 
-enum DraftSaveFailureKind {
-  submissionUnconfirmed,
-  sourceConflict,
-  recoveryRequired,
-  acceptedSaveUnconfirmed,
-  acceptedSaveFailed,
-  submissionFailed,
-}
-
+typedef DraftSaveFailureKind = core.BridgeMutationFailureKind;
 DraftSaveFailureKind classifyDraftSaveFailure(
   PlatformException failure, {
   required bool accepted,
-}) => switch ((accepted, failure.code)) {
-  (false, 'workspace_unconfirmed' || 'core_14' || 'core_15') =>
-    DraftSaveFailureKind.submissionUnconfirmed,
-  (true, 'core_10') => DraftSaveFailureKind.sourceConflict,
-  (true, 'core_14') => DraftSaveFailureKind.recoveryRequired,
-  (true, 'core_15' || 'save_unconfirmed') => DraftSaveFailureKind.acceptedSaveUnconfirmed,
-  (true, _) => DraftSaveFailureKind.acceptedSaveFailed,
-  _ => DraftSaveFailureKind.submissionFailed,
-};
+}) => core.classifyMutationFailure(accepted: accepted, code: failure.code);
 
 String draftSaveFailureMessage(
   DraftSaveFailureKind kind,

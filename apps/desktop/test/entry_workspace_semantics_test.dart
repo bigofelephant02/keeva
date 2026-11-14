@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,7 +65,7 @@ Future<void> workspace(
   try {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(coreChannel, core.handle);
-    await tester.pumpWidget(KeepluneApp(home: buildVaultWindow()));
+    await tester.pumpWidget(ProviderScope(overrides: [platformServicesProvider.overrideWithValue(syntheticMacosHost(nativeInputs: true))], child: KeepluneApp(home: buildVaultWindow())));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();

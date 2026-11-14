@@ -63,7 +63,5 @@ pub(crate) fn draft_field(name: &str, bytes: u32, blank: bool, is_new: bool) -> 
 }
 
 pub(crate) fn valid_vault_name(name: &str) -> bool {
-    !name.trim().is_empty()
-        && name.len() <= 4096
-        && !name.bytes().any(|byte| byte < 0x20 || byte == 0x7f)
+    vault_domain::input_policy::vault_name(name) == vault_domain::input_policy::Check::Valid
 }

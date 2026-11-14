@@ -225,15 +225,15 @@ void main() {
     expect(api.confirms, 1);
     expect(api.abandons, 0);
     expect(nativeCalls, ['select', 'adopt', 'complete']);
-    expect(api.reads, 1);
+    expect(api.reads, 2);
   });
-  test('regrant preserves original authority and dirty revision without a second state read', () async {
+  test('regrant preserves original authority and dirty revision rechecked by Rust after platform preparation', () async {
     scope['previousWriter'] = 21;
     scope['previousAuthority'] = 22;
     expect(await authorize(), isTrue);
     expect(api.previous, BigInt.from(22));
     expect(api.reused, isTrue);
-    expect(api.reads, 1);
+    expect(api.reads, 2);
   });
   test('locked restoration grant selects only directory and never invents a session', () async {
     grantOnly = true;

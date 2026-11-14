@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'src/rust/api.dart' as core;
 
 import 'package:flutter/material.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -312,27 +312,25 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
       setState(() => addFieldError = '字段已改变，请取消后重新选择');
       return;
     }
-    if (name.isEmpty) {
-      setState(() => addFieldError = '请输入字段名称');
-      return;
-    }
-    if (utf8.encode(name).length > 4096 ||
-        RegExp(r'[\x00-\x1f\x7f]').hasMatch(name)) {
-      setState(() => addFieldError = '字段名称过长');
-      return;
-    }
-    if (widget.fields.any(
-      (field) =>
-          !identical(field, renamingField) &&
-          (field.name == name || (!field.isNew && field.originalName == name)),
-    )) {
-      setState(() => addFieldError = '该字段名称已存在');
-      return;
-    }
-    if (standard.contains(name) ||
-        name == 'otp' ||
-        isEntryPresentationField(name)) {
-      setState(() => addFieldError = '请使用其他自定义字段名称');
+    final check = core.checkCustomFieldName(
+      name: name,
+      existing: [
+        for (final field in widget.fields)
+          if (!identical(field, renamingField)) ...[
+            field.name,
+            if (!field.isNew) field.originalName,
+          ],
+      ],
+    );
+    final message = switch (check) {
+      core.BridgeInputCheck.valid => null,
+      core.BridgeInputCheck.missing => '请输入字段名称',
+      core.BridgeInputCheck.duplicate => '该字段名称已存在',
+      core.BridgeInputCheck.reserved => '请使用其他自定义字段名称',
+      _ => '字段名称过长或包含无效字符',
+    };
+    if (message != null) {
+      setState(() => addFieldError = message);
       return;
     }
     if (renamingField case final field?) {
@@ -435,7 +433,8 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     final enabled = !inputBlocked && !generating;
     final available = [
       for (final name in standard)
-        if (name != 'Title' && !widget.fields.any((field) => field.name == name && !field.removed))
+        if (name != 'Title' &&
+            !widget.fields.any((field) => field.name == name && !field.removed))
           name,
     ];
     return Row(
@@ -786,46 +785,51 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
           ),
         ),
         const SizedBox(height: KSpace.lg),
-        if (widget.offerTotp || otp != null) KDetailSection(
-          '一次性验证码',
-          showTitle: false,
-          children: [
-            KDetailField(
-              value: Row(
-                children: [
-                  sectionIcon(Icons.timer_outlined, KColorRole.workspaceMint,
-                      KColorRole.onWorkspaceMint),
-                  const SizedBox(width: KSpace.sm),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('一次性验证码'),
-                        if (otp != null) Text('已设置', style: design.typography.caption),
-                      ],
+        if (widget.offerTotp || otp != null)
+          KDetailSection(
+            '一次性验证码',
+            showTitle: false,
+            children: [
+              KDetailField(
+                value: Row(
+                  children: [
+                    sectionIcon(
+                      Icons.timer_outlined,
+                      KColorRole.workspaceMint,
+                      KColorRole.onWorkspaceMint,
                     ),
+                    const SizedBox(width: KSpace.sm),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('一次性验证码'),
+                          if (otp != null)
+                            Text('已设置', style: design.typography.caption),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  KTextAction(
+                    key: const Key('workspace-add-totp'),
+                    style: kTonalActionStyle(
+                      context,
+                      design.palette[KColorRole.workspaceMint],
+                      design.palette[KColorRole.onWorkspaceMint],
+                    ),
+                    onPressed: inputBlocked || generating
+                        ? null
+                        : widget.onAddTotp,
+                    child: Text(otp == null ? '设置' : '更换'),
                   ),
+                  if (otp != null) removeField(otp),
                 ],
               ),
-              actions: [
-                KTextAction(
-                  key: const Key('workspace-add-totp'),
-                  style: kTonalActionStyle(
-                    context,
-                    design.palette[KColorRole.workspaceMint],
-                    design.palette[KColorRole.onWorkspaceMint],
-                  ),
-                  onPressed: inputBlocked || generating
-                      ? null
-                      : widget.onAddTotp,
-                  child: Text(otp == null ? '设置' : '更换'),
-                ),
-                if (otp != null) removeField(otp),
-              ],
-            ),
-          ],
-        ),
+            ],
+          ),
         KDetailSection(
           '附件',
           showTitle: false,
@@ -833,8 +837,11 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
             KDetailField(
               value: Row(
                 children: [
-                  sectionIcon(Icons.attach_file, KColorRole.workspaceAmber,
-                      KColorRole.onWorkspaceAmber),
+                  sectionIcon(
+                    Icons.attach_file,
+                    KColorRole.workspaceAmber,
+                    KColorRole.onWorkspaceAmber,
+                  ),
                   const SizedBox(width: KSpace.sm),
                   const Flexible(child: Text('附件')),
                 ],
@@ -995,32 +1002,26 @@ class _EntryTagPickerState extends State<_EntryTagPicker> {
   void selectTag(String tag, bool choose, {bool clearSearch = false}) {
     setState(() {
       error = null;
-      if (!choose) {
-        selected.remove(tag);
-      } else if (!selected.contains(tag) && selected.length >= 64) {
-        error = '标签数量已达上限';
-      } else {
-        selected.add(tag);
-        if (clearSearch) search.clear();
-      }
+      final result = core.selectDraftTag(
+        selected: selected.toList(),
+        name: tag,
+        choose: choose,
+      );
+      error = switch (result.check) {
+        core.BridgeInputCheck.valid => null,
+        core.BridgeInputCheck.missing => '请输入标签',
+        core.BridgeInputCheck.tooLong => '标签过长',
+        core.BridgeInputCheck.limit => '标签数量或总长度已达上限',
+        _ => '标签不能包含分号或控制字符',
+      };
+      selected
+        ..clear()
+        ..addAll(result.tags);
+      if (error == null && clearSearch) search.clear();
     });
   }
 
-  void createTag() {
-    final tag = search.text.trim();
-    final validation = tag.isEmpty
-        ? '请输入标签'
-        : utf8.encode(tag).length > 128
-        ? '标签过长'
-        : tag.contains(';')
-        ? '标签不能包含分号'
-        : null;
-    if (validation != null) {
-      setState(() => error = validation);
-      return;
-    }
-    selectTag(tag, true, clearSearch: true);
-  }
+  void createTag() => selectTag(search.text.trim(), true, clearSearch: true);
 
   @override
   Widget build(BuildContext context) => KAlertDialog(

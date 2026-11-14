@@ -14,7 +14,7 @@ import 'synthetic_recent_history.dart';
 const coreChannel = MethodChannel('dev.keeplune/core');
 
 /// Exercises macOS channel adapters in widget tests without native views or menus.
-PlatformServices syntheticMacosHost() {
+PlatformServices syntheticMacosHost({bool nativeInputs = false}) {
   final host = createPlatformServices(TargetPlatform.macOS);
   return PlatformServices(
     vaultFiles: host.vaultFiles,
@@ -46,14 +46,24 @@ PlatformServices syntheticMacosHost() {
     vaultCreationAccess: host.vaultCreationAccess,
     entryMetadataStore: const SyntheticWorkspaceMetadata(),
     vaultNavigationStore: const SyntheticWorkspaceMetadata(),
-    secureInput: const SyntheticSecureInput(),
+    secureInput: nativeInputs ? host.secureInput : const SyntheticSecureInput(),
     systemLockEvents: host.systemLockEvents,
-    paneWidthStorage: host.paneWidthStorage,
+    paneWidthStorage: SyntheticPaneWidths(),
     workspaceWindow: host.workspaceWindow,
     applicationExit: host.applicationExit,
     revokeVaultSessions: host.revokeVaultSessions,
     useMetaForShortcuts: host.useMetaForShortcuts,
   );
+}
+
+/// Widget fixtures supply storage explicitly; OS directory acquisition and
+/// Rust migration have their own adapter/Core tests.
+class SyntheticPaneWidths implements WorkspacePaneWidthStorage {
+  WorkspacePaneWidths? value;
+  @override
+  Future<WorkspacePaneWidths?> readPaneWidths() async => value;
+  @override
+  Future<void> writePaneWidths(WorkspacePaneWidths widths) async { value = widths; }
 }
 
 /// Keeps widget tests independent of a native platform view.

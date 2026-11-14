@@ -226,6 +226,35 @@ fn valid_location(location: &Location) -> bool {
     }
 }
 
+fn resolve_location(scope: &Scope, mut location: Location) -> Result<Location, Error> {
+    if let Some(group) = location.group.as_ref() {
+        let revision = scope.host.session_revision(scope.token)?;
+        let mut offset = 0;
+        let mut found = false;
+        loop {
+            let page = scope.host.groups(scope.token, offset, 100)?;
+            if page.revision != revision {
+                return Err(Error::Conflict);
+            }
+            found |= page.groups.iter().any(|item| &item.id == group);
+            offset += page.groups.len() as u64;
+            if found || offset >= page.total {
+                break;
+            }
+            if page.groups.is_empty() {
+                return Err(Error::InvalidDatabase);
+            }
+        }
+        if !found {
+            location = Location {
+                section: "all".into(),
+                group: None,
+            };
+        }
+    }
+    Ok(location)
+}
+
 pub(crate) fn navigation(
     directory: &Path,
     request: BridgeMetadataScope,
@@ -263,6 +292,7 @@ pub(crate) fn navigation(
         if !valid_location(&location) {
             return Err(Error::InvalidArgument);
         }
+        let location = resolve_location(&scope, location)?;
         index.records.retain(|(root, _)| *root != scope.root);
         index
             .records
@@ -275,7 +305,9 @@ pub(crate) fn navigation(
         return Ok(Some(location));
     }
     scope.check()?;
-    Ok(current)
+    current
+        .map(|location| resolve_location(&scope, location))
+        .transpose()
 }
 
 pub(crate) fn set_navigation_enabled(

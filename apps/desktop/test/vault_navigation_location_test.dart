@@ -14,9 +14,9 @@ void main() {
     expect(restored?.group, 'saved');
   });
 
-  test('a missing saved group falls back to all entries', () async {
+  test('uses the fallback location already resolved by Rust', () async {
     final restored = await restoreVaultNavigation(
-      read: () async => VaultNavigationLocation.forGroup('deleted'),
+      read: () async => const VaultNavigationLocation(VaultNavigationSection.all),
       isCurrent: () => true,
       hasGroup: (_) => false,
     );

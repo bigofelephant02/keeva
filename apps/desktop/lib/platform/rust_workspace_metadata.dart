@@ -8,18 +8,20 @@ import 'vault_navigation_store.dart';
 import 'contracts.dart' show PlatformFailure;
 
 /// Translates workspace commands and supplies read-only legacy snapshots.
-class RustWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore {
+class RustWorkspaceMetadata
+    implements EntryMetadataStore, VaultNavigationStore {
   RustWorkspaceMetadata(this.directory, {this.legacy});
 
   final Future<String> Function() directory;
   final MethodChannel? legacy;
   Future<void> _favoriteCommands = Future.value();
 
-  core.BridgeMetadataScope _scope(BridgeUnlockState session) => core.BridgeMetadataScope(
-    host: BigInt.from(session.host),
-    session: BigInt.from(session.handle),
-    epoch: BigInt.from(session.epoch),
-  );
+  core.BridgeMetadataScope _scope(BridgeUnlockState session) =>
+      core.BridgeMetadataScope(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+      );
 
   Future<Object?> _readLegacy(String method, BridgeUnlockState session) =>
       legacy?.invokeMethod<Object>(method, {
@@ -27,15 +29,20 @@ class RustWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore 
         'handle': session.handle,
         'epoch': session.epoch,
         'selection': session.selection,
-      }) ?? Future.value();
+      }) ??
+      Future.value();
 
-  Future<T> _call<T>(Future<T> Function() action, {required String feature}) async {
+  Future<T> _call<T>(
+    Future<T> Function() action, {
+    required String feature,
+  }) async {
     try {
       return await action();
     } on PlatformFailure catch (error) {
       throw PlatformException(code: error.code, message: error.message);
     } on core.BridgeReadError catch (error) {
-      final stale = error == core.BridgeReadError.staleEpoch ||
+      final stale =
+          error == core.BridgeReadError.staleEpoch ||
           error == core.BridgeReadError.locked ||
           error == core.BridgeReadError.invalidHandle;
       throw PlatformException(
@@ -49,31 +56,54 @@ class RustWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore 
     }
   }
 
-  Future<EntryMetadata> _favorites(BridgeUnlockState session, [String? toggle]) {
-    final request = _favoriteCommands.then((_) => _call(() async {
-      final path = await directory(), scope = _scope(session);
-      var result = await core.workspaceFavorites(directory: path, scope: scope, toggle: toggle);
-      if (result == null) {
-        final raw = await _readLegacy('entryMetadata', session);
-        if (raw != null && (raw is! Map || raw['version'] is! int ||
-            raw['favorites'] is! List || !(raw['favorites'] as List).every((id) => id is String))) {
-          throw PlatformException(code: 'metadata_invalid', message: '无法读取旧收藏记录。');
-        }
-        final map = raw as Map?;
-        result = await core.workspaceFavorites(
+  Future<EntryMetadata> _favorites(
+    BridgeUnlockState session, [
+    String? toggle,
+  ]) {
+    final request = _favoriteCommands.then(
+      (_) => _call(() async {
+        final path = await directory(), scope = _scope(session);
+        var result = await core.workspaceFavorites(
           directory: path,
           scope: scope,
           toggle: toggle,
-          legacy: core.BridgeFavoriteState(
-            version: BigInt.from(map?['version'] as int? ?? 0),
-            favorites: (map?['favorites'] as List?)?.cast<String>() ?? const [],
-          ),
         );
-      }
-      if (result == null) throw PlatformException(code: 'metadata_unavailable');
-      return EntryMetadata(result.version.toInt(), List.unmodifiable(result.favorites));
-    }, feature: '收藏'));
-    _favoriteCommands = request.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+        if (result == null) {
+          final raw = await _readLegacy('entryMetadata', session);
+          if (raw != null &&
+              (raw is! Map ||
+                  raw['version'] is! int ||
+                  raw['favorites'] is! List ||
+                  !(raw['favorites'] as List).every((id) => id is String))) {
+            throw PlatformException(
+              code: 'metadata_invalid',
+              message: '无法读取旧收藏记录。',
+            );
+          }
+          final map = raw as Map?;
+          result = await core.workspaceFavorites(
+            directory: path,
+            scope: scope,
+            toggle: toggle,
+            legacy: core.BridgeFavoriteState(
+              version: BigInt.from(map?['version'] as int? ?? 0),
+              favorites:
+                  (map?['favorites'] as List?)?.cast<String>() ?? const [],
+            ),
+          );
+        }
+        if (result == null)
+          throw PlatformException(code: 'metadata_unavailable');
+        return EntryMetadata(
+          result.version.toInt(),
+          List.unmodifiable(result.favorites),
+        );
+      }, feature: '收藏'),
+    );
+    _favoriteCommands = request.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
     return request;
   }
 
@@ -85,31 +115,51 @@ class RustWorkspaceMetadata implements EntryMetadataStore, VaultNavigationStore 
       _favorites(session, id);
 
   core.BridgeNavigationLocation _location(VaultNavigationLocation location) =>
-      core.BridgeNavigationLocation(section: location.section.name, group: location.group);
+      core.BridgeNavigationLocation(
+        section: location.section.name,
+        group: location.group,
+      );
 
   @override
   Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) =>
       _call(() async {
         final path = await directory(), scope = _scope(session);
-        var value = await core.workspaceNavigation(directory: path, scope: scope);
+        var value = await core.workspaceNavigation(
+          directory: path,
+          scope: scope,
+        );
         if (value == null && legacy != null) {
-          final old = VaultNavigationLocation.parse(await _readLegacy('navigationLocation', session));
-          if (old != null) {
-            value = await core.workspaceNavigation(directory: path, scope: scope, legacy: _location(old));
+          final raw = await _readLegacy('navigationLocation', session);
+          if (raw is Map &&
+              raw['section'] is String &&
+              (raw['group'] == null || raw['group'] is String)) {
+            value = await core.workspaceNavigation(
+              directory: path,
+              scope: scope,
+              legacy: core.BridgeNavigationLocation(
+                section: raw['section'] as String,
+                group: raw['group'] as String?,
+              ),
+            );
           }
         }
         return value == null
             ? null
-            : VaultNavigationLocation.parse({'section': value.section, 'group': value.group});
+            : VaultNavigationLocation.parse({
+                'section': value.section,
+                'group': value.group,
+              });
       }, feature: '浏览位置');
 
   @override
-  Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location) =>
-      _call(() async {
-        await core.workspaceNavigation(
-          directory: await directory(),
-          scope: _scope(session),
-          next: _location(location),
-        );
-      }, feature: '浏览位置');
+  Future<void> writeLocation(
+    BridgeUnlockState session,
+    VaultNavigationLocation location,
+  ) => _call(() async {
+    await core.workspaceNavigation(
+      directory: await directory(),
+      scope: _scope(session),
+      next: _location(location),
+    );
+  }, feature: '浏览位置');
 }

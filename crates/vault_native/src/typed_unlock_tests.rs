@@ -554,3 +554,185 @@ fn unlock_attempt_canceled_fallback_and_destroy_never_publish_a_receipt() {
         0
     );
 }
+
+fn ready_future<T>(future: impl std::future::Future<Output = T>) -> T {
+    struct Wake;
+    impl std::task::Wake for Wake {
+        fn wake(self: Arc<Self>) {}
+    }
+    let waker = std::task::Waker::from(Arc::new(Wake));
+    let mut context = std::task::Context::from_waker(&waker);
+    match std::pin::pin!(future).as_mut().poll(&mut context) {
+        std::task::Poll::Ready(value) => value,
+        std::task::Poll::Pending => panic!("synthetic capability unexpectedly waited"),
+    }
+}
+
+#[test]
+fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
+    let _gate = gate();
+    for (adopt, close_ok) in [(true, true), (false, true), (true, false)] {
+        let f = Fixture::new("fixture-only");
+        let attempt = register_attempt(&f);
+        let token = Mutex::new(None);
+        let close_calls = AtomicUsize::new(0);
+        let result = ready_future(crate::unlock_handoff::run(
+            f.owner,
+            f.source,
+            false,
+            false,
+            Some(attempt),
+            None,
+            || {
+                let value = crate::api::unlock_vault(
+                    f.owner,
+                    f.source,
+                    "fixture-only".into(),
+                    false,
+                    attempt,
+                )
+                .unwrap();
+                *token.lock().unwrap() = Some(result_token(&value));
+                std::future::ready(crate::api::BridgeUnlockAuthentication {
+                    unlock: Some(value),
+                    recovery: None,
+                })
+            },
+            |_| std::future::ready(None),
+            |_, _| std::future::ready(adopt),
+            || {
+                close_calls.fetch_add(1, Ordering::SeqCst);
+                attempts::kl_unlock_attempt_close(f.owner, f.source, attempt);
+                std::future::ready(close_ok)
+            },
+            || std::future::ready(true),
+        ));
+        assert_eq!(close_calls.load(Ordering::SeqCst), 1);
+        let token = token.lock().unwrap().unwrap();
+        let live = f
+            .host
+            .session_revision(SessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            })
+            .is_ok();
+        assert_eq!(result.is_ok(), adopt && close_ok);
+        assert_eq!(live, adopt && close_ok);
+    }
+}
+
+#[test]
+fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
+    use crate::api::BridgeAttachmentExportError;
+    let live = std::sync::atomic::AtomicBool::new(true);
+    let closed = AtomicUsize::new(0);
+    let result = ready_future(crate::api::run_attachment_export(
+        1,
+        2,
+        3,
+        "synthetic-entry".into(),
+        "synthetic.bin".into(),
+        0,
+        || {
+            live.store(false, Ordering::SeqCst);
+            Box::pin(async { None })
+        },
+        || {
+            closed.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { true })
+        },
+        || {
+            let current = live.load(Ordering::SeqCst);
+            Box::pin(async move { current })
+        },
+    ));
+    assert!(matches!(
+        result,
+        Err(BridgeAttachmentExportError::StaleEpoch)
+    ));
+    assert_eq!(closed.load(Ordering::SeqCst), 1);
+}
+#[test]
+fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
+    let _gate = gate();
+    let cancellations = AtomicUsize::new(0);
+    let result = ready_future(crate::unlock_handoff::prepare_and_run(
+        "selection".into(),
+        |ticket| {
+            std::future::ready(Some(crate::api::BridgeUnlockPreparation {
+                host: 1,
+                source: 2,
+                selection: "foreign".into(),
+                ticket,
+                request_editable: false,
+                can_authorize: false,
+                unlock_attempt: Some(3),
+                recovery_registration: None,
+            }))
+        },
+        |_| {
+            cancellations.fetch_add(1, Ordering::SeqCst);
+            std::future::ready(true)
+        },
+        |_| {
+            std::future::ready(crate::api::BridgeUnlockAuthentication {
+                unlock: None,
+                recovery: None,
+            })
+        },
+        |_| std::future::ready(None),
+        |_, _| std::future::ready(false),
+        || std::future::ready(true),
+        || std::future::ready(true),
+    ));
+    assert!(result.is_err());
+    assert_eq!(cancellations.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
+    let _gate = gate();
+    for changed in [false, true] {
+        let f = Fixture::new("fixture-only");
+        let session = f.unlock("fixture-only", true).unwrap();
+        let revision =
+            crate::api::query_session_write_state(f.owner, session.session_handle, session.epoch)
+                .unwrap()
+                .revision;
+        let closed = AtomicUsize::new(0);
+        let renewals = AtomicUsize::new(0);
+        let result = ready_future(crate::save_handoff::run(
+            f.owner,
+            session.session_handle,
+            session.epoch,
+            if changed { revision + 1 } else { revision },
+            || {
+                std::future::ready(crate::api::BridgeSaveScopeReply {
+                    request: None,
+                    failure: Some("grant_missing".into()),
+                })
+            },
+            || async { panic!("policy must not be read without a scope") },
+            |_| {
+                renewals.fetch_add(1, Ordering::SeqCst);
+                std::future::ready(false)
+            },
+            |_, _| async { panic!("no write was accepted") },
+            || {
+                closed.fetch_add(1, Ordering::SeqCst);
+                std::future::ready(true)
+            },
+            || std::future::ready(true),
+        ));
+        assert_eq!(
+            result.failure.as_deref(),
+            Some(if changed {
+                "core_10"
+            } else {
+                "save_scope_unavailable"
+            })
+        );
+        assert_eq!(renewals.load(Ordering::SeqCst), usize::from(!changed));
+        assert_eq!(closed.load(Ordering::SeqCst), 1);
+    }
+}

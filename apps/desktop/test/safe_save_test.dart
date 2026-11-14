@@ -85,7 +85,19 @@ class SaveApi extends SyntheticRustApi {
 }
 
 class RecoverySaveApi extends SaveApi {
-  int abandoned = 0, retiredSessions = 0;
+  int abandoned = 0, retiredSessions = 0, claims = 0;
+  bool rejectClaim = false;
+  @override
+  Future<void> claimSyntheticRecovery(frb.BridgeRecoveryUnlock receipt) async {
+    claims++;
+    if (rejectClaim) throw frb.BridgeReadError.staleEpoch;
+  }
+  @override
+  Future<frb.BridgeSaveState> crateApiSafeSave({required frb.BridgeSafeSaveRequest request, required frb.BridgeSafeSavePolicy policy, required BigInt expectedRevision}) async {
+    if (expectedRevision != observedRevision) throw frb.BridgeSaveError.conflict;
+    return super.crateApiSafeSave(request: request, policy: policy, expectedRevision: expectedRevision);
+  }
+
   BigInt observedRevision = BigInt.from(4);
   frb.BridgeRecoveryUnlockError? restoreFailure;
   @override
@@ -150,22 +162,14 @@ class RecoverySaveApi extends SaveApi {
 }
 
 class RestoreAccess implements DocumentRestoreAccess {
-  RestoreAccess(this.accept, {this.duringClose});
+  RestoreAccess({this.duringClose});
   final void Function()? duringClose;
-  final bool accept;
   final calls = <String>[];
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) async {
     calls.add('open');
     return 30;
-  }
-
-  @override
-  Future<bool> claimRecovery(frb.BridgeRecoveryUnlock receipt) async {
-    calls.add('claim');
-    expect(receipt.registration, BigInt.from(30));
-    return accept;
   }
 
   @override
@@ -307,14 +311,13 @@ void main() {
 
   for (final outcome in ['claimed', 'rejected', 'password', 'late lock', 'close failure']) {
     test('document recovery hands off only a current claimed session: $outcome', () async {
-      final recovery = RecoverySaveApi();
+      final recovery = RecoverySaveApi()..rejectClaim = outcome == 'rejected';
       RustLib.dispose();
       RustLib.initMock(api: recovery);
       if (outcome == 'password') {
         recovery.restoreFailure = frb.BridgeRecoveryUnlockError.authenticationFailed;
       }
       final access = RestoreAccess(
-        outcome != 'rejected',
         duringClose: switch (outcome) {
           'late lock' => () => current = false,
           'close failure' => () => throw PlatformException(code: 'file_access'),
@@ -344,7 +347,8 @@ void main() {
           throwsA(isA<PlatformException>().having((error) => error.code, 'code', code)),
         );
       }
-      expect(access.calls, ['open', if (outcome != 'password') 'claim', 'close']);
+      expect(access.calls, ['open', 'close']);
+      expect(recovery.claims, outcome == 'password' ? 0 : 1);
       final revoked = ['rejected', 'late lock', 'close failure'].contains(outcome);
       expect(recovery.abandoned, revoked ? 1 : 0);
       expect(recovery.retiredSessions, revoked ? 1 : 0);

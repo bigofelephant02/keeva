@@ -1,6 +1,6 @@
 //! Synthetic encrypted candidates; no production KDF shortcuts enter the app.
-use std::sync::atomic::AtomicUsize;
 use super::*;
+use std::sync::atomic::AtomicUsize;
 use std::{
     fs::{self, File},
     os::{fd::AsRawFd, unix::fs::PermissionsExt},
@@ -487,4 +487,80 @@ fn typed_creation_production_kdbx_defaults_ack_loss_and_new_scope_reconcile() {
         output.write_all(&created).unwrap();
         output.sync_all().unwrap();
     }
+}
+
+#[test]
+fn shared_creation_flow_keeps_created_candidate_when_opening_is_retried() {
+    use crate::api::*;
+    use crate::creation_flow as flow;
+    fn ready<T>(future: impl std::future::Future<Output = T>) -> T {
+        struct Wake;
+        impl std::task::Wake for Wake {
+            fn wake(self: Arc<Self>) {}
+        }
+        let waker = std::task::Waker::from(Arc::new(Wake));
+        match std::pin::pin!(future)
+            .as_mut()
+            .poll(&mut std::task::Context::from_waker(&waker))
+        {
+            std::task::Poll::Ready(value) => value,
+            _ => panic!("unexpected pending synthetic callback"),
+        }
+    }
+    let _gate = gate();
+    let f = Fixture::new();
+    let receipt = f.prepare();
+    let id = flow::start(Some(f.owner), Some("old-selection".into())).unwrap();
+    flow::seed_fixture(id, receipt);
+    for fail_open in [true, false] {
+        let result = ready(flow::submit(
+            id,
+            "Synthetic".into(),
+            "fixture-only".into(),
+            |_, _| {
+                std::future::ready(BridgeCreationScopeReply {
+                    scope: None,
+                    error: Some("unexpected_prepare".into()),
+                })
+            },
+            |_, _, _| {
+                std::future::ready(BridgeCreationScopeReply {
+                    scope: None,
+                    error: Some("unexpected_renew".into()),
+                })
+            },
+            |receipt, _| {
+                assert_eq!(f.verified(receipt.request), 0);
+                std::future::ready(BridgeCreatedLocationReply {
+                    location: if fail_open {
+                        None
+                    } else {
+                        Some(BridgeCreatedLocation {
+                            selection: "new-selection".into(),
+                            name: "Synthetic".into(),
+                        })
+                    },
+                    error: if fail_open {
+                        Some("open_failed".into())
+                    } else {
+                        None
+                    },
+                })
+            },
+            |_| std::future::ready(true),
+            || std::future::ready(true),
+        ))
+        .unwrap();
+        if fail_open {
+            assert_eq!(result.outcome, BridgeCreationOutcome::OpenCreated)
+        } else {
+            assert_eq!(result.outcome, BridgeCreationOutcome::Opened)
+        }
+        assert_eq!(f.codec.0.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            fs::read(f.path()).unwrap(),
+            b"synthetic encrypted creation candidate"
+        );
+    }
+    ready(flow::close(id, |_| std::future::ready(true))).unwrap();
 }

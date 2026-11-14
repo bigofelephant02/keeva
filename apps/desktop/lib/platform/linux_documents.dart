@@ -5,44 +5,20 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
-import '../src/rust/api.dart' show BridgeEditingAuthorization, BridgeRecoveryUnlock;
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
 import 'document_files.dart';
-import 'preference_storage.dart';
 import 'recovery_directory_access.dart'
     show isRecoveryScopeHandle, requireRecoveryWithdrawalReceipt;
 import 'safe_write_access.dart';
 
-class LinuxWorkspacePaneWidths implements WorkspacePaneWidthStorage {
-  const LinuxWorkspacePaneWidths();
-
-  static const _storage = JsonPreferenceStorage(
-    MethodChannel('dev.keeplune/linux-documents'),
-    readMethod: 'readPaneWidths',
-    writeMethod: 'writePaneWidths',
-  );
-
-  @override
-  Future<WorkspacePaneWidths?> readPaneWidths() async {
-    final values = await _storage.read();
-    if (values.isEmpty) return null;
-    final sidebar = values['sidebar'], entries = values['entries'];
-    if (sidebar is! num || entries is! num ||
-        !sidebar.isFinite || !entries.isFinite) {
-      throw PlatformException(code: 'window_preferences');
-    }
-    return (sidebar: sidebar.toDouble(), entries: entries.toDouble());
-  }
-
-  @override
-  Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    await _storage.write({'sidebar': widths.sidebar, 'entries': widths.entries});
-  }
-}
-
-class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
-    DocumentRestoreAccess, DocumentEditingAccess, VaultFileReferenceAccess {
+class LinuxDocumentFiles
+    implements
+        DocumentFiles,
+        DocumentRecoveryAccess,
+        DocumentRestoreAccess,
+        DocumentEditingAccess,
+        VaultFileReferenceAccess {
   const LinuxDocumentFiles();
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
@@ -84,7 +60,8 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async => _reference(selection);
+  Future<VaultFileReference> retainFileReference(String selection) async =>
+      _reference(selection);
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async {
@@ -112,22 +89,32 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   }
 
   @override
-  Future<SelectedDocument> reopen(String reference, {String? currentSelection}) =>
-      refresh(reference);
+  Future<SelectedDocument> reopen(
+    String reference, {
+    String? currentSelection,
+  }) => refresh(reference);
 
-  Future<T?> _invokeScope<T>(String method, Map<String, Object?> arguments) async {
+  Future<T?> _invokeScope<T>(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
     } on MissingPluginException {
       // TODO: Register the document scope capability on the Linux host.
-      throw UnimplementedError('Linux document scope method $method is not registered');
+      throw UnimplementedError(
+        'Linux document scope method $method is not registered',
+      );
     }
   }
 
   @override
   Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) =>
       _openRecoveryScope(
-        'prepareDocumentRecoveryReadScope', selection, host, source,
+        'prepareDocumentRecoveryReadScope',
+        selection,
+        host,
+        source,
         invalidCode: 'recovery_unavailable',
       );
 
@@ -138,7 +125,10 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) =>
       _openRecoveryScope(
-        'prepareDocumentRestoreScope', selection, host, source,
+        'prepareDocumentRestoreScope',
+        selection,
+        host,
+        source,
         invalidCode: 'core_1',
         invalidMessage: '无法确认密码库恢复目录授权。',
       );
@@ -166,56 +156,18 @@ class LinuxDocumentFiles implements DocumentFiles, DocumentRecoveryAccess,
   Future<void> closeRestoreScope(BigInt host, int registration) =>
       _closeRecoveryScope('closeDocumentRestoreScope', host, registration);
 
-  Future<void> _closeRecoveryScope(String method, BigInt host, int registration) async {
+  Future<void> _closeRecoveryScope(
+    String method,
+    BigInt host,
+    int registration,
+  ) async {
     final reply = await _invokeScope<Object>(method, {
       'host': host.toInt(),
       'registration': registration,
     });
     requireRecoveryWithdrawalReceipt(reply);
   }
-
-  @override
-  Future<bool> claimRecovery(BridgeRecoveryUnlock receipt) =>
-      _claimScope('claimDocumentRecovery',
-        host: receipt.host, source: receipt.source, registration: receipt.registration,
-        writer: receipt.writer, authority: receipt.authority,
-        handle: receipt.sessionHandle, epoch: receipt.epoch,
-      );
-
-  @override
-  Future<bool> claimEditing(BridgeEditingAuthorization receipt) =>
-      _claimScope('claimDocumentEditing',
-        host: receipt.host, source: receipt.source, registration: receipt.registration,
-        writer: receipt.writer, authority: receipt.authority,
-        handle: receipt.sessionHandle, epoch: receipt.epoch,
-      );
-
-  Future<bool> _claimScope(
-    String method, {
-    required BigInt host,
-    required BigInt source,
-    required BigInt registration,
-    required BigInt writer,
-    required BigInt authority,
-    required BigInt handle,
-    required BigInt epoch,
-  }) async {
-    final reply = await _invokeScope<Object>(method, {
-      'host': host.toInt(),
-      'source': source.toInt(),
-      'registration': registration.toInt(),
-      'writer': writer.toInt(),
-      'authority': authority.toInt(),
-      'handle': handle.toInt(),
-      'epoch': epoch.toInt(),
-    });
-    if (reply is! bool) {
-      throw PlatformException(code: 'recovery_claim_unconfirmed');
-    }
-    return reply;
-  }
 }
-
 
 /// Linux keeps the original path after replacement, with no bookmark refresh.
 class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
@@ -248,13 +200,15 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     if (previous != null) await previous;
     if (_closing != null) return null;
     try {
-      return await channel.invokeMethod<int>(
-        'prepareDocumentSaveScope',
-        {..._arguments(session), 'selection': session.selection},
-      );
+      return await channel.invokeMethod<int>('prepareDocumentSaveScope', {
+        ..._arguments(session),
+        'selection': session.selection,
+      });
     } on MissingPluginException {
       // TODO: Register save scope preparation on Linux document hosts.
-      throw UnimplementedError('Linux document save scope preparation is not registered');
+      throw UnimplementedError(
+        'Linux document save scope preparation is not registered',
+      );
     }
   }
 
@@ -296,7 +250,9 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   }
 
   @override
-  Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async {
+  Future<AttachmentStagingAccess> attachmentStaging(
+    BridgeUnlockState session,
+  ) async {
     final grant = await scope(session);
     if (_closing != null) throw PlatformException(code: 'stale');
     return ChannelAttachmentStagingAccess(channel, grant.request);
@@ -305,10 +261,9 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   @override
   Future<void> close(BridgeUnlockState session) {
     if (_owner != null && _owner != _identity(session)) {
-      return Future<void>.error(PlatformException(
-        code: 'stale',
-        message: '写入授权已不属于当前密码库会话。',
-      ));
+      return Future<void>.error(
+        PlatformException(code: 'stale', message: '写入授权已不属于当前密码库会话。'),
+      );
     }
     return _closing ??= _close(session);
   }
@@ -317,10 +272,10 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     try {
       final id = await _registration;
       if (id == null || id <= 0) return;
-      final reply = await channel.invokeMethod<Object>('closeDocumentSaveScope', {
-        ..._arguments(session),
-        'registration': id,
-      });
+      final reply = await channel.invokeMethod<Object>(
+        'closeDocumentSaveScope',
+        {..._arguments(session), 'registration': id},
+      );
       if (reply is! bool) {
         throw PlatformException(
           code: 'file_access',
@@ -329,7 +284,9 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
       }
     } on MissingPluginException {
       // TODO: Register save scope withdrawal on Linux document hosts.
-      throw UnimplementedError('Linux document save scope withdrawal is not registered');
+      throw UnimplementedError(
+        'Linux document save scope withdrawal is not registered',
+      );
     } finally {
       final released = _released;
       if (released != null) {
@@ -339,5 +296,4 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
       }
     }
   }
-
 }
