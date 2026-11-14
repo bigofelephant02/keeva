@@ -124,7 +124,7 @@ impl StorageProvider for RecoveryDirectory {
     }
 
     fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
-        vault_storage::windows_creation::WindowsNewVaultFile::read_pinned(&self.0.join(name))
+        vault_storage::windows_creation::read_pinned_snapshot(&self.0.join(name))
     }
 
     fn commit(

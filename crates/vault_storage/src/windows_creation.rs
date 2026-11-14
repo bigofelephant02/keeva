@@ -1,138 +1,16 @@
-use std::{
-    fs::{File, OpenOptions},
-    io::{ErrorKind, Read, Write},
-    os::windows::fs::{MetadataExt, OpenOptionsExt},
-    path::Path,
-};
+use crate::windows_file::{WindowsFile, stage_encrypted};
+use std::{io::ErrorKind, path::Path};
 use vault_application::{
     creation::{NewVaultPublication, NewVaultStore},
-    storage::{EncryptedSnapshot, MAX_SNAPSHOT_BYTES, StorageError, StorageVersion},
+    storage::{EncryptedSnapshot, StorageError},
 };
 
-const FILE_SHARE_READ: u32 = 1;
-const FILE_SHARE_WRITE: u32 = 2;
-const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
-const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-
-fn stage_encrypted(parent: &Path, encrypted: &[u8]) -> Result<tempfile::TempPath, StorageError> {
-    if encrypted.len() > MAX_SNAPSHOT_BYTES {
-        return Err(StorageError::ResourceLimit);
-    }
-    let mut staged =
-        tempfile::NamedTempFile::new_in(parent).map_err(|_| StorageError::Unavailable)?;
-    staged
-        .write_all(encrypted)
-        .map_err(|_| StorageError::Unavailable)?;
-    staged
-        .as_file()
-        .sync_all()
-        .map_err(|_| StorageError::Unavailable)?;
-    Ok(staged.into_temp_path())
-}
-
-fn ordinary_component(name: &std::ffi::OsStr) -> bool {
-    let name = name.to_string_lossy();
-    if name.ends_with([' ', '.']) || name.contains(':') {
-        return false;
-    }
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .trim_end_matches(' ')
-        .to_ascii_uppercase();
-    !matches!(
-        stem.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) && !stem
-        .strip_prefix("COM")
-        .or_else(|| stem.strip_prefix("LPT"))
-        .is_some_and(|suffix| {
-            matches!(
-                suffix,
-                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
-            )
-        })
+pub fn read_pinned_snapshot(destination: &Path) -> Result<EncryptedSnapshot, StorageError> {
+    WindowsFile::read_pinned(destination)
 }
 
 pub struct WindowsNewVaultFile<'a> {
     pub destination: &'a Path,
-}
-
-impl<'a> WindowsNewVaultFile<'a> {
-    pub fn read_pinned(destination: &'a Path) -> Result<EncryptedSnapshot, StorageError> {
-        let file = Self { destination };
-        let (_, _directories) = file.pin_destination()?;
-        file.read()
-    }
-    fn pin_destination(&self) -> Result<(&Path, Vec<File>), StorageError> {
-        use std::path::Component;
-        let mut components = self.destination.components();
-        let local_drive = matches!(components.next(),
-            Some(Component::Prefix(prefix)) if matches!(prefix.kind(),
-                std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)));
-        if !local_drive
-            || components.next() != Some(Component::RootDir)
-            || components.any(|part| match part {
-                Component::Normal(name) => !ordinary_component(name),
-                _ => true,
-            })
-        {
-            return Err(StorageError::InvalidLocator);
-        }
-        let parent = self
-            .destination
-            .parent()
-            .filter(|_| self.destination.is_absolute())
-            .ok_or(StorageError::InvalidLocator)?;
-        let ancestors: Vec<_> = parent.ancestors().collect();
-        let mut directories = Vec::with_capacity(ancestors.len());
-        for ancestor in ancestors.into_iter().rev().filter(|path| path.has_root()) {
-            let directory = OpenOptions::new()
-                .read(true)
-                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-                .open(ancestor)
-                .map_err(|_| StorageError::Unavailable)?;
-            let metadata = directory
-                .metadata()
-                .map_err(|_| StorageError::Unavailable)?;
-            if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-            {
-                return Err(StorageError::Conflict);
-            }
-            directories.push(directory);
-        }
-        Ok((parent, directories))
-    }
-
-    fn read(&self) -> Result<EncryptedSnapshot, StorageError> {
-        let file = OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(self.destination)
-            .map_err(|error| match error.kind() {
-                ErrorKind::NotFound => StorageError::NotFound,
-                _ => StorageError::Unavailable,
-            })?;
-        let metadata = file.metadata().map_err(|_| StorageError::Unavailable)?;
-        if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(StorageError::Conflict);
-        }
-        if metadata.len() > MAX_SNAPSHOT_BYTES as u64 {
-            return Err(StorageError::ResourceLimit);
-        }
-        let mut bytes = vec![0; metadata.len() as usize];
-        (&file)
-            .read_exact(&mut bytes)
-            .map_err(|_| StorageError::Unavailable)?;
-        Ok(EncryptedSnapshot {
-            bytes,
-            version: StorageVersion(1),
-        })
-    }
 }
 
 impl NewVaultStore for WindowsNewVaultFile<'_> {
@@ -141,7 +19,10 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<EncryptedSnapshot, StorageError> {
-        let (parent, _directories) = self.pin_destination()?;
+        let file = WindowsFile {
+            destination: self.destination,
+        };
+        let (parent, _directories) = file.pin_destination()?;
         let staged = stage_encrypted(parent, encrypted)?;
         publication
             .with_fence(|| staged.persist_noclobber(self.destination))
@@ -150,7 +31,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
                 ErrorKind::AlreadyExists => StorageError::Conflict,
                 _ => StorageError::CommitUncertain,
             })?;
-        self.read().map_err(|_| StorageError::CommitUncertain)
+        file.read().map_err(|_| StorageError::CommitUncertain)
     }
 
     fn reconcile(
@@ -158,11 +39,14 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<Option<EncryptedSnapshot>, StorageError> {
-        let (_, _directories) = self.pin_destination()?;
+        let file = WindowsFile {
+            destination: self.destination,
+        };
+        let (_, _directories) = file.pin_destination()?;
         publication
             .with_fence(|| ())
             .map_err(|_| StorageError::Unavailable)?;
-        let result = match self.read() {
+        let result = match file.read() {
             Ok(snapshot) if snapshot.bytes == encrypted => Ok(Some(snapshot)),
             Ok(_) => Err(StorageError::Conflict),
             Err(StorageError::NotFound) => Ok(None),
@@ -178,6 +62,8 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::windows_file::FILE_SHARE_READ;
+    use std::{fs::OpenOptions, io::Write, os::windows::fs::OpenOptionsExt};
     use vault_application::{CoreHost, UnlockCredentials, creation::CreationError};
     use vault_kdbx::NewKdbxVault;
 
@@ -251,7 +137,10 @@ mod tests {
                 destination: Path::new(path),
             };
             assert!(matches!(
-                store.pin_destination(),
+                WindowsFile {
+                    destination: store.destination
+                }
+                .pin_destination(),
                 Err(StorageError::InvalidLocator)
             ));
         }
