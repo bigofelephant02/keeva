@@ -17,7 +17,7 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 mod acceptance_probe;
 mod api;
 mod app_preferences;
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(any(all(windows, test), all(unix, feature = "local-product")))]
 mod creation_receipt;
 mod backup_location;
 mod clipboard_policy;

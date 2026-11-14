@@ -116,17 +116,20 @@ mod tests {
         let path = directory.path().join("created.kdbx");
         let owner = crate::api::create_document_host().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let ticket = host.new_vault_ticket().unwrap();
-        host.create_vault(
-            &ticket,
+        let ticket = std::sync::Arc::new(host.new_vault_ticket().unwrap());
+        let mut plan = host.prepare_new_vault(
+            ticket,
             &vault_kdbx::NewKdbxVault,
             "Synthetic",
             vault_application::UnlockCredentials {
                 password: Some("fixture-only"),
                 keyfile: None,
             },
-            &vault_storage::windows_creation::WindowsNewVaultFile { destination: &path },
         ).unwrap();
+        let store = vault_storage::windows_creation::WindowsNewVaultFile { destination: &path };
+        plan.execute(&host, &store, false).unwrap();
+        let receipt = crate::creation_receipt::receipt(owner, 1, 2, &plan);
+        assert!(matches!(receipt.phase, crate::api::BridgeVaultCreationPhase::Created));
         let source = crate::api::open_document_source(owner, path.to_str().unwrap().into()).unwrap();
         let unlocked = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!unlocked.editable);
