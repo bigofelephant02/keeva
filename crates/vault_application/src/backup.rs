@@ -89,6 +89,24 @@ pub struct BackupIndex {
 }
 
 impl BackupIndex {
+    pub fn reopen(
+        bytes: &[u8],
+        vault_id: &str,
+        limit: usize,
+        legacy: bool,
+    ) -> Result<Self, CoreError> {
+        let stored = Self::decode(bytes)?;
+        Self::new(stored.vault_id(), stored.limit())?;
+        let mut current = Self::new(vault_id, limit)?;
+        if stored.vault_id() == vault_id {
+            for descriptor in stored.entries {
+                current.add(descriptor)?;
+            }
+        } else if !legacy {
+            return Err(CoreError::InvalidArgument);
+        }
+        Ok(current)
+    }
     pub fn next_descriptor(
         &self,
         kind: BackupKind,

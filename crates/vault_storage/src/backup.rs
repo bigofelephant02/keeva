@@ -190,23 +190,7 @@ impl<'a> BackupWorkspace<'a> {
             }
             Err(_) => return Err(BackupError::Io),
         };
-        let stored = BackupIndex::decode(&bytes).map_err(|_| BackupError::Corrupt)?;
-        BackupIndex::new(stored.vault_id(), stored.limit()).map_err(|_| BackupError::Corrupt)?;
-        if stored.vault_id() != self.vault_id && !legacy {
-            return Err(BackupError::Corrupt);
-        }
-        // The current preference controls the next rotation. Merely changing
-        // settings never removes older snapshots.
-        let mut current =
-            BackupIndex::new(&self.vault_id, self.limit).map_err(|_| BackupError::Invalid)?;
-        if stored.vault_id() == self.vault_id {
-            for descriptor in stored.entries() {
-                current
-                    .add(descriptor.clone())
-                    .map_err(|_| BackupError::Corrupt)?;
-            }
-        }
-        Ok(current)
+        BackupIndex::reopen(&bytes, &self.vault_id, self.limit, legacy).map_err(|_| BackupError::Corrupt)
     }
 
     fn validate_name(&self, name: &str) -> Result<(), BackupError> {
