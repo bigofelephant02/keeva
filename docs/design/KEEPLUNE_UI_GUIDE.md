@@ -76,7 +76,7 @@ H5 设计稿随浏览器可用宽高重排，正式 Flutter 使用真实窗口�
 
 后续 HTML 评审使用同一份 [Keelune 统一 UI 设计稿](reference/keelune-review.html)，用页签切换打开与解锁、Dashboard 与条目编辑。涉及多页的交互和组件在同一份稿上修改，确认后再对齐 Flutter。
 
-设计到实现的工作顺序见 [变更门禁](../specification/change-gates.md)。[旧 Flutter 设计交接](FLUTTER_DESIGN_HANDOFF.md) 仅保留历史。实施证据和验收状态由项目任务记录维护，不写进本指南。
+设计到实现的工作顺序见 [变更门禁](../specification/change-gates.md)。实施与验证结果在提交和交付说明中陈述，必要技术证据按需保留；本指南只维护设计规则。
 
 ### 密码库侧栏
 

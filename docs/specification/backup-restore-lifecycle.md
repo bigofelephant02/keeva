@@ -22,7 +22,7 @@ Core 现在先为 Clean、已保存且无冲突的 binding 预留独占 restore 
 
 `python3 scripts/verify_restore.py --transport private` 和 `--transport scoped` 各覆盖14个场景：正常、不同备份密码、错误密码、损坏备份、只读原目录、已锁定、外部替换、恢复中锁定/shutdown/撤销、Rust成功后Native撤销、份数1成功/失败、份数0拒绝。成功及已发布不确定结果由 KeePassXC 独立重开。竞争 harness 用实际 Core 撤销及屏障，仅用于同步测试；Native scope backend 为合成实现，不能等同真实 App Sandbox。
 
-Core local-write 96项、backup-store 17项以及 preferences相关17项测试已通过。最终全量结果以 `progress.md` 对应记录为准，不以开始运行替代通过。
+Core local-write 96项、backup-store 17项以及 preferences相关17项测试已通过。最终全量结果以对应版本原始报告为准，不以开始运行替代通过。
 
 未完成：真实 Sandbox及provider冷恢复、外部备份位置设置/持久授权、已由当前Release GUI复现的已保存恢复草稿与主动回滚旧版本的交互故障、完整GUI矩阵和VoiceOver验证。后续必须专门验证草稿，不得为了恢复而无条件删除它。F-03、A-04及发布关卡保持未完成。
 

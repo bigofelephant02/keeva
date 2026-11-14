@@ -19,4 +19,4 @@ rustix 1.1.5 没有 macOS 原子选项，不能假装支持或使用覆盖回退
 
 这是实际进程终止恢复，未模拟断电或证明最低系统真机兼容。private 目录与 flock 是合作 writer 范围，不提供恶意同 UID 写入者的 inode-CAS unlink 保证；异常只保留可检测证据，不夸大锁的能力。未执行真实 Keychain/biometrics，也未接产品启动逻辑。
 
-命令及最终 Foundation 结果见 progress.md 和 `evidence/quick-unlock-persistent-2026-11-02/`。正式应用未覆盖；F-04b/G 关卡开放，30/37 完成、7 未完成。
+命令及最终 Foundation 结果以 `evidence/quick-unlock-persistent-2026-11-02/` 中原始报告为准。正式应用未覆盖；F-04b/G 关卡开放，30/37 完成、7 未完成。

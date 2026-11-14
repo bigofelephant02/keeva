@@ -2,7 +2,7 @@
 
 > **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
 
-此切片属于既有A-05，不新增V1顶层任务。基线是Keelune_V1_SPEC.md、AGENT_HANDOFF.md及architecture-boundaries.md。
+此切片属于既有A-05，不新增V1顶层任务。基线是Keelune_V1_SPEC.md及architecture-boundaries.md。
 
 ## 用户操作
 
@@ -26,4 +26,4 @@
 
 ## 验证状态
 
-本次测试和构建的最终结果将在progress.md与evidence/typed-explicit-discard-2026-11-01/逐项记录。尚未做Release70真实确认/取消/故障及独立客户端组合验收；代码和单测不能关闭A-05/B-06/G-01。正式65不自动更新。
+对应原始证据位于 evidence/typed-explicit-discard-2026-11-01/，最终结论以实际报告为准。尚未做Release70真实确认/取消/故障及独立客户端组合验收；代码和单测不能关闭A-05/B-06/G-01。正式65不自动更新。

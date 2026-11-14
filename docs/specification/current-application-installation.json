@@ -20,6 +20,6 @@
   "v1_release_gate_complete": false,
   "functional_tests_run_for_this_delivery": false,
   "application_launched_for_acceptance": false,
-  "acceptance_checklist": "docs/specification/release94-user-acceptance.md",
+  "acceptance_checklist": "https://github.com/iamdennisme/keelune/blob/94e68963/docs/specification/release94-user-acceptance.md",
   "validation_note": "User requested Release packaging and user acceptance instructions. Release Rust/Flutter build and package signing/deployment/source-input checks completed. No full tests, GUI acceptance, real vault access or formal Apple notarization. All recent unverified features remain pending user acceptance."
 }

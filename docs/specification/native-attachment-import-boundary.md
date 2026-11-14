@@ -1,6 +1,6 @@
 # 附件导入的原生能力边界
 
-A-05az核对结论：stageAttachment是允许保留的窄平台适配，不能仅因使用C传输就算作另一组Swift密码库业务。当前待迁业务为3组12入口，见frb-gap.md。
+A-05az核对结论：stageAttachment是允许保留的窄平台适配，不能仅因使用C传输就算作另一组Swift密码库业务。其他调用链应按 [第一原则](architecture-boundaries.md) 独立核对。
 
 - Swift CoreBridge只负责NSOpenPanel、文件bookmark/借权读取、generation/session撤销、临时Data清理；名称来自用户所选文件的lastPathComponent。
 - NativeLocalWriteBinding只将字节交给Rust暂存能力，返回随机opaque token及所选文件元数据；Rust attachment_staging负责名称/容量/host-writer-session-epoch-registration精确准入、预算与zeroizing暂存。

@@ -1,16 +1,21 @@
-# Keelune macOS
+# Keelune Flutter 应用
 
-单窗口本地密码库应用，Flutter 界面通过 Swift 平台层访问 Rust Core。使用仓库固定的 FVM 版本。
+此目录包含共享 Flutter 内容界面，以及 macOS、Linux、Android 宿主。界面通过类型化 FRB 接口访问 Rust 业务能力；系统窗口、文件访问、安全输入和剪贴板等通过平台接口接入。
 
-当前已实现打开库、主密码／密钥文件／组合解锁、全库标题／用户名／网址搜索、选中条目的字段目录、按需显示／隐藏和原生复制、手动及空闲锁定。仅支持KDBX4.1。合格库已接入字段编辑、手动保存、加密草稿恢复，以及建库、条目／分组创建和分组重命名；移动、回收站／恢复、永久删除和清空已接入；新建和修改密码支持系统安全随机生成、长度／字符类型选择与排除易混淆字符；历史与附件管理、完整安装交付仍在开发中。新建库界面的实际GUI／沙盒完整流程尚待验收，不能视为完整产品。
+## 代码入口
 
-秘密字段不进入列表或详情目录，只有明确查看才返回单个字段；复制在原生侧处理，Dart 不接收复制值。显示30秒后隐藏；复制30秒后仅清理仍属于本次复制的剪贴板内容。锁定／选中项变化拒绝迟到结果，Rust继续检查会话epoch与revision。系统锁屏／睡眠通知已接线，实际OS事件需独立验收，不能由构建通过代替。
+- [main.dart](lib/main.dart)：应用启动与窗口入口。
+- [application](lib/application)：页面接入和共享交互协调。
+- [platform/composition.dart](lib/platform/composition.dart)：系统能力装配与缺失能力 TODO。
+- [bridge](lib/bridge)：Flutter 与 Rust 的类型化请求和结果交接。
+- [共享 UI 包](../../packages/keeplune_ui/README.md)：产品控件、布局和视觉角色。
 
-内部开发命令：
+Flutter 保留导航、选择、焦点、忙碌状态和未提交输入；业务校验、权限判定、会话规则及持久化归 Rust。业务流程不能按平台复制，平台差异集中在能力装配。具体职责见 [第一原则](../../docs/specification/architecture-boundaries.md)。
 
-```sh
-fvm flutter --no-version-check analyze --no-pub
-fvm flutter --no-version-check test --no-pub
-```
+## 开发与界面
 
-构建与启动见仓库根目录说明。自动化只使用合成数据，不在产品内提供测试／示例或调试入口。当前字段查看单项限8 KiB（UTF-8），超过时明确拒绝；后续大备注／附件用独立有界读取接口，不能静默截断。全库搜索目前不检索保护字段／密码／备注，分组搜索后续随正式分组接口接入。
+使用仓库固定 Flutter 版本和 `fvm flutter`，构建与启动见 [仓库说明](../../README.md)。测试、构建、启动和应用安装遵循 [AGENTS.md](../../AGENTS.md) 与用户当前要求。
+
+页面以 [统一 H5](../../docs/design/reference/keelune-review.html) 和 [UI 标准](../../docs/design/KEEPLUNE_UI_GUIDE.md) 为依据，通过共享语义组件实现。设计工作台已废弃。核对方式见 [变更门禁](../../docs/specification/change-gates.md)。
+
+产品范围见 [V1 规格](../../docs/specification/Keelune_V1_SPEC.md)，包括主密码解锁与 KDBX 4.0/4.1 支持；不在模块说明中另立功能完成清单。开发验证只使用合成数据，产品不提供示例库或调试入口，日志不记录秘密字段、主密码或完整投影。

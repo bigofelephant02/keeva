@@ -24,7 +24,7 @@ provider 固定到同一 request/record，返回 typed NotStored、Cancelled、V
 
 ## 验证与未完成边界
 
-11 组默认/可写定向测试通过，含同请求幂等、错误来源/认证/tuple、七种撤销、在途 cancel/lock/shutdown、未知结果同记录重试、finish 回执丢失、foreign host、坏熵不消费材料、host 销毁后失败债务及两种 foreign 不误删。完整 Foundation 最终结果见 progress.md。
+11 组默认/可写定向测试通过，含同请求幂等、错误来源/认证/tuple、七种撤销、在途 cancel/lock/shutdown、未知结果同记录重试、finish 回执丢失、foreign host、坏熵不消费材料、host 销毁后失败债务及两种 foreign 不误删。完整 Foundation 最终结果以对应版本原始报告为准。
 
 没有跨进程崩溃清理日志；也未实现稳定库身份/credential generation 的持久配置索引、Native C provider 桥接、真实受保护 readback、冷开快速认证、Flutter 开启/失败回主密码、签名 profile 或硬件验收。现有薄 Swift KeyStore 的裸 delete 只能在 Rust 验明所有权后调用，不能直接把记录相同当成本合同的删除证据。上述均须在产品启用前完成，不能用合成 provider 的 Verified 证明真实系统安全。
 

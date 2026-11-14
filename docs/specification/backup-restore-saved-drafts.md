@@ -18,4 +18,4 @@ cfe93be 前后的旧流程：合成库编辑→保存成功，恢复草稿是 Al
 
 Core local-write 98项、Native local-product严格Clippy通过。恢复矩阵每种 transport扩为20场景，新增：保存后恢复、保存后原目录只读、保存后恢复目录只读、在途未保存、冷启动残留未保存、冷启动冲突草稿。拒绝时比较原密文与活跃 envelope；成功退役或原库失败时比较加密 archive与原 envelope；原库失败后重新授权并编辑验证 marker清理。成功由 KeePassXC独立重开。原有锁定/撤销/外部修改/份数1等14场景保留。
 
-当前隔离Release实际编辑保存→恢复→重新认证无误报，冷重开及10轮锁定解锁通过；两份加密档案保留，活跃草稿为0，最终密文与初始SHA-256一致且KeePassXC重开核对原标题。先前Impeller退出另由B-06aj规避，未将那次退出误报为GUI通过。默认reader/qualified六符号隔离通过；全量Foundation仍运行，结果见progress.md，开始运行不等于通过。Native harness 为合成 backend，不证明真实 App Sandbox/File Provider授权或冷恢复。外部备份位置设置、持久bookmark、VoiceOver及完整发布验收仍未完成。
+当前隔离Release实际编辑保存→恢复→重新认证无误报，冷重开及10轮锁定解锁通过；两份加密档案保留，活跃草稿为0，最终密文与初始SHA-256一致且KeePassXC重开核对原标题。先前Impeller退出另由B-06aj规避，未将那次退出误报为GUI通过。默认reader/qualified六符号隔离通过；此记录时全量 Foundation 尚在运行，最终结果须以原始报告为准，开始运行不等于通过。Native harness 为合成 backend，不证明真实 App Sandbox/File Provider授权或冷恢复。外部备份位置设置、持久bookmark、VoiceOver及完整发布验收仍未完成。

@@ -14,6 +14,6 @@ Dart `readEntryDetail` 校验请求 ID、epoch/revision、字段个数和名字�
 
 产品已替换 main.dart 的两处旧 detail 调用：selectEntry 的 Inspector 元信息读取和 batchAddTags 的直接标签计数。字段值读取、安全输入、复制/TOTP 和附件路径不属于此切片，继续遵循原有能力合同；不能把整个旧 detail 元信息 JSON 通道作为异常回退保留。C ABI 的 kl_entry_detail 仍可供原生合同使用，移除的是产品 Swift MethodChannel 路由，不是该独立 C 入口。
 
-定向验证应包含显式 host 隔离、旧 epoch/锁定/host 移除、NotFound/ID 上限、lock/shutdown 期间的阻塞查询撤销，以及 Dart 完整元信息、精确 revision、非法投影和异常脱敏。源码/生成绑定完成不等于实机 FRB wire 或产品验收；最终执行结果由 progress.md 及实际日志记录。
+定向验证应包含显式 host 隔离、旧 epoch/锁定/host 移除、NotFound/ID 上限、lock/shutdown 期间的阻塞查询撤销，以及 Dart 完整元信息、精确 revision、非法投影和异常脱敏。源码/生成绑定完成不等于实机 FRB wire 或产品验收；最终执行结果以对应版本的实际日志和报告为准。
 
 本轮验证：真实FRB2.13生成；22项Dart适配器测试、合并工作树430项Flutter/analyze、Rust all-features KDBX112/Native26通过（其中2项新详情host/lock/shutdown测试）；Release20实际合成库选中条目显示字段保护位、图标、直接/继承标签及分组，锁定/重新解锁后仍可读取。未执行完整Foundation；字段值仍旧Native路径，写命令/保存/恢复编排未迁移。证据frb-entry-detail-evidence.json。

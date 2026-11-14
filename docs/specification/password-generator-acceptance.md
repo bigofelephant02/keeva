@@ -6,7 +6,7 @@
 
 - Rust 对随机密码按排除字符后的实际字母表估算保守熵下界：每个选定字符类至少预留一个位置，剩余位置按完整字母表计；对易记短语按 `floor(词数 × log2(7776))` 计算。该提示是生成策略的下界估计，不是对用户修改后文本的强度测量。
 - ABI10 的生成结果增加 `entropyBits`；C header、Swift 桥接和 Native harness 同步。Flutter 只在候选生成后显示下界及“修改后不适用”，低于 50 位时提示增加长度或可选范围；切换模式、关闭候选后清除。候选仍须明确使用才进入草稿。
-- Rust/Flutter/Foundation 验证与合成库隔离 Release 实机结果见 `progress.md`。真实 VoiceOver 与 B-06 总体验收仍未完成。
+- Rust/Flutter/Foundation 验证与合成库隔离 Release 实机结论须以对应版本的原始报告为准。真实 VoiceOver 与 B-06 总体验收仍未完成。
 
 ## 2026-10-29 增量：易记密码短语
 

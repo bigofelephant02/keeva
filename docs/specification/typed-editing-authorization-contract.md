@@ -10,7 +10,7 @@ Rust 的 authorize / confirm / abandon 三个类型化操作使用同一 HostReg
 
 未确认结果由 registration 持有，注销、取消、锁定、换源或丢失 DTO 都会精确撤销；observer 成功安装后才 confirm。确认 ACK 丢失时 Flutter 使用已知完整 DTO 精确 abandon，不猜测 writer。复用 writer 仅撤销自己的 authority，保留已接受候选和保存尝试；首次 writer 只在符合安全条件时解绑。Swift 新 wrapper 与旧 wrapper 共用原 LocalHandle；首次 observer 接纳期间为 provisional owner，最后接纳才 claim，旧 cookie 迟到撤权不能伤害新 authority。
 
-生产 LocalWriteBinding 不再定义旧 reconcile/reauthorized。历史 C ABI 的故障恢复验证仍在 foundation/harness/legacy_editing_authorization.swift 调用对应 C 合同，不编译进入 Runner；本项没有声称全部历史 harness 或其它 Swift 业务均已删除。创建、另存、私有恢复副本、恢复记录管理/丢弃以及附件导入边界仍见 frb-gap.md。
+生产 LocalWriteBinding 不再定义旧 reconcile/reauthorized。历史 C ABI 的故障恢复验证仍在 foundation/harness/legacy_editing_authorization.swift 调用对应 C 合同，不编译进入 Runner；本项没有声称全部历史 harness 或其它 Swift 业务均已删除。其他功能以现行 [V1 范围](Keelune_V1_SPEC.md) 与 [架构边界](architecture-boundaries.md) 为准。
 
 ## 保存失败后的交互修复
 

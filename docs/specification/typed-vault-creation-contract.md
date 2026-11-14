@@ -1,6 +1,6 @@
 # 新建密码库类型化合同（A-05bi）
 
-最后一组旧Swift创建业务迁入Rust。基线仍为Keelune_V1_SPEC.md/AGENT_HANDOFF.md；此文不是完整产品验收放行。
+最后一组旧Swift创建业务迁入Rust。基线仍为Keelune_V1_SPEC.md/architecture-boundaries.md；此文不是完整产品验收放行。
 
 ## 用户流程与职责
 

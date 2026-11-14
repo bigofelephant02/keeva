@@ -10,7 +10,7 @@
 
 - Native/Swift：新合成库实际 Sandbox 授权前 EPERM；在 Published 阶段由核对 PID/argv 的控制器 SIGKILL。独立冷进程调用正式 recentReadSelection，重复调用返回同一有效书签；越界文件名和实际符号链接拒绝；认证已保存库、幂等退役草稿，密文不重写。KeePassXC 独立核对通过。证据 [recent-bookmark-native-evidence.json](recent-bookmark-native-evidence.json)。
 - 主窗口：再创建一个全新 stage5 中断，保留旧文件书签及待恢复事务；同隔离容器的正常 Release UI 开启“启动时打开最近的密码库”，正常退出后冷启动，进入此 UUID 合成库的主密码认证页。未输入主密码；不是自动解锁。库密文 SHA-256 和目录文件名列表与中断后完全一致，证明最近打开没有静默清理/完成事务。KeePassXC 独立读取当前已发布值通过。证据 [recent-bookmark-renewal-evidence.json](recent-bookmark-renewal-evidence.json)，实际截图见本轮对话。
-- Native smoke 补充损坏只读书签且无目录授权时拒绝、位置记录版本不变，以及不安全文件名拒绝。27 项 Python 报告回归通过；Release 构建/签名/部署目标检查通过。共享 Native 修改的 Foundation 全量结果见 progress.md 本轮记录。
+- Native smoke 补充损坏只读书签且无目录授权时拒绝、位置记录版本不变，以及不安全文件名拒绝。27 项 Python 报告回归通过；Release 构建/签名/部署目标检查通过。共享 Native 修改的 Foundation 全量结果以对应版本原始报告为准。
 
 日志：`target/a04-recent-renew-{local,release,foundation,script-tests}.log`、`target/a04-recent-renew-final-{prepare,crash,restore}.log`、`target/a04-recent-gui-{prepare,crash}.log`。验收 app、隔离 GUI 和本轮 Release 构建均已停止、注销并移入废纸篓，合成库/密钥/容器保留；正式用户应用未修改。
 
