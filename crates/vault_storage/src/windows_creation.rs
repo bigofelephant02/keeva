@@ -1,5 +1,5 @@
 use std::{
-    fs::OpenOptions,
+    fs::{File, OpenOptions},
     io::{ErrorKind, Read, Write},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
@@ -11,6 +11,7 @@ use vault_application::{
 
 const FILE_SHARE_READ: u32 = 1;
 const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
+const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
 pub struct WindowsNewVaultFile<'a> {
@@ -18,6 +19,27 @@ pub struct WindowsNewVaultFile<'a> {
 }
 
 impl WindowsNewVaultFile<'_> {
+    fn open_parent(&self) -> Result<(&Path, File), StorageError> {
+        let parent = self
+            .destination
+            .parent()
+            .filter(|_| self.destination.is_absolute())
+            .ok_or(StorageError::InvalidLocator)?;
+        let directory = OpenOptions::new()
+            .read(true)
+            .share_mode(3) // Allow reads and writes, but deny rename and deletion.
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(parent)
+            .map_err(|_| StorageError::Unavailable)?;
+        let metadata = directory
+            .metadata()
+            .map_err(|_| StorageError::Unavailable)?;
+        if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(StorageError::Conflict);
+        }
+        Ok((parent, directory))
+    }
+
     fn read(&self) -> Result<EncryptedSnapshot, StorageError> {
         let file = OpenOptions::new()
             .read(true)
@@ -39,9 +61,6 @@ impl WindowsNewVaultFile<'_> {
         (&file)
             .read_exact(&mut bytes)
             .map_err(|_| StorageError::Unavailable)?;
-        if bytes.len() as u64 != metadata.len() {
-            return Err(StorageError::Conflict);
-        }
         Ok(EncryptedSnapshot {
             bytes,
             version: StorageVersion(1),
@@ -55,11 +74,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<EncryptedSnapshot, StorageError> {
-        let parent = self
-            .destination
-            .parent()
-            .filter(|_| self.destination.is_absolute())
-            .ok_or(StorageError::InvalidLocator)?;
+        let (parent, _directory) = self.open_parent()?;
         let mut staged =
             tempfile::NamedTempFile::new_in(parent).map_err(|_| StorageError::Unavailable)?;
         staged
@@ -85,6 +100,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<Option<EncryptedSnapshot>, StorageError> {
+        let (_, _directory) = self.open_parent()?;
         publication
             .with_fence(|| ())
             .map_err(|_| StorageError::Unavailable)?;
