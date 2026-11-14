@@ -41,3 +41,8 @@ pub(crate) fn creation_error(e: CreationError) -> Status {
         CreationError::Storage(e) => crate::recovery_inspection::storage_status(e),
     }
 }
+
+pub(crate) struct CreationAuthority {
+    pub host: std::sync::Arc<vault_application::CoreHost>,
+    pub ticket: std::sync::Arc<vault_application::creation::NewVaultTicket>,
+}

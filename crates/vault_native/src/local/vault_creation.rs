@@ -5,12 +5,11 @@ use crate::api::{
     BridgeVaultCreationError as Error,
     BridgeVaultCreationReceipt as Receipt,
 };
-use vault_application::creation::{NewVaultPhase, NewVaultTicket, PreparedNewVault};
+use vault_application::creation::{NewVaultPhase, PreparedNewVault};
 use crate::creation_receipt::{creation_error, error, receipt};
 struct Request {
     owner: u64,
-    host: Arc<CoreHost>,
-    ticket: Arc<NewVaultTicket>,
+    creation: crate::creation_receipt::CreationAuthority,
     name: String,
     plan: Mutex<Option<PreparedNewVault>>,
     target: Mutex<Option<AuthorizedFileState>>,
@@ -30,13 +29,13 @@ fn validate(r: &Registration) -> Result<(), Status> {
     r.revocation.check()?;
     if !Arc::ptr_eq(
         &hosts().get(r.owner).map_err(Status::from)?,
-        &r.request.host,
+        &r.request.creation.host,
     ) {
         return Err(Status::InvalidHandle);
     }
     r.request
-        .host
-        .check_new_vault_ticket(&r.request.ticket)
+        .creation.host
+        .check_new_vault_ticket(&r.request.creation.ticket)
         .map_err(Status::from)
 }
 fn get(owner: u64, registration: u64) -> Result<Arc<Registration>, Status> {
@@ -82,7 +81,7 @@ pub(super) fn clear(owner: Option<u64>) {
             .collect::<Vec<_>>()
     };
     for r in removed {
-        let _ = r.host.cancel_new_vault(&r.ticket);
+        let _ = r.creation.host.cancel_new_vault(&r.creation.ticket);
     }
 }
 /// # Safety
@@ -120,8 +119,7 @@ pub unsafe extern "C" fn kl_creation_scope_register(
             let id = allocate_handle().map_err(Status::from)?;
             let request = Arc::new(Request {
                 owner,
-                host,
-                ticket,
+                creation: crate::creation_receipt::CreationAuthority { host, ticket },
                 name: name.to_owned(),
                 plan: Mutex::new(None),
                 target: Mutex::new(None),
@@ -144,8 +142,8 @@ pub unsafe extern "C" fn kl_creation_scope_register(
                 return Err(Status::InvalidHandle);
             }
             request
-                .host
-                .check_new_vault_ticket(&request.ticket)
+                .creation.host
+                .check_new_vault_ticket(&request.creation.ticket)
                 .map_err(Status::from)?;
             (request_id, request)
         };
@@ -204,8 +202,8 @@ pub extern "C" fn kl_creation_scope_unregister(owner: u64, registration: u64) ->
                 .map_err(|_| Status::Internal)?
                 .remove(&r.request_id);
             r.request
-                .host
-                .cancel_new_vault(&r.request.ticket)
+                .creation.host
+                .cancel_new_vault(&r.request.creation.ticket)
                 .map_err(Status::from)?;
         }
         Ok(())
@@ -216,7 +214,7 @@ pub(crate) fn query(owner: u64, registration: u64) -> Result<Receipt, Error> {
         let r = get(owner, registration)?;
         let p = r.request.plan.try_lock().map_err(|_| Status::Conflict)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
-        p.check(&r.request.host).map_err(Status::from)?;
+        p.check(&r.request.creation.host).map_err(Status::from)?;
         validate(&r)?;
         let result = receipt(r.owner, r.request_id, registration, p);
         Ok(result)
@@ -261,9 +259,9 @@ fn prepare_with_codec(
         }
         let plan = r
             .request
-            .host
+            .creation.host
             .prepare_new_vault(
-                r.request.ticket.clone(),
+                r.request.creation.ticket.clone(),
                 codec,
                 title,
                 UnlockCredentials {
@@ -350,7 +348,7 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
             };
             let mut plan = c.reg.request.plan.lock().map_err(|_| Status::Internal)?;
             let plan = plan.as_mut().ok_or(Status::NotFound)?;
-            plan.execute(&c.reg.request.host, &store, c.reconcile)
+            plan.execute(&c.reg.request.creation.host, &store, c.reconcile)
                 .map_err(creation_error)?;
             fence.check().map_err(|_| Status::StaleEpoch)?;
             validate(c.reg)?;
@@ -413,7 +411,7 @@ pub(crate) fn cancel(owner: u64, request: u64) -> Result<(), Error> {
         if r.owner != owner {
             return Err(Status::InvalidHandle);
         }
-        r.host.cancel_new_vault(&r.ticket).map_err(Status::from)
+        r.creation.host.cancel_new_vault(&r.creation.ticket).map_err(Status::from)
     })()
     .map_err(error)
 }
@@ -446,7 +444,7 @@ pub unsafe extern "C" fn kl_creation_scope_created(
         }
         let plan = r.request.plan.try_lock().map_err(|_| Status::Conflict)?;
         let plan = plan.as_ref().ok_or(Status::NotFound)?;
-        plan.check(&r.request.host).map_err(Status::from)?;
+        plan.check(&r.request.creation.host).map_err(Status::from)?;
         if plan.phase() != NewVaultPhase::Created {
             return Err(Status::Conflict);
         }

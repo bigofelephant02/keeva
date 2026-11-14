@@ -116,9 +116,11 @@ mod tests {
         let path = directory.path().join("created.kdbx");
         let owner = crate::api::create_document_host().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let ticket = std::sync::Arc::new(host.new_vault_ticket().unwrap());
-        let mut plan = host.prepare_new_vault(
-            ticket,
+        let authority = crate::creation_receipt::CreationAuthority {
+            ticket: std::sync::Arc::new(host.new_vault_ticket().unwrap()), host,
+        };
+        let mut plan = authority.host.prepare_new_vault(
+            authority.ticket.clone(),
             &vault_kdbx::NewKdbxVault,
             "Synthetic",
             vault_application::UnlockCredentials {
@@ -127,7 +129,7 @@ mod tests {
             },
         ).unwrap();
         let store = vault_storage::windows_creation::WindowsNewVaultFile { destination: &path };
-        plan.execute(&host, &store, false).unwrap();
+        plan.execute(&authority.host, &store, false).unwrap();
         let receipt = crate::creation_receipt::receipt(owner, 1, 2, &plan);
         use crate::creation_receipt::{creation_error, error};
         use vault_application::{creation::CreationError, storage::StorageError};
