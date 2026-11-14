@@ -19,18 +19,20 @@ using Value = flutter::EncodableValue;
 using Result = flutter::MethodResult<Value>;
 using Microsoft::WRL::ComPtr;
 
-void ChooseVault(HWND owner, Result& result) {
-  ComPtr<IFileOpenDialog> dialog;
-  HRESULT status = CoCreateInstance(CLSID_FileOpenDialog, nullptr,
+void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = nullptr) {
+  ComPtr<IFileDialog> dialog;
+  HRESULT status = CoCreateInstance(proposed ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
       CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf()));
   if (SUCCEEDED(status)) {
     const COMDLG_FILTERSPEC filter = {L"KeePass (*.kdbx)", L"*.kdbx"};
     status = dialog->SetFileTypes(1, &filter);
   }
   if (SUCCEEDED(status)) {
-    status = dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST |
-                                FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    status = dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
+        FOS_NOCHANGEDIR | (proposed ? 0 : FOS_FILEMUSTEXIST));
   }
+  if (SUCCEEDED(status) && proposed) status = dialog->SetDefaultExtension(L"kdbx");
+  if (SUCCEEDED(status) && proposed) status = dialog->SetFileName(proposed->c_str());
   if (SUCCEEDED(status)) status = dialog->Show(owner);
   if (status == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
     result.Success();
@@ -285,6 +287,24 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
       ChooseVault(owner, *result);
+    } else if (call.method_name() == "chooseVaultCreationTarget") {
+      const auto* value = Argument(call.arguments(), "filename");
+      const auto* name = value ? std::get_if<std::string>(value) : nullptr;
+      if (!name || name->empty() || name->size() > 255 ||
+          name->find_first_of("/\\:") != std::string::npos ||
+          name->find('\0') != std::string::npos) {
+        result->Error("file_access");
+        return;
+      }
+      wchar_t proposed[256]{};
+      const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+          name->data(), static_cast<int>(name->size()), proposed, 255);
+      if (!length) {
+        result->Error("file_access");
+        return;
+      }
+      const std::wstring filename(proposed, length);
+      ChooseVault(owner, *result, &filename);
     } else if (call.method_name() == "entryMetadataDirectory") {
       MetadataDirectory(*result);
     } else if (call.method_name() == "prepareDocumentRecoveryReadScope" ||
