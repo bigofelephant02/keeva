@@ -17,6 +17,13 @@ void main() {
     const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
     expect(fixture, isNotEmpty);
     final services = createPlatformServices(TargetPlatform.windows);
+    // An expired request exercises native dispatch without changing the
+    // interactive user's system clipboard.
+    const content = MethodChannel('dev.keeplune/content');
+    expect(await content.invokeMethod<bool>('copySensitiveText', {
+      'text': 'synthetic',
+      'notAfterUnixSeconds': 1,
+    }), isFalse);
     await services.requireCoreRuntime().initialize();
     final files = services.vaultFiles! as DocumentFiles;
     final selection = await files.reopen(File(fixture).absolute.path);

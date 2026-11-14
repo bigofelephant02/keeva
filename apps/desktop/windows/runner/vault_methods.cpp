@@ -6,6 +6,9 @@
 #include <wrl/client.h>
 
 #include <filesystem>
+#include <ctime>
+#include <cstring>
+#include <memory>
 
 #include "utils.h"
 #include "../../../../crates/vault_native/include/keeplune.h"
@@ -133,11 +136,85 @@ void RecoveryScope(const Value* arguments, bool prepare, Result& result) {
   }
   result.Success(Value(static_cast<int64_t>(registration)));
 }
+struct Clipboard {
+  DWORD sequence = 0;
+
+  bool Clear(HWND owner) {
+    if (!sequence || GetClipboardSequenceNumber() != sequence) return true;
+    if (!OpenClipboard(owner)) return false;
+    const bool cleared = GetClipboardSequenceNumber() != sequence || EmptyClipboard();
+    CloseClipboard();
+    if (cleared) sequence = 0;
+    return cleared;
+  }
+
+  static bool Publish(UINT format, const void* data, size_t size) {
+    if (!format) return false;
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!memory) return false;
+    void* target = GlobalLock(memory);
+    if (target) {
+      std::memcpy(target, data, size);
+      GlobalUnlock(memory);
+      if (SetClipboardData(format, memory)) return true;
+      if (void* wipe = GlobalLock(memory)) {
+        SecureZeroMemory(wipe, size);
+        GlobalUnlock(memory);
+      }
+    }
+    GlobalFree(memory);
+    return false;
+  }
+
+  bool Copy(HWND owner, const Value* arguments) {
+    const auto* value = Argument(arguments, "text");
+    const auto* text = value ? std::get_if<std::string>(value) : nullptr;
+    if (!text || text->empty() || text->size() > INT_MAX ||
+        text->find('\0') != std::string::npos) return false;
+    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        text->data(), static_cast<int>(text->size()), nullptr, 0);
+    if (!count) return false;
+    std::wstring wide(static_cast<size_t>(count), L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text->data(),
+        static_cast<int>(text->size()), wide.data(), count);
+    bool copied = false;
+    if (OpenClipboard(owner)) {
+      const auto now = static_cast<uint64_t>(std::time(nullptr));
+      const auto start = ReadIntegerArgument(arguments, "notBeforeUnixSeconds");
+      const auto end = ReadIntegerArgument(arguments, "notAfterUnixSeconds");
+      if ((!start || now >= start) && (!end || now < end) && EmptyClipboard()) {
+        const DWORD disabled = 0;
+        copied = Publish(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"),
+                         &disabled, sizeof(disabled)) &&
+            Publish(RegisterClipboardFormatW(L"CanUploadToCloudClipboard"),
+                    &disabled, sizeof(disabled)) &&
+            Publish(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
+        if (!copied) EmptyClipboard();
+        sequence = copied ? GetClipboardSequenceNumber() : 0;
+      }
+      CloseClipboard();
+    }
+    SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+    return copied;
+  }
+};
 }  // namespace
 
 void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner) {
   flutter::MethodChannel<Value> channel(
       messenger, "dev.keeplune/windows", &flutter::StandardMethodCodec::GetInstance());
+  flutter::MethodChannel<Value> content(
+      messenger, "dev.keeplune/content", &flutter::StandardMethodCodec::GetInstance());
+  content.SetMethodCallHandler(
+      [owner, clipboard = std::make_shared<Clipboard>()](const auto& call, auto result) {
+        if (call.method_name() == "copySensitiveText") {
+          result->Success(Value(clipboard->Copy(owner, call.arguments())));
+        } else if (call.method_name() == "clearSensitiveClipboard") {
+          result->Success(Value(clipboard->Clear(owner)));
+        } else {
+          result->NotImplemented();
+        }
+      });
   channel.SetMethodCallHandler([owner](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
       ChooseVault(owner, *result);
