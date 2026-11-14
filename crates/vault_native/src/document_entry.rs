@@ -178,6 +178,17 @@ mod tests {
             assert_eq!(status, 0);
             let recovery = crate::api::query_recovery_state(owner, source, registration).unwrap();
             assert!(matches!(recovery.disposition, crate::api::BridgeRecoveryDisposition::None));
+            use sha2::{Digest, Sha256};
+            let canonical = path.canonicalize().unwrap();
+            let id: String = Sha256::digest(canonical.as_os_str().as_encoded_bytes())
+                .iter().map(|byte| format!("{byte:02x}")).collect();
+            let damaged = dir.path().join(format!("recovery-{id}.klr"));
+            std::fs::write(&damaged, b"damaged synthetic recovery envelope").unwrap();
+            assert!(matches!(
+                crate::api::query_recovery_state(owner, source, registration),
+                Err(crate::api::BridgeRecoveryStateError::RecoveryRequired)
+            ));
+            std::fs::remove_file(damaged).unwrap();
             assert_eq!(kl_recovery_read_scope_unregister(owner, registration), 0);
             assert!(crate::api::query_recovery_state(owner, source, registration).is_err());
         }
