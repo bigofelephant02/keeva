@@ -23,6 +23,7 @@ import 'rust_recent_vaults.dart';
 import 'rust_workspace_metadata.dart';
 import 'document_files.dart';
 import 'linux_documents.dart';
+import 'windows_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
 import 'secure_input_access.dart';
@@ -125,6 +126,22 @@ PlatformServices _documentServices({
 }
 
 PlatformServices createPlatformServices(TargetPlatform platform) {
+  if (platform == TargetPlatform.windows) {
+    const files = WindowsDocumentFiles();
+    const channel = WindowsDocumentFiles.channel;
+    return _documentServices(
+      platform: platform,
+      runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
+          .parent.uri.resolve('vault_native.dll').toFilePath()),
+      files: files,
+      recentHistory: RustRecentVaults(
+        directory: () => _privateMetadataDirectory(channel, 'entryMetadataDirectory'),
+        files: files,
+      ),
+      metadataChannel: channel,
+      preferences: const JsonPreferenceReader(channel),
+    );
+  }
   if (platform == TargetPlatform.android) {
     // TODO: Bind a Rust-controlled writer once SAF supports conditional publication and recovery.
     const files = AndroidDocumentFiles();
