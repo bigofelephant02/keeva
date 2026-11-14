@@ -185,22 +185,57 @@ mod tests {
     fn staged_replacement_preserves_original_when_another_reader_denies_delete() {
         let directory = tempfile::tempdir().unwrap();
         let original = directory.path().join("synthetic.kdbx");
-        std::fs::write(&original, b"synthetic original").unwrap();
-        let staged = stage_encrypted(directory.path(), b"synthetic replacement").unwrap();
+        use vault_application::creation::NewVaultCodec;
+        let encode = |name| {
+            NewKdbxVault
+                .create(
+                    name,
+                    UnlockCredentials {
+                        password: Some("fixture-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap()
+        };
+        let before = encode("Synthetic original");
+        let after = encode("Synthetic replacement");
+        std::fs::write(&original, &before).unwrap();
+        let staged = stage_encrypted(directory.path(), &after).unwrap();
+        let independent_read = || {
+            use std::os::windows::process::CommandExt;
+            use std::process::{Command, Stdio};
+            if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
+                let mut child = Command::new(cli)
+                    .args(["db-info", "--quiet"])
+                    .arg(&original)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .unwrap();
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(b"fixture-only\n")
+                    .unwrap();
+                assert!(child.wait().unwrap().success());
+            }
+        };
         let reader = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
             .open(&original)
             .unwrap();
         let failure = staged.persist(&original).unwrap_err();
-        assert_eq!(std::fs::read(&original).unwrap(), b"synthetic original");
-        assert_eq!(
-            std::fs::read(&failure.path).unwrap(),
-            b"synthetic replacement"
-        );
+        assert_eq!(std::fs::read(&original).unwrap(), before);
+        assert_eq!(std::fs::read(&failure.path).unwrap(), after);
         drop(reader);
+        independent_read();
         failure.path.persist(&original).unwrap();
-        assert_eq!(std::fs::read(&original).unwrap(), b"synthetic replacement");
+        assert_eq!(std::fs::read(&original).unwrap(), after);
+        independent_read();
     }
 
     #[test]
