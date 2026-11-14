@@ -30,6 +30,33 @@ void main() {
     final selection = await files.reopen(File(fixture).absolute.path);
     final host = core.createDocumentHost();
     try {
+      final directory = await Directory.systemTemp.createTemp('keelune-creation-');
+      addTearDown(() => directory.delete(recursive: true));
+      final target = File('${directory.path}/new.kdbx');
+      const windows = MethodChannel('dev.keeplune/windows');
+      const attemptId = 'synthetic-creation';
+      final scope = (await windows.invokeMapMethod<String, Object?>(
+        'prepareCreationScope',
+        {'host': host.toInt(), 'attempt': attemptId, 'filename': 'new.kdbx',
+          'syntheticTarget': target.path},
+      ))!;
+      try {
+        final registration = BigInt.from(scope['registration']! as int);
+        final prepared = await core.prepareVaultCreation(
+          hostHandle: host, registration: registration, title: 'Synthetic',
+          password: 'fixture-only',
+        );
+        await core.runVaultCreation(hostHandle: host, request: prepared.request,
+          registration: registration, reconcile: false);
+        final activated = await services.vaultCreationAccess!.activate(
+          host: host.toInt(), request: prepared.request.toInt(),
+          registration: registration.toInt(), attempt: attemptId,
+        );
+        expect(activated.selection, target.path);
+        expect(await target.exists(), isTrue);
+      } finally {
+        await services.vaultCreationAccess!.close(attemptId);
+      }
       final source = await core.openDocumentSource(
         hostHandle: host,
         encryptedPath: selection.encryptedPath,

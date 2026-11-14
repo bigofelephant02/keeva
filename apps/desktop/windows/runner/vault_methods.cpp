@@ -334,7 +334,16 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
         return;
       }
       std::string path;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      const auto* synthetic = StringArgument(call.arguments(), "syntheticTarget");
+      if (!synthetic || synthetic->empty()) {
+        result->Error("file_access");
+        return;
+      }
+      path = *synthetic;
+#else
       ChooseVault(owner, *result, &filename, &path);
+#endif
       if (path.empty()) return;
       const auto dll = GetModuleHandleW(L"vault_native.dll");
       const auto open = dll ? reinterpret_cast<decltype(&kl_windows_creation_register)>(
