@@ -47,6 +47,14 @@ bool FlutterWindow::OnCreate() {
     } else if (call.method_name() == "cancel") {
       listening_for_lock_ = false;
       result->Success();
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+    } else if (call.method_name() == "postSyntheticSystemLock") {
+      if (PostMessageW(GetHandle(), WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, 0)) {
+        result->Success();
+      } else {
+        result->Error("system_lock_message_failed");
+      }
+#endif
     } else {
       result->NotImplemented();
     }

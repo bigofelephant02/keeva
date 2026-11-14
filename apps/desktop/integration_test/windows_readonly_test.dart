@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/platform/composition.dart';
@@ -49,7 +50,14 @@ void main() {
         sessionHandle: session.sessionHandle, epoch: session.epoch,
       );
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
-      core.lockVaultSessions(hostHandle: host);
+      final locked = services.systemLockEvents!.first.then((_) {
+        core.lockVaultSessions(hostHandle: host);
+      });
+      const channel = MethodChannel('dev.keeplune/session-lock');
+      // The stream installs its native subscription asynchronously.
+      await Future<void>.delayed(Duration.zero);
+      await channel.invokeMethod<void>('postSyntheticSystemLock');
+      await locked.timeout(const Duration(seconds: 10));
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isEmpty);
     } finally {
       core.closeDocumentHost(hostHandle: host);
