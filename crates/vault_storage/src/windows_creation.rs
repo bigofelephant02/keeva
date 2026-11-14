@@ -123,6 +123,55 @@ mod tests {
     use vault_application::{CoreHost, UnlockCredentials, creation::CreationError};
     use vault_kdbx::NewKdbxVault;
 
+    struct LostReceipt<'a>(WindowsNewVaultFile<'a>);
+
+    impl NewVaultStore for LostReceipt<'_> {
+        fn create(
+            &self,
+            encrypted: &[u8],
+            publication: &NewVaultPublication<'_>,
+        ) -> Result<EncryptedSnapshot, StorageError> {
+            self.0.create(encrypted, publication)?;
+            Err(StorageError::CommitUncertain)
+        }
+    }
+
+    #[test]
+    fn reconciles_a_published_candidate_after_losing_the_receipt() {
+        use std::sync::Arc;
+        use vault_application::creation::NewVaultPhase;
+
+        let directory = tempfile::tempdir().unwrap();
+        let destination = directory.path().join("synthetic.kdbx");
+        let store = LostReceipt(WindowsNewVaultFile {
+            destination: &destination,
+        });
+        let host = CoreHost::default();
+        let mut plan = host
+            .prepare_new_vault(
+                Arc::new(host.new_vault_ticket().unwrap()),
+                &NewKdbxVault,
+                "Synthetic",
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+
+        assert!(matches!(
+            plan.execute(&host, &store, false),
+            Err(CreationError::Storage(StorageError::CommitUncertain))
+        ));
+        assert_eq!(plan.phase(), NewVaultPhase::NeedsReconciliation);
+        let published = std::fs::read(&destination).unwrap();
+        assert_eq!(
+            plan.execute(&host, &store.0, true).unwrap(),
+            NewVaultPhase::Created
+        );
+        assert_eq!(std::fs::read(&destination).unwrap(), published);
+    }
+
     #[test]
     fn creates_a_vault_and_preserves_an_existing_destination() {
         let directory = tempfile::tempdir().unwrap();
