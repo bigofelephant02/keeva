@@ -55,6 +55,17 @@ void main() {
         );
         expect(activated.selection, target.path);
         expect(await target.exists(), isTrue);
+        const clientPath = String.fromEnvironment('KEELUNE_KEEPASSXC_CLI');
+        if (clientPath.isNotEmpty) {
+          final client = await Process.start(
+            clientPath, ['db-info', '--quiet', target.path],
+          );
+          final drained = Future.wait([client.stdout.drain<void>(), client.stderr.drain<void>()]);
+          client.stdin.writeln('fixture-only');
+          await client.stdin.close();
+          expect(await client.exitCode, 0);
+          await drained;
+        }
         selection = await files.refresh(activated.selection);
       } finally {
         await services.vaultCreationAccess!.close(attemptId);
