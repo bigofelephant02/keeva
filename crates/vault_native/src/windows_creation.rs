@@ -19,6 +19,33 @@ struct Destination {
 
 static DESTINATIONS: Mutex<BTreeMap<u64, Arc<Destination>>> = Mutex::new(BTreeMap::new());
 
+/// # Safety
+/// The host supplies a readable UTF-8 path and an aligned writable output.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_creation_register(
+    owner: u64,
+    path: *const u8,
+    length: usize,
+    output: *mut u64,
+) -> u32 {
+    crate::guard(|| {
+        if output.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { output.write(0) };
+        let path = unsafe { crate::bytes(path, length, 128 * 1024)? };
+        let path = std::str::from_utf8(path).map_err(|_| Status::InvalidArgument)?;
+        let handle = register(owner, PathBuf::from(path))?;
+        unsafe { output.write(handle) };
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_windows_creation_release(owner: u64, registration: u64) -> u32 {
+    crate::guard(|| cancel_destination(owner, registration))
+}
+
 pub(crate) fn register(owner: u64, path: PathBuf) -> Result<u64, Status> {
     if !path.is_absolute() {
         return Err(Status::InvalidArgument);
@@ -59,15 +86,19 @@ pub(crate) fn clear(owner: u64) {
 }
 
 pub(crate) fn cancel(owner: u64, handle: u64) -> Result<(), Error> {
-    let entry = destination(owner, handle).map_err(error)?;
+    cancel_destination(owner, handle).map_err(error)
+}
+
+fn cancel_destination(owner: u64, handle: u64) -> Result<(), Status> {
+    let entry = destination(owner, handle)?;
     entry
         .authority
         .host
         .cancel_new_vault(&entry.authority.ticket)
-        .map_err(|failure| error(Status::from(failure)))?;
+        .map_err(Status::from)?;
     DESTINATIONS
         .lock()
-        .map_err(|_| Error::Internal)?
+        .map_err(|_| Status::Internal)?
         .remove(&handle);
     Ok(())
 }
