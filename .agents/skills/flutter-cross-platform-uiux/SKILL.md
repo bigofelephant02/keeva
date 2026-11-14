@@ -3,23 +3,34 @@ name: flutter-cross-platform-uiux
 description: Design, implement, or review Flutter application UI across macOS, Windows, Linux, Android, and iOS, including adaptive layout, navigation, native window behavior, accessibility, and visual acceptance. Use for UI tasks; skip unrelated Core, storage, or business logic work.
 ---
 
-# Flutter cross-platform UI/UX
+# Keelune Flutter UI workflow
 
-Design one coherent product with layouts and interactions adapted to available space, input, and host-platform conventions. Apply only the parts relevant to the requested UI task; an isolated bug does not call for an application redesign.
+Use this skill for the requested UI change. Keep the scope tied to the user task.
 
-Before editing, inspect this repository's `AGENTS.md`, current plan/progress and relevant ADRs when available, plus existing Flutter theme, widgets, navigation, and platform adapters. Existing project decisions and the user's request take precedence over generic guidance here. In Keelune, Rust owns business state; keep domain logic out of widgets. Use the pinned Flutter toolchain with `fvm flutter`. Never expose synthetic vaults, credentials, diagnostics, or engineering acceptance information in the product UI.
+## Repository sources
 
-For substantial work, define the user task, layout behavior, interaction states, accessibility needs, and applicable verification before implementation. Reuse established components and theme tokens. Prefer constraint-based layout, native window controls, and narrow platform capability adapters. Preserve selection, edits, and focus through resize and lifecycle changes. Check sensitive content and lock behavior when platform events affect a window.
+Read [AGENTS.md](../../../AGENTS.md) for execution permissions and [handoff](../../../docs/specification/AGENT_HANDOFF.md) for current work. Then use:
 
-For Keelune visual and interaction decisions, read `docs/design/KEEPLUNE_UI_GUIDE.md` and follow its links to the latest user-approved references for the affected page. When the conversation mentions a recent HTML review, check the related design commits as well. Use the November 11 navigation review for Dashboard sidebar, favorites and list grouping, and the base Dashboard for proportions, color and detail hierarchy. A newer user decision takes precedence for the part it changes. Update conflicting guidance before applying the design to Flutter. Preview fixtures and demo actions stay in the preview. The references below are generic workflow guidance.
+- [Architecture](../../../docs/specification/architecture-boundaries.md) for Flutter UI, Rust business state, and platform capabilities.
+- [UI standard](../../../docs/design/KEEPLUNE_UI_GUIDE.md) for product design decisions and shared components.
+- [Change gates](../../../docs/specification/change-gates.md) for implementation, review, and evidence requirements.
+- [Unified HTML](../../../docs/design/reference/keelune-review.html) for the approved affected page and states. Continue page and component reviews in this file. The standalone Flutter design gallery was retired by the user on 2026-11-14; do not build or extend it as a design source.
 
-Use `docs/design/reference/keelune-review.html` as the single interactive HTML review file. Update its page views for subsequent reviews, including welcome, unlock, Dashboard and entry editing. Align Flutter after the relevant HTML changes are approved.
+The user's current instructions take precedence. Historical Dashboard HTML, screenshots, ADRs, and the old design handoff explain earlier decisions; they do not override the current standard. If guidance conflicts with an explicit user decision, update the affected current rule and record the change. Do not load the entire progress log to start an ordinary UI task.
 
-Read only the relevant reference:
+## Apply the design
 
-- [Design and layout](references/design-and-layout.md): design guidance, UI architecture, tokens, themes, responsive layout, navigation.
-- [Platform and interaction](references/platform-and-interaction.md): desktop/mobile conventions, window lifecycle, input, accessibility.
-- [Workflow and acceptance](references/workflow-and-acceptance.md): implementation process, visual/responsive/native checks, testing evidence, reporting.
-- [Documentation and decisions](references/documentation-and-decisions.md): project UI documentation, anti-patterns, tradeoff priorities.
+Identify the user task, affected states, approved reference, existing semantic components, and data/command source. Reuse `packages/keeplune_ui`; fix shared styling and feedback at the component level. Keep selection, focus, and unsubmitted form input in Flutter; business validation, persisted state, and policies belong in Rust. Platform differences enter through capability injection.
 
-Use current official platform/Flutter guidance for the actual target when platform details matter. Verify with applicable tests and running UI; a build or widget test does not prove native behavior, visual quality, or assistive-technology use. Report what was tested and what remains unverified without implying unsupported platforms are accepted.
+When design changes need review, update the unified HTML first. Once approved, align Flutter with it. An already approved design or an explicitly authorized repair does not require asking for approval again. Preview fixtures and demo controls stay outside the product.
+
+Use `fvm flutter`. Compare the implemented page and states with the approved reference, including long content, constrained windows, focus, and stable layout. Follow the change gates for evidence and the user's authorization for tests, builds, screenshots, and launching. A build proves compilation only. When runtime verification is deferred, record that limitation and keep visual acceptance open.
+
+## Read references only as needed
+
+The following are implementation methods; repository decisions and execution permissions govern their use.
+
+- [Design and layout](references/design-and-layout.md): tokens, themes, constraints, navigation.
+- [Platform and interaction](references/platform-and-interaction.md): window lifecycle, input, native behavior.
+- [Workflow and acceptance](references/workflow-and-acceptance.md): applicable verification methods and evidence.
+- [Documentation and decisions](references/documentation-and-decisions.md): decision recording and anti-patterns.

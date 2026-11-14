@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keelune · 统一 UI 设计稿</title>
+<title>Keelune · 统一 H5 设计稿</title>
+<!-- Current design source. Flutter gallery retired 2026-11-14.
+     Product rules: ../KEEPLUNE_UI_GUIDE.md; workflow: ../../specification/change-gates.md.
+     This prototype uses synthetic data. Its business simulations are not product implementations. -->
 <style>
 :root {
   --icon-neutral-container:#e9eef6; --icon-on-neutral-container:#465777;
@@ -592,13 +595,101 @@ form.entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg
   .gen-dialog button,.gen-dialog select,.gen-types label,.gen-extra summary,.gen-extra input[type=text] { min-height:44px; }
   .gen-length input { min-height:44px; }
 }
+
+/* Review-only index. Product states remain in access-view and dashboard-view. */
+#standards-view { max-width:1080px; margin:0 auto; padding:36px 24px 48px; }
+#standards-view * { box-sizing:border-box; }
+#standards-view h1 { margin:8px 0 12px; font-size:28px; line-height:1.3; }
+#standards-view h2 { margin:0 0 12px; font-size:17px; }
+#standards-view p { margin:0; line-height:1.7; }
+#standards-view .standard-intro { max-width:740px; color:#626c80; }
+#standards-view .standard-kicker { color:#116864; font-size:13px; font-weight:600; }
+#standards-view .standard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:24px; }
+#standards-view article { background:white; border:1px solid #dbe1ed; border-radius:14px; padding:22px; }
+#standards-view .standard-wide { grid-column:1/-1; }
+#standards-view .standard-colors { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:16px 0; }
+#standards-view .standard-swatch { display:block; height:48px; border-radius:10px; margin-bottom:8px; }
+#standards-view .standard-colors strong { font-size:13px; }
+#standards-view .standard-colors small { display:block; color:#626c80; margin-top:2px; }
+#standards-view .standard-list { padding-left:20px; margin:0; line-height:1.7; }
+#standards-view .standard-list li + li { margin-top:8px; }
+#standards-view a { color:#215779; text-underline-offset:3px; }
+#standards-view a:focus-visible { outline:2px solid #4d5ed2; outline-offset:3px; border-radius:3px; }
+#standards-view .standard-links { display:flex; flex-wrap:wrap; gap:12px 24px; margin-top:20px; }
+#standards-view .standard-note { margin-top:24px; font-size:13px; color:#626c80; }
+@media(max-width:620px) {
+  #standards-view { padding:24px 16px; }
+  #standards-view .standard-grid { grid-template-columns:1fr; }
+  #standards-view .standard-colors { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 </style>
 </head>
 <body>
 <nav class="review-pages" aria-label="设计稿页面">
+  <a href="#standards" data-review-page="standards">设计标准</a>
   <a href="#access" data-review-page="access">打开与解锁</a>
   <a href="#dashboard" data-review-page="dashboard">Dashboard 与条目编辑</a>
 </nav>
+<main id="standards-view" hidden aria-labelledby="standards-title">
+  <p class="standard-kicker">Keelune · 统一 H5 设计稿</p>
+  <h1 id="standards-title">一套设计语言，同一份页面基准</h1>
+  <p class="standard-intro">以现有确认稿为基线，统一维护打开、解锁、工作区与条目编辑。保留工具应用的秩序，用成对的颜色角色表达分类、操作与状态。正式产品通过 Flutter 共享组件实现。</p>
+  <div class="standard-links">
+    <a href="#access">查看打开与解锁</a><a href="#dashboard">查看工作区与条目</a>
+    <a href="../KEEPLUNE_UI_GUIDE.md">完整 UI 标准</a><a href="../../specification/change-gates.md">设计与实现核对要求</a>
+  </div>
+  <div class="standard-grid">
+    <article class="standard-wide">
+      <h2>颜色有分工</h2>
+      <p>大面积表面保持安静。分类色稳定对应对象，选中、焦点和危险动作分别表达。</p>
+      <div class="standard-colors">
+        <div><span class="standard-swatch" style="background:var(--icon-blue-container)"></span><strong style="color:var(--icon-on-blue-container)">蓝色 · 主操作与导航</strong><small>主次层级清楚</small></div>
+        <div><span class="standard-swatch" style="background:var(--icon-teal-container)"></span><strong style="color:var(--icon-on-teal-container)">青色 · 工具与验证码</strong><small>浅底与深色前景配对</small></div>
+        <div><span class="standard-swatch" style="background:var(--icon-orange-container)"></span><strong style="color:var(--icon-on-orange-container)">杏色 · 分组与添加</strong><small>辅助动作保持轻量</small></div>
+        <div><span class="standard-swatch" style="background:var(--icon-rose-container)"></span><strong style="color:var(--icon-on-rose-container)">莓红 · 收藏与分类</strong><small>危险动作另按语义反馈</small></div>
+      </div>
+      <p class="standard-intro">同一个色相可承担不同语义，需结合文字、图形、形状与位置辨认。深色和增强对比在对应页面切换评审。</p>
+    </article>
+    <article>
+      <h2>图标与操作各有重量</h2>
+      <ul class="standard-list">
+        <li>主导航用纯色圆底和白色图形；默认条目用浅色圆角方块与深色图形。</li>
+        <li>工具与分组用浅色圆底。复制、显示、移除保持轻量命令图标。</li>
+        <li>同一条目在列表、阅读和编辑中沿用同色同形；视觉中心按图形轮廓校准。</li>
+        <li>密码行按钮尺寸一致；生成平时只留青色图形，移除悬停用淡红底。</li>
+      </ul>
+    </article>
+    <article>
+      <h2>编辑与阅读共享结构</h2>
+      <ul class="standard-list">
+        <li>保留标题、字段与元信息的阅读轴，编辑时字段原位变为输入。</li>
+        <li>标题必填且不可移除；字段管理直接发生在编辑页面。</li>
+        <li>取消用浅蓝灰；保存未修改时灰色，已修改时实色蓝。</li>
+        <li>生成器的候选区、底栏和按钮稳定；长内容在内部滚动。</li>
+      </ul>
+    </article>
+    <article>
+      <h2>反馈轻量，状态明确</h2>
+      <ul class="standard-list">
+        <li>正常成功直接完成，短时反馈用 Toast；失败保留输入和当前内容。</li>
+        <li>可编辑不额外标状态，只读才显示。库信息在解锁列表与工作区共用浮窗。</li>
+        <li>指针点击后不残留焦点装饰，键盘 Tab 保留清楚的焦点提示。</li>
+        <li>一次性验证码仅在登录条目默认提供入口，已有配置继续可见。</li>
+      </ul>
+    </article>
+    <article>
+      <h2>从设计走到实现</h2>
+      <ul class="standard-list">
+        <li>在本文件评审相关页面与状态，再将确认结果应用到 Flutter 共享组件。</li>
+        <li>规则、数据持久化和状态归 Rust；平台只提供系统原子能力。</li>
+        <li>按受影响范围对照宽窄窗口、长内容、空态、错误和键盘操作。</li>
+        <li>设计确认、代码实现、运行核对和用户验收分别记录。</li>
+      </ul>
+    </article>
+  </div>
+  <p class="standard-note">2026-11-14 整理。独立 Flutter 设计工作台已废弃。本页是现行标准的可视索引；页面演示均使用合成数据，演示逻辑不进入产品。</p>
+</main>
+
 <svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
 <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
 <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
@@ -2468,18 +2559,20 @@ if (new URLSearchParams(location.search).has('edit')) editSelectedEntry();
 </script>
 <script>
 (() => {
-  const views = {access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view')};
+  const views = {standards:document.getElementById('standards-view'),access:document.getElementById('access-view'),dashboard:document.getElementById('dashboard-view')};
   const links = document.querySelectorAll('[data-review-page]');
   const generator = document.getElementById('generator');
   function showPage() {
-    const page = location.hash === '#dashboard' || (!location.hash && new URLSearchParams(location.search).has('edit')) ? 'dashboard' : 'access';
+    const requested = location.hash.slice(1);
+    const page = Object.hasOwn(views, requested) ? requested :
+      new URLSearchParams(location.search).has('edit') ? 'dashboard' : 'access';
     if (generator.open) generator.close();
     for (const [name, view] of Object.entries(views)) view.hidden = name !== page;
     for (const link of links) {
       if (link.dataset.reviewPage === page) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
-    views[page].append(generator);
+    if (page !== 'standards') views[page].append(generator);
     window.dispatchEvent(new Event('resize'));
   }
   window.addEventListener('hashchange', showPage);

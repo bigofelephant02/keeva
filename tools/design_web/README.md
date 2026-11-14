@@ -1,5 +1,7 @@
 # Keelune dynamic-color study
 
+> Historical color study. Since 2026-11-14 all page and component design reviews use the [unified H5](../../docs/design/reference/keelune-review.html). This experiment is not a current design source.
+
 Internal H5 design preview, no vault connection. Edits exist only in page memory.
 
 ```sh

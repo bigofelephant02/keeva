@@ -1,5 +1,7 @@
 # Documentation and decisions
 
+Keelune already maintains [architecture principles](../../../../docs/specification/architecture-boundaries.md), [UI standards](../../../../docs/design/KEEPLUNE_UI_GUIDE.md), and [change gates](../../../../docs/specification/change-gates.md). Update those sources rather than creating parallel rulebooks.
+
 ## 16. Project Documentation
 
 For projects that do not already have equivalent documentation, recommend maintaining:

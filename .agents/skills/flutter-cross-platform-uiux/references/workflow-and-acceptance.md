@@ -1,5 +1,7 @@
 # Workflow and acceptance
 
+For Keelune, apply the [change gates](../../../../docs/specification/change-gates.md) within the execution permissions in [AGENTS.md](../../../../AGENTS.md) and the user’s current request. The stages below describe available methods; they do not independently authorize tests, builds, application launches, or full acceptance campaigns.
+
 ## 11. UI Design & Implementation Workflow
 
 Always follow the stages relevant to the task.
@@ -47,7 +49,7 @@ Otherwise, proceed using established project conventions and document important 
 5. Implement interaction states.
 6. Preserve native window behavior.
 7. Implement keyboard, mouse, and touch handling where relevant.
-8. Add appropriate tests.
+8. Add tests where they verify meaningful behavior and are appropriate to the change.
 9. Avoid unnecessary dependencies.
 10. Keep code readable and maintainable.
 
@@ -57,7 +59,7 @@ Do not optimize only for a single screenshot size.
 
 Verify functionality, visual appearance, and platform behavior.
 
-Perform applicable static checks, widget tests, integration tests, Golden tests, and live UI validation.
+When authorized, select the checks that establish the affected behavior. Static checks, widget tests, integration tests, Golden tests, and live UI validation provide different evidence; an isolated fix does not require all of them.
 
 Capture screenshots from a running application when supported by the environment.
 

@@ -1,11 +1,8 @@
 # Keelune 开发约定
 
 - 第一原则（2026-11-12 用户重申）：Flutter 负责共享 UI、导航与用户交互。Rust 负责跨平台业务规则、状态和持久化，包括最近记录、收藏等应用数据的增删、去重、排序、上限与迁移。平台适配器只提供依赖操作系统的原子能力，例如文件引用、系统授权、窗口、菜单与剪贴板读写。增加第二个平台时只补能力实现，共用同一条产品流程。
-- Keelune V1 的产品范围与验收以 `docs/specification/Keelune_V1_SPEC.md` 为准，当前执行入口见 `docs/specification/AGENT_HANDOFF.md`。旧计划和 ADR 仅作历史证据。
-- 早期开发计划、进度、ADR 和验收证据见 `docs/archive/README.md`。完成切片后更新 `docs/specification/progress.md` 的实际进度。
-- Rust 为业务状态源。Domain/Application 不依赖 Flutter、FRB、Swift/Kotlin 或具体 KDBX 库。第三方类型在适配器内转换。
-- 2026-10-30 用户确认的架构边界：Flutter 负责全部内容界面、表单、导航和交互流程（包括应用设置与当前库设置）；Rust 负责密码库状态、校验、修改、保存、备份和恢复规则，通过类型化 FRB 接口提供能力；Swift 只保留必须依赖 macOS 的窗口、系统菜单、文件授权/协调、安全输入、剪贴板和系统事件等窄适配器。原生窗口优先不等于用 SwiftUI 实现内容页面。
-- 不在 Swift 新增密码库业务规则、业务状态副本或用户流程编排，不在 Flutter 重建 Rust 业务状态机。现有 SwiftUI 设置内容、CoreBridge 中按业务命令分支的编排属于迁移债务，逐步迁至 Flutter/Rust，并删除对应旧路径；不能长期保留两套流程、两套状态源或异常回退。迁移不得绕过原生文件能力、事务/备份合同和 lock/shutdown 撤销。执行边界和验收见 `docs/specification/architecture-boundaries.md`。
+- 项目开发先看三个入口：[架构原则](docs/specification/architecture-boundaries.md)、[UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md)、[变更门禁](docs/specification/change-gates.md)。按本次改动取用相关章节。V1 产品范围以 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 为准。
+- 跨会话接手从 [开发交接](docs/specification/AGENT_HANDOFF.md) 开始。当前欠账查 [平台能力清单](docs/specification/platform-interface-migration.md)，发布验收查 [开放任务](docs/specification/TASKS.md)。完成切片后把实际证据记入 [进度记录](docs/specification/progress.md)。旧计划和 ADR 按历史证据使用。
 - 架构统一先逐项核对最新产品范围。用户明确删除或暂不做的功能，即使已有实现，也要移除所有入口及专用 Flutter、Rust、平台适配、通道、绑定和过时测试。共用代码仅在仍有保留功能调用时保留，不能只藏按钮，也不能把旧功能迁到新架构。
 - 只使用合成数据库和合成凭据验证，不读取真实用户密码库，不记录主密码、字段内容、解密模型或完整投影。
 - 未经 F2 独立客户端互操作与故障恢复验证，不增加真实用户数据库覆盖写入路径。测试低成本 KDF 只能存在于测试/显式开发 fixture 中。
@@ -49,11 +46,10 @@
 - 启动本地版前正常退出正在运行的正式版，保护未保存内容，不强退。用户测试期间保留这份本地build应用，测试结束再正常退出/注销/清理，不因一般的隔离包清理规则提前删除正在测试的应用。
 - 日志不记录密码、字段值、解密模型、完整投影、书签原文或访问令牌；不将用户测试运行日志提交到仓库。
 
-## 设计系统阶段（2026-11-02）
+## UI 开发
 
-- 用户确认macOS风格，Flutter实现共享视觉语言，并充分考虑iOS/Android。当前先完善规范、Token、独立组件/页面样板，再按确认结果迁移正式产品；不继续边改业务边临时定样式。
-- 2026-11-06 用户将独立设计预览应用命名为「Keelune 设计稿」。源码位于tools/design_gallery，共享候选位于packages/keeplune_ui。用户明确要求原生响应式页面，不能用H5/WebView、固定画布或手机框代替真实窗口约束。输入Profile只调整控件/交互，不冒充真机。
-- 仅为用户看效果构建/运行独立工作台，不安装Applications，不连接Rust/真实库，不暴露产品调试入口，不运行整套密码库验证。工作台评审期间可临时保留本地开发应用，结束后正常退出、注销并清理，不作为正式用户软件交付。
+- 正式内容界面以 [UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md) 和用户已确认的 [统一 HTML](docs/design/reference/keelune-review.html) 为准。Flutter 设计、实现和验收按上方项目 skill 取用相关材料。
+- 2026-11-14 用户废弃独立 Flutter 设计工作台。后续以 `docs/design/reference/keelune-review.html` 为唯一 H5 设计稿，所有页面和组件评审在同一文件维护。`tools/design_gallery`、旧配色实验和旧 HTML 仅作历史材料，不再构建或扩展为并行设计基准。正式产品继续使用 Flutter 原生共享组件实现；H5 演示不进入产品，也不承担真实业务规则。
 
 ## 修复交付工作流（2026-11-03，用户明确要求）
 
@@ -63,4 +59,4 @@
 ## 共享控件边界（2026-11-03）
 
 - 产品页面通过 packages/keeplune_ui 的语义/兼容组件创建按钮、输入、菜单、选择、列表、提示和浮层，不直接新增原始 Material 交互控件来逐页调样式。布局原语、路由API、类型合同与原生系统控件不在此限制内。已有业务专用控件组合共享组件，不另写状态反馈。
-- 外形、排版、密度、对齐和反馈遵循项目Apple式工具语言；色彩使用MD Fidelity与配对语义角色。按压不使用大块默认灰底、水波纹或按钮投影，键盘焦点与系统输入语义必须保留。
+- 控件的外形、色彩与交互状态以 [UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md) 为准。保留键盘焦点与系统输入语义。
