@@ -108,6 +108,31 @@ mod tests {
     use super::*;
     use crate::api::{BridgeUnlockError, lock_vault_sessions};
     use crate::typed_unlock::attempts::unlock_and_claim;
+    #[cfg(windows)]
+    #[test]
+    fn windows_created_vault_can_be_opened_and_claimed() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("created.kdbx");
+        let owner = crate::api::create_document_host().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let ticket = host.new_vault_ticket().unwrap();
+        host.create_vault(
+            &ticket,
+            &vault_kdbx::NewKdbxVault,
+            "Synthetic",
+            vault_application::UnlockCredentials {
+                password: Some("fixture-only"),
+                keyfile: None,
+            },
+            &vault_storage::windows_creation::WindowsNewVaultFile { destination: &path },
+        ).unwrap();
+        let source = crate::api::open_document_source(owner, path.to_str().unwrap().into()).unwrap();
+        let unlocked = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
+        assert!(!unlocked.editable);
+        assert_eq!(unlocked.vault_name.as_deref(), Some("Synthetic"));
+        crate::api::close_document_host(owner).unwrap();
+    }
     #[test]
     fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
