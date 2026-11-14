@@ -10,6 +10,7 @@
 #include <ctime>
 #include <cstring>
 #include <memory>
+#include <map>
 
 #include "utils.h"
 #include "../../../../crates/vault_native/include/keeplune.h"
@@ -19,7 +20,7 @@ using Value = flutter::EncodableValue;
 using Result = flutter::MethodResult<Value>;
 using Microsoft::WRL::ComPtr;
 
-void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = nullptr) {
+void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = nullptr, std::string* picked = nullptr) {
   ComPtr<IFileDialog> dialog;
   HRESULT status = CoCreateInstance(proposed ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
       CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf()));
@@ -45,7 +46,9 @@ void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = null
   if (SUCCEEDED(status)) {
     auto selected = Utf8FromUtf16(path);
     CoTaskMemFree(path);
-    result.Success(Value(selected));
+    if (selected.empty()) result.Error("file_access");
+    else if (picked) *picked = std::move(selected);
+    else result.Success(Value(selected));
   } else {
     result.Error("file_access");
   }
@@ -139,6 +142,26 @@ void RecoveryScope(const Value* arguments, bool prepare, Result& result) {
   }
   result.Success(Value(static_cast<int64_t>(registration)));
 }
+const std::string* StringArgument(const Value* arguments, const char* name) {
+  const auto* value = Argument(arguments, name);
+  return value ? std::get_if<std::string>(value) : nullptr;
+}
+
+struct CreationTarget {
+  uint64_t host;
+  uint64_t registration;
+  std::string path;
+  Value selection;
+};
+
+Value CreationScope(const CreationTarget& target, const std::string& attempt) {
+  return Value(flutter::EncodableMap{
+      {Value("host"), Value(static_cast<int64_t>(target.host))},
+      {Value("registration"), Value(static_cast<int64_t>(target.registration))},
+      {Value("selection"), target.selection},
+      {Value("ticket"), Value(attempt)}});
+}
+
 struct WebsiteLaunch {
   HWND owner;
   uint64_t host;
@@ -284,10 +307,10 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
           result->NotImplemented();
         }
       });
-  channel.SetMethodCallHandler([owner](const auto& call, auto result) {
+  channel.SetMethodCallHandler([owner, targets = std::make_shared<std::map<std::string, CreationTarget>>()](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
       ChooseVault(owner, *result);
-    } else if (call.method_name() == "chooseVaultCreationTarget") {
+    } else if (call.method_name() == "prepareCreationScope") {
       const auto* value = Argument(call.arguments(), "filename");
       const auto* name = value ? std::get_if<std::string>(value) : nullptr;
       if (!name || name->empty() || name->size() > 255 ||
@@ -304,7 +327,72 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
         return;
       }
       const std::wstring filename(proposed, length);
-      ChooseVault(owner, *result, &filename);
+      const auto host = ReadIntegerArgument(call.arguments(), "host");
+      const auto* attempt = StringArgument(call.arguments(), "attempt");
+      if (!host || !attempt || attempt->empty() || targets->count(*attempt)) {
+        result->Error("file_access");
+        return;
+      }
+      std::string path;
+      ChooseVault(owner, *result, &filename, &path);
+      if (path.empty()) return;
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto open = dll ? reinterpret_cast<decltype(&kl_windows_creation_register)>(
+          GetProcAddress(dll, "kl_windows_creation_register")) : nullptr;
+      uint64_t registration = 0;
+      if (!open || open(host, reinterpret_cast<const uint8_t*>(path.data()),
+                       path.size(), &registration) != KL_OK) {
+        result->Error("file_access");
+        return;
+      }
+      const auto* selection = StringArgument(call.arguments(), "selection");
+      auto inserted = targets->emplace(*attempt, CreationTarget{
+          host, registration, std::move(path), selection ? Value(*selection) : Value()});
+      result->Success(CreationScope(inserted.first->second, *attempt));
+    } else if (call.method_name() == "renewCreationScope" ||
+               call.method_name() == "activateCreatedVault" ||
+               call.method_name() == "endCreationScope") {
+      const auto* attempt = StringArgument(call.arguments(), "attempt");
+      auto target = attempt ? targets->find(*attempt) : targets->end();
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      if (call.method_name() == "endCreationScope") {
+        if (target == targets->end()) {
+          result->Success(Value(false));
+          return;
+        }
+        const auto close = dll ? reinterpret_cast<decltype(&kl_windows_creation_release)>(
+            GetProcAddress(dll, "kl_windows_creation_release")) : nullptr;
+        const auto status = close ? close(target->second.host, target->second.registration)
+                                  : KL_STORAGE_UNAVAILABLE;
+        if (status == KL_OK || status == KL_INVALID_HANDLE) {
+          targets->erase(target);
+          result->Success(Value(status == KL_OK));
+          return;
+        }
+      } else if (target != targets->end()) {
+        const auto& selected = target->second;
+        const auto host = ReadIntegerArgument(call.arguments(), "host");
+        const auto request = ReadIntegerArgument(call.arguments(), "request");
+        if (host == selected.host && request == selected.registration) {
+          if (call.method_name() == "renewCreationScope") {
+            result->Success(CreationScope(selected, *attempt));
+            return;
+          }
+          const auto verify = dll ? reinterpret_cast<decltype(&kl_windows_creation_verify)>(
+              GetProcAddress(dll, "kl_windows_creation_verify")) : nullptr;
+          const auto registration = ReadIntegerArgument(call.arguments(), "registration");
+          uint8_t verified = 0;
+          if (verify && registration == selected.registration &&
+              verify(host, request, registration, &verified) == KL_OK && verified == 1) {
+            const auto basename = std::filesystem::u8path(selected.path).filename();
+            result->Success(Value(flutter::EncodableMap{
+                {Value("selection"), Value(selected.path)},
+                {Value("name"), Value(Utf8FromUtf16(basename.c_str()))}}));
+            return;
+          }
+        }
+      }
+      result->Error("file_access");
     } else if (call.method_name() == "entryMetadataDirectory") {
       MetadataDirectory(*result);
     } else if (call.method_name() == "prepareDocumentRecoveryReadScope" ||

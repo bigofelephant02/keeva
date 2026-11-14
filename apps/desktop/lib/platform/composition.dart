@@ -138,6 +138,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         directory: () => _privateMetadataDirectory(channel, 'entryMetadataDirectory'),
         files: files,
       ),
+      creation: const ChannelVaultCreationAccess(channel),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
     );
