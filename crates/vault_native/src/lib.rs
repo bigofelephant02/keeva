@@ -17,8 +17,10 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 mod acceptance_probe;
 mod api;
 mod app_preferences;
-#[cfg(any(all(windows, test), all(unix, feature = "local-product")))]
+#[cfg(any(windows, all(unix, feature = "local-product")))]
 mod creation_receipt;
+#[cfg(windows)]
+mod windows_creation;
 mod backup_location;
 mod clipboard_policy;
 mod document_entry;
@@ -310,6 +312,8 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 }
 
 fn retire_host_capabilities(handle: u64) {
+    #[cfg(windows)]
+    windows_creation::clear(handle);
     #[cfg(windows)]
     windows_recovery::clear(handle);
     protected_keychain::registration::clear(Some(handle), None, true);

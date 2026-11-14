@@ -2807,7 +2807,11 @@ pub fn prepare_vault_creation(
     {
         super::local::vault_creation::prepare(host_handle, registration, &title, &password)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_creation::prepare(host_handle, registration, &title, &password)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, registration, title, password);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -2821,7 +2825,11 @@ pub fn query_vault_creation(
     {
         super::local::vault_creation::query(host_handle, registration)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_creation::query(host_handle, registration)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, registration);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -2837,7 +2845,11 @@ pub fn run_vault_creation(
     {
         super::local::vault_creation::run(host_handle, request, registration, reconcile)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_creation::run(host_handle, request, registration, reconcile)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, request, registration, reconcile);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -2851,7 +2863,11 @@ pub fn cancel_vault_creation(
     {
         super::local::vault_creation::cancel(host_handle, request)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_creation::cancel(host_handle, request)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, request);
         Err(BridgeVaultCreationError::InvalidHandle)
