@@ -103,7 +103,7 @@ fn windows_snapshot_handle_blocks_writes_until_released() {
     std::fs::remove_file(&path).unwrap();
 }
 
-#[cfg(all(test, unix, feature = "local-product"))]
+#[cfg(all(test, any(windows, all(unix, feature = "local-product"))))]
 mod tests {
     use super::*;
     use crate::api::{BridgeUnlockError, lock_vault_sessions};
