@@ -167,7 +167,14 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
                     _ => Error::StorageUnavailable,
                 })
         })
-        .map_err(|_| Error::StaleEpoch)??;
+        .map_err(|failure| match failure {
+            vault_domain::CoreError::InvalidHandle => Error::InvalidHandle,
+            vault_domain::CoreError::StaleEpoch => Error::StaleEpoch,
+            vault_domain::CoreError::Conflict => Error::Conflict,
+            vault_domain::CoreError::NotFound => Error::NotFound,
+            vault_domain::CoreError::ResourceLimit => Error::ResourceLimit,
+            _ => Error::Internal,
+        })?;
     if hosts().get(owner).is_err()
         || !LEASES
             .lock()
@@ -181,6 +188,6 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         source,
         source_epoch: lease.epoch,
         registration,
-        disposition,
+        disposition: disposition?,
     })
 }
