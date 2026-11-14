@@ -21,6 +21,20 @@ pub struct WindowsNewVaultFile<'a> {
 
 impl WindowsNewVaultFile<'_> {
     fn pin_destination(&self) -> Result<(&Path, Vec<File>), StorageError> {
+        use std::path::Component;
+        let mut components = self.destination.components();
+        let local_drive = matches!(components.next(),
+            Some(Component::Prefix(prefix)) if matches!(prefix.kind(),
+                std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)));
+        if !local_drive
+            || components.next() != Some(Component::RootDir)
+            || components.any(|part| match part {
+                Component::Normal(name) => name.as_encoded_bytes().contains(&b':'),
+                _ => true,
+            })
+        {
+            return Err(StorageError::InvalidLocator);
+        }
         let parent = self
             .destination
             .parent()
@@ -129,6 +143,19 @@ mod tests {
     use super::*;
     use vault_application::{CoreHost, UnlockCredentials, creation::CreationError};
     use vault_kdbx::NewKdbxVault;
+
+    #[test]
+    fn rejects_alternate_streams_and_device_paths() {
+        for path in [r"C:\vault.kdbx:stream", r"\\.\C:\vault.kdbx"] {
+            let store = WindowsNewVaultFile {
+                destination: Path::new(path),
+            };
+            assert!(matches!(
+                store.pin_destination(),
+                Err(StorageError::InvalidLocator)
+            ));
+        }
+    }
 
     struct LostReceipt<'a>(WindowsNewVaultFile<'a>);
 
