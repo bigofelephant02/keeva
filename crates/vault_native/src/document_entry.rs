@@ -203,6 +203,13 @@ mod tests {
         ));
         let token = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!token.editable);
+        #[cfg(windows)]
+        assert!(matches!(
+            crate::api::authorize_vault_editing(
+                owner, source, 0, token.session_handle, token.epoch, 0, None, None,
+            ),
+            Err(crate::api::BridgeEditingAuthorizationError::UnsupportedFormat)
+        ));
         lock_vault_sessions(owner).unwrap();
         let host = crate::hosts().get(owner).unwrap();
         assert!(host.host_snapshot().unwrap().sessions.is_empty());
