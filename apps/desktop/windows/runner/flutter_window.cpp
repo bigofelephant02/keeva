@@ -1,6 +1,9 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <wtsapi32.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -28,10 +31,32 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterWindowsVaultMethods(flutter_controller_->engine()->messenger(), GetHandle());
+  session_notifications_ =
+      WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION) != FALSE;
+  flutter::MethodChannel<flutter::EncodableValue> lock_channel(
+      flutter_controller_->engine()->messenger(), "dev.keeplune/session-lock",
+      &flutter::StandardMethodCodec::GetInstance());
+  lock_channel.SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "listen") {
+      if (!session_notifications_) {
+        result->Error("system_lock_unavailable");
+        return;
+      }
+      listening_for_lock_ = true;
+      result->Success();
+    } else if (call.method_name() == "cancel") {
+      listening_for_lock_ = false;
+      result->Success();
+    } else {
+      result->NotImplemented();
+    }
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+#ifndef KEELUNE_HEADLESS_INTEGRATION
     this->Show();
+#endif
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -43,6 +68,11 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  if (session_notifications_) {
+    WTSUnRegisterSessionNotification(GetHandle());
+    session_notifications_ = false;
+  }
+  listening_for_lock_ = false;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -54,6 +84,14 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (flutter_controller_ && listening_for_lock_ &&
+      ((message == WM_WTSSESSION_CHANGE && wparam == WTS_SESSION_LOCK) ||
+       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND))) {
+    const auto envelope =
+        flutter::StandardMethodCodec::GetInstance().EncodeSuccessEnvelope();
+    flutter_controller_->engine()->messenger()->Send(
+        "dev.keeplune/session-lock", envelope->data(), envelope->size());
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

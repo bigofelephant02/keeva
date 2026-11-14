@@ -1,0 +1,59 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/recovery_directory_access.dart';
+import 'package:keeplune/bridge/recovery_state.dart';
+import 'package:keeplune/src/rust/api.dart' as core;
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Windows host opens a synthetic read-only vault', (_) async {
+    const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+    expect(fixture, isNotEmpty);
+    final services = createPlatformServices(TargetPlatform.windows);
+    await services.requireCoreRuntime().initialize();
+    final files = services.vaultFiles! as DocumentFiles;
+    final selection = await files.reopen(File(fixture).absolute.path);
+    final host = core.createDocumentHost();
+    try {
+      final source = await core.openDocumentSource(
+        hostHandle: host,
+        encryptedPath: selection.encryptedPath,
+      );
+      core.adoptVaultSource(candidateHost: host, candidateSource: source);
+      final directories = DocumentRecoveryDirectoryAccess(
+        files.requireRecoveryRead(), host, source,
+      );
+      final route = await prepareRecoveryForUnlock(
+        selection: selection.id,
+        readAccess: directories.borrowRead,
+        cleanupAccess: null,
+        isCurrent: () => true,
+      );
+      expect(route, VaultUnlockRoute.ordinary);
+      final attempt = core.prepareUnlockAttempt(
+        hostHandle: host, sourceHandle: source,
+      );
+      final session = await core.unlockVault(
+        hostHandle: host, sourceHandle: source, password: 'fixture-only',
+        requestEditable: false, unlockAttempt: attempt,
+      );
+      expect(session.editable, isFalse);
+      core.claimUnlockAttempt(
+        hostHandle: host, sourceHandle: source, attempt: attempt,
+        sessionHandle: session.sessionHandle, epoch: session.epoch,
+      );
+      expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
+      core.lockVaultSessions(hostHandle: host);
+      expect((await core.hostStateTyped(hostHandle: host)).sessions, isEmpty);
+    } finally {
+      core.closeDocumentHost(hostHandle: host);
+      await files.release(selection.id);
+    }
+  });
+}
