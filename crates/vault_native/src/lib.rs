@@ -313,6 +313,8 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 
 fn retire_host_capabilities(handle: u64) {
     #[cfg(windows)]
+    creation_flow::clear(Some(handle));
+    #[cfg(windows)]
     windows_creation::clear(handle);
     #[cfg(windows)]
     windows_recovery::clear(handle);
