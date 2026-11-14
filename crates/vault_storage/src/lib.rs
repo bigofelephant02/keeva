@@ -12,6 +12,8 @@ pub mod authorized;
 pub mod backup;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod creation;
+#[cfg(all(windows, feature = "windows-create"))]
+pub mod windows_creation;
 #[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod fd_directory;
 #[cfg(all(unix, feature = "quick-unlock-store"))]
