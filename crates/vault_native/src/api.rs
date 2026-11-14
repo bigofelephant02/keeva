@@ -1710,7 +1710,8 @@ mod tests {
                 .all(|byte| (b'1'..=b'8').contains(&byte))
         );
         let phrase = generate_standalone_passphrase(6, "-".into()).unwrap();
-        assert_eq!(phrase.value.split('-').count(), 6);
+        // The source wordlist includes hyphenated words.
+        assert!(phrase.value.split('-').count() >= 6);
         assert_eq!(phrase.entropy_bits, 77);
         assert!(matches!(
             generate_standalone_passphrase(6, "/".into()),
