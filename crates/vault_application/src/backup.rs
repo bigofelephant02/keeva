@@ -89,6 +89,14 @@ pub struct BackupIndex {
 }
 
 impl BackupIndex {
+    pub fn latest_snapshot_on_utc_day(&self, now: u64) -> Option<&BackupDescriptor> {
+        self
+            .entries()
+            .iter()
+            .filter(|entry| entry.unix_seconds / 86_400 == now / 86_400)
+            .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
+    }
+
     pub fn new(vault_id: &str, limit: usize) -> Result<Self, CoreError> {
         let probe = BackupDescriptor {
             vault_id: vault_id.to_owned(),

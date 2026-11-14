@@ -249,7 +249,7 @@ impl<'a> BackupWorkspace<'a> {
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         if kind == BackupKind::Automatic {
             let index = self.load_index()?;
-            if let Some(descriptor) = Self::daily_snapshot(&index, now) {
+            if let Some(descriptor) = index.latest_snapshot_on_utc_day(now) {
                 let name = descriptor.file_name().map_err(|_| BackupError::Corrupt)?;
                 if self.snapshot_size(&name)? == 0 {
                     return Err(BackupError::Corrupt);
@@ -268,13 +268,6 @@ impl<'a> BackupWorkspace<'a> {
         Ok(())
     }
 
-    fn daily_snapshot(index: &BackupIndex, now: u64) -> Option<&BackupDescriptor> {
-        index
-            .entries()
-            .iter()
-            .filter(|entry| entry.unix_seconds / 86_400 == now / 86_400)
-            .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
-    }
     // Caller holds operation_lock across the complete index RMW and rotation.
     fn create_snapshot_locked(
         &self,
@@ -385,7 +378,7 @@ impl<'a> BackupWorkspace<'a> {
     #[cfg(test)]
     fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
         let index = self.load_index()?;
-        Ok(Self::daily_snapshot(&index, now).is_none())
+        Ok(index.latest_snapshot_on_utc_day(now).is_none())
     }
 
     fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
