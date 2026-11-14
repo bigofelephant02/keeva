@@ -14,7 +14,11 @@ def macos_build_environment():
     # cc-rs (including FRB C glue) otherwise defaults to the build host SDK's
     # minimum. Pass the same target to Cargo and Flutter, overriding host-local
     # settings so the static library cannot silently require a newer OS.
-    return dict(os.environ, MACOSX_DEPLOYMENT_TARGET=targets.pop())
+    # The pinned Rust toolchain's Mach-O stripping can misalign proc-macro
+    # LINKEDIT tables rejected by current dyld (rust-lang/rust#157750). Keep
+    # Cargo artifacts unstripped; Xcode handles the final app's symbol policy.
+    return dict(os.environ, MACOSX_DEPLOYMENT_TARGET=targets.pop(),
+                CARGO_PROFILE_RELEASE_STRIP='none')
 
 
 def verify_macos_deployment(binary):
