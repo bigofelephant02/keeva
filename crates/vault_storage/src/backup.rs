@@ -277,20 +277,8 @@ impl<'a> BackupWorkspace<'a> {
         require_retained: bool,
     ) -> Result<BackupDescriptor, BackupError> {
         let mut index = self.load_index()?;
-        let sequence = index
-            .entries()
-            .iter()
-            .map(|entry| entry.sequence)
-            .max()
-            .unwrap_or(0)
-            .checked_add(1)
-            .ok_or(BackupError::ResourceLimit)?;
-        let descriptor = BackupDescriptor {
-            vault_id: self.vault_id.clone(),
-            unix_seconds: now,
-            kind,
-            sequence,
-        };
+        let descriptor = index.next_descriptor(kind, now).map_err(|_| BackupError::ResourceLimit)?;
+        let sequence = descriptor.sequence;
         let name = descriptor.file_name().map_err(|_| BackupError::Invalid)?;
         if require_retained && kind == BackupKind::Automatic {
             let mut points: Vec<_> = index

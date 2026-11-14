@@ -89,9 +89,28 @@ pub struct BackupIndex {
 }
 
 impl BackupIndex {
+    pub fn next_descriptor(
+        &self,
+        kind: BackupKind,
+        now: u64,
+    ) -> Result<BackupDescriptor, CoreError> {
+        let sequence = self
+            .entries
+            .iter()
+            .map(|entry| entry.sequence)
+            .max()
+            .unwrap_or(0)
+            .checked_add(1)
+            .ok_or(CoreError::ResourceLimit)?;
+        Ok(BackupDescriptor {
+            vault_id: self.vault_id.clone(),
+            unix_seconds: now,
+            kind,
+            sequence,
+        })
+    }
     pub fn latest_snapshot_on_utc_day(&self, now: u64) -> Option<&BackupDescriptor> {
-        self
-            .entries()
+        self.entries()
             .iter()
             .filter(|entry| entry.unix_seconds / 86_400 == now / 86_400)
             .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
@@ -184,9 +203,7 @@ impl BackupIndex {
         }
         let mut sequences = std::collections::BTreeSet::new();
         for entry in &index.entries {
-            if entry.vault_id != index.vault_id
-                || !sequences.insert(entry.sequence)
-            {
+            if entry.vault_id != index.vault_id || !sequences.insert(entry.sequence) {
                 return Err(CoreError::InvalidDatabase);
             }
             entry.file_name()?;
