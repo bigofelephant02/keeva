@@ -2,10 +2,11 @@
 use super::output_scope::{KlOutputScopePort, OutputInvocation, OutputRevocation, OwnedOutputPort};
 use super::*;
 use crate::api::{
-    BridgeVaultCreationError as Error, BridgeVaultCreationPhase as Phase,
+    BridgeVaultCreationError as Error,
     BridgeVaultCreationReceipt as Receipt,
 };
 use vault_application::creation::{CreationError, NewVaultPhase, NewVaultTicket, PreparedNewVault};
+use crate::creation_receipt::receipt;
 struct Request {
     owner: u64,
     host: Arc<CoreHost>,
@@ -230,18 +231,6 @@ pub extern "C" fn kl_creation_scope_unregister(owner: u64, registration: u64) ->
         Ok(())
     })
 }
-fn receipt(r: &Registration, p: &PreparedNewVault) -> Receipt {
-    Receipt {
-        host: r.owner,
-        request: r.request_id,
-        registration: 0,
-        phase: match p.phase() {
-            NewVaultPhase::ReadyToCreate => Phase::ReadyToCreate,
-            NewVaultPhase::NeedsReconciliation => Phase::NeedsReconciliation,
-            NewVaultPhase::Created => Phase::Created,
-        },
-    }
-}
 pub(crate) fn query(owner: u64, registration: u64) -> Result<Receipt, Error> {
     (|| {
         let r = get(owner, registration)?;
@@ -249,8 +238,7 @@ pub(crate) fn query(owner: u64, registration: u64) -> Result<Receipt, Error> {
         let p = p.as_ref().ok_or(Status::NotFound)?;
         p.check(&r.request.host).map_err(Status::from)?;
         validate(&r)?;
-        let mut result = receipt(&r, p);
-        result.registration = registration;
+        let result = receipt(r.owner, r.request_id, registration, p);
         Ok(result)
     })()
     .map_err(error)
@@ -305,8 +293,7 @@ fn prepare_with_codec(
             )
             .map_err(creation_error)?;
         validate(&r)?;
-        let mut result = receipt(&r, &plan);
-        result.registration = registration;
+        let result = receipt(r.owner, r.request_id, registration, &plan);
         *r.request.plan.lock().map_err(|_| Status::Internal)? = Some(plan);
         validate(&r)?;
         Ok(result)
@@ -428,8 +415,7 @@ pub(crate) fn run(
         validate(&r)?;
         let p = r.request.plan.lock().map_err(|_| Status::Internal)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
-        let mut result = receipt(&r, p);
-        result.registration = registration;
+        let result = receipt(r.owner, r.request_id, registration, p);
         r.verified
             .store(p.phase() == NewVaultPhase::Created, Ordering::SeqCst);
         Ok(result)
