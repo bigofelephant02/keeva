@@ -15,6 +15,22 @@ const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
+fn stage_encrypted(parent: &Path, encrypted: &[u8]) -> Result<tempfile::TempPath, StorageError> {
+    if encrypted.len() > MAX_SNAPSHOT_BYTES {
+        return Err(StorageError::ResourceLimit);
+    }
+    let mut staged =
+        tempfile::NamedTempFile::new_in(parent).map_err(|_| StorageError::Unavailable)?;
+    staged
+        .write_all(encrypted)
+        .map_err(|_| StorageError::Unavailable)?;
+    staged
+        .as_file()
+        .sync_all()
+        .map_err(|_| StorageError::Unavailable)?;
+    Ok(staged.into_temp_path())
+}
+
 fn ordinary_component(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     if name.ends_with([' ', '.']) || name.contains(':') {
@@ -126,16 +142,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         publication: &NewVaultPublication<'_>,
     ) -> Result<EncryptedSnapshot, StorageError> {
         let (parent, _directories) = self.pin_destination()?;
-        let mut staged =
-            tempfile::NamedTempFile::new_in(parent).map_err(|_| StorageError::Unavailable)?;
-        staged
-            .write_all(encrypted)
-            .map_err(|_| StorageError::Unavailable)?;
-        staged
-            .as_file()
-            .sync_all()
-            .map_err(|_| StorageError::Unavailable)?;
-        let staged = staged.into_temp_path();
+        let staged = stage_encrypted(parent, encrypted)?;
         publication
             .with_fence(|| staged.persist_noclobber(self.destination))
             .map_err(|_| StorageError::Unavailable)?
