@@ -235,4 +235,31 @@ mod tests {
         ));
         assert_eq!(std::fs::read(&destination).unwrap(), before);
     }
+
+    #[test]
+    fn locking_revokes_a_prepared_creation_before_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let destination = directory.path().join("synthetic.kdbx");
+        let store = WindowsNewVaultFile {
+            destination: &destination,
+        };
+        let host = CoreHost::default();
+        let mut plan = host
+            .prepare_new_vault(
+                std::sync::Arc::new(host.new_vault_ticket().unwrap()),
+                &NewKdbxVault,
+                "Synthetic",
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        host.lock_sessions().unwrap();
+        assert!(matches!(
+            plan.execute(&host, &store, false),
+            Err(CreationError::Core(vault_domain::CoreError::StaleEpoch))
+        ));
+        assert!(!destination.exists());
+    }
 }
