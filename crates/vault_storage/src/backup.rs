@@ -278,29 +278,12 @@ impl<'a> BackupWorkspace<'a> {
     ) -> Result<BackupDescriptor, BackupError> {
         let mut index = self.load_index()?;
         let descriptor = index.next_descriptor(kind, now).map_err(|_| BackupError::ResourceLimit)?;
-        let sequence = descriptor.sequence;
         let name = descriptor.file_name().map_err(|_| BackupError::Invalid)?;
-        if require_retained && kind == BackupKind::Automatic {
-            let mut points: Vec<_> = index
-                .entries()
-                .iter()
-                .map(|entry| BackupPoint {
-                    sequence: entry.sequence,
-                    unix_seconds: entry.unix_seconds,
-                    kind: entry.kind,
-                })
-                .collect();
-            points.push(BackupPoint {
-                sequence,
-                unix_seconds: now,
-                kind,
-            });
-            if !rotation_keep(&points, index.limit(), now).contains(&sequence) {
-                // A clock rollback plus a protected future HighRisk point can
-                // occupy the entire limit. Never publish a point that would be
-                // deleted by this same operation or evict that protection point.
-                return Err(BackupError::ResourceLimit);
-            }
+        if require_retained && kind == BackupKind::Automatic
+            && !index.retains_candidate(&descriptor, now)
+        {
+            // Clock rollback can leave protected future snapshots occupying the limit.
+            return Err(BackupError::ResourceLimit);
         }
         self.write_file(&name, bytes)?;
         index

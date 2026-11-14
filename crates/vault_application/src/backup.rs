@@ -148,6 +148,20 @@ impl BackupIndex {
         Ok(())
     }
 
+    pub fn retains_candidate(&self, candidate: &BackupDescriptor, now: u64) -> bool {
+        let points: Vec<_> = self
+            .entries
+            .iter()
+            .chain(std::iter::once(candidate))
+            .map(|entry| BackupPoint {
+                sequence: entry.sequence,
+                unix_seconds: entry.unix_seconds,
+                kind: entry.kind,
+            })
+            .collect();
+        rotation_keep(&points, self.limit, now).contains(&candidate.sequence)
+    }
+
     pub fn prune(&mut self, now: u64) -> Vec<BackupDescriptor> {
         let points: Vec<_> = self
             .entries
