@@ -552,6 +552,8 @@ uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration)
 uint32_t kl_windows_creation_register(uint64_t host, const uint8_t *path,
     size_t path_len, uint64_t *registration);
 uint32_t kl_windows_creation_release(uint64_t host, uint64_t registration);
+uint32_t kl_windows_creation_verify(uint64_t host, uint64_t request,
+    uint64_t registration, uint8_t *verified);
 /* UTF-8 absolute paths, read-only recovery registration. */
 uint32_t kl_windows_recovery_read_scope_register(uint64_t host, uint64_t source,
     const uint8_t *directory, size_t directory_len,

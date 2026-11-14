@@ -46,6 +46,46 @@ pub extern "C" fn kl_windows_creation_release(owner: u64, registration: u64) -> 
     crate::guard(|| cancel_destination(owner, registration))
 }
 
+/// # Safety
+/// The output points to one writable byte.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_creation_verify(
+    owner: u64,
+    request: u64,
+    registration: u64,
+    output: *mut u8,
+) -> u32 {
+    use vault_application::creation::NewVaultPhase;
+    crate::guard(|| {
+        if output.is_null() || request != registration {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { output.write(0) };
+        let entry = destination(owner, registration)?;
+        let mut slot = entry
+            .authority
+            .plan
+            .try_lock()
+            .map_err(|_| Status::Conflict)?;
+        let plan = slot.as_mut().ok_or(Status::NotFound)?;
+        if plan.phase() != NewVaultPhase::Created {
+            return Err(Status::Conflict);
+        }
+        let store = WindowsNewVaultFile {
+            destination: &entry.path,
+        };
+        if plan
+            .execute(&entry.authority.host, &store, true)
+            .map_err(creation_error)?
+            != NewVaultPhase::Created
+        {
+            return Err(Status::NotFound);
+        }
+        unsafe { output.write(1) };
+        Ok(())
+    })
+}
+
 pub(crate) fn register(owner: u64, path: PathBuf) -> Result<u64, Status> {
     if !path.is_absolute() {
         return Err(Status::InvalidArgument);
