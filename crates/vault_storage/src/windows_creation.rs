@@ -182,6 +182,28 @@ mod tests {
     use vault_kdbx::NewKdbxVault;
 
     #[test]
+    fn staged_replacement_preserves_original_when_another_reader_denies_delete() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("synthetic.kdbx");
+        std::fs::write(&original, b"synthetic original").unwrap();
+        let staged = stage_encrypted(directory.path(), b"synthetic replacement").unwrap();
+        let reader = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&original)
+            .unwrap();
+        let failure = staged.persist(&original).unwrap_err();
+        assert_eq!(std::fs::read(&original).unwrap(), b"synthetic original");
+        assert_eq!(
+            std::fs::read(&failure.path).unwrap(),
+            b"synthetic replacement"
+        );
+        drop(reader);
+        failure.path.persist(&original).unwrap();
+        assert_eq!(std::fs::read(&original).unwrap(), b"synthetic replacement");
+    }
+
+    #[test]
     fn rejects_alternate_streams_and_device_paths() {
         for path in [
             r"C:\vault.kdbx:stream",
