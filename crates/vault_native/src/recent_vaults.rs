@@ -235,6 +235,7 @@ mod tests {
         let mut file = private_options().write(true).create_new(true)
             .open(root.join(INDEX)).unwrap();
         file.write_all(br#"[{"reference":"a","filename":"a.kdbx","directory":null},{"reference":"b","filename":"b.kdbx","directory":null}]"#).unwrap();
+        drop(file);
         name(root, "b", "Shared vault".into()).unwrap();
         let entries = read(root, None).unwrap().unwrap();
         assert_eq!(entries[0].reference, "a");
