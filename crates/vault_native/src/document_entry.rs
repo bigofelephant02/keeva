@@ -1,16 +1,25 @@
 //! Document-provider entry adapter. Only encrypted staging files cross platforms.
 use crate::api::BridgeReadError as Error;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::io::Read;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
-    use std::os::unix::fs::OpenOptionsExt;
-
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
-    // A FIFO can block open before the regular-file check on any Unix host.
-    options.custom_flags(libc::O_NONBLOCK);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // A FIFO can block open before the regular-file check.
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        // Keep the snapshot handle open without granting write or delete sharing.
+        options.share_mode(FILE_SHARE_READ);
+    }
     let file = options.open(path).map_err(|_| Error::NotFound)?;
     if !file.metadata().map_err(|_| Error::NotFound)?.is_file() {
         return Err(Error::InvalidDatabase);
@@ -32,7 +41,7 @@ fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool 
         && before.ctime_nsec() == after.ctime_nsec()
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut file = open_regular_document(path)?;
@@ -50,12 +59,15 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
         return Err(Error::ResourceLimit);
     }
     let after = file.metadata().map_err(|_| Error::Conflict)?;
-    let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
-    if bytes.len() as u64 != before.len()
-        || !same_document(&before, &after)
-        || !same_document(&after, &selected)
-    {
+    if bytes.len() as u64 != before.len() || before.len() != after.len() {
         return Err(Error::Conflict);
+    }
+    #[cfg(unix)]
+    {
+        let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
+        if !same_document(&before, &after) || !same_document(&after, &selected) {
+            return Err(Error::Conflict);
+        }
     }
     let source = host.source_create().map_err(Error::from)?;
     let result = (|| {
@@ -69,7 +81,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     result
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
     // TODO: Require a stable file identity and modification witness on this host.
     Err(Error::Internal)
