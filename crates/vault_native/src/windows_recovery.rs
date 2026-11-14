@@ -11,6 +11,7 @@ use vault_application::{
     },
 };
 
+#[derive(Clone)]
 struct Lease {
     owner: u64,
     source: u64,
@@ -138,10 +139,12 @@ impl StorageProvider for RecoveryDirectory {
 }
 
 pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecoveryState, Error> {
-    let leases = LEASES.lock().map_err(|_| Error::Internal)?;
-    let lease = leases
+    let lease = LEASES
+        .lock()
+        .map_err(|_| Error::Internal)?
         .get(&registration)
         .filter(|lease| lease.owner == owner && lease.source == source)
+        .cloned()
         .ok_or(Error::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
     let disposition = host
@@ -165,7 +168,12 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
                 })
         })
         .map_err(|_| Error::StaleEpoch)??;
-    if hosts().get(owner).is_err() {
+    if hosts().get(owner).is_err()
+        || !LEASES
+            .lock()
+            .map_err(|_| Error::Internal)?
+            .contains_key(&registration)
+    {
         return Err(Error::InvalidHandle);
     }
     Ok(BridgeRecoveryState {
