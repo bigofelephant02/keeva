@@ -76,7 +76,6 @@ enum Status {
     Conflict = 10,
     NotFound = 11,
     InvalidKeyFile = 12,
-    #[cfg(all(unix, feature = "local-product"))]
     StorageUnavailable = 13,
     #[cfg(all(unix, feature = "local-product"))]
     RecoveryRequired = 14,

@@ -87,6 +87,22 @@ pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
     Err(Error::Internal)
 }
 
+#[cfg(all(test, windows))]
+#[test]
+fn windows_snapshot_handle_blocks_writes_until_released() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("snapshot.kdbx");
+    std::fs::write(&path, b"synthetic snapshot").unwrap();
+
+    let handle = open_regular_document(path.to_str().unwrap()).unwrap();
+    assert!(std::fs::OpenOptions::new().write(true).open(&path).is_err());
+    assert!(std::fs::remove_file(&path).is_err());
+    drop(handle);
+
+    std::fs::write(&path, b"replacement").unwrap();
+    std::fs::remove_file(&path).unwrap();
+}
+
 #[cfg(all(test, unix, feature = "local-product"))]
 mod tests {
     use super::*;
