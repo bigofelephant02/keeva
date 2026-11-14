@@ -24,6 +24,7 @@ void main() {
       'text': 'synthetic',
       'notAfterUnixSeconds': 1,
     }), isFalse);
+    expect(await content.invokeMethod<int>('clipboardNoticeSeconds'), isNull);
     await services.requireCoreRuntime().initialize();
     final files = services.vaultFiles! as DocumentFiles;
     final selection = await files.reopen(File(fixture).absolute.path);

@@ -188,13 +188,25 @@ bool OpenWebsite(HWND owner, const Value* arguments) {
 
 struct Clipboard {
   DWORD sequence = 0;
+  uint64_t deadline = 0;
+
+  Value Notice() const {
+    if (!deadline || !sequence || GetClipboardSequenceNumber() != sequence) {
+      return Value();
+    }
+    const auto now = static_cast<uint64_t>(std::time(nullptr));
+    return Value(static_cast<int64_t>(deadline > now ? deadline - now : 0));
+  }
 
   bool Clear(HWND owner) {
     if (!sequence || GetClipboardSequenceNumber() != sequence) return true;
     if (!OpenClipboard(owner)) return false;
     const bool cleared = GetClipboardSequenceNumber() != sequence || EmptyClipboard();
     CloseClipboard();
-    if (cleared) sequence = 0;
+    if (cleared) {
+      sequence = 0;
+      deadline = 0;
+    }
     return cleared;
   }
 
@@ -241,6 +253,7 @@ struct Clipboard {
             Publish(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
         if (!copied) EmptyClipboard();
         sequence = copied ? GetClipboardSequenceNumber() : 0;
+        deadline = copied ? end : 0;
       }
       CloseClipboard();
     }
@@ -261,6 +274,8 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
           result->Success(Value(clipboard->Copy(owner, call.arguments())));
         } else if (call.method_name() == "clearSensitiveClipboard") {
           result->Success(Value(clipboard->Clear(owner)));
+        } else if (call.method_name() == "clipboardNoticeSeconds") {
+          result->Success(clipboard->Notice());
         } else if (call.method_name() == "openPreparedWebsite") {
           result->Success(Value(OpenWebsite(owner, call.arguments())));
         } else {
