@@ -221,7 +221,10 @@ mod tests {
             crate::api::BridgeVaultCreationPhase::Created
         ));
         assert!(path.is_file());
-        crate::api::close_document_host(owner).unwrap();
+        crate::api::lock_vault_sessions(owner).unwrap();
         assert!(matches!(query(owner, handle), Err(Error::InvalidHandle)));
+        let next = register(owner, directory.path().join("next.kdbx")).unwrap();
+        crate::api::close_document_host(owner).unwrap();
+        assert!(matches!(query(owner, next), Err(Error::InvalidHandle)));
     }
 }

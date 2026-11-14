@@ -410,6 +410,12 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
     #[cfg(not(all(unix, feature = "local-product")))]
     {
         let result = hosts().get(handle)?.lock_sessions();
+        #[cfg(windows)]
+        {
+            windows_creation::clear(handle);
+            windows_recovery::clear(handle);
+            creation_flow::clear(Some(handle));
+        }
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         result
