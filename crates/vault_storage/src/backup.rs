@@ -18,7 +18,7 @@ use std::{
     path::Path,
 };
 use vault_application::backup::{
-    BackupDescriptor, BackupIndex, BackupKind, BackupPoint, MAX_INDEX_BYTES, rotation_keep,
+    BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES,
 };
 
 use crate::fd_directory::{
@@ -290,7 +290,7 @@ impl<'a> BackupWorkspace<'a> {
             .add(descriptor.clone())
             .map_err(|_| BackupError::Invalid)?;
         let removed = if kind == BackupKind::HighRisk {
-            Self::prune_with_new_high_risk(&mut index, &descriptor, now)?
+            index.prune_with_new_high_risk(&descriptor, now).map_err(|_| BackupError::Invalid)?
         } else {
             index.prune(now)
         };
@@ -307,43 +307,6 @@ impl<'a> BackupWorkspace<'a> {
     // the protection point just created (e.g. after a wall-clock rollback).
     // In that case replace only its lowest-priority retained slot, respecting
     // the limit.
-    fn prune_with_new_high_risk(
-        index: &mut BackupIndex,
-        required: &BackupDescriptor,
-        now: u64,
-    ) -> Result<Vec<BackupDescriptor>, BackupError> {
-        let points: Vec<_> = index
-            .entries()
-            .iter()
-            .map(|entry| BackupPoint {
-                sequence: entry.sequence,
-                unix_seconds: entry.unix_seconds,
-                kind: entry.kind,
-            })
-            .collect();
-        let mut keep = rotation_keep(&points, index.limit(), now);
-        if !keep.contains(&required.sequence) {
-            if keep.len() >= index.limit() {
-                keep.pop();
-            }
-            keep.push(required.sequence);
-        }
-        let mut retained =
-            BackupIndex::new(index.vault_id(), index.limit()).map_err(|_| BackupError::Invalid)?;
-        let mut removed = Vec::new();
-        for entry in index.entries() {
-            if keep.contains(&entry.sequence) {
-                retained
-                    .add(entry.clone())
-                    .map_err(|_| BackupError::Invalid)?;
-            } else {
-                removed.push(entry.clone());
-            }
-        }
-        *index = retained;
-        Ok(removed)
-    }
-
     /// True when no automatic/high-risk backup has been recorded for the UTC
     /// day containing `now`. Manual points never suppress the daily snapshot.
     #[cfg(test)]

@@ -162,6 +162,40 @@ impl BackupIndex {
         rotation_keep(&points, self.limit, now).contains(&candidate.sequence)
     }
 
+    pub fn prune_with_new_high_risk(
+        &mut self,
+        required: &BackupDescriptor,
+        now: u64,
+    ) -> Result<Vec<BackupDescriptor>, CoreError> {
+        let points: Vec<_> = self
+            .entries()
+            .iter()
+            .map(|entry| BackupPoint {
+                sequence: entry.sequence,
+                unix_seconds: entry.unix_seconds,
+                kind: entry.kind,
+            })
+            .collect();
+        let mut keep = rotation_keep(&points, self.limit(), now);
+        if !keep.contains(&required.sequence) {
+            if keep.len() >= self.limit() {
+                keep.pop();
+            }
+            keep.push(required.sequence);
+        }
+        let mut retained = BackupIndex::new(self.vault_id(), self.limit())?;
+        let mut removed = Vec::new();
+        for entry in self.entries() {
+            if keep.contains(&entry.sequence) {
+                retained.add(entry.clone())?;
+            } else {
+                removed.push(entry.clone());
+            }
+        }
+        *self = retained;
+        Ok(removed)
+    }
+
     pub fn prune(&mut self, now: u64) -> Vec<BackupDescriptor> {
         let points: Vec<_> = self
             .entries
