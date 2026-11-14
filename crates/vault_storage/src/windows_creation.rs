@@ -230,6 +230,14 @@ mod tests {
         ));
         assert_eq!(plan.phase(), NewVaultPhase::NeedsReconciliation);
         let published = std::fs::read(&destination).unwrap();
+        let foreign = b"unrelated synthetic file";
+        std::fs::write(&destination, foreign).unwrap();
+        assert!(matches!(
+            plan.execute(&host, &store.0, true),
+            Err(CreationError::Storage(StorageError::Conflict))
+        ));
+        assert_eq!(std::fs::read(&destination).unwrap(), foreign);
+        std::fs::write(&destination, &published).unwrap();
         assert_eq!(
             plan.execute(&host, &store.0, true).unwrap(),
             NewVaultPhase::Created
