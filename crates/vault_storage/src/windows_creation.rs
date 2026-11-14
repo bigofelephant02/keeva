@@ -10,6 +10,7 @@ use vault_application::{
 };
 
 const FILE_SHARE_READ: u32 = 1;
+const FILE_SHARE_WRITE: u32 = 2;
 const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
@@ -19,25 +20,31 @@ pub struct WindowsNewVaultFile<'a> {
 }
 
 impl WindowsNewVaultFile<'_> {
-    fn open_parent(&self) -> Result<(&Path, File), StorageError> {
+    fn pin_destination(&self) -> Result<(&Path, Vec<File>), StorageError> {
         let parent = self
             .destination
             .parent()
             .filter(|_| self.destination.is_absolute())
             .ok_or(StorageError::InvalidLocator)?;
-        let directory = OpenOptions::new()
-            .read(true)
-            .share_mode(3) // Allow reads and writes, but deny rename and deletion.
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(parent)
-            .map_err(|_| StorageError::Unavailable)?;
-        let metadata = directory
-            .metadata()
-            .map_err(|_| StorageError::Unavailable)?;
-        if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(StorageError::Conflict);
+        let ancestors: Vec<_> = parent.ancestors().collect();
+        let mut directories = Vec::with_capacity(ancestors.len());
+        for ancestor in ancestors.into_iter().rev().filter(|path| path.has_root()) {
+            let directory = OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+                .open(ancestor)
+                .map_err(|_| StorageError::Unavailable)?;
+            let metadata = directory
+                .metadata()
+                .map_err(|_| StorageError::Unavailable)?;
+            if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+            {
+                return Err(StorageError::Conflict);
+            }
+            directories.push(directory);
         }
-        Ok((parent, directory))
+        Ok((parent, directories))
     }
 
     fn read(&self) -> Result<EncryptedSnapshot, StorageError> {
@@ -74,7 +81,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<EncryptedSnapshot, StorageError> {
-        let (parent, _directory) = self.open_parent()?;
+        let (parent, _directories) = self.pin_destination()?;
         let mut staged =
             tempfile::NamedTempFile::new_in(parent).map_err(|_| StorageError::Unavailable)?;
         staged
@@ -100,7 +107,7 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         encrypted: &[u8],
         publication: &NewVaultPublication<'_>,
     ) -> Result<Option<EncryptedSnapshot>, StorageError> {
-        let (_, _directory) = self.open_parent()?;
+        let (_, _directories) = self.pin_destination()?;
         publication
             .with_fence(|| ())
             .map_err(|_| StorageError::Unavailable)?;
