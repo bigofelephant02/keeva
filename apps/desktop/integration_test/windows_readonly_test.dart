@@ -27,7 +27,8 @@ void main() {
     expect(await content.invokeMethod<int>('clipboardNoticeSeconds'), isNull);
     await services.requireCoreRuntime().initialize();
     final files = services.vaultFiles! as DocumentFiles;
-    final selection = await files.reopen(File(fixture).absolute.path);
+    final original = await files.reopen(File(fixture).absolute.path);
+    var selection = original;
     final host = core.createDocumentHost();
     try {
       final directory = await Directory.systemTemp.createTemp('keelune-creation-');
@@ -54,6 +55,7 @@ void main() {
         );
         expect(activated.selection, target.path);
         expect(await target.exists(), isTrue);
+        selection = await files.refresh(activated.selection);
       } finally {
         await services.vaultCreationAccess!.close(attemptId);
       }
@@ -80,6 +82,7 @@ void main() {
         requestEditable: false, unlockAttempt: attempt,
       );
       expect(session.editable, isFalse);
+      expect(session.vaultName, 'Synthetic');
       core.claimUnlockAttempt(
         hostHandle: host, sourceHandle: source, attempt: attempt,
         sessionHandle: session.sessionHandle, epoch: session.epoch,
@@ -103,6 +106,7 @@ void main() {
     } finally {
       core.closeDocumentHost(hostHandle: host);
       await files.release(selection.id);
+      if (original.id != selection.id) await files.release(original.id);
     }
   });
 }
