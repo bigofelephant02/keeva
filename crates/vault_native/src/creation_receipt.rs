@@ -43,6 +43,20 @@ pub(crate) fn creation_error(e: CreationError) -> Status {
 }
 
 pub(crate) struct CreationAuthority {
+    pub plan: std::sync::Mutex<Option<PreparedNewVault>>,
     pub host: std::sync::Arc<vault_application::CoreHost>,
     pub ticket: std::sync::Arc<vault_application::creation::NewVaultTicket>,
+}
+
+impl CreationAuthority {
+    pub fn new(
+        host: std::sync::Arc<vault_application::CoreHost>,
+        ticket: std::sync::Arc<vault_application::creation::NewVaultTicket>,
+    ) -> Self {
+        Self {
+            host,
+            ticket,
+            plan: std::sync::Mutex::new(None),
+        }
+    }
 }

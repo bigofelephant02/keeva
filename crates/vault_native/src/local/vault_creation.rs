@@ -5,13 +5,12 @@ use crate::api::{
     BridgeVaultCreationError as Error,
     BridgeVaultCreationReceipt as Receipt,
 };
-use vault_application::creation::{NewVaultPhase, PreparedNewVault};
+use vault_application::creation::NewVaultPhase;
 use crate::creation_receipt::{creation_error, error, receipt};
 struct Request {
     owner: u64,
     creation: crate::creation_receipt::CreationAuthority,
     name: String,
-    plan: Mutex<Option<PreparedNewVault>>,
     target: Mutex<Option<AuthorizedFileState>>,
     operation: Mutex<()>,
 }
@@ -119,9 +118,8 @@ pub unsafe extern "C" fn kl_creation_scope_register(
             let id = allocate_handle().map_err(Status::from)?;
             let request = Arc::new(Request {
                 owner,
-                creation: crate::creation_receipt::CreationAuthority { host, ticket },
+                creation: crate::creation_receipt::CreationAuthority::new(host, ticket),
                 name: name.to_owned(),
-                plan: Mutex::new(None),
                 target: Mutex::new(None),
                 operation: Mutex::new(()),
             });
@@ -212,7 +210,7 @@ pub extern "C" fn kl_creation_scope_unregister(owner: u64, registration: u64) ->
 pub(crate) fn query(owner: u64, registration: u64) -> Result<Receipt, Error> {
     (|| {
         let r = get(owner, registration)?;
-        let p = r.request.plan.try_lock().map_err(|_| Status::Conflict)?;
+        let p = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
         p.check(&r.request.creation.host).map_err(Status::from)?;
         validate(&r)?;
@@ -249,7 +247,7 @@ fn prepare_with_codec(
             .operation
             .try_lock()
             .map_err(|_| Status::Conflict)?;
-        if r.request
+        if r.request.creation
             .plan
             .lock()
             .map_err(|_| Status::Internal)?
@@ -272,7 +270,7 @@ fn prepare_with_codec(
             .map_err(creation_error)?;
         validate(&r)?;
         let result = receipt(r.owner, r.request_id, registration, &plan);
-        *r.request.plan.lock().map_err(|_| Status::Internal)? = Some(plan);
+        *r.request.creation.plan.lock().map_err(|_| Status::Internal)? = Some(plan);
         validate(&r)?;
         Ok(result)
     })()
@@ -346,7 +344,7 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
                 name: &c.reg.request.name,
                 fence: &fence,
             };
-            let mut plan = c.reg.request.plan.lock().map_err(|_| Status::Internal)?;
+            let mut plan = c.reg.request.creation.plan.lock().map_err(|_| Status::Internal)?;
             let plan = plan.as_mut().ok_or(Status::NotFound)?;
             plan.execute(&c.reg.request.creation.host, &store, c.reconcile)
                 .map_err(creation_error)?;
@@ -391,7 +389,7 @@ pub(crate) fn run(
             .take()
             .ok_or(Status::InvalidArgument)??;
         validate(&r)?;
-        let p = r.request.plan.lock().map_err(|_| Status::Internal)?;
+        let p = r.request.creation.plan.lock().map_err(|_| Status::Internal)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
         let result = receipt(r.owner, r.request_id, registration, p);
         r.verified
@@ -442,7 +440,7 @@ pub unsafe extern "C" fn kl_creation_scope_created(
         if !r.verified.load(Ordering::SeqCst) {
             return Err(Status::Conflict);
         }
-        let plan = r.request.plan.try_lock().map_err(|_| Status::Conflict)?;
+        let plan = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
         let plan = plan.as_ref().ok_or(Status::NotFound)?;
         plan.check(&r.request.creation.host).map_err(Status::from)?;
         if plan.phase() != NewVaultPhase::Created {
