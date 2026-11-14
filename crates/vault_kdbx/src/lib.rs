@@ -61,7 +61,7 @@ use vault_domain::{CoreError, EntrySummary, MAX_PAGE_SIZE, ReadOnlyReason};
 static DECODE_GATE: Mutex<()> = Mutex::new(());
 
 pub const MAX_DATABASE_BYTES: usize = 32 * 1024 * 1024;
-pub const MAX_PASSWORD_BYTES: usize = 4096;
+pub const MAX_PASSWORD_BYTES: usize = vault_domain::input_policy::MAX_PASSWORD_BYTES;
 pub const MAX_KEYFILE_BYTES: usize = keyfile::MAX_KEYFILE_BYTES;
 const MAX_SUMMARY_FIELD_BYTES: usize = 4096;
 const MAX_SELECTED_ICON_BYTES: usize = 128 * 1024;
@@ -529,8 +529,8 @@ impl VaultDocument for KdbxDocument {
     fn entry_location(&self, id: &str) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
         let entry = self.selected_entry(id)?;
         let group = entry.parent().id();
-        let bin = recycle::bin(&self.database)
-            .filter(|bin| recycle::under(&self.database, group, *bin));
+        let bin =
+            recycle::bin(&self.database).filter(|bin| recycle::under(&self.database, group, *bin));
         Ok(Some(vault_domain::EntryLocation {
             group: group.uuid().to_string(),
             name: self
@@ -541,7 +541,13 @@ impl VaultDocument for KdbxDocument {
                 .clone(),
             recycled: bin.is_some(),
             recycle_origin: bin
-                .map(|bin| recycle::origin(&self.database, recycle::entry_original_parent(&entry, bin), bin))
+                .map(|bin| {
+                    recycle::origin(
+                        &self.database,
+                        recycle::entry_original_parent(&entry, bin),
+                        bin,
+                    )
+                })
                 .transpose()?,
         }))
     }
@@ -679,11 +685,17 @@ impl VaultDocument for KdbxDocument {
                         id: id.uuid().to_string(),
                         title: summary_field(entry.fields.get(fields::TITLE)),
                         username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
-                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                    created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
-                    recycle_origin: None,
+                        icon_index: match entry.icon() {
+                            Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
+                            _ => None,
+                        },
+                        entry_type: summary_field(entry.fields.get("Keeplune.Type")),
+                        created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
+                        modified_at: entry
+                            .times
+                            .last_modification
+                            .map(|time| time.and_utc().timestamp()),
+                        recycle_origin: None,
                     });
                 }
                 total += 1;
@@ -738,10 +750,16 @@ impl VaultDocument for KdbxDocument {
                     id: id.uuid().to_string(),
                     title: summary_field(entry.fields.get(fields::TITLE)),
                     username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    icon_index: match entry.icon() {
+                        Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
+                        _ => None,
+                    },
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    modified_at: entry
+                        .times
+                        .last_modification
+                        .map(|time| time.and_utc().timestamp()),
                     recycle_origin: None,
                 })
             })

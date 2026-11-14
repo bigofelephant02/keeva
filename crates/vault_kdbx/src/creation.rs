@@ -4,7 +4,8 @@ use vault_application::creation::NewVaultCodec;
 pub struct NewKdbxVault;
 impl NewVaultCodec for NewKdbxVault {
     fn create(&self, name: &str, credentials: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
-        if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+        if vault_domain::input_policy::vault_name(name) != vault_domain::input_policy::Check::Valid
+        {
             return Err(CoreError::InvalidArgument);
         }
         let mut lease = resident::shared().reserve(64 * 1024 + name.len() * 4)?;

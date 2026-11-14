@@ -57,6 +57,17 @@ fn phrase_index(entropy: &mut Entropy<'_>) -> Result<usize, CoreError> {
 }
 
 pub fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<String, CoreError> {
+    generate_phrase_separated(word_count, " ", source)
+}
+
+pub fn generate_phrase_separated(
+    word_count: u32,
+    separator: &str,
+    source: &dyn PasswordEntropy,
+) -> Result<String, CoreError> {
+    if !matches!(separator, "-" | "." | " ") {
+        return Err(CoreError::InvalidArgument);
+    }
     phrase_entropy_floor(word_count)?;
     let wordlist = words();
     if wordlist.len() != EFF_WORDS {
@@ -71,7 +82,7 @@ pub fn generate_phrase(word_count: u32, source: &dyn PasswordEntropy) -> Result<
     let mut phrase = Zeroizing::new(String::with_capacity(word_count as usize * 10));
     for position in 0..word_count {
         if position != 0 {
-            phrase.push(' ');
+            phrase.push_str(separator);
         }
         phrase.push_str(wordlist[phrase_index(&mut entropy)?]);
     }

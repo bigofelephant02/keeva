@@ -49,7 +49,13 @@ pub(super) fn groups(
                 recycled,
                 recycle_origin: bin
                     .filter(|bin| *bin != id && recycled)
-                    .map(|bin| recycle::origin(&document.database, recycle::group_original_parent(&g, bin), bin))
+                    .map(|bin| {
+                        recycle::origin(
+                            &document.database,
+                            recycle::group_original_parent(&g, bin),
+                            bin,
+                        )
+                    })
                     .transpose()?,
             });
         }
@@ -131,11 +137,17 @@ pub(super) fn entries_by_tag(
                 id: id.uuid().to_string(),
                 title: summary_field(entry.fields.get(fields::TITLE)),
                 username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
-                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                    created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
-                    recycle_origin: None,
+                icon_index: match entry.icon() {
+                    Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
+                    _ => None,
+                },
+                entry_type: summary_field(entry.fields.get("Keeplune.Type")),
+                created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
+                modified_at: entry
+                    .times
+                    .last_modification
+                    .map(|time| time.and_utc().timestamp()),
+                recycle_origin: None,
             });
         }
         total += 1;
@@ -160,10 +172,16 @@ pub(super) fn page(
                     id: id.uuid().to_string(),
                     title: summary_field(entry.fields.get(fields::TITLE)),
                     username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() { Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(), _ => None },
+                    icon_index: match entry.icon() {
+                        Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
+                        _ => None,
+                    },
                     entry_type: summary_field(entry.fields.get("Keeplune.Type")),
                     created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+                    modified_at: entry
+                        .times
+                        .last_modification
+                        .map(|time| time.and_utc().timestamp()),
                     recycle_origin: None,
                 });
             }
@@ -355,19 +373,24 @@ fn stage_model_capturing_creation(
         VaultMutation::RestoreHistory { id, .. } | VaultMutation::DeleteHistory { id, .. } => {
             (document.database.root().id(), id.len())
         }
-        VaultMutation::TrashEntry { id }
-        | VaultMutation::DeleteEntry { id } => {
+        VaultMutation::TrashEntry { id } | VaultMutation::DeleteEntry { id } => {
             document.selected_entry(id)?;
             (document.database.root().id(), id.len())
         }
-        VaultMutation::TrashGroup { id }
-        | VaultMutation::DeleteGroup { id } => (group(document, Some(id))?, id.len()),
+        VaultMutation::TrashGroup { id } | VaultMutation::DeleteGroup { id } => {
+            (group(document, Some(id))?, id.len())
+        }
         VaultMutation::RestoreEntry { id, destination } => {
             document.selected_entry(id)?;
-            (document.database.root().id(), id.len() + destination.map_or(0, str::len))
+            (
+                document.database.root().id(),
+                id.len() + destination.map_or(0, str::len),
+            )
         }
-        VaultMutation::RestoreGroup { id, destination } =>
-            (group(document, Some(id))?, id.len() + destination.map_or(0, str::len)),
+        VaultMutation::RestoreGroup { id, destination } => (
+            group(document, Some(id))?,
+            id.len() + destination.map_or(0, str::len),
+        ),
         VaultMutation::EmptyRecycleBin => (document.database.root().id(), 0),
         VaultMutation::MoveEntry {
             id,
@@ -422,8 +445,9 @@ fn stage_model_capturing_creation(
                     | VaultMutation::TrashGroup { id }
                     | VaultMutation::DeleteGroup { id } => id.len(),
                     VaultMutation::RestoreEntry { id, destination }
-                    | VaultMutation::RestoreGroup { id, destination } =>
-                        id.len() + destination.map_or(0, str::len),
+                    | VaultMutation::RestoreGroup { id, destination } => {
+                        id.len() + destination.map_or(0, str::len)
+                    }
                     VaultMutation::MoveEntry { id, group } => id.len() + group.len(),
                     VaultMutation::CopyEntry { id } => id.len(),
                     VaultMutation::MoveGroup { id, parent } => id.len() + parent.len(),
@@ -863,16 +887,31 @@ fn stage_model_capturing_creation(
             let mut entry = g.add_entry();
             *created = Some(entry.id().uuid().to_string());
             for change in changes {
-            if change.name == "Keeplune.Icon" && !change.remove {
-                let index = change.value.parse::<usize>().map_err(|_| CoreError::InvalidArgument)?;
-                if index > 68 || change.protected == Some(true) { return Err(CoreError::InvalidArgument); }
-                entry.set_icon_builtin(index);
-            }
-            if change.name == "Keeplune.Type" && !change.remove {
-                if !["generic", "login", "secureNote", "bankCard", "identity", "server"].contains(&change.value.as_str()) || change.protected == Some(true) {
-                    return Err(CoreError::InvalidArgument);
+                if change.name == "Keeplune.Icon" && !change.remove {
+                    let index = change
+                        .value
+                        .parse::<usize>()
+                        .map_err(|_| CoreError::InvalidArgument)?;
+                    if index > 68 || change.protected == Some(true) {
+                        return Err(CoreError::InvalidArgument);
+                    }
+                    entry.set_icon_builtin(index);
                 }
-            }
+                if change.name == "Keeplune.Type" && !change.remove {
+                    if ![
+                        "generic",
+                        "login",
+                        "secureNote",
+                        "bankCard",
+                        "identity",
+                        "server",
+                    ]
+                    .contains(&change.value.as_str())
+                        || change.protected == Some(true)
+                    {
+                        return Err(CoreError::InvalidArgument);
+                    }
+                }
                 let protected = change.name == fields::PASSWORD
                     || change.protected.unwrap_or(match change.name.as_str() {
                         fields::TITLE => defaults.protect_title,
@@ -917,10 +956,7 @@ fn check_tags(tags: &[String]) -> Result<(), CoreError> {
     let mut seen = std::collections::BTreeSet::new();
     let mut total = 0usize;
     for tag in tags {
-        if tag.is_empty()
-            || tag.len() > 128
-            || tag.contains(';')
-            || tag.chars().any(char::is_control)
+        if vault_domain::input_policy::tag(tag) != vault_domain::input_policy::Check::Valid
             || !seen.insert(tag.as_str())
         {
             return Err(CoreError::InvalidArgument);
@@ -936,7 +972,7 @@ fn check_tags(tags: &[String]) -> Result<(), CoreError> {
 }
 #[cfg(feature = "local-write")]
 fn checked_name(name: &str) -> Result<usize, CoreError> {
-    if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+    if vault_domain::group_edit::check_name(name) != vault_domain::group_edit::NameCheck::Valid {
         Err(CoreError::InvalidArgument)
     } else {
         Ok(name.len())

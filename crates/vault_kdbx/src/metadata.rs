@@ -32,7 +32,7 @@ pub(super) fn validate(edit: &VaultMetadataEdit<'_>) -> Result<(), CoreError> {
         return Err(CoreError::InvalidArgument);
     }
     if edit.name.is_some_and(|name| {
-        name.len() > 4096 || name.trim().is_empty() || name.chars().any(char::is_control)
+        vault_domain::input_policy::vault_name(name) != vault_domain::input_policy::Check::Valid
     }) {
         return Err(CoreError::InvalidArgument);
     }
@@ -271,7 +271,10 @@ mod tests {
         // Existing recycled data remains restorable even when new trash is disabled.
         let restored = open(
             &disabled
-                .stage_mutation(VaultMutation::RestoreEntry { id: &id, destination: None })
+                .stage_mutation(VaultMutation::RestoreEntry {
+                    id: &id,
+                    destination: None,
+                })
                 .unwrap()
                 .encrypted,
         );

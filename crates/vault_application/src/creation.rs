@@ -126,7 +126,8 @@ impl CoreHost {
         credentials: UnlockCredentials<'_>,
         store: &dyn NewVaultStore,
     ) -> Result<(), CreationError> {
-        if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+        if vault_domain::input_policy::vault_name(name) != vault_domain::input_policy::Check::Valid
+        {
             return Err(CoreError::InvalidArgument.into());
         }
         {
@@ -259,7 +260,8 @@ impl CoreHost {
         name: &str,
         credentials: UnlockCredentials<'_>,
     ) -> Result<PreparedNewVault, CreationError> {
-        if name.trim().is_empty() || name.len() > 4096 || name.contains('\0') {
+        if vault_domain::input_policy::vault_name(name) != vault_domain::input_policy::Check::Valid
+        {
             return Err(CoreError::InvalidArgument.into());
         }
         {
