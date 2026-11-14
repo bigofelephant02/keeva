@@ -1,5 +1,5 @@
-use crate::windows_file::{WindowsFile, stage_encrypted};
-use std::{io::ErrorKind, path::Path};
+use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
+use std::path::Path;
 use vault_application::{
     creation::{NewVaultPublication, NewVaultStore},
     storage::{EncryptedSnapshot, StorageError},
@@ -25,12 +25,8 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         let (parent, _directories) = file.pin_destination()?;
         let staged = stage_encrypted(parent, encrypted)?;
         publication
-            .with_fence(|| staged.persist_noclobber(self.destination))
-            .map_err(|_| StorageError::Unavailable)?
-            .map_err(|error| match error.error.kind() {
-                ErrorKind::AlreadyExists => StorageError::Conflict,
-                _ => StorageError::CommitUncertain,
-            })?;
+            .with_fence(|| publish_new_file(staged, self.destination))
+            .map_err(|_| StorageError::Unavailable)??;
         file.read().map_err(|_| StorageError::CommitUncertain)
     }
 

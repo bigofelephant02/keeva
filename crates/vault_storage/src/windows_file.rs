@@ -32,6 +32,18 @@ pub(crate) fn stage_encrypted(
     Ok(staged.into_temp_path())
 }
 
+pub(crate) fn publish_new_file(
+    staged: tempfile::TempPath,
+    destination: &Path,
+) -> Result<(), StorageError> {
+    staged
+        .persist_noclobber(destination)
+        .map_err(|error| match error.error.kind() {
+            ErrorKind::AlreadyExists => StorageError::Conflict,
+            _ => StorageError::CommitUncertain,
+        })
+}
+
 fn ordinary_component(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     if name.ends_with([' ', '.']) || name.contains(':') {
