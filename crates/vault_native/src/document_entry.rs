@@ -542,14 +542,15 @@ pub(crate) fn clear_paths(owner: u64) {
 }
 
 #[cfg(windows)]
-pub(crate) fn check_path(
+pub(crate) fn open_checked_path(
     owner: u64,
     source: u64,
     path: &std::path::Path,
-) -> Result<(), crate::Status> {
+) -> Result<std::fs::File, crate::Status> {
     let file = open_regular_document(path.to_str().ok_or(crate::Status::Conflict)?)
         .map_err(|_| crate::Status::Conflict)?;
-    check_open_file(owner, source, path, &file)
+    check_open_file(owner, source, path, &file)?;
+    Ok(file)
 }
 
 #[cfg(windows)]
@@ -853,10 +854,14 @@ mod tests {
             let moved = dir.path().join("previous.kdbx");
             std::fs::rename(&path, &moved).unwrap();
             std::fs::copy(&moved, &path).unwrap();
-            assert_eq!(
-                check_path(owner, source, &canonical),
+            assert!(matches!(
+                open_checked_path(owner, source, &canonical),
                 Err(crate::Status::Conflict)
-            );
+            ));
+            assert!(matches!(
+                crate::api::query_recovery_state(owner, source, registration),
+                Err(crate::api::BridgeRecoveryStateError::Conflict)
+            ));
             lock_vault_sessions(owner).unwrap();
             assert!(matches!(
                 crate::api::query_recovery_state(owner, source, registration),

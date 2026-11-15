@@ -104,7 +104,7 @@ unsafe fn register_scope(
         let selected = path(selected, selected_len)?
             .canonicalize()
             .map_err(|_| Status::NotFound)?;
-        crate::document_entry::check_path(owner, source, &selected)?;
+        let _original = crate::document_entry::open_checked_path(owner, source, &selected)?;
         let id = RecoveryId::new(Sha256::digest(selected.as_os_str().as_encoded_bytes()).into())
             .map_err(|_| Status::InvalidArgument)?;
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
@@ -168,6 +168,11 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         .cloned()
         .ok_or(Error::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
+    let _original = crate::document_entry::open_checked_path(owner, source, &lease.original)
+        .map_err(|error| match error {
+            Status::Conflict => Error::Conflict,
+            _ => Error::Internal,
+        })?;
     let disposition = host
         .with_source_snapshot(source, lease.epoch, lease.generation, |observed| {
             let directory = vault_storage::windows_recovery::RecoveryDirectory {
