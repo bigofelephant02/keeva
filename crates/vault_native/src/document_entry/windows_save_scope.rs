@@ -636,6 +636,7 @@ pub(crate) fn save_from_request(
 }
 
 struct RestoreRegistration {
+    pending: std::sync::Mutex<Option<crate::api::BridgeRecoveryUnlock>>,
     owner: u64,
     source: u64,
     path: std::path::PathBuf,
@@ -661,6 +662,7 @@ pub(super) fn register_restore(
     restores.insert(
         id,
         std::sync::Arc::new(RestoreRegistration {
+            pending: Default::default(),
             owner,
             source,
             path,
@@ -697,12 +699,7 @@ pub(crate) fn restore_from_request(
         },
     )?;
     let receipt = (|| {
-        let mut restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
-        if restores.remove(&registration).is_none() {
-            return Err(crate::Status::StaleEpoch);
-        }
-        drop(restores);
-        Ok(crate::api::BridgeRecoveryUnlock {
+        let receipt = crate::api::BridgeRecoveryUnlock {
             host: owner,
             source,
             session_handle: token.handle,
@@ -711,11 +708,55 @@ pub(crate) fn restore_from_request(
             writer,
             authority: host.save_status(writer)?.authority,
             registration,
-        })
+        };
+        let restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
+        if !restores
+            .get(&registration)
+            .is_some_and(|current| std::sync::Arc::ptr_eq(current, &scope))
+        {
+            return Err(crate::Status::StaleEpoch);
+        }
+        let mut pending = scope.pending.lock().map_err(|_| crate::Status::Internal)?;
+        if pending.is_some() {
+            return Err(crate::Status::Conflict);
+        }
+        *pending = Some(receipt.clone());
+        Ok(receipt)
     })();
     if receipt.is_err() {
         let _ = host.save_detach(writer);
         let _ = crate::close_session_token_in(owner, &host, token);
     }
     receipt
+}
+
+pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<(), crate::Status> {
+    use crate::Status;
+    let host = crate::hosts().get(value.host)?;
+    let token = vault_application::SessionToken {
+        handle: value.session_handle,
+        epoch: value.epoch,
+    };
+    host.session_revision(token)?;
+    if host.save_status(value.writer)?.authority != value.authority {
+        return Err(Status::StaleEpoch);
+    }
+    let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
+    let scope = restores
+        .get(&value.registration)
+        .ok_or(Status::StaleEpoch)?;
+    let pending = scope.pending.lock().map_err(|_| Status::Internal)?;
+    if !pending.as_ref().is_some_and(|receipt| {
+        receipt.host == value.host
+            && receipt.source == value.source
+            && receipt.session_handle == value.session_handle
+            && receipt.epoch == value.epoch
+            && receipt.writer == value.writer
+            && receipt.authority == value.authority
+    }) {
+        return Err(Status::StaleEpoch);
+    }
+    drop(pending);
+    restores.remove(&value.registration);
+    Ok(())
 }

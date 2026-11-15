@@ -973,6 +973,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     let restored = restore("fixture-only").unwrap();
     assert_eq!(restored.registration, restore_registration);
+    let mut forged = restored.clone();
+    forged.epoch = 0;
+    assert!(matches!(crate::unlock_handoff::claim_recovery(&forged), Err(Error::StaleEpoch)));
+    crate::unlock_handoff::claim_recovery(&restored).unwrap();
+    assert!(matches!(crate::unlock_handoff::claim_recovery(&restored), Err(Error::StaleEpoch)));
     let token = vault_application::SessionToken {
         handle: restored.session_handle,
         epoch: restored.epoch,

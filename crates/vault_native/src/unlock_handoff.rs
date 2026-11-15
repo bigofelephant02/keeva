@@ -358,7 +358,7 @@ where
     Ok(value)
 }
 
-fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeReadError> {
+pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeReadError> {
     #[cfg(all(unix, feature = "local-product"))]
     {
         let status = crate::local::kl_restore_scope_unlock_claim(
@@ -378,7 +378,12 @@ fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeReadError> {
             Err(BridgeReadError::StaleEpoch)
         }
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(test, windows))]
+    {
+        crate::document_entry::windows_save_scope::claim_restore(value)
+            .map_err(|_| BridgeReadError::StaleEpoch)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
     {
         let _ = value;
         Err(BridgeReadError::UnsupportedFormat)
