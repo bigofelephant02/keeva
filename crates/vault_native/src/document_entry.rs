@@ -176,7 +176,7 @@ fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
 #[ignore = "requires a dedicated Windows test volume with 1–12 MiB free"]
 fn windows_transaction_preserves_original_on_real_disk_full() {
     use std::os::windows::ffi::OsStrExt;
-    use vault_application::storage::{MAX_SNAPSHOT_BYTES, StorageError};
+    use vault_application::storage::StorageError;
     use vault_storage::windows_transaction::{Recovery, open_probe};
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -202,7 +202,25 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
         keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
     let transaction = open_probe(&path, probe_file_identity, publish_transaction_probe).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
-    let mut attachment = vec![0; 24 * MIB as usize];
+    let candidate = disk_full_candidate(database);
+    assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
+    let staged = directory.path().join(".keeplune-transaction.new");
+    let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
+    use std::io::Write;
+    let error = staged.write_all(&candidate[..16 * MIB as usize]).unwrap_err();
+    assert!(matches!(error.raw_os_error(), Some(39 | 112)), "expected a native disk-full error, got {error}");
+    drop(staged);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+    let recovered = transaction.read_snapshot(name).unwrap();
+    assert_eq!(recovered.bytes, original.bytes);
+    vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
+        &recovered.bytes, "fixture-only").unwrap();
+}
+
+#[cfg(all(test, windows))]
+fn disk_full_candidate(mut database: keepass::db::Database) -> Vec<u8> {
+    const MIB: usize = 1024 * 1024;
+    let mut attachment = vec![0; 24 * MIB];
     let mut pattern = 1u32;
     for chunk in attachment.chunks_exact_mut(4) {
         pattern ^= pattern << 13;
@@ -218,19 +236,18 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     database
         .save(&mut candidate, keepass::DatabaseKey::new().with_password("fixture-only"))
         .unwrap();
-    assert!(candidate.len() > 16 * MIB as usize && candidate.len() <= MAX_SNAPSHOT_BYTES);
-    assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
-    let staged = directory.path().join(".keeplune-transaction.new");
-    let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
-    use std::io::Write;
-    let error = staged.write_all(&candidate[..16 * MIB as usize]).unwrap_err();
-    assert!(matches!(error.raw_os_error(), Some(39 | 112)), "expected a native disk-full error, got {error}");
-    drop(staged);
-    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
-    let recovered = transaction.read_snapshot(name).unwrap();
-    assert_eq!(recovered.bytes, original.bytes);
+    assert!(candidate.len() > 16 * MIB && candidate.len() <= vault_application::storage::MAX_SNAPSHOT_BYTES);
+    candidate
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_disk_full_candidate_is_a_valid_vault() {
+    let mut database = keepass::db::Database::new();
+    database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+    let candidate = disk_full_candidate(database);
     vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
-        &recovered.bytes, "fixture-only").unwrap();
+        &candidate, "fixture-only").unwrap();
 }
 
 #[cfg(all(test, windows))]
