@@ -83,9 +83,15 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 
 get_filename_component(KEELUNE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
+set(VAULT_NATIVE_ARGS --release)
 set(VAULT_NATIVE_DLL "${KEELUNE_ROOT}/target/release/vault_native.dll")
+if("$ENV{KEELUNE_HEADLESS_INTEGRATION}" STREQUAL "1" AND
+   "$ENV{KEELUNE_WINDOWS_WRITE_ACCEPTANCE}" STREQUAL "1")
+  set(VAULT_NATIVE_ARGS "$<IF:$<CONFIG:Debug>,--features=windows-write-acceptance,--release>")
+  set(VAULT_NATIVE_DLL "${KEELUNE_ROOT}/target/$<IF:$<CONFIG:Debug>,debug,release>/vault_native.dll")
+endif()
 add_custom_target(keelune_vault_native
-  COMMAND "${CARGO_EXECUTABLE}" build --locked --release -p vault_native
+  COMMAND "${CARGO_EXECUTABLE}" build --locked "${VAULT_NATIVE_ARGS}" -p vault_native
   WORKING_DIRECTORY "${KEELUNE_ROOT}"
   BYPRODUCTS "${VAULT_NATIVE_DLL}"
   VERBATIM)

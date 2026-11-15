@@ -1,0 +1,157 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:keeplune/bridge/vault_unlock.dart';
+import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/core_runtime.dart';
+import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/src/rust/api.dart' as core;
+
+const _channel = MethodChannel('dev.keeplune/windows');
+
+class _RestoreScope implements DocumentRestoreAccess {
+  @override
+  Future<int> openRestoreScope(
+    String selection,
+    BigInt host,
+    BigInt source,
+  ) async => (await _channel.invokeMethod<int>('prepareDocumentRestoreScope', {
+    'id': selection,
+    'host': host.toInt(),
+    'source': source.toInt(),
+  }))!;
+
+  @override
+  Future<void> closeRestoreScope(BigInt host, int registration) async {
+    await _channel.invokeMethod<bool>('closeDocumentRestoreScope', {
+      'host': host.toInt(),
+      'registration': registration,
+    });
+  }
+}
+
+Future<void> _runClient(String command, String path, String title) async {
+  const clientPath = String.fromEnvironment('KEELUNE_KEEPASSXC_CLI');
+  expect(clientPath, isNotEmpty);
+  final client = await Process.start(clientPath, [
+    command,
+    '--quiet',
+    path,
+    title,
+  ]);
+  final drained = Future.wait([
+    client.stdout.drain<void>(),
+    client.stderr.drain<void>(),
+  ]);
+  client.stdin.writeln('fixture-only');
+  await client.stdin.close();
+  expect(await client.exitCode, 0);
+  await drained;
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'Windows restores a submitted synthetic save through Flutter and Rust',
+    (_) async {
+      const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+      expect(fixture, isNotEmpty);
+      final appData = Directory(
+        Platform.environment['KEELUNE_SYNTHETIC_APP_DATA']!,
+      );
+      final records = await Directory('${appData.path}/Recovery')
+          .create(recursive: true);
+      final original = await File(fixture)
+          .copy('${appData.parent.path}/restore-original.kdbx');
+      final candidate = await File(fixture)
+          .copy('${appData.parent.path}/restore-candidate.kdbx');
+      const title = 'Synthetic recovered entry';
+      await _runClient('add', candidate.path, title);
+      final base = await original.readAsBytes();
+      final updated = await candidate.readAsBytes();
+      expect(updated, isNot(base));
+      final resolved = await original.resolveSymbolicLinks();
+      final prefix = String.fromCharCodes([92, 92, 63, 92]);
+      final canonical = resolved.startsWith(prefix)
+          ? resolved
+          : prefix + resolved;
+      final id = sha256.convert(utf8.encode(canonical));
+      final header = ByteData(152)
+        ..setUint64(104, 1, Endian.little)
+        ..setUint64(112, updated.length, Endian.little);
+      final envelope = header.buffer.asUint8List()
+        ..setRange(0, 8, ascii.encode('KLDRAFT1'))
+        ..setRange(8, 40, id.bytes)
+        ..setRange(40, 72, sha256.convert(base).bytes)
+        ..setRange(72, 104, sha256.convert(updated).bytes);
+      envelope.setRange(
+        120,
+        152,
+        sha256.convert([...envelope.take(120), ...updated]).bytes,
+      );
+      final draft = File('${records.path}/recovery-$id.klr');
+      await draft.writeAsBytes([...envelope, ...updated], flush: true);
+
+      final platform = createPlatformServices(TargetPlatform.windows);
+      await SharedCoreRuntime(platform.requireCoreRuntime()).initialize();
+      final host = core.createDocumentHost();
+      try {
+        final source = await core.openDocumentSource(
+          hostHandle: host,
+          encryptedPath: original.path,
+        );
+        core.adoptVaultSource(candidateHost: host, candidateSource: source);
+        final unlocked = await unlockRecoveredDocument(
+          host: host,
+          source: source,
+          selection: original.path,
+          password: 'fixture-only',
+          access: _RestoreScope(),
+          isCurrent: () => true,
+        );
+        const policy = core.BridgeSafeSavePolicy(
+          automaticEnabled: true,
+          retentionLimit: 4,
+        );
+        final access = ChannelSafeWriteAccess(
+          _channel,
+          () => policy,
+          expectedWriter: unlocked.writer!,
+        );
+        final request = (await access.scope(unlocked.session)).request;
+        final saved = await core.safeSave(
+          request: request,
+          policy: policy,
+          expectedRevision: BigInt.one,
+        );
+        expect(saved.phase, core.BridgeSavePhase.clean);
+        expect(saved.savedRevision, BigInt.one);
+        expect(
+          await access.refresh(
+            unlocked.session,
+            writer: unlocked.writer!,
+            revision: 1,
+          ),
+          isTrue,
+        );
+        expect(await original.readAsBytes(), updated);
+        final backups = await Directory('${appData.path}/Backups')
+            .list()
+            .where((entry) => entry.path.endsWith('.kdbx'))
+            .toList();
+        expect(backups, hasLength(1));
+        expect(await File(backups.single.path).readAsBytes(), base);
+        await _runClient('show', original.path, title);
+      } finally {
+        core.closeDocumentHost(hostHandle: host);
+      }
+    },
+  );
+}

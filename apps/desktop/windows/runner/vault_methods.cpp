@@ -733,6 +733,37 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
       RecoveryScope(call.arguments(),
           call.method_name() != "closeDocumentRecoveryReadScope",
           call.method_name() == "prepareDocumentRecoveryCleanupScope", *result);
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+    } else if (call.method_name() == "prepareDocumentRestoreScope") {
+      using Prepare = uint32_t (*)(uint64_t, uint64_t, const uint8_t*, size_t, uint64_t*);
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto prepare = dll ? reinterpret_cast<Prepare>(
+          GetProcAddress(dll, "kl_windows_acceptance_prepare_restore")) : nullptr;
+      const auto host = ReadIntegerArgument(call.arguments(), "host");
+      const auto source = ReadIntegerArgument(call.arguments(), "source");
+      const auto* selection = StringArgument(call.arguments(), "id");
+      uint64_t registration = 0;
+      if (prepare && selection && prepare(host, source,
+            reinterpret_cast<const uint8_t*>(selection->data()), selection->size(),
+            &registration) == KL_OK) {
+        result->Success(Value(static_cast<int64_t>(registration)));
+      } else {
+        result->Error("write_unavailable");
+      }
+    } else if (call.method_name() == "closeDocumentRestoreScope") {
+      using Close = uint32_t (*)(uint64_t, uint64_t);
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto close = dll ? reinterpret_cast<Close>(
+          GetProcAddress(dll, "kl_windows_acceptance_close_restore")) : nullptr;
+      const auto host = ReadIntegerArgument(call.arguments(), "host");
+      const auto registration = ReadIntegerArgument(call.arguments(), "registration");
+      const auto status = close ? close(host, registration) : KL_STORAGE_UNAVAILABLE;
+      if (status == KL_OK || status == KL_INVALID_HANDLE) {
+        result->Success(Value(status == KL_OK));
+      } else {
+        result->Error("write_unavailable");
+      }
+#endif
     } else if (call.method_name() == "readPreferences") {
       // Windows has no legacy preference store.
       result->Success();

@@ -912,3 +912,27 @@ pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) 
             })
         });
 }
+
+#[cfg(feature = "windows-write-acceptance")]
+pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crate::Status> {
+    use crate::Status;
+    let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
+    let scope = restores
+        .get(&id)
+        .filter(|scope| scope.owner == owner)
+        .cloned()
+        .ok_or(Status::InvalidHandle)?;
+    let pending = scope.pending.lock().map_err(|_| Status::Internal)?.take();
+    restores.remove(&id);
+    drop(restores);
+    if let Some(receipt) = pending {
+        let host = crate::hosts().get(owner)?;
+        let token = vault_application::SessionToken {
+            handle: receipt.session_handle,
+            epoch: receipt.epoch,
+        };
+        let _ = host.save_detach(receipt.writer);
+        crate::close_session_token_in(owner, &host, token)?;
+    }
+    Ok(())
+}

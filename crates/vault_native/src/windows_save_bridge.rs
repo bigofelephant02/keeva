@@ -133,3 +133,11 @@ pub unsafe extern "C" fn kl_windows_acceptance_prepare_restore(
         Ok(())
     })
 }
+
+#[cfg(feature = "windows-write-acceptance")]
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_windows_acceptance_close_restore(host: u64, registration: u64) -> u32 {
+    guard(|| {
+        crate::document_entry::windows_save_scope::close_restore_registration(host, registration)
+    })
+}
