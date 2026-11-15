@@ -689,7 +689,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .unwrap()
         .unwrap();
     assert!(confirmed.is_clean_at(1));
-    assert_eq!(std::fs::read(&backup_path).unwrap(), base.bytes);
+    let backup_bytes = std::fs::read(&backup_path).unwrap();
+    assert_eq!(backup_bytes, base.bytes);
+    let backup_host = vault_application::CoreHost::default();
+    let backup_token = backup_host
+        .unlock(&vault_kdbx::EditableKdbxCodec, &backup_bytes, "fixture-only")
+        .unwrap();
+    assert_eq!(backup_host.search(backup_token, ENTRY, 0, 10).unwrap().total, 1);
+    assert_eq!(backup_host.search(backup_token, EDITED, 0, 10).unwrap().total, 0);
     if client.is_some() {
         for (index, target) in [&path, &backup_path].into_iter().enumerate() {
             run_client("db-info", target, &[]);
