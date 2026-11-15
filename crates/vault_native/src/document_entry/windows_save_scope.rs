@@ -86,3 +86,37 @@ pub(super) fn unlock_selected_recovery(
         )
         .map_err(Into::into)
 }
+
+pub(super) type ActivePublication = std::sync::Mutex<
+    Option<(
+        std::sync::Arc<vault_application::CoreHost>,
+        vault_application::save::SaveTicket,
+    )>,
+>;
+
+pub(super) fn commit_recovered_save(
+    flow: &crate::safe_save_flow::SaveFlow<'_>,
+    host: &std::sync::Arc<vault_application::CoreHost>,
+    name: &str,
+    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    publication: &ActivePublication,
+    read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
+) -> Result<vault_application::save::SavePhase, crate::Status> {
+    let observed = transaction
+        .read_snapshot(name)
+        .map_err(crate::recovery_inspection::storage_status)?;
+    crate::safe_save_flow::commit_recovery(
+        host,
+        flow.token,
+        flow.binding,
+        Some(flow.revision),
+        observed,
+        read_draft,
+        |ticket, encrypted, version| {
+            *publication.lock().unwrap() = Some((host.clone(), ticket));
+            let result = transaction.commit_receipt(name, encrypted, Some(version));
+            *publication.lock().unwrap() = None;
+            result
+        },
+    )
+}

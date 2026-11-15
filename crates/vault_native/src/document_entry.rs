@@ -482,10 +482,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
     let owner = crate::api::create_document_host().unwrap();
     let editor = crate::hosts().get(owner).unwrap();
-    let publication = std::sync::Mutex::<Option<(
-        std::sync::Arc<vault_application::CoreHost>,
-        vault_application::save::SaveTicket,
-    )>>::new(None);
+    let publication = windows_save_scope::ActivePublication::default();
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
@@ -1015,19 +1012,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 Ok(())
             },
             || {
-                let phase = crate::safe_save_flow::commit_recovery(
-                    &restored_host,
-                    token,
-                    binding,
-                    Some(1),
-                    transaction.read_snapshot(name).unwrap(),
-                    read_draft,
-                    |ticket, encrypted, version| {
-                        *publication.lock().unwrap() = Some((restored_host.clone(), ticket));
-                        let result = transaction.commit_receipt(name, encrypted, Some(version));
-                        *publication.lock().unwrap() = None;
-                        result
-                    },
+                let phase = windows_save_scope::commit_recovered_save(
+                    &flow, &restored_host, name, &*transaction, &publication, read_draft,
                 )?;
                 assert_eq!(phase, vault_application::save::SavePhase::Clean);
                 Ok(())
