@@ -2,11 +2,14 @@
 use super::{file_identity, file_write_times, park_transaction_probe_at};
 use std::io::Read;
 
+type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
+
 pub(super) fn transactional_replace_probe(
     from: &std::path::Path,
     to: &std::path::Path,
     expected: [u8; 32],
     expected_identity: vault_storage::windows_transaction::WindowsFileStamp,
+    fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     use sha2::{Digest, Sha256};
     use std::{
@@ -123,9 +126,12 @@ pub(super) fn transactional_replace_probe(
         return Err(io::Error::last_os_error());
     }
     park_transaction_probe_at("BeforeNativeCommit")?;
-    if unsafe { CommitTransaction(tx) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
+    fence(Box::new(|| {
+        if unsafe { CommitTransaction(tx) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }))?;
     park_transaction_probe_at("AfterNativeCommit")?;
     Ok(())
 }
@@ -133,10 +139,17 @@ pub(super) fn transactional_replace_probe(
 pub(super) fn publish_transaction_probe(
     mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
 ) -> std::io::Result<()> {
+    publish_transaction_probe_with_fence(mutation, |action| action())
+}
+
+pub(super) fn publish_transaction_probe_with_fence(
+    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
+    fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     match mutation.replacement() {
         Some((from, to, expected, identity)) => {
-            transactional_replace_probe(from, to, expected, identity)
+            transactional_replace_probe(from, to, expected, identity, fence)
         }
-        None => mutation.execute(),
+        None => fence(Box::new(|| mutation.execute())),
     }
 }

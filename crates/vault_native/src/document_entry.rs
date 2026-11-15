@@ -6,7 +6,9 @@ use std::io::Read;
 #[cfg(all(test, windows))]
 mod windows_publication_probe;
 #[cfg(all(test, windows))]
-use windows_publication_probe::{publish_transaction_probe, transactional_replace_probe};
+use windows_publication_probe::{
+    publish_transaction_probe, publish_transaction_probe_with_fence, transactional_replace_probe,
+};
 
 #[cfg(windows)]
 pub(crate) fn same_recent_file_reference(left: &str, right: &str) -> bool {
@@ -320,7 +322,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
             }
             match mutation.replacement() {
                 Some((from, to, hash, identity)) => {
-                    let failure = transactional_replace_probe(from, to, hash, identity).unwrap_err();
+                    let failure = transactional_replace_probe(from, to, hash, identity, |action| action()).unwrap_err();
                     assert!(failure.get_ref().unwrap().is::<vault_storage::windows_transaction::ReplacementConflict>());
                     Err(failure)
                 }
@@ -453,15 +455,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let editor = crate::hosts().get(owner).unwrap();
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
-    let publication = std::sync::Mutex::new(None);
+    let publication = std::sync::Mutex::<Option<(
+        &vault_application::CoreHost,
+        vault_application::save::SaveTicket,
+    )>>::new(None);
     let transaction =
         vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
             let ticket = *publication.lock().unwrap();
             if let Some((host, ticket)) = ticket {
-                return vault_application::CoreHost::save_publication(host, ticket, || {
-                    publish_transaction_probe(mutation)
-                })
-                .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
+                return publish_transaction_probe_with_fence(mutation, |action| {
+                    host.save_publication(ticket, action)
+                        .map_err(|_| std::io::ErrorKind::PermissionDenied)?
+                });
             }
             publish_transaction_probe(mutation)
         })
