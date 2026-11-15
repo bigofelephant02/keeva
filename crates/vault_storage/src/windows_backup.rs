@@ -168,6 +168,35 @@ mod tests {
     use vault_application::backup::BackupKind;
 
     #[test]
+    fn retries_after_index_replacement_is_denied() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let index = read_index(root, id, 4).unwrap();
+        write_index(root, &index).unwrap();
+        let path = root.join(format!("index-{id}.json"));
+        let reader = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&path)
+            .unwrap();
+        let publish = || ensure_snapshot(root, id, 4, 1, BackupKind::Automatic, b"synthetic");
+        assert!(matches!(publish(), Err(StorageError::CommitUncertain)));
+        assert!(read_index(root, id, 4).unwrap().entries().is_empty());
+        let point = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
+        let snapshot = root.join(point.file_name().unwrap());
+        assert_eq!(std::fs::read(&snapshot).unwrap(), b"synthetic");
+        drop(reader);
+        assert_eq!(
+            publish().unwrap().file_name().unwrap(),
+            point.file_name().unwrap()
+        );
+        assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
+    }
+
+    #[test]
     fn retry_can_index_an_exact_previously_published_snapshot() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
