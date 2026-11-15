@@ -173,6 +173,59 @@ fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
 
 #[cfg(all(test, windows))]
 #[test]
+#[ignore = "requires a dedicated Windows test volume with 1–12 MiB free"]
+fn windows_transaction_preserves_original_on_real_disk_full() {
+    use std::os::windows::ffi::OsStrExt;
+    use vault_application::storage::{MAX_SNAPSHOT_BYTES, StorageError};
+    use vault_storage::windows_transaction::{Recovery, open_probe};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(path: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+    }
+    let parent = std::path::PathBuf::from(std::env::var_os("KEELUNE_DISK_FULL_TEST_VOLUME")
+        .expect("set KEELUNE_DISK_FULL_TEST_VOLUME to a dedicated small volume"));
+    assert!(parent.is_absolute() && parent.is_dir());
+    let encoded: Vec<_> = parent.as_os_str().encode_wide().chain([0]).collect();
+    let mut available = 0;
+    let mut total = 0;
+    assert_ne!(unsafe { GetDiskFreeSpaceExW(encoded.as_ptr(), &mut available, &mut total, std::ptr::null_mut()) }, 0);
+    const MIB: u64 = 1024 * 1024;
+    assert!((MIB..=12 * MIB).contains(&available) && total <= 128 * MIB,
+        "requires a small dedicated volume with 1–12 MiB available");
+
+    let directory = tempfile::tempdir_in(&parent).unwrap();
+    let name = "synthetic.kdbx";
+    let path = directory.path().join(name);
+    let mut database = keepass::db::Database::new();
+    database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+    database.save(&mut std::fs::File::create(&path).unwrap(),
+        keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+    let transaction = open_probe(&path, probe_file_identity, publish_transaction_probe).unwrap();
+    let original = transaction.read_snapshot(name).unwrap();
+    let mut candidate = vec![0; MAX_SNAPSHOT_BYTES];
+    let mut pattern = 1u32;
+    for chunk in candidate.chunks_exact_mut(4) {
+        pattern ^= pattern << 13;
+        pattern ^= pattern >> 17;
+        pattern ^= pattern << 5;
+        chunk.copy_from_slice(&pattern.to_le_bytes());
+    }
+    assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
+    let staged = directory.path().join(".keeplune-transaction.new");
+    let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
+    use std::io::Write;
+    let error = staged.write_all(&candidate[..16 * MIB as usize]).unwrap_err();
+    assert!(matches!(error.raw_os_error(), Some(39 | 112)), "expected a native disk-full error, got {error}");
+    drop(staged);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+    let recovered = transaction.read_snapshot(name).unwrap();
+    assert_eq!(recovered.bytes, original.bytes);
+    vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
+        &recovered.bytes, "fixture-only").unwrap();
+}
+
+#[cfg(all(test, windows))]
+#[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime] {
         assert_transaction_preserves_late_change(change);
