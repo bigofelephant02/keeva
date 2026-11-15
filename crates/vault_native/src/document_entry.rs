@@ -279,7 +279,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
     let owner = crate::api::create_document_host().unwrap();
     let editor = crate::hosts().get(owner).unwrap();
-    let restored_host = vault_application::CoreHost::default();
+    let restart_owner = crate::api::create_document_host().unwrap();
+    let restored_host = crate::hosts().get(restart_owner).unwrap();
     let publication = std::sync::Mutex::new(None);
     let transaction =
         vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
@@ -667,12 +668,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_application::save::SaveResolution::OriginalPresent
     );
     crate::api::close_document_host(owner).unwrap();
-    let source = restored_host.source_create().unwrap();
+    let source = open(restart_owner, path.to_str().unwrap()).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
-    let source_ticket = restored_host.source_read_begin(source).unwrap();
-    restored_host
-        .source_read_publish(source_ticket, &original.bytes)
-        .unwrap();
+    let canonical = path.canonicalize().unwrap();
+    let mut selected = open_checked_path(restart_owner, source, &canonical).unwrap();
+    let mut selected_bytes = Vec::new();
+    selected.read_to_end(&mut selected_bytes).unwrap();
+    assert_eq!(selected_bytes, original.bytes);
+    drop(selected);
     let draft = read_draft().unwrap();
     let restore = |password| {
         restored_host.unlock_recovery_source(
@@ -794,6 +797,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
         assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
+    crate::api::close_document_host(restart_owner).unwrap();
 }
 
 #[cfg(windows)]
