@@ -264,9 +264,7 @@ Win32Window::MessageHandler(HWND hwnd,
       UpdateTheme(hwnd);
       return 0;
     case WM_SETTINGCHANGE:
-      if (frame_appearance_ == FrameAppearance::kSystem) {
-        UpdateTheme(hwnd);
-      }
+      UpdateTheme(hwnd);
       break;
   }
 
@@ -344,6 +342,12 @@ bool Win32Window::UpdateTheme(HWND window) {
                     nullptr, &light_mode, &light_mode_size) == ERROR_SUCCESS) {
       enable_dark_mode = light_mode == 0;
     }
+  }
+  HIGHCONTRASTW contrast{};
+  contrast.cbSize = sizeof(contrast);
+  if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, contrast.cbSize, &contrast, 0) &&
+      (contrast.dwFlags & HCF_HIGHCONTRASTON)) {
+    enable_dark_mode = FALSE;
   }
   return SUCCEEDED(DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
                                          &enable_dark_mode, sizeof(enable_dark_mode)));
