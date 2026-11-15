@@ -285,6 +285,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.commit(name, &candidate, Some(original.version)),
         Err(StorageError::Conflict)
     );
+    let alias_name = "SYNTHETIC.KDBX";
+    let alias_path = directory.path().join(alias_name);
+    if alias_path.exists() {
+        let alias = vault_storage::windows_transaction::open_probe(
+            &alias_path,
+            probe_file_identity,
+            |mutation| mutation.execute(),
+        )
+        .unwrap();
+        assert_eq!(
+            alias.read_snapshot(alias_name).map(|_| ()),
+            Err(StorageError::Conflict)
+        );
+    }
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
     drop(directory_lock);
     let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
