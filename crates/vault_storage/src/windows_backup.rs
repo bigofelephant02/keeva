@@ -8,9 +8,13 @@ use vault_application::{
     storage::{MAX_SNAPSHOT_BYTES, StorageError},
 };
 
+type BackupAction<'a> = Box<dyn FnOnce() -> Result<(), StorageError> + 'a>;
+
 pub fn check_directory(root: &Path) -> Result<(), StorageError> {
     let probe = root.join(".keeplune-backup-directory");
-    let target = WindowsFile { destination: &probe };
+    let target = WindowsFile {
+        destination: &probe,
+    };
     let (_, _ancestors) = target.pin_destination()?;
     open_directory_for_sync(root)?;
     Ok(())
@@ -40,7 +44,8 @@ fn ensure_snapshot(
     ensure_scoped_snapshot(root, vault_id, limit, now, kind, encrypted, || Ok(()))
 }
 
-pub fn ensure_scoped_snapshot(
+#[cfg(test)]
+pub(crate) fn ensure_scoped_snapshot(
     root: &Path,
     vault_id: &str,
     limit: usize,
@@ -49,6 +54,32 @@ pub fn ensure_scoped_snapshot(
     encrypted: &[u8],
     check: impl Fn() -> Result<(), StorageError>,
 ) -> Result<BackupDescriptor, StorageError> {
+    ensure_scoped_snapshot_with_publication(
+        root,
+        vault_id,
+        limit,
+        now,
+        kind,
+        encrypted,
+        check,
+        |action| action(),
+    )
+}
+
+pub fn ensure_scoped_snapshot_with_publication(
+    root: &Path,
+    vault_id: &str,
+    limit: usize,
+    now: u64,
+    kind: BackupKind,
+    encrypted: &[u8],
+    check: impl Fn() -> Result<(), StorageError>,
+    publication: impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
+) -> Result<BackupDescriptor, StorageError> {
+    let publish = |action: BackupAction<'_>| {
+        check()?;
+        publication(action)
+    };
     check()?;
     if limit == 0 || encrypted.is_empty() || encrypted.len() > MAX_SNAPSHOT_BYTES {
         return Err(StorageError::ResourceLimit);
@@ -109,11 +140,12 @@ pub fn ensure_scoped_snapshot(
                     }
                 }
                 if let Some(retired) = retired {
-                    retire_snapshots(root, &index, retired.entries(), &check)?;
+                    retire_snapshots(root, &index, retired.entries(), &publish)?;
                     sync()?;
                 }
-                check()?;
-                std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
+                publish(Box::new(|| {
+                    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)
+                }))?;
                 sync()?;
                 if same_request {
                     check().map_err(|_| StorageError::CommitUncertain)?;
@@ -195,11 +227,10 @@ pub fn ensure_scoped_snapshot(
         bytes.push(b'\n');
         bytes.extend(retired.encode().map_err(|_| StorageError::ResourceLimit)?);
         let staged = stage_encrypted(root, &bytes)?;
-        check()?;
-        publish_new_file(staged, &pending_path)?;
+        publish(Box::new(|| publish_new_file(staged, &pending_path)))?;
     }
     sync()?;
-    match publish_snapshot(root, &point, encrypted, &check) {
+    match publish_snapshot(root, &point, encrypted, &publish) {
         Ok(()) => {}
         Err(StorageError::Conflict) => {
             let path = root.join(
@@ -215,14 +246,16 @@ pub fn ensure_scoped_snapshot(
         Err(error) => return Err(error),
     }
     sync()?;
-    write_index(root, &index, &check).map_err(|_| StorageError::CommitUncertain)?;
+    write_index(root, &index, &publish).map_err(|_| StorageError::CommitUncertain)?;
     sync()?;
-    retire_snapshots(root, &index, &removed, &check)?;
+    retire_snapshots(root, &index, &removed, &publish)?;
     if !removed.is_empty() {
         sync()?;
     }
-    check().map_err(|_| StorageError::CommitUncertain)?;
-    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
+    publish(Box::new(|| {
+        std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)
+    }))
+    .map_err(|_| StorageError::CommitUncertain)?;
     sync()?;
     Ok(point)
 }
@@ -231,21 +264,22 @@ fn retire_snapshots(
     root: &Path,
     index: &BackupIndex,
     removed: &[BackupDescriptor],
-    check: &impl Fn() -> Result<(), StorageError>,
+    publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
     for entry in removed {
         if entry.vault_id != index.vault_id() || index.entries().contains(entry) {
             return Err(StorageError::RecoveryRequired);
         }
-        check().map_err(|_| StorageError::CommitUncertain)?;
         let name = entry
             .file_name()
             .map_err(|_| StorageError::CommitUncertain)?;
-        match std::fs::remove_file(root.join(name)) {
-            Ok(()) => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => return Err(StorageError::CommitUncertain),
-        }
+        let path = root.join(name);
+        publish(Box::new(|| match std::fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(StorageError::CommitUncertain),
+        }))
+        .map_err(|_| StorageError::CommitUncertain)?;
     }
     Ok(())
 }
@@ -255,7 +289,7 @@ fn retire_snapshots(
 fn write_index(
     root: &Path,
     index: &BackupIndex,
-    check: &impl Fn() -> Result<(), StorageError>,
+    publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
     let destination = root.join(format!("index-{}.json", index.vault_id()));
     let file = WindowsFile {
@@ -264,10 +298,11 @@ fn write_index(
     let (parent, _directories) = file.pin_destination()?;
     let bytes = index.encode().map_err(|_| StorageError::ResourceLimit)?;
     let staged = stage_encrypted(parent, &bytes)?;
-    check()?;
-    staged
-        .persist(&destination)
-        .map_err(|_| StorageError::CommitUncertain)?;
+    publish(Box::new(|| {
+        staged
+            .persist(&destination)
+            .map_err(|_| StorageError::CommitUncertain)
+    }))?;
     let observed = file
         .read_bounded(MAX_INDEX_BYTES)
         .map_err(|_| StorageError::CommitUncertain)?;
@@ -283,7 +318,7 @@ fn publish_snapshot(
     root: &Path,
     descriptor: &BackupDescriptor,
     encrypted: &[u8],
-    check: &impl Fn() -> Result<(), StorageError>,
+    publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
     let name = descriptor
         .file_name()
@@ -294,8 +329,7 @@ fn publish_snapshot(
     };
     let (parent, _directories) = file.pin_destination()?;
     let staged = stage_encrypted(parent, encrypted)?;
-    check()?;
-    publish_new_file(staged, &destination)?;
+    publish(Box::new(|| publish_new_file(staged, &destination)))?;
     let verified = file.read().map_err(|_| StorageError::CommitUncertain)?;
     if verified.bytes != encrypted {
         return Err(StorageError::CommitUncertain);
@@ -425,7 +459,7 @@ mod tests {
         let root = directory.path();
         let id = "0123456789abcdef";
         let index = read_index(root, id, 4).unwrap();
-        write_index(root, &index, &|| Ok(())).unwrap();
+        write_index(root, &index, &|action| action()).unwrap();
         let path = root.join(format!("index-{id}.json"));
         let reader = std::fs::OpenOptions::new()
             .read(true)
@@ -495,7 +529,7 @@ mod tests {
         let root = directory.path();
         let index = BackupIndex::new("0123456789abcdef", 4).unwrap();
         let point = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
-        let revoked = || {
+        let revoked = |_: BackupAction<'_>| {
             assert_eq!(std::fs::read_dir(root).unwrap().count(), 1);
             Err(StorageError::Unavailable)
         };
@@ -504,7 +538,10 @@ mod tests {
             Err(StorageError::Unavailable)
         );
         assert_eq!(std::fs::read_dir(root).unwrap().count(), 0);
-        assert_eq!(write_index(root, &index, &revoked), Err(StorageError::Unavailable));
+        assert_eq!(
+            write_index(root, &index, &revoked),
+            Err(StorageError::Unavailable)
+        );
         assert_eq!(std::fs::read_dir(root).unwrap().count(), 0);
     }
 
@@ -514,9 +551,9 @@ mod tests {
         let root = directory.path();
         let index = read_index(root, "0123456789abcdef", 4).unwrap();
         let point = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
-        publish_snapshot(root, &point, b"synthetic snapshot", &|| Ok(())).unwrap();
+        publish_snapshot(root, &point, b"synthetic snapshot", &|action| action()).unwrap();
         assert_eq!(
-            publish_snapshot(root, &point, b"another snapshot", &|| Ok(())),
+            publish_snapshot(root, &point, b"another snapshot", &|action| action()),
             Err(StorageError::Conflict)
         );
         assert_eq!(
@@ -539,13 +576,13 @@ mod tests {
         std::fs::write(root.join("index.json"), &bytes).unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
         let path = root.join(format!("index-{id}.json"));
-        write_index(root, &index, &|| Ok(())).unwrap();
+        write_index(root, &index, &|action| action()).unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().limit(), 4);
         let mut updated = read_index(root, id, 4).unwrap();
         updated
             .add(updated.next_descriptor(BackupKind::HighRisk, 2).unwrap())
             .unwrap();
-        write_index(root, &updated, &|| Ok(())).unwrap();
+        write_index(root, &updated, &|action| action()).unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 2);
         std::fs::write(path, b"damaged").unwrap();
         assert!(matches!(
