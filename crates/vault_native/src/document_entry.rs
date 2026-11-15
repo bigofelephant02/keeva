@@ -941,7 +941,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
     let restore = |password| {
         windows_save_scope::unlock_selected_recovery(
-            restart_owner, source, &canonical, &*transaction, &recovery_directory,
+            restart_owner, source, &canonical, &*transaction, directory.path(),
             vault_application::UnlockCredentials {
                 password: Some(password),
                 keyfile: None,

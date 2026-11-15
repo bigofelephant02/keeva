@@ -49,13 +49,17 @@ pub(super) fn unlock_selected_recovery(
     source: u64,
     path: &std::path::Path,
     transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
-    directory: &vault_storage::windows_recovery::RecoveryDirectory<'_>,
+    recovery_root: &std::path::Path,
     credentials: vault_application::UnlockCredentials<'_>,
 ) -> Result<(vault_application::SessionToken, u64), crate::Status> {
     let id = crate::windows_recovery::recovery_id_for_checked_path(path)?;
     let original = observe_selected_transaction(owner, source, path, transaction)
         .map_err(crate::recovery_inspection::storage_status)?;
-    let (draft, _) = vault_application::save::RecoveryBlob::read(directory, &id.file_name())
+    let directory = vault_storage::windows_recovery::RecoveryDirectory {
+        directory: recovery_root,
+        id,
+    };
+    let (draft, _) = vault_application::save::RecoveryBlob::read(&directory, &id.file_name())
         .map_err(crate::recovery_inspection::storage_status)?;
     crate::hosts()
         .get(owner)?
