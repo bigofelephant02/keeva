@@ -57,8 +57,20 @@ pub(crate) fn require_private_file(file: &File) -> Result<(), Error> {
 }
 
 pub(crate) fn lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
-    if !directory.is_absolute() || !directory.symlink_metadata().is_ok_and(|info| info.is_dir()) {
+    if !directory.is_absolute() {
         return Err(Error::InvalidArgument);
+    }
+    let metadata = directory.symlink_metadata().map_err(|_| Error::InvalidArgument)?;
+    if !metadata.is_dir() {
+        return Err(Error::InvalidArgument);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(Error::InvalidArgument);
+        }
     }
     let file = private_options()
         .write(true)
