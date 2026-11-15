@@ -627,11 +627,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             .unwrap()
             .0
         };
-        (plan, token, binding)
+        (plan, token, binding, source)
     };
     let base = transaction.read_snapshot(name).unwrap();
     use vault_application::save::RecoveryId;
-    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), false);
+    let (plan, _, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), false);
     let mut active = None;
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
@@ -819,7 +819,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let canonical = path.canonicalize().unwrap();
     let recovery_id = crate::windows_recovery::recovery_id_for_checked_path(&canonical).unwrap();
-    let (plan, token, binding) = prepare_edit(&base, recovery_id, true);
+    let (plan, token, binding, source) = prepare_edit(&base, recovery_id, true);
     editor.save_cancel_prepared(plan.ticket).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
         directory: directory.path(),
@@ -909,16 +909,6 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &[ENTRY]);
     }
-    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
-    let attempt = editor.save_status(binding).unwrap().attempt.unwrap();
-    assert_eq!(
-        editor
-            .save_reconcile(binding, attempt, &transaction.read_snapshot(name).unwrap())
-            .unwrap(),
-        vault_application::save::SaveResolution::OriginalPresent
-    );
-    crate::api::close_document_host(owner).unwrap();
-    drop(transaction);
     let publish_authority = publication.clone();
     let transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction> =
         vault_storage::windows_transaction::open_transaction(
@@ -928,6 +918,23 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 mutation, &publish_authority, park_transaction_probe_at,
             ),
         ).unwrap().into();
+    let registration = windows_save_scope::register_restore(
+        owner, source, canonical.clone(), directory.path().to_owned(),
+        directory.path().to_owned(), publication.clone(), transaction.clone(),
+    ).unwrap();
+    let interrupted = editor.save_status(binding).unwrap();
+    assert!(interrupted.attempt.is_some());
+    let renewed = windows_save_scope::authorize_editing(
+        owner, source, registration, token, interrupted.revision,
+        Some((binding, interrupted.authority)),
+    ).unwrap();
+    assert_eq!(renewed.writer, binding);
+    assert_ne!(renewed.authority, interrupted.authority);
+    assert_eq!(renewed.revision, interrupted.revision);
+    assert!(editor.save_status(binding).unwrap().attempt.is_none());
+    assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    crate::api::close_document_host(owner).unwrap();
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
