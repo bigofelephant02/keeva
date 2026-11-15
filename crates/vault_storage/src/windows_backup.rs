@@ -65,7 +65,21 @@ pub fn ensure_snapshot(
     } else {
         index.prune(now)
     };
-    publish_snapshot(root, &point, encrypted)?;
+    match publish_snapshot(root, &point, encrypted) {
+        Ok(()) => {}
+        Err(StorageError::Conflict) => {
+            let path = root.join(
+                point
+                    .file_name()
+                    .map_err(|_| StorageError::InvalidLocator)?,
+            );
+            let observed = (WindowsFile { destination: &path }).read()?;
+            if observed.bytes != encrypted {
+                return Err(StorageError::Conflict);
+            }
+        }
+        Err(error) => return Err(error),
+    }
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
     for entry in removed {
         if let Ok(name) = entry.file_name() {
@@ -152,6 +166,24 @@ pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupInd
 mod tests {
     use super::*;
     use vault_application::backup::BackupKind;
+
+    #[test]
+    fn retry_can_index_an_exact_previously_published_snapshot() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let point = read_index(root, id, 4)
+            .unwrap()
+            .next_descriptor(BackupKind::Automatic, 1)
+            .unwrap();
+        publish_snapshot(root, &point, b"published").unwrap();
+        assert!(matches!(
+            ensure_snapshot(root, id, 4, 1, BackupKind::Automatic, b"foreign"),
+            Err(StorageError::Conflict)
+        ));
+        ensure_snapshot(root, id, 4, 1, BackupKind::Automatic, b"published").unwrap();
+        assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
+    }
 
     #[test]
     fn transaction_reuses_daily_snapshot_and_rotates_after_index_publication() {
