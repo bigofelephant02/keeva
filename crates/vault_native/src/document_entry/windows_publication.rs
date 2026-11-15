@@ -128,7 +128,10 @@ pub(super) fn prepare_replacement(
         }
         Ok(unsafe { File::from_raw_handle(handle) })
     };
-    let file = open_locked(&to)?;
+    let file = match open_locked(&to) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(conflict()),
+        result => result?,
+    };
     let expected_identity = replacement.original_identity;
     let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
     let (last_write, change_time) = file_write_times(&file).ok_or(io::ErrorKind::Unsupported)?;
