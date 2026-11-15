@@ -185,11 +185,15 @@ pub(super) fn publish_automatic_backup(
 ) -> Result<vault_application::backup::BackupDescriptor, crate::Status> {
     use vault_application::{backup::BackupKind, storage::StorageError};
 
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| crate::Status::Internal)?
+        .as_secs();
     vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
         directory,
         source_key,
         retention,
-        flow.revision,
+        now,
         BackupKind::Automatic,
         encrypted,
         || Ok(()),
@@ -350,6 +354,8 @@ pub(super) struct SaveRegistration {
     authority: u64,
     id: u64,
     published: std::sync::Mutex<Option<(u64, vault_application::storage::StorageVersion)>>,
+    app_data: std::path::PathBuf,
+    recovery_root: std::path::PathBuf,
 }
 
 impl SaveRegistration {
@@ -359,6 +365,8 @@ impl SaveRegistration {
         transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
         publication: std::sync::Arc<ActivePublication>,
         source: u64,
+        app_data: std::path::PathBuf,
+        recovery_root: std::path::PathBuf,
         flow: &crate::safe_save_flow::SaveFlow<'_>,
     ) -> Result<Self, crate::Status> {
         let host = crate::hosts().get(owner)?;
@@ -379,6 +387,8 @@ impl SaveRegistration {
             authority: flow.authority,
             id: vault_application::allocate_handle()?,
             published: Default::default(),
+            app_data,
+            recovery_root,
         })
     }
 
@@ -542,4 +552,46 @@ pub(super) fn clear(owner: u64, source: Option<u64>) {
         .retain(|_, scope| {
             scope.owner != owner || source.is_some_and(|source| scope.source != source)
         });
+}
+
+pub(crate) fn save_from_request(
+    request: &crate::api::BridgeSafeSaveRequest,
+    policy: &crate::api::BridgeSafeSavePolicy,
+    revision: u64,
+) -> Result<vault_application::save::SaveStatus, crate::Status> {
+    let scope = registered(request)?;
+    let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
+    let recovery = vault_storage::windows_recovery::RecoveryDirectory {
+        directory: &scope.recovery_root,
+        id,
+    };
+    let source_key: String = id.bytes()[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let (state, _) = scope.save(
+        request,
+        policy,
+        revision,
+        |flow, encrypted| {
+            let backup = crate::backup_location::windows_location(&scope.app_data)?;
+            if !backup.available {
+                return Err(crate::Status::StorageUnavailable);
+            }
+            publish_automatic_backup(
+                flow,
+                &backup.path,
+                &source_key,
+                policy.retention_limit as usize,
+                encrypted,
+            )
+            .map(|_| ())
+        },
+        || {
+            vault_application::save::RecoveryBlob::read(&recovery, &id.file_name())
+                .map(|(draft, _)| draft)
+                .map_err(crate::recovery_inspection::storage_status)
+        },
+    )?;
+    Ok(state)
 }

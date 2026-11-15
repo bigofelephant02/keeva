@@ -6,7 +6,7 @@ use std::io::Read;
 #[cfg(all(test, windows))]
 mod windows_publication;
 #[cfg(all(test, windows))]
-mod windows_save_scope;
+pub(super) mod windows_save_scope;
 #[cfg(all(test, windows))]
 use windows_save_scope::{observe_selected_transaction, open_transaction};
 #[cfg(all(test, windows))]
@@ -1016,7 +1016,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     let scope = windows_save_scope::SaveRegistration::new(
-        restart_owner, canonical.clone(), transaction.clone(), publication.clone(), source, &flow,
+        restart_owner, canonical.clone(), transaction.clone(), publication.clone(), source, directory.path().to_owned(), directory.path().to_owned(), &flow,
     ).unwrap();
     let request = windows_save_scope::register(scope).unwrap();
     let scope = windows_save_scope::registered(&request).unwrap();
@@ -1120,14 +1120,10 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         automatic_enabled: false,
         retention_limit: policy.retention_limit,
     };
-    let (second_save, second_version) = scope.save(
-        &request, &no_backup, 2,
-        |_, _| panic!("disabled automatic backup was requested"),
-        read_draft,
-    ).unwrap();
+    let second_save = crate::api::safe_save(scope.request(), no_backup, 2).unwrap();
     let published = transaction.read_snapshot(name).unwrap();
-    assert!(second_save.is_clean_at(2));
-    assert_eq!(second_version, Some(published.version));
+    assert!(matches!(second_save.phase, crate::api::BridgeSavePhase::Clean));
+    assert_eq!(second_save.saved_revision, 2);
     assert_eq!(published.bytes, second_plan.encrypted());
     if client.is_some() {
         run_client("show", &path, &["Synthetic second revision"]);

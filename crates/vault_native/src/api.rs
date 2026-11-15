@@ -828,7 +828,13 @@ pub fn safe_save(
             super::local::safe_save_typed(&request, &policy, expected_revision)
         })
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(test, windows))]
+    {
+        run_save_state(request.epoch, || {
+            super::document_entry::windows_save_scope::save_from_request(&request, &policy, expected_revision)
+        })
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
     {
         let _ = (request, policy, expected_revision);
         Err(BridgeSaveError::UnsupportedFormat)
