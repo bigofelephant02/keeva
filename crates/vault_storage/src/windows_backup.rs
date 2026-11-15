@@ -180,8 +180,13 @@ pub fn ensure_scoped_snapshot(
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
     for entry in removed {
         check().map_err(|_| StorageError::CommitUncertain)?;
-        if let Ok(name) = entry.file_name() {
-            let _ = std::fs::remove_file(root.join(name));
+        let name = entry
+            .file_name()
+            .map_err(|_| StorageError::CommitUncertain)?;
+        match std::fs::remove_file(root.join(name)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(StorageError::CommitUncertain),
         }
     }
     check().map_err(|_| StorageError::CommitUncertain)?;
