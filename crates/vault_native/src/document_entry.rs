@@ -473,20 +473,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
     let owner = crate::api::create_document_host().unwrap();
     let editor = crate::hosts().get(owner).unwrap();
-    let restart_owner = crate::api::create_document_host().unwrap();
-    let restored_host = crate::hosts().get(restart_owner).unwrap();
     let publication = std::sync::Mutex::<Option<(
-        &vault_application::CoreHost,
+        std::sync::Arc<vault_application::CoreHost>,
         vault_application::save::SaveTicket,
     )>>::new(None);
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
-        let ticket = *publication.lock().unwrap();
+        let ticket = publication.lock().unwrap().clone();
         if let Some((host, ticket)) = ticket {
             return windows_publication::publish_save(
                 mutation,
-                host,
+                &host,
                 ticket,
                 || {
                     if revoke_before_commit.swap(false, Ordering::SeqCst) {
@@ -631,7 +629,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
-                *publication.lock().unwrap() = Some((&editor, plan.ticket));
+                *publication.lock().unwrap() = Some((editor.clone(), plan.ticket));
                 revoke_before_commit.store(true, Ordering::SeqCst);
             }
             Ok(())
@@ -907,6 +905,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     drop(transaction);
     let transaction = open_transaction(&path, publish).unwrap();
     let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
+    let restart_owner = crate::api::create_document_host().unwrap();
+    let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
     let canonical = path.canonicalize().unwrap();
     let original = observe_selected_transaction(restart_owner, source, &canonical, &*transaction).unwrap();
@@ -1014,7 +1014,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     transaction.read_snapshot(name).unwrap(),
                     read_draft,
                     |ticket, encrypted, version| {
-                        *publication.lock().unwrap() = Some((&restored_host, ticket));
+                        *publication.lock().unwrap() = Some((restored_host.clone(), ticket));
                         let result = transaction.commit_receipt(name, encrypted, Some(version));
                         *publication.lock().unwrap() = None;
                         result
