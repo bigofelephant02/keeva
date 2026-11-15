@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <ctime>
 #include <cstring>
+#include <cwchar>
 #include <memory>
 #include <map>
 
@@ -171,7 +172,7 @@ void AttachmentScope(HWND owner, const Value* arguments, bool prepare, Result& r
   const auto epoch = ReadIntegerArgument(arguments, "epoch");
   const auto* suggestion = StringArgument(arguments, "suggestedName");
   if (!open || !host || !session || !epoch || !suggestion || suggestion->empty() ||
-      suggestion->size() > 255 || suggestion->find_first_of("/\\:") != std::string::npos ||
+      suggestion->size() > 255 ||
       suggestion->find('\0') != std::string::npos) {
     result.Error("file_access");
     return;
@@ -183,7 +184,18 @@ void AttachmentScope(HWND owner, const Value* arguments, bool prepare, Result& r
     result.Error("file_access");
     return;
   }
-  const std::wstring proposed(filename, length);
+  std::wstring proposed(filename, length);
+  for (auto& character : proposed) {
+    if (character < L' ' || std::wcschr(L"<>:\"/\\|?*", character)) {
+      character = L'_';
+    }
+  }
+  const auto last = proposed.find_last_not_of(L" .");
+  if (last == std::wstring::npos) {
+    proposed = L"attachment";
+  } else {
+    proposed.resize(last + 1);
+  }
   std::string path;
 #ifdef KEELUNE_HEADLESS_INTEGRATION
   const auto* synthetic = StringArgument(arguments, "syntheticTarget");

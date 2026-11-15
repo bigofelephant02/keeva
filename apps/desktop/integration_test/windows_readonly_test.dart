@@ -164,7 +164,7 @@ void main() {
           'host': host.toInt(),
           'handle': session.sessionHandle.toInt(),
           'epoch': session.epoch.toInt(),
-          'suggestedName': 'synthetic-attachment.bin',
+          'suggestedName': 'synthetic:attachment?.bin',
           'syntheticTarget': output.path,
         },
       ))!;
