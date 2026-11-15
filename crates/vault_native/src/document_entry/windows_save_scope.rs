@@ -577,6 +577,12 @@ pub(super) fn refresh_registered(
 }
 
 pub(super) fn clear(owner: u64, source: Option<u64>) {
+    RESTORES
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|_, scope| {
+            scope.owner != owner || source.is_some_and(|source| scope.source != source)
+        });
     REGISTRATIONS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
@@ -627,4 +633,89 @@ pub(crate) fn save_from_request(
         },
     )?;
     Ok(state)
+}
+
+struct RestoreRegistration {
+    owner: u64,
+    source: u64,
+    path: std::path::PathBuf,
+    recovery_root: std::path::PathBuf,
+    transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+}
+
+static RESTORES: std::sync::Mutex<
+    std::collections::BTreeMap<u64, std::sync::Arc<RestoreRegistration>>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub(super) fn register_restore(
+    owner: u64,
+    source: u64,
+    path: std::path::PathBuf,
+    recovery_root: std::path::PathBuf,
+    transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+) -> Result<u64, crate::Status> {
+    observe_selected_transaction(owner, source, &path, transaction.as_ref())
+        .map_err(crate::recovery_inspection::storage_status)?;
+    let id = vault_application::allocate_handle()?;
+    let mut restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
+    restores.insert(
+        id,
+        std::sync::Arc::new(RestoreRegistration {
+            owner,
+            source,
+            path,
+            recovery_root,
+            transaction,
+        }),
+    );
+    Ok(id)
+}
+
+pub(crate) fn restore_from_request(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    password: &str,
+) -> Result<crate::api::BridgeRecoveryUnlock, crate::Status> {
+    let scope = RESTORES
+        .lock()
+        .map_err(|_| crate::Status::Internal)?
+        .get(&registration)
+        .filter(|scope| scope.owner == owner && scope.source == source)
+        .cloned()
+        .ok_or(crate::Status::InvalidHandle)?;
+    let host = crate::hosts().get(owner)?;
+    let (token, writer) = unlock_selected_recovery(
+        owner,
+        source,
+        &scope.path,
+        scope.transaction.as_ref(),
+        &scope.recovery_root,
+        vault_application::UnlockCredentials {
+            password: Some(password),
+            keyfile: None,
+        },
+    )?;
+    let receipt = (|| {
+        let mut restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
+        if restores.remove(&registration).is_none() {
+            return Err(crate::Status::StaleEpoch);
+        }
+        drop(restores);
+        Ok(crate::api::BridgeRecoveryUnlock {
+            host: owner,
+            source,
+            session_handle: token.handle,
+            epoch: token.epoch,
+            vault_name: host.vault_name(token)?,
+            writer,
+            authority: host.save_status(writer)?.authority,
+            registration,
+        })
+    })();
+    if receipt.is_err() {
+        let _ = host.save_detach(writer);
+        let _ = crate::close_session_token_in(owner, &host, token);
+    }
+    receipt
 }

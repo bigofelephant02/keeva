@@ -2467,7 +2467,13 @@ pub fn restore_vault(
     {
         super::local::restore_vault_typed(host_handle, source_handle, registration, &password)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(test, windows))]
+    {
+        super::document_entry::windows_save_scope::restore_from_request(
+            host_handle, source_handle, registration, &password,
+        ).map_err(recovery_unlock_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
     {
         let _ = (host_handle, source_handle, registration, password);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)

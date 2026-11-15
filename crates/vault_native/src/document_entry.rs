@@ -959,14 +959,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
-    let restore = |password| {
-        windows_save_scope::unlock_selected_recovery(
-            restart_owner, source, &canonical, &*transaction, directory.path(),
-            vault_application::UnlockCredentials {
-                password: Some(password),
-                keyfile: None,
-            },
-        ).map_err(crate::api::recovery_unlock_error)
+    let restore_registration = windows_save_scope::register_restore(
+        restart_owner, source, canonical.clone(), directory.path().to_owned(), transaction.clone(),
+    ).unwrap();
+    let restore = |password: &str| {
+        crate::api::restore_vault(restart_owner, source, restore_registration, password.to_owned())
     };
     assert!(matches!(
         restore("wrong-synthetic"),
@@ -974,7 +971,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    let (token, binding) = restore("fixture-only").unwrap();
+    let restored = restore("fixture-only").unwrap();
+    assert_eq!(restored.registration, restore_registration);
+    let token = vault_application::SessionToken {
+        handle: restored.session_handle,
+        epoch: restored.epoch,
+    };
+    let binding = restored.writer;
     let flow = crate::safe_save_flow::SaveFlow {
         host: &restored_host,
         token,
