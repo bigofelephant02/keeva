@@ -93,6 +93,8 @@ PlatformServices _documentServices({
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
   BackupLocationAccess? backupLocation,
+  WorkspaceWindow? workspaceWindow,
+  Future<void> Function()? applicationExit,
   SecureInputAccess Function(InputPrivacyContext)? secureInput,
 }) {
   final metadata = RustWorkspaceMetadata(
@@ -125,6 +127,8 @@ PlatformServices _documentServices({
     vaultCreationAccess: creation,
     attachmentExportAccess: attachmentExport,
     backupLocationAccess: backupLocation,
+    workspaceWindow: workspaceWindow,
+    applicationExit: applicationExit,
   );
 }
 
@@ -132,6 +136,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.windows) {
     const files = WindowsDocumentFiles();
     const channel = WindowsDocumentFiles.channel;
+    const window = MethodChannel('dev.keeplune/window');
     return _documentServices(
       platform: platform,
       runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
@@ -144,6 +149,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       creation: const ChannelVaultCreationAccess(channel),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       backupLocation: const ChannelBackupLocationAccess(channel),
+      workspaceWindow: ChannelWorkspaceWindow(window),
+      applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
     );

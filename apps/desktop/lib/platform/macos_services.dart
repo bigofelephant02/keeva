@@ -228,8 +228,10 @@ Future<void> requestMacosApplicationExit(MethodChannel channel) async {
 }
 
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
-class MacosWorkspaceWindow implements WorkspaceWindow {
-  MacosWorkspaceWindow(this.channel);
+typedef MacosWorkspaceWindow = ChannelWorkspaceWindow;
+
+class ChannelWorkspaceWindow implements WorkspaceWindow {
+  ChannelWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
   final _systemLocks = StreamController<Object?>.broadcast(sync: true);

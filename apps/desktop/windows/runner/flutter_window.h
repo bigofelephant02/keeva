@@ -5,6 +5,7 @@
 #include <flutter/flutter_view_controller.h>
 
 #include <memory>
+#include <functional>
 
 #include "win32_window.h"
 
@@ -23,6 +24,7 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  void RequestClose(bool conflict_exit, std::function<void(bool)> completion);
   // The project to run.
   flutter::DartProject project_;
 
@@ -30,6 +32,9 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   bool session_notifications_ = false;
   bool listening_for_lock_ = false;
+  bool workspace_ready_ = false;
+  bool close_pending_ = false;
+  bool close_approved_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

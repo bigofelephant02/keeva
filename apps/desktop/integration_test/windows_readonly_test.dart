@@ -260,6 +260,24 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await channel.invokeMethod<void>('postSyntheticSessionDisconnect');
       await disconnected.timeout(const Duration(seconds: 10));
+      final detachWindow = services.workspaceWindow!.handleEvents(
+        onCloseRequested: (conflictExit) async {
+          expect(conflictExit, isTrue);
+          return false;
+        },
+      );
+      try {
+        const window = MethodChannel('dev.keeplune/window');
+        expect(await window.invokeMethod<bool>('interfaceState', <String, Object?>{}), isTrue);
+        await expectLater(
+          services.applicationExit!(),
+          throwsA(isA<PlatformException>().having(
+            (error) => error.code, 'code', 'window_close_unavailable',
+          )),
+        );
+      } finally {
+        detachWindow();
+      }
     } finally {
       core.closeDocumentHost(hostHandle: host);
       await files.release(selection.id);

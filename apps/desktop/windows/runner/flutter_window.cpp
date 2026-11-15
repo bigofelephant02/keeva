@@ -3,6 +3,7 @@
 #include <optional>
 #include <wtsapi32.h>
 #include <flutter/method_channel.h>
+#include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -31,6 +32,23 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterWindowsVaultMethods(flutter_controller_->engine()->messenger(), GetHandle());
+  flutter::MethodChannel<flutter::EncodableValue> workspace_channel(
+      flutter_controller_->engine()->messenger(), "dev.keeplune/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  workspace_channel.SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "interfaceState") {
+      workspace_ready_ = true;
+      result->Success(flutter::EncodableValue(true));
+    } else if (call.method_name() == "requestApplicationExit") {
+      std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> reply(std::move(result));
+      RequestClose(true, [reply](bool approved) {
+        if (approved) reply->Success();
+        else reply->Error("window_close_unavailable");
+      });
+    } else {
+      result->NotImplemented();
+    }
+  });
   session_notifications_ =
       WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION) != FALSE;
   flutter::MethodChannel<flutter::EncodableValue> lock_channel(
@@ -95,10 +113,40 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+void FlutterWindow::RequestClose(bool conflict_exit,
+                                 std::function<void(bool)> completion) {
+  if (!flutter_controller_ || !workspace_ready_ || close_pending_ || close_approved_) {
+    completion(false);
+    return;
+  }
+  close_pending_ = true;
+  using Value = flutter::EncodableValue;
+  auto finish = [this, completion = std::move(completion)](bool approved) {
+    close_pending_ = false;
+    close_approved_ = approved && PostMessageW(GetHandle(), WM_CLOSE, 0, 0) != FALSE;
+    completion(close_approved_);
+  };
+  flutter::MethodChannel<Value> channel(flutter_controller_->engine()->messenger(),
+      "dev.keeplune/window", &flutter::StandardMethodCodec::GetInstance());
+  channel.InvokeMethod("requestClose", std::make_unique<Value>(conflict_exit),
+      std::make_unique<flutter::MethodResultFunctions<Value>>(
+          [finish](const Value* response) {
+            const auto* approved = response ? std::get_if<bool>(response) : nullptr;
+            finish(approved && *approved);
+          },
+          [finish](const auto&, const auto&, const auto*) { finish(false); },
+          [finish]() { finish(false); }));
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_CLOSE && flutter_controller_ && workspace_ready_ &&
+      !close_approved_) {
+    RequestClose(false, [](bool) {});
+    return 0;
+  }
   if (flutter_controller_ && listening_for_lock_ &&
       ((message == WM_WTSSESSION_CHANGE &&
         (wparam == WTS_SESSION_LOCK || wparam == WTS_CONSOLE_DISCONNECT ||
