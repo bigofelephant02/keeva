@@ -326,6 +326,53 @@ void main() {
       );
       expect(saved.phase, core.BridgeSavePhase.clean);
       await _runClient('show', file.path, title);
+      expect(
+        await access.refresh(
+          unlocked.session,
+          writer: unlocked.writer!,
+          revision: 1,
+        ),
+        isTrue,
+      );
+      final pending = await core.commitEntryWorkspace(
+        request: refreshedRequest,
+        expectedRevision: BigInt.one,
+        workspace: core.BridgeEntryWorkspace(
+          id: draft.entryId,
+          fields: const [
+            core.BridgeEntryFieldInput(
+              name: 'Title',
+              value: 'Synthetic pending title',
+              remove: false,
+            ),
+          ],
+          removeAttachments: const [],
+          attachmentTokens: const [],
+        ),
+      );
+      expect(pending.state.phase, core.BridgeSavePhase.dirty);
+      final resolved = await file.resolveSymbolicLinks();
+      final prefix = String.fromCharCodes([92, 92, 63, 92]);
+      final canonical = resolved.startsWith(prefix)
+          ? resolved
+          : prefix + resolved;
+      final id = sha256.convert(utf8.encode(canonical));
+      final record = File('${appData.path}/Recovery/recovery-$id.klr');
+      final candidate = await record.readAsBytes();
+      const externalTitle = 'Synthetic independent edit';
+      await _runClient('add', file.path, externalTitle);
+      final external = await file.readAsBytes();
+      await expectLater(
+        core.safeSave(
+          request: refreshedRequest,
+          policy: policy,
+          expectedRevision: BigInt.from(2),
+        ),
+        throwsA(core.BridgeSaveError.conflict),
+      );
+      expect(await file.readAsBytes(), external);
+      expect(await record.readAsBytes(), candidate);
+      await _runClient('show', file.path, externalTitle);
     } finally {
       core.closeDocumentHost(hostHandle: host);
     }
