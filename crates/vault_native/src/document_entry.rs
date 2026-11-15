@@ -983,6 +983,37 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
+    #[cfg(feature = "windows-write-acceptance")]
+    {
+        let registration = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let close_before_removal = registration.clone();
+        let active_publication = publication.clone();
+        let closing_transaction = vault_storage::windows_transaction::open_transaction(
+            &path, windows_publication::transaction_file_stamp, move |mutation| {
+                if mutation.is_removal() {
+                    let id = close_before_removal.swap(0, Ordering::SeqCst);
+                    if id != 0 {
+                        windows_save_scope::close_restore_registration(restart_owner, id).unwrap();
+                    }
+                }
+                windows_save_scope::publish_active_save(mutation, &active_publication, |_| Ok(()))
+            },
+        ).unwrap();
+        let id = windows_save_scope::register_restore(
+            restart_owner, source, canonical.clone(), directory.path().to_owned(),
+            directory.path().to_owned(), publication.clone(), closing_transaction.into(),
+        ).unwrap();
+        registration.store(id, Ordering::SeqCst);
+        assert!(matches!(
+            crate::api::restore_vault(restart_owner, source, id, "fixture-only".into()),
+            Err(crate::api::BridgeRecoveryUnlockError::StorageUnavailable)
+        ));
+        assert_eq!(registration.load(Ordering::SeqCst), 0);
+        assert!(restored_host.host_snapshot().unwrap().sessions.is_empty());
+        assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+        assert_eq!(std::fs::read(&cold_intent).unwrap(), pending_intent);
+        assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    }
     let restore_registration = windows_save_scope::register_restore(
         restart_owner, source, canonical.clone(), directory.path().to_owned(), directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
