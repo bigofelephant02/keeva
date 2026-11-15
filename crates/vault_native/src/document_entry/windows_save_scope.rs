@@ -551,6 +551,27 @@ pub(super) fn registered(
         .ok_or(crate::Status::InvalidHandle)
 }
 
+pub(super) fn request_for_session(
+    owner: u64,
+    token: vault_application::SessionToken,
+) -> Result<crate::api::BridgeSafeSaveRequest, crate::Status> {
+    let scope = REGISTRATIONS
+        .lock()
+        .map_err(|_| crate::Status::Internal)?
+        .values()
+        .find(|scope| scope.owner == owner && scope.token == token)
+        .cloned()
+        .ok_or(crate::Status::InvalidHandle)?;
+    let request = scope.request();
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
+    let revision = crate::hosts().get(owner)?.session_revision(token)?;
+    scope.with_flow(&request, &policy, revision, |_| Ok(()))?;
+    Ok(request)
+}
+
 pub(super) fn refresh_registered(
     owner: u64,
     writer: u64,
@@ -641,6 +662,8 @@ struct RestoreRegistration {
     source: u64,
     path: std::path::PathBuf,
     recovery_root: std::path::PathBuf,
+    app_data: std::path::PathBuf,
+    publication: std::sync::Arc<ActivePublication>,
     transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
 }
 
@@ -653,6 +676,8 @@ pub(super) fn register_restore(
     source: u64,
     path: std::path::PathBuf,
     recovery_root: std::path::PathBuf,
+    app_data: std::path::PathBuf,
+    publication: std::sync::Arc<ActivePublication>,
     transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
 ) -> Result<u64, crate::Status> {
     observe_selected_transaction(owner, source, &path, transaction.as_ref())
@@ -667,6 +692,8 @@ pub(super) fn register_restore(
             source,
             path,
             recovery_root,
+            app_data,
+            publication,
             transaction,
         }),
     );
@@ -757,8 +784,38 @@ pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<
         return Err(Status::StaleEpoch);
     }
     drop(pending);
-    restores.remove(&value.registration);
-    Ok(())
+    let scope = restores
+        .remove(&value.registration)
+        .ok_or(Status::StaleEpoch)?;
+    drop(restores);
+    let result = (|| {
+        let state = host.save_status(value.writer)?;
+        let flow = crate::safe_save_flow::SaveFlow {
+            host: &host,
+            token,
+            binding: value.writer,
+            authority: value.authority,
+            revision: state.revision,
+            initially_clean: state.is_clean_at(state.revision),
+            automatic_backup: false,
+        };
+        let writer = SaveRegistration::new(
+            value.host,
+            scope.path.clone(),
+            scope.transaction.clone(),
+            scope.publication.clone(),
+            value.source,
+            scope.app_data.clone(),
+            scope.recovery_root.clone(),
+            &flow,
+        )?;
+        register(writer).map(|_| ())
+    })();
+    if result.is_err() {
+        let _ = host.save_detach(value.writer);
+        let _ = crate::close_session_token_in(value.host, &host, token);
+    }
+    result
 }
 
 pub(crate) fn abandon_restore(

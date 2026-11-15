@@ -960,7 +960,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
     let restore_registration = windows_save_scope::register_restore(
-        restart_owner, source, canonical.clone(), directory.path().to_owned(), transaction.clone(),
+        restart_owner, source, canonical.clone(), directory.path().to_owned(), directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
     let restore = |password: &str| {
         crate::api::restore_vault(restart_owner, source, restore_registration, password.to_owned())
@@ -980,7 +980,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }).is_err());
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     let restore_registration = windows_save_scope::register_restore(
-        restart_owner, source, canonical.clone(), directory.path().to_owned(), transaction.clone(),
+        restart_owner, source, canonical.clone(), directory.path().to_owned(), directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
     let restored = crate::api::restore_vault(
         restart_owner, source, restore_registration, "fixture-only".into(),
@@ -1036,10 +1036,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
-    let scope = windows_save_scope::SaveRegistration::new(
-        restart_owner, canonical.clone(), transaction.clone(), publication.clone(), source, directory.path().to_owned(), directory.path().to_owned(), &flow,
-    ).unwrap();
-    let request = windows_save_scope::register(scope).unwrap();
+    let request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
     let scope = windows_save_scope::registered(&request).unwrap();
     let mut request = request;
     let policy = crate::api::BridgeSafeSavePolicy {
