@@ -374,6 +374,27 @@ mod tests {
                 )
                 .unwrap();
             std::fs::write(&destination, &external).unwrap();
+            if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
+                use std::{io::Write, process::Stdio};
+                let mut client = Command::new(cli)
+                    .args(["add", "--quiet"])
+                    .arg(&destination)
+                    .arg("Synthetic external entry")
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .unwrap();
+                client
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(b"fixture-only\n")
+                    .unwrap();
+                assert!(client.wait().unwrap().success());
+            }
+            let external = file.read().unwrap().bytes;
             assert_eq!(resume("conflict").status.code(), Some(74));
             assert_eq!(file.read().unwrap().bytes, external);
             std::fs::write(&destination, &original).unwrap();
