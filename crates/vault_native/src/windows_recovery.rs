@@ -260,3 +260,99 @@ pub(crate) fn cleanup(
         }
     }
 }
+
+#[cfg(test)]
+mod cleanup_tests {
+    use super::*;
+    use crate::api::{BridgeRecoveryCleanupError, cleanup_saved_recovery};
+    use vault_application::{
+        CoreHost, UnlockCredentials,
+        creation::NewVaultCodec,
+        storage::{EncryptedSnapshot, StorageVersion},
+    };
+    use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
+
+    #[test]
+    fn cleanup_requires_its_own_lease_and_retires_a_saved_record() {
+        let _guard = crate::ABI_TEST_GATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("synthetic.kdbx");
+        let credentials = UnlockCredentials {
+            password: Some("fixture-only"),
+            keyfile: None,
+        };
+        let original = NewKdbxVault.create("Synthetic", credentials).unwrap();
+        std::fs::write(&path, &original).unwrap();
+        let canonical = path.canonicalize().unwrap();
+        let id = RecoveryId::new(Sha256::digest(canonical.as_os_str().as_encoded_bytes()).into())
+            .unwrap();
+        let editor = CoreHost::default();
+        let token = editor
+            .unlock(&EditableKdbxCodec, &original, "fixture-only")
+            .unwrap();
+        let binding = editor
+            .save_attach_formal(
+                token,
+                &EncryptedSnapshot {
+                    bytes: original,
+                    version: StorageVersion(1),
+                },
+            )
+            .unwrap();
+        let store = vault_storage::windows_recovery::WindowsRecoveryStore {
+            directory: directory.path(),
+        };
+        let (plan, _) = editor
+            .create_entry_recoverable_revision(
+                token,
+                binding,
+                vault_domain::VaultMutation::CreateEntry {
+                    group: None,
+                    fields: &[],
+                    tags: &[],
+                    attachments: &[],
+                },
+                id,
+                &store,
+                0,
+            )
+            .unwrap();
+        std::fs::write(&path, plan.encrypted()).unwrap();
+        let owner = crate::api::create_document_host().unwrap();
+        let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+        let root = directory.path().to_str().unwrap().as_bytes();
+        let selected = path.to_str().unwrap().as_bytes();
+        let register = |cleanup| {
+            let mut handle = 0;
+            let status = unsafe {
+                register_scope(
+                    owner,
+                    source,
+                    root.as_ptr(),
+                    root.len(),
+                    selected.as_ptr(),
+                    selected.len(),
+                    &mut handle,
+                    cleanup,
+                )
+            };
+            assert_eq!(status, 0);
+            handle
+        };
+        let reading = register(false);
+        assert!(matches!(
+            cleanup_saved_recovery(owner, source, reading),
+            Err(BridgeRecoveryCleanupError::InvalidHandle)
+        ));
+        assert!(matches!(
+            query(owner, source, reading).unwrap().disposition,
+            crate::api::BridgeRecoveryDisposition::AlreadySaved
+        ));
+        let cleanup = register(true);
+        let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
+        assert_eq!(result.registration, cleanup);
+        assert!(!directory.path().join(id.file_name()).exists());
+        assert_eq!(std::fs::read(&path).unwrap(), plan.encrypted());
+        crate::api::close_document_host(owner).unwrap();
+    }
+}
