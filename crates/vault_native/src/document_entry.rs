@@ -1751,8 +1751,13 @@ mod tests {
         let token = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!token.editable);
         #[cfg(windows)]
-        assert!(matches!(
-            crate::api::authorize_vault_editing(
+        {
+            use crate::api::BridgeEditingAuthorizationError;
+            #[cfg(feature = "windows-write-acceptance")]
+            let expected = BridgeEditingAuthorizationError::InvalidHandle;
+            #[cfg(not(feature = "windows-write-acceptance"))]
+            let expected = BridgeEditingAuthorizationError::StorageUnavailable;
+            let result = crate::api::authorize_vault_editing(
                 owner,
                 source,
                 0,
@@ -1761,9 +1766,9 @@ mod tests {
                 0,
                 None,
                 None,
-            ),
-            Err(crate::api::BridgeEditingAuthorizationError::StorageUnavailable)
-        ));
+            );
+            assert_eq!(result.err(), Some(expected));
+        }
         lock_vault_sessions(owner).unwrap();
         let host = crate::hosts().get(owner).unwrap();
         assert!(host.host_snapshot().unwrap().sessions.is_empty());
