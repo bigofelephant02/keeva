@@ -462,6 +462,42 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert!(!directory.path().join("Backups").exists());
     std::fs::create_dir(&backup_root).unwrap();
+    let read_draft = || {
+        vault_application::save::RecoveryBlob::read(&recovery_directory, &recovery_id.file_name())
+            .map(|(draft, _)| draft)
+            .map_err(|_| crate::Status::RecoveryRequired)
+    };
+    let fingerprint = read_draft().unwrap().fingerprint();
+    let phase = crate::safe_save_flow::commit_recovery(
+        &editor,
+        token,
+        binding,
+        Some(1),
+        transaction.read_snapshot(name).unwrap(),
+        read_draft,
+        |_, encrypted, version| {
+            transaction.commit_with_hook(name, encrypted, Some(version), |stage| {
+                if stage == Stage::PartialTemp {
+                    const ERROR_DISK_FULL: i32 = 112;
+                    return Err(std::io::Error::from_raw_os_error(ERROR_DISK_FULL));
+                }
+                Ok(())
+            })?;
+            panic!("injected disk-full error did not stop publication");
+        },
+    )
+    .unwrap();
+    assert_eq!(phase, vault_application::save::SavePhase::RecoveryRequired);
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+    let attempt = editor.save_status(binding).unwrap().attempt.unwrap();
+    assert_eq!(
+        editor
+            .save_reconcile(binding, attempt, &transaction.read_snapshot(name).unwrap())
+            .unwrap(),
+        vault_application::save::SaveResolution::OriginalPresent
+    );
     let mut backup_path = None;
     assert!(
         flow.run(
@@ -489,14 +525,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     binding,
                     Some(1),
                     transaction.read_snapshot(name).unwrap(),
-                    || {
-                        vault_application::save::RecoveryBlob::read(
-                            &recovery_directory,
-                            &recovery_id.file_name(),
-                        )
-                        .map(|(draft, _)| draft)
-                        .map_err(|_| crate::Status::RecoveryRequired)
-                    },
+                    read_draft,
                     |ticket, encrypted, version| {
                         *publication.lock().unwrap() = Some(ticket);
                         let result = transaction.commit_receipt(name, encrypted, Some(version));
