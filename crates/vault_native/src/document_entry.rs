@@ -483,7 +483,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
     let owner = crate::api::create_document_host().unwrap();
     let editor = crate::hosts().get(owner).unwrap();
-    let publication = windows_save_scope::ActivePublication::default();
+    let publication = std::sync::Arc::new(windows_save_scope::ActivePublication::default());
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
@@ -919,14 +919,15 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     crate::api::close_document_host(owner).unwrap();
     drop(transaction);
-    let transaction = vault_storage::windows_transaction::open_transaction(
-        &path,
-        windows_publication::transaction_file_stamp,
-        |mutation| windows_save_scope::publish_active_save(
-            mutation, &publication, park_transaction_probe_at,
-        ),
-    ).unwrap();
-
+    let publish_authority = publication.clone();
+    let transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction> =
+        vault_storage::windows_transaction::open_transaction(
+            &path,
+            windows_publication::transaction_file_stamp,
+            move |mutation| windows_save_scope::publish_active_save(
+                mutation, &publish_authority, park_transaction_probe_at,
+            ),
+        ).unwrap().into();
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
@@ -1015,7 +1016,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     let scope = windows_save_scope::SaveRegistration::new(
-        restart_owner, &canonical, &*transaction, &publication, source, &flow,
+        restart_owner, canonical.clone(), transaction.clone(), publication.clone(), source, &flow,
     ).unwrap();
     let mut request = scope.request();
     let policy = crate::api::BridgeSafeSavePolicy {

@@ -339,11 +339,11 @@ pub(super) fn refresh_saved_selection(
     )?
 }
 
-pub(super) struct SaveRegistration<'scope> {
+pub(super) struct SaveRegistration {
     owner: u64,
-    path: &'scope std::path::Path,
-    transaction: &'scope dyn vault_storage::windows_transaction::WindowsTransaction,
-    publication: &'scope ActivePublication,
+    path: std::path::PathBuf,
+    transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+    publication: std::sync::Arc<ActivePublication>,
     source: u64,
     token: vault_application::SessionToken,
     binding: u64,
@@ -352,12 +352,12 @@ pub(super) struct SaveRegistration<'scope> {
     published: std::sync::Mutex<Option<(u64, vault_application::storage::StorageVersion)>>,
 }
 
-impl<'scope> SaveRegistration<'scope> {
+impl SaveRegistration {
     pub(super) fn new(
         owner: u64,
-        path: &'scope std::path::Path,
-        transaction: &'scope dyn vault_storage::windows_transaction::WindowsTransaction,
-        publication: &'scope ActivePublication,
+        path: std::path::PathBuf,
+        transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+        publication: std::sync::Arc<ActivePublication>,
         source: u64,
         flow: &crate::safe_save_flow::SaveFlow<'_>,
     ) -> Result<Self, crate::Status> {
@@ -366,7 +366,7 @@ impl<'scope> SaveRegistration<'scope> {
             return Err(crate::Status::InvalidHandle);
         }
         check_save_source(flow, &host, source)?;
-        observe_selected_transaction(owner, source, path, transaction)
+        observe_selected_transaction(owner, source, &path, transaction.as_ref())
             .map_err(crate::recovery_inspection::storage_status)?;
         Ok(Self {
             owner,
@@ -411,9 +411,9 @@ impl<'scope> SaveRegistration<'scope> {
                 flow,
                 self.owner,
                 self.source,
-                self.path,
-                self.transaction,
-                self.publication,
+                &self.path,
+                self.transaction.as_ref(),
+                &self.publication,
                 |encrypted| backup(flow, encrypted),
                 read_draft,
             )
@@ -447,8 +447,8 @@ impl<'scope> SaveRegistration<'scope> {
                 flow,
                 self.owner,
                 self.source,
-                self.path,
-                self.transaction,
+                &self.path,
+                self.transaction.as_ref(),
                 version,
             )
         })
