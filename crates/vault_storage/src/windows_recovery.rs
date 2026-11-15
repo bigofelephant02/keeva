@@ -390,16 +390,26 @@ mod tests {
         let (parent, _directories) = file.pin_destination().unwrap();
         let observed = file.read().unwrap();
         host.save_check_base(binding, &observed).unwrap();
-        let backup = crate::windows_backup::ensure_scoped_snapshot(
-            parent,
-            "0123456789abcdef",
-            4,
-            1,
-            vault_application::backup::BackupKind::Automatic,
-            &observed.bytes,
-            || Ok(()),
-        )
-        .unwrap();
+        let backup_root = parent.join("backups");
+        let make_backup = || {
+            crate::windows_backup::ensure_scoped_snapshot(
+                &backup_root,
+                "0123456789abcdef",
+                4,
+                1,
+                vault_application::backup::BackupKind::Automatic,
+                &observed.bytes,
+                || Ok(()),
+            )
+        };
+        assert!(matches!(make_backup(), Err(StorageError::Unavailable)));
+        assert_eq!(file.read().unwrap().bytes, original);
+        assert_eq!(
+            RecoveryBlob::read(&read, &id.file_name()).unwrap().0.fingerprint(),
+            record.fingerprint()
+        );
+        std::fs::create_dir(&backup_root).unwrap();
+        let backup = make_backup().unwrap();
         let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
         host.save_begin(plan.ticket).unwrap();
         let reader = OpenOptions::new()
@@ -508,7 +518,7 @@ mod tests {
             record.disposition(id, &committed.bytes).unwrap(),
             vault_application::save::RecoveryDisposition::AlreadySaved
         ));
-        let backup_path = parent.join(backup.file_name().unwrap());
+        let backup_path = backup_root.join(backup.file_name().unwrap());
         let host = CoreHost::default();
         let source = host.source_create().unwrap();
         let ticket = host.source_read_begin(source).unwrap();
