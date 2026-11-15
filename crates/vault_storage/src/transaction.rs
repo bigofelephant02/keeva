@@ -122,6 +122,7 @@ pub(crate) trait Directory: Send + Sync {
         from: &Self::Location,
         to: &Self::Location,
         _observed: &Stamp,
+        _candidate: Hash,
     ) -> Result<(), StorageError> {
         self.rename(from, to).map_err(uncertain)
     }
@@ -342,7 +343,7 @@ impl<D: Directory> Transaction<D> {
         }
         if let Some(stamp) = &expected_stamp {
             self.directory
-                .replace_observed(&paths.new, &paths.target, stamp)?;
+                .replace_observed(&paths.new, &paths.target, stamp, intent.new)?;
         } else {
             // Create-only publication also excludes non-cooperating creators.
             self.directory

@@ -27,6 +27,14 @@ type IdentifyFile = fn(&File) -> Result<WindowsFileStamp, StorageError>;
 
 pub struct NamespaceMutation<'a>(Mutation<'a>);
 
+pub struct WindowsReplacement<'a> {
+    pub from: &'a Path,
+    pub to: &'a Path,
+    pub original_hash: [u8; 32],
+    pub original_identity: WindowsFileStamp,
+    pub candidate_hash: [u8; 32],
+}
+
 #[derive(Debug)]
 pub struct ReplacementConflict;
 
@@ -40,27 +48,26 @@ impl std::error::Error for ReplacementConflict {}
 
 enum Mutation<'a> {
     Rename(&'a Path, &'a Path),
-    Replace(&'a Path, &'a Path, &'a Stamp),
+    Replace(&'a Path, &'a Path, &'a Stamp, [u8; 32]),
     Link(&'a Path, &'a Path),
     Remove(&'a Path),
 }
 
 impl NamespaceMutation<'_> {
-    pub fn replacement(&self) -> Option<(&Path, &Path, [u8; 32], WindowsFileStamp)> {
+    pub fn replacement(&self) -> Option<WindowsReplacement<'_>> {
         match self.0 {
-            Mutation::Replace(from, to, stamp) => Some((from, to, stamp.hash, WindowsFileStamp {
-                volume: stamp.dev,
-                file_id: stamp.file_id,
-                last_write: stamp.modified.0,
-                change_time: stamp.changed.0,
-            })),
-            _ => None,
-        }
-    }
-
-    pub fn expected_replacement_hash(&self, target: &Path) -> Option<[u8; 32]> {
-        match self.0 {
-            Mutation::Replace(_, destination, stamp) if destination == target => Some(stamp.hash),
+            Mutation::Replace(from, to, stamp, candidate_hash) => Some(WindowsReplacement {
+                from,
+                to,
+                original_hash: stamp.hash,
+                original_identity: WindowsFileStamp {
+                    volume: stamp.dev,
+                    file_id: stamp.file_id,
+                    last_write: stamp.modified.0,
+                    change_time: stamp.changed.0,
+                },
+                candidate_hash,
+            }),
             _ => None,
         }
     }
@@ -231,9 +238,21 @@ where
         (self.publish)(NamespaceMutation(Mutation::Rename(from, to)))
     }
 
-    fn replace_observed(&self, from: &PathBuf, to: &PathBuf, observed: &Stamp) -> Result<(), StorageError> {
-        (self.publish)(NamespaceMutation(Mutation::Replace(from, to, observed))).map_err(|error| {
-            if error.get_ref().is_some_and(|cause| cause.is::<ReplacementConflict>()) {
+    fn replace_observed(
+        &self,
+        from: &PathBuf,
+        to: &PathBuf,
+        observed: &Stamp,
+        candidate: [u8; 32],
+    ) -> Result<(), StorageError> {
+        (self.publish)(NamespaceMutation(Mutation::Replace(
+            from, to, observed, candidate,
+        )))
+        .map_err(|error| {
+            if error
+                .get_ref()
+                .is_some_and(|cause| cause.is::<ReplacementConflict>())
+            {
                 StorageError::Conflict
             } else {
                 StorageError::CommitUncertain

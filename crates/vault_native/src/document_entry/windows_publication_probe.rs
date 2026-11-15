@@ -5,10 +5,7 @@ use std::io::Read;
 type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
 
 pub(super) fn transactional_replace_probe(
-    from: &std::path::Path,
-    to: &std::path::Path,
-    expected: [u8; 32],
-    expected_identity: vault_storage::windows_transaction::WindowsFileStamp,
+    replacement: vault_storage::windows_transaction::WindowsReplacement<'_>,
     fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     use sha2::{Digest, Sha256};
@@ -65,9 +62,13 @@ pub(super) fn transactional_replace_probe(
             .chain([0])
             .collect::<Vec<_>>()
     };
-    let displaced = encode(&to.with_file_name(".keeplune-transaction.displaced"));
-    let from = encode(from);
-    let to = encode(to);
+    let displaced = encode(
+        &replacement
+            .to
+            .with_file_name(".keeplune-transaction.displaced"),
+    );
+    let from = encode(replacement.from);
+    let to = encode(replacement.to);
     let transaction = unsafe { CreateTransaction(null, null, 0, 0, 0, 5000, std::ptr::null()) };
     if transaction as isize == -1 {
         return Err(io::Error::last_os_error());
@@ -81,24 +82,28 @@ pub(super) fn transactional_replace_probe(
             io::Error::other(vault_storage::windows_transaction::ReplacementConflict)
         }
     };
-    let old = unsafe {
-        CreateFileTransactedW(
-            to.as_ptr(),
-            0xc0000000,
-            7,
-            null,
-            3,
-            0x00200000,
-            null,
-            tx,
-            std::ptr::null_mut(),
-            null,
-        )
+    let open_locked = |path: &[u16]| {
+        let handle = unsafe {
+            CreateFileTransactedW(
+                path.as_ptr(),
+                0xc0000000,
+                7,
+                null,
+                3,
+                0x00200000,
+                null,
+                tx,
+                std::ptr::null_mut(),
+                null,
+            )
+        };
+        if handle as isize == -1 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(unsafe { File::from_raw_handle(handle) })
     };
-    if old as isize == -1 {
-        return Err(io::Error::last_os_error());
-    }
-    let file = unsafe { File::from_raw_handle(old) };
+    let file = open_locked(&to)?;
+    let expected_identity = replacement.original_identity;
     let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
     let (last_write, change_time) = file_write_times(&file).ok_or(io::ErrorKind::Unsupported)?;
     if observed.volume != expected_identity.volume
@@ -109,10 +114,17 @@ pub(super) fn transactional_replace_probe(
         drop(file);
         return Err(conflict());
     }
-    let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
-    let mut bytes = Vec::new();
-    file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
+    let matches_hash = |file: File, expected: [u8; 32]| {
+        let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
+        let mut bytes = Vec::new();
+        file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+        Ok::<_, io::Error>(
+            bytes.len() <= limit && <[u8; 32]>::from(Sha256::digest(&bytes)) == expected,
+        )
+    };
+    if !matches_hash(file, replacement.original_hash)?
+        || !matches_hash(open_locked(&from)?, replacement.candidate_hash)?
+    {
         return Err(conflict());
     }
     park_transaction_probe_at("NativeOriginalVerified")?;
@@ -147,9 +159,7 @@ pub(super) fn publish_transaction_probe_with_fence(
     fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     match mutation.replacement() {
-        Some((from, to, expected, identity)) => {
-            transactional_replace_probe(from, to, expected, identity, fence)
-        }
+        Some(replacement) => transactional_replace_probe(replacement, fence),
         None => fence(Box::new(|| mutation.execute())),
     }
 }

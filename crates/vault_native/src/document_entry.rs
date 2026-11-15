@@ -274,7 +274,7 @@ fn windows_transaction_requires_a_conditional_publisher() {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
-    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime] {
+    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime, LateChange::Candidate] {
         assert_transaction_preserves_late_change(change);
     }
 }
@@ -284,6 +284,7 @@ enum LateChange {
     Rewrite,
     Replace,
     RestoreModifiedTime,
+    Candidate,
 }
 
 #[cfg(all(test, windows))]
@@ -300,9 +301,12 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
         &path,
         probe_file_identity,
         |mutation| {
-            if let Some(expected) = mutation.expected_replacement_hash(&path) {
+            let Some(replacement) = mutation.replacement() else {
+                return mutation.execute();
+            };
+            {
                 use sha2::{Digest, Sha256};
-                assert_eq!(expected, <[u8; 32]>::from(Sha256::digest(b"original")));
+                assert_eq!(replacement.original_hash, <[u8; 32]>::from(Sha256::digest(b"original")));
                 match change {
                     LateChange::Replace => {
                         let copy = directory.path().join("external-copy.kdbx");
@@ -310,6 +314,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
                         std::fs::rename(&copy, &path)?;
                     }
                     LateChange::Rewrite => std::fs::write(&path, external)?,
+                    LateChange::Candidate => std::fs::write(replacement.from, b"foreign candidate")?,
                     LateChange::RestoreModifiedTime => {
                         let modified = std::fs::metadata(&path)?.modified()?;
                         std::thread::sleep(std::time::Duration::from_millis(25));
@@ -320,14 +325,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
                     }
                 }
             }
-            match mutation.replacement() {
-                Some((from, to, hash, identity)) => {
-                    let failure = transactional_replace_probe(from, to, hash, identity, |action| action()).unwrap_err();
-                    assert!(failure.get_ref().unwrap().is::<vault_storage::windows_transaction::ReplacementConflict>());
-                    Err(failure)
-                }
-                None => mutation.execute(),
-            }
+            transactional_replace_probe(replacement, |action| action())
         },
     )
     .unwrap();
