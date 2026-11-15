@@ -141,9 +141,7 @@ fn windows_shared_transaction_child() {
     let point = std::env::var("KEELUNE_TRANSACTION_TEST_POINT").unwrap();
     let name = "synthetic.kdbx";
     let destination = directory.join(name);
-    let transaction = open_probe(&destination, probe_file_identity, |mutation| {
-        mutation.execute()
-    })
+    let transaction = open_probe(&destination, probe_file_identity, publish_transaction_probe)
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
@@ -253,6 +251,16 @@ fn transactional_replace_probe(
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+#[cfg(all(test, windows))]
+fn publish_transaction_probe(
+    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
+) -> std::io::Result<()> {
+    match mutation.replacement() {
+        Some((from, to, expected)) => transactional_replace_probe(from, to, expected),
+        None => mutation.execute(),
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -379,11 +387,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             let ticket = *publication.lock().unwrap();
             if let Some((host, ticket)) = ticket {
                 return vault_application::CoreHost::save_publication(host, ticket, || {
-                    mutation.execute()
+                    publish_transaction_probe(mutation)
                 })
                 .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
             }
-            mutation.execute()
+            publish_transaction_probe(mutation)
         })
         .unwrap();
     let original = transaction.read_snapshot(name).unwrap();
