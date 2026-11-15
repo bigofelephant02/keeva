@@ -1040,14 +1040,28 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     windows_save_scope::refresh_saved_selection(
         &retry, restart_owner, source, &canonical, &*transaction, published_version.unwrap(),
     ).unwrap();
-    let confirmed = crate::api::run_save_state(token.epoch, || {
-        let (state, repeated_publication) = windows_save_scope::save_recovered_revision(
-            &retry, restart_owner, source, &canonical, &*transaction, &publication,
-            |_| panic!("clean retry wrote a backup"),
-            || panic!("clean retry replayed the draft"),
-        )?;
-        assert!(repeated_publication.is_none());
-        Ok(state)
+    let scope = windows_save_scope::SaveRegistration::new(restart_owner, source, &retry).unwrap();
+    let mut request = scope.request();
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: true,
+        retention_limit: 4,
+    };
+    request.registration = 0;
+    assert!(matches!(
+        scope.with_flow::<()>(&request, &policy, 1, |_| panic!("invalid registration reached save")),
+        Err(crate::Status::InvalidHandle)
+    ));
+    let request = scope.request();
+    let confirmed = crate::api::run_save_state(request.epoch, || {
+        scope.with_flow(&request, &policy, 1, |flow| {
+            let (state, repeated_publication) = windows_save_scope::save_recovered_revision(
+                flow, restart_owner, source, &canonical, &*transaction, &publication,
+                |_| panic!("clean retry wrote a backup"),
+                || panic!("clean retry replayed the draft"),
+            )?;
+            assert!(repeated_publication.is_none());
+            Ok(state)
+        })
     }).unwrap();
     assert!(matches!(confirmed.phase, crate::api::BridgeSavePhase::Clean));
     assert_eq!(confirmed.epoch, token.epoch);

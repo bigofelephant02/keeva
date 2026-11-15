@@ -338,3 +338,77 @@ pub(super) fn refresh_saved_selection(
         },
     )?
 }
+
+pub(super) struct SaveRegistration {
+    owner: u64,
+    source: u64,
+    token: vault_application::SessionToken,
+    binding: u64,
+    authority: u64,
+    id: u64,
+}
+
+impl SaveRegistration {
+    pub(super) fn new(
+        owner: u64,
+        source: u64,
+        flow: &crate::safe_save_flow::SaveFlow<'_>,
+    ) -> Result<Self, crate::Status> {
+        let host = crate::hosts().get(owner)?;
+        if !std::ptr::eq(flow.host, host.as_ref()) {
+            return Err(crate::Status::InvalidHandle);
+        }
+        check_save_source(flow, &host, source)?;
+        Ok(Self {
+            owner,
+            source,
+            token: flow.token,
+            binding: flow.binding,
+            authority: flow.authority,
+            id: vault_application::allocate_handle()?,
+        })
+    }
+
+    pub(super) fn request(&self) -> crate::api::BridgeSafeSaveRequest {
+        crate::api::BridgeSafeSaveRequest {
+            host_handle: self.owner,
+            writer: self.binding,
+            session_handle: self.token.handle,
+            epoch: self.token.epoch,
+            registration: self.id,
+        }
+    }
+
+    pub(super) fn with_flow<T>(
+        &self,
+        request: &crate::api::BridgeSafeSaveRequest,
+        policy: &crate::api::BridgeSafeSavePolicy,
+        revision: u64,
+        action: impl FnOnce(&crate::safe_save_flow::SaveFlow<'_>) -> Result<T, crate::Status>,
+    ) -> Result<T, crate::Status> {
+        use crate::Status;
+        if request.host_handle != self.owner
+            || request.writer != self.binding
+            || request.session_handle != self.token.handle
+            || request.registration != self.id
+        {
+            return Err(Status::InvalidHandle);
+        }
+        if request.epoch != self.token.epoch {
+            return Err(Status::StaleEpoch);
+        }
+        let host = crate::hosts().get(self.owner)?;
+        let state = host.save_status(self.binding)?;
+        let flow = crate::safe_save_flow::SaveFlow {
+            host: &host,
+            token: self.token,
+            binding: self.binding,
+            authority: self.authority,
+            revision,
+            initially_clean: state.is_clean_at(revision),
+            automatic_backup: policy.automatic_enabled,
+        };
+        check_save_source(&flow, &host, self.source)?;
+        action(&flow)
+    }
+}
