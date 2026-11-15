@@ -150,28 +150,49 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     *publication.lock().unwrap() = None;
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
 
-    for (point, outcome, expected) in [
-        (
-            Stage::BeforePublish,
-            Recovery::Aborted,
-            candidate.as_slice(),
-        ),
-        (Stage::Published, Recovery::Published, next.as_slice()),
+    for (point, outcome, published) in [
+        (Stage::PartialTemp, Recovery::Aborted, false),
+        (Stage::TempSynced, Recovery::Aborted, false),
+        (Stage::BackupSynced, Recovery::Aborted, false),
+        (Stage::IntentSynced, Recovery::Aborted, false),
+        (Stage::BeforePublish, Recovery::Aborted, false),
+        (Stage::Published, Recovery::Published, true),
+        (Stage::DirectorySynced, Recovery::Published, true),
+        (Stage::Cleaned, Recovery::Clean, true),
     ] {
         let base = transaction.read_snapshot(name).unwrap();
-        assert!(
-            transaction
-                .commit_with_hook(name, &next, Some(base.version), |stage| {
-                    if point == stage {
-                        Err(std::io::Error::other("synthetic interruption"))
-                    } else {
-                        Ok(())
-                    }
-                })
-                .is_err()
+        let staged = if base.bytes == candidate {
+            &next
+        } else {
+            &candidate
+        };
+        let mut reached = false;
+        let result = transaction.commit_with_hook(name, staged, Some(base.version), |stage| {
+            if point == stage {
+                reached = true;
+                Err(std::io::Error::other("synthetic interruption"))
+            } else {
+                Ok(())
+            }
+        });
+        assert!(reached, "checkpoint {point:?}");
+        let error = if published {
+            StorageError::CommitUncertain
+        } else {
+            StorageError::Unavailable
+        };
+        assert_eq!(result, Err(error), "checkpoint {point:?}");
+        assert_eq!(
+            transaction.recover(name).unwrap(),
+            outcome,
+            "checkpoint {point:?}"
         );
-        assert_eq!(transaction.recover(name).unwrap(), outcome);
-        assert_eq!(transaction.read_snapshot(name).unwrap().bytes, expected);
+        let expected = if published { staged } else { &base.bytes };
+        assert_eq!(
+            &transaction.read_snapshot(name).unwrap().bytes,
+            expected,
+            "checkpoint {point:?}"
+        );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     }
 
