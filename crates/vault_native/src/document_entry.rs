@@ -276,7 +276,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert!(process.wait().unwrap().success());
     };
     std::fs::write(&path, first).unwrap();
-    let editor = vault_application::CoreHost::default();
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+    let owner = crate::api::create_document_host().unwrap();
+    let editor = crate::hosts().get(owner).unwrap();
     let restored_host = vault_application::CoreHost::default();
     let publication = std::sync::Mutex::new(None);
     let transaction =
@@ -367,9 +369,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         directory: directory.path(),
     };
     let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id| {
-        let source = editor.source_create().unwrap();
-        let read = editor.source_read_begin(source).unwrap();
-        editor.source_read_publish(read, &base.bytes).unwrap();
+        let source = open(owner, path.to_str().unwrap()).unwrap();
+        let canonical = path.canonicalize().unwrap();
+        let mut selected = open_checked_path(owner, source, &canonical).unwrap();
+        let mut selected_bytes = Vec::new();
+        selected.read_to_end(&mut selected_bytes).unwrap();
+        assert_eq!(selected_bytes, base.bytes);
+        drop(selected);
         let token = editor
             .unlock_source(
                 &vault_kdbx::EditableKdbxCodec,
@@ -660,7 +666,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             .unwrap(),
         vault_application::save::SaveResolution::OriginalPresent
     );
-    editor.shutdown();
+    crate::api::close_document_host(owner).unwrap();
     let source = restored_host.source_create().unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let source_ticket = restored_host.source_read_begin(source).unwrap();
