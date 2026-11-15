@@ -94,8 +94,10 @@ typedef SessionSaveAccessFactory = SafeWriteAccess Function(
   ReadSavePolicy readPolicy,
 );
 
-class MacosSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefresh {
-  const MacosSafeWriteAccess(this.channel, this.readPolicy);
+class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefresh {
+  const ChannelSafeWriteAccess(this.channel, this.readPolicy, {this.expectedWriter});
+
+  final int? expectedWriter;
 
   final MethodChannel channel;
   @override
@@ -106,6 +108,7 @@ class MacosSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefres
     final Object? raw;
     try {
       raw = await channel.invokeMethod<Object>('saveScopeIdentity', {
+        if (expectedWriter != null) 'host': session.host,
         'handle': session.handle,
         'epoch': session.epoch,
       });
@@ -118,7 +121,7 @@ class MacosSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefres
     final handle = raw['handle'], epoch = raw['epoch'];
     final registration = raw['registration'];
     if (host is! int || writer is! int || handle is! int || epoch is! int ||
-        registration is! int) {
+        registration is! int || (expectedWriter != null && writer != expectedWriter)) {
       throw invalidSafeWriteScope();
     }
     return SafeWriteScope.fromPlatform(
@@ -163,3 +166,5 @@ class MacosSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefres
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session) async =>
       ChannelAttachmentStagingAccess(channel, (await scope(session)).request);
 }
+
+typedef MacosSafeWriteAccess = ChannelSafeWriteAccess;

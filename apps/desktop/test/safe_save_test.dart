@@ -496,6 +496,24 @@ void main() {
       expect(api.calls, 0);
     });
   }
+  test('document save scope binds the host and registered writer', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'saveScopeIdentity');
+          expect(call.arguments, {'host': 2, 'handle': 1, 'epoch': 1});
+          return scope;
+        });
+    const policy = frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 6);
+    final access = ChannelSafeWriteAccess(channel, () => policy, expectedWriter: 17);
+    expect((await access.scope(session)).request.writer, BigInt.from(17));
+    scope['writer'] = 18;
+    await expectLater(
+      access.scope(session),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'save_scope_invalid')),
+    );
+    expect(api.calls, 0);
+  });
+
   test('revocation during settings read prevents the Rust save', () async {
     final access = MacosSafeWriteAccess(channel, () async {
       current = false;
