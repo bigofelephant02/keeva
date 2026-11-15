@@ -8,6 +8,8 @@ mod windows_publication;
 #[cfg(all(test, windows))]
 mod windows_save_scope;
 #[cfg(all(test, windows))]
+use windows_save_scope::observe_selected_transaction;
+#[cfg(all(test, windows))]
 use windows_publication::{NamespaceAction, publish, transaction_file_stamp};
 
 #[cfg(windows)]
@@ -182,18 +184,6 @@ fn publish_transaction_probe_with_fence(
     fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     publish(mutation, fence, park_transaction_probe_at)
-}
-
-#[cfg(all(test, windows))]
-fn observe_selected_transaction(
-    owner: u64,
-    source: u64,
-    path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
-) -> Result<vault_application::storage::EncryptedSnapshot, vault_application::storage::StorageError> {
-    use vault_application::storage::StorageError;
-    let selected = open_checked_path(owner, source, path).map_err(|_| StorageError::Conflict)?;
-    transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?)
 }
 
 #[cfg(all(test, windows))]
@@ -591,9 +581,6 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id, update_existing| {
         let source = open(owner, path.to_str().unwrap()).unwrap();
         let canonical = path.canonicalize().unwrap();
-        let authorized = observe_selected_transaction(owner, source, &canonical, &*transaction).unwrap();
-        assert_eq!(authorized.version, base.version);
-        assert_eq!(authorized.bytes, base.bytes);
         let token = editor
             .unlock_source(
                 &vault_kdbx::EditableKdbxCodec,
@@ -604,7 +591,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 },
             )
             .unwrap();
-        let binding = windows_save_scope::bind_selected_editing(owner, token, source, &authorized).unwrap();
+        let (binding, authorized) = windows_save_scope::bind_selected_editing(
+            owner, token, source, &canonical, &*transaction,
+        ).unwrap();
+        assert_eq!(authorized.version, base.version);
+        assert_eq!(authorized.bytes, base.bytes);
         let fields = [vault_domain::FieldEdit {
             name: "Title".into(),
             value: EDITED.into(),
