@@ -120,19 +120,7 @@ impl RecoveryStore for FileRecoveryStore<'_> {
         let provider = self.provider(&fence)?;
         let expected = match RecoveryBlob::read(&provider, &self.state.name) {
             Ok((old, version)) => {
-                if old.source() != draft.source()
-                    || (old.base() != draft.base() && old.candidate() != draft.base())
-                    || match draft.previous() {
-                        Some(previous) => {
-                            previous != old.candidate()
-                                || (old.base() == draft.base()
-                                    && draft.revision() <= old.revision())
-                        }
-                        None => old.candidate() != draft.base(),
-                    }
-                {
-                    return Err(StorageError::Conflict);
-                }
+                old.check_successor(&draft)?;
                 Some(version)
             }
             Err(StorageError::NotFound) if draft.previous().is_none() => None,

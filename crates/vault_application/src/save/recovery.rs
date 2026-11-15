@@ -127,6 +127,25 @@ pub struct RecoveryBlob {
     _bytes: ByteReservation,
 }
 impl RecoveryBlob {
+    /// Compare the existing record with the exact draft being submitted.
+    pub fn check_successor(&self, draft: &RecoveryDraft<'_>) -> Result<(), StorageError> {
+        let candidate = self.candidate();
+        let base = self.base();
+        if self.source() != draft.source()
+            || (base != draft.base() && candidate != draft.base())
+            || match draft.previous() {
+                Some(previous) => {
+                    previous != candidate
+                        || (base == draft.base() && draft.revision() <= self.revision())
+                }
+                None => candidate != draft.base(),
+            }
+        {
+            return Err(StorageError::Conflict);
+        }
+        Ok(())
+    }
+
     pub fn encode(draft: &RecoveryDraft<'_>) -> Result<Self, StorageError> {
         if draft.encrypted.is_empty()
             || draft.encrypted.len() > MAX_RECOVERY_CIPHERTEXT
