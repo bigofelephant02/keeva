@@ -62,12 +62,19 @@ pub fn ensure_scoped_snapshot(
         destination: &pending_path,
     };
     let fingerprint: [u8; 32] = Sha256::digest(encrypted).into();
-    let recovered = match pending.read_bounded(MAX_INDEX_BYTES + 32) {
+    let recovered = match pending.read_bounded(2 * MAX_INDEX_BYTES + 33) {
         Ok(snapshot) => {
             let (expected, encoded) = snapshot
                 .bytes
                 .split_at_checked(32)
                 .ok_or(StorageError::RecoveryRequired)?;
+            let mut records = encoded.splitn(2, |byte| *byte == b'\n');
+            let encoded = records.next().ok_or(StorageError::RecoveryRequired)?;
+            let retired = records
+                .next()
+                .map(BackupIndex::decode)
+                .transpose()
+                .map_err(|_| StorageError::RecoveryRequired)?;
             let journal =
                 BackupIndex::decode(encoded).map_err(|_| StorageError::RecoveryRequired)?;
             let [point] = journal.entries() else {
@@ -88,6 +95,9 @@ pub fn ensure_scoped_snapshot(
                     if observed.bytes != encrypted {
                         return Err(StorageError::Conflict);
                     }
+                }
+                if let Some(retired) = retired {
+                    retire_snapshots(root, &index, retired.entries(), &check)?;
                 }
                 check()?;
                 std::fs::remove_file(&pending_path).map_err(|_| StorageError::Unavailable)?;
@@ -156,6 +166,15 @@ pub fn ensure_scoped_snapshot(
     if !resuming {
         let mut bytes = fingerprint.to_vec();
         bytes.extend(journal.encode().map_err(|_| StorageError::ResourceLimit)?);
+        let mut retired =
+            BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
+        for entry in &removed {
+            retired
+                .add(entry.clone())
+                .map_err(|_| StorageError::InvalidLocator)?;
+        }
+        bytes.push(b'\n');
+        bytes.extend(retired.encode().map_err(|_| StorageError::ResourceLimit)?);
         let staged = stage_encrypted(root, &bytes)?;
         check()?;
         publish_new_file(staged, &pending_path)?;
@@ -178,7 +197,22 @@ pub fn ensure_scoped_snapshot(
     }
     check()?;
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
+    retire_snapshots(root, &index, &removed, &check)?;
+    check().map_err(|_| StorageError::CommitUncertain)?;
+    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
+    Ok(point)
+}
+
+fn retire_snapshots(
+    root: &Path,
+    index: &BackupIndex,
+    removed: &[BackupDescriptor],
+    check: &impl Fn() -> Result<(), StorageError>,
+) -> Result<(), StorageError> {
     for entry in removed {
+        if entry.vault_id != index.vault_id() || index.entries().contains(entry) {
+            return Err(StorageError::RecoveryRequired);
+        }
         check().map_err(|_| StorageError::CommitUncertain)?;
         let name = entry
             .file_name()
@@ -189,9 +223,7 @@ pub fn ensure_scoped_snapshot(
             Err(_) => return Err(StorageError::CommitUncertain),
         }
     }
-    check().map_err(|_| StorageError::CommitUncertain)?;
-    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
-    Ok(point)
+    Ok(())
 }
 
 /// Publishes the shared index in an authorized backup directory.
