@@ -79,6 +79,36 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.read_snapshot(name).unwrap().bytes,
         b"synthetic candidate"
     );
+
+    use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
+    for (point, outcome, expected) in [
+        (
+            Stage::BeforePublish,
+            Recovery::Aborted,
+            b"synthetic candidate".as_slice(),
+        ),
+        (
+            Stage::Published,
+            Recovery::Published,
+            b"synthetic next".as_slice(),
+        ),
+    ] {
+        let base = transaction.read_snapshot(name).unwrap();
+        assert!(
+            transaction
+                .commit_with_hook(name, b"synthetic next", Some(base.version), |stage| {
+                    if point == stage {
+                        Err(std::io::Error::other("synthetic interruption"))
+                    } else {
+                        Ok(())
+                    }
+                })
+                .is_err()
+        );
+        assert_eq!(transaction.recover(name).unwrap(), outcome);
+        assert_eq!(transaction.read_snapshot(name).unwrap().bytes, expected);
+        assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+    }
 }
 
 #[cfg(windows)]

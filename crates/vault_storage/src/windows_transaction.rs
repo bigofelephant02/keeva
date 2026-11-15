@@ -10,11 +10,38 @@ use std::{
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
 };
-use vault_application::storage::{StorageError, StorageProvider};
+use vault_application::storage::{StorageError, StorageProvider, StorageVersion};
 
 pub use crate::transaction::{Recovery, Stage};
 
 type IdentifyFile = fn(&File) -> Result<(u64, [u8; 16]), StorageError>;
+
+pub trait TransactionProbe: StorageProvider {
+    fn commit_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: impl FnMut(Stage) -> io::Result<()>,
+    ) -> Result<StorageVersion, StorageError>;
+    fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
+}
+
+impl TransactionProbe for Transaction<WindowsDirectory> {
+    fn commit_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: impl FnMut(Stage) -> io::Result<()>,
+    ) -> Result<StorageVersion, StorageError> {
+        Transaction::commit_with_hook(self, name, bytes, expected, hook)
+    }
+
+    fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
+        Transaction::recover(self, name)
+    }
+}
 
 struct WindowsDirectory {
     parent: PathBuf,
@@ -29,7 +56,7 @@ struct WindowsDirectory {
 pub fn open_probe(
     destination: &Path,
     identify: IdentifyFile,
-) -> Result<impl StorageProvider, StorageError> {
+) -> Result<impl TransactionProbe, StorageError> {
     let file = WindowsFile { destination };
     let (parent, ancestors) = file.pin_destination()?;
     let name = destination
