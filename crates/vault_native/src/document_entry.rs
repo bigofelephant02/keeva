@@ -153,6 +153,29 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("synthetic.kdbx");
     let name = "synthetic.kdbx";
+    let other = tempfile::tempdir().unwrap();
+    let junction = directory.path().join("redirected");
+    {
+        use std::os::windows::process::CommandExt;
+        use std::process::{Command, Stdio};
+        assert!(Command::new("cmd.exe")
+            .args(["/D", "/C", "mklink", "/J"])
+            .arg(&junction)
+            .arg(other.path())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000)
+            .status()
+            .unwrap()
+            .success());
+    }
+    let redirected = vault_storage::windows_transaction::open_probe(
+        &junction.join(name),
+        probe_file_identity,
+        |mutation| mutation.execute(),
+    );
+    assert!(matches!(redirected, Err(StorageError::Conflict)));
+    assert_eq!(other.path().read_dir().unwrap().count(), 0);
     const ENTRY: &str = "Synthetic existing entry";
     const ATTACHMENT: &str = "synthetic.bin";
     const CONTENT: &[u8] = &[7, 0, 255, 42];
