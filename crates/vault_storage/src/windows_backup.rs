@@ -253,6 +253,35 @@ mod tests {
     use vault_application::backup::BackupKind;
 
     #[test]
+    fn revocation_after_index_publication_preserves_the_committed_backup() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let index_path = root.join(format!("index-{id}.json"));
+        let result =
+            ensure_scoped_snapshot(root, id, 4, 1, BackupKind::Automatic, b"synthetic", || {
+                if index_path.exists() {
+                    Err(StorageError::Unavailable)
+                } else {
+                    Ok(())
+                }
+            });
+        assert!(matches!(result, Err(StorageError::CommitUncertain)));
+        let index = read_index(root, id, 4).unwrap();
+        let [point] = index.entries() else {
+            panic!("expected one committed backup")
+        };
+        assert_eq!(
+            std::fs::read(root.join(point.file_name().unwrap())).unwrap(),
+            b"synthetic"
+        );
+        assert_eq!(
+            ensure_snapshot(root, id, 4, 2, BackupKind::Automatic, b"later").unwrap(),
+            *point
+        );
+    }
+
+    #[test]
     fn retries_after_index_replacement_is_denied() {
         use std::os::windows::fs::OpenOptionsExt;
 
