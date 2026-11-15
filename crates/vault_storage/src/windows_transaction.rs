@@ -49,7 +49,7 @@ pub trait TransactionProbe: StorageProvider {
         name: &str,
         bytes: &[u8],
         expected: Option<StorageVersion>,
-        hook: impl FnMut(Stage) -> io::Result<()>,
+        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError>;
     fn commit_receipt(
         &self,
@@ -69,7 +69,7 @@ where
         name: &str,
         bytes: &[u8],
         expected: Option<StorageVersion>,
-        hook: impl FnMut(Stage) -> io::Result<()>,
+        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError> {
         Transaction::commit_with_hook(self, name, bytes, expected, hook)
     }
@@ -99,11 +99,11 @@ struct WindowsDirectory<F> {
 
 /// The caller supplies the native file-ID query. The adapter keeps the selected
 /// directory and its ancestors open for the lifetime of the transaction.
-pub fn open_probe(
+pub fn open_probe<'scope>(
     destination: &Path,
     identify: IdentifyFile,
-    publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
-) -> Result<impl TransactionProbe, StorageError> {
+    publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync + 'scope,
+) -> Result<Box<dyn TransactionProbe + 'scope>, StorageError> {
     let file = WindowsFile { destination };
     let (parent, ancestors) = file.pin_destination()?;
     let name = destination
@@ -119,7 +119,10 @@ pub fn open_probe(
         identify,
         publish,
     };
-    Ok(Transaction::with_book(directory, Default::default()))
+    Ok(Box::new(Transaction::with_book(
+        directory,
+        Default::default(),
+    )))
 }
 
 impl<F> Directory for WindowsDirectory<F>

@@ -99,8 +99,7 @@ fn probe_file_identity(
 #[test]
 #[ignore = "launched by the Windows transaction test"]
 fn windows_shared_transaction_child() {
-    use vault_application::storage::StorageProvider;
-    use vault_storage::windows_transaction::{TransactionProbe, open_probe};
+    use vault_storage::windows_transaction::open_probe;
     let directory =
         std::path::PathBuf::from(std::env::var_os("KEELUNE_TRANSACTION_TEST_DIR").unwrap());
     let point = std::env::var("KEELUNE_TRANSACTION_TEST_POINT").unwrap();
@@ -112,7 +111,7 @@ fn windows_shared_transaction_child() {
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
-    let result = transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
+    let result = transaction.commit_with_hook(name, &candidate, Some(base.version), &mut |stage| {
         if format!("{stage:?}") == point {
             use std::io::Write;
             let mut stdout = std::io::stdout().lock();
@@ -131,7 +130,7 @@ fn windows_shared_transaction_child() {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_shared_transaction_detects_replacement_and_publishes() {
-    use vault_application::storage::{StorageError, StorageProvider};
+    use vault_application::storage::StorageError;
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("synthetic.kdbx");
     let name = "synthetic.kdbx";
@@ -278,7 +277,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .unwrap();
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, candidate);
 
-    use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
+    use vault_storage::windows_transaction::{Recovery, Stage};
     let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
         directory: directory.path(),
     };
@@ -340,7 +339,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let (plan, _, _) = prepare_edit(&base, 41);
     assert!(matches!(
-        transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
+        transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
                 *publication.lock().unwrap() = Some((&editor, plan.ticket));
@@ -429,7 +428,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let mut protected_reader = None;
     assert_eq!(
-        transaction.commit_with_hook(name, &external, Some(base.version), |stage| {
+        transaction.commit_with_hook(name, &external, Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 use std::os::windows::fs::OpenOptionsExt;
                 protected_reader = Some(
@@ -452,7 +451,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let mut external_bytes = None;
     assert!(matches!(
-        transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
+        transaction.commit_with_hook(name, &candidate, Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 if client.is_some() {
                     run_client("add", &path, &["Synthetic late external write"]);
@@ -551,7 +550,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.read_snapshot(name).unwrap(),
         read_draft,
         |_, encrypted, version| {
-            transaction.commit_with_hook(name, encrypted, Some(version), |stage| {
+            transaction.commit_with_hook(name, encrypted, Some(version), &mut |stage| {
                 if stage == Stage::PartialTemp {
                     const ERROR_DISK_FULL: i32 = 112;
                     return Err(std::io::Error::from_raw_os_error(ERROR_DISK_FULL));
