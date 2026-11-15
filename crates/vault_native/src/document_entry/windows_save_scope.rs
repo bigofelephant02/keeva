@@ -1063,12 +1063,16 @@ pub(crate) fn authorize_editing(
             revision,
             Some((writer, authority)),
         )?;
-        if host.save_status(writer)?.attempt.is_some() {
-            return Err(Status::RecoveryRequired);
-        }
+        let attempt = host.save_status(writer)?.attempt;
         let observed =
             observe_selected_transaction(owner, source, &scope.path, scope.transaction.as_ref())
                 .map_err(crate::recovery_inspection::storage_status)?;
+        let witness = if let Some(attempt) = attempt {
+            host.reconcile_editing_authorization(witness, writer, attempt, &observed)?
+                .witness
+        } else {
+            witness
+        };
         host.revoke_editing_authorization(witness)?;
         crate::attachment_stage_store::lifecycle(|| {
             let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
