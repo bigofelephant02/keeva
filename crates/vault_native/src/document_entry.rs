@@ -174,18 +174,28 @@ fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
-    for replace_same_bytes in [false, true] {
-        assert_transaction_preserves_late_change(replace_same_bytes);
+    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime] {
+        assert_transaction_preserves_late_change(change);
     }
 }
 
 #[cfg(all(test, windows))]
-fn assert_transaction_preserves_late_change(replace_same_bytes: bool) {
+enum LateChange {
+    Rewrite,
+    Replace,
+    RestoreModifiedTime,
+}
+
+#[cfg(all(test, windows))]
+fn assert_transaction_preserves_late_change(change: LateChange) {
     let directory = tempfile::tempdir().unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
-    let external: &[u8] = if replace_same_bytes { b"original" } else { b"external" };
+    let external: &[u8] = match change {
+        LateChange::Rewrite => b"external",
+        _ => b"original",
+    };
     let transaction = vault_storage::windows_transaction::open_probe(
         &path,
         probe_file_identity,
@@ -193,12 +203,21 @@ fn assert_transaction_preserves_late_change(replace_same_bytes: bool) {
             if let Some(expected) = mutation.expected_replacement_hash(&path) {
                 use sha2::{Digest, Sha256};
                 assert_eq!(expected, <[u8; 32]>::from(Sha256::digest(b"original")));
-                if replace_same_bytes {
-                    let copy = directory.path().join("external-copy.kdbx");
-                    std::fs::write(&copy, external)?;
-                    std::fs::rename(&copy, &path)?;
-                } else {
-                    std::fs::write(&path, external)?;
+                match change {
+                    LateChange::Replace => {
+                        let copy = directory.path().join("external-copy.kdbx");
+                        std::fs::write(&copy, external)?;
+                        std::fs::rename(&copy, &path)?;
+                    }
+                    LateChange::Rewrite => std::fs::write(&path, external)?,
+                    LateChange::RestoreModifiedTime => {
+                        let modified = std::fs::metadata(&path)?.modified()?;
+                        std::thread::sleep(std::time::Duration::from_millis(25));
+                        std::fs::write(&path, external)?;
+                        std::fs::OpenOptions::new().write(true).open(&path)?
+                            .set_times(std::fs::FileTimes::new().set_modified(modified))?;
+                        assert_eq!(std::fs::metadata(&path)?.modified()?, modified);
+                    }
                 }
             }
             match mutation.replacement() {
