@@ -205,11 +205,15 @@ mod tests {
         host.save_check_base(binding, &file.read().unwrap())
             .unwrap();
         let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
+        let interruption = std::env::var("KEELUNE_RECOVERY_TEST_INTERRUPT").ok();
+        if interruption.as_deref() == Some("before") {
+            std::process::exit(72);
+        }
         host.save_begin(plan.ticket).unwrap();
         host.save_publication(plan.ticket, || staged.persist(&destination))
             .unwrap()
             .unwrap();
-        if std::env::var_os("KEELUNE_RECOVERY_TEST_INTERRUPT").is_some() {
+        if interruption.as_deref() == Some("after") {
             // Stop without running Core completion or dropping Rust guards.
             std::process::exit(73);
         }
@@ -333,19 +337,28 @@ mod tests {
         drop(record);
         {
             use std::{os::windows::process::CommandExt, process::Command};
-            let status = Command::new(std::env::current_exe().unwrap())
-                .args([
-                    "--ignored",
-                    "--exact",
-                    "windows_recovery::tests::recovery_from_disk_child",
-                ])
-                .env("KEELUNE_RECOVERY_TEST_DIR", directory.path())
-                .env("KEELUNE_RECOVERY_TEST_INTERRUPT", "1")
-                .creation_flags(0x08000000)
-                .output()
-                .unwrap();
+            let resume = |point| {
+                Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--ignored",
+                        "--exact",
+                        "windows_recovery::tests::recovery_from_disk_child",
+                    ])
+                    .env("KEELUNE_RECOVERY_TEST_DIR", directory.path())
+                    .env("KEELUNE_RECOVERY_TEST_INTERRUPT", point)
+                    .creation_flags(0x08000000)
+                    .output()
+                    .unwrap()
+            };
+            assert_eq!(resume("before").status.code(), Some(72));
+            assert_eq!(file.read().unwrap().bytes, original);
+            let (pending, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
+            assert!(matches!(
+                pending.disposition(id, &original).unwrap(),
+                vault_application::save::RecoveryDisposition::Unsaved
+            ));
             assert_eq!(
-                status.status.code(),
+                resume("after").status.code(),
                 Some(73),
                 "expected interruption after publication"
             );
