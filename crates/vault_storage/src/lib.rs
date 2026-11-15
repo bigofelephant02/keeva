@@ -18,6 +18,8 @@ pub mod windows_creation;
 pub mod windows_attachment;
 #[cfg(all(windows, feature = "windows-create"))]
 mod windows_file;
+#[cfg(all(windows, feature = "windows-create"))]
+pub use windows_file::is_windows_file_component;
 #[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod fd_directory;
 #[cfg(all(unix, feature = "quick-unlock-store"))]

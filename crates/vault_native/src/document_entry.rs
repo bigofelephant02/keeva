@@ -1543,7 +1543,7 @@ pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> 
                     | Prefix::UNC(..) | Prefix::VerbatimUNC(..))
         ) || components.next() != Some(Component::RootDir)
             || components.any(|part| matches!(part, Component::Normal(name)
-                if name.as_encoded_bytes().contains(&b':')))
+                if !vault_storage::is_windows_file_component(name)))
         {
             return Err(Error::InvalidDatabase);
         }
@@ -1719,6 +1719,13 @@ fn windows_document_reader_rejects_alternate_streams_and_device_namespaces() {
         open_regular_document(r"\\.\pipe\keelune-synthetic"),
         Err(Error::InvalidDatabase)
     ));
+    for name in ["NUL.kdbx", "COM1.kdbx", "LPT².kdbx"] {
+        let path = directory.path().join(name);
+        assert!(matches!(
+            open_regular_document(path.to_str().unwrap()),
+            Err(Error::InvalidDatabase)
+        ));
+    }
 }
 
 #[cfg(all(test, any(windows, all(unix, feature = "local-product"))))]

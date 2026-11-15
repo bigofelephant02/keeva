@@ -70,7 +70,7 @@ pub(crate) fn publish_staged_file(
     })
 }
 
-fn ordinary_component(name: &std::ffi::OsStr) -> bool {
+pub fn is_windows_file_component(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     if name.ends_with([' ', '.']) || name.contains(':') {
         return false;
@@ -113,7 +113,7 @@ impl<'a> WindowsFile<'a> {
         if !local_drive
             || components.next() != Some(Component::RootDir)
             || components.any(|part| match part {
-                Component::Normal(name) => !ordinary_component(name),
+                Component::Normal(name) => !is_windows_file_component(name),
                 _ => true,
             })
         {
