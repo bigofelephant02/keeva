@@ -38,8 +38,17 @@ def main() -> None:
     run("python3", "scripts/verify_vendor.py")
     extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
     with TIMELINE.stage("production dependency graph", "rust_graph") if TIMELINE else nullcontext():
-        graph = subprocess.check_output(["cargo", "tree", *extra, "--locked", "-p", "vault_native", "--edges", "normal"], cwd=ROOT, text=True)
-        if "vault_storage" in graph:
+        graph = subprocess.check_output([
+            "cargo", "tree", *extra, "--locked", "-p", "vault_native",
+            "--edges", "normal", "--format", "{p} [{f}]",
+        ], cwd=ROOT, text=True)
+        storage = [line for line in graph.splitlines() if "vault_storage v" in line]
+        if platform.system() == "Windows":
+            # Windows ships create-only storage, attachment output and recovery cleanup.
+            # The overwrite transaction remains an internal acceptance feature.
+            if not storage or any("[local-write,windows-create]" not in line for line in storage):
+                raise SystemExit("Windows Native storage must use only the qualified create/recovery features")
+        elif storage:
             raise SystemExit("Development local writer must not enter the production Native dependency graph")
     print("PASS: Native production graph excludes development local writer", flush=True)
     run("cargo", "fmt", "--all", "--", "--check")
