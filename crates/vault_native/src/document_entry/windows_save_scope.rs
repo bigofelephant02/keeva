@@ -379,6 +379,37 @@ impl SaveRegistration {
         }
     }
 
+    pub(super) fn save(
+        &self,
+        request: &crate::api::BridgeSafeSaveRequest,
+        policy: &crate::api::BridgeSafeSavePolicy,
+        revision: u64,
+        path: &std::path::Path,
+        transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
+        publication: &ActivePublication,
+        backup: impl FnOnce(&crate::safe_save_flow::SaveFlow<'_>, &[u8]) -> Result<(), crate::Status>,
+        read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
+    ) -> Result<
+        (
+            vault_application::save::SaveStatus,
+            Option<vault_application::storage::StorageVersion>,
+        ),
+        crate::Status,
+    > {
+        self.with_flow(request, policy, revision, |flow| {
+            save_recovered_revision(
+                flow,
+                self.owner,
+                self.source,
+                path,
+                transaction,
+                publication,
+                |encrypted| backup(flow, encrypted),
+                read_draft,
+            )
+        })
+    }
+
     pub(super) fn with_flow<T>(
         &self,
         request: &crate::api::BridgeSafeSaveRequest,

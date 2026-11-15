@@ -1027,21 +1027,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     let request = scope.request();
     let mut backup_path = None;
-    let (saved, published_version) = scope.with_flow(&request, &policy, 1, |flow| {
-        windows_save_scope::save_recovered_revision(
-            flow, restart_owner, source, &canonical, &*transaction, &publication,
-            |encrypted| {
-                let backup_root = selected_backup()?;
-                let backup = windows_save_scope::publish_automatic_backup(
-                    flow, &backup_root, "0123456789abcdef", policy.retention_limit as usize,
-                    encrypted,
-                )?;
-                backup_path = Some(backup_root.join(backup.file_name().unwrap()));
-                Ok(())
-            },
-            read_draft,
-        )
-    }).unwrap();
+    let (saved, published_version) = scope.save(
+        &request, &policy, 1, &canonical, &*transaction, &publication,
+        |flow, encrypted| {
+            let backup_root = selected_backup()?;
+            let backup = windows_save_scope::publish_automatic_backup(
+                flow, &backup_root, "0123456789abcdef", policy.retention_limit as usize,
+                encrypted,
+            )?;
+            backup_path = Some(backup_root.join(backup.file_name().unwrap()));
+            Ok(())
+        },
+        read_draft,
+    ).unwrap();
     assert!(saved.is_clean_at(1));
     let backup_path = backup_path.unwrap();
     let published = transaction.read_snapshot(name).unwrap();
@@ -1056,15 +1054,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         &retry, restart_owner, source, &canonical, &*transaction, published_version.unwrap(),
     ).unwrap();
     let confirmed = crate::api::run_save_state(request.epoch, || {
-        scope.with_flow(&request, &policy, 1, |flow| {
-            let (state, repeated_publication) = windows_save_scope::save_recovered_revision(
-                flow, restart_owner, source, &canonical, &*transaction, &publication,
-                |_| panic!("clean retry wrote a backup"),
-                || panic!("clean retry replayed the draft"),
-            )?;
-            assert!(repeated_publication.is_none());
-            Ok(state)
-        })
+        let (state, repeated_publication) = scope.save(
+            &request, &policy, 1, &canonical, &*transaction, &publication,
+            |_, _| panic!("clean retry wrote a backup"),
+            || panic!("clean retry replayed the draft"),
+        )?;
+        assert!(repeated_publication.is_none());
+        Ok(state)
     }).unwrap();
     assert!(matches!(confirmed.phase, crate::api::BridgeSavePhase::Clean));
     assert_eq!(confirmed.epoch, token.epoch);
