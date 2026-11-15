@@ -372,6 +372,30 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
+fn read_checked_original(
+    context: &Context,
+    original: &mut OriginalScope<'_>,
+    authority: u64,
+    revision: u64,
+) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
+    original.fence.preliminary = Some((
+        context.host.clone(),
+        context.token,
+        context.binding,
+        authority,
+        revision,
+    ));
+    let original = original.read(&context.file, &context.name).map_err(storage)?;
+    context
+        .host
+        .save_check_base(context.binding, &original)
+        .map_err(|error| {
+            eprintln!("[save-conflict] stage=base-check");
+            Status::from(error)
+        })?;
+    Ok(original)
+}
+
 fn backup_vault_id(id: RecoveryId) -> String {
     // Preserve the existing source identity namespace used by stored backups.
     id.bytes()[..8]
