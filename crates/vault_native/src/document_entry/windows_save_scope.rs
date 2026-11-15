@@ -1,4 +1,17 @@
-use super::{open_checked_path, transaction_file_stamp};
+use super::{open_checked_path, windows_publication::transaction_file_stamp};
+
+pub(super) fn open_transaction<'scope>(
+    path: &std::path::Path,
+    publish: impl Fn(vault_storage::windows_transaction::NamespaceMutation<'_>) -> std::io::Result<()>
+    + Send
+    + Sync
+    + 'scope,
+) -> Result<
+    Box<dyn vault_storage::windows_transaction::TransactionProbe + 'scope>,
+    vault_application::storage::StorageError,
+> {
+    vault_storage::windows_transaction::open_probe(path, transaction_file_stamp, publish)
+}
 
 pub(super) fn observe_selected_transaction(
     owner: u64,
