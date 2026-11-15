@@ -1,5 +1,8 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,13 +81,44 @@ void main() {
       final directories = DocumentRecoveryDirectoryAccess(
         files.requireRecoveryRead(), host, source,
       );
+      final root = await windows.invokeMethod<String>('entryMetadataDirectory');
+      final recovery = await Directory('$root/Recovery').create(recursive: true);
+      final resolved = await File(selection.encryptedPath).resolveSymbolicLinks();
+      final prefix = String.fromCharCodes([92, 92, 63, 92]);
+      final canonical = resolved.startsWith(prefix) ? resolved : prefix + resolved;
+      final identity = sha256.convert(utf8.encode(canonical));
+      final encrypted = await target.readAsBytes();
+      final base = sha256.convert(await File(fixture).readAsBytes());
+      final candidate = sha256.convert(encrypted);
+      final header = ByteData(152)
+        ..setUint64(104, 1, Endian.little)
+        ..setUint64(112, encrypted.length, Endian.little);
+      final envelope = header.buffer.asUint8List()
+        ..setRange(0, 8, ascii.encode('KLDRAFT1'))
+        ..setRange(8, 40, identity.bytes)
+        ..setRange(40, 72, base.bytes)
+        ..setRange(72, 104, candidate.bytes);
+      envelope.setRange(120, 152, sha256.convert([...envelope.take(120), ...encrypted]).bytes);
+      final name = 'recovery-$identity.klr';
+      final record = File('${recovery.path}/$name');
+      final fingerprint = sha256.convert([...envelope, ...encrypted]);
+      final archive = File('${recovery.path}/$name.$fingerprint.retired');
+      final lockFile = File('${recovery.path}/$name.lock');
+      addTearDown(() async {
+        for (final file in [record, archive, lockFile]) {
+          if (await file.exists()) await file.delete();
+        }
+      });
+      await record.writeAsBytes([...envelope, ...encrypted], flush: true);
       final route = await prepareRecoveryForUnlock(
         selection: selection.id,
         readAccess: directories.borrowRead,
-        cleanupAccess: null,
+        cleanupAccess: (id) => directories.borrowCleanup(files.recoveryCleanup!, id),
         isCurrent: () => true,
       );
       expect(route, VaultUnlockRoute.ordinary);
+      expect(await record.exists(), isFalse);
+      expect(await archive.exists(), isTrue);
       final cleanup = await directories.borrowCleanup(files.recoveryCleanup!, selection.id);
       try {
         await expectLater(
