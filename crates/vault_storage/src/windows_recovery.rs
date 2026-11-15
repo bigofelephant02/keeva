@@ -33,12 +33,10 @@ impl RecoveryStore for WindowsRecoveryStore<'_> {
         let provider = ScopedRecord {
             file: &file,
             parent,
+            directory: &directory,
             publication,
         };
         RecoveryBlob::persist_draft(&provider, draft)?;
-        directory
-            .sync_all()
-            .map_err(|_| StorageError::CommitUncertain)?;
         publication
             .check()
             .map_err(|_| StorageError::CommitUncertain)
@@ -48,6 +46,7 @@ impl RecoveryStore for WindowsRecoveryStore<'_> {
 struct ScopedRecord<'a> {
     file: &'a WindowsFile<'a>,
     parent: &'a Path,
+    directory: &'a std::fs::File,
     publication: &'a RecoveryPublication<'a>,
 }
 
@@ -58,7 +57,7 @@ impl StorageProvider for ScopedRecord<'_> {
             atomic_publish: true,
             create_no_replace: true,
             conditional_replace: ConditionalReplace::CooperatingWriters,
-            file_and_directory_sync: false,
+            file_and_directory_sync: true,
             power_loss_durability_verified: false,
         }
     }
@@ -84,13 +83,14 @@ impl StorageProvider for ScopedRecord<'_> {
         encrypted: &[u8],
         expected: Option<StorageVersion>,
     ) -> Result<StorageVersion, StorageError> {
+        let staged = stage_encrypted(self.parent, encrypted)?;
+        // Observe the active record after staging, just before publication.
         match (self.read_snapshot(name), expected) {
             (Err(StorageError::NotFound), None) => {}
             (Ok(snapshot), Some(version)) if snapshot.version == version => {}
             (Err(error), _) => return Err(error),
             _ => return Err(StorageError::Conflict),
         }
-        let staged = stage_encrypted(self.parent, encrypted)?;
         self.publication
             .publish(|| {
                 if expected.is_some() {
@@ -102,6 +102,9 @@ impl StorageProvider for ScopedRecord<'_> {
                 }
             })
             .map_err(|_| StorageError::Unavailable)??;
+        self.directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)?;
         Ok(version_of(encrypted))
     }
 }
