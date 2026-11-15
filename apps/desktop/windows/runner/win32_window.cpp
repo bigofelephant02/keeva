@@ -8,8 +8,10 @@
 
 namespace {
 
+#ifndef KEELUNE_HEADLESS_INTEGRATION
 constexpr wchar_t kWindowSettings[] = L"Software\\Keelune\\Window";
 constexpr wchar_t kClientSize[] = L"ClientSize";
+#endif
 
 /// Window attribute that enables dark mode window decorations.
 ///
@@ -133,10 +135,14 @@ bool Win32Window::Create(const std::wstring& title,
 
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
   ULONGLONG saved_size = 0;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+  const bool has_saved_size = false;
+#else
   DWORD saved_size_bytes = sizeof(saved_size);
   const bool has_saved_size = RegGetValueW(
       HKEY_CURRENT_USER, kWindowSettings, kClientSize, RRF_RT_REG_QWORD,
       nullptr, &saved_size, &saved_size_bytes) == ERROR_SUCCESS;
+#endif
   const unsigned saved_width = static_cast<unsigned>(saved_size >> 32);
   const unsigned saved_height = static_cast<unsigned>(saved_size);
   const bool valid_size = has_saved_size && saved_width > 0 &&
@@ -221,6 +227,7 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+#ifndef KEELUNE_HEADLESS_INTEGRATION
     case WM_EXITSIZEMOVE: {
       RECT client = {};
       const UINT dpi = GetDpiForWindow(hwnd);
@@ -236,6 +243,7 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       break;
     }
+#endif
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
