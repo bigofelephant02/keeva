@@ -135,10 +135,23 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("synthetic.kdbx");
     let name = "synthetic.kdbx";
+    const ENTRY: &str = "Synthetic existing entry";
+    const ATTACHMENT: &str = "synthetic.bin";
+    const CONTENT: &[u8] = &[7, 0, 255, 42];
+    const EDITED: &str = "Synthetic recovered edit";
     let fixture = |title: &str| {
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
         db.meta.database_name = Some(title.into());
+        {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected("Title", ENTRY);
+            entry.add_attachment(
+                ATTACHMENT,
+                keepass::db::Value::Unprotected(CONTENT.to_vec()),
+            );
+        }
         let mut bytes = Vec::new();
         db.save(
             &mut bytes,
@@ -252,7 +265,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 binding,
                 vault_domain::VaultMutation::CreateEntry {
                     group: None,
-                    fields: &[],
+                    fields: &[vault_domain::FieldEdit {
+                        name: "Title".into(),
+                        value: EDITED.into(),
+                        protected: None,
+                        remove: false,
+                    }],
                     tags: &[],
                     attachments: &[],
                 },
@@ -597,9 +615,29 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(confirmed.is_clean_at(1));
     assert_eq!(std::fs::read(&backup_path).unwrap(), base.bytes);
     if client.is_some() {
-        for target in [&path, &backup_path] {
+        for (index, target) in [&path, &backup_path].into_iter().enumerate() {
             run_client("db-info", target, &[]);
+            let exported = directory.path().join(format!("attachment-{index}.bin"));
+            run_client(
+                "attachment-export",
+                target,
+                &[ENTRY, ATTACHMENT, exported.to_str().unwrap()],
+            );
+            assert_eq!(std::fs::read(exported).unwrap(), CONTENT);
         }
+        run_client("show", &path, &[EDITED]);
+        let resaved = directory.path().join("independent-resave.kdbx");
+        std::fs::copy(&path, &resaved).unwrap();
+        run_client("add", &resaved, &["Synthetic independent entry"]);
+        let observed = std::fs::read(resaved).unwrap();
+        let reopened = vault_application::CoreHost::default();
+        let token = reopened
+            .unlock(&vault_kdbx::EditableKdbxCodec, &observed, "fixture-only")
+            .unwrap();
+        for entry in [ENTRY, EDITED, "Synthetic independent entry"] {
+            assert_eq!(reopened.search(token, entry, 0, 10).unwrap().total, 1);
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
 }
 
