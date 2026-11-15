@@ -1,4 +1,6 @@
-use crate::windows_file::{WindowsFile, lock_regular_file, publish_new_file, stage_encrypted};
+use crate::windows_file::{
+    WindowsFile, lock_regular_file, open_directory_for_sync, publish_new_file, stage_encrypted,
+};
 use std::path::Path;
 use vault_application::{
     save::{RecoveryBlob, RecoveryDraft, RecoveryPublication, RecoveryStore},
@@ -26,6 +28,7 @@ impl RecoveryStore for WindowsRecoveryStore<'_> {
             destination: &destination,
         };
         let (parent, _directories) = file.pin_destination()?;
+        let directory = open_directory_for_sync(parent)?;
         let _lock = lock_regular_file(&parent.join(format!("{name}.lock")))?;
         let provider = ScopedRecord {
             file: &file,
@@ -33,6 +36,9 @@ impl RecoveryStore for WindowsRecoveryStore<'_> {
             publication,
         };
         RecoveryBlob::persist_draft(&provider, draft)?;
+        directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)?;
         publication
             .check()
             .map_err(|_| StorageError::CommitUncertain)
@@ -172,6 +178,7 @@ impl RecoveryDirectory<'_> {
             destination: &active,
         };
         let (parent, _directories) = file.pin_destination()?;
+        let directory = open_directory_for_sync(parent)?;
         let _lock = lock_regular_file(&parent.join(format!("{name}.lock")))?;
         let hex: String = fingerprint
             .iter()
@@ -197,6 +204,9 @@ impl RecoveryDirectory<'_> {
                 if digest != fingerprint {
                     return Err(StorageError::Conflict);
                 }
+                directory
+                    .sync_all()
+                    .map_err(|_| StorageError::CommitUncertain)?;
                 return check();
             }
             Err(error) => return Err(error),
@@ -215,6 +225,9 @@ impl RecoveryDirectory<'_> {
         if archive_snapshot.bytes != active_bytes.encoded() {
             return Err(StorageError::Conflict);
         }
+        directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)?;
         let (current, _) = RecoveryBlob::read(self, &name)?;
         if current.fingerprint() != fingerprint {
             return Err(StorageError::Conflict);
@@ -223,7 +236,9 @@ impl RecoveryDirectory<'_> {
         host.publish_recovery_retirement(ticket, || std::fs::remove_file(&active))
             .map_err(|_| StorageError::Conflict)?
             .map_err(|_| StorageError::CommitUncertain)?;
-        Ok(())
+        directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)
     }
 }
 
