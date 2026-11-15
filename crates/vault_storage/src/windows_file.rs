@@ -1,5 +1,5 @@
 use std::{
-    fs::{File, OpenOptions},
+    fs::{File, OpenOptions, TryLockError},
     io::{ErrorKind, Read, Write},
     os::windows::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
@@ -197,6 +197,9 @@ pub(crate) fn lock_regular_file(path: &Path) -> Result<File, StorageError> {
     }) {
         return Err(StorageError::InvalidLocator);
     }
-    file.lock().map_err(|_| StorageError::Unavailable)?;
+    file.try_lock().map_err(|error| match error {
+        TryLockError::WouldBlock => StorageError::Conflict,
+        TryLockError::Error(_) => StorageError::Unavailable,
+    })?;
     Ok(file)
 }

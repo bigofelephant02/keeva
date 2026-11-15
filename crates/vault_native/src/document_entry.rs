@@ -146,6 +146,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         })
         .unwrap();
     let original = transaction.read_snapshot(name).unwrap();
+    let directory_lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(directory.path().join(".keeplune-transaction.lock"))
+        .unwrap();
+    directory_lock.lock().unwrap();
+    assert_eq!(
+        transaction.commit(name, &candidate, Some(original.version)),
+        Err(StorageError::Conflict)
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
+    drop(directory_lock);
     let moved = directory.path().join("previous.kdbx");
     std::fs::rename(&path, &moved).unwrap();
     std::fs::copy(&moved, &path).unwrap();
