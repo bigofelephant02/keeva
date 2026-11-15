@@ -950,13 +950,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let original = observe_selected_transaction(restart_owner, source, &canonical, &*transaction).unwrap();
     let root = directory.path().to_str().unwrap().as_bytes();
     let original_path = path.to_str().unwrap().as_bytes();
-    let mut registration = 0;
-    assert_eq!(unsafe {
-        crate::windows_recovery::kl_windows_recovery_read_scope_register(
-            restart_owner, source, root.as_ptr(), root.len(), original_path.as_ptr(),
-            original_path.len(), &mut registration,
-        )
-    }, 0);
+    let register_recovery_read = |source| {
+        let mut registration = 0;
+        assert_eq!(unsafe {
+            crate::windows_recovery::kl_windows_recovery_read_scope_register(
+                restart_owner, source, root.as_ptr(), root.len(), original_path.as_ptr(),
+                original_path.len(), &mut registration,
+            )
+        }, 0);
+        registration
+    };
+    let mismatched_source = open(restart_owner, path.to_str().unwrap()).unwrap();
+    let mismatched_read = restored_host.source_read_begin(mismatched_source).unwrap();
+    assert_ne!(original.bytes, next);
+    super::publish_kdbx_source(&restored_host, mismatched_read, &next).unwrap();
+    let mismatched_registration = register_recovery_read(mismatched_source);
+    assert!(matches!(
+        crate::api::query_recovery_state(restart_owner, mismatched_source, mismatched_registration),
+        Err(crate::api::BridgeRecoveryStateError::Conflict)
+    ));
+    assert_eq!(crate::kl_source_revoke(restart_owner, mismatched_source), 0);
+    let registration = register_recovery_read(source);
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
