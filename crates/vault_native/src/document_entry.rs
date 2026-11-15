@@ -50,6 +50,40 @@ fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
 }
 
 #[cfg(all(test, windows))]
+fn probe_file_identity(
+    file: &std::fs::File,
+) -> Result<(u64, [u8; 16]), vault_application::storage::StorageError> {
+    let id = file_identity(file).ok_or(vault_application::storage::StorageError::Unavailable)?;
+    Ok((id.volume, id.identifier))
+}
+
+#[cfg(all(test, windows))]
+#[test]
+#[ignore = "launched by the Windows transaction test"]
+fn windows_shared_transaction_child() {
+    use vault_application::storage::StorageProvider;
+    use vault_storage::windows_transaction::{TransactionProbe, open_probe};
+    let directory =
+        std::path::PathBuf::from(std::env::var_os("KEELUNE_TRANSACTION_TEST_DIR").unwrap());
+    let point = std::env::var("KEELUNE_TRANSACTION_TEST_POINT").unwrap();
+    let name = "synthetic.kdbx";
+    let destination = directory.join(name);
+    let transaction = open_probe(&destination, probe_file_identity, |mutation| {
+        mutation.execute()
+    })
+    .unwrap();
+    let base = transaction.read_snapshot(name).unwrap();
+    let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
+    let result = transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
+        if format!("{stage:?}") == point {
+            std::process::exit(79);
+        }
+        Ok(())
+    });
+    panic!("transaction did not exit at {point}: {result:?}");
+}
+
+#[cfg(all(test, windows))]
 #[test]
 fn windows_shared_transaction_detects_replacement_and_publishes() {
     use vault_application::storage::{StorageError, StorageProvider};
@@ -75,13 +109,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     std::fs::write(&path, first).unwrap();
     let editor = vault_application::CoreHost::default();
     let publication = std::sync::Mutex::new(None);
-    let transaction = vault_storage::windows_transaction::open_probe(
-        &path,
-        |file| {
-            let id = file_identity(file).ok_or(StorageError::Unavailable)?;
-            Ok((id.volume, id.identifier))
-        },
-        |mutation| {
+    let transaction =
+        vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
             let ticket = *publication.lock().unwrap();
             if let Some(ticket) = ticket {
                 return editor
@@ -89,9 +118,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
             }
             mutation.execute()
-        },
-    )
-    .unwrap();
+        })
+        .unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let moved = directory.path().join("previous.kdbx");
     std::fs::rename(&path, &moved).unwrap();
@@ -166,22 +194,25 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         } else {
             &candidate
         };
-        let mut reached = false;
-        let result = transaction.commit_with_hook(name, staged, Some(base.version), |stage| {
-            if point == stage {
-                reached = true;
-                Err(std::io::Error::other("synthetic interruption"))
-            } else {
-                Ok(())
-            }
-        });
-        assert!(reached, "checkpoint {point:?}");
-        let error = if published {
-            StorageError::CommitUncertain
-        } else {
-            StorageError::Unavailable
-        };
-        assert_eq!(result, Err(error), "checkpoint {point:?}");
+        std::fs::write(directory.path().join("candidate.kdbx"), staged).unwrap();
+        use std::{os::windows::process::CommandExt, process::Command};
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "document_entry::windows_shared_transaction_child",
+            ])
+            .env("KEELUNE_TRANSACTION_TEST_DIR", directory.path())
+            .env("KEELUNE_TRANSACTION_TEST_POINT", format!("{point:?}"))
+            .creation_flags(0x08000000)
+            .output()
+            .unwrap();
+        assert_eq!(
+            child.status.code(),
+            Some(79),
+            "checkpoint {point:?}: {}",
+            String::from_utf8_lossy(&child.stdout)
+        );
         assert_eq!(
             transaction.recover(name).unwrap(),
             outcome,
