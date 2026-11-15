@@ -33,3 +33,6 @@ pub mod acceptance_probe;
 
 #[cfg(all(windows, feature = "windows-create"))]
 pub mod windows_backup;
+
+#[cfg(all(windows, feature = "windows-create"))]
+pub mod windows_recovery;

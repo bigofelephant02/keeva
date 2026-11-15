@@ -1,0 +1,126 @@
+use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
+use std::{
+    fs::OpenOptions,
+    os::windows::fs::{MetadataExt, OpenOptionsExt},
+    path::Path,
+};
+use vault_application::{
+    save::{RecoveryBlob, RecoveryDraft, RecoveryPublication, RecoveryStore},
+    storage::{
+        ConditionalReplace, EncryptedSnapshot, StorageCapabilities, StorageError, StorageProvider,
+        StorageVersion,
+    },
+};
+
+/// The caller supplies a private application recovery directory.
+pub struct WindowsRecoveryStore<'a> {
+    pub directory: &'a Path,
+}
+
+impl RecoveryStore for WindowsRecoveryStore<'_> {
+    fn persist(
+        &self,
+        draft: RecoveryDraft<'_>,
+        publication: &RecoveryPublication<'_>,
+    ) -> Result<(), StorageError> {
+        publication.check().map_err(|_| StorageError::Unavailable)?;
+        let name = draft.source().file_name();
+        let destination = self.directory.join(&name);
+        let file = WindowsFile {
+            destination: &destination,
+        };
+        let (parent, _directories) = file.pin_destination()?;
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .share_mode(3)
+            .custom_flags(0x00200000)
+            .open(parent.join(format!("{name}.lock")))
+            .map_err(|_| StorageError::Unavailable)?;
+        if !lock
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
+        {
+            return Err(StorageError::InvalidLocator);
+        }
+        lock.lock().map_err(|_| StorageError::Unavailable)?;
+        let provider = ScopedRecord {
+            file: &file,
+            parent,
+            publication,
+        };
+        RecoveryBlob::persist_draft(&provider, draft)?;
+        publication
+            .check()
+            .map_err(|_| StorageError::CommitUncertain)
+    }
+}
+
+struct ScopedRecord<'a> {
+    file: &'a WindowsFile<'a>,
+    parent: &'a Path,
+    publication: &'a RecoveryPublication<'a>,
+}
+
+impl StorageProvider for ScopedRecord<'_> {
+    fn capabilities(&self) -> StorageCapabilities {
+        StorageCapabilities {
+            read_only: false,
+            atomic_publish: true,
+            create_no_replace: true,
+            conditional_replace: ConditionalReplace::CooperatingWriters,
+            file_and_directory_sync: false,
+            power_loss_durability_verified: false,
+        }
+    }
+
+    fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
+        if self
+            .file
+            .destination
+            .file_name()
+            .and_then(|value| value.to_str())
+            != Some(name)
+        {
+            return Err(StorageError::InvalidLocator);
+        }
+        let mut observed = self.file.read()?;
+        observed.version = version_of(&observed.bytes);
+        Ok(observed)
+    }
+
+    fn commit(
+        &self,
+        name: &str,
+        encrypted: &[u8],
+        expected: Option<StorageVersion>,
+    ) -> Result<StorageVersion, StorageError> {
+        match (self.read_snapshot(name), expected) {
+            (Err(StorageError::NotFound), None) => {}
+            (Ok(snapshot), Some(version)) if snapshot.version == version => {}
+            (Err(error), _) => return Err(error),
+            _ => return Err(StorageError::Conflict),
+        }
+        let staged = stage_encrypted(self.parent, encrypted)?;
+        self.publication
+            .publish(|| {
+                if expected.is_some() {
+                    staged
+                        .persist(self.file.destination)
+                        .map_err(|_| StorageError::CommitUncertain)
+                } else {
+                    publish_new_file(staged, self.file.destination)
+                }
+            })
+            .map_err(|_| StorageError::Unavailable)??;
+        Ok(version_of(encrypted))
+    }
+}
+
+fn version_of(bytes: &[u8]) -> StorageVersion {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(bytes);
+    StorageVersion(u64::from_le_bytes(digest[..8].try_into().unwrap()))
+}
