@@ -216,6 +216,20 @@ mod tests {
         if interruption.as_deref() == Some("before") {
             std::process::exit(72);
         }
+        if interruption.as_deref() == Some("late-conflict") {
+            let replacement = std::fs::read(directory.join("external.kdbx")).unwrap();
+            std::fs::write(&destination, replacement).unwrap();
+        }
+        let latest = file.read().unwrap();
+        match host.save_check_base(binding, &latest) {
+            Err(vault_domain::CoreError::Conflict)
+                if interruption.as_deref() == Some("late-conflict") =>
+            {
+                drop(staged);
+                std::process::exit(75);
+            }
+            result => result.unwrap(),
+        }
         host.save_begin(plan.ticket).unwrap();
         host.save_publication(plan.ticket, || staged.persist(&destination))
             .unwrap()
@@ -396,6 +410,10 @@ mod tests {
             }
             let external = file.read().unwrap().bytes;
             assert_eq!(resume("conflict").status.code(), Some(74));
+            assert_eq!(file.read().unwrap().bytes, external);
+            std::fs::write(&destination, &original).unwrap();
+            std::fs::write(directory.path().join("external.kdbx"), &external).unwrap();
+            assert_eq!(resume("late-conflict").status.code(), Some(75));
             assert_eq!(file.read().unwrap().bytes, external);
             std::fs::write(&destination, &original).unwrap();
             assert_eq!(
