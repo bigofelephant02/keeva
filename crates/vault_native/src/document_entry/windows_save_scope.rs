@@ -120,3 +120,16 @@ pub(super) fn commit_recovered_save(
         },
     )
 }
+
+pub(super) fn publish_active_save(
+    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
+    publication: &ActivePublication,
+    checkpoint: impl Fn(&str) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let (host, ticket) = publication
+        .lock()
+        .map_err(|_| std::io::ErrorKind::PermissionDenied)?
+        .clone()
+        .ok_or(std::io::ErrorKind::PermissionDenied)?;
+    super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
+}

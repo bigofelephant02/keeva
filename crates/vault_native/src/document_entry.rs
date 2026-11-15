@@ -909,7 +909,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     crate::api::close_document_host(owner).unwrap();
     drop(transaction);
-    let transaction = open_transaction(&path, publish).unwrap();
+    let transaction = open_transaction(&path, |mutation| {
+        windows_save_scope::publish_active_save(mutation, &publication, park_transaction_probe_at)
+    }).unwrap();
     let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
