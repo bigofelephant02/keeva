@@ -209,6 +209,10 @@ mod tests {
         host.save_publication(plan.ticket, || staged.persist(&destination))
             .unwrap()
             .unwrap();
+        if std::env::var_os("KEELUNE_RECOVERY_TEST_INTERRUPT").is_some() {
+            // Stop without running Core completion or dropping Rust guards.
+            std::process::exit(73);
+        }
         let committed = file.read().unwrap();
         let status = host
             .save_complete(
@@ -336,11 +340,15 @@ mod tests {
                     "windows_recovery::tests::recovery_from_disk_child",
                 ])
                 .env("KEELUNE_RECOVERY_TEST_DIR", directory.path())
+                .env("KEELUNE_RECOVERY_TEST_INTERRUPT", "1")
                 .creation_flags(0x08000000)
                 .output()
                 .unwrap();
-            assert!(status.status.success(), "independent recovery test failed");
-            assert!(String::from_utf8_lossy(&status.stdout).contains("1 passed"));
+            assert_eq!(
+                status.status.code(),
+                Some(73),
+                "expected interruption after publication"
+            );
         }
         let committed = file.read().unwrap();
         let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
