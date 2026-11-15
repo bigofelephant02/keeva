@@ -16,7 +16,7 @@ import 'package:keeplune/src/rust/api.dart' as core;
 
 const _channel = MethodChannel('dev.keeplune/windows');
 
-class _RestoreScope implements DocumentRestoreAccess {
+class _RestoreScope implements DocumentRestoreAccess, DocumentEditingAccess {
   @override
   Future<int> openRestoreScope(
     String selection,
@@ -58,6 +58,8 @@ Future<void> _runClient(String command, String path, String title) async {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final platform = createPlatformServices(TargetPlatform.windows);
+  final runtime = SharedCoreRuntime(platform.requireCoreRuntime());
   testWidgets(
     'Windows restores a submitted synthetic save through Flutter and Rust',
     (_) async {
@@ -99,8 +101,7 @@ void main() {
       final draft = File('${records.path}/recovery-$id.klr');
       await draft.writeAsBytes([...envelope, ...updated], flush: true);
 
-      final platform = createPlatformServices(TargetPlatform.windows);
-      await SharedCoreRuntime(platform.requireCoreRuntime()).initialize();
+      await runtime.initialize();
       final host = core.createDocumentHost();
       try {
         final source = await core.openDocumentSource(
@@ -200,4 +201,76 @@ void main() {
       }
     },
   );
+  testWidgets('Windows authorizes a fresh editor after ordinary unlock', (
+    _,
+  ) async {
+    const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+    final appData = Directory(
+      Platform.environment['KEELUNE_SYNTHETIC_APP_DATA']!,
+    );
+    await Directory('${appData.path}/Recovery').create(recursive: true);
+    final file = await File(fixture)
+        .copy('${appData.parent.path}/ordinary.kdbx');
+    final original = await file.readAsBytes();
+    await runtime.initialize();
+    final host = core.createDocumentHost();
+    try {
+      final source = await core.openDocumentSource(
+        hostHandle: host,
+        encryptedPath: file.path,
+      );
+      core.adoptVaultSource(candidateHost: host, candidateSource: source);
+      final unlocked = await unlockDocumentVault(
+        host: host,
+        source: source,
+        selection: file.path,
+        password: 'fixture-only',
+        editingAccess: _RestoreScope(),
+        isCurrent: () => true,
+      );
+      expect(unlocked.session.editable, isTrue);
+      const policy = core.BridgeSafeSavePolicy(
+        automaticEnabled: false,
+        retentionLimit: 4,
+      );
+      final access = ChannelSafeWriteAccess(
+        _channel,
+        () => policy,
+        expectedWriter: unlocked.writer!,
+      );
+      final request = (await access.scope(unlocked.session)).request;
+      const title = 'Synthetic ordinary entry';
+      final draft = await core.commitEntryWorkspace(
+        request: request,
+        expectedRevision: BigInt.zero,
+        workspace: const core.BridgeEntryWorkspace(
+          fields: [
+            core.BridgeEntryFieldInput(
+              name: 'Keeplune.Type',
+              value: 'login',
+              remove: false,
+            ),
+            core.BridgeEntryFieldInput(
+              name: 'Title',
+              value: title,
+              remove: false,
+            ),
+          ],
+          removeAttachments: [],
+          attachmentTokens: [],
+        ),
+      );
+      expect(draft.state.phase, core.BridgeSavePhase.dirty);
+      expect(await file.readAsBytes(), original);
+      final saved = await core.safeSave(
+        request: request,
+        policy: policy,
+        expectedRevision: BigInt.one,
+      );
+      expect(saved.phase, core.BridgeSavePhase.clean);
+      await _runClient('show', file.path, title);
+    } finally {
+      core.closeDocumentHost(hostHandle: host);
+    }
+  });
 }

@@ -1,3 +1,4 @@
+use crate::api::editing_authorization_error as bridge;
 //! Fresh-grant binding/reauthorization; pending results owned by the scope.
 use super::*;
 use crate::api::{BridgeEditingAuthorization, BridgeEditingAuthorizationError};
@@ -468,24 +469,7 @@ pub(crate) fn abandon(
     })()
     .map_err(bridge)
 }
-fn bridge(e: Status) -> BridgeEditingAuthorizationError {
-    match e {
-        Status::InvalidArgument => BridgeEditingAuthorizationError::InvalidArgument,
-        Status::InvalidHandle => BridgeEditingAuthorizationError::InvalidHandle,
-        Status::Locked => BridgeEditingAuthorizationError::Locked,
-        Status::StaleEpoch => BridgeEditingAuthorizationError::StaleEpoch,
-        Status::UnsupportedFormat => BridgeEditingAuthorizationError::UnsupportedFormat,
-        Status::Conflict => BridgeEditingAuthorizationError::Conflict,
-        Status::NotFound => BridgeEditingAuthorizationError::NotFound,
-        Status::ResourceLimit | Status::BufferTooSmall => {
-            BridgeEditingAuthorizationError::ResourceLimit
-        }
-        Status::StorageUnavailable => BridgeEditingAuthorizationError::StorageUnavailable,
-        Status::RecoveryRequired => BridgeEditingAuthorizationError::RecoveryRequired,
-        Status::CommitUncertain => BridgeEditingAuthorizationError::CommitUncertain,
-        _ => BridgeEditingAuthorizationError::Internal,
-    }
-}
+
 
 fn platform_adoption(
     owner: u64,

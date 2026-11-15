@@ -411,7 +411,15 @@ fn claim_editing(
             Err(BridgeEditingAuthorizationError::StaleEpoch)
         }
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    {
+        crate::document_entry::windows_save_scope::confirm_editing(
+            value.host, value.source, value.registration,
+            vault_application::SessionToken { handle: value.session_handle, epoch: value.epoch },
+            value.writer, value.authority, true,
+        ).map_err(editing_authorization_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
     {
         let _ = value;
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)

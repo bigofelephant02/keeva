@@ -2636,6 +2636,26 @@ pub struct BridgeEditingAuthorization {
     pub source_epoch: u64,
     pub reused_writer: bool,
 }
+#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance")))]
+pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuthorizationError {
+    use super::Status;
+    match e {
+        Status::InvalidArgument => BridgeEditingAuthorizationError::InvalidArgument,
+        Status::InvalidHandle => BridgeEditingAuthorizationError::InvalidHandle,
+        Status::Locked => BridgeEditingAuthorizationError::Locked,
+        Status::StaleEpoch => BridgeEditingAuthorizationError::StaleEpoch,
+        Status::UnsupportedFormat => BridgeEditingAuthorizationError::UnsupportedFormat,
+        Status::Conflict => BridgeEditingAuthorizationError::Conflict,
+        Status::NotFound => BridgeEditingAuthorizationError::NotFound,
+        Status::ResourceLimit | Status::BufferTooSmall => {
+            BridgeEditingAuthorizationError::ResourceLimit
+        }
+        Status::StorageUnavailable => BridgeEditingAuthorizationError::StorageUnavailable,
+        Status::RecoveryRequired => BridgeEditingAuthorizationError::RecoveryRequired,
+        Status::CommitUncertain => BridgeEditingAuthorizationError::CommitUncertain,
+        _ => BridgeEditingAuthorizationError::Internal,
+    }
+}
 #[allow(clippy::too_many_arguments)]
 pub fn authorize_vault_editing(
     host_handle: u64,
@@ -2660,7 +2680,18 @@ pub fn authorize_vault_editing(
             previous_authority,
         )
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    {
+        if previous_writer.is_some() || previous_authority.is_some() {
+            return Err(BridgeEditingAuthorizationError::UnsupportedFormat);
+        }
+        super::document_entry::windows_save_scope::authorize_editing(
+            host_handle, source_handle, registration,
+            vault_application::SessionToken { handle: session_handle, epoch },
+            expected_revision,
+        ).map_err(editing_authorization_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
     {
         let _ = (
             host_handle,
@@ -2699,7 +2730,15 @@ pub fn confirm_editing_authorization(
             authority,
         )
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    {
+        super::document_entry::windows_save_scope::confirm_editing(
+            host_handle, source_handle, registration,
+            vault_application::SessionToken { handle: session_handle, epoch },
+            writer, authority, false,
+        ).map_err(editing_authorization_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
     {
         let _ = (
             host_handle,
@@ -2732,7 +2771,17 @@ pub fn abandon_editing_authorization(
             reused_writer,
         )
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    {
+        if reused_writer {
+            return Err(BridgeEditingAuthorizationError::UnsupportedFormat);
+        }
+        super::document_entry::windows_save_scope::abandon_editing(
+            host_handle, vault_application::SessionToken { handle: session_handle, epoch },
+            writer, authority,
+        ).map_err(editing_authorization_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
     {
         let _ = (
             host_handle,
