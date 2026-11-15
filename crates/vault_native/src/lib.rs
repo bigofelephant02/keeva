@@ -299,6 +299,34 @@ pub unsafe extern "C" fn kl_windows_backup_directory_check(
     })
 }
 
+/// # Safety
+/// Input and outputs satisfy the caller-owned buffer contract in keeplune.h.
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_backup_location_snapshot(
+    directory: *const u8,
+    directory_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+    flags: *mut u8,
+) -> u32 {
+    guard(|| unsafe {
+        if flags.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        flags.write(0);
+        json_output_limited(buffer, capacity, out_len, 128 * 1024, || {
+            let directory = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let location = backup_location::windows_location(directory.as_ref())?;
+            let path = location.path.to_str().ok_or(Status::InvalidArgument)?;
+            flags.write(u8::from(location.is_default) | (u8::from(location.available) << 1));
+            Ok(path.as_bytes().to_vec())
+        })
+    })
+}
+
 /// Check the KDBX version header without creating a source or touching the host.
 ///
 /// # Safety

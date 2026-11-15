@@ -70,8 +70,8 @@ std::filesystem::path AppDirectory() {
 void BackupLocation(HWND owner, const std::string& method, Result& result) {
   const auto root = AppDirectory();
   const auto dll = GetModuleHandleW(L"vault_native.dll");
-  const auto read = dll ? reinterpret_cast<decltype(&kl_backup_location_read)>(
-      GetProcAddress(dll, "kl_backup_location_read")) : nullptr;
+  const auto read = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_snapshot)>(
+      GetProcAddress(dll, "kl_windows_backup_location_snapshot")) : nullptr;
   const auto write = dll ? reinterpret_cast<decltype(&kl_backup_location_write)>(
       GetProcAddress(dll, "kl_backup_location_write")) : nullptr;
   const auto check = dll ? reinterpret_cast<decltype(&kl_windows_backup_directory_check)>(
@@ -107,39 +107,18 @@ void BackupLocation(HWND owner, const std::string& method, Result& result) {
   // One bounded read avoids a change in reference size between two calls.
   std::string selected(128 * 1024, '\0');
   size_t size = 0;
+  uint8_t flags = 0;
   const auto status = read(directory_bytes, directory.size(),
-      reinterpret_cast<uint8_t*>(selected.data()), selected.size(), &size);
-  if (status != KL_OK && status != KL_NOT_FOUND) {
+      reinterpret_cast<uint8_t*>(selected.data()), selected.size(), &size, &flags);
+  if (status != KL_OK) {
     result.Error("file_access");
     return;
   }
   selected.resize(size);
-  const bool is_default = selected.empty();
-  auto destination = root / L"Backups";
-  if (!is_default) {
-    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        selected.data(), static_cast<int>(selected.size()), nullptr, 0);
-    if (length <= 0 || selected.find('\0') != std::string::npos) {
-      result.Error("file_access");
-      return;
-    }
-    std::wstring wide(length, L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        selected.data(), static_cast<int>(selected.size()), wide.data(), length);
-    destination = std::filesystem::path(wide);
-    if (!destination.is_absolute()) {
-      result.Error("file_access");
-      return;
-    }
-  }
-  if (is_default) std::filesystem::create_directories(destination, error);
-  const auto display = Utf8FromUtf16(destination.c_str());
-  const bool available = !error && !display.empty() &&
-      check(reinterpret_cast<const uint8_t*>(display.data()), display.size()) == KL_OK;
   result.Success(Value(flutter::EncodableMap{
-      {Value("isDefault"), Value(is_default)},
-      {Value("path"), Value(display)},
-      {Value("available"), Value(available)},
+      {Value("isDefault"), Value((flags & 1) != 0)},
+      {Value("path"), Value(selected)},
+      {Value("available"), Value((flags & 2) != 0)},
       {Value("canChange"), Value(true)}}));
 }
 

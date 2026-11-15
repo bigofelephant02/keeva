@@ -63,6 +63,39 @@ pub(crate) fn save(directory: &Path, reference: &[u8], migrate_only: bool) -> Re
     Ok(())
 }
 
+#[cfg(windows)]
+pub(crate) struct WindowsLocation {
+    pub path: std::path::PathBuf,
+    pub is_default: bool,
+    pub available: bool,
+}
+
+#[cfg(windows)]
+pub(crate) fn windows_location(directory: &Path) -> Result<WindowsLocation, Status> {
+    let reference = match load(directory) {
+        Ok(reference) => reference,
+        Err(Status::NotFound) => Vec::new(),
+        Err(error) => return Err(error),
+    };
+    let is_default = reference.is_empty();
+    let path = if is_default {
+        directory.join("Backups")
+    } else {
+        let path = std::str::from_utf8(&reference).map_err(|_| Status::InvalidArgument)?;
+        if path.contains('\0') || !Path::new(path).is_absolute() {
+            return Err(Status::InvalidArgument);
+        }
+        path.into()
+    };
+    let available = (!is_default || std::fs::create_dir_all(&path).is_ok())
+        && vault_storage::windows_backup::check_directory(&path).is_ok();
+    Ok(WindowsLocation {
+        path,
+        is_default,
+        available,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

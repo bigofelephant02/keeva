@@ -283,7 +283,21 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let (plan, token, binding) = prepare_edit(&base, 42);
     let backup_root = directory.path().join("backups");
-    std::fs::create_dir(&backup_root).unwrap();
+    crate::backup_location::save(
+        directory.path(),
+        backup_root.to_str().unwrap().as_bytes(),
+        false,
+    )
+    .unwrap();
+    let selected_backup = || {
+        let selected = crate::backup_location::windows_location(directory.path())?;
+        assert!(!selected.is_default);
+        assert_eq!(selected.path, backup_root);
+        if !selected.available {
+            return Err(crate::Status::StorageUnavailable);
+        }
+        Ok(selected.path)
+    };
     let flow = crate::safe_save_flow::SaveFlow {
         host: &editor,
         token,
@@ -313,18 +327,21 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         flow.run(
             read,
             |_| Ok(()),
-            |_, _| Err(crate::Status::StorageUnavailable),
+            |_, _| selected_backup().map(|_| ()),
             || panic!("backup failure reached publication")
         ),
         Err(crate::Status::StorageUnavailable)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    assert!(!directory.path().join("Backups").exists());
+    std::fs::create_dir(&backup_root).unwrap();
     let mut backup_path = None;
     assert!(
         flow.run(
             read,
             |_| Ok(()),
             |_, encrypted| {
+                let backup_root = selected_backup()?;
                 let backup = vault_storage::windows_backup::ensure_scoped_snapshot(
                     &backup_root,
                     "0123456789abcdef",
