@@ -17,7 +17,7 @@ pub(super) fn observe_selected_transaction(
     owner: u64,
     source: u64,
     path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
 ) -> Result<vault_application::storage::EncryptedSnapshot, vault_application::storage::StorageError>
 {
     use vault_application::storage::StorageError;
@@ -30,7 +30,7 @@ pub(super) fn bind_selected_editing(
     token: vault_application::SessionToken,
     source: u64,
     path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
 ) -> Result<(u64, vault_application::storage::EncryptedSnapshot), crate::Status> {
     let observed = observe_selected_transaction(owner, source, path, transaction)
         .map_err(crate::recovery_inspection::storage_status)?;
@@ -61,7 +61,7 @@ pub(super) fn unlock_selected_recovery(
     owner: u64,
     source: u64,
     path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
     recovery_root: &std::path::Path,
     credentials: vault_application::UnlockCredentials<'_>,
 ) -> Result<(vault_application::SessionToken, u64), crate::Status> {
@@ -109,7 +109,7 @@ pub(super) fn commit_recovered_save(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     host: &std::sync::Arc<vault_application::CoreHost>,
     name: &str,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
     publication: &ActivePublication,
     observed: vault_application::storage::EncryptedSnapshot,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
@@ -190,7 +190,7 @@ pub(super) fn save_recovered_revision(
     source: u64,
     path: &std::path::Path,
 
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
     publication: &ActivePublication,
     backup: impl FnOnce(&[u8]) -> Result<(), crate::Status>,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
@@ -267,7 +267,7 @@ pub(super) fn refresh_saved_selection(
     owner: u64,
     source: u64,
     path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
     published_version: vault_application::storage::StorageVersion,
 ) -> Result<(), crate::Status> {
     use super::{SELECTED_PATHS, document_stamp, open_regular_document, opened_document_path};

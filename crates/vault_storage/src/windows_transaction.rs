@@ -89,19 +89,12 @@ impl NamespaceMutation<'_> {
     }
 }
 
-pub trait TransactionProbe: StorageProvider {
+pub trait WindowsTransaction: StorageProvider {
     fn read_selected_snapshot(
         &self,
         selected_path: &Path,
         selected: &WindowsFileStamp,
     ) -> Result<EncryptedSnapshot, StorageError>;
-    fn commit_with_hook(
-        &self,
-        name: &str,
-        bytes: &[u8],
-        expected: Option<StorageVersion>,
-        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
-    ) -> Result<StorageVersion, StorageError>;
     fn commit_receipt(
         &self,
         name: &str,
@@ -111,7 +104,17 @@ pub trait TransactionProbe: StorageProvider {
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
 }
 
-impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
+pub trait TransactionProbe: WindowsTransaction {
+    fn commit_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
+    ) -> Result<StorageVersion, StorageError>;
+}
+
+impl<F> WindowsTransaction for Transaction<WindowsDirectory<F>>
 where
     F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 {
@@ -138,16 +141,6 @@ where
             }
         })
     }
-    fn commit_with_hook(
-        &self,
-        name: &str,
-        bytes: &[u8],
-        expected: Option<StorageVersion>,
-        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
-    ) -> Result<StorageVersion, StorageError> {
-        Transaction::commit_with_hook(self, name, bytes, expected, hook)
-    }
-
     fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         Transaction::recover(self, name)
     }
@@ -159,6 +152,21 @@ where
         expected: Option<StorageVersion>,
     ) -> Result<EncryptedSnapshot, StorageError> {
         Transaction::commit_receipt(self, name, bytes, expected)
+    }
+}
+
+impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
+where
+    F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
+{
+    fn commit_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: &mut dyn FnMut(Stage) -> io::Result<()>,
+    ) -> Result<StorageVersion, StorageError> {
+        Transaction::commit_with_hook(self, name, bytes, expected, hook)
     }
 }
 
