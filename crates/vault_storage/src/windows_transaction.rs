@@ -38,6 +38,10 @@ impl NamespaceMutation<'_> {
         matches!(self.0, Mutation::Rename(_, destination) if destination == target)
     }
 
+    pub fn links_to(&self, target: &Path) -> bool {
+        matches!(self.0, Mutation::Link(_, destination) if destination == target)
+    }
+
     pub fn execute(self) -> io::Result<()> {
         match self.0 {
             Mutation::Rename(from, to) => fs::rename(from, to),

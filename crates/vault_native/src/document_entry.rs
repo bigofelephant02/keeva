@@ -590,6 +590,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), external_bytes);
     std::fs::remove_file(&path).unwrap();
+    let restore_race = vault_storage::windows_transaction::open_probe(
+        &path,
+        probe_file_identity,
+        |mutation| {
+            if mutation.links_to(&path) {
+                std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+            }
+            mutation.execute()
+        },
+    )
+    .unwrap();
+    assert!(matches!(restore_race.recover(name), Err(StorageError::Conflict)));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+    std::fs::remove_file(&path).unwrap();
     assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
