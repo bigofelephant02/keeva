@@ -3,6 +3,7 @@ use crate::{Status, guard, hosts};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
+    io::Read,
     path::PathBuf,
     sync::{Arc, Mutex},
 };
@@ -196,7 +197,7 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         .cloned()
         .ok_or(Error::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
-    let _original = crate::document_entry::open_checked_path(owner, source, &lease.original)
+    let original = crate::document_entry::open_checked_path(owner, source, &lease.original)
         .map_err(|error| match error {
             Status::Conflict => Error::Conflict,
             _ => Error::Internal,
@@ -209,6 +210,9 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
             };
             let record =
                 RecoveryBlob::read(&directory, &lease.id.file_name()).map(|(blob, _)| blob);
+            if record.is_ok() && !matches_snapshot(&original, observed)? {
+                return Err(Error::Conflict);
+            }
             crate::recovery_inspection::inspect(record, lease.id, observed)
                 .map(|(disposition, _)| disposition)
                 .map_err(|status| match status {
@@ -241,6 +245,21 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         registration,
         disposition: disposition?,
     })
+}
+
+fn matches_snapshot(mut file: &std::fs::File, observed: &[u8]) -> Result<bool, Error> {
+    if file.metadata().map_err(|_| Error::StorageUnavailable)?.len() != observed.len() as u64 {
+        return Ok(false);
+    }
+    let mut buffer = [0; 64 * 1024];
+    for expected in observed.chunks(buffer.len()) {
+        let actual = &mut buffer[..expected.len()];
+        file.read_exact(actual).map_err(|_| Error::StorageUnavailable)?;
+        if actual != expected {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 pub(crate) fn cleanup(
@@ -316,6 +335,17 @@ mod cleanup_tests {
         storage::{EncryptedSnapshot, StorageVersion},
     };
     use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
+
+    #[test]
+    fn snapshot_comparison_detects_a_same_length_change_after_the_first_chunk() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("synthetic.bin");
+        let mut bytes = vec![0; 64 * 1024 + 1];
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(matches_snapshot(&std::fs::File::open(&path).unwrap(), &bytes).unwrap());
+        *bytes.last_mut().unwrap() = 1;
+        assert!(!matches_snapshot(&std::fs::File::open(&path).unwrap(), &bytes).unwrap());
+    }
 
     #[test]
     fn cleanup_requires_its_own_lease_and_retires_a_saved_record() {
