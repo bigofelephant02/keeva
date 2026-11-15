@@ -1136,22 +1136,18 @@ pub(crate) fn authorize_editing(
                 .transaction
                 .read_selected_snapshot(&scope.path, &file_stamp)
                 .map_err(crate::recovery_inspection::storage_status)?;
+            // Use the same lock order as initial document adoption.
+            let mut paths = super::SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;
+            let selected = paths
+                .get_mut(&(owner, source))
+                .ok_or(Status::InvalidHandle)?;
+            if selected.path != scope.path {
+                return Err(Status::Conflict);
+            }
             let witness = host
                 .reconcile_editing_authorization(witness, writer, attempt, &observed)?
                 .witness;
-            host.publish_editing_authorization(witness, || {
-                let mut paths = super::SELECTED_PATHS
-                    .try_lock()
-                    .map_err(|_| Status::StorageUnavailable)?;
-                let selected = paths
-                    .get_mut(&(owner, source))
-                    .ok_or(Status::InvalidHandle)?;
-                if selected.path != scope.path {
-                    return Err(Status::Conflict);
-                }
-                selected.stamp = Some(stamp);
-                Ok(())
-            })??;
+            selected.stamp = Some(stamp);
             (observed, witness)
         } else {
             let observed = observe_selected_transaction(
