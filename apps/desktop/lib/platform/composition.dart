@@ -151,6 +151,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       creation: const ChannelVaultCreationAccess(channel),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       backupLocation: const ChannelBackupLocationAccess(channel),
+      secureInput: (_) => const WindowsSecureInputAccess(),
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,

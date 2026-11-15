@@ -1510,7 +1510,9 @@ void main() {
       final content = createPlatformServices(platform);
       final services = PlatformServices(
         runtime: _Runtime(),
-        secureInput: const SyntheticSecureInput(),
+        secureInput: platform == TargetPlatform.windows
+            ? content.secureInput
+            : const SyntheticSecureInput(),
         vaultFiles: _RecoveryFiles(),
         recentHistory: _documentHistory(),
         preferences: const _Preferences(),
@@ -1533,6 +1535,13 @@ void main() {
         )),
       ));
       await tester.pumpAndSettle();
+      if (platform == TargetPlatform.windows) {
+        final editor = find.descendant(
+          of: find.byKey(const Key('password')),
+          matching: find.byType(EditableText),
+        );
+        expect(tester.widget<EditableText>(editor).obscureText, isTrue);
+      }
       await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();

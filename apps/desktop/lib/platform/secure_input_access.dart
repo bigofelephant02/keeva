@@ -12,6 +12,18 @@ abstract interface class SecureInputAccess {
   bool hasFocus(BuildContext context);
 }
 
+/// Windows keeps concealed text in the shared Flutter editor. The editor
+/// masks its accessibility value and handles its own editing shortcuts.
+class WindowsSecureInputAccess implements SecureInputAccess {
+  const WindowsSecureInputAccess();
+
+  @override
+  Widget concealedField(TextField field, {required String label}) => field;
+
+  @override
+  bool hasFocus(BuildContext context) => false;
+}
+
 class UnsupportedSecureInput implements SecureInputAccess {
   const UnsupportedSecureInput(this.platform);
 
