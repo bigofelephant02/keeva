@@ -568,6 +568,10 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
     } else if (call.method_name() == "readPreferences") {
       // Windows has no legacy preference store.
       result->Success();
+    } else if (call.method_name() == "saveScopeIdentity" ||
+               call.method_name() == "refreshSavedLocation") {
+      // TODO: Connect the Windows save scope and location refresh after F2.
+      result->Error("write_unavailable");
     } else {
       result->NotImplemented();
     }
