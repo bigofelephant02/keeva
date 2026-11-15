@@ -14,7 +14,8 @@ authorized-storage = ["dep:vault_application", "dep:sha2", "dep:rustix"]
 # Enables the independent formal-session codec in the synthetic CLI only.
 local-write = ["vault_kdbx/local-write", "vault_application/local-write"]
 windows-create = ["dep:tempfile", "dep:sha2", "dep:vault_application", "local-write"]
-windows-transaction-probe = ["windows-create", "authorized-storage"]
+windows-transaction = ["windows-create", "authorized-storage"]
+windows-transaction-probe = ["windows-transaction"]
 # Durable encrypted edits in an explicitly authorized private app directory.
 recovery-store = ["authorized-storage", "local-write", "dep:vault_domain"]
 # Private automatic-backup directory and index; Native decides when to call it.

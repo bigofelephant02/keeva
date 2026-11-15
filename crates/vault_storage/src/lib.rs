@@ -24,10 +24,10 @@ mod fd_directory;
 pub mod quick_unlock;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod recovery;
-#[cfg(any(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")), all(windows, feature = "windows-transaction-probe")))]
+#[cfg(any(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")), all(windows, feature = "windows-transaction")))]
 mod transaction;
 
-#[cfg(all(windows, feature = "windows-transaction-probe"))]
+#[cfg(all(windows, feature = "windows-transaction"))]
 pub mod windows_transaction;
 
 #[cfg(all(unix, feature = "dev-fixtures"))]

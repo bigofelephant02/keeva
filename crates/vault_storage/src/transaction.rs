@@ -219,6 +219,7 @@ impl<D: Directory> Transaction<D> {
     }
 
     /// Hook is fixture-only: tests inject errors or terminate the child at exact stages.
+    #[cfg(any(unix, feature = "windows-transaction-probe"))]
     pub fn commit_with_hook(
         &self,
         name: &str,
@@ -682,7 +683,7 @@ impl Paths<String> {
 }
 #[cfg(any(
     feature = "dev-fixtures",
-    all(windows, feature = "windows-transaction-probe")
+    all(windows, feature = "windows-transaction")
 ))]
 impl<P> Paths<P> {
     pub(crate) fn map<Q>(self, mut convert: impl FnMut(P) -> Q) -> Paths<Q> {

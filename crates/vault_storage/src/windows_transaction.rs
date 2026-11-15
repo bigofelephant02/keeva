@@ -14,7 +14,9 @@ use vault_application::storage::{
     ConditionalReplace, EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
 };
 
-pub use crate::transaction::{Recovery, Stage};
+pub use crate::transaction::Recovery;
+#[cfg(feature = "windows-transaction-probe")]
+pub use crate::transaction::Stage;
 
 pub struct WindowsFileStamp {
     pub volume: u64,
@@ -104,6 +106,7 @@ pub trait WindowsTransaction: StorageProvider {
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
 }
 
+#[cfg(feature = "windows-transaction-probe")]
 pub trait TransactionProbe: WindowsTransaction {
     fn commit_with_hook(
         &self,
@@ -155,6 +158,7 @@ where
     }
 }
 
+#[cfg(feature = "windows-transaction-probe")]
 impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
 where
     F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
@@ -181,11 +185,31 @@ struct WindowsDirectory<F> {
 
 /// The caller supplies the native file-ID query. The adapter keeps the selected
 /// directory and its ancestors open for the lifetime of the transaction.
+pub fn open_transaction<'scope>(
+    destination: &Path,
+    identify: IdentifyFile,
+    publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync + 'scope,
+) -> Result<Box<dyn WindowsTransaction + 'scope>, StorageError> {
+    Ok(Box::new(open(destination, identify, publish)?))
+}
+
+#[cfg(feature = "windows-transaction-probe")]
 pub fn open_probe<'scope>(
     destination: &Path,
     identify: IdentifyFile,
     publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync + 'scope,
 ) -> Result<Box<dyn TransactionProbe + 'scope>, StorageError> {
+    Ok(Box::new(open(destination, identify, publish)?))
+}
+
+fn open<F>(
+    destination: &Path,
+    identify: IdentifyFile,
+    publish: F,
+) -> Result<Transaction<WindowsDirectory<F>>, StorageError>
+where
+    F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
+{
     let file = WindowsFile { destination };
     let (parent, ancestors) = file.pin_destination()?;
     let name = destination
@@ -201,10 +225,7 @@ pub fn open_probe<'scope>(
         identify,
         publish,
     };
-    Ok(Box::new(Transaction::with_book(
-        directory,
-        Default::default(),
-    )))
+    Ok(Transaction::with_book(directory, Default::default()))
 }
 
 impl<F> Directory for WindowsDirectory<F>
