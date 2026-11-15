@@ -901,6 +901,10 @@ pub(crate) fn check_open_file(
     path: &std::path::Path,
     file: &std::fs::File,
 ) -> Result<(), crate::Status> {
+    let opened = opened_document_path(file).map_err(|_| crate::Status::Conflict)?;
+    if opened != path {
+        return Err(crate::Status::Conflict);
+    }
     let stamp = document_stamp(file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
     if selected.get(&(owner, source)).is_some_and(|stored| {
