@@ -346,6 +346,7 @@ pub(super) struct SaveRegistration {
     binding: u64,
     authority: u64,
     id: u64,
+    published: std::sync::Mutex<Option<(u64, vault_application::storage::StorageVersion)>>,
 }
 
 impl SaveRegistration {
@@ -366,6 +367,7 @@ impl SaveRegistration {
             binding: flow.binding,
             authority: flow.authority,
             id: vault_application::allocate_handle()?,
+            published: Default::default(),
         })
     }
 
@@ -396,7 +398,7 @@ impl SaveRegistration {
         ),
         crate::Status,
     > {
-        self.with_flow(request, policy, revision, |flow| {
+        let result = self.with_flow(request, policy, revision, |flow| {
             save_recovered_revision(
                 flow,
                 self.owner,
@@ -407,6 +409,35 @@ impl SaveRegistration {
                 |encrypted| backup(flow, encrypted),
                 read_draft,
             )
+        })?;
+        if let Some(version) = result.1 {
+            let mut published = self
+                .published
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            if published.is_none_or(|(saved, _)| saved <= revision) {
+                *published = Some((revision, version));
+            }
+        }
+        Ok(result)
+    }
+
+    pub(super) fn refresh(
+        &self,
+        request: &crate::api::BridgeSafeSaveRequest,
+        policy: &crate::api::BridgeSafeSavePolicy,
+        revision: u64,
+        path: &std::path::Path,
+        transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
+    ) -> Result<(), crate::Status> {
+        self.with_flow(request, policy, revision, |flow| {
+            let (_, version) = self
+                .published
+                .lock()
+                .map_err(|_| crate::Status::Internal)?
+                .filter(|(saved, _)| *saved == revision)
+                .ok_or(crate::Status::Conflict)?;
+            refresh_saved_selection(flow, self.owner, self.source, path, transaction, version)
         })
     }
 

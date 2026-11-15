@@ -1046,13 +1046,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(published.bytes, plan.encrypted());
     assert_eq!(published_version, Some(published.version));
     assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
-    let retry = crate::safe_save_flow::SaveFlow {
-        initially_clean: true,
-        ..flow
-    };
-    windows_save_scope::refresh_saved_selection(
-        &retry, restart_owner, source, &canonical, &*transaction, published_version.unwrap(),
-    ).unwrap();
+    scope.refresh(&request, &policy, 1, &canonical, &*transaction).unwrap();
     let confirmed = crate::api::run_save_state(request.epoch, || {
         let (state, repeated_publication) = scope.save(
             &request, &policy, 1, &canonical, &*transaction, &publication,
