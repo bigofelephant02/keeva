@@ -147,6 +147,21 @@ impl<'a> WindowsFile<'a> {
         &self,
         limit: usize,
     ) -> Result<(EncryptedSnapshot, File), StorageError> {
+        let (file, length) = self.open_bounded(limit)?;
+        let mut bytes = vec![0; length as usize];
+        (&file)
+            .read_exact(&mut bytes)
+            .map_err(|_| StorageError::Unavailable)?;
+        Ok((
+            EncryptedSnapshot {
+                bytes,
+                version: StorageVersion(1),
+            },
+            file,
+        ))
+    }
+
+    pub(crate) fn open_bounded(&self, limit: usize) -> Result<(File, u64), StorageError> {
         let file = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
@@ -163,17 +178,7 @@ impl<'a> WindowsFile<'a> {
         if metadata.len() > limit.min(MAX_SNAPSHOT_BYTES) as u64 {
             return Err(StorageError::ResourceLimit);
         }
-        let mut bytes = vec![0; metadata.len() as usize];
-        (&file)
-            .read_exact(&mut bytes)
-            .map_err(|_| StorageError::Unavailable)?;
-        Ok((
-            EncryptedSnapshot {
-                bytes,
-                version: StorageVersion(1),
-            },
-            file,
-        ))
+        Ok((file, metadata.len()))
     }
 }
 

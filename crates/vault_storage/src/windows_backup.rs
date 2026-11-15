@@ -121,11 +121,9 @@ pub fn ensure_scoped_snapshot(
                     .file_name()
                     .map_err(|_| StorageError::InvalidLocator)?,
             );
-            if (WindowsFile { destination: &path })
-                .read()?
-                .bytes
-                .is_empty()
-            {
+            let (_snapshot, length) =
+                (WindowsFile { destination: &path }).open_bounded(MAX_SNAPSHOT_BYTES)?;
+            if length == 0 {
                 return Err(StorageError::RecoveryRequired);
             }
             check()?;
