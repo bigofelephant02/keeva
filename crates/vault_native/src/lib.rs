@@ -466,6 +466,8 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         let result = hosts().get(handle)?.lock_sessions();
         #[cfg(windows)]
         {
+            #[cfg(test)]
+            document_entry::clear_save_registrations(handle);
             windows_creation::clear(handle);
             windows_recovery::clear(handle);
             windows_attachment::clear(handle);

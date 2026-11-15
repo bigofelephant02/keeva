@@ -1132,6 +1132,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &["Synthetic second revision"]);
     }
+    crate::api::lock_vault_sessions(restart_owner).unwrap();
+    assert!(matches!(
+        windows_save_scope::registered(&request),
+        Err(crate::Status::InvalidHandle)
+    ));
     crate::api::close_document_host(restart_owner).unwrap();
     assert!(matches!(
         windows_save_scope::registered(&request),
@@ -1160,6 +1165,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(!directory.path().join(recovery_id.file_name()).exists());
     assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     crate::api::close_document_host(owner).unwrap();
+}
+
+#[cfg(all(test, windows))]
+pub(super) fn clear_save_registrations(owner: u64) {
+    windows_save_scope::clear(owner, None);
 }
 
 #[cfg(windows)]
