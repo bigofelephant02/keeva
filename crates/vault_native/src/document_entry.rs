@@ -146,19 +146,24 @@ fn windows_shared_transaction_child() {
     let base = transaction.read_snapshot(name).unwrap();
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
     let result = transaction.commit_with_hook(name, &candidate, Some(base.version), &mut |stage| {
-        if format!("{stage:?}") == point {
-            use std::io::Write;
-            let mut stdout = std::io::stdout().lock();
-            writeln!(stdout, "\nkeelune-checkpoint:{point}")?;
-            stdout.flush()?;
-            drop(stdout);
-            loop {
-                std::thread::park();
-            }
-        }
-        Ok(())
+        park_transaction_probe_at(&format!("{stage:?}"))
     });
     panic!("transaction did not reach {point}: {result:?}");
+}
+
+#[cfg(all(test, windows))]
+fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
+    if std::env::var("KEELUNE_TRANSACTION_TEST_POINT").as_deref() != Ok(stage) {
+        return Ok(());
+    }
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    writeln!(stdout, "\nkeelune-checkpoint:{stage}")?;
+    stdout.flush()?;
+    drop(stdout);
+    loop {
+        std::thread::park();
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -245,11 +250,14 @@ fn transactional_replace_probe(
     if bytes.len() > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
-    if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0
-        || unsafe { CommitTransaction(tx) } == 0
-    {
+    if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    park_transaction_probe_at("BeforeNativeCommit")?;
+    if unsafe { CommitTransaction(tx) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    park_transaction_probe_at("AfterNativeCommit")?;
     Ok(())
 }
 
@@ -557,14 +565,16 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
 
     for (point, outcome, published) in [
-        (Stage::PartialTemp, Recovery::Aborted, false),
-        (Stage::TempSynced, Recovery::Aborted, false),
-        (Stage::BackupSynced, Recovery::Aborted, false),
-        (Stage::IntentSynced, Recovery::Aborted, false),
-        (Stage::BeforePublish, Recovery::Aborted, false),
-        (Stage::Published, Recovery::Published, true),
-        (Stage::DirectorySynced, Recovery::Published, true),
-        (Stage::Cleaned, Recovery::Clean, true),
+        ("PartialTemp", Recovery::Aborted, false),
+        ("TempSynced", Recovery::Aborted, false),
+        ("BackupSynced", Recovery::Aborted, false),
+        ("IntentSynced", Recovery::Aborted, false),
+        ("BeforePublish", Recovery::Aborted, false),
+        ("BeforeNativeCommit", Recovery::Aborted, false),
+        ("AfterNativeCommit", Recovery::Published, true),
+        ("Published", Recovery::Published, true),
+        ("DirectorySynced", Recovery::Published, true),
+        ("Cleaned", Recovery::Clean, true),
     ] {
         let base = transaction.read_snapshot(name).unwrap();
         let staged = if base.bytes == candidate {
@@ -588,14 +598,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 "document_entry::windows_shared_transaction_child",
             ])
             .env("KEELUNE_TRANSACTION_TEST_DIR", directory.path())
-            .env("KEELUNE_TRANSACTION_TEST_POINT", format!("{point:?}"))
+            .env("KEELUNE_TRANSACTION_TEST_POINT", point)
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .creation_flags(0x08000000)
             .spawn()
             .unwrap();
         let output = child.stdout.take().unwrap();
-        let marker = format!("keelune-checkpoint:{point:?}");
+        let marker = format!("keelune-checkpoint:{point}");
         let (send, receive) = mpsc::channel();
         let reader = std::thread::spawn(move || {
             let reached = BufReader::new(output)
