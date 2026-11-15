@@ -235,7 +235,7 @@ fn retire_snapshots(
 
 /// Publishes the shared index in an authorized backup directory.
 /// The caller must serialize the complete backup transaction.
-pub fn write_index(root: &Path, index: &BackupIndex) -> Result<(), StorageError> {
+fn write_index(root: &Path, index: &BackupIndex) -> Result<(), StorageError> {
     let destination = root.join(format!("index-{}.json", index.vault_id()));
     let file = WindowsFile {
         destination: &destination,
@@ -257,7 +257,7 @@ pub fn write_index(root: &Path, index: &BackupIndex) -> Result<(), StorageError>
 
 /// Publishes only a newly named encrypted backup. The save workflow owns the
 /// index update and must keep its backup-directory grant through both steps.
-pub fn publish_snapshot(
+fn publish_snapshot(
     root: &Path,
     descriptor: &BackupDescriptor,
     encrypted: &[u8],
@@ -279,7 +279,7 @@ pub fn publish_snapshot(
     Ok(())
 }
 
-pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
+fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
     let empty = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
     let selected = root.join(format!("index-{}.json", empty.vault_id()));
     let file = WindowsFile {
