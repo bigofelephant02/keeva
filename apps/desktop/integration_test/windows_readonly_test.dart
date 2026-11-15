@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -278,10 +279,22 @@ void main() {
       expect(await windows.invokeMethod<bool>('closeAttachmentExportScope', {
         'host': host.toInt(), 'registration': exportScope['registration'],
       }), isFalse);
-      final disconnected = services.systemLockEvents!.first;
-      await Future<void>.delayed(Duration.zero);
-      await channel.invokeMethod<void>('postSyntheticSessionDisconnect');
-      await disconnected.timeout(const Duration(seconds: 10));
+      final events = StreamIterator(services.systemLockEvents!);
+      try {
+        for (final message in [
+          'postSyntheticSessionDisconnect',
+          'postSyntheticRemoteDisconnect',
+          'postSyntheticSuspend',
+        ]) {
+          final received = events.moveNext();
+          await Future<void>.delayed(Duration.zero);
+          await channel.invokeMethod<void>(message);
+          expect(await received.timeout(const Duration(seconds: 10)), isTrue,
+              reason: message);
+        }
+      } finally {
+        await events.cancel();
+      }
       final detachWindow = services.workspaceWindow!.handleEvents(
         onCloseRequested: (conflictExit) async {
           expect(conflictExit, isTrue);

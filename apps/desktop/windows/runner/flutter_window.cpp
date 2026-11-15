@@ -81,10 +81,19 @@ bool FlutterWindow::OnCreate() {
       result->Success();
 #ifdef KEELUNE_HEADLESS_INTEGRATION
     } else if (call.method_name() == "postSyntheticSystemLock" ||
-               call.method_name() == "postSyntheticSessionDisconnect") {
+               call.method_name() == "postSyntheticSessionDisconnect" ||
+               call.method_name() == "postSyntheticRemoteDisconnect") {
       const auto event = call.method_name() == "postSyntheticSystemLock"
-          ? WTS_SESSION_LOCK : WTS_CONSOLE_DISCONNECT;
+          ? WTS_SESSION_LOCK
+          : call.method_name() == "postSyntheticRemoteDisconnect"
+              ? WTS_REMOTE_DISCONNECT : WTS_CONSOLE_DISCONNECT;
       if (PostMessageW(GetHandle(), WM_WTSSESSION_CHANGE, event, 0)) {
+        result->Success();
+      } else {
+        result->Error("system_lock_message_failed");
+      }
+    } else if (call.method_name() == "postSyntheticSuspend") {
+      if (PostMessageW(GetHandle(), WM_POWERBROADCAST, PBT_APMSUSPEND, 0)) {
         result->Success();
       } else {
         result->Error("system_lock_message_failed");
