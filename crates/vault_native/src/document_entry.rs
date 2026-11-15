@@ -202,14 +202,23 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
         keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
     let transaction = open_probe(&path, probe_file_identity, publish_transaction_probe).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
-    let mut candidate = vec![0; MAX_SNAPSHOT_BYTES];
+    let mut attachment = vec![0; 24 * MIB as usize];
     let mut pattern = 1u32;
-    for chunk in candidate.chunks_exact_mut(4) {
+    for chunk in attachment.chunks_exact_mut(4) {
         pattern ^= pattern << 13;
         pattern ^= pattern >> 17;
         pattern ^= pattern << 5;
         chunk.copy_from_slice(&pattern.to_le_bytes());
     }
+    database.root_mut().add_entry().add_attachment(
+        "synthetic.bin",
+        keepass::db::Value::Unprotected(attachment),
+    );
+    let mut candidate = Vec::new();
+    database
+        .save(&mut candidate, keepass::DatabaseKey::new().with_password("fixture-only"))
+        .unwrap();
+    assert!(candidate.len() > 16 * MIB as usize && candidate.len() <= MAX_SNAPSHOT_BYTES);
     assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
     let staged = directory.path().join(".keeplune-transaction.new");
     let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
