@@ -29,8 +29,26 @@ static SELECTED_PATHS: std::sync::Mutex<std::collections::BTreeMap<(u64, u64), S
 #[cfg(windows)]
 struct SelectedDocument {
     path: std::path::PathBuf,
-    identity: Option<FileIdentity>,
-    times: Option<(i64, i64)>,
+    stamp: Option<DocumentStamp>,
+}
+
+#[cfg(windows)]
+#[derive(PartialEq, Eq)]
+struct DocumentStamp {
+    identity: FileIdentity,
+    last_write: i64,
+    change_time: i64,
+}
+
+#[cfg(windows)]
+fn document_stamp(file: &std::fs::File) -> Option<DocumentStamp> {
+    let identity = file_identity(file)?;
+    let (last_write, change_time) = file_write_times(file)?;
+    Some(DocumentStamp {
+        identity,
+        last_write,
+        change_time,
+    })
 }
 
 #[cfg(windows)]
@@ -104,13 +122,12 @@ fn probe_file_identity(
     vault_application::storage::StorageError,
 > {
     use vault_application::storage::StorageError;
-    let id = file_identity(file).ok_or(StorageError::Unavailable)?;
-    let (last_write, change_time) = file_write_times(file).ok_or(StorageError::Unavailable)?;
+    let stamp = document_stamp(file).ok_or(StorageError::Unavailable)?;
     Ok(vault_storage::windows_transaction::WindowsFileStamp {
-        volume: id.volume,
-        file_id: id.identifier,
-        last_write,
-        change_time,
+        volume: stamp.identity.volume,
+        file_id: stamp.identity.identifier,
+        last_write: stamp.last_write,
+        change_time: stamp.change_time,
     })
 }
 
@@ -788,13 +805,10 @@ pub(crate) fn check_open_file(
     path: &std::path::Path,
     file: &std::fs::File,
 ) -> Result<(), crate::Status> {
-    let identity = file_identity(file).ok_or(crate::Status::Conflict)?;
-    let times = file_write_times(file).ok_or(crate::Status::Conflict)?;
+    let stamp = document_stamp(file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
     if selected.get(&(owner, source)).is_some_and(|stored| {
-        stored.path == path
-            && stored.identity.as_ref() == Some(&identity)
-            && stored.times == Some(times)
+        stored.path == path && stored.stamp.as_ref() == Some(&stamp)
     }) {
         Ok(())
     } else {
@@ -886,8 +900,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     #[cfg(windows)]
     let selected = SelectedDocument {
         path: opened_document_path(&file)?,
-        identity: file_identity(&file),
-        times: file_write_times(&file),
+        stamp: document_stamp(&file),
     };
     let before = file.metadata().map_err(|_| Error::NotFound)?;
     let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
