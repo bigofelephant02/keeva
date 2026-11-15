@@ -583,6 +583,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(phase, vault_application::save::SavePhase::RecoveryRequired);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    if client.is_some() {
+        run_client("show", &path, &[ENTRY]);
+    }
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
     let attempt = editor.save_status(binding).unwrap().attempt.unwrap();
     assert_eq!(
