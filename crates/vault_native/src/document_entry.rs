@@ -4,9 +4,50 @@ use crate::api::BridgeReadError as Error;
 use std::io::Read;
 
 #[cfg(windows)]
-static SELECTED_PATHS: std::sync::Mutex<
-    std::collections::BTreeMap<(u64, u64), std::path::PathBuf>,
-> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+static SELECTED_PATHS: std::sync::Mutex<std::collections::BTreeMap<(u64, u64), SelectedDocument>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(windows)]
+struct SelectedDocument {
+    path: std::path::PathBuf,
+    identity: Option<FileIdentity>,
+}
+
+#[cfg(windows)]
+#[derive(PartialEq, Eq)]
+#[repr(C)]
+struct FileIdentity {
+    volume: u64,
+    identifier: [u8; 16],
+}
+
+#[cfg(windows)]
+fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
+    use std::os::windows::io::{AsRawHandle, RawHandle};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileInformationByHandleEx(
+            file: RawHandle,
+            class: i32,
+            output: *mut std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    const FILE_ID_INFO: i32 = 18;
+    let mut identity = FileIdentity {
+        volume: 0,
+        identifier: [0; 16],
+    };
+    let success = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FILE_ID_INFO,
+            std::ptr::from_mut(&mut identity).cast(),
+            std::mem::size_of::<FileIdentity>() as u32,
+        )
+    };
+    (success != 0).then_some(identity)
+}
 
 #[cfg(windows)]
 pub(crate) fn clear_paths(owner: u64) {
@@ -22,10 +63,13 @@ pub(crate) fn check_path(
     source: u64,
     path: &std::path::Path,
 ) -> Result<(), crate::Status> {
+    let file = open_regular_document(path.to_str().ok_or(crate::Status::Conflict)?)
+        .map_err(|_| crate::Status::Conflict)?;
+    let identity = file_identity(&file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
     if selected
         .get(&(owner, source))
-        .is_some_and(|stored| stored == path)
+        .is_some_and(|stored| stored.path == path && stored.identity.as_ref() == Some(&identity))
     {
         Ok(())
     } else {
@@ -115,7 +159,10 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut file = open_regular_document(path)?;
     #[cfg(windows)]
-    let selected = opened_document_path(&file)?;
+    let selected = SelectedDocument {
+        path: opened_document_path(&file)?,
+        identity: file_identity(&file),
+    };
     let before = file.metadata().map_err(|_| Error::NotFound)?;
     let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
     if before.len() > maximum as u64 {
@@ -309,6 +356,13 @@ mod tests {
                 Err(crate::api::BridgeRecoveryStateError::RecoveryRequired)
             ));
             std::fs::remove_file(damaged).unwrap();
+            let moved = dir.path().join("previous.kdbx");
+            std::fs::rename(&path, &moved).unwrap();
+            std::fs::copy(&moved, &path).unwrap();
+            assert_eq!(
+                check_path(owner, source, &canonical),
+                Err(crate::Status::Conflict)
+            );
             lock_vault_sessions(owner).unwrap();
             assert!(matches!(
                 crate::api::query_recovery_state(owner, source, registration),
