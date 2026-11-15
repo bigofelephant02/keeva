@@ -35,12 +35,6 @@ static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
-// Scale helper to convert logical scaler values to physical using passed in
-// scale factor
-int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
-}
-
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
 // This API is only needed for PerMonitor V1 awareness mode.
 void EnableFullDpiSupportIfAvailable(HWND hwnd) {
@@ -136,7 +130,6 @@ bool Win32Window::Create(const std::wstring& title,
                               static_cast<LONG>(origin.y)};
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
 
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
   ULONGLONG saved_size = 0;
@@ -148,14 +141,14 @@ bool Win32Window::Create(const std::wstring& title,
   const unsigned saved_height = static_cast<unsigned>(saved_size);
   const bool valid_size = has_saved_size && saved_width > 0 &&
       saved_height > 0 && saved_width <= 32768 && saved_height <= 32768;
-  const int client_width = Scale(valid_size ? saved_width : size.width, scale_factor);
-  const int client_height = Scale(valid_size ? saved_height : size.height, scale_factor);
+  const int client_width = MulDiv(valid_size ? saved_width : size.width, dpi, 96);
+  const int client_height = MulDiv(valid_size ? saved_height : size.height, dpi, 96);
   RECT bounds = {0, 0, client_width, client_height};
   AdjustWindowRectExForDpi(&bounds, style, FALSE, 0, dpi);
   int width = bounds.right - bounds.left;
   int height = bounds.bottom - bounds.top;
-  LONG x = Scale(origin.x, scale_factor);
-  LONG y = Scale(origin.y, scale_factor);
+  LONG x = MulDiv(origin.x, dpi, 96);
+  LONG y = MulDiv(origin.y, dpi, 96);
   MONITORINFO work_area = {};
   work_area.cbSize = sizeof(work_area);
   if (GetMonitorInfoW(monitor, &work_area)) {
