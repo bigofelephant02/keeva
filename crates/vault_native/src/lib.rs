@@ -957,6 +957,8 @@ fn close_session_token_in(
 ) -> Result<(), CoreError> {
     let close = || {
         host.close_token(token)?;
+        #[cfg(all(test, windows))]
+        document_entry::windows_save_scope::clear_session(host_handle, token);
         typed_website::clear_session(host_handle, token.handle);
         #[cfg(all(unix, feature = "local-product"))]
         local::clear_staged_session(host_handle, token.handle);

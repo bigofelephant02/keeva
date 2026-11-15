@@ -1161,6 +1161,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &["Synthetic second revision"]);
     }
+    crate::api::abandon_vault_unlock(restart_owner, token.handle, token.epoch).unwrap();
+    assert!(matches!(
+        windows_save_scope::registered(&request),
+        Err(crate::Status::InvalidHandle)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     crate::api::lock_vault_sessions(restart_owner).unwrap();
     assert!(matches!(
         windows_save_scope::registered(&request),

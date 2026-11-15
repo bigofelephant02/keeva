@@ -854,3 +854,24 @@ pub(crate) fn abandon_restore(
     drop(scope);
     Ok(())
 }
+
+pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) {
+    REGISTRATIONS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|_, scope| scope.owner != owner || scope.token != token);
+    RESTORES
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|_, scope| {
+            let pending = scope
+                .pending
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+            !pending.as_ref().is_some_and(|value| {
+                value.host == owner
+                    && value.session_handle == token.handle
+                    && value.epoch == token.epoch
+            })
+        });
+}
