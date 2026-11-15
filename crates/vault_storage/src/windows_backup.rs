@@ -38,7 +38,34 @@ pub fn ensure_snapshot(
     }
     lock.lock().map_err(|_| StorageError::Unavailable)?;
     let mut index = read_index(root, vault_id, limit)?;
-    if kind == BackupKind::Automatic {
+    let pending_path = root.join(format!("pending-{}.json", identity.vault_id()));
+    let pending = WindowsFile {
+        destination: &pending_path,
+    };
+    let recovered = match pending.read_bounded(MAX_INDEX_BYTES) {
+        Ok(snapshot) => {
+            let journal =
+                BackupIndex::decode(&snapshot.bytes).map_err(|_| StorageError::RecoveryRequired)?;
+            let [point] = journal.entries() else {
+                return Err(StorageError::RecoveryRequired);
+            };
+            if point.vault_id != vault_id {
+                return Err(StorageError::RecoveryRequired);
+            }
+            if index.entries().contains(point) {
+                std::fs::remove_file(&pending_path).map_err(|_| StorageError::Unavailable)?;
+                None
+            } else {
+                if point.kind != kind {
+                    return Err(StorageError::RecoveryRequired);
+                }
+                Some(point.clone())
+            }
+        }
+        Err(StorageError::NotFound) => None,
+        Err(error) => return Err(error),
+    };
+    if recovered.is_none() && kind == BackupKind::Automatic {
         if let Some(previous) = index.latest_snapshot_on_utc_day(now) {
             let path = root.join(
                 previous
@@ -49,9 +76,15 @@ pub fn ensure_snapshot(
             return Ok(previous.clone());
         }
     }
-    let point = index
-        .next_descriptor(kind, now)
-        .map_err(|_| StorageError::ResourceLimit)?;
+    let resuming = recovered.is_some();
+    let point = if let Some(point) = recovered {
+        point
+    } else {
+        index
+            .next_descriptor(kind, now)
+            .map_err(|_| StorageError::ResourceLimit)?
+    };
+    let now = point.unix_seconds;
     if kind == BackupKind::Automatic && !index.retains_candidate(&point, now) {
         return Err(StorageError::ResourceLimit);
     }
@@ -65,6 +98,16 @@ pub fn ensure_snapshot(
     } else {
         index.prune(now)
     };
+    let mut journal = identity;
+    journal
+        .add(point.clone())
+        .map_err(|_| StorageError::InvalidLocator)?;
+    let bytes = journal.encode().map_err(|_| StorageError::ResourceLimit)?;
+    match publish_new_file(stage_encrypted(root, &bytes)?, &pending_path) {
+        Ok(()) => {}
+        Err(StorageError::Conflict) if resuming => {}
+        Err(error) => return Err(error),
+    }
     match publish_snapshot(root, &point, encrypted) {
         Ok(()) => {}
         Err(StorageError::Conflict) => {
@@ -81,6 +124,7 @@ pub fn ensure_snapshot(
         Err(error) => return Err(error),
     }
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
+    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
     for entry in removed {
         if let Ok(name) = entry.file_name() {
             let _ = std::fs::remove_file(root.join(name));
@@ -190,7 +234,10 @@ mod tests {
         assert_eq!(std::fs::read(&snapshot).unwrap(), b"synthetic");
         drop(reader);
         assert_eq!(
-            publish().unwrap().file_name().unwrap(),
+            ensure_snapshot(root, id, 4, 86_401, BackupKind::Automatic, b"synthetic")
+                .unwrap()
+                .file_name()
+                .unwrap(),
             point.file_name().unwrap()
         );
         assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
