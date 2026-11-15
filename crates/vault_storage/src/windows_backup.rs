@@ -1,5 +1,5 @@
 use crate::windows_file::{
-    WindowsFile, lock_regular_file, open_directory_for_sync, publish_new_file, stage_encrypted,
+    WindowsFile, lock_regular_file, open_directory_for_sync, stage_encrypted,
 };
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -227,7 +227,7 @@ pub fn ensure_scoped_snapshot_with_publication(
         bytes.push(b'\n');
         bytes.extend(retired.encode().map_err(|_| StorageError::ResourceLimit)?);
         let staged = stage_encrypted(root, &bytes)?;
-        publish(Box::new(|| publish_new_file(staged, &pending_path)))?;
+        persist_staged(staged, &pending_path, false, &publish)?;
     }
     sync()?;
     match publish_snapshot(root, &point, encrypted, &publish) {
@@ -298,11 +298,7 @@ fn write_index(
     let (parent, _directories) = file.pin_destination()?;
     let bytes = index.encode().map_err(|_| StorageError::ResourceLimit)?;
     let staged = stage_encrypted(parent, &bytes)?;
-    publish(Box::new(|| {
-        staged
-            .persist(&destination)
-            .map_err(|_| StorageError::CommitUncertain)
-    }))?;
+    persist_staged(staged, &destination, true, publish)?;
     let observed = file
         .read_bounded(MAX_INDEX_BYTES)
         .map_err(|_| StorageError::CommitUncertain)?;
@@ -329,12 +325,38 @@ fn publish_snapshot(
     };
     let (parent, _directories) = file.pin_destination()?;
     let staged = stage_encrypted(parent, encrypted)?;
-    publish(Box::new(|| publish_new_file(staged, &destination)))?;
+    persist_staged(staged, &destination, false, publish)?;
     let verified = file.read().map_err(|_| StorageError::CommitUncertain)?;
     if verified.bytes != encrypted {
         return Err(StorageError::CommitUncertain);
     }
     Ok(())
+}
+
+fn persist_staged(
+    staged: tempfile::TempPath,
+    destination: &Path,
+    replace: bool,
+    publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
+) -> Result<(), StorageError> {
+    let mut staged = Some(staged);
+    publish(Box::new(|| {
+        let path = staged.take().ok_or(StorageError::CommitUncertain)?;
+        let result = if replace {
+            path.persist(destination)
+        } else {
+            path.persist_noclobber(destination)
+        };
+        result.map_err(|error| {
+            // Keep ownership until the publisher releases the lifecycle fence.
+            staged = Some(error.path);
+            if !replace && error.error.kind() == std::io::ErrorKind::AlreadyExists {
+                StorageError::Conflict
+            } else {
+                StorageError::CommitUncertain
+            }
+        })
+    }))
 }
 
 fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
@@ -553,9 +575,14 @@ mod tests {
         let point = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
         publish_snapshot(root, &point, b"synthetic snapshot", &|action| action()).unwrap();
         assert_eq!(
-            publish_snapshot(root, &point, b"another snapshot", &|action| action()),
+            publish_snapshot(root, &point, b"another snapshot", &|action| {
+                let result = action();
+                assert_eq!(std::fs::read_dir(root).unwrap().count(), 2);
+                result
+            }),
             Err(StorageError::Conflict)
         );
+        assert_eq!(std::fs::read_dir(root).unwrap().count(), 1);
         assert_eq!(
             std::fs::read(root.join(point.file_name().unwrap())).unwrap(),
             b"synthetic snapshot"
