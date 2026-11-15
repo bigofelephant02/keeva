@@ -164,7 +164,7 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         .lock()
         .map_err(|_| Error::Internal)?
         .get(&registration)
-        .filter(|lease| lease.owner == owner && lease.source == source)
+        .filter(|lease| lease.owner == owner && lease.source == source && !lease.cleanup)
         .cloned()
         .ok_or(Error::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
@@ -349,6 +349,10 @@ mod cleanup_tests {
             crate::api::BridgeRecoveryDisposition::AlreadySaved
         ));
         let cleanup = register(true);
+        assert!(matches!(
+            query(owner, source, cleanup),
+            Err(Error::InvalidHandle)
+        ));
         let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
         assert_eq!(result.registration, cleanup);
         assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
