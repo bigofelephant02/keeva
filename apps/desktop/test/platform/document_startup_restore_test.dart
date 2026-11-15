@@ -1629,8 +1629,7 @@ void main() {
       expect(find.byType(VaultWindow), findsOneWidget);
       final create = find.byKey(const Key('new-entry'));
       if (!authorized) {
-        await tester.tap(create);
-        await tester.pumpAndSettle();
+        expect(create, findsNothing);
         expect(find.byKey(const Key('workspace-Title')), findsNothing);
         expect(find.text('只读'), findsOneWidget);
         expect(issued, 0);
