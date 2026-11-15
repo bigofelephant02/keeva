@@ -48,16 +48,26 @@ pub(crate) fn stage_encrypted(
     Ok(staged.into_temp_path())
 }
 
-pub(crate) fn publish_new_file(
-    staged: tempfile::TempPath,
+pub(crate) fn publish_staged_file(
+    staged: &mut Option<tempfile::TempPath>,
     destination: &Path,
+    replace: bool,
 ) -> Result<(), StorageError> {
-    staged
-        .persist_noclobber(destination)
-        .map_err(|error| match error.error.kind() {
-            ErrorKind::AlreadyExists => StorageError::Conflict,
-            _ => StorageError::CommitUncertain,
-        })
+    let path = staged.take().ok_or(StorageError::CommitUncertain)?;
+    let result = if replace {
+        path.persist(destination)
+    } else {
+        path.persist_noclobber(destination)
+    };
+    result.map_err(|error| {
+        // Leave cleanup to the caller after releasing its publication fence.
+        *staged = Some(error.path);
+        if !replace && error.error.kind() == ErrorKind::AlreadyExists {
+            StorageError::Conflict
+        } else {
+            StorageError::CommitUncertain
+        }
+    })
 }
 
 fn ordinary_component(name: &std::ffi::OsStr) -> bool {

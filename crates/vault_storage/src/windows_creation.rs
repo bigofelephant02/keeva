@@ -1,5 +1,5 @@
 use crate::windows_file::{
-    WindowsFile, open_directory_for_sync, publish_new_file, stage_encrypted,
+    WindowsFile, open_directory_for_sync, publish_staged_file, stage_encrypted,
 };
 use std::path::Path;
 use vault_application::{
@@ -26,9 +26,9 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         };
         let (parent, _directories) = file.pin_destination()?;
         let directory = open_directory_for_sync(parent)?;
-        let staged = stage_encrypted(parent, encrypted)?;
+        let mut staged = Some(stage_encrypted(parent, encrypted)?);
         publication
-            .with_fence(|| publish_new_file(staged, self.destination))
+            .with_fence(|| publish_staged_file(&mut staged, self.destination, false))
             .map_err(|_| StorageError::Unavailable)??;
         directory
             .sync_all()

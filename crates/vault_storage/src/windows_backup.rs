@@ -1,5 +1,5 @@
 use crate::windows_file::{
-    WindowsFile, lock_regular_file, open_directory_for_sync, stage_encrypted,
+    WindowsFile, lock_regular_file, open_directory_for_sync, publish_staged_file, stage_encrypted,
 };
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -340,23 +340,7 @@ fn persist_staged(
     publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
     let mut staged = Some(staged);
-    publish(Box::new(|| {
-        let path = staged.take().ok_or(StorageError::CommitUncertain)?;
-        let result = if replace {
-            path.persist(destination)
-        } else {
-            path.persist_noclobber(destination)
-        };
-        result.map_err(|error| {
-            // Keep ownership until the publisher releases the lifecycle fence.
-            staged = Some(error.path);
-            if !replace && error.error.kind() == std::io::ErrorKind::AlreadyExists {
-                StorageError::Conflict
-            } else {
-                StorageError::CommitUncertain
-            }
-        })
-    }))
+    publish(Box::new(|| publish_staged_file(&mut staged, destination, replace)))
 }
 
 fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {

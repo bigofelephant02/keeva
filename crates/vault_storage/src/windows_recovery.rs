@@ -1,5 +1,5 @@
 use crate::windows_file::{
-    WindowsFile, lock_regular_file, open_directory_for_sync, publish_new_file, stage_encrypted,
+    WindowsFile, lock_regular_file, open_directory_for_sync, publish_staged_file, stage_encrypted,
 };
 use std::path::Path;
 use vault_application::{
@@ -83,7 +83,7 @@ impl StorageProvider for ScopedRecord<'_> {
         encrypted: &[u8],
         expected: Option<StorageVersion>,
     ) -> Result<StorageVersion, StorageError> {
-        let staged = stage_encrypted(self.parent, encrypted)?;
+        let mut staged = Some(stage_encrypted(self.parent, encrypted)?);
         // Observe the active record after staging, just before publication.
         match (self.read_snapshot(name), expected) {
             (Err(StorageError::NotFound), None) => {}
@@ -92,15 +92,7 @@ impl StorageProvider for ScopedRecord<'_> {
             _ => return Err(StorageError::Conflict),
         }
         self.publication
-            .publish(|| {
-                if expected.is_some() {
-                    staged
-                        .persist(self.file.destination)
-                        .map_err(|_| StorageError::CommitUncertain)
-                } else {
-                    publish_new_file(staged, self.file.destination)
-                }
-            })
+            .publish(|| publish_staged_file(&mut staged, self.file.destination, expected.is_some()))
             .map_err(|_| StorageError::Unavailable)??;
         self.directory
             .sync_all()
@@ -219,7 +211,7 @@ impl RecoveryDirectory<'_> {
             }
             Err(error) => return Err(error),
         };
-        let staged = stage_encrypted(parent, active_bytes.encoded())?;
+        let mut staged = Some(stage_encrypted(parent, active_bytes.encoded())?);
         check()?;
         match host
             .publish_recovery_retirement(ticket, || {
@@ -227,13 +219,14 @@ impl RecoveryDirectory<'_> {
                 if !*active {
                     return Err(StorageError::Unavailable);
                 }
-                publish_new_file(staged, &archive)
+                publish_staged_file(&mut staged, &archive, false)
             })
             .map_err(|_| StorageError::Conflict)?
         {
             Ok(()) | Err(StorageError::Conflict) => {}
             Err(error) => return Err(error),
         }
+        drop(staged);
         // Keep the verified archive protected through removal of the active record.
         let (archive_snapshot, _archive_guard) = archived.read_guarded(MAX_SNAPSHOT_BYTES)?;
         if archive_snapshot.bytes != active_bytes.encoded() {
