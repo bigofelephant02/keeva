@@ -1130,6 +1130,35 @@ mod tests {
         assert_eq!(unlocked.vault_name.as_deref(), Some("Synthetic"));
         crate::api::close_document_host(owner).unwrap();
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_recovery_rejects_a_handle_from_an_alternate_hard_link() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("selected.kdbx");
+        let alias = directory.path().join("alias.kdbx");
+        let mut database = keepass::db::Database::new();
+        database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        database
+            .save(
+                &mut std::fs::File::create(&path).unwrap(),
+                keepass::DatabaseKey::new().with_password("fixture-only"),
+            )
+            .unwrap();
+        std::fs::hard_link(&path, &alias).unwrap();
+        let owner = crate::api::create_document_host().unwrap();
+        let source = open(owner, path.to_str().unwrap()).unwrap();
+        let canonical = path.canonicalize().unwrap();
+        let selected = open_checked_path(owner, source, &canonical).unwrap();
+        let alternate = open_regular_document(alias.to_str().unwrap()).unwrap();
+        assert!(document_stamp(&selected).unwrap() == document_stamp(&alternate).unwrap());
+        assert!(matches!(
+            check_open_file(owner, source, &canonical, &alternate),
+            Err(crate::Status::Conflict)
+        ));
+        crate::api::close_document_host(owner).unwrap();
+    }
     #[test]
     fn document_unlock_validates_credentials_and_revocation() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
