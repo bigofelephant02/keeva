@@ -926,12 +926,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(editor.save_status(binding).unwrap().attempt.is_none());
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    let probe = open_transaction(&path, publish_transaction_probe).unwrap();
+    assert!(probe.commit_with_hook(
+        name, plan.encrypted(), Some(probe.read_snapshot(name).unwrap().version),
+        &mut |stage| {
+            if stage == Stage::BeforePublish {
+                return Err(std::io::Error::other("synthetic interruption with durable intent"));
+            }
+            Ok(())
+        },
+    ).is_err());
+    let cold_intent = directory.path().join(".keeplune-transaction.intent");
+    let pending_intent = std::fs::read(&cold_intent).unwrap();
     crate::api::close_document_host(owner).unwrap();
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
     let canonical = path.canonicalize().unwrap();
-    let original = observe_selected_transaction(restart_owner, source, &canonical, &*transaction).unwrap();
+    assert!(matches!(
+        observe_selected_transaction(restart_owner, source, &canonical, transaction.as_ref()),
+        Err(StorageError::RecoveryRequired)
+    ));
     let root = directory.path().to_str().unwrap().as_bytes();
     let original_path = path.to_str().unwrap().as_bytes();
     let register_recovery_read = |source| {
@@ -950,7 +965,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
     let mismatched_read = restored_host.source_read_begin(mismatched_source).unwrap();
-    assert_ne!(original.bytes, next);
+    assert_ne!(base.bytes, next);
     super::publish_kdbx_source(&restored_host, mismatched_read, &next).unwrap();
     assert!(matches!(
         crate::api::restore_vault(
@@ -980,7 +995,10 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    assert_eq!(std::fs::read(&cold_intent).unwrap(), pending_intent);
     let abandoned = restore("fixture-only").unwrap();
+    assert!(!cold_intent.exists());
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     crate::api::abandon_recovery_unlock(
         restart_owner, abandoned.session_handle, abandoned.epoch, abandoned.writer,
     ).unwrap();

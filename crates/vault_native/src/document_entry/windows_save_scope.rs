@@ -44,7 +44,7 @@ pub(super) fn observe_selected_transaction(
 {
     use vault_application::storage::StorageError;
     let selected = open_checked_path(owner, source, path).map_err(|_| StorageError::Conflict)?;
-    transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?)
+    transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?, false)
 }
 
 pub(super) fn bind_selected_editing(
@@ -79,16 +79,27 @@ pub(super) fn bind_selected_editing(
     Ok((binding, observed))
 }
 
-pub(super) fn unlock_selected_recovery(
-    owner: u64,
-    source: u64,
-    path: &std::path::Path,
-    transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
-    recovery_root: &std::path::Path,
+fn unlock_selected_recovery(
+    scope: &RestoreRegistration,
     credentials: vault_application::UnlockCredentials<'_>,
 ) -> Result<(vault_application::SessionToken, u64), crate::Status> {
+    use crate::Status;
+    let RestoreRegistration {
+        owner,
+        source,
+        path,
+        transaction,
+        recovery_root,
+        ..
+    } = scope;
+    let (owner, source) = (*owner, *source);
+    let file = open_checked_path(owner, source, path)?;
     let id = crate::windows_recovery::recovery_id_for_checked_path(path)?;
-    let original = observe_selected_transaction(owner, source, path, transaction)
+    let stamp =
+        transaction_file_stamp(&file).map_err(crate::recovery_inspection::storage_status)?;
+    // The pinned ciphertext is used for authentication before any cleanup.
+    let original = transaction
+        .read_selected_snapshot(path, &stamp, true)
         .map_err(crate::recovery_inspection::storage_status)?;
     let directory = vault_storage::windows_recovery::RecoveryDirectory {
         directory: recovery_root,
@@ -96,17 +107,45 @@ pub(super) fn unlock_selected_recovery(
     };
     let (draft, _) = vault_application::save::RecoveryBlob::read(&directory, &id.file_name())
         .map_err(crate::recovery_inspection::storage_status)?;
-    crate::hosts()
-        .get(owner)?
-        .unlock_recovery_source(
-            &vault_kdbx::EditableKdbxCodec,
+    let host = crate::hosts().get(owner)?;
+    let (token, writer) = host.unlock_recovery_source(
+        &vault_kdbx::EditableKdbxCodec,
+        source,
+        id,
+        &draft,
+        &original,
+        credentials,
+    )?;
+    let cleanup = || -> Result<(), Status> {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or(Status::InvalidArgument)?;
+        let state = host.save_status(writer)?;
+        let (generation, epoch) = scope.witness;
+        let witness = host.prepare_editing_authorization(
+            token,
             source,
-            id,
-            &draft,
-            &original,
-            credentials,
-        )
-        .map_err(Into::into)
+            epoch,
+            generation,
+            state.revision,
+            Some((writer, state.authority)),
+        )?;
+        let _guard = scope
+            .publication
+            .begin_with(PublicationAuthority::Cleanup(host.clone(), witness))
+            .map_err(crate::recovery_inspection::storage_status)?;
+        transaction
+            .recover(name)
+            .map_err(crate::recovery_inspection::storage_status)?;
+        Ok(())
+    };
+    if let Err(error) = cleanup() {
+        let _ = host.save_detach(writer);
+        let _ = crate::close_session_token_in(owner, &host, token);
+        return Err(error);
+    }
+    Ok((token, writer))
 }
 
 type SaveAuthority = (
@@ -383,6 +422,7 @@ pub(super) fn refresh_saved_selection(
         .read_selected_snapshot(
             path,
             &transaction_file_stamp(&file).map_err(crate::recovery_inspection::storage_status)?,
+            false,
         )
         .map_err(crate::recovery_inspection::storage_status)?;
     if observed.version != published_version {
@@ -822,11 +862,7 @@ pub(crate) fn restore_from_request(
         return Err(crate::Status::StaleEpoch);
     }
     let (token, writer) = unlock_selected_recovery(
-        owner,
-        source,
-        &scope.path,
-        scope.transaction.as_ref(),
-        &scope.recovery_root,
+        &scope,
         vault_application::UnlockCredentials {
             password: Some(password),
             keyfile: None,
@@ -1150,7 +1186,7 @@ pub(crate) fn authorize_editing(
                 .map_err(crate::recovery_inspection::storage_status)?;
             let observed = scope
                 .transaction
-                .read_selected_snapshot(&scope.path, &file_stamp)
+                .read_selected_snapshot(&scope.path, &file_stamp, false)
                 .map_err(crate::recovery_inspection::storage_status)?;
             // Use the same lock order as initial document adoption.
             let mut paths = super::SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;

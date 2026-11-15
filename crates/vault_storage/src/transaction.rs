@@ -582,7 +582,7 @@ impl<D: Directory> StorageProvider for Transaction<D> {
         }
     }
     fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
-        self.read_snapshot_checked(name, |_, _| Ok(()))
+        self.read_snapshot_checked(name, false, |_, _| Ok(()))
     }
     fn commit(
         &self,
@@ -599,11 +599,12 @@ impl<D: Directory> Transaction<D> {
     pub(crate) fn read_snapshot_checked(
         &self,
         name: &str,
+        allow_pending_intent: bool,
         check: impl FnOnce(&D::Location, &Stamp) -> Result<(), StorageError>,
     ) -> Result<EncryptedSnapshot, StorageError> {
         let paths = self.directory.paths(name)?;
         let _lock = self.directory.lock(&paths.lock)?;
-        if self.directory.exists(&paths.intent)? {
+        if !allow_pending_intent && self.directory.exists(&paths.intent)? {
             return Err(StorageError::RecoveryRequired);
         }
         let file = self

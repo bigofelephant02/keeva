@@ -100,6 +100,7 @@ pub trait WindowsTransaction: StorageProvider {
         &self,
         selected_path: &Path,
         selected: &WindowsFileStamp,
+        allow_pending_intent: bool,
     ) -> Result<EncryptedSnapshot, StorageError>;
     fn commit_receipt(
         &self,
@@ -129,12 +130,13 @@ where
         &self,
         selected_path: &Path,
         selected: &WindowsFileStamp,
+        allow_pending_intent: bool,
     ) -> Result<EncryptedSnapshot, StorageError> {
         let name = selected_path
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or(StorageError::InvalidLocator)?;
-        self.read_snapshot_checked(name, |path, stamp| {
+        self.read_snapshot_checked(name, allow_pending_intent, |path, stamp| {
             let resolved = path.canonicalize().map_err(|_| StorageError::Conflict)?;
             if resolved == selected_path
                 && stamp.dev == selected.volume
