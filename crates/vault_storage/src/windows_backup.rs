@@ -305,6 +305,33 @@ mod tests {
     use vault_application::backup::BackupKind;
 
     #[test]
+    fn resumes_rotation_when_an_old_snapshot_was_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let old = ensure_snapshot(root, id, 1, 1, BackupKind::Automatic, b"old").unwrap();
+        let old_path = root.join(old.file_name().unwrap());
+        let reader = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&old_path)
+            .unwrap();
+        let save = || ensure_snapshot(root, id, 1, 86_401, BackupKind::HighRisk, b"next");
+        assert_eq!(save(), Err(StorageError::CommitUncertain));
+        assert!(old_path.exists());
+        let committed = read_index(root, id, 1).unwrap();
+        let [point] = committed.entries() else {
+            panic!("expected one retained backup")
+        };
+        drop(reader);
+        assert_eq!(save().unwrap(), *point);
+        assert!(!old_path.exists());
+        assert!(!root.join(format!("pending-{id}.json")).exists());
+    }
+
+    #[test]
     fn revocation_after_index_publication_preserves_the_committed_backup() {
         for kind in [BackupKind::Automatic, BackupKind::HighRisk] {
             let directory = tempfile::tempdir().unwrap();
