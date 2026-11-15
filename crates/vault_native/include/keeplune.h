@@ -564,6 +564,11 @@ uint32_t kl_windows_backup_location_snapshot(const uint8_t *directory, size_t di
 uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
     const uint8_t *path, size_t path_len, uint64_t *registration);
 uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
+/* Resolve an existing writer registration. These calls never grant write authority. */
+uint32_t kl_windows_save_scope_identity(uint64_t host, uint64_t session,
+    uint64_t epoch, uint64_t *writer, uint64_t *registration);
+uint32_t kl_windows_refresh_saved_location(uint64_t host, uint64_t writer,
+    uint64_t session, uint64_t epoch, uint64_t revision);
 uint32_t kl_windows_creation_register(uint64_t host, const uint8_t *path,
     size_t path_len, uint64_t *registration);
 uint32_t kl_windows_creation_release(uint64_t host, uint64_t registration);

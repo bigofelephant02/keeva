@@ -332,6 +332,42 @@ void RecoveryScope(const Value* arguments, bool prepare, bool cleanup, Result& r
   }
   result.Success(Value(static_cast<int64_t>(registration)));
 }
+void SaveScope(const Value* arguments, bool refresh, Result& result) {
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  const auto host = ReadIntegerArgument(arguments, "host");
+  const auto session = ReadIntegerArgument(arguments, "handle");
+  const auto epoch = ReadIntegerArgument(arguments, "epoch");
+  if (!dll || !host || !session || !epoch) {
+    result.Error("write_unavailable");
+    return;
+  }
+  if (refresh) {
+    const auto update = reinterpret_cast<decltype(&kl_windows_refresh_saved_location)>(
+        GetProcAddress(dll, "kl_windows_refresh_saved_location"));
+    const auto writer = ReadIntegerArgument(arguments, "writer");
+    const auto revision = ReadIntegerArgument(arguments, "revision");
+    if (update && writer && update(host, writer, session, epoch, revision) == KL_OK) {
+      result.Success(Value(true));
+      return;
+    }
+  } else {
+    const auto lookup = reinterpret_cast<decltype(&kl_windows_save_scope_identity)>(
+        GetProcAddress(dll, "kl_windows_save_scope_identity"));
+    uint64_t writer = 0, registration = 0;
+    if (lookup && lookup(host, session, epoch, &writer, &registration) == KL_OK) {
+      result.Success(Value(flutter::EncodableMap{
+          {Value("host"), Value(static_cast<int64_t>(host))},
+          {Value("handle"), Value(static_cast<int64_t>(session))},
+          {Value("epoch"), Value(static_cast<int64_t>(epoch))},
+          {Value("writer"), Value(static_cast<int64_t>(writer))},
+          {Value("registration"), Value(static_cast<int64_t>(registration))},
+      }));
+      return;
+    }
+  }
+  result.Error("write_unavailable");
+}
+
 const std::string* StringArgument(const Value* arguments, const char* name) {
   const auto* value = Argument(arguments, name);
   return value ? std::get_if<std::string>(value) : nullptr;
@@ -702,8 +738,7 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
       result->Success();
     } else if (call.method_name() == "saveScopeIdentity" ||
                call.method_name() == "refreshSavedLocation") {
-      // TODO: Connect the Windows save scope and location refresh after F2.
-      result->Error("write_unavailable");
+      SaveScope(call.arguments(), call.method_name() == "refreshSavedLocation", *result);
     } else {
       result->NotImplemented();
     }

@@ -30,6 +30,8 @@ mod document_entry;
 mod recovery_inspection;
 #[cfg(windows)]
 mod windows_recovery;
+#[cfg(windows)]
+mod windows_save_bridge;
 mod frb_generated;
 mod frb_handler;
 mod interaction_policy;

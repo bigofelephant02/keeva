@@ -551,7 +551,7 @@ pub(super) fn registered(
         .ok_or(crate::Status::InvalidHandle)
 }
 
-pub(super) fn request_for_session(
+pub(crate) fn request_for_session(
     owner: u64,
     token: vault_application::SessionToken,
 ) -> Result<crate::api::BridgeSafeSaveRequest, crate::Status> {
@@ -572,7 +572,7 @@ pub(super) fn request_for_session(
     Ok(request)
 }
 
-pub(super) fn refresh_registered(
+pub(crate) fn refresh_registered(
     owner: u64,
     writer: u64,
     session: u64,

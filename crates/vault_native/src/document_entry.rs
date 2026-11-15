@@ -1079,6 +1079,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     let request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
     let scope = windows_save_scope::registered(&request).unwrap();
+    let (mut writer, mut registration) = (0, 0);
+    assert_eq!(unsafe {
+        crate::windows_save_bridge::kl_windows_save_scope_identity(
+            restart_owner, token.handle, token.epoch, &mut writer, &mut registration,
+        )
+    }, 0);
+    assert_eq!((writer, registration), (request.writer, request.registration));
     let mut request = request;
     let policy = crate::api::BridgeSafeSavePolicy {
         automatic_enabled: true,
@@ -1124,8 +1131,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         windows_save_scope::refresh_registered(restart_owner, binding, token.handle, 0, 1),
         Err(crate::Status::StaleEpoch)
     ));
-    windows_save_scope::refresh_registered(restart_owner, binding, token.handle, token.epoch, 1)
-        .unwrap();
+    assert_eq!(crate::windows_save_bridge::kl_windows_refresh_saved_location(restart_owner, binding, token.handle, token.epoch, 1), 0);
     let confirmed = crate::api::run_save_state(request.epoch, || {
         let (state, repeated_publication) = scope.save(
             &request, &policy, 1,
