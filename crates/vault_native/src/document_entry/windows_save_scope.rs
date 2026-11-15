@@ -1,5 +1,26 @@
 use super::{open_checked_path, windows_publication::transaction_file_stamp};
 
+fn open_registered_path(
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+) -> Result<std::fs::File, crate::Status> {
+    use super::{SELECTED_PATHS, open_regular_document, opened_document_path};
+    use crate::Status;
+    let file = open_regular_document(path.to_str().ok_or(Status::InvalidArgument)?)
+        .map_err(|_| Status::Conflict)?;
+    if opened_document_path(&file).map_err(|_| Status::Conflict)? != path
+        || !SELECTED_PATHS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .get(&(owner, source))
+            .is_some_and(|selected| selected.path == path)
+    {
+        return Err(Status::Conflict);
+    }
+    Ok(file)
+}
+
 #[cfg(test)]
 pub(super) fn open_transaction<'scope>(
     path: &std::path::Path,
@@ -734,7 +755,7 @@ pub(crate) fn register_restore(
 ) -> Result<u64, crate::Status> {
     let host = crate::hosts().get(owner)?;
     let witness = restore_source_witness(&host, source)?;
-    open_checked_path(owner, source, &path)?;
+    open_registered_path(owner, source, &path)?;
     let id = vault_application::allocate_handle()?;
     let mut restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
     restores.insert(
@@ -1082,7 +1103,7 @@ pub(crate) fn authorize_editing(
     if restore_source_witness(&host, source)? != scope.witness {
         return Err(Status::StaleEpoch);
     }
-    let (writer, state) = if let Some((writer, authority)) = previous {
+    let (writer, state, source_epoch) = if let Some((writer, authority)) = previous {
         let (generation, source_epoch) = scope.witness;
         let witness = host.prepare_editing_authorization(
             token,
@@ -1093,8 +1114,11 @@ pub(crate) fn authorize_editing(
             Some((writer, authority)),
         )?;
         let attempt = host.save_status(writer)?.attempt;
-        if attempt.is_some() {
-            open_checked_path(owner, source, &scope.path)?;
+        let (observed, witness) = if let Some(attempt) = attempt {
+            let file = open_registered_path(owner, source, &scope.path)?;
+            let stamp = super::document_stamp(&file).ok_or(Status::Conflict)?;
+            let file_stamp = transaction_file_stamp(&file)
+                .map_err(crate::recovery_inspection::storage_status)?;
             let name = scope
                 .path
                 .file_name()
@@ -1108,15 +1132,36 @@ pub(crate) fn authorize_editing(
                 .transaction
                 .recover(name)
                 .map_err(crate::recovery_inspection::storage_status)?;
-        }
-        let observed =
-            observe_selected_transaction(owner, source, &scope.path, scope.transaction.as_ref())
+            let observed = scope
+                .transaction
+                .read_selected_snapshot(&scope.path, &file_stamp)
                 .map_err(crate::recovery_inspection::storage_status)?;
-        let witness = if let Some(attempt) = attempt {
-            host.reconcile_editing_authorization(witness, writer, attempt, &observed)?
-                .witness
+            let witness = host
+                .reconcile_editing_authorization(witness, writer, attempt, &observed)?
+                .witness;
+            host.publish_editing_authorization(witness, || {
+                let mut paths = super::SELECTED_PATHS
+                    .try_lock()
+                    .map_err(|_| Status::StorageUnavailable)?;
+                let selected = paths
+                    .get_mut(&(owner, source))
+                    .ok_or(Status::InvalidHandle)?;
+                if selected.path != scope.path {
+                    return Err(Status::Conflict);
+                }
+                selected.stamp = Some(stamp);
+                Ok(())
+            })??;
+            (observed, witness)
         } else {
-            witness
+            let observed = observe_selected_transaction(
+                owner,
+                source,
+                &scope.path,
+                scope.transaction.as_ref(),
+            )
+            .map_err(crate::recovery_inspection::storage_status)?;
+            (observed, witness)
         };
         host.revoke_editing_authorization(witness)?;
         crate::attachment_stage_store::lifecycle(|| {
@@ -1137,7 +1182,7 @@ pub(crate) fn authorize_editing(
         })?;
         let refreshed =
             host.reauthorize_editing_authorization(witness, writer, token, &observed)?;
-        (writer, refreshed.status)
+        (writer, refreshed.status, refreshed.witness.source_epoch())
     } else {
         if revision != 0 {
             return Err(Status::Conflict);
@@ -1149,7 +1194,7 @@ pub(crate) fn authorize_editing(
             &scope.path,
             scope.transaction.as_ref(),
         )?;
-        (writer, host.save_status(writer)?)
+        (writer, host.save_status(writer)?, scope.witness.1)
     };
     let result = (|| {
         let receipt = crate::api::BridgeEditingAuthorization {
@@ -1162,7 +1207,7 @@ pub(crate) fn authorize_editing(
             authority: state.authority,
             revision: state.revision,
             saved_revision: state.saved_revision,
-            source_epoch: scope.witness.1,
+            source_epoch,
             reused_writer: previous.is_some(),
         };
         let restores = RESTORES.lock().map_err(|_| Status::Internal)?;

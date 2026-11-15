@@ -1215,6 +1215,53 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &["Synthetic second revision"]);
     }
+    let interrupted_fields = [vault_domain::FieldEdit {
+        name: "Title".into(),
+        value: "Synthetic confirmed publication".into(),
+        protected: None,
+        remove: false,
+    }];
+    let interrupted_plan = restored_host.edit_prepare_recoverable(
+        token, binding, &entry.id, &interrupted_fields, recovery_id, &recovery,
+    ).unwrap();
+    restored_host.save_cancel_prepared(interrupted_plan.ticket).unwrap();
+    let probe = open_transaction(&path, |mutation| {
+        windows_save_scope::publish_active_save(mutation, &publication, |_| Ok(()))
+    }).unwrap();
+    let phase = crate::safe_save_flow::commit_recovery(
+        &restored_host, token, binding, Some(3), published,
+        read_draft,
+        |ticket, bytes, _| {
+            let version = probe.read_snapshot(name)?.version;
+            let _active = publication.begin(&restored_host, ticket)?;
+            probe.commit_with_hook(name, bytes, Some(version), &mut |stage| {
+                if stage == Stage::Published {
+                    return Err(std::io::Error::other("synthetic lost publication receipt"));
+                }
+                Ok(())
+            }).map(|_| unreachable!("injected failure must stop the commit"))
+        },
+    ).unwrap();
+    assert_eq!(phase, vault_application::save::SavePhase::Uncertain);
+    assert!(open_checked_path(restart_owner, source, &canonical).is_err());
+    let registration = windows_save_scope::register_restore(
+        restart_owner, source, canonical.clone(), directory.path().to_owned(),
+        directory.path().to_owned(), publication.clone(), transaction.clone(),
+    ).unwrap();
+    let interrupted = restored_host.save_status(binding).unwrap();
+    let renewed = windows_save_scope::authorize_editing(
+        restart_owner, source, registration, token, interrupted.revision,
+        Some((binding, interrupted.authority)),
+    ).unwrap();
+    assert_eq!(renewed.saved_revision, 3);
+    assert_eq!(renewed.revision, 3);
+    let published = observe_selected_transaction(
+        restart_owner, source, &canonical, transaction.as_ref(),
+    ).unwrap();
+    assert_eq!(published.bytes, interrupted_plan.encrypted());
+    if client.is_some() {
+        run_client("show", &path, &["Synthetic confirmed publication"]);
+    }
     crate::api::abandon_vault_unlock(restart_owner, token.handle, token.epoch).unwrap();
     assert!(matches!(
         windows_save_scope::registered(&request),
