@@ -8,6 +8,9 @@
 
 namespace {
 
+constexpr wchar_t kWindowSettings[] = L"Software\\Keelune\\Window";
+constexpr wchar_t kClientSize[] = L"ClientSize";
+
 /// Window attribute that enables dark mode window decorations.
 ///
 /// Redefined in case the developer's machine has a Windows SDK older than
@@ -136,8 +139,17 @@ bool Win32Window::Create(const std::wstring& title,
   double scale_factor = dpi / 96.0;
 
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
-  const int client_width = Scale(size.width, scale_factor);
-  const int client_height = Scale(size.height, scale_factor);
+  ULONGLONG saved_size = 0;
+  DWORD saved_size_bytes = sizeof(saved_size);
+  const bool has_saved_size = RegGetValueW(
+      HKEY_CURRENT_USER, kWindowSettings, kClientSize, RRF_RT_REG_QWORD,
+      nullptr, &saved_size, &saved_size_bytes) == ERROR_SUCCESS;
+  const unsigned saved_width = static_cast<unsigned>(saved_size >> 32);
+  const unsigned saved_height = static_cast<unsigned>(saved_size);
+  const bool valid_size = has_saved_size && saved_width > 0 &&
+      saved_height > 0 && saved_width <= 32768 && saved_height <= 32768;
+  const int client_width = Scale(valid_size ? saved_width : size.width, scale_factor);
+  const int client_height = Scale(valid_size ? saved_height : size.height, scale_factor);
   RECT bounds = {0, 0, client_width, client_height};
   AdjustWindowRectExForDpi(&bounds, style, FALSE, 0, dpi);
   int width = bounds.right - bounds.left;
@@ -215,6 +227,21 @@ Win32Window::MessageHandler(HWND hwnd,
                    newHeight, SWP_NOZORDER | SWP_NOACTIVATE);
 
       return 0;
+    }
+    case WM_EXITSIZEMOVE: {
+      RECT client = {};
+      const UINT dpi = GetDpiForWindow(hwnd);
+      if (dpi && !IsZoomed(hwnd) && !IsIconic(hwnd) && GetClientRect(hwnd, &client)) {
+        const int width = MulDiv(client.right - client.left, 96, dpi);
+        const int height = MulDiv(client.bottom - client.top, 96, dpi);
+        if (width > 0 && height > 0) {
+          const ULONGLONG size = (static_cast<ULONGLONG>(width) << 32) |
+                                 static_cast<unsigned>(height);
+          RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettings, kClientSize,
+                          REG_QWORD, &size, sizeof(size));
+        }
+      }
+      break;
     }
     case WM_SIZE: {
       RECT rect = GetClientArea();
