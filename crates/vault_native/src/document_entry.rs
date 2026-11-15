@@ -1106,6 +1106,33 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(reopened.history_page(token, &edited.entries[0].id, 0, 10).unwrap().total, 1);
         assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
+    let entry = restored_host.search(token, EDITED, 0, 10).unwrap().entries.remove(0);
+    let fields = [vault_domain::FieldEdit {
+        name: "Title".into(),
+        value: "Synthetic second revision".into(),
+        protected: None,
+        remove: false,
+    }];
+    let second_plan = restored_host.edit_prepare_recoverable(
+        token, binding, &entry.id, &fields, recovery_id, &recovery,
+    ).unwrap();
+    restored_host.save_cancel_prepared(second_plan.ticket).unwrap();
+    let no_backup = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: policy.retention_limit,
+    };
+    let (second_save, second_version) = scope.save(
+        &request, &no_backup, 2, &canonical, &*transaction, &publication,
+        |_, _| panic!("disabled automatic backup was requested"),
+        read_draft,
+    ).unwrap();
+    let published = transaction.read_snapshot(name).unwrap();
+    assert!(second_save.is_clean_at(2));
+    assert_eq!(second_version, Some(published.version));
+    assert_eq!(published.bytes, second_plan.encrypted());
+    if client.is_some() {
+        run_client("show", &path, &["Synthetic second revision"]);
+    }
     crate::api::close_document_host(restart_owner).unwrap();
     assert!(matches!(
         scope.with_flow::<()>(&request, &policy, 1, |_| panic!("closed host reached save")),
