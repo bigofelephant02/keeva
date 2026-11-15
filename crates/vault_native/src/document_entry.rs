@@ -49,6 +49,38 @@ fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
     (success != 0).then_some(identity)
 }
 
+#[cfg(all(test, windows))]
+#[test]
+fn windows_shared_transaction_detects_replacement_and_publishes() {
+    use vault_application::storage::{StorageError, StorageProvider};
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("synthetic.kdbx");
+    let name = "synthetic.kdbx";
+    std::fs::write(&path, b"synthetic original").unwrap();
+    let transaction = vault_storage::windows_transaction::open_probe(&path, |file| {
+        let id = file_identity(file).ok_or(StorageError::Unavailable)?;
+        Ok((id.volume, id.identifier))
+    })
+    .unwrap();
+    let original = transaction.read_snapshot(name).unwrap();
+    let moved = directory.path().join("previous.kdbx");
+    std::fs::rename(&path, &moved).unwrap();
+    std::fs::copy(&moved, &path).unwrap();
+    assert!(matches!(
+        transaction.commit(name, b"synthetic candidate", Some(original.version)),
+        Err(StorageError::Conflict)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
+    let current = transaction.read_snapshot(name).unwrap();
+    transaction
+        .commit(name, b"synthetic candidate", Some(current.version))
+        .unwrap();
+    assert_eq!(
+        transaction.read_snapshot(name).unwrap().bytes,
+        b"synthetic candidate"
+    );
+}
+
 #[cfg(windows)]
 pub(crate) fn clear_paths(owner: u64) {
     SELECTED_PATHS

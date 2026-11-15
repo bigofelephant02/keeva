@@ -1,0 +1,132 @@
+//! Windows directory primitives for the shared transaction acceptance probe.
+use crate::{
+    transaction::{Directory, Loaded, Paths, Stamp, Transaction},
+    windows_file::{WindowsFile, lock_regular_file, open_directory_for_sync},
+};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File, OpenOptions},
+    io,
+    os::windows::fs::MetadataExt,
+    path::{Path, PathBuf},
+};
+use vault_application::storage::{StorageError, StorageProvider};
+
+pub use crate::transaction::{Recovery, Stage};
+
+type IdentifyFile = fn(&File) -> Result<(u64, [u8; 16]), StorageError>;
+
+struct WindowsDirectory {
+    parent: PathBuf,
+    name: String,
+    _ancestors: Vec<File>,
+    directory: File,
+    identify: IdentifyFile,
+}
+
+/// The caller supplies the native file-ID query. The adapter keeps the selected
+/// directory and its ancestors open for the lifetime of the transaction.
+pub fn open_probe(
+    destination: &Path,
+    identify: IdentifyFile,
+) -> Result<impl StorageProvider, StorageError> {
+    let file = WindowsFile { destination };
+    let (parent, ancestors) = file.pin_destination()?;
+    let name = destination
+        .file_name()
+        .and_then(|part| part.to_str())
+        .ok_or(StorageError::InvalidLocator)?;
+    Paths::authorized(name)?;
+    let directory = WindowsDirectory {
+        parent: parent.to_owned(),
+        name: name.to_owned(),
+        _ancestors: ancestors,
+        directory: open_directory_for_sync(parent)?,
+        identify,
+    };
+    Ok(Transaction::with_book(directory, Default::default()))
+}
+
+impl Directory for WindowsDirectory {
+    type Location = PathBuf;
+
+    fn paths(&self, name: &str) -> Result<Paths<PathBuf>, StorageError> {
+        if name != self.name {
+            return Err(StorageError::InvalidLocator);
+        }
+        Ok(Paths::authorized(name)?.map(|part| self.parent.join(part)))
+    }
+
+    fn exists(&self, path: &PathBuf) -> Result<bool, StorageError> {
+        match fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.is_file() && metadata.file_attributes() & 0x400 == 0 => {
+                Ok(true)
+            }
+            Ok(_) => Err(StorageError::Conflict),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+            Err(_) => Err(StorageError::Unavailable),
+        }
+    }
+
+    fn load(&self, path: &PathBuf, maximum: usize) -> Result<Option<Loaded>, StorageError> {
+        let (snapshot, file) = match (WindowsFile { destination: path }).read_guarded(maximum) {
+            Ok(loaded) => loaded,
+            Err(StorageError::NotFound) => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let (volume, file_id) = (self.identify)(&file)?;
+        let metadata = file.metadata().map_err(|_| StorageError::Unavailable)?;
+        Ok(Some(Loaded {
+            stamp: Stamp {
+                hash: Sha256::digest(&snapshot.bytes).into(),
+                dev: volume,
+                inode: 0,
+                file_id,
+                len: metadata.len(),
+                modified: (metadata.last_write_time() as i64, 0),
+                changed: (metadata.creation_time() as i64, 0),
+            },
+            bytes: snapshot.bytes,
+        }))
+    }
+
+    fn create_new(&self, path: &PathBuf) -> Result<File, StorageError> {
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    StorageError::Conflict
+                } else {
+                    StorageError::Unavailable
+                }
+            })
+    }
+
+    fn lock(&self, path: &PathBuf) -> Result<File, StorageError> {
+        lock_regular_file(path)
+    }
+
+    fn rename(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn link(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
+        fs::hard_link(from, to)
+    }
+
+    fn remove(&self, path: &PathBuf) -> Result<(), StorageError> {
+        match fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(StorageError::Unavailable),
+        }
+    }
+
+    fn sync(&self) -> Result<(), StorageError> {
+        self.directory
+            .sync_all()
+            .map_err(|_| StorageError::Unavailable)
+    }
+}

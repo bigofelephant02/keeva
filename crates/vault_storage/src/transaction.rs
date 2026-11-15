@@ -40,6 +40,8 @@ pub(crate) struct Stamp {
     pub(crate) hash: Hash,
     pub(crate) dev: u64,
     pub(crate) inode: u64,
+    #[cfg(windows)]
+    pub(crate) file_id: [u8; 16],
     pub(crate) len: u64,
     pub(crate) modified: (i64, i64),
     pub(crate) changed: (i64, i64),
@@ -212,7 +214,7 @@ impl<D: Directory> Transaction<D> {
         expected: Option<StorageVersion>,
         mut hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError> {
-        #[cfg(feature = "acceptance-probe")]
+        #[cfg(all(unix, feature = "acceptance-probe"))]
         let mut hook = |stage| {
             crate::acceptance_probe::notify(name, stage);
             hook(stage)
@@ -274,6 +276,7 @@ impl<D: Directory> Transaction<D> {
         pending
             .sync_all()
             .map_err(|e| self.directory.failed_io(e))?;
+        drop(pending);
         self.directory.sync()?;
         hook(Stage::TempSynced).map_err(unavailable)?;
         if let Some(file) = &current {
@@ -630,7 +633,10 @@ impl Paths<String> {
         })
     }
 }
-#[cfg(feature = "dev-fixtures")]
+#[cfg(any(
+    feature = "dev-fixtures",
+    all(windows, feature = "windows-transaction-probe")
+))]
 impl<P> Paths<P> {
     pub(crate) fn map<Q>(self, mut convert: impl FnMut(P) -> Q) -> Paths<Q> {
         Paths {
@@ -653,7 +659,7 @@ pub(crate) fn uncertain(_: impl std::fmt::Debug) -> StorageError {
     StorageError::CommitUncertain
 }
 
-#[cfg(all(test, feature = "authorized-storage"))]
+#[cfg(all(test, unix, feature = "authorized-storage"))]
 mod create_only_recovery_tests {
     use super::*;
     use crate::authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation};

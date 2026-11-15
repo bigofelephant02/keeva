@@ -40,3 +40,6 @@ keepass = { workspace = true, features = ["save_kdbx4"] }
 vault_application = { workspace = true, features = ["local-write"] }
 vault_storage = { path = "../vault_storage", features = ["windows-create"] }
 vault_kdbx = { workspace = true, features = ["local-write"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+vault_storage = { path = "../vault_storage", features = ["windows-transaction-probe"] }
