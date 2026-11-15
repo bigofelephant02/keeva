@@ -909,15 +909,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &[ENTRY]);
     }
-    let publish_authority = publication.clone();
-    let transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction> =
-        vault_storage::windows_transaction::open_transaction(
-            &path,
-            windows_publication::transaction_file_stamp,
-            move |mutation| windows_save_scope::publish_active_save(
-                mutation, &publish_authority, park_transaction_probe_at,
-            ),
-        ).unwrap().into();
+    let transaction = windows_save_scope::open_save_transaction(&path, &publication).unwrap();
     let registration = windows_save_scope::register_restore(
         owner, source, canonical.clone(), directory.path().to_owned(),
         directory.path().to_owned(), publication.clone(), transaction.clone(),

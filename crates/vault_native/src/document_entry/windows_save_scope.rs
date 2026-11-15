@@ -228,6 +228,22 @@ pub(crate) fn publish_active_save(
     }
 }
 
+pub(crate) fn open_save_transaction(
+    path: &std::path::Path,
+    publication: &std::sync::Arc<ActivePublication>,
+) -> Result<
+    std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+    vault_application::storage::StorageError,
+> {
+    let publication = publication.clone();
+    vault_storage::windows_transaction::open_transaction(
+        path,
+        transaction_file_stamp,
+        move |mutation| publish_active_save(mutation, &publication, |_| Ok(())),
+    )
+    .map(Into::into)
+}
+
 pub(super) fn publish_automatic_backup(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     directory: &std::path::Path,

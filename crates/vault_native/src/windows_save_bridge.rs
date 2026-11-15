@@ -74,9 +74,8 @@ pub unsafe extern "C" fn kl_windows_acceptance_prepare_restore(
     length: usize,
     registration: *mut u64,
 ) -> u32 {
-    use crate::document_entry::{
-        windows_publication::transaction_file_stamp,
-        windows_save_scope::{ActivePublication, publish_active_save, register_restore},
+    use crate::document_entry::windows_save_scope::{
+        ActivePublication, open_save_transaction, register_restore,
     };
     use std::sync::Arc;
     guard(|| {
@@ -87,13 +86,8 @@ pub unsafe extern "C" fn kl_windows_acceptance_prepare_restore(
         let (path, app_data) =
             acceptance_paths(unsafe { crate::bytes(selection, length, 32768)? })?;
         let publication = Arc::new(ActivePublication::default());
-        let publish = publication.clone();
-        let transaction = vault_storage::windows_transaction::open_transaction(
-            &path,
-            transaction_file_stamp,
-            move |mutation| publish_active_save(mutation, &publish, |_| Ok(())),
-        )
-        .map_err(crate::recovery_inspection::storage_status)?;
+        let transaction = open_save_transaction(&path, &publication)
+            .map_err(crate::recovery_inspection::storage_status)?;
         let id = register_restore(
             host,
             source,
@@ -101,7 +95,7 @@ pub unsafe extern "C" fn kl_windows_acceptance_prepare_restore(
             app_data.join("Recovery"),
             app_data,
             publication,
-            transaction.into(),
+            transaction,
         )?;
         unsafe { registration.write(id) };
         Ok(())
