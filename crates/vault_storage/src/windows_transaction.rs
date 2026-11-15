@@ -56,6 +56,10 @@ enum Mutation<'a> {
 }
 
 impl NamespaceMutation<'_> {
+    pub fn is_removal(&self) -> bool {
+        matches!(self.0, Mutation::Remove(_))
+    }
+
     pub fn replacement(&self) -> Option<WindowsReplacement<'_>> {
         match self.0 {
             Mutation::Replace(from, to, stamp, candidate_hash) => Some(WindowsReplacement {

@@ -93,9 +93,18 @@ type SaveAuthority = (
     vault_application::save::SaveTicket,
 );
 
+#[derive(Clone)]
+enum PublicationAuthority {
+    Save(SaveAuthority),
+    Cleanup(
+        std::sync::Arc<vault_application::CoreHost>,
+        vault_application::editing_authorization::EditingAuthorizationWitness,
+    ),
+}
+
 #[derive(Default)]
 pub(crate) struct ActivePublication(
-    std::sync::Mutex<Option<(SaveAuthority, std::thread::ThreadId)>>,
+    std::sync::Mutex<Option<(PublicationAuthority, std::thread::ThreadId)>>,
 );
 
 impl ActivePublication {
@@ -104,16 +113,32 @@ impl ActivePublication {
         host: &std::sync::Arc<vault_application::CoreHost>,
         ticket: vault_application::save::SaveTicket,
     ) -> Result<PublicationGuard<'_>, vault_application::storage::StorageError> {
+        self.begin_with(PublicationAuthority::Save((host.clone(), ticket)))
+    }
+
+    fn begin_with(
+        &self,
+        authority: PublicationAuthority,
+    ) -> Result<PublicationGuard<'_>, vault_application::storage::StorageError> {
         use vault_application::storage::StorageError;
         let mut active = self.0.lock().map_err(|_| StorageError::Unavailable)?;
         if active.is_some() {
             return Err(StorageError::Conflict);
         }
-        *active = Some(((host.clone(), ticket), std::thread::current().id()));
+        *active = Some((authority, std::thread::current().id()));
         Ok(PublicationGuard(self))
     }
 
+    #[cfg(test)]
     pub(super) fn current(&self) -> std::io::Result<Option<SaveAuthority>> {
+        match self.current_authority()? {
+            Some(PublicationAuthority::Save(authority)) => Ok(Some(authority)),
+            Some(_) => Err(std::io::ErrorKind::PermissionDenied.into()),
+            None => Ok(None),
+        }
+    }
+
+    fn current_authority(&self) -> std::io::Result<Option<PublicationAuthority>> {
         let active = self
             .0
             .lock()
@@ -171,10 +196,15 @@ pub(crate) fn publish_active_save(
     publication: &ActivePublication,
     checkpoint: impl Fn(&str) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let (host, ticket) = publication
-        .current()?
-        .ok_or(std::io::ErrorKind::PermissionDenied)?;
-    super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
+    match publication.current_authority()? {
+        Some(PublicationAuthority::Save((host, ticket))) => {
+            super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
+        }
+        Some(PublicationAuthority::Cleanup(host, witness)) if mutation.is_removal() => host
+            .publish_editing_authorization(witness, || mutation.execute())
+            .map_err(|_| std::io::ErrorKind::PermissionDenied)?,
+        _ => Err(std::io::ErrorKind::PermissionDenied.into()),
+    }
 }
 
 pub(super) fn publish_automatic_backup(
@@ -704,8 +734,7 @@ pub(crate) fn register_restore(
 ) -> Result<u64, crate::Status> {
     let host = crate::hosts().get(owner)?;
     let witness = restore_source_witness(&host, source)?;
-    observe_selected_transaction(owner, source, &path, transaction.as_ref())
-        .map_err(crate::recovery_inspection::storage_status)?;
+    open_checked_path(owner, source, &path)?;
     let id = vault_application::allocate_handle()?;
     let mut restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
     restores.insert(
@@ -1064,6 +1093,22 @@ pub(crate) fn authorize_editing(
             Some((writer, authority)),
         )?;
         let attempt = host.save_status(writer)?.attempt;
+        if attempt.is_some() {
+            open_checked_path(owner, source, &scope.path)?;
+            let name = scope
+                .path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or(Status::InvalidArgument)?;
+            let _guard = scope
+                .publication
+                .begin_with(PublicationAuthority::Cleanup(host.clone(), witness))
+                .map_err(crate::recovery_inspection::storage_status)?;
+            scope
+                .transaction
+                .recover(name)
+                .map_err(crate::recovery_inspection::storage_status)?;
+        }
         let observed =
             observe_selected_transaction(owner, source, &scope.path, scope.transaction.as_ref())
                 .map_err(crate::recovery_inspection::storage_status)?;
