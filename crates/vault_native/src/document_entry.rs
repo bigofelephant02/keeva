@@ -204,6 +204,27 @@ fn publish_transaction_probe_with_fence(
 }
 
 #[cfg(all(test, windows))]
+fn observe_selected_transaction(
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+) -> Result<vault_application::storage::EncryptedSnapshot, vault_application::storage::StorageError> {
+    use vault_application::storage::{MAX_SNAPSHOT_BYTES, StorageError};
+    let selected = open_checked_path(owner, source, path).map_err(|_| StorageError::Conflict)?;
+    let name = path.file_name().and_then(|name| name.to_str()).ok_or(StorageError::InvalidLocator)?;
+    let observed = transaction.read_snapshot(name)?;
+    let mut selected_bytes = Vec::new();
+    (&selected).take(MAX_SNAPSHOT_BYTES as u64 + 1)
+        .read_to_end(&mut selected_bytes)
+        .map_err(|_| StorageError::Unavailable)?;
+    if selected_bytes != observed.bytes {
+        return Err(StorageError::Conflict);
+    }
+    Ok(observed)
+}
+
+#[cfg(all(test, windows))]
 #[test]
 #[ignore = "requires a dedicated Windows test volume with 1–12 MiB free"]
 fn windows_transaction_preserves_original_on_real_disk_full() {
@@ -586,11 +607,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id, update_existing| {
         let source = open(owner, path.to_str().unwrap()).unwrap();
         let canonical = path.canonicalize().unwrap();
-        let mut selected = open_checked_path(owner, source, &canonical).unwrap();
-        let mut selected_bytes = Vec::new();
-        selected.read_to_end(&mut selected_bytes).unwrap();
-        assert_eq!(selected_bytes, base.bytes);
-        drop(selected);
+        let authorized = observe_selected_transaction(owner, source, &canonical, &*transaction).unwrap();
+        assert_eq!(authorized.version, base.version);
+        assert_eq!(authorized.bytes, base.bytes);
         let token = editor
             .unlock_source(
                 &vault_kdbx::EditableKdbxCodec,
@@ -936,13 +955,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     crate::api::close_document_host(owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
-    let original = transaction.read_snapshot(name).unwrap();
     let canonical = path.canonicalize().unwrap();
-    let mut selected = open_checked_path(restart_owner, source, &canonical).unwrap();
-    let mut selected_bytes = Vec::new();
-    selected.read_to_end(&mut selected_bytes).unwrap();
-    assert_eq!(selected_bytes, original.bytes);
-    drop(selected);
+    let original = observe_selected_transaction(restart_owner, source, &canonical, &*transaction).unwrap();
     let root = directory.path().to_str().unwrap().as_bytes();
     let original_path = path.to_str().unwrap().as_bytes();
     let mut registration = 0;
