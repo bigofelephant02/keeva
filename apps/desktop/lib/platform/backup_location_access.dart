@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import '../src/rust/api.dart' as core;
 
 /// Display-only location metadata. Bookmarks and write authority stay native.
@@ -44,8 +46,8 @@ class BackupLocationSnapshot {
         (path.isEmpty ||
             path.codeUnits.any((value) => value < 32 || value == 127) ||
             !(path.startsWith('/') ||
-                RegExp(r'^[A-Za-z]:[\/]').hasMatch(path) ||
-                path.startsWith('\\'))))
+                RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path) ||
+                path.startsWith(r'\\'))))
       return null;
     return BackupLocationSnapshot(
       isDefault: raw['isDefault'] as bool,
@@ -63,4 +65,32 @@ abstract interface class BackupLocationAccess {
   /// A null result represents cancellation of the directory picker.
   Future<BackupLocationSnapshot?> choose();
   Future<BackupLocationSnapshot> useDefault();
+}
+class ChannelBackupLocationAccess implements BackupLocationAccess {
+  const ChannelBackupLocationAccess(this.channel);
+
+  final MethodChannel channel;
+
+  Future<BackupLocationSnapshot?> _request(
+    String method, {
+    bool canCancel = false,
+  }) async {
+    final raw = await channel.invokeMethod<Object>(method);
+    if (raw == null && canCancel) return null;
+    final location = BackupLocationSnapshot.parse(raw);
+    if (location == null) throw PlatformException(code: 'file_access');
+    return location;
+  }
+
+  @override
+  Future<BackupLocationSnapshot> read() async =>
+      (await _request('readBackupLocation'))!;
+
+  @override
+  Future<BackupLocationSnapshot?> choose() =>
+      _request('chooseBackupLocation', canCancel: true);
+
+  @override
+  Future<BackupLocationSnapshot> useDefault() async =>
+      (await _request('useDefaultBackupLocation'))!;
 }

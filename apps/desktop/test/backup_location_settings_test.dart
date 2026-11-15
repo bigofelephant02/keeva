@@ -147,6 +147,7 @@ void main() {
 
   test('location snapshots reject missing fields, wrong types, relative paths and hidden authority', () {
     expect(BackupLocationSnapshot.parse(location()), isNotNull);
+    expect(BackupLocationSnapshot.parse(location(path: r'C:\Synthetic\Backups')), isNotNull);
     for (final key in ['isDefault', 'path', 'available', 'canChange']) {
       final raw = location()..remove(key);
       expect(BackupLocationSnapshot.parse(raw), isNull);
@@ -156,6 +157,8 @@ void main() {
       {},
       {...location(), 'path': ''},
       {...location(), 'path': 'relative'},
+      {...location(), 'path': r'C:relative'},
+      {...location(), 'path': r'\relative'},
       {...location(), 'path': '/synthetic\nprivate'},
       {...location(), 'available': 'true'},
       {...location(), 'bookmark': 'private'},

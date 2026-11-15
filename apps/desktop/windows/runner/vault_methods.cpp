@@ -22,7 +22,7 @@ using Result = flutter::MethodResult<Value>;
 using Microsoft::WRL::ComPtr;
 
 void ChooseFile(HWND owner, Result& result, const std::wstring* proposed = nullptr,
-                std::string* picked = nullptr, bool vault = true) {
+                std::string* picked = nullptr, bool vault = true, bool folder = false) {
   ComPtr<IFileDialog> dialog;
   HRESULT status = CoCreateInstance(proposed ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
       CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf()));
@@ -32,7 +32,7 @@ void ChooseFile(HWND owner, Result& result, const std::wstring* proposed = nullp
   }
   if (SUCCEEDED(status)) {
     status = dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
-        FOS_NOCHANGEDIR | (proposed ? 0 : FOS_FILEMUSTEXIST));
+        FOS_NOCHANGEDIR | (folder ? FOS_PICKFOLDERS : (proposed ? 0 : FOS_FILEMUSTEXIST)));
   }
   if (SUCCEEDED(status) && proposed && vault) status = dialog->SetDefaultExtension(L"kdbx");
   if (SUCCEEDED(status) && proposed) status = dialog->SetFileName(proposed->c_str());
@@ -65,6 +65,74 @@ std::filesystem::path AppDirectory() {
   const auto directory = std::filesystem::path(root) / L"Keelune";
   CoTaskMemFree(root);
   return directory;
+}
+
+void BackupLocation(HWND owner, const std::string& method, Result& result) {
+  const auto root = AppDirectory();
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  const auto read = dll ? reinterpret_cast<decltype(&kl_backup_location_read)>(
+      GetProcAddress(dll, "kl_backup_location_read")) : nullptr;
+  const auto write = dll ? reinterpret_cast<decltype(&kl_backup_location_write)>(
+      GetProcAddress(dll, "kl_backup_location_write")) : nullptr;
+  std::error_code error;
+  if (root.empty() || !read || !write) {
+    result.Error("file_access");
+    return;
+  }
+  std::filesystem::create_directories(root, error);
+  const auto directory = Utf8FromUtf16(root.c_str());
+  if (error || directory.empty()) {
+    result.Error("file_access");
+    return;
+  }
+  const auto* directory_bytes = reinterpret_cast<const uint8_t*>(directory.data());
+  if (method != "readBackupLocation") {
+    std::string selected;
+    if (method == "chooseBackupLocation") {
+      ChooseFile(owner, result, nullptr, &selected, false, true);
+      if (selected.empty()) return;
+    }
+    if (write(directory_bytes, directory.size(),
+              reinterpret_cast<const uint8_t*>(selected.data()), selected.size(), 0) != KL_OK) {
+      result.Error("file_access");
+      return;
+    }
+  }
+  // One bounded read avoids a change in reference size between two calls.
+  std::string selected(128 * 1024, '\0');
+  size_t size = 0;
+  const auto status = read(directory_bytes, directory.size(),
+      reinterpret_cast<uint8_t*>(selected.data()), selected.size(), &size);
+  if (status != KL_OK && status != KL_NOT_FOUND) {
+    result.Error("file_access");
+    return;
+  }
+  selected.resize(size);
+  const bool is_default = selected.empty();
+  auto destination = root / L"Backups";
+  if (!is_default) {
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        selected.data(), static_cast<int>(selected.size()), nullptr, 0);
+    if (length <= 0 || selected.find('\0') != std::string::npos) {
+      result.Error("file_access");
+      return;
+    }
+    std::wstring wide(length, L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        selected.data(), static_cast<int>(selected.size()), wide.data(), length);
+    destination = std::filesystem::path(wide);
+    if (!destination.is_absolute()) {
+      result.Error("file_access");
+      return;
+    }
+  }
+  if (is_default) std::filesystem::create_directories(destination, error);
+  const bool available = !error && std::filesystem::is_directory(destination, error);
+  result.Success(Value(flutter::EncodableMap{
+      {Value("isDefault"), Value(is_default)},
+      {Value("path"), Value(Utf8FromUtf16(destination.c_str()))},
+      {Value("available"), Value(available)},
+      {Value("canChange"), Value(true)}}));
 }
 
 void MetadataDirectory(Result& result) {
@@ -384,6 +452,10 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
   channel.SetMethodCallHandler([owner, targets = std::make_shared<std::map<std::string, CreationTarget>>()](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
       ChooseFile(owner, *result);
+    } else if (call.method_name() == "readBackupLocation" ||
+               call.method_name() == "chooseBackupLocation" ||
+               call.method_name() == "useDefaultBackupLocation") {
+      BackupLocation(owner, call.method_name(), *result);
     } else if (call.method_name() == "prepareAttachmentExportScope" ||
                call.method_name() == "closeAttachmentExportScope") {
       AttachmentScope(owner, call.arguments(),

@@ -8,6 +8,7 @@ import 'android_secure_input.dart';
 import 'protected_clipboard.dart';
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
+import 'backup_location_access.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
 import 'content_actions.dart';
@@ -91,6 +92,7 @@ PlatformServices _documentServices({
   Future<String?> Function()? legacyPaneWidths,
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
+  BackupLocationAccess? backupLocation,
   SecureInputAccess Function(InputPrivacyContext)? secureInput,
 }) {
   final metadata = RustWorkspaceMetadata(
@@ -122,6 +124,7 @@ PlatformServices _documentServices({
     ),
     vaultCreationAccess: creation,
     attachmentExportAccess: attachmentExport,
+    backupLocationAccess: backupLocation,
   );
 }
 
@@ -140,6 +143,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       creation: const ChannelVaultCreationAccess(channel),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
+      backupLocation: const ChannelBackupLocationAccess(channel),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
     );
