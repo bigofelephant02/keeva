@@ -256,11 +256,8 @@ fn transactional_replace_probe(
             io::Error::other(vault_storage::windows_transaction::ReplacementConflict)
         }
     };
-    if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
     let old = unsafe {
-        CreateFileTransactedW(displaced.as_ptr(), 0x80000000, 7, null, 3, 0x00200000,
+        CreateFileTransactedW(to.as_ptr(), 0xc0000000, 7, null, 3, 0x00200000,
             null, tx, std::ptr::null_mut(), null)
     };
     if old as isize == -1 {
@@ -268,7 +265,12 @@ fn transactional_replace_probe(
     }
     let file = unsafe { File::from_raw_handle(old) };
     let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
-    if observed.volume != expected_identity.volume || observed.identifier != expected_identity.file_id {
+    let (last_write, change_time) = file_write_times(&file).ok_or(io::ErrorKind::Unsupported)?;
+    if observed.volume != expected_identity.volume
+        || observed.identifier != expected_identity.file_id
+        || last_write != expected_identity.last_write
+        || change_time != expected_identity.change_time
+    {
         drop(file);
         return Err(conflict());
     }
@@ -277,6 +279,10 @@ fn transactional_replace_probe(
     file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
         return Err(conflict());
+    }
+    park_transaction_probe_at("NativeOriginalVerified")?;
+    if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
+        return Err(io::Error::last_os_error());
     }
     if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());
@@ -601,6 +607,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         ("BackupSynced", Recovery::Aborted, false),
         ("IntentSynced", Recovery::Aborted, false),
         ("BeforePublish", Recovery::Aborted, false),
+        ("NativeOriginalVerified", Recovery::Aborted, false),
         ("BeforeNativeCommit", Recovery::Aborted, false),
         ("AfterNativeCommit", Recovery::Published, true),
         ("Published", Recovery::Published, true),
@@ -646,10 +653,15 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             let _ = send.send(reached);
         });
         let reached = receive.recv_timeout(Duration::from_secs(10));
+        let external_open = (point == "NativeOriginalVerified" && reached == Ok(true))
+            .then(|| std::fs::OpenOptions::new().write(true).open(&path));
         let terminated = child.kill();
         let status = child.wait().unwrap();
         reader.join().unwrap();
         assert_eq!(reached, Ok(true), "checkpoint {point:?}");
+        if let Some(result) = external_open {
+            assert!(result.is_err(), "native transaction did not isolate the verified original");
+        }
         terminated.unwrap();
         assert!(!status.success(), "checkpoint {point:?}");
         assert_eq!(
