@@ -97,7 +97,13 @@ void DecodeQrImage(const uint8_t* bytes, size_t size, Result& result) {
 void SelectQrImage(HWND owner, Result& result) {
   std::string path;
 #ifdef KEELUNE_HEADLESS_INTEGRATION
-  result.Success();
+  wchar_t synthetic[MAX_PATH]{};
+  const auto synthetic_length = GetEnvironmentVariableW(L"KEELUNE_SYNTHETIC_QR", synthetic, MAX_PATH);
+  if (!synthetic_length || synthetic_length >= MAX_PATH) {
+    result.Success();
+    return;
+  }
+  path = Utf8FromUtf16(synthetic);
 #else
   ChooseFile(owner, result, nullptr, &path, false);
 #endif
@@ -555,7 +561,11 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
         } else if (call.method_name() == "selectTotpQrImage") {
           SelectQrImage(owner, *result);
         } else if (call.method_name() == "pasteTotpQrImage") {
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+          result->Error("qr_image");
+#else
           PasteQrImage(owner, *result);
+#endif
         } else if (call.method_name() == "openPreparedWebsite") {
           result->Success(Value(OpenWebsite(owner, call.arguments())));
         } else {

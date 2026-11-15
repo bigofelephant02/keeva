@@ -45,6 +45,13 @@ void main() {
   final production = createPlatformServices(TargetPlatform.windows);
   final runtime = SharedCoreRuntime(production.requireCoreRuntime());
 
+  testWidgets('Windows selected QR image reaches the Rust decoder', (_) async {
+    await runtime.initialize();
+    final images = production.totpQrImages!;
+    expect(await images.select(), 'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP');
+    await expectLater(images.paste(), throwsA(isA<PlatformException>()));
+  });
+
   testWidgets('Windows creation form publishes through the native create-only scope', (tester) async {
     final directory = await Directory.systemTemp.createTemp('keelune-create-form-');
     addTearDown(() => directory.delete(recursive: true));
