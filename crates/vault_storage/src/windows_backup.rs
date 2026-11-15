@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
     backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES},
-    storage::StorageError,
+    storage::{MAX_SNAPSHOT_BYTES, StorageError},
 };
 
 pub fn ensure_snapshot(
@@ -14,6 +14,9 @@ pub fn ensure_snapshot(
     kind: BackupKind,
     encrypted: &[u8],
 ) -> Result<BackupDescriptor, StorageError> {
+    if limit == 0 || encrypted.is_empty() || encrypted.len() > MAX_SNAPSHOT_BYTES {
+        return Err(StorageError::ResourceLimit);
+    }
     use std::os::windows::fs::OpenOptionsExt;
     let identity = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
     let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
@@ -81,7 +84,9 @@ pub fn ensure_snapshot(
                     .file_name()
                     .map_err(|_| StorageError::InvalidLocator)?,
             );
-            (WindowsFile { destination: &path }).read()?;
+            if (WindowsFile { destination: &path }).read()?.bytes.is_empty() {
+                return Err(StorageError::RecoveryRequired);
+            }
             return Ok(previous.clone());
         }
     }
