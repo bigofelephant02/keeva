@@ -35,9 +35,14 @@ enum Mutation<'a> {
 }
 
 impl NamespaceMutation<'_> {
-    pub fn replacement(&self) -> Option<(&Path, &Path, [u8; 32])> {
+    pub fn replacement(&self) -> Option<(&Path, &Path, [u8; 32], WindowsFileStamp)> {
         match self.0 {
-            Mutation::Replace(from, to, stamp) => Some((from, to, stamp.hash)),
+            Mutation::Replace(from, to, stamp) => Some((from, to, stamp.hash, WindowsFileStamp {
+                volume: stamp.dev,
+                file_id: stamp.file_id,
+                last_write: stamp.modified.0,
+                change_time: stamp.changed.0,
+            })),
             _ => None,
         }
     }

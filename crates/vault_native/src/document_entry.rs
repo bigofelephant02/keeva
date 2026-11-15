@@ -169,10 +169,18 @@ fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
+    for replace_same_bytes in [false, true] {
+        assert_transaction_preserves_late_change(replace_same_bytes);
+    }
+}
+
+#[cfg(all(test, windows))]
+fn assert_transaction_preserves_late_change(replace_same_bytes: bool) {
     let directory = tempfile::tempdir().unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
+    let external: &[u8] = if replace_same_bytes { b"original" } else { b"external" };
     let transaction = vault_storage::windows_transaction::open_probe(
         &path,
         probe_file_identity,
@@ -180,11 +188,17 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
             if let Some(expected) = mutation.expected_replacement_hash(&path) {
                 use sha2::{Digest, Sha256};
                 assert_eq!(expected, <[u8; 32]>::from(Sha256::digest(b"original")));
-                std::fs::write(&path, b"external")?;
+                if replace_same_bytes {
+                    let copy = directory.path().join("external-copy.kdbx");
+                    std::fs::write(&copy, external)?;
+                    std::fs::rename(&copy, &path)?;
+                } else {
+                    std::fs::write(&path, external)?;
+                }
             }
             match mutation.replacement() {
-                Some((from, to, hash)) => {
-                    let failure = transactional_replace_probe(from, to, hash).unwrap_err();
+                Some((from, to, hash, identity)) => {
+                    let failure = transactional_replace_probe(from, to, hash, identity).unwrap_err();
                     assert_eq!(failure.kind(), std::io::ErrorKind::AlreadyExists);
                     Err(failure)
                 }
@@ -195,7 +209,7 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
-    assert!(std::fs::read(&path).unwrap() == b"external", "late external write was lost");
+    assert!(std::fs::read(&path).unwrap() == external, "late external write was lost");
     assert!(result.is_err());
 }
 
@@ -204,6 +218,7 @@ fn transactional_replace_probe(
     from: &std::path::Path,
     to: &std::path::Path,
     expected: [u8; 32],
+    expected_identity: vault_storage::windows_transaction::WindowsFileStamp,
 ) -> std::io::Result<()> {
     use sha2::{Digest, Sha256};
     use std::{fs::File, io, os::windows::{ffi::OsStrExt, io::{FromRawHandle, OwnedHandle, RawHandle, AsRawHandle}}};
@@ -244,6 +259,10 @@ fn transactional_replace_probe(
         return Err(io::Error::last_os_error());
     }
     let file = unsafe { File::from_raw_handle(old) };
+    let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
+    if observed.volume != expected_identity.volume || observed.identifier != expected_identity.file_id {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
@@ -266,7 +285,7 @@ fn publish_transaction_probe(
     mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
 ) -> std::io::Result<()> {
     match mutation.replacement() {
-        Some((from, to, expected)) => transactional_replace_probe(from, to, expected),
+        Some((from, to, expected, identity)) => transactional_replace_probe(from, to, expected, identity),
         None => mutation.execute(),
     }
 }
