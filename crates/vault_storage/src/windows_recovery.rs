@@ -148,10 +148,17 @@ impl RecoveryDirectory<'_> {
         &self,
         host: &vault_application::CoreHost,
         ticket: vault_application::recovery_retirement::RecoveryRetirementTicket,
-        observed: &[u8],
+        original: &Path,
         fingerprint: [u8; 32],
     ) -> Result<(), StorageError> {
         use vault_application::save::RecoveryDisposition;
+        use vault_application::storage::MAX_SNAPSHOT_BYTES;
+        let original = WindowsFile {
+            destination: original,
+        };
+        let (_, _original_directories) = original.pin_destination()?;
+        let (snapshot, _original_guard) = original.read_guarded(MAX_SNAPSHOT_BYTES)?;
+        let observed = &snapshot.bytes;
         let check = || {
             host.check_recovery_retirement_original(ticket, observed)
                 .map_err(|_| StorageError::Conflict)
@@ -515,7 +522,7 @@ mod tests {
             .prepare_recovery_retirement(source, epoch, state.generation)
             .unwrap();
         for _ in 0..2 {
-            read.retire_saved(&host, ticket, &committed.bytes, record.fingerprint())
+            read.retire_saved(&host, ticket, &destination, record.fingerprint())
                 .unwrap();
         }
         host.finish_recovery_retirement(ticket).unwrap();

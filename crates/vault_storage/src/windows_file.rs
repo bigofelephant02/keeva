@@ -124,6 +124,13 @@ impl<'a> WindowsFile<'a> {
     }
 
     pub(crate) fn read_bounded(&self, limit: usize) -> Result<EncryptedSnapshot, StorageError> {
+        self.read_guarded(limit).map(|(snapshot, _file)| snapshot)
+    }
+
+    pub(crate) fn read_guarded(
+        &self,
+        limit: usize,
+    ) -> Result<(EncryptedSnapshot, File), StorageError> {
         let file = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
@@ -144,10 +151,13 @@ impl<'a> WindowsFile<'a> {
         (&file)
             .read_exact(&mut bytes)
             .map_err(|_| StorageError::Unavailable)?;
-        Ok(EncryptedSnapshot {
-            bytes,
-            version: StorageVersion(1),
-        })
+        Ok((
+            EncryptedSnapshot {
+                bytes,
+                version: StorageVersion(1),
+            },
+            file,
+        ))
     }
 }
 
