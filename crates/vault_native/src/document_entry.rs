@@ -1034,6 +1034,10 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ).unwrap();
     assert!(repeated_publication.is_none());
     assert!(confirmed.is_clean_at(1));
+    let registration = register_recovery_read(source);
+    let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
+    assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::AlreadySaved));
+    assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
     let backup_bytes = std::fs::read(&backup_path).unwrap();
     assert_eq!(backup_bytes, base.bytes);
     let backup_host = vault_application::CoreHost::default();
