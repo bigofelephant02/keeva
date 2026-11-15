@@ -292,6 +292,7 @@ mod tests {
             destination: &destination,
         };
         let (parent, _directories) = file.pin_destination().unwrap();
+        let directory_for_sync = open_directory_for_sync(parent).unwrap();
         host.save_check_base(binding, &file.read().unwrap())
             .unwrap();
         let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
@@ -327,6 +328,10 @@ mod tests {
         if interruption.as_deref() == Some("after") {
             // Stop without running Core completion or dropping Rust guards.
             std::process::exit(73);
+        }
+        directory_for_sync.sync_all().unwrap();
+        if interruption.as_deref() == Some("after-sync") {
+            std::process::exit(76);
         }
         let committed = file.read().unwrap();
         let status = host
@@ -531,6 +536,15 @@ mod tests {
                 Some(73),
                 "expected interruption after publication"
             );
+            let published = file.read().unwrap();
+            let (after_publish, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
+            assert!(matches!(
+                after_publish.disposition(id, &published.bytes).unwrap(),
+                vault_application::save::RecoveryDisposition::AlreadySaved
+            ));
+            std::fs::write(&destination, &original).unwrap();
+            assert_eq!(resume("after-sync").status.code(), Some(76));
+            assert_eq!(file.read().unwrap().bytes, published.bytes);
         }
         let committed = file.read().unwrap();
         let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
