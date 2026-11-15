@@ -197,6 +197,26 @@ mod tests {
             .unwrap();
         let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
         assert_eq!(plan.encrypted(), record.encrypted());
+        let destination = directory.join("synthetic.kdbx");
+        let file = WindowsFile {
+            destination: &destination,
+        };
+        let (parent, _directories) = file.pin_destination().unwrap();
+        host.save_check_base(binding, &file.read().unwrap())
+            .unwrap();
+        let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
+        host.save_begin(plan.ticket).unwrap();
+        host.save_publication(plan.ticket, || staged.persist(&destination))
+            .unwrap()
+            .unwrap();
+        let committed = file.read().unwrap();
+        let status = host
+            .save_complete(
+                plan.ticket,
+                vault_application::save::CommitOutcome::Committed(committed),
+            )
+            .unwrap();
+        assert!(status.is_clean_at(1));
     }
 
     #[test]
@@ -322,43 +342,12 @@ mod tests {
             assert!(status.status.success(), "independent recovery test failed");
             assert!(String::from_utf8_lossy(&status.stdout).contains("1 passed"));
         }
-        let host = CoreHost::default();
-        let source = host.source_create().unwrap();
-        let read_ticket = host.source_read_begin(source).unwrap();
-        host.source_read_publish(read_ticket, &unchanged.bytes)
-            .unwrap();
-        let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
-        let (token, binding) = host
-            .unlock_recovery_source(
-                &EditableKdbxCodec,
-                source,
-                id,
-                &record,
-                &unchanged,
-                UnlockCredentials {
-                    password: Some("fixture-only"),
-                    keyfile: None,
-                },
-            )
-            .unwrap();
-        let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
-        let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
-        host.save_begin(plan.ticket).unwrap();
-        host.save_publication(plan.ticket, || staged.persist(&destination))
-            .unwrap()
-            .unwrap();
         let committed = file.read().unwrap();
+        let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
         assert!(matches!(
             record.disposition(id, &committed.bytes).unwrap(),
             vault_application::save::RecoveryDisposition::AlreadySaved
         ));
-        let status = host
-            .save_complete(
-                plan.ticket,
-                vault_application::save::CommitOutcome::Committed(committed),
-            )
-            .unwrap();
-        assert!(status.is_clean_at(1));
         let backup_path = parent.join(backup.file_name().unwrap());
         assert_eq!(std::fs::read(&backup_path).unwrap(), original);
         if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
