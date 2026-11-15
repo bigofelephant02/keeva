@@ -21,6 +21,12 @@ pub(crate) fn private_options() -> OpenOptions {
             .mode(0o600)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    }
     options
 }
 
@@ -28,6 +34,14 @@ pub(crate) fn require_private_file(file: &File) -> Result<(), Error> {
     let metadata = file.metadata().map_err(|_| Error::Internal)?;
     if !metadata.is_file() {
         return Err(Error::InvalidDatabase);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(Error::InvalidDatabase);
+        }
     }
     #[cfg(unix)]
     {
