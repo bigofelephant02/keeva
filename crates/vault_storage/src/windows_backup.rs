@@ -312,6 +312,30 @@ mod tests {
     use vault_application::backup::BackupKind;
 
     #[test]
+    fn pending_backup_keeps_its_limit_until_the_next_transaction() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        ensure_snapshot(root, id, 2, 1, BackupKind::Automatic, b"first").unwrap();
+        let path = root.join(format!("index-{id}.json"));
+        let reader = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(path)
+            .unwrap();
+        assert_eq!(
+            ensure_snapshot(root, id, 2, 86_401, BackupKind::HighRisk, b"second"),
+            Err(StorageError::CommitUncertain),
+        );
+        drop(reader);
+        ensure_snapshot(root, id, 1, 86_402, BackupKind::HighRisk, b"second").unwrap();
+        assert_eq!(read_index(root, id, 1).unwrap().entries().len(), 2);
+        ensure_snapshot(root, id, 1, 86_403, BackupKind::HighRisk, b"third").unwrap();
+        assert_eq!(read_index(root, id, 1).unwrap().entries().len(), 1);
+    }
+
+    #[test]
     fn resumes_rotation_when_an_old_snapshot_was_open() {
         use std::os::windows::fs::OpenOptionsExt;
 
