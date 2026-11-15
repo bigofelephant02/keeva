@@ -175,7 +175,9 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
         &path,
         probe_file_identity,
         |mutation| {
-            if mutation.replaces(&path) {
+            if let Some(expected) = mutation.expected_replacement_hash(&path) {
+                use sha2::{Digest, Sha256};
+                assert_eq!(expected, <[u8; 32]>::from(Sha256::digest(b"original")));
                 std::fs::write(&path, b"external")?;
             }
             mutation.execute()

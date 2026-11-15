@@ -29,13 +29,17 @@ pub struct NamespaceMutation<'a>(Mutation<'a>);
 
 enum Mutation<'a> {
     Rename(&'a Path, &'a Path),
+    Replace(&'a Path, &'a Path, &'a Stamp),
     Link(&'a Path, &'a Path),
     Remove(&'a Path),
 }
 
 impl NamespaceMutation<'_> {
-    pub fn replaces(&self, target: &Path) -> bool {
-        matches!(self.0, Mutation::Rename(_, destination) if destination == target)
+    pub fn expected_replacement_hash(&self, target: &Path) -> Option<[u8; 32]> {
+        match self.0 {
+            Mutation::Replace(_, destination, stamp) if destination == target => Some(stamp.hash),
+            _ => None,
+        }
     }
 
     pub fn links_to(&self, target: &Path) -> bool {
@@ -44,7 +48,7 @@ impl NamespaceMutation<'_> {
 
     pub fn execute(self) -> io::Result<()> {
         match self.0 {
-            Mutation::Rename(from, to) => fs::rename(from, to),
+            Mutation::Rename(from, to) | Mutation::Replace(from, to, _) => fs::rename(from, to),
             Mutation::Link(from, to) => fs::hard_link(from, to),
             Mutation::Remove(path) => fs::remove_file(path),
         }
@@ -198,6 +202,10 @@ where
 
     fn rename(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
         (self.publish)(NamespaceMutation(Mutation::Rename(from, to)))
+    }
+
+    fn replace_observed(&self, from: &PathBuf, to: &PathBuf, observed: &Stamp) -> io::Result<()> {
+        (self.publish)(NamespaceMutation(Mutation::Replace(from, to, observed)))
     }
 
     fn link(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {

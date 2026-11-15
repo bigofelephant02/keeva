@@ -117,6 +117,14 @@ pub(crate) trait Directory: Send + Sync {
     fn create_new(&self, path: &Self::Location) -> Result<File, StorageError>;
     fn lock(&self, path: &Self::Location) -> Result<File, StorageError>;
     fn rename(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()>;
+    fn replace_observed(
+        &self,
+        from: &Self::Location,
+        to: &Self::Location,
+        _observed: &Stamp,
+    ) -> io::Result<()> {
+        self.rename(from, to)
+    }
     fn link(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()>;
     /// Publish without replacement. May consume the staged source; cleanup is idempotent.
     fn publish_new(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()> {
@@ -332,9 +340,9 @@ impl<D: Directory> Transaction<D> {
         {
             return Err(StorageError::Conflict);
         }
-        if expected.is_some() {
+        if let Some(stamp) = &expected_stamp {
             self.directory
-                .rename(&paths.new, &paths.target)
+                .replace_observed(&paths.new, &paths.target, stamp)
                 .map_err(uncertain)?;
         } else {
             // Create-only publication also excludes non-cooperating creators.
