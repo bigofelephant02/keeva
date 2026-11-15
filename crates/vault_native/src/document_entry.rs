@@ -989,7 +989,38 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let mut forged = restored.clone();
     forged.epoch = 0;
     assert!(matches!(crate::unlock_handoff::claim_recovery(&forged), Err(Error::StaleEpoch)));
-    crate::unlock_handoff::claim_recovery(&restored).unwrap();
+    let mut handoff = std::pin::pin!(crate::unlock_handoff::run(
+        restart_owner,
+        source,
+        true,
+        false,
+        None,
+        Some(restore_registration),
+        || std::future::ready(crate::api::BridgeUnlockAuthentication {
+            unlock: Some(crate::api::BridgeVaultUnlock {
+                host: restored.host,
+                source: restored.source,
+                session_handle: restored.session_handle,
+                epoch: restored.epoch,
+                editable: true,
+                vault_name: restored.vault_name.clone(),
+            }),
+            recovery: Some(restored.clone()),
+        }),
+        |_| -> std::future::Ready<Option<crate::api::BridgeEditingAuthorization>> { panic!("recovery handoff requested ordinary editing authorization") },
+        |accepted, recovery| {
+            assert_eq!(accepted.writer, Some(restored.writer));
+            assert_eq!(recovery.unwrap().registration, restore_registration);
+            std::future::ready(true)
+        },
+        || std::future::ready(true),
+        || std::future::ready(true),
+    ));
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    let std::task::Poll::Ready(result) = std::future::Future::poll(handoff.as_mut(), &mut context) else {
+        panic!("synthetic handoff callbacks should resolve synchronously");
+    };
+    assert_eq!(result.unwrap().writer, Some(restored.writer));
     assert!(matches!(crate::unlock_handoff::claim_recovery(&restored), Err(Error::StaleEpoch)));
     let token = vault_application::SessionToken {
         handle: restored.session_handle,
