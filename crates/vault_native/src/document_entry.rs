@@ -195,6 +195,34 @@ fn observe_selected_transaction(
 }
 
 #[cfg(all(test, windows))]
+fn bind_windows_selected_editing(
+    host: &vault_application::CoreHost,
+    token: vault_application::SessionToken,
+    source: u64,
+    observed: &vault_application::storage::EncryptedSnapshot,
+) -> Result<u64, crate::Status> {
+    let state = host.host_snapshot()?;
+    let epoch = state.sources.iter()
+        .find(|selected| selected.handle == source)
+        .ok_or(crate::Status::InvalidHandle)?
+        .epoch;
+    let witness = host.prepare_editing_authorization(
+        token, source, epoch, state.generation, 0, None,
+    )?;
+    let binding = host.save_attach_formal(token, observed)?;
+    let authorize = || {
+        let authority = host.save_status(binding)?.authority;
+        let authorization = host.accept_editing_binding(witness, binding, authority)?;
+        host.check_editing_authorization_live(authorization.witness)
+    };
+    if let Err(error) = authorize() {
+        let _ = host.save_detach(binding);
+        return Err(error.into());
+    }
+    Ok(binding)
+}
+
+#[cfg(all(test, windows))]
 #[test]
 #[ignore = "requires a dedicated Windows test volume with 1–12 MiB free"]
 fn windows_transaction_preserves_original_on_real_disk_full() {
@@ -602,24 +630,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 },
             )
             .unwrap();
-        let state = editor.host_snapshot().unwrap();
-        let epoch = state
-            .sources
-            .iter()
-            .find(|selected| selected.handle == source)
-            .unwrap()
-            .epoch;
-        let witness = editor
-            .prepare_editing_authorization(token, source, epoch, state.generation, 0, None)
-            .unwrap();
-        let binding = editor.save_attach_formal(token, base).unwrap();
-        let authority = editor.save_status(binding).unwrap().authority;
-        let authorization = editor
-            .accept_editing_binding(witness, binding, authority)
-            .unwrap();
-        editor
-            .check_editing_authorization_live(authorization.witness)
-            .unwrap();
+        let binding = bind_windows_selected_editing(&editor, token, source, &authorized).unwrap();
         let fields = [vault_domain::FieldEdit {
             name: "Title".into(),
             value: EDITED.into(),
