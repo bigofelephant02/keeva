@@ -487,8 +487,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
-        let ticket = publication.lock().unwrap().clone();
-        if let Some((host, ticket, _)) = ticket {
+        let ticket = publication.current()?;
+        if let Some((host, ticket)) = ticket {
             return windows_publication::publish_save(
                 mutation,
                 &host,
@@ -632,11 +632,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     use vault_application::save::RecoveryId;
     let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), false);
+    let mut active = None;
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
-                *publication.lock().unwrap() = Some((editor.clone(), plan.ticket, std::thread::current().id()));
+                active = Some(publication.begin(&editor, plan.ticket).unwrap());
+                std::thread::scope(|scope| {
+                    scope.spawn(|| {
+                        assert_eq!(
+                            publication.current().err().unwrap().kind(),
+                            std::io::ErrorKind::PermissionDenied,
+                        );
+                    }).join().unwrap();
+                });
                 revoke_before_commit.store(true, Ordering::SeqCst);
             }
             Ok(())
@@ -645,7 +654,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert!(!revoke_before_commit.load(Ordering::SeqCst));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
-    *publication.lock().unwrap() = None;
+    drop(active);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
 
     for (point, outcome, published) in [

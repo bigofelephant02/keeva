@@ -87,25 +87,57 @@ pub(super) fn unlock_selected_recovery(
         .map_err(Into::into)
 }
 
-pub(super) type ActivePublication = std::sync::Mutex<
-    Option<(
-        std::sync::Arc<vault_application::CoreHost>,
-        vault_application::save::SaveTicket,
-        std::thread::ThreadId,
-    )>,
->;
+type SaveAuthority = (
+    std::sync::Arc<vault_application::CoreHost>,
+    vault_application::save::SaveTicket,
+);
 
-struct PublicationGuard<'a>(&'a ActivePublication);
+#[derive(Default)]
+pub(super) struct ActivePublication(
+    std::sync::Mutex<Option<(SaveAuthority, std::thread::ThreadId)>>,
+);
+
+impl ActivePublication {
+    pub(super) fn begin(
+        &self,
+        host: &std::sync::Arc<vault_application::CoreHost>,
+        ticket: vault_application::save::SaveTicket,
+    ) -> Result<PublicationGuard<'_>, vault_application::storage::StorageError> {
+        use vault_application::storage::StorageError;
+        let mut active = self.0.lock().map_err(|_| StorageError::Unavailable)?;
+        if active.is_some() {
+            return Err(StorageError::Conflict);
+        }
+        *active = Some(((host.clone(), ticket), std::thread::current().id()));
+        Ok(PublicationGuard(self))
+    }
+
+    pub(super) fn current(&self) -> std::io::Result<Option<SaveAuthority>> {
+        let active = self
+            .0
+            .lock()
+            .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
+        match active.as_ref() {
+            Some((authority, thread)) if *thread == std::thread::current().id() => {
+                Ok(Some(authority.clone()))
+            }
+            Some(_) => Err(std::io::ErrorKind::PermissionDenied.into()),
+            None => Ok(None),
+        }
+    }
+}
+
+pub(super) struct PublicationGuard<'a>(&'a ActivePublication);
 
 impl Drop for PublicationGuard<'_> {
     fn drop(&mut self) {
         self.0
+            .0
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .take();
     }
 }
-
 pub(super) fn commit_recovered_save(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     host: &std::sync::Arc<vault_application::CoreHost>,
@@ -124,14 +156,7 @@ pub(super) fn commit_recovered_save(
         observed,
         read_draft,
         |ticket, encrypted, version| {
-            use vault_application::storage::StorageError;
-            let mut active = publication.lock().map_err(|_| StorageError::Unavailable)?;
-            if active.is_some() {
-                return Err(StorageError::Conflict);
-            }
-            *active = Some((host.clone(), ticket, std::thread::current().id()));
-            drop(active);
-            let _guard = PublicationGuard(publication);
+            let _guard = publication.begin(host, ticket)?;
             let receipt = transaction.commit_receipt(name, encrypted, Some(version))?;
             committed_version = Some(receipt.version);
             Ok(receipt)
@@ -145,11 +170,8 @@ pub(super) fn publish_active_save(
     publication: &ActivePublication,
     checkpoint: impl Fn(&str) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let (host, ticket, _) = publication
-        .lock()
-        .map_err(|_| std::io::ErrorKind::PermissionDenied)?
-        .clone()
-        .filter(|(_, _, thread)| *thread == std::thread::current().id())
+    let (host, ticket) = publication
+        .current()?
         .ok_or(std::io::ErrorKind::PermissionDenied)?;
     super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
 }
