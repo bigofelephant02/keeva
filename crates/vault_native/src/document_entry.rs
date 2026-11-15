@@ -186,6 +186,33 @@ fn publish_transaction_probe_with_fence(
 }
 
 #[cfg(all(test, windows))]
+fn run_windows_keepassxc(client: &std::ffi::OsStr, command: &str, target: &std::path::Path, tail: &[&str]) {
+
+    use std::{
+        io::Write,
+        os::windows::process::CommandExt,
+        process::{Command, Stdio},
+    };
+    let mut process = Command::new(client)
+        .args([command, "--quiet"])
+        .arg(target)
+        .args(tail)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x08000000)
+        .spawn()
+        .unwrap();
+    process
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"fixture-only\n")
+        .unwrap();
+    assert!(process.wait().unwrap().success());
+}
+
+#[cfg(all(test, windows))]
 #[test]
 #[ignore = "requires a dedicated Windows test volume with 1–12 MiB free"]
 fn windows_transaction_preserves_original_on_real_disk_full() {
@@ -229,6 +256,9 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     assert_eq!(recovered.bytes, original.bytes);
     vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
         &recovered.bytes, "fixture-only").unwrap();
+    if let Some(client) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
+        run_windows_keepassxc(&client, "db-info", &path, &[]);
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -446,28 +476,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     let client = std::env::var_os("KEELUNE_KEEPASSXC_CLI");
     let run_client = |command: &str, target: &std::path::Path, tail: &[&str]| {
-        use std::{
-            io::Write,
-            os::windows::process::CommandExt,
-            process::{Command, Stdio},
-        };
-        let mut process = Command::new(client.as_ref().unwrap())
-            .args([command, "--quiet"])
-            .arg(target)
-            .args(tail)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(0x08000000)
-            .spawn()
-            .unwrap();
-        process
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(b"fixture-only\n")
-            .unwrap();
-        assert!(process.wait().unwrap().success());
+        run_windows_keepassxc(client.as_deref().unwrap(), command, target, tail);
     };
     std::fs::write(&path, first).unwrap();
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
