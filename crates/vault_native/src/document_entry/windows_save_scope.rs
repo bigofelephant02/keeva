@@ -53,8 +53,13 @@ pub(super) fn bind_selected_editing(
     source: u64,
     path: &std::path::Path,
     transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
+    publication: Option<&ActivePublication>,
 ) -> Result<(u64, vault_application::storage::EncryptedSnapshot), crate::Status> {
-    let observed = observe_selected_transaction(owner, source, path, transaction)
+    let file = open_checked_path(owner, source, path)?;
+    let stamp =
+        transaction_file_stamp(&file).map_err(crate::recovery_inspection::storage_status)?;
+    let observed = transaction
+        .read_selected_snapshot(path, &stamp, publication.is_some())
         .map_err(crate::recovery_inspection::storage_status)?;
     let host = crate::hosts().get(owner)?;
     let state = host.host_snapshot()?;
@@ -67,14 +72,30 @@ pub(super) fn bind_selected_editing(
     let witness =
         host.prepare_editing_authorization(token, source, epoch, state.generation, 0, None)?;
     let binding = host.save_attach_formal(token, &observed)?;
-    let authorize = || {
+    let authorize = || -> Result<(), crate::Status> {
         let authority = host.save_status(binding)?.authority;
         let authorization = host.accept_editing_binding(witness, binding, authority)?;
-        host.check_editing_authorization_live(authorization.witness)
+        if let Some(publication) = publication {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or(crate::Status::InvalidArgument)?;
+            let _guard = publication
+                .begin_with(PublicationAuthority::Cleanup(
+                    host.clone(),
+                    authorization.witness,
+                ))
+                .map_err(crate::recovery_inspection::storage_status)?;
+            transaction
+                .recover(name)
+                .map_err(crate::recovery_inspection::storage_status)?;
+        }
+        host.check_editing_authorization_live(authorization.witness)?;
+        Ok(())
     };
     if let Err(error) = authorize() {
         let _ = host.save_detach(binding);
-        return Err(error.into());
+        return Err(error);
     }
     Ok((binding, observed))
 }
@@ -1241,6 +1262,7 @@ pub(crate) fn authorize_editing(
             source,
             &scope.path,
             scope.transaction.as_ref(),
+            Some(&scope.publication),
         )?;
         (writer, host.save_status(writer)?, scope.witness.1)
     };

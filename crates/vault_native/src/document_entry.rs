@@ -592,7 +592,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             )
             .unwrap();
         let (binding, authorized) = windows_save_scope::bind_selected_editing(
-            owner, token, source, &canonical, &*transaction,
+            owner, token, source, &canonical, &*transaction, None,
         ).unwrap();
         assert_eq!(authorized.version, base.version);
         assert_eq!(authorized.bytes, base.bytes);
@@ -1350,6 +1350,42 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     crate::api::cleanup_saved_recovery(owner, source, cleanup).unwrap();
     assert!(!directory.path().join(recovery_id.file_name()).exists());
     assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
+    crate::api::close_document_host(owner).unwrap();
+
+    // A restart can see the published file with only the transaction journal left.
+    let probe = open_transaction(&path, publish_transaction_probe).unwrap();
+    let version = probe.read_snapshot(name).unwrap().version;
+    assert!(matches!(
+        probe.commit_with_hook(name, interrupted_plan.encrypted(), Some(version), &mut |stage| {
+            if stage == Stage::Published {
+                return Err(std::io::Error::other("synthetic crash after publication"));
+            }
+            Ok(())
+        }),
+        Err(StorageError::CommitUncertain)
+    ));
+    assert!(intent.exists());
+    let owner = crate::api::create_document_host().unwrap();
+    let source = open(owner, path.to_str().unwrap()).unwrap();
+    let host = crate::hosts().get(owner).unwrap();
+    let token = host.unlock_source(
+        &vault_kdbx::EditableKdbxCodec,
+        source,
+        vault_application::UnlockCredentials { password: Some("fixture-only"), keyfile: None },
+    ).unwrap();
+    assert!(intent.exists());
+    let registration = windows_save_scope::register_restore(
+        owner, source, canonical.clone(), directory.path().to_owned(),
+        directory.path().to_owned(), publication.clone(), transaction.clone(),
+    ).unwrap();
+    let authorization = windows_save_scope::authorize_editing(
+        owner, source, registration, token, 0, None,
+    ).unwrap();
+    windows_save_scope::confirm_editing(
+        owner, source, registration, token, authorization.writer, authorization.authority, true,
+    ).unwrap();
+    assert!(!intent.exists());
+    assert_eq!(std::fs::read(&path).unwrap(), interrupted_plan.encrypted());
     crate::api::close_document_host(owner).unwrap();
 }
 
