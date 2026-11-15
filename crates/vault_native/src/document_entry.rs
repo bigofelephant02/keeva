@@ -1031,6 +1031,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         Err(crate::Status::InvalidHandle)
     ));
     let request = scope.request();
+    let offline_backup = directory.path().join("offline-backup");
+    std::fs::rename(&backup_root, &offline_backup).unwrap();
+    assert!(matches!(
+        crate::api::safe_save(scope.request(), crate::api::BridgeSafeSavePolicy {
+            automatic_enabled: true,
+            retention_limit: 4,
+        }, 1),
+        Err(crate::api::BridgeSaveError::BackupFailed)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    assert!(!directory.path().join("Backups").exists());
+    std::fs::rename(&offline_backup, &backup_root).unwrap();
     let saved = crate::api::safe_save(
         scope.request(),
         crate::api::BridgeSafeSavePolicy {

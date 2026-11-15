@@ -574,9 +574,10 @@ pub(crate) fn save_from_request(
         policy,
         revision,
         |flow, encrypted| {
-            let backup = crate::backup_location::windows_location(&scope.app_data)?;
+            let backup = crate::backup_location::windows_location(&scope.app_data)
+                .map_err(|_| crate::Status::BackupFailed)?;
             if !backup.available {
-                return Err(crate::Status::StorageUnavailable);
+                return Err(crate::Status::BackupFailed);
             }
             publish_automatic_backup(
                 flow,
@@ -586,6 +587,7 @@ pub(crate) fn save_from_request(
                 encrypted,
             )
             .map(|_| ())
+            .map_err(|_| crate::Status::BackupFailed)
         },
         || {
             vault_application::save::RecoveryBlob::read(&recovery, &id.file_name())

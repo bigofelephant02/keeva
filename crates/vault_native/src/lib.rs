@@ -92,7 +92,7 @@ enum Status {
     RecoveryRequired = 14,
     
     CommitUncertain = 15,
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
     BackupFailed = 16,
     Internal = 255,
 }
