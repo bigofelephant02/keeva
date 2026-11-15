@@ -110,11 +110,18 @@ fn windows_shared_transaction_child() {
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
     let result = transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
         if format!("{stage:?}") == point {
-            std::process::exit(79);
+            use std::io::Write;
+            let mut stdout = std::io::stdout().lock();
+            writeln!(stdout, "\nkeelune-checkpoint:{point}")?;
+            stdout.flush()?;
+            drop(stdout);
+            loop {
+                std::thread::park();
+            }
         }
         Ok(())
     });
-    panic!("transaction did not exit at {point}: {result:?}");
+    panic!("transaction did not reach {point}: {result:?}");
 }
 
 #[cfg(all(test, windows))]
@@ -285,24 +292,44 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             &candidate
         };
         std::fs::write(directory.path().join("candidate.kdbx"), staged).unwrap();
-        use std::{os::windows::process::CommandExt, process::Command};
-        let child = Command::new(std::env::current_exe().unwrap())
+        use std::{
+            io::{BufRead, BufReader},
+            os::windows::process::CommandExt,
+            process::{Command, Stdio},
+            sync::mpsc,
+            time::Duration,
+        };
+        let mut child = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--ignored",
                 "--exact",
+                "--nocapture",
                 "document_entry::windows_shared_transaction_child",
             ])
             .env("KEELUNE_TRANSACTION_TEST_DIR", directory.path())
             .env("KEELUNE_TRANSACTION_TEST_POINT", format!("{point:?}"))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
             .creation_flags(0x08000000)
-            .output()
+            .spawn()
             .unwrap();
-        assert_eq!(
-            child.status.code(),
-            Some(79),
-            "checkpoint {point:?}: {}",
-            String::from_utf8_lossy(&child.stdout)
-        );
+        let output = child.stdout.take().unwrap();
+        let marker = format!("keelune-checkpoint:{point:?}");
+        let (send, receive) = mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            let reached = BufReader::new(output)
+                .lines()
+                .map_while(Result::ok)
+                .any(|line| line == marker);
+            let _ = send.send(reached);
+        });
+        let reached = receive.recv_timeout(Duration::from_secs(10));
+        let terminated = child.kill();
+        let status = child.wait().unwrap();
+        reader.join().unwrap();
+        assert_eq!(reached, Ok(true), "checkpoint {point:?}");
+        terminated.unwrap();
+        assert!(!status.success(), "checkpoint {point:?}");
         assert_eq!(
             transaction.recover(name).unwrap(),
             outcome,
@@ -315,6 +342,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             "checkpoint {point:?}"
         );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+        if client.is_some() {
+            run_client("db-info", &path, &[]);
+        }
     }
 
     let base = transaction.read_snapshot(name).unwrap();
