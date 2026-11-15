@@ -989,29 +989,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         entry.unwrap().path().extension().is_some_and(|extension| extension == "lock")
     }));
     let mut backup_path = None;
-    assert!(
-        flow.run(
-            read,
-            |_| Ok(()),
-            |_, encrypted| {
-                let backup_root = selected_backup()?;
-                let backup = windows_save_scope::publish_automatic_backup(
-                    &flow, &backup_root, "0123456789abcdef", 4, encrypted,
-                )?;
-                backup_path = Some(backup_root.join(backup.file_name().unwrap()));
-                Ok(())
-            },
-            || {
-                let phase = windows_save_scope::commit_recovered_save(
-                    &flow, &restored_host, name, &*transaction, &publication, read_draft,
-                )?;
-                assert_eq!(phase, vault_application::save::SavePhase::Clean);
-                Ok(())
-            }
-        )
-        .unwrap()
-        .is_none()
-    );
+    let saved = windows_save_scope::save_recovered_revision(
+        &flow, &restored_host, name, &*transaction, &publication,
+        |encrypted| {
+            let backup_root = selected_backup()?;
+            let backup = windows_save_scope::publish_automatic_backup(
+                &flow, &backup_root, "0123456789abcdef", 4, encrypted,
+            )?;
+            backup_path = Some(backup_root.join(backup.file_name().unwrap()));
+            Ok(())
+        },
+        read_draft,
+    ).unwrap();
+    assert!(saved.is_clean_at(1));
     let backup_path = backup_path.unwrap();
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());

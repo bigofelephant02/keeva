@@ -181,3 +181,35 @@ pub(super) fn publish_automatic_backup(
     )
     .map_err(crate::recovery_inspection::storage_status)
 }
+
+pub(super) fn save_recovered_revision(
+    flow: &crate::safe_save_flow::SaveFlow<'_>,
+    host: &std::sync::Arc<vault_application::CoreHost>,
+    name: &str,
+    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    publication: &ActivePublication,
+    backup: impl FnOnce(&[u8]) -> Result<(), crate::Status>,
+    read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
+) -> Result<vault_application::save::SaveStatus, crate::Status> {
+    if !std::ptr::eq(flow.host, host.as_ref()) {
+        return Err(crate::Status::InvalidHandle);
+    }
+    let confirmed = flow.run(
+        || {
+            transaction
+                .read_snapshot(name)
+                .map(|ciphertext| (ciphertext, ()))
+                .map_err(crate::recovery_inspection::storage_status)
+        },
+        |_| Ok(()),
+        |_, encrypted| backup(encrypted),
+        || {
+            commit_recovered_save(flow, host, name, transaction, publication, read_draft)
+                .map(|_| ())
+        },
+    )?;
+    match confirmed {
+        Some(state) => Ok(state),
+        None => host.save_status(flow.binding).map_err(Into::into),
+    }
+}
