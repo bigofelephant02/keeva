@@ -3,9 +3,9 @@ use crate::api::BridgeReadError as Error;
 #[cfg(any(unix, windows))]
 use std::io::Read;
 
-#[cfg(all(test, windows))]
-mod windows_publication;
-#[cfg(all(test, windows))]
+#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+pub(super) mod windows_publication;
+#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
 pub(super) mod windows_save_scope;
 #[cfg(all(test, windows))]
 use windows_save_scope::{observe_selected_transaction, open_transaction};
@@ -1249,14 +1249,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     crate::api::close_document_host(owner).unwrap();
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
 pub(super) fn clear_save_registrations(owner: u64) {
     windows_save_scope::clear(owner, None);
 }
 
 #[cfg(windows)]
 pub(crate) fn clear_paths(owner: u64) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "windows-write-acceptance"))]
     windows_save_scope::clear(owner, None);
     SELECTED_PATHS
         .lock()
@@ -1266,7 +1266,7 @@ pub(crate) fn clear_paths(owner: u64) {
 
 #[cfg(windows)]
 pub(crate) fn clear_source_path(owner: u64, source: u64) {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "windows-write-acceptance"))]
     windows_save_scope::clear(owner, Some(source));
     SELECTED_PATHS
         .lock()

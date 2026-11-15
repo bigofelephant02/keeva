@@ -1,5 +1,6 @@
 use super::{open_checked_path, windows_publication::transaction_file_stamp};
 
+#[cfg(test)]
 pub(super) fn open_transaction<'scope>(
     path: &std::path::Path,
     publish: impl Fn(vault_storage::windows_transaction::NamespaceMutation<'_>) -> std::io::Result<()>
@@ -25,6 +26,7 @@ pub(super) fn observe_selected_transaction(
     transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?)
 }
 
+#[cfg(test)]
 pub(super) fn bind_selected_editing(
     owner: u64,
     token: vault_application::SessionToken,
@@ -93,7 +95,7 @@ type SaveAuthority = (
 );
 
 #[derive(Default)]
-pub(super) struct ActivePublication(
+pub(crate) struct ActivePublication(
     std::sync::Mutex<Option<(SaveAuthority, std::thread::ThreadId)>>,
 );
 
@@ -165,7 +167,7 @@ pub(super) fn commit_recovered_save(
     Ok(committed_version.filter(|_| phase == vault_application::save::SavePhase::Clean))
 }
 
-pub(super) fn publish_active_save(
+pub(crate) fn publish_active_save(
     mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
     publication: &ActivePublication,
     checkpoint: impl Fn(&str) -> std::io::Result<()>,
@@ -685,7 +687,7 @@ static RESTORES: std::sync::Mutex<
     std::collections::BTreeMap<u64, std::sync::Arc<RestoreRegistration>>,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-pub(super) fn register_restore(
+pub(crate) fn register_restore(
     owner: u64,
     source: u64,
     path: std::path::PathBuf,

@@ -3,7 +3,7 @@ use super::{document_stamp, file_identity, file_write_times};
 use std::io::Read;
 use std::os::windows::io::{AsRawHandle, OwnedHandle, RawHandle};
 
-pub(super) fn transaction_file_stamp(
+pub(crate) fn transaction_file_stamp(
     file: &std::fs::File,
 ) -> Result<
     vault_storage::windows_transaction::WindowsFileStamp,

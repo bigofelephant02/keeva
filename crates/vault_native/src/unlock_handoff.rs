@@ -378,12 +378,12 @@ pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeR
             Err(BridgeReadError::StaleEpoch)
         }
     }
-    #[cfg(all(test, windows))]
+    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
     {
         crate::document_entry::windows_save_scope::claim_restore(value)
             .map_err(|_| BridgeReadError::StaleEpoch)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
     {
         let _ = value;
         Err(BridgeReadError::UnsupportedFormat)

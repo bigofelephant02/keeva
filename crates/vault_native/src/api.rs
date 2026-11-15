@@ -828,20 +828,20 @@ pub fn safe_save(
             super::local::safe_save_typed(&request, &policy, expected_revision)
         })
     }
-    #[cfg(all(test, windows))]
+    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
     {
         run_save_state(request.epoch, || {
             super::document_entry::windows_save_scope::save_from_request(&request, &policy, expected_revision)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
     {
         let _ = (request, policy, expected_revision);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 pub(crate) fn run_save_state(
     epoch: u64,
     action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
@@ -875,7 +875,7 @@ pub(crate) fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
@@ -2424,7 +2424,7 @@ pub enum BridgeRecoveryUnlockError {
     CommitUncertain,
     Internal,
 }
-#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 pub(crate) fn recovery_unlock_error(s: super::Status) -> BridgeRecoveryUnlockError {
     use super::Status;
     match s {
@@ -2467,13 +2467,13 @@ pub fn restore_vault(
     {
         super::local::restore_vault_typed(host_handle, source_handle, registration, &password)
     }
-    #[cfg(all(test, windows))]
+    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
     {
         super::document_entry::windows_save_scope::restore_from_request(
             host_handle, source_handle, registration, &password,
         ).map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
     {
         let _ = (host_handle, source_handle, registration, password);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -2490,12 +2490,12 @@ pub fn abandon_recovery_unlock(
     {
         super::local::abandon_recovery_unlock_typed(host_handle, session_handle, epoch, writer)
     }
-    #[cfg(all(test, windows))]
+    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
     {
         super::document_entry::windows_save_scope::abandon_restore(host_handle, session_handle, epoch, writer)
             .map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
     {
         let _ = (host_handle, session_handle, epoch, writer);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)

@@ -32,6 +32,8 @@ mod recovery_inspection;
 mod windows_recovery;
 #[cfg(windows)]
 mod windows_save_bridge;
+#[cfg(all(windows, feature = "windows-write-acceptance", not(debug_assertions)))]
+compile_error!("Windows write acceptance must not be included in Release builds");
 mod frb_generated;
 mod frb_handler;
 mod interaction_policy;
@@ -47,7 +49,7 @@ mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
-#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 mod safe_save_flow;
 mod typed_generator;
 mod typed_history_reads;
@@ -94,7 +96,7 @@ enum Status {
     RecoveryRequired = 14,
     
     CommitUncertain = 15,
-    #[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
     BackupFailed = 16,
     Internal = 255,
 }
@@ -468,7 +470,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         let result = hosts().get(handle)?.lock_sessions();
         #[cfg(windows)]
         {
-            #[cfg(test)]
+            #[cfg(any(test, feature = "windows-write-acceptance"))]
             document_entry::clear_save_registrations(handle);
             windows_creation::clear(handle);
             windows_recovery::clear(handle);
@@ -959,7 +961,7 @@ fn close_session_token_in(
 ) -> Result<(), CoreError> {
     let close = || {
         host.close_token(token)?;
-        #[cfg(all(test, windows))]
+        #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
         document_entry::windows_save_scope::clear_session(host_handle, token);
         typed_website::clear_session(host_handle, token.handle);
         #[cfg(all(unix, feature = "local-product"))]
