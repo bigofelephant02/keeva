@@ -1,6 +1,6 @@
 use crate::{Status, bytes, guard};
 use std::io::Cursor;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 const MAX_ENCODED: usize = 16 * 1024 * 1024;
 
@@ -32,14 +32,31 @@ pub unsafe extern "C" fn kl_windows_decode_qr_image(
             .map_err(|_| Status::InvalidArgument)?
             .into_luma8();
         let mut decoder = quircs::Quirc::default();
-        let mut payload = decoder
-            .identify(pixels.width() as usize, pixels.height() as usize, &pixels)
-            .filter_map(|code| code.ok()?.decode().ok())
-            .map(|code| code.payload)
-            .find(|payload| !payload.is_empty() && std::str::from_utf8(payload).is_ok());
+        let mut unique = None;
+        let mut ambiguous = false;
+        for code in decoder.identify(pixels.width() as usize, pixels.height() as usize, &pixels) {
+            let Some(code) = code.ok().and_then(|code| code.decode().ok()) else {
+                continue;
+            };
+            let payload = Zeroizing::new(code.payload);
+            if payload.is_empty() || std::str::from_utf8(&payload).is_err() {
+                continue;
+            }
+            match &unique {
+                Some(first) if first != &payload => {
+                    ambiguous = true;
+                    break;
+                }
+                None => unique = Some(payload),
+                _ => {}
+            }
+        }
         pixels.as_mut().zeroize();
-        let mut payload = payload.take().ok_or(Status::NotFound)?;
-        let result = if payload.len() > capacity {
+        if ambiguous {
+            return Err(Status::InvalidArgument);
+        }
+        let payload = unique.ok_or(Status::NotFound)?;
+        if payload.len() > capacity {
             Err(Status::ResourceLimit)
         } else {
             unsafe {
@@ -47,8 +64,6 @@ pub unsafe extern "C" fn kl_windows_decode_qr_image(
                 written.write(payload.len());
             }
             Ok(())
-        };
-        payload.zeroize();
-        result
+        }
     })
 }
