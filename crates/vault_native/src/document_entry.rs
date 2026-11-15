@@ -459,11 +459,16 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         &vault_application::CoreHost,
         vault_application::save::SaveTicket,
     )>>::new(None);
+    let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
     let transaction =
         vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
             let ticket = *publication.lock().unwrap();
             if let Some((host, ticket)) = ticket {
                 return publish_transaction_probe_with_fence(mutation, |action| {
+                    if revoke_before_commit.swap(false, Ordering::SeqCst) {
+                        host.lock_sessions().unwrap();
+                    }
                     host.save_publication(ticket, action)
                         .map_err(|_| std::io::ErrorKind::PermissionDenied)?
                 });
@@ -623,12 +628,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
                 *publication.lock().unwrap() = Some((&editor, plan.ticket));
-                editor.lock_sessions().unwrap();
+                revoke_before_commit.store(true, Ordering::SeqCst);
             }
             Ok(())
         }),
         Err(StorageError::CommitUncertain)
     ));
+    assert!(!revoke_before_commit.load(Ordering::SeqCst));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     *publication.lock().unwrap() = None;
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
