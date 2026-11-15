@@ -77,8 +77,24 @@ pub fn ensure_scoped_snapshot(
                 return Err(StorageError::RecoveryRequired);
             }
             if index.entries().contains(point) {
+                let same_request = point.kind == kind && expected == fingerprint;
+                if same_request {
+                    let path = root.join(
+                        point
+                            .file_name()
+                            .map_err(|_| StorageError::InvalidLocator)?,
+                    );
+                    let observed = (WindowsFile { destination: &path }).read()?;
+                    if observed.bytes != encrypted {
+                        return Err(StorageError::Conflict);
+                    }
+                }
                 check()?;
                 std::fs::remove_file(&pending_path).map_err(|_| StorageError::Unavailable)?;
+                if same_request {
+                    check().map_err(|_| StorageError::CommitUncertain)?;
+                    return Ok(point.clone());
+                }
                 None
             } else {
                 if point.kind != kind {
