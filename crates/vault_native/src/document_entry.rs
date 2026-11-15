@@ -913,7 +913,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let transaction = open_transaction(&path, |mutation| {
         windows_save_scope::publish_active_save(mutation, &publication, park_transaction_probe_at)
     }).unwrap();
-    let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
+
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
@@ -1024,15 +1024,15 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         initially_clean: true,
         ..flow
     };
-    let confirmed = retry
-        .run(
-            read,
-            |_| Ok(()),
-            |_, _| panic!("clean retry wrote a backup"),
-            || panic!("clean retry republished the vault"),
-        )
-        .unwrap()
-        .unwrap();
+    windows_save_scope::refresh_saved_selection(
+        &retry, restart_owner, source, &canonical, &*transaction, published_version.unwrap(),
+    ).unwrap();
+    let (confirmed, repeated_publication) = windows_save_scope::save_recovered_revision(
+        &retry, restart_owner, source, &canonical, &*transaction, &publication,
+        |_| panic!("clean retry wrote a backup"),
+        || panic!("clean retry replayed the draft"),
+    ).unwrap();
+    assert!(repeated_publication.is_none());
     assert!(confirmed.is_clean_at(1));
     let backup_bytes = std::fs::read(&backup_path).unwrap();
     assert_eq!(backup_bytes, base.bytes);

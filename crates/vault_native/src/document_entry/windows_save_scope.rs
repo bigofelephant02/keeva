@@ -209,21 +209,7 @@ pub(super) fn save_recovered_revision(
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or(crate::Status::InvalidArgument)?;
-    let state = host.host_snapshot()?;
-    let epoch = state
-        .sources
-        .iter()
-        .find(|selected| selected.handle == source)
-        .ok_or(crate::Status::InvalidHandle)?
-        .epoch;
-    host.prepare_editing_authorization(
-        flow.token,
-        source,
-        epoch,
-        state.generation,
-        flow.revision,
-        Some((flow.binding, flow.authority)),
-    )?;
+    check_save_source(flow, &host, source)?;
     let observe = || {
         observe_selected_transaction(owner, source, path, transaction)
             .map_err(crate::recovery_inspection::storage_status)
@@ -251,4 +237,80 @@ pub(super) fn save_recovered_revision(
         None => host.save_status(flow.binding)?,
     };
     Ok((state, published_version))
+}
+
+fn check_save_source(
+    flow: &crate::safe_save_flow::SaveFlow<'_>,
+    host: &vault_application::CoreHost,
+    source: u64,
+) -> Result<(), crate::Status> {
+    let state = host.host_snapshot()?;
+    let epoch = state
+        .sources
+        .iter()
+        .find(|selected| selected.handle == source)
+        .ok_or(crate::Status::InvalidHandle)?
+        .epoch;
+    host.prepare_editing_authorization(
+        flow.token,
+        source,
+        epoch,
+        state.generation,
+        flow.revision,
+        Some((flow.binding, flow.authority)),
+    )?;
+    Ok(())
+}
+
+pub(super) fn refresh_saved_selection(
+    flow: &crate::safe_save_flow::SaveFlow<'_>,
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+    transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
+    published_version: vault_application::storage::StorageVersion,
+) -> Result<(), crate::Status> {
+    use super::{SELECTED_PATHS, document_stamp, open_regular_document, opened_document_path};
+    use crate::Status;
+    let host = crate::hosts().get(owner)?;
+    if !std::ptr::eq(flow.host, host.as_ref()) {
+        return Err(Status::InvalidHandle);
+    }
+    check_save_source(flow, &host, source)?;
+    let file = open_regular_document(path.to_str().ok_or(Status::InvalidArgument)?)
+        .map_err(|_| Status::Conflict)?;
+    if opened_document_path(&file).map_err(|_| Status::Conflict)? != path {
+        return Err(Status::Conflict);
+    }
+    let stamp = document_stamp(&file).ok_or(Status::Conflict)?;
+    let observed = transaction
+        .read_selected_snapshot(
+            path,
+            &transaction_file_stamp(&file).map_err(crate::recovery_inspection::storage_status)?,
+        )
+        .map_err(crate::recovery_inspection::storage_status)?;
+    if observed.version != published_version {
+        return Err(Status::Conflict);
+    }
+    flow.host.save_check_base(flow.binding, &observed)?;
+    flow.host.publish_saved_location(
+        flow.token,
+        flow.binding,
+        flow.authority,
+        flow.revision,
+        || {
+            // Document adoption can already hold this lock while checking the host.
+            let mut paths = SELECTED_PATHS
+                .try_lock()
+                .map_err(|_| Status::StorageUnavailable)?;
+            let selected = paths
+                .get_mut(&(owner, source))
+                .ok_or(Status::InvalidHandle)?;
+            if selected.path != path {
+                return Err(Status::Conflict);
+            }
+            selected.stamp = Some(stamp);
+            Ok(())
+        },
+    )?
 }
