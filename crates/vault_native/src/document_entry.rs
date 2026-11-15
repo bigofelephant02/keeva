@@ -1203,11 +1203,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         token, binding, &entry.id, &fields, recovery_id, &recovery,
     ).unwrap();
     restored_host.save_cancel_prepared(second_plan.ticket).unwrap();
-    let no_backup = crate::api::BridgeSafeSavePolicy {
+    let no_backup = || crate::api::BridgeSafeSavePolicy {
         automatic_enabled: false,
         retention_limit: policy.retention_limit,
     };
-    let second_save = crate::api::safe_save(scope.request(), no_backup, 2).unwrap();
+    let second_save = crate::api::safe_save(scope.request(), no_backup(), 2).unwrap();
     let published = transaction.read_snapshot(name).unwrap();
     assert!(matches!(second_save.phase, crate::api::BridgeSavePhase::Clean));
     assert_eq!(second_save.saved_revision, 2);
@@ -1278,6 +1278,29 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(published.bytes, interrupted_plan.encrypted());
     if client.is_some() {
         run_client("show", &path, &["Synthetic confirmed publication"]);
+    }
+    windows_save_scope::confirm_editing(
+        restart_owner, source, registration, token, renewed.writer, renewed.authority, true,
+    ).unwrap();
+    let renewed_request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
+    let next_plan = restored_host.edit_prepare_recoverable(
+        token, binding, &entry.id, &fields, recovery_id, &recovery,
+    ).unwrap();
+    restored_host.save_cancel_prepared(next_plan.ticket).unwrap();
+    let saved_again = crate::api::safe_save(renewed_request, no_backup(), 4).unwrap();
+    assert_eq!(saved_again.saved_revision, 4);
+    assert_eq!(
+        crate::windows_save_bridge::kl_windows_refresh_saved_location(
+            restart_owner, binding, token.handle, token.epoch, 4,
+        ),
+        0,
+    );
+    let published = observe_selected_transaction(
+        restart_owner, source, &canonical, transaction.as_ref(),
+    ).unwrap();
+    assert_eq!(published.bytes, next_plan.encrypted());
+    if client.is_some() {
+        run_client("show", &path, &["Synthetic second revision"]);
     }
     crate::api::abandon_vault_unlock(restart_owner, token.handle, token.epoch).unwrap();
     assert!(matches!(
