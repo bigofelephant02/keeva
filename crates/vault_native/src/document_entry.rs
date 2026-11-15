@@ -966,11 +966,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 password: Some(password),
                 keyfile: None,
             },
-        )
+        ).map_err(crate::api::recovery_unlock_error)
     };
     assert!(matches!(
         restore("wrong-synthetic"),
-        Err(crate::Status::AuthenticationFailed)
+        Err(crate::api::BridgeRecoveryUnlockError::AuthenticationFailed)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);

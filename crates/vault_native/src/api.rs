@@ -2424,6 +2424,27 @@ pub enum BridgeRecoveryUnlockError {
     CommitUncertain,
     Internal,
 }
+#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+pub(crate) fn recovery_unlock_error(s: super::Status) -> BridgeRecoveryUnlockError {
+    use super::Status;
+    match s {
+        Status::InvalidArgument => BridgeRecoveryUnlockError::InvalidArgument,
+        Status::InvalidHandle => BridgeRecoveryUnlockError::InvalidHandle,
+        Status::Locked => BridgeRecoveryUnlockError::Locked,
+        Status::StaleEpoch => BridgeRecoveryUnlockError::StaleEpoch,
+        Status::AuthenticationFailed => BridgeRecoveryUnlockError::AuthenticationFailed,
+        Status::InvalidDatabase => BridgeRecoveryUnlockError::InvalidDatabase,
+        Status::InvalidKeyFile => BridgeRecoveryUnlockError::InvalidKeyFile,
+        Status::UnsupportedFormat => BridgeRecoveryUnlockError::UnsupportedFormat,
+        Status::ResourceLimit | Status::BufferTooSmall => BridgeRecoveryUnlockError::ResourceLimit,
+        Status::Conflict => BridgeRecoveryUnlockError::Conflict,
+        Status::NotFound => BridgeRecoveryUnlockError::NotFound,
+        Status::StorageUnavailable => BridgeRecoveryUnlockError::StorageUnavailable,
+        Status::RecoveryRequired => BridgeRecoveryUnlockError::RecoveryRequired,
+        Status::CommitUncertain => BridgeRecoveryUnlockError::CommitUncertain,
+        _ => BridgeRecoveryUnlockError::Internal,
+    }
+}
 #[derive(Clone)]
 pub struct BridgeRecoveryUnlock {
     pub host: u64,

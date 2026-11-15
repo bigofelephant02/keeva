@@ -1,6 +1,6 @@
 //! Owned platform leases for password-only encrypted draft recovery.
 use super::*;
-use crate::api::{BridgeRecoveryUnlock, BridgeRecoveryUnlockError};
+use crate::api::{BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -513,25 +513,7 @@ pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Resu
     drop(removed);
     crate::close_session_token_in(owner, &c.host, c.token).map_err(Status::from)
 }
-fn bridge(s: Status) -> BridgeRecoveryUnlockError {
-    match s {
-        Status::InvalidArgument => BridgeRecoveryUnlockError::InvalidArgument,
-        Status::InvalidHandle => BridgeRecoveryUnlockError::InvalidHandle,
-        Status::Locked => BridgeRecoveryUnlockError::Locked,
-        Status::StaleEpoch => BridgeRecoveryUnlockError::StaleEpoch,
-        Status::AuthenticationFailed => BridgeRecoveryUnlockError::AuthenticationFailed,
-        Status::InvalidDatabase => BridgeRecoveryUnlockError::InvalidDatabase,
-        Status::InvalidKeyFile => BridgeRecoveryUnlockError::InvalidKeyFile,
-        Status::UnsupportedFormat => BridgeRecoveryUnlockError::UnsupportedFormat,
-        Status::ResourceLimit | Status::BufferTooSmall => BridgeRecoveryUnlockError::ResourceLimit,
-        Status::Conflict => BridgeRecoveryUnlockError::Conflict,
-        Status::NotFound => BridgeRecoveryUnlockError::NotFound,
-        Status::StorageUnavailable => BridgeRecoveryUnlockError::StorageUnavailable,
-        Status::RecoveryRequired => BridgeRecoveryUnlockError::RecoveryRequired,
-        Status::CommitUncertain => BridgeRecoveryUnlockError::CommitUncertain,
-        _ => BridgeRecoveryUnlockError::Internal,
-    }
-}
+
 pub(crate) fn abandon_typed(
     owner: u64,
     session: u64,
