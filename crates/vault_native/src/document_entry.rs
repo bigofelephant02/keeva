@@ -139,9 +139,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     const ATTACHMENT: &str = "synthetic.bin";
     const CONTENT: &[u8] = &[7, 0, 255, 42];
     const EDITED: &str = "Synthetic recovered edit";
-    let fixture = |title: &str| {
+    use keepass::config::{DatabaseConfig, KdfConfig, OuterCipherConfig};
+    let fixture = |title: &str, kdf, cipher| {
         let mut db = keepass::db::Database::new();
-        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.config.kdf_config = kdf;
+        db.config.outer_cipher_config = cipher;
         db.meta.database_name = Some(title.into());
         {
             let mut root = db.root_mut();
@@ -160,10 +162,36 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .unwrap();
         bytes
     };
-    let first = fixture("Synthetic original");
-    let candidate = fixture("Synthetic candidate");
-    let next = fixture("Synthetic next");
-    let external = fixture("Synthetic external replacement");
+    let aes_kdf = KdfConfig::Aes { rounds: 10 };
+    let KdfConfig::Argon2 { version, .. } = DatabaseConfig::default().kdf_config else {
+        panic!("unexpected synthetic default KDF");
+    };
+    let first = fixture(
+        "Synthetic original",
+        aes_kdf.clone(),
+        OuterCipherConfig::AES256,
+    );
+    let candidate = fixture("Synthetic candidate", aes_kdf, OuterCipherConfig::ChaCha20);
+    let next = fixture(
+        "Synthetic next",
+        KdfConfig::Argon2id {
+            memory: 65536,
+            iterations: 1,
+            parallelism: 1,
+            version,
+        },
+        OuterCipherConfig::ChaCha20,
+    );
+    let external = fixture(
+        "Synthetic external replacement",
+        KdfConfig::Argon2 {
+            memory: 65536,
+            iterations: 1,
+            parallelism: 1,
+            version,
+        },
+        OuterCipherConfig::AES256,
+    );
     let client = std::env::var_os("KEELUNE_KEEPASSXC_CLI");
     let run_client = |command: &str, target: &std::path::Path, tail: &[&str]| {
         use std::{
