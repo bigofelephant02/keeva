@@ -53,7 +53,7 @@ pub(super) fn bind_selected_editing(
     source: u64,
     path: &std::path::Path,
     transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
-    publication: Option<&ActivePublication>,
+    publication: Option<(&ActivePublication, u64)>,
 ) -> Result<(u64, vault_application::storage::EncryptedSnapshot), crate::Status> {
     let file = open_checked_path(owner, source, path)?;
     let stamp =
@@ -75,7 +75,7 @@ pub(super) fn bind_selected_editing(
     let authorize = || -> Result<(), crate::Status> {
         let authority = host.save_status(binding)?.authority;
         let authorization = host.accept_editing_binding(witness, binding, authority)?;
-        if let Some(publication) = publication {
+        if let Some((publication, registration)) = publication {
             let name = path
                 .file_name()
                 .and_then(|name| name.to_str())
@@ -84,6 +84,7 @@ pub(super) fn bind_selected_editing(
                 .begin_with(PublicationAuthority::Cleanup(
                     host.clone(),
                     authorization.witness,
+                    registration,
                 ))
                 .map_err(crate::recovery_inspection::storage_status)?;
             transaction
@@ -154,7 +155,11 @@ fn unlock_selected_recovery(
         )?;
         let _guard = scope
             .publication
-            .begin_with(PublicationAuthority::Cleanup(host.clone(), witness))
+            .begin_with(PublicationAuthority::Cleanup(
+                host.clone(),
+                witness,
+                scope.id,
+            ))
             .map_err(crate::recovery_inspection::storage_status)?;
         transaction
             .recover(name)
@@ -180,6 +185,7 @@ enum PublicationAuthority {
     Cleanup(
         std::sync::Arc<vault_application::CoreHost>,
         vault_application::editing_authorization::EditingAuthorizationWitness,
+        u64,
     ),
 }
 
@@ -281,9 +287,20 @@ pub(crate) fn publish_active_save(
         Some(PublicationAuthority::Save((host, ticket))) => {
             super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
         }
-        Some(PublicationAuthority::Cleanup(host, witness)) if mutation.is_removal() => host
-            .publish_editing_authorization(witness, || mutation.execute())
-            .map_err(|_| std::io::ErrorKind::PermissionDenied)?,
+        Some(PublicationAuthority::Cleanup(host, witness, registration))
+            if mutation.is_removal() =>
+        {
+            host.publish_editing_authorization(witness, || {
+                let restores = RESTORES
+                    .lock()
+                    .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
+                if !restores.contains_key(&registration) {
+                    return Err(std::io::ErrorKind::PermissionDenied.into());
+                }
+                mutation.execute()
+            })
+            .map_err(|_| std::io::ErrorKind::PermissionDenied)?
+        }
         _ => Err(std::io::ErrorKind::PermissionDenied.into()),
     }
 }
@@ -805,6 +822,7 @@ fn restore_source_witness(
 }
 
 struct RestoreRegistration {
+    id: u64,
     pending: std::sync::Mutex<Option<crate::api::BridgeRecoveryUnlock>>,
     editing: std::sync::Mutex<Option<crate::api::BridgeEditingAuthorization>>,
     witness: (u64, u64),
@@ -838,6 +856,7 @@ pub(crate) fn register_restore(
     restores.insert(
         id,
         std::sync::Arc::new(RestoreRegistration {
+            id,
             pending: Default::default(),
             editing: Default::default(),
             witness,
@@ -1199,7 +1218,11 @@ pub(crate) fn authorize_editing(
                 .ok_or(Status::InvalidArgument)?;
             let _guard = scope
                 .publication
-                .begin_with(PublicationAuthority::Cleanup(host.clone(), witness))
+                .begin_with(PublicationAuthority::Cleanup(
+                    host.clone(),
+                    witness,
+                    registration,
+                ))
                 .map_err(crate::recovery_inspection::storage_status)?;
             scope
                 .transaction
@@ -1262,7 +1285,7 @@ pub(crate) fn authorize_editing(
             source,
             &scope.path,
             scope.transaction.as_ref(),
-            Some(&scope.publication),
+            Some((&scope.publication, registration)),
         )?;
         (writer, host.save_status(writer)?, scope.witness.1)
     };
