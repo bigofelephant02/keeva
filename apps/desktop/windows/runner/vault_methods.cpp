@@ -20,11 +20,12 @@ using Value = flutter::EncodableValue;
 using Result = flutter::MethodResult<Value>;
 using Microsoft::WRL::ComPtr;
 
-void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = nullptr, std::string* picked = nullptr) {
+void ChooseFile(HWND owner, Result& result, const std::wstring* proposed = nullptr,
+                std::string* picked = nullptr, bool vault = true) {
   ComPtr<IFileDialog> dialog;
   HRESULT status = CoCreateInstance(proposed ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
       CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf()));
-  if (SUCCEEDED(status)) {
+  if (SUCCEEDED(status) && vault) {
     const COMDLG_FILTERSPEC filter = {L"KeePass (*.kdbx)", L"*.kdbx"};
     status = dialog->SetFileTypes(1, &filter);
   }
@@ -32,7 +33,7 @@ void ChooseVault(HWND owner, Result& result, const std::wstring* proposed = null
     status = dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
         FOS_NOCHANGEDIR | (proposed ? 0 : FOS_FILEMUSTEXIST));
   }
-  if (SUCCEEDED(status) && proposed) status = dialog->SetDefaultExtension(L"kdbx");
+  if (SUCCEEDED(status) && proposed && vault) status = dialog->SetDefaultExtension(L"kdbx");
   if (SUCCEEDED(status) && proposed) status = dialog->SetFileName(proposed->c_str());
   if (SUCCEEDED(status)) status = dialog->Show(owner);
   if (status == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {
@@ -146,6 +147,66 @@ void RecoveryScope(const Value* arguments, bool prepare, bool cleanup, Result& r
 const std::string* StringArgument(const Value* arguments, const char* name) {
   const auto* value = Argument(arguments, name);
   return value ? std::get_if<std::string>(value) : nullptr;
+}
+
+void AttachmentScope(HWND owner, const Value* arguments, bool prepare, Result& result) {
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  const auto host = ReadIntegerArgument(arguments, "host");
+  if (!prepare) {
+    const auto release = dll ? reinterpret_cast<decltype(&kl_windows_attachment_release)>(
+        GetProcAddress(dll, "kl_windows_attachment_release")) : nullptr;
+    const auto registration = ReadIntegerArgument(arguments, "registration");
+    const auto status = release && host && registration
+        ? release(host, registration) : KL_INVALID_ARGUMENT;
+    if (status == KL_OK || status == KL_INVALID_HANDLE) {
+      result.Success(Value(status == KL_OK));
+    } else {
+      result.Error("file_access");
+    }
+    return;
+  }
+  const auto open = dll ? reinterpret_cast<decltype(&kl_windows_attachment_register)>(
+      GetProcAddress(dll, "kl_windows_attachment_register")) : nullptr;
+  const auto session = ReadIntegerArgument(arguments, "handle");
+  const auto epoch = ReadIntegerArgument(arguments, "epoch");
+  const auto* suggestion = StringArgument(arguments, "suggestedName");
+  if (!open || !host || !session || !epoch || !suggestion || suggestion->empty() ||
+      suggestion->size() > 255 || suggestion->find_first_of("/\\:") != std::string::npos ||
+      suggestion->find('\0') != std::string::npos) {
+    result.Error("file_access");
+    return;
+  }
+  wchar_t filename[256]{};
+  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+      suggestion->data(), static_cast<int>(suggestion->size()), filename, 255);
+  if (!length) {
+    result.Error("file_access");
+    return;
+  }
+  const std::wstring proposed(filename, length);
+  std::string path;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+  const auto* synthetic = StringArgument(arguments, "syntheticTarget");
+  if (!synthetic || synthetic->empty()) {
+    result.Error("file_access");
+    return;
+  }
+  path = *synthetic;
+#else
+  ChooseFile(owner, result, &proposed, &path, false);
+#endif
+  if (path.empty()) return;
+  uint64_t registration = 0;
+  if (open(host, session, epoch, reinterpret_cast<const uint8_t*>(path.data()),
+           path.size(), &registration) != KL_OK) {
+    result.Error("file_access");
+    return;
+  }
+  result.Success(Value(flutter::EncodableMap{
+      {Value("host"), Value(static_cast<int64_t>(host))},
+      {Value("handle"), Value(static_cast<int64_t>(session))},
+      {Value("epoch"), Value(static_cast<int64_t>(epoch))},
+      {Value("registration"), Value(static_cast<int64_t>(registration))}}));
 }
 
 struct CreationTarget {
@@ -310,7 +371,11 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
       });
   channel.SetMethodCallHandler([owner, targets = std::make_shared<std::map<std::string, CreationTarget>>()](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
-      ChooseVault(owner, *result);
+      ChooseFile(owner, *result);
+    } else if (call.method_name() == "prepareAttachmentExportScope" ||
+               call.method_name() == "closeAttachmentExportScope") {
+      AttachmentScope(owner, call.arguments(),
+                      call.method_name() == "prepareAttachmentExportScope", *result);
     } else if (call.method_name() == "prepareCreationScope") {
       const auto* value = Argument(call.arguments(), "filename");
       const auto* name = value ? std::get_if<std::string>(value) : nullptr;
@@ -343,7 +408,7 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
       }
       path = *synthetic;
 #else
-      ChooseVault(owner, *result, &filename, &path);
+      ChooseFile(owner, *result, &filename, &path);
 #endif
       if (path.empty()) return;
       const auto dll = GetModuleHandleW(L"vault_native.dll");

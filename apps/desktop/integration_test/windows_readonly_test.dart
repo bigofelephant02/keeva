@@ -143,6 +143,22 @@ void main() {
         sessionHandle: session.sessionHandle, epoch: session.epoch,
       );
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
+      expect(services.attachmentExportAccess, isNotNull);
+      final output = File('${directory.path}/synthetic-attachment.bin');
+      final exportScope = (await windows.invokeMapMethod<String, Object?>(
+        'prepareAttachmentExportScope',
+        {
+          'host': host.toInt(),
+          'handle': session.sessionHandle.toInt(),
+          'epoch': session.epoch.toInt(),
+          'suggestedName': 'synthetic-attachment.bin',
+          'syntheticTarget': output.path,
+        },
+      ))!;
+      expect(exportScope['host'], host.toInt());
+      expect(exportScope['handle'], session.sessionHandle.toInt());
+      expect(exportScope['epoch'], session.epoch.toInt());
+      expect(await output.exists(), isFalse);
       expect(await services.websiteLauncher!.open(
         host: host.toInt(),
         handle: session.sessionHandle.toInt(),
@@ -158,6 +174,9 @@ void main() {
       await channel.invokeMethod<void>('postSyntheticSystemLock');
       await locked.timeout(const Duration(seconds: 10));
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isEmpty);
+      expect(await windows.invokeMethod<bool>('closeAttachmentExportScope', {
+        'host': host.toInt(), 'registration': exportScope['registration'],
+      }), isFalse);
     } finally {
       core.closeDocumentHost(hostHandle: host);
       await files.release(selection.id);

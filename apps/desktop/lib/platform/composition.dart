@@ -139,6 +139,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         files: files,
       ),
       creation: const ChannelVaultCreationAccess(channel),
+      attachmentExport: const ChannelAttachmentExportAccess(channel),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
     );
