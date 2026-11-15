@@ -34,7 +34,7 @@ fn directory_check_uses_the_backup_storage_scope_without_creating_files() {
 
 #[cfg(test)]
 #[test]
-fn directory_check_detects_a_revoked_windows_write_permission() {
+fn backup_preserves_existing_snapshot_when_windows_write_permission_is_revoked() {
     use std::{os::windows::process::CommandExt, process::Command};
 
     const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -57,12 +57,27 @@ fn directory_check_detects_a_revoked_windows_write_permission() {
     };
 
     check_directory(root.path()).unwrap();
+    let id = "0123456789abcdef";
+    let initial =
+        ensure_snapshot(root.path(), id, 1, 1, BackupKind::Automatic, b"first").unwrap();
+    let initial_path = root.path().join(initial.file_name().unwrap());
+    let retry = || ensure_snapshot(root.path(), id, 1, 86_401, BackupKind::Automatic, b"next");
     assert!(change_acl("/deny", &format!("{identity}:(W)")).success());
     let revoked = check_directory(root.path());
+    let denied = retry();
     assert!(change_acl("/remove:d", identity).success());
     assert!(matches!(revoked, Err(StorageError::Unavailable)));
+    assert!(matches!(denied, Err(StorageError::Unavailable)));
+    assert_eq!(std::fs::read(&initial_path).unwrap(), b"first");
+    assert_eq!(read_index(root.path(), id, 1).unwrap().entries().len(), 1);
     check_directory(root.path()).unwrap();
-    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+    let next = retry().unwrap();
+    assert_eq!(
+        std::fs::read(root.path().join(next.file_name().unwrap())).unwrap(),
+        b"next"
+    );
+    assert!(!initial_path.exists());
+    assert_eq!(read_index(root.path(), id, 1).unwrap().entries().len(), 1);
 }
 
 #[cfg(test)]
