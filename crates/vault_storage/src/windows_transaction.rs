@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use vault_application::storage::{
-    EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
+    ConditionalReplace, EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
 };
 
 pub use crate::transaction::{Recovery, Stage};
@@ -176,6 +176,12 @@ where
     F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 {
     type Location = PathBuf;
+
+    fn conditional_replace(&self) -> ConditionalReplace {
+        // The callback is intentionally exercised by acceptance tests. It does
+        // not confer a supported Windows writer capability on this adapter.
+        ConditionalReplace::Unsupported
+    }
 
     fn paths(&self, name: &str) -> Result<Paths<PathBuf>, StorageError> {
         if name != self.name {

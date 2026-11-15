@@ -255,13 +255,17 @@ fn windows_disk_full_candidate_is_a_valid_vault() {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_requires_a_conditional_publisher() {
-    use vault_application::storage::StorageError;
+    use vault_application::storage::{ConditionalReplace, StorageError};
     use vault_storage::windows_transaction::{Recovery, open_probe};
     let directory = tempfile::tempdir().unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
     let transaction = open_probe(&path, probe_file_identity, |mutation| mutation.execute()).unwrap();
+    assert_eq!(
+        transaction.capabilities().conditional_replace,
+        ConditionalReplace::Unsupported
+    );
     let base = transaction.read_snapshot(name).unwrap();
     assert_eq!(
         transaction.commit(name, b"candidate", Some(base.version)),

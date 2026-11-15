@@ -111,6 +111,9 @@ pub(crate) type ObservationBook = Mutex<BTreeMap<String, (StorageVersion, Stamp)
 
 pub(crate) trait Directory: Send + Sync {
     type Location;
+    fn conditional_replace(&self) -> ConditionalReplace {
+        ConditionalReplace::CooperatingWriters
+    }
     fn paths(&self, name: &str) -> Result<Paths<Self::Location>, StorageError>;
     fn exists(&self, path: &Self::Location) -> Result<bool, StorageError>;
     fn load(&self, path: &Self::Location, maximum: usize) -> Result<Option<Loaded>, StorageError>;
@@ -572,7 +575,7 @@ impl<D: Directory> StorageProvider for Transaction<D> {
             read_only: false,
             atomic_publish: true,
             create_no_replace: true,
-            conditional_replace: ConditionalReplace::CooperatingWriters,
+            conditional_replace: self.directory.conditional_replace(),
             file_and_directory_sync: true,
             power_loss_durability_verified: false,
         }
