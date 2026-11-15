@@ -149,6 +149,52 @@ void main() {
         expect(backups, hasLength(1));
         expect(await File(backups.single.path).readAsBytes(), base);
         await _runClient('show', original.path, title);
+        final entries = await core.queryEntryPage(
+          hostHandle: host,
+          sessionHandle: request.sessionHandle,
+          epoch: request.epoch,
+          offset: BigInt.zero,
+          query: const core.BridgeEntryQuery(
+            kind: core.BridgeEntryQueryKind.search,
+            value: title,
+          ),
+        );
+        const editedTitle = 'Synthetic edited entry';
+        final edited = await core.commitEntryWorkspace(
+          request: request,
+          expectedRevision: BigInt.one,
+          workspace: core.BridgeEntryWorkspace(
+            id: entries.entries.single.id,
+            fields: const [
+              core.BridgeEntryFieldInput(
+                name: 'Title',
+                value: editedTitle,
+                remove: false,
+              ),
+            ],
+            removeAttachments: const [],
+            attachmentTokens: const [],
+          ),
+        );
+        expect(edited.state.phase, core.BridgeSavePhase.dirty);
+        expect(edited.state.revision, BigInt.from(2));
+        expect(await original.readAsBytes(), updated);
+        final savedEdit = await core.safeSave(
+          request: request,
+          policy: policy,
+          expectedRevision: BigInt.from(2),
+        );
+        expect(savedEdit.phase, core.BridgeSavePhase.clean);
+        expect(savedEdit.savedRevision, BigInt.from(2));
+        expect(
+          await access.refresh(
+            unlocked.session,
+            writer: unlocked.writer!,
+            revision: 2,
+          ),
+          isTrue,
+        );
+        await _runClient('show', original.path, editedTitle);
       } finally {
         core.closeDocumentHost(hostHandle: host);
       }

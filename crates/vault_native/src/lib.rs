@@ -51,6 +51,8 @@ pub mod protected_keychain;
 mod recent_vaults;
 #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 mod safe_save_flow;
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+mod entry_workspace_flow;
 mod typed_generator;
 mod typed_history_reads;
 #[cfg(all(unix, feature = "local-product"))]

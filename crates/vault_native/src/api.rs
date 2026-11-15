@@ -732,12 +732,17 @@ pub fn commit_entry_workspace(
     workspace: BridgeEntryWorkspace,
 ) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
     let workspace = zeroize::Zeroizing::new(workspace);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
     {
         let mut entry_id = None;
         let state = run_save_state(request.epoch, || {
+            #[cfg(unix)]
             let (state, id) =
                 super::local::commit_entry_workspace_typed(&request, expected_revision, workspace)?;
+            #[cfg(windows)]
+            let (state, id) = super::document_entry::windows_save_scope::commit_workspace_from_request(
+                &request, expected_revision, workspace,
+            )?;
             entry_id = Some(id);
             Ok(state)
         })?;
@@ -746,7 +751,7 @@ pub fn commit_entry_workspace(
             entry_id: entry_id.ok_or(BridgeSaveError::Internal)?,
         })
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
     {
         let _ = (request, expected_revision, workspace);
         Err(BridgeSaveError::UnsupportedFormat)

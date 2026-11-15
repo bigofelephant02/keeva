@@ -936,3 +936,64 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
     }
     Ok(())
 }
+
+pub(crate) fn commit_workspace_from_request(
+    request: &crate::api::BridgeSafeSaveRequest,
+    revision: u64,
+    mut input: zeroize::Zeroizing<crate::api::BridgeEntryWorkspace>,
+) -> Result<(vault_application::save::SaveStatus, String), crate::Status> {
+    use crate::{
+        Status,
+        entry_workspace_flow::{prepare_workspace, workspace_fields},
+    };
+    let scope = registered(request)?;
+    let fields = workspace_fields(&mut input)?;
+    if !input.attachment_tokens.is_empty() {
+        return Err(Status::UnsupportedFormat);
+    }
+    let removals = input
+        .remove_attachments
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
+    scope.with_flow(request, &policy, revision, |flow| {
+        let observed = observe_selected_transaction(
+            scope.owner,
+            scope.source,
+            &scope.path,
+            scope.transaction.as_ref(),
+        )
+        .map_err(crate::recovery_inspection::storage_status)?;
+        flow.host.save_check_base(flow.binding, &observed)?;
+        let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
+        let store = vault_storage::windows_recovery::WindowsRecoveryStore {
+            directory: &scope.recovery_root,
+        };
+        let (plan, entry_id) = prepare_workspace(
+            flow.host,
+            flow.token,
+            flow.binding,
+            revision,
+            &input,
+            &fields,
+            &removals,
+            &[],
+            id,
+            &store,
+        )?;
+        let state = flow
+            .host
+            .save_cancel_prepared_status(plan.ticket)
+            .map_err(|_| Status::CommitUncertain)?;
+        if state.phase != vault_application::save::SavePhase::Dirty
+            || state.revision != revision.checked_add(1).ok_or(Status::ResourceLimit)?
+        {
+            return Err(Status::CommitUncertain);
+        }
+        Ok((state, entry_id))
+    })
+}

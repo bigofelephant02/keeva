@@ -47,20 +47,6 @@ fn matches(s: &Staged, r: &BridgeSafeSaveRequest) -> bool {
         && s.epoch == r.epoch
         && s.registration == r.registration
 }
-pub(super) fn name_valid(name: &str) -> Result<(), Status> {
-    if name.is_empty()
-        || name.len() > 255
-        || name == "."
-        || name == ".."
-        || name
-            .chars()
-            .any(|c| c.is_control() || c == '/' || c == '\\')
-    {
-        Err(Status::InvalidArgument)
-    } else {
-        Ok(())
-    }
-}
 pub(super) struct WorkingAttachment {
     pub name: String,
     pub bytes: Zeroizing<Vec<u8>>,
@@ -229,7 +215,7 @@ pub unsafe extern "C" fn kl_local_stage_attachment(
         let request = request(host, writer, session, epoch, registration);
         let r = exact_registration(&request)?;
         let name = unsafe { text(name, name_len, 255)? };
-        name_valid(name)?;
+        crate::entry_workspace_flow::validate_attachment_name(name)?;
         let bytes = unsafe { bytes(data, data_len, MAX_BYTES)? };
         let mut random = [0u8; 32];
         getrandom::fill(&mut random).map_err(|_| Status::Internal)?;
