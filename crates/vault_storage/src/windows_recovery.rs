@@ -357,6 +357,47 @@ mod tests {
                 pending.disposition(id, &original).unwrap(),
                 vault_application::save::RecoveryDisposition::Unsaved
             ));
+            let external = NewKdbxVault
+                .create(
+                    "Synthetic external change",
+                    UnlockCredentials {
+                        password: Some("fixture-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            let external_snapshot = EncryptedSnapshot {
+                bytes: external,
+                version: StorageVersion(2),
+            };
+            let fresh = CoreHost::default();
+            let source = fresh.source_create().unwrap();
+            let ticket = fresh.source_read_begin(source).unwrap();
+            fresh
+                .source_read_publish(ticket, &external_snapshot.bytes)
+                .unwrap();
+            assert!(matches!(
+                fresh.unlock_recovery_source(
+                    &EditableKdbxCodec,
+                    source,
+                    id,
+                    &pending,
+                    &external_snapshot,
+                    UnlockCredentials {
+                        password: Some("fixture-only"),
+                        keyfile: None
+                    },
+                ),
+                Err(vault_domain::CoreError::Conflict)
+            ));
+            assert_eq!(file.read().unwrap().bytes, original);
+            assert_eq!(
+                RecoveryBlob::read(&read, &id.file_name())
+                    .unwrap()
+                    .0
+                    .fingerprint(),
+                pending.fingerprint()
+            );
             assert_eq!(
                 resume("after").status.code(),
                 Some(73),
