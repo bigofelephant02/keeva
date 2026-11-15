@@ -255,10 +255,37 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         directory: directory.path(),
     };
     let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id| {
+        let source = editor.source_create().unwrap();
+        let read = editor.source_read_begin(source).unwrap();
+        editor.source_read_publish(read, &base.bytes).unwrap();
         let token = editor
-            .unlock(&vault_kdbx::EditableKdbxCodec, &base.bytes, "fixture-only")
+            .unlock_source(
+                &vault_kdbx::EditableKdbxCodec,
+                source,
+                vault_application::UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let state = editor.host_snapshot().unwrap();
+        let epoch = state
+            .sources
+            .iter()
+            .find(|selected| selected.handle == source)
+            .unwrap()
+            .epoch;
+        let witness = editor
+            .prepare_editing_authorization(token, source, epoch, state.generation, 0, None)
             .unwrap();
         let binding = editor.save_attach_formal(token, base).unwrap();
+        let authority = editor.save_status(binding).unwrap().authority;
+        let authorization = editor
+            .accept_editing_binding(witness, binding, authority)
+            .unwrap();
+        editor
+            .check_editing_authorization_live(authorization.witness)
+            .unwrap();
         let plan = editor
             .create_entry_recoverable_revision(
                 token,
