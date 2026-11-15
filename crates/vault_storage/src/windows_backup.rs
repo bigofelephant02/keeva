@@ -1,4 +1,5 @@
 use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
     backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES},
@@ -42,10 +43,15 @@ pub fn ensure_snapshot(
     let pending = WindowsFile {
         destination: &pending_path,
     };
-    let recovered = match pending.read_bounded(MAX_INDEX_BYTES) {
+    let fingerprint: [u8; 32] = Sha256::digest(encrypted).into();
+    let recovered = match pending.read_bounded(MAX_INDEX_BYTES + 32) {
         Ok(snapshot) => {
+            let (expected, encoded) = snapshot
+                .bytes
+                .split_at_checked(32)
+                .ok_or(StorageError::RecoveryRequired)?;
             let journal =
-                BackupIndex::decode(&snapshot.bytes).map_err(|_| StorageError::RecoveryRequired)?;
+                BackupIndex::decode(encoded).map_err(|_| StorageError::RecoveryRequired)?;
             let [point] = journal.entries() else {
                 return Err(StorageError::RecoveryRequired);
             };
@@ -58,6 +64,9 @@ pub fn ensure_snapshot(
             } else {
                 if point.kind != kind {
                     return Err(StorageError::RecoveryRequired);
+                }
+                if expected != fingerprint {
+                    return Err(StorageError::Conflict);
                 }
                 Some(point.clone())
             }
@@ -102,11 +111,10 @@ pub fn ensure_snapshot(
     journal
         .add(point.clone())
         .map_err(|_| StorageError::InvalidLocator)?;
-    let bytes = journal.encode().map_err(|_| StorageError::ResourceLimit)?;
-    match publish_new_file(stage_encrypted(root, &bytes)?, &pending_path) {
-        Ok(()) => {}
-        Err(StorageError::Conflict) if resuming => {}
-        Err(error) => return Err(error),
+    if !resuming {
+        let mut bytes = fingerprint.to_vec();
+        bytes.extend(journal.encode().map_err(|_| StorageError::ResourceLimit)?);
+        publish_new_file(stage_encrypted(root, &bytes)?, &pending_path)?;
     }
     match publish_snapshot(root, &point, encrypted) {
         Ok(()) => {}
@@ -244,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn retry_can_index_an_exact_previously_published_snapshot() {
+    fn retry_requires_original_ciphertext_even_before_snapshot_publication() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
         let id = "0123456789abcdef";
@@ -252,12 +260,17 @@ mod tests {
             .unwrap()
             .next_descriptor(BackupKind::Automatic, 1)
             .unwrap();
-        publish_snapshot(root, &point, b"published").unwrap();
+        let mut pending = BackupIndex::new(id, 4).unwrap();
+        pending.add(point.clone()).unwrap();
+        let mut journal = Sha256::digest(b"published").to_vec();
+        journal.extend(pending.encode().unwrap());
+        std::fs::write(root.join(format!("pending-{id}.json")), journal).unwrap();
         assert!(matches!(
             ensure_snapshot(root, id, 4, 1, BackupKind::Automatic, b"foreign"),
             Err(StorageError::Conflict)
         ));
-        ensure_snapshot(root, id, 4, 1, BackupKind::Automatic, b"published").unwrap();
+        assert!(!root.join(point.file_name().unwrap()).exists());
+        ensure_snapshot(root, id, 4, 86_401, BackupKind::Automatic, b"published").unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
     }
 
