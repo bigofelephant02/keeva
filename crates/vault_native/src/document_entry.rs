@@ -653,14 +653,25 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             let _ = send.send(reached);
         });
         let reached = receive.recv_timeout(Duration::from_secs(10));
+        let replacement = directory.path().join("external-replacement.kdbx");
         let external_open = (point == "NativeOriginalVerified" && reached == Ok(true))
             .then(|| std::fs::OpenOptions::new().write(true).open(&path));
+        let external_rename = (point == "NativeOriginalVerified" && reached == Ok(true))
+            .then(|| {
+                std::fs::write(&replacement, &external)
+                    .map(|()| std::fs::rename(&replacement, &path))
+            });
         let terminated = child.kill();
         let status = child.wait().unwrap();
         reader.join().unwrap();
         assert_eq!(reached, Ok(true), "checkpoint {point:?}");
         if let Some(result) = external_open {
             assert!(result.is_err(), "native transaction did not isolate the verified original");
+        }
+        if let Some(result) = external_rename {
+            assert!(result.unwrap().is_err(), "external rename replaced the verified original");
+            assert_eq!(std::fs::read(&replacement).unwrap(), external);
+            std::fs::remove_file(&replacement).unwrap();
         }
         terminated.unwrap();
         assert!(!status.success(), "checkpoint {point:?}");
