@@ -394,7 +394,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
         directory: directory.path(),
     };
-    let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id| {
+    let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id, update_existing| {
         let source = open(owner, path.to_str().unwrap()).unwrap();
         let canonical = path.canonicalize().unwrap();
         let mut selected = open_checked_path(owner, source, &canonical).unwrap();
@@ -430,18 +430,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         editor
             .check_editing_authorization_live(authorization.witness)
             .unwrap();
-        let plan = editor
+        let fields = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: EDITED.into(),
+            protected: None,
+            remove: false,
+        }];
+        let plan = if update_existing {
+            let results = editor.search(token, ENTRY, 0, 10).unwrap();
+            editor
+                .edit_prepare_recoverable(
+                    token, binding, &results.entries[0].id, &fields, recovery_id, &recovery,
+                )
+                .unwrap()
+        } else {
+            editor
             .create_entry_recoverable_revision(
                 token,
                 binding,
                 vault_domain::VaultMutation::CreateEntry {
                     group: None,
-                    fields: &[vault_domain::FieldEdit {
-                        name: "Title".into(),
-                        value: EDITED.into(),
-                        protected: None,
-                        remove: false,
-                    }],
+                    fields: &fields,
                     tags: &[],
                     attachments: &[],
                 },
@@ -450,12 +459,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 0,
             )
             .unwrap()
-            .0;
+            .0
+        };
         (plan, token, binding)
     };
     let base = transaction.read_snapshot(name).unwrap();
     use vault_application::save::RecoveryId;
-    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap());
+    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), true);
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
@@ -612,7 +622,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let canonical = path.canonicalize().unwrap();
     let recovery_id = RecoveryId::new(Sha256::digest(canonical.as_os_str().as_encoded_bytes()).into())
         .unwrap();
-    let (plan, token, binding) = prepare_edit(&base, recovery_id);
+    let (plan, token, binding) = prepare_edit(&base, recovery_id, false);
     editor.save_cancel_prepared(plan.ticket).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
         directory: directory.path(),
