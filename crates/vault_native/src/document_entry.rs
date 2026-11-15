@@ -939,14 +939,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
-    let draft = read_draft().unwrap();
     let restore = |password| {
-        restored_host.unlock_recovery_source(
-            &vault_kdbx::EditableKdbxCodec,
-            source,
-            recovery_id,
-            &draft,
-            &original,
+        windows_save_scope::unlock_selected_recovery(
+            restart_owner, source, &canonical, &*transaction, &recovery_directory,
             vault_application::UnlockCredentials {
                 password: Some(password),
                 keyfile: None,
@@ -955,7 +950,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     };
     assert!(matches!(
         restore("wrong-synthetic"),
-        Err(vault_domain::CoreError::AuthenticationFailed)
+        Err(crate::Status::AuthenticationFailed)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
