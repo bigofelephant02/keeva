@@ -2682,13 +2682,15 @@ pub fn authorize_vault_editing(
     }
     #[cfg(all(windows, feature = "windows-write-acceptance"))]
     {
-        if previous_writer.is_some() || previous_authority.is_some() {
-            return Err(BridgeEditingAuthorizationError::UnsupportedFormat);
-        }
+        let previous = match (previous_writer, previous_authority) {
+            (Some(writer), Some(authority)) => Some((writer, authority)),
+            (None, None) => None,
+            _ => return Err(BridgeEditingAuthorizationError::InvalidArgument),
+        };
         super::document_entry::windows_save_scope::authorize_editing(
             host_handle, source_handle, registration,
             vault_application::SessionToken { handle: session_handle, epoch },
-            expected_revision,
+            expected_revision, previous,
         ).map_err(editing_authorization_error)
     }
     #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
@@ -2773,12 +2775,9 @@ pub fn abandon_editing_authorization(
     }
     #[cfg(all(windows, feature = "windows-write-acceptance"))]
     {
-        if reused_writer {
-            return Err(BridgeEditingAuthorizationError::UnsupportedFormat);
-        }
         super::document_entry::windows_save_scope::abandon_editing(
             host_handle, vault_application::SessionToken { handle: session_handle, epoch },
-            writer, authority,
+            writer, authority, reused_writer,
         ).map_err(editing_authorization_error)
     }
     #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]

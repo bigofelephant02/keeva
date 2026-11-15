@@ -1021,11 +1021,9 @@ pub(crate) fn authorize_editing(
     registration: u64,
     token: vault_application::SessionToken,
     revision: u64,
+    previous: Option<(u64, u64)>,
 ) -> Result<crate::api::BridgeEditingAuthorization, crate::Status> {
     use crate::Status;
-    if revision != 0 {
-        return Err(Status::UnsupportedFormat);
-    }
     let scope = RESTORES
         .lock()
         .map_err(|_| Status::Internal)?
@@ -1037,15 +1035,48 @@ pub(crate) fn authorize_editing(
     if restore_source_witness(&host, source)? != scope.witness {
         return Err(Status::StaleEpoch);
     }
-    let (writer, _) = bind_selected_editing(
-        owner,
-        token,
-        source,
-        &scope.path,
-        scope.transaction.as_ref(),
-    )?;
+    let (writer, state) = if let Some((writer, authority)) = previous {
+        let (generation, source_epoch) = scope.witness;
+        let witness = host.prepare_editing_authorization(
+            token,
+            source,
+            source_epoch,
+            generation,
+            revision,
+            Some((writer, authority)),
+        )?;
+        if host.save_status(writer)?.attempt.is_some() {
+            return Err(Status::RecoveryRequired);
+        }
+        let observed =
+            observe_selected_transaction(owner, source, &scope.path, scope.transaction.as_ref())
+                .map_err(crate::recovery_inspection::storage_status)?;
+        host.revoke_editing_authorization(witness)?;
+        REGISTRATIONS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .retain(|_, registered| {
+                registered.owner != owner
+                    || registered.binding != writer
+                    || registered.authority != authority
+            });
+        let refreshed =
+            host.reauthorize_editing_authorization(witness, writer, token, &observed)?;
+        (writer, refreshed.status)
+    } else {
+        if revision != 0 {
+            return Err(Status::Conflict);
+        }
+        let (writer, _) = bind_selected_editing(
+            owner,
+            token,
+            source,
+            &scope.path,
+            scope.transaction.as_ref(),
+        )?;
+        (writer, host.save_status(writer)?)
+    };
     let result = (|| {
-        let state = host.save_status(writer)?;
         let receipt = crate::api::BridgeEditingAuthorization {
             host: owner,
             source,
@@ -1057,7 +1088,7 @@ pub(crate) fn authorize_editing(
             revision: state.revision,
             saved_revision: state.saved_revision,
             source_epoch: scope.witness.1,
-            reused_writer: false,
+            reused_writer: previous.is_some(),
         };
         let restores = RESTORES.lock().map_err(|_| Status::Internal)?;
         if !restores
@@ -1074,7 +1105,8 @@ pub(crate) fn authorize_editing(
         Ok(receipt)
     })();
     if result.is_err() {
-        let _ = host.save_detach(writer);
+        let _ =
+            host.abandon_editing_authorization(writer, token, state.authority, previous.is_some());
     }
     result
 }
@@ -1113,12 +1145,13 @@ pub(crate) fn confirm_editing(
     if !claim {
         return Ok(());
     }
+    let reused = editing.as_ref().is_some_and(|value| value.reused_writer);
     drop(editing);
     restores.remove(&registration);
     drop(restores);
     let result = register_claimed_writer(&scope, &host, token, writer, authority);
     if result.is_err() {
-        let _ = host.save_detach(writer);
+        let _ = host.abandon_editing_authorization(writer, token, authority, reused);
     }
     result
 }
@@ -1128,6 +1161,7 @@ pub(crate) fn abandon_editing(
     token: vault_application::SessionToken,
     writer: u64,
     authority: u64,
+    reused: bool,
 ) -> Result<(), crate::Status> {
     use crate::Status;
     let host = crate::hosts().get(owner)?;
@@ -1164,6 +1198,6 @@ pub(crate) fn abandon_editing(
         return Err(Status::InvalidHandle);
     }
     clear_session(owner, token);
-    host.save_detach(writer)?;
+    host.abandon_editing_authorization(writer, token, authority, reused)?;
     Ok(())
 }

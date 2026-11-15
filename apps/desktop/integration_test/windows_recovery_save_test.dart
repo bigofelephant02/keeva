@@ -283,8 +283,44 @@ void main() {
       );
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
       expect(await file.readAsBytes(), original);
+      final platformScope = _RestoreScope();
+      final registration = await platformScope.openRestoreScope(
+        file.path,
+        host,
+        source,
+      );
+      final reauthorized = await core.runEditingHandoff(
+        host: host,
+        source: source,
+        registration: BigInt.from(registration),
+        session: request.sessionHandle,
+        epoch: request.epoch,
+        expectedRevision: BigInt.one,
+        previousWriter: request.writer,
+        previousAuthority: BigInt.from(unlocked.authority!),
+        adopt: (_) => true,
+        claim: (_) async {
+          await platformScope.closeRestoreScope(host, registration);
+          return true;
+        },
+        isCurrent: () => true,
+      );
+      expect(reauthorized.reusedWriter, isTrue);
+      expect(reauthorized.writer, request.writer);
+      expect(reauthorized.authority, isNot(BigInt.from(unlocked.authority!)));
+      expect(reauthorized.revision, BigInt.one);
+      await expectLater(
+        core.safeSave(
+          request: request,
+          policy: policy,
+          expectedRevision: BigInt.one,
+        ),
+        throwsA(core.BridgeSaveError.invalidHandle),
+      );
+      final refreshedRequest = (await access.scope(unlocked.session)).request;
+      expect(refreshedRequest.registration, isNot(request.registration));
       final saved = await core.safeSave(
-        request: request,
+        request: refreshedRequest,
         policy: policy,
         expectedRevision: BigInt.one,
       );
