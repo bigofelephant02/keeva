@@ -170,7 +170,7 @@ void main() {
       );
       final session = await core.unlockVault(
         hostHandle: host, sourceHandle: source, password: 'fixture-only',
-        requestEditable: false, unlockAttempt: attempt,
+        requestEditable: true, unlockAttempt: attempt,
       );
       expect(session.editable, isFalse);
       expect(session.vaultName, 'Synthetic');
@@ -179,6 +179,19 @@ void main() {
         sessionHandle: session.sessionHandle, epoch: session.epoch,
       );
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
+      await expectLater(
+        core.safeSave(
+          request: core.BridgeSafeSaveRequest(
+            hostHandle: host, writer: BigInt.one,
+            sessionHandle: session.sessionHandle, epoch: session.epoch,
+            registration: BigInt.one,
+          ),
+          policy: const core.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 4),
+          expectedRevision: BigInt.zero,
+        ),
+        throwsA(core.BridgeSaveError.unsupportedFormat),
+      );
+      expect(await target.readAsBytes(), encrypted);
       expect(services.attachmentExportAccess, isNotNull);
       final output = File('${directory.path}/synthetic-attachment.bin');
       Future<Map<String, Object?>> openExportScope() async => (await windows.invokeMapMethod<String, Object?>(
