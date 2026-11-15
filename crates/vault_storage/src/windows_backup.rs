@@ -1,9 +1,33 @@
-use crate::windows_file::WindowsFile;
+use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
 use std::path::Path;
 use vault_application::{
-    backup::{BackupIndex, MAX_INDEX_BYTES},
+    backup::{BackupDescriptor, BackupIndex, MAX_INDEX_BYTES},
     storage::StorageError,
 };
+
+/// Publishes only a newly named encrypted backup. The save workflow owns the
+/// index update and must keep its backup-directory grant through both steps.
+pub fn publish_snapshot(
+    root: &Path,
+    descriptor: &BackupDescriptor,
+    encrypted: &[u8],
+) -> Result<(), StorageError> {
+    let name = descriptor
+        .file_name()
+        .map_err(|_| StorageError::InvalidLocator)?;
+    let destination = root.join(name);
+    let file = WindowsFile {
+        destination: &destination,
+    };
+    let (parent, _directories) = file.pin_destination()?;
+    let staged = stage_encrypted(parent, encrypted)?;
+    publish_new_file(staged, &destination)?;
+    let verified = file.read().map_err(|_| StorageError::CommitUncertain)?;
+    if verified.bytes != encrypted {
+        return Err(StorageError::CommitUncertain);
+    }
+    Ok(())
+}
 
 pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
     let empty = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
@@ -36,6 +60,23 @@ pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupInd
 mod tests {
     use super::*;
     use vault_application::backup::BackupKind;
+
+    #[test]
+    fn publishes_and_preserves_a_backup_on_name_conflict() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let index = read_index(root, "0123456789abcdef", 4).unwrap();
+        let point = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
+        publish_snapshot(root, &point, b"synthetic snapshot").unwrap();
+        assert_eq!(
+            publish_snapshot(root, &point, b"another snapshot"),
+            Err(StorageError::Conflict)
+        );
+        assert_eq!(
+            std::fs::read(root.join(point.file_name().unwrap())).unwrap(),
+            b"synthetic snapshot"
+        );
+    }
 
     #[test]
     fn reads_current_and_legacy_index_with_current_preferences() {
