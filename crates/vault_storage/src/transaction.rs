@@ -212,8 +212,19 @@ impl<D: Directory> Transaction<D> {
         name: &str,
         bytes: &[u8],
         expected: Option<StorageVersion>,
-        mut hook: impl FnMut(Stage) -> io::Result<()>,
+        hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError> {
+        self.commit_receipt_with_hook(name, bytes, expected, hook)
+            .map(|receipt| receipt.version)
+    }
+
+    pub(crate) fn commit_receipt_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        mut hook: impl FnMut(Stage) -> io::Result<()>,
+    ) -> Result<EncryptedSnapshot, StorageError> {
         #[cfg(all(unix, feature = "acceptance-probe"))]
         let mut hook = |stage| {
             crate::acceptance_probe::notify(name, stage);
@@ -350,7 +361,11 @@ impl<D: Directory> Transaction<D> {
         if final_file.stamp.hash != intent.new {
             return Err(StorageError::CommitUncertain);
         }
-        self.remember(name, final_file.stamp).map_err(uncertain)
+        let version = self.remember(name, final_file.stamp).map_err(uncertain)?;
+        Ok(EncryptedSnapshot {
+            bytes: final_file.bytes,
+            version,
+        })
     }
 
     /// Explicit reconciliation. Unknown external content is never overwritten automatically.

@@ -10,7 +10,9 @@ use std::{
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
 };
-use vault_application::storage::{StorageError, StorageProvider, StorageVersion};
+use vault_application::storage::{
+    EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
+};
 
 pub use crate::transaction::{Recovery, Stage};
 
@@ -42,6 +44,13 @@ pub trait TransactionProbe: StorageProvider {
         expected: Option<StorageVersion>,
         hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError>;
+    fn commit_receipt_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: impl FnMut(Stage) -> io::Result<()>,
+    ) -> Result<EncryptedSnapshot, StorageError>;
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
 }
 
@@ -61,6 +70,16 @@ where
 
     fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         Transaction::recover(self, name)
+    }
+
+    fn commit_receipt_with_hook(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+        hook: impl FnMut(Stage) -> io::Result<()>,
+    ) -> Result<EncryptedSnapshot, StorageError> {
+        Transaction::commit_receipt_with_hook(self, name, bytes, expected, hook)
     }
 }
 

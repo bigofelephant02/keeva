@@ -377,16 +377,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                         .map_err(|_| crate::Status::RecoveryRequired)
                     },
                     |ticket, encrypted, version| {
-                        let result =
-                            transaction.commit_with_hook(name, encrypted, Some(version), |stage| {
+                        let result = transaction.commit_receipt_with_hook(
+                            name,
+                            encrypted,
+                            Some(version),
+                            |stage| {
                                 if stage == Stage::BeforePublish {
                                     *publication.lock().unwrap() = Some(ticket);
                                 }
                                 Ok(())
-                            });
+                            },
+                        );
                         *publication.lock().unwrap() = None;
-                        result?;
-                        transaction.read_snapshot(name)
+                        result
                     },
                 )?;
                 assert_eq!(phase, vault_application::save::SavePhase::Clean);
