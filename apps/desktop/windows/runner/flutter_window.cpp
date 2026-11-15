@@ -112,6 +112,12 @@ bool FlutterWindow::OnCreate() {
       } else {
         result->Error("system_lock_message_failed");
       }
+    } else if (call.method_name() == "postSyntheticSessionEnd") {
+      if (PostMessageW(GetHandle(), WM_ENDSESSION, TRUE, 0)) {
+        result->Success();
+      } else {
+        result->Error("system_lock_message_failed");
+      }
 #endif
     } else {
       result->NotImplemented();
@@ -184,7 +190,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       ((message == WM_WTSSESSION_CHANGE &&
         (wparam == WTS_SESSION_LOCK || wparam == WTS_CONSOLE_DISCONNECT ||
          wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
-       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND))) {
+       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND) ||
+       (message == WM_ENDSESSION && wparam != FALSE))) {
     const auto envelope =
         flutter::StandardMethodCodec::GetInstance().EncodeSuccessEnvelope();
     flutter_controller_->engine()->messenger()->Send(

@@ -289,6 +289,7 @@ void main() {
           'postSyntheticSessionDisconnect',
           'postSyntheticRemoteDisconnect',
           'postSyntheticSuspend',
+          'postSyntheticSessionEnd',
         ]) {
           final received = events.moveNext();
           await Future<void>.delayed(Duration.zero);
