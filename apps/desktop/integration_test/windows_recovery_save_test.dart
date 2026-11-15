@@ -91,10 +91,11 @@ void main() {
       );
       final records = await Directory('${appData.path}/Recovery')
           .create(recursive: true);
-      final original = await File(fixture)
-          .copy('${appData.parent.path}/restore-original.kdbx');
-      final candidate = await File(fixture)
-          .copy('${appData.parent.path}/restore-candidate.kdbx');
+      final fixtureFile = File(fixture);
+      final original = await fixtureFile
+          .copy('${fixtureFile.parent.path}/恢复原库.kdbx');
+      final candidate = await fixtureFile
+          .copy('${fixtureFile.parent.path}/恢复草稿.kdbx');
       const title = 'Synthetic recovered entry';
       await _runClient('add', candidate.path, title);
       final base = await original.readAsBytes();
@@ -251,8 +252,9 @@ void main() {
       Platform.environment['KEELUNE_SYNTHETIC_APP_DATA']!,
     );
     await Directory('${appData.path}/Recovery').create(recursive: true);
-    final file = await File(fixture)
-        .copy('${appData.parent.path}/ordinary.kdbx');
+    final fixtureFile = File(fixture);
+    final file = await fixtureFile
+        .copy('${fixtureFile.parent.path}/普通密码库.kdbx');
     final original = await file.readAsBytes();
     await runtime.initialize();
     final host = core.createDocumentHost();
