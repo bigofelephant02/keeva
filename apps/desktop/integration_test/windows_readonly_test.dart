@@ -5,19 +5,76 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:keeplune/application/app_entry.dart';
+import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/core_runtime.dart';
 import 'package:keeplune/platform/rust_recent_vaults.dart';
 import 'package:keeplune/platform/recovery_directory_access.dart';
+import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final production = createPlatformServices(TargetPlatform.windows);
+  final runtime = SharedCoreRuntime(production.requireCoreRuntime());
+
+  testWidgets('Windows unlock form reaches the real Rust document host', (tester) async {
+    const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+    expect(fixture, isNotEmpty);
+    await runtime.initialize();
+    final directory = await Directory.systemTemp.createTemp('keelune-form-');
+    addTearDown(() => directory.delete(recursive: true));
+    final history = RustRecentVaults(
+      directory: () async => directory.path,
+      files: production.vaultFiles! as VaultFileReferenceAccess,
+    );
+    final selected = await (production.vaultFiles! as DocumentFiles).reopen(fixture);
+    await history.remember(VaultLocation(selection: selected.id, name: selected.name));
+    final services = PlatformServices(
+      runtime: runtime,
+      vaultFiles: production.vaultFiles,
+      recentHistory: history,
+      secureInput: production.secureInput,
+      clipboard: production.clipboard,
+      preferences: RustPreferenceStorage(
+        directory: () async => directory.path,
+        legacy: const JsonPreferenceReader(MethodChannel('dev.keeplune/windows')),
+        clearClipboard: () async {},
+      ),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: const KeepluneApp(home: AppEntry(buildWindow: buildVaultWindow)),
+    ));
+    await tester.pumpAndSettle();
+    final password = find.byKey(const Key('password'));
+    for (var attempt = 0; attempt < 50 && password.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(password, findsOneWidget);
+    final editor = find.descendant(of: password, matching: find.byType(EditableText));
+    expect(tester.widget<EditableText>(editor).obscureText, isTrue);
+    await tester.enterText(password, 'fixture-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    final entry = find.text('Synthetic mail');
+    for (var attempt = 0; attempt < 50 && entry.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(entry, findsOneWidget);
+    expect(password, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('Windows host opens a synthetic read-only vault', (_) async {
     const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
@@ -40,7 +97,7 @@ void main() {
       'notAfterUnixSeconds': 1,
     }), isFalse);
     expect(await content.invokeMethod<int>('clipboardNoticeSeconds'), isNull);
-    await services.requireCoreRuntime().initialize();
+    await runtime.initialize();
     final files = services.vaultFiles! as DocumentFiles;
     final original = await files.reopen(File(fixture).absolute.path);
     var selection = original;
