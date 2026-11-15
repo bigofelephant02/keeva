@@ -1,0 +1,62 @@
+use crate::windows_file::WindowsFile;
+use std::path::Path;
+use vault_application::{
+    backup::{BackupIndex, MAX_INDEX_BYTES},
+    storage::StorageError,
+};
+
+pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
+    let empty = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
+    let selected = root.join(format!("index-{}.json", empty.vault_id()));
+    let file = WindowsFile {
+        destination: &selected,
+    };
+    let (_, _directories) = file.pin_destination()?;
+    let (snapshot, legacy) = match file.read_bounded(MAX_INDEX_BYTES) {
+        Ok(snapshot) => (snapshot, false),
+        Err(StorageError::NotFound) => {
+            let legacy = root.join("index.json");
+            match (WindowsFile {
+                destination: &legacy,
+            })
+            .read_bounded(MAX_INDEX_BYTES)
+            {
+                Ok(snapshot) => (snapshot, true),
+                Err(StorageError::NotFound) => return Ok(empty),
+                Err(error) => return Err(error),
+            }
+        }
+        Err(error) => return Err(error),
+    };
+    BackupIndex::reopen(&snapshot.bytes, vault_id, limit, legacy)
+        .map_err(|_| StorageError::RecoveryRequired)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vault_application::backup::BackupKind;
+
+    #[test]
+    fn reads_current_and_legacy_index_with_current_preferences() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let mut index = read_index(root, id, 9).unwrap();
+        assert!(index.entries().is_empty());
+        index
+            .add(index.next_descriptor(BackupKind::Automatic, 1).unwrap())
+            .unwrap();
+        let bytes = index.encode().unwrap();
+        std::fs::write(root.join("index.json"), &bytes).unwrap();
+        assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
+        let path = root.join(format!("index-{id}.json"));
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(read_index(root, id, 4).unwrap().limit(), 4);
+        std::fs::write(path, b"damaged").unwrap();
+        assert!(matches!(
+            read_index(root, id, 4),
+            Err(StorageError::RecoveryRequired)
+        ));
+    }
+}

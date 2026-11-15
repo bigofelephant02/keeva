@@ -30,3 +30,6 @@ pub mod fd_fixture;
 
 #[cfg(all(unix, feature = "acceptance-probe"))]
 pub mod acceptance_probe;
+
+#[cfg(all(windows, feature = "windows-create"))]
+pub mod windows_backup;
