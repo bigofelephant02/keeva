@@ -195,13 +195,20 @@ mod tests {
         let store = WindowsRecoveryStore {
             directory: directory.path(),
         };
+        let title = "Synthetic Windows save entry";
+        let fields = [vault_domain::FieldEdit {
+            name: "Title".into(),
+            value: title.into(),
+            protected: None,
+            remove: false,
+        }];
         let (plan, _) = host
             .create_entry_recoverable_revision(
                 token,
                 binding,
                 vault_domain::VaultMutation::CreateEntry {
                     group: None,
-                    fields: &[],
+                    fields: &fields,
                     tags: &[],
                     attachments: &[],
                 },
@@ -284,6 +291,27 @@ mod tests {
             };
             open(&backup_path);
             open(&destination);
+            let contains_entry = |path: &Path| {
+                let mut child = Command::new(&cli)
+                    .args(["show", "--quiet"])
+                    .arg(path)
+                    .arg(title)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .unwrap();
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(b"fixture-only\n")
+                    .unwrap();
+                child.wait().unwrap().success()
+            };
+            assert!(!contains_entry(&backup_path));
+            assert!(contains_entry(&destination));
         }
     }
 }
