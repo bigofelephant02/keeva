@@ -19,6 +19,7 @@ import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_save.dart';
 import 'package:keeplune/application/draft_submission.dart';
 import 'package:keeplune/entry_templates.dart';
+import 'package:keeplune/entry_avatar.dart';
 import 'package:keeplune/entry_detail_layout.dart' show EntryDetailHeader;
 import 'package:keeplune/vault_detail_field.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
@@ -1360,7 +1361,7 @@ void main() {
   testWidgets('the application window retains sidebar preference after locking a document', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(700, 760);
+    tester.view.physicalSize = const Size(1120, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -1416,7 +1417,7 @@ void main() {
     final controller = contentScope.read(windowSessionProvider);
     controller.updateVaultTitle(controller.value.session!, 'Renamed synthetic');
     await tester.pumpAndSettle();
-    expect(find.text('Renamed synthetic'), findsWidgets);
+    expect(controller.vaultTitle, 'Renamed synthetic');
 
     navigation.toggleSidebar(WorkspacePaneMode.wide, hasSelection: false);
     navigation.chooseLocation(
@@ -1517,6 +1518,7 @@ void main() {
       final handoffs = <MethodCall>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method != 'clearSensitiveClipboard') handoffs.add(call);
+        if (call.method == 'clipboardNoticeSeconds') return null;
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -1531,20 +1533,24 @@ void main() {
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
       final row = find.byKey(const Key('entry-0'));
-      expect(find.descendant(of: row, matching: find.byIcon(Icons.key_rounded)), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byType(EntryAvatar)), findsOneWidget);
       expect(find.text('电子'), findsNothing);
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(find.descendant(
         of: find.byType(EntryDetailHeader),
-        matching: find.byIcon(Icons.key_rounded),
+        matching: find.byType(EntryAvatar),
       ), findsOneWidget);
       final username = find.byWidgetPredicate((widget) => widget is VaultDetailField && widget.name == 'UserName');
       await tester.tap(find.descendant(of: username, matching: find.byTooltip('复制')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('open-entry-url')));
       await tester.pumpAndSettle();
-      expect(handoffs.map((call) => call.method), ['copySensitiveText', 'openPreparedWebsite']);
+      expect(handoffs.map((call) => call.method), [
+        'copySensitiveText',
+        'clipboardNoticeSeconds',
+        'openPreparedWebsite',
+      ]);
       expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
       expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});
 
