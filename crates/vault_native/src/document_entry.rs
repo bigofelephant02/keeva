@@ -265,6 +265,21 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
     assert!(matches!(
         flow.run(
+            || Ok((
+                vault_application::storage::EncryptedSnapshot {
+                    bytes: external.clone(),
+                    version: base.version,
+                },
+                ()
+            )),
+            |_| Ok(()),
+            |_, _| panic!("external ciphertext reached backup"),
+            || panic!("external ciphertext reached publication"),
+        ),
+        Err(crate::Status::Conflict)
+    ));
+    assert!(matches!(
+        flow.run(
             read,
             |_| Ok(()),
             |_, _| Err(crate::Status::StorageUnavailable),
