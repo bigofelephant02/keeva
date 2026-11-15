@@ -305,7 +305,7 @@ fn windows_transaction_requires_a_conditional_publisher() {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
-    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime, LateChange::Candidate] {
+    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime, LateChange::Candidate, LateChange::MoveAway] {
         assert_transaction_preserves_late_change(change);
     }
 }
@@ -316,6 +316,7 @@ enum LateChange {
     Replace,
     RestoreModifiedTime,
     Candidate,
+    MoveAway,
 }
 
 #[cfg(all(test, windows))]
@@ -324,6 +325,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
+    let moved = directory.path().join("externally-moved.kdbx");
     let external: &[u8] = match change {
         LateChange::Rewrite => b"external",
         _ => b"original",
@@ -345,6 +347,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
                         std::fs::rename(&copy, &path)?;
                     }
                     LateChange::Rewrite => std::fs::write(&path, external)?,
+                    LateChange::MoveAway => std::fs::rename(&path, &moved)?,
                     LateChange::Candidate => std::fs::write(replacement.from, b"foreign candidate")?,
                     LateChange::RestoreModifiedTime => {
                         let modified = std::fs::metadata(&path)?.modified()?;
@@ -362,7 +365,12 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
-    assert!(std::fs::read(&path).unwrap() == external, "late external write was lost");
+    if matches!(change, LateChange::MoveAway) {
+        assert!(!path.exists(), "publication recreated the moved target");
+        assert_eq!(std::fs::read(&moved).unwrap(), external);
+    } else {
+        assert_eq!(std::fs::read(&path).unwrap(), external, "late external write was lost");
+    }
     assert_eq!(result, Err(vault_application::storage::StorageError::Conflict));
 }
 
