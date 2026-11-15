@@ -603,6 +603,14 @@ mod tests {
             assert!(contains_entry(&round_trip));
             let reopened = WindowsFile::read_pinned(&round_trip).unwrap();
             assert_ne!(reopened.bytes, committed.bytes);
+            let independent_host = CoreHost::default();
+            let token = independent_host
+                .unlock(&EditableKdbxCodec, &reopened.bytes, "fixture-only")
+                .unwrap();
+            for expected_title in [title, "Synthetic independent round trip"] {
+                let page = independent_host.search(token, expected_title, 0, 10).unwrap();
+                assert_eq!(page.total, 1);
+            }
             assert_eq!(file.read().unwrap().bytes, committed.bytes);
         }
     }
