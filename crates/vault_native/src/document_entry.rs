@@ -441,17 +441,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                         .map_err(|_| crate::Status::RecoveryRequired)
                     },
                     |ticket, encrypted, version| {
-                        let result = transaction.commit_receipt_with_hook(
-                            name,
-                            encrypted,
-                            Some(version),
-                            |stage| {
-                                if stage == Stage::BeforePublish {
-                                    *publication.lock().unwrap() = Some(ticket);
-                                }
-                                Ok(())
-                            },
-                        );
+                        *publication.lock().unwrap() = Some(ticket);
+                        let result = transaction.commit_receipt(name, encrypted, Some(version));
                         *publication.lock().unwrap() = None;
                         result
                     },

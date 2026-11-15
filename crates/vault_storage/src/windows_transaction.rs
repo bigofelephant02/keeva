@@ -51,12 +51,11 @@ pub trait TransactionProbe: StorageProvider {
         expected: Option<StorageVersion>,
         hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<StorageVersion, StorageError>;
-    fn commit_receipt_with_hook(
+    fn commit_receipt(
         &self,
         name: &str,
         bytes: &[u8],
         expected: Option<StorageVersion>,
-        hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<EncryptedSnapshot, StorageError>;
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
 }
@@ -79,14 +78,13 @@ where
         Transaction::recover(self, name)
     }
 
-    fn commit_receipt_with_hook(
+    fn commit_receipt(
         &self,
         name: &str,
         bytes: &[u8],
         expected: Option<StorageVersion>,
-        hook: impl FnMut(Stage) -> io::Result<()>,
     ) -> Result<EncryptedSnapshot, StorageError> {
-        Transaction::commit_receipt_with_hook(self, name, bytes, expected, hook)
+        Transaction::commit_receipt(self, name, bytes, expected)
     }
 }
 

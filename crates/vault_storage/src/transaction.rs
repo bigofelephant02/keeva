@@ -218,7 +218,16 @@ impl<D: Directory> Transaction<D> {
             .map(|receipt| receipt.version)
     }
 
-    pub(crate) fn commit_receipt_with_hook(
+    pub(crate) fn commit_receipt(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        expected: Option<StorageVersion>,
+    ) -> Result<EncryptedSnapshot, StorageError> {
+        self.commit_receipt_with_hook(name, bytes, expected, |_| Ok(()))
+    }
+
+    fn commit_receipt_with_hook(
         &self,
         name: &str,
         bytes: &[u8],
@@ -582,7 +591,8 @@ impl<D: Directory> StorageProvider for Transaction<D> {
         encrypted: &[u8],
         expected: Option<StorageVersion>,
     ) -> Result<StorageVersion, StorageError> {
-        self.commit_with_hook(name, encrypted, expected, |_| Ok(()))
+        self.commit_receipt(name, encrypted, expected)
+            .map(|receipt| receipt.version)
     }
 }
 
