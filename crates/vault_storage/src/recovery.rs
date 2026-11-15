@@ -118,17 +118,7 @@ impl RecoveryStore for FileRecoveryStore<'_> {
             authority: self.authority,
         };
         let provider = self.provider(&fence)?;
-        let expected = match RecoveryBlob::read(&provider, &self.state.name) {
-            Ok((old, version)) => {
-                old.check_successor(&draft)?;
-                Some(version)
-            }
-            Err(StorageError::NotFound) if draft.previous().is_none() => None,
-            Err(StorageError::NotFound) => return Err(StorageError::RecoveryRequired),
-            Err(error) => return Err(error),
-        };
-        let blob = RecoveryBlob::encode(&draft)?;
-        blob.persist_verified(&provider, &self.state.name, expected)
+        RecoveryBlob::persist_draft(&provider, draft)
     }
 }
 

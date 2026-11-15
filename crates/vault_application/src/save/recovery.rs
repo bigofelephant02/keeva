@@ -127,6 +127,23 @@ pub struct RecoveryBlob {
     _bytes: ByteReservation,
 }
 impl RecoveryBlob {
+    pub fn persist_draft(
+        provider: &dyn crate::storage::StorageProvider,
+        draft: RecoveryDraft<'_>,
+    ) -> Result<(), StorageError> {
+        let name = draft.source().file_name();
+        let expected = match Self::read(provider, &name) {
+            Ok((old, version)) => {
+                old.check_successor(&draft)?;
+                Some(version)
+            }
+            Err(StorageError::NotFound) if draft.previous().is_none() => None,
+            Err(StorageError::NotFound) => return Err(StorageError::RecoveryRequired),
+            Err(error) => return Err(error),
+        };
+        Self::encode(&draft)?.persist_verified(provider, &name, expected)
+    }
+
     pub fn persist_verified(
         &self,
         provider: &dyn crate::storage::StorageProvider,
