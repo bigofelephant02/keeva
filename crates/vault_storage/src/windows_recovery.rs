@@ -159,3 +159,66 @@ impl StorageProvider for RecoveryDirectory<'_> {
         Err(StorageError::ReadOnly)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vault_application::{CoreHost, UnlockCredentials, creation::NewVaultCodec};
+    use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
+
+    #[test]
+    fn shared_edit_writes_a_private_recovery_record() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = NewKdbxVault
+            .create(
+                "Synthetic",
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let host = CoreHost::default();
+        let token = host
+            .unlock(&EditableKdbxCodec, &original, "fixture-only")
+            .unwrap();
+        let binding = host
+            .save_attach_formal(
+                token,
+                &EncryptedSnapshot {
+                    bytes: original.clone(),
+                    version: StorageVersion(1),
+                },
+            )
+            .unwrap();
+        let id = RecoveryId::new([73; 32]).unwrap();
+        let store = WindowsRecoveryStore {
+            directory: directory.path(),
+        };
+        let (plan, _) = host
+            .create_entry_recoverable_revision(
+                token,
+                binding,
+                vault_domain::VaultMutation::CreateEntry {
+                    group: None,
+                    fields: &[],
+                    tags: &[],
+                    attachments: &[],
+                },
+                id,
+                &store,
+                0,
+            )
+            .unwrap();
+        let read = RecoveryDirectory {
+            directory: directory.path(),
+            id,
+        };
+        let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
+        assert_eq!(record.encrypted(), plan.encrypted());
+        assert!(matches!(
+            record.disposition(id, &original).unwrap(),
+            vault_application::save::RecoveryDisposition::Unsaved
+        ));
+    }
+}
