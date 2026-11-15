@@ -481,25 +481,24 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     )>>::new(None);
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
-    let transaction =
-        open_transaction(&path, |mutation| {
-            let ticket = *publication.lock().unwrap();
-            if let Some((host, ticket)) = ticket {
-                return windows_publication::publish_save(
-                    mutation,
-                    host,
-                    ticket,
-                    || {
-                        if revoke_before_commit.swap(false, Ordering::SeqCst) {
-                            host.lock_sessions().unwrap();
-                        }
-                    },
-                    park_transaction_probe_at,
-                );
-            }
-            publish_transaction_probe(mutation)
-        })
-        .unwrap();
+    let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
+        let ticket = *publication.lock().unwrap();
+        if let Some((host, ticket)) = ticket {
+            return windows_publication::publish_save(
+                mutation,
+                host,
+                ticket,
+                || {
+                    if revoke_before_commit.swap(false, Ordering::SeqCst) {
+                        host.lock_sessions().unwrap();
+                    }
+                },
+                park_transaction_probe_at,
+            );
+        }
+        publish_transaction_probe(mutation)
+    };
+    let transaction = open_transaction(&path, publish).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let directory_lock = std::fs::OpenOptions::new()
         .read(true)
@@ -905,6 +904,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_application::save::SaveResolution::OriginalPresent
     );
     crate::api::close_document_host(owner).unwrap();
+    drop(transaction);
+    let transaction = open_transaction(&path, publish).unwrap();
+    let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
     let canonical = path.canonicalize().unwrap();
     let original = observe_selected_transaction(restart_owner, source, &canonical, &*transaction).unwrap();
