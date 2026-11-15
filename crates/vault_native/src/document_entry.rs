@@ -6,6 +6,8 @@ use std::io::Read;
 #[cfg(all(test, windows))]
 mod windows_publication;
 #[cfg(all(test, windows))]
+mod windows_save_scope;
+#[cfg(all(test, windows))]
 use windows_publication::{NamespaceAction, publish, transaction_file_stamp};
 
 #[cfg(windows)]
@@ -192,34 +194,6 @@ fn observe_selected_transaction(
     use vault_application::storage::StorageError;
     let selected = open_checked_path(owner, source, path).map_err(|_| StorageError::Conflict)?;
     transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?)
-}
-
-#[cfg(all(test, windows))]
-fn bind_windows_selected_editing(
-    host: &vault_application::CoreHost,
-    token: vault_application::SessionToken,
-    source: u64,
-    observed: &vault_application::storage::EncryptedSnapshot,
-) -> Result<u64, crate::Status> {
-    let state = host.host_snapshot()?;
-    let epoch = state.sources.iter()
-        .find(|selected| selected.handle == source)
-        .ok_or(crate::Status::InvalidHandle)?
-        .epoch;
-    let witness = host.prepare_editing_authorization(
-        token, source, epoch, state.generation, 0, None,
-    )?;
-    let binding = host.save_attach_formal(token, observed)?;
-    let authorize = || {
-        let authority = host.save_status(binding)?.authority;
-        let authorization = host.accept_editing_binding(witness, binding, authority)?;
-        host.check_editing_authorization_live(authorization.witness)
-    };
-    if let Err(error) = authorize() {
-        let _ = host.save_detach(binding);
-        return Err(error.into());
-    }
-    Ok(binding)
 }
 
 #[cfg(all(test, windows))]
@@ -630,7 +604,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 },
             )
             .unwrap();
-        let binding = bind_windows_selected_editing(&editor, token, source, &authorized).unwrap();
+        let binding = windows_save_scope::bind_selected_editing(owner, token, source, &authorized).unwrap();
         let fields = [vault_domain::FieldEdit {
             name: "Title".into(),
             value: EDITED.into(),
