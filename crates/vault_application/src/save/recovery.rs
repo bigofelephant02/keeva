@@ -127,6 +127,23 @@ pub struct RecoveryBlob {
     _bytes: ByteReservation,
 }
 impl RecoveryBlob {
+    pub fn persist_verified(
+        &self,
+        provider: &dyn crate::storage::StorageProvider,
+        name: &str,
+        expected: Option<StorageVersion>,
+    ) -> Result<(), StorageError> {
+        let verification = RecoveryRead::reserve()?;
+        let version = provider.commit(name, self.encoded(), expected)?;
+        let (observed, actual) = verification
+            .read(provider, name)
+            .map_err(|_| StorageError::CommitUncertain)?;
+        if version != actual || observed.encoded() != self.encoded() {
+            return Err(StorageError::CommitUncertain);
+        }
+        Ok(())
+    }
+
     /// Compare the existing record with the exact draft being submitted.
     pub fn check_successor(&self, draft: &RecoveryDraft<'_>) -> Result<(), StorageError> {
         let candidate = self.candidate();

@@ -8,7 +8,7 @@ use crate::{
 use std::{io, os::fd::BorrowedFd};
 use vault_application::{
     save::{
-        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryRead, RecoveryStore,
+        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryStore,
     },
     storage::{StorageError, StorageProvider},
 };
@@ -128,17 +128,7 @@ impl RecoveryStore for FileRecoveryStore<'_> {
             Err(error) => return Err(error),
         };
         let blob = RecoveryBlob::encode(&draft)?;
-        let verification = RecoveryRead::reserve()?;
-        let version = provider.commit(&self.state.name, blob.encoded(), expected)?;
-        // Verify complete envelope after the provider's sync/cleanup; never mark
-        // an accepted edit from a bare write return or uncertain outcome.
-        let (observed, actual_version) = verification
-            .read(&provider, &self.state.name)
-            .map_err(|_| StorageError::CommitUncertain)?;
-        if version != actual_version || observed.encoded() != blob.encoded() {
-            return Err(StorageError::CommitUncertain);
-        }
-        Ok(())
+        blob.persist_verified(&provider, &self.state.name, expected)
     }
 }
 
