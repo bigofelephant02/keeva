@@ -178,8 +178,6 @@ pub fn ensure_scoped_snapshot(
     }
     check()?;
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
-    check().map_err(|_| StorageError::CommitUncertain)?;
-    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
     for entry in removed {
         check().map_err(|_| StorageError::CommitUncertain)?;
         if let Ok(name) = entry.file_name() {
@@ -187,6 +185,7 @@ pub fn ensure_scoped_snapshot(
         }
     }
     check().map_err(|_| StorageError::CommitUncertain)?;
+    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
     Ok(point)
 }
 
