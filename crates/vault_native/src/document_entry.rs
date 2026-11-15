@@ -198,6 +198,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     let base = transaction.read_snapshot(name).unwrap();
     let plan = prepare_edit(&base, 42);
+    let backup_root = directory.path().join("backups");
+    std::fs::create_dir(&backup_root).unwrap();
+    let backup = vault_storage::windows_backup::ensure_scoped_snapshot(
+        &backup_root,
+        "0123456789abcdef",
+        4,
+        1,
+        vault_application::backup::BackupKind::Automatic,
+        &base.bytes,
+        || Ok(()),
+    )
+    .unwrap();
+    let backup_path = backup_root.join(backup.file_name().unwrap());
     transaction
         .commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
@@ -217,28 +230,31 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         )
         .unwrap();
     assert!(status.is_clean_at(1));
+    assert_eq!(std::fs::read(&backup_path).unwrap(), base.bytes);
     if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
         use std::{
             io::Write,
             os::windows::process::CommandExt,
             process::{Command, Stdio},
         };
-        let mut client = Command::new(cli)
-            .args(["db-info", "--quiet"])
-            .arg(&path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(0x08000000)
-            .spawn()
-            .unwrap();
-        client
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(b"fixture-only\n")
-            .unwrap();
-        assert!(client.wait().unwrap().success());
+        for target in [&path, &backup_path] {
+            let mut client = Command::new(&cli)
+                .args(["db-info", "--quiet"])
+                .arg(target)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(0x08000000)
+                .spawn()
+                .unwrap();
+            client
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(b"fixture-only\n")
+                .unwrap();
+            assert!(client.wait().unwrap().success());
+        }
     }
 }
 
