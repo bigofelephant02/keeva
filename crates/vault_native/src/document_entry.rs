@@ -56,7 +56,23 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("synthetic.kdbx");
     let name = "synthetic.kdbx";
-    std::fs::write(&path, b"synthetic original").unwrap();
+    let fixture = |title: &str| {
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.meta.database_name = Some(title.into());
+        let mut bytes = Vec::new();
+        db.save(
+            &mut bytes,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        bytes
+    };
+    let first = fixture("Synthetic original");
+    let candidate = fixture("Synthetic candidate");
+    let next = fixture("Synthetic next");
+    let external = fixture("Synthetic external replacement");
+    std::fs::write(&path, first).unwrap();
     let transaction = vault_storage::windows_transaction::open_probe(&path, |file| {
         let id = file_identity(file).ok_or(StorageError::Unavailable)?;
         Ok((id.volume, id.identifier))
@@ -67,36 +83,29 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     std::fs::rename(&path, &moved).unwrap();
     std::fs::copy(&moved, &path).unwrap();
     assert!(matches!(
-        transaction.commit(name, b"synthetic candidate", Some(original.version)),
+        transaction.commit(name, &candidate, Some(original.version)),
         Err(StorageError::Conflict)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
     let current = transaction.read_snapshot(name).unwrap();
     transaction
-        .commit(name, b"synthetic candidate", Some(current.version))
+        .commit(name, &candidate, Some(current.version))
         .unwrap();
-    assert_eq!(
-        transaction.read_snapshot(name).unwrap().bytes,
-        b"synthetic candidate"
-    );
+    assert_eq!(transaction.read_snapshot(name).unwrap().bytes, candidate);
 
     use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
     for (point, outcome, expected) in [
         (
             Stage::BeforePublish,
             Recovery::Aborted,
-            b"synthetic candidate".as_slice(),
+            candidate.as_slice(),
         ),
-        (
-            Stage::Published,
-            Recovery::Published,
-            b"synthetic next".as_slice(),
-        ),
+        (Stage::Published, Recovery::Published, next.as_slice()),
     ] {
         let base = transaction.read_snapshot(name).unwrap();
         assert!(
             transaction
-                .commit_with_hook(name, b"synthetic next", Some(base.version), |stage| {
+                .commit_with_hook(name, &next, Some(base.version), |stage| {
                     if point == stage {
                         Err(std::io::Error::other("synthetic interruption"))
                     } else {
@@ -112,30 +121,48 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
 
     let base = transaction.read_snapshot(name).unwrap();
     assert!(matches!(
-        transaction.commit_with_hook(
-            name,
-            b"unpublished candidate",
-            Some(base.version),
-            |stage| {
-                if stage == Stage::BeforePublish {
-                    Err(std::io::Error::other("synthetic interruption"))
-                } else {
-                    Ok(())
-                }
+        transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
+            if stage == Stage::BeforePublish {
+                Err(std::io::Error::other("synthetic interruption"))
+            } else {
+                Ok(())
             }
-        ),
+        }),
         Err(StorageError::Unavailable)
     ));
-    std::fs::write(&path, b"external replacement").unwrap();
+    std::fs::write(&path, &external).unwrap();
     assert!(matches!(
         transaction.recover(name),
         Err(StorageError::Conflict)
     ));
-    assert_eq!(std::fs::read(&path).unwrap(), b"external replacement");
+    assert_eq!(std::fs::read(&path).unwrap(), external);
     std::fs::remove_file(&path).unwrap();
     assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+    if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
+        use std::{
+            io::Write,
+            os::windows::process::CommandExt,
+            process::{Command, Stdio},
+        };
+        let mut client = Command::new(cli)
+            .args(["db-info", "--quiet"])
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000)
+            .spawn()
+            .unwrap();
+        client
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"fixture-only\n")
+            .unwrap();
+        assert!(client.wait().unwrap().success());
+    }
 }
 
 #[cfg(windows)]
