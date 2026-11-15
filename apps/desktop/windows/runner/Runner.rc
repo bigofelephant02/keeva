@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "dev.keeplune" "\0"
-            VALUE "FileDescription", "keeplune" "\0"
+            VALUE "FileDescription", "Keelune" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "keeplune" "\0"
+            VALUE "InternalName", "Keelune" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.keeplune. All rights reserved." "\0"
-            VALUE "OriginalFilename", "keeplune.exe" "\0"
-            VALUE "ProductName", "keeplune" "\0"
+            VALUE "OriginalFilename", "Keelune.exe" "\0"
+            VALUE "ProductName", "Keelune" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
