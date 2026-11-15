@@ -282,6 +282,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     let base = transaction.read_snapshot(name).unwrap();
     let (plan, token, binding) = prepare_edit(&base, 42);
+    editor.save_cancel_prepared(plan.ticket).unwrap();
+    let recovery_id = vault_application::save::RecoveryId::new([42; 32]).unwrap();
+    let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
+        directory: directory.path(),
+        id: recovery_id,
+    };
     let backup_root = directory.path().join("backups");
     crate::backup_location::save(
         directory.path(),
@@ -356,15 +362,34 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 Ok(())
             },
             || {
-                transaction
-                    .commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
-                        if stage == Stage::BeforePublish {
-                            editor.save_begin(plan.ticket).unwrap();
-                            *publication.lock().unwrap() = Some(plan.ticket);
-                        }
-                        Ok(())
-                    })
-                    .map_err(|_| crate::Status::CommitUncertain)?;
+                let phase = crate::safe_save_flow::commit_recovery(
+                    &editor,
+                    token,
+                    binding,
+                    Some(1),
+                    transaction.read_snapshot(name).unwrap(),
+                    || {
+                        vault_application::save::RecoveryBlob::read(
+                            &recovery_directory,
+                            &recovery_id.file_name(),
+                        )
+                        .map(|(draft, _)| draft)
+                        .map_err(|_| crate::Status::RecoveryRequired)
+                    },
+                    |ticket, encrypted, version| {
+                        let result =
+                            transaction.commit_with_hook(name, encrypted, Some(version), |stage| {
+                                if stage == Stage::BeforePublish {
+                                    *publication.lock().unwrap() = Some(ticket);
+                                }
+                                Ok(())
+                            });
+                        *publication.lock().unwrap() = None;
+                        result?;
+                        transaction.read_snapshot(name)
+                    },
+                )?;
+                assert_eq!(phase, vault_application::save::SavePhase::Clean);
                 Ok(())
             }
         )
@@ -372,16 +397,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .is_none()
     );
     let backup_path = backup_path.unwrap();
-    *publication.lock().unwrap() = None;
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
-    let status = editor
-        .save_complete(
-            plan.ticket,
-            vault_application::save::CommitOutcome::Committed(published),
-        )
-        .unwrap();
-    assert!(status.is_clean_at(1));
+    assert!(editor.save_status(binding).unwrap().is_clean_at(1));
     let retry = crate::safe_save_flow::SaveFlow {
         initially_clean: true,
         ..flow

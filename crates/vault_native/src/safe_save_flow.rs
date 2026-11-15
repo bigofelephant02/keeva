@@ -1,6 +1,40 @@
 //! Shared save decisions. The caller supplies the live platform scopes.
 use crate::Status;
-use vault_application::{CoreHost, SessionToken, save::SaveStatus, storage::EncryptedSnapshot};
+use vault_application::{
+    CoreHost, SessionToken,
+    save::{CommitOutcome, RecoveryBlob, SavePhase, SaveStatus, SaveTicket},
+    storage::{EncryptedSnapshot, StorageError, StorageVersion},
+};
+
+pub(crate) fn commit_recovery(
+    host: &CoreHost,
+    token: SessionToken,
+    binding: u64,
+    revision: Option<u64>,
+    observed: EncryptedSnapshot,
+    read_draft: impl FnOnce() -> Result<RecoveryBlob, Status>,
+    publish: impl FnOnce(SaveTicket, &[u8], StorageVersion) -> Result<EncryptedSnapshot, StorageError>,
+) -> Result<SavePhase, Status> {
+    host.save_check_base(binding, &observed)
+        .map_err(Status::from)?;
+    let draft = read_draft()?;
+    let plan = match revision {
+        Some(revision) => host.save_prepare_recovery_revision(token, binding, &draft, revision),
+        None => host.save_prepare_recovery(token, binding, &draft),
+    }
+    .map_err(|error| {
+        eprintln!("[save-conflict] stage=recovery-plan");
+        Status::from(error)
+    })?;
+    host.save_begin(plan.ticket).map_err(Status::from)?;
+    let outcome = match publish(plan.ticket, plan.encrypted(), observed.version) {
+        Ok(snapshot) => CommitOutcome::Committed(snapshot),
+        Err(error) => CommitOutcome::Failed(error),
+    };
+    host.save_complete(plan.ticket, outcome)
+        .map(|state| state.phase)
+        .map_err(|_| Status::CommitUncertain)
+}
 
 pub(crate) struct SaveFlow<'a> {
     pub host: &'a CoreHost,

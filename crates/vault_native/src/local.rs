@@ -67,7 +67,7 @@ use std::{
 };
 use vault_application::{
     save::{
-        CommitOutcome, RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId,
+        RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId,
         RecoveryPublication, RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
@@ -1098,37 +1098,14 @@ fn save_scoped(
     let mut original = unsafe { OriginalScope::borrow(vault)? };
     let (rfd, rfence) = unsafe { scope(recovery)? };
     let observed = original.read(&c.file, &c.name).map_err(storage)?;
-    c.host
-        .save_check_base(c.binding, &observed)
-        .map_err(Status::from)?;
-    let blob = c
-        .recovery
-        .bind(rfd, &rfence)
-        .map_err(storage)?
-        .read()
-        .map_err(storage)?;
-    let plan = match expected_revision {
-        Some(revision) => c
-            .host
-            .save_prepare_recovery_revision(c.token, c.binding, &blob, revision),
-        None => c.host.save_prepare_recovery(c.token, c.binding, &blob),
-    }
-    .map_err(|error| {
-        eprintln!("[save-conflict] stage=recovery-plan");
-        Status::from(error)
-    })?;
-    c.host.save_begin(plan.ticket).map_err(Status::from)?;
-    original.fence.core = Some((c.host.clone(), plan.ticket));
-    let outcome = original.commit(&c.file, &c.name, plan.encrypted(), observed.version);
-    let result = match outcome {
-        Ok(snapshot) => CommitOutcome::Committed(snapshot),
-        Err(error) => CommitOutcome::Failed(error),
-    };
-    let phase = c
-        .host
-        .save_complete(plan.ticket, result)
-        .map_err(|_| Status::CommitUncertain)?
-        .phase;
+    let phase = crate::safe_save_flow::commit_recovery(
+        &c.host, c.token, c.binding, expected_revision, observed,
+        || c.recovery.bind(rfd, &rfence).map_err(storage)?.read().map_err(storage),
+        |ticket, encrypted, version| {
+            original.fence.core = Some((c.host.clone(), ticket));
+            original.commit(&c.file, &c.name, encrypted, version)
+        },
+    )?;
     match phase {
         SavePhase::Clean => Ok(()),
         SavePhase::Uncertain => Err(Status::CommitUncertain),
