@@ -1100,6 +1100,14 @@ pub(crate) fn clear_paths(owner: u64) {
 }
 
 #[cfg(windows)]
+pub(crate) fn clear_source_path(owner: u64, source: u64) {
+    SELECTED_PATHS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(&(owner, source));
+}
+
+#[cfg(windows)]
 pub(crate) fn open_checked_path(
     owner: u64,
     source: u64,
@@ -1345,6 +1353,25 @@ mod tests {
         let unlocked = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!unlocked.editable);
         assert_eq!(unlocked.vault_name.as_deref(), Some("Synthetic"));
+        let root = directory.path().to_str().unwrap().as_bytes();
+        let selected = path.to_str().unwrap().as_bytes();
+        let mut registration = 0;
+        let status = unsafe {
+            crate::windows_recovery::kl_windows_recovery_read_scope_register(
+                owner, source, root.as_ptr(), root.len(), selected.as_ptr(), selected.len(),
+                &mut registration,
+            )
+        };
+        assert_eq!(status, 0);
+        assert_eq!(crate::kl_source_revoke(owner, source), 0);
+        assert!(matches!(
+            open_checked_path(owner, source, &path.canonicalize().unwrap()),
+            Err(crate::Status::Conflict)
+        ));
+        assert_eq!(
+            crate::windows_recovery::kl_recovery_read_scope_unregister(owner, registration),
+            crate::Status::InvalidHandle as u32
+        );
         crate::api::close_document_host(owner).unwrap();
     }
 

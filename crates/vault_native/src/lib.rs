@@ -622,6 +622,11 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
             let result = host(host_handle)?
                 .source_revoke(source)
                 .map_err(Status::from);
+            #[cfg(windows)]
+            {
+                document_entry::clear_source_path(host_handle, source);
+                windows_recovery::clear_source(host_handle, source);
+            }
             typed_website::clear_host(Some(host_handle));
             typed_unlock::attempts::clear_source(host_handle, source);
             result

@@ -49,6 +49,13 @@ pub fn clear(owner: u64) {
         .retain(|_, lease| lease.keep_other_host(owner));
 }
 
+pub(crate) fn clear_source(owner: u64, source: u64) {
+    LEASES
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|_, lease| lease.source != source || lease.keep_other_host(owner));
+}
+
 /// Both paths are UTF-8 buffers supplied by the native host.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_windows_recovery_read_scope_register(
