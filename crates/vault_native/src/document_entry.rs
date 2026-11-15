@@ -108,29 +108,33 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, candidate);
 
     use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
-    let base = transaction.read_snapshot(name).unwrap();
-    let token = editor
-        .unlock(&vault_kdbx::EditableKdbxCodec, &base.bytes, "fixture-only")
-        .unwrap();
-    let binding = editor.save_attach_formal(token, &base).unwrap();
     let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
         directory: directory.path(),
     };
-    let (plan, _) = editor
-        .create_entry_recoverable_revision(
-            token,
-            binding,
-            vault_domain::VaultMutation::CreateEntry {
-                group: None,
-                fields: &[],
-                tags: &[],
-                attachments: &[],
-            },
-            vault_application::save::RecoveryId::new([41; 32]).unwrap(),
-            &recovery,
-            0,
-        )
-        .unwrap();
+    let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id| {
+        let token = editor
+            .unlock(&vault_kdbx::EditableKdbxCodec, &base.bytes, "fixture-only")
+            .unwrap();
+        let binding = editor.save_attach_formal(token, base).unwrap();
+        editor
+            .create_entry_recoverable_revision(
+                token,
+                binding,
+                vault_domain::VaultMutation::CreateEntry {
+                    group: None,
+                    fields: &[],
+                    tags: &[],
+                    attachments: &[],
+                },
+                vault_application::save::RecoveryId::new([recovery_id; 32]).unwrap(),
+                &recovery,
+                0,
+            )
+            .unwrap()
+            .0
+    };
+    let base = transaction.read_snapshot(name).unwrap();
+    let plan = prepare_edit(&base, 41);
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
@@ -192,6 +196,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+    let base = transaction.read_snapshot(name).unwrap();
+    let plan = prepare_edit(&base, 42);
+    transaction
+        .commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
+            if stage == Stage::BeforePublish {
+                editor.save_begin(plan.ticket).unwrap();
+                *publication.lock().unwrap() = Some(plan.ticket);
+            }
+            Ok(())
+        })
+        .unwrap();
+    *publication.lock().unwrap() = None;
+    let published = transaction.read_snapshot(name).unwrap();
+    assert_eq!(published.bytes, plan.encrypted());
+    let status = editor
+        .save_complete(
+            plan.ticket,
+            vault_application::save::CommitOutcome::Committed(published),
+        )
+        .unwrap();
+    assert!(status.is_clean_at(1));
     if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
         use std::{
             io::Write,
