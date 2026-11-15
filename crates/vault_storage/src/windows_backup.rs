@@ -113,6 +113,7 @@ pub fn ensure_scoped_snapshot(
                 if expected != fingerprint {
                     return Err(StorageError::Conflict);
                 }
+                index = read_index(root, vault_id, journal.limit())?;
                 Some((point.clone(), retired))
             }
         }
