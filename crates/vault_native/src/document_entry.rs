@@ -165,7 +165,6 @@ fn windows_shared_transaction_child() {
 
 #[cfg(all(test, windows))]
 #[test]
-#[ignore = "FILE-02: Windows publication is not conditional at the final rename"]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     let directory = tempfile::tempdir().unwrap();
     let name = "synthetic.kdbx";
@@ -180,7 +179,14 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
                 assert_eq!(expected, <[u8; 32]>::from(Sha256::digest(b"original")));
                 std::fs::write(&path, b"external")?;
             }
-            mutation.execute()
+            match mutation.replacement() {
+                Some((from, to, hash)) => {
+                    let failure = transactional_replace_probe(from, to, hash).unwrap_err();
+                    assert_eq!(failure.kind(), std::io::ErrorKind::AlreadyExists);
+                    Err(failure)
+                }
+                None => mutation.execute(),
+            }
         },
     )
     .unwrap();
@@ -188,6 +194,65 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     let result = transaction.commit(name, b"candidate", Some(base.version));
     assert!(std::fs::read(&path).unwrap() == b"external", "late external write was lost");
     assert!(result.is_err());
+}
+
+#[cfg(all(test, windows))]
+fn transactional_replace_probe(
+    from: &std::path::Path,
+    to: &std::path::Path,
+    expected: [u8; 32],
+) -> std::io::Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::{fs::File, io, os::windows::{ffi::OsStrExt, io::{FromRawHandle, OwnedHandle, RawHandle, AsRawHandle}}};
+    #[link(name = "ktmw32")]
+    unsafe extern "system" {
+        fn CreateTransaction(attributes: *mut std::ffi::c_void, id: *mut std::ffi::c_void,
+            options: u32, isolation: u32, flags: u32, timeout: u32, description: *const u16) -> RawHandle;
+        fn CommitTransaction(transaction: RawHandle) -> i32;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn MoveFileTransactedW(from: *const u16, to: *const u16, progress: *mut std::ffi::c_void,
+            context: *mut std::ffi::c_void, flags: u32, transaction: RawHandle) -> i32;
+        fn CreateFileTransactedW(path: *const u16, access: u32, share: u32,
+            security: *mut std::ffi::c_void, disposition: u32, flags: u32, template: RawHandle,
+            transaction: RawHandle, mini_version: *mut u16, extended: *mut std::ffi::c_void) -> RawHandle;
+    }
+    let null = std::ptr::null_mut();
+    let encode = |path: &std::path::Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+    let parking = tempfile::tempdir_in(to.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
+    let displaced = encode(&parking.path().join("original"));
+    let from = encode(from);
+    let to = encode(to);
+    let transaction = unsafe { CreateTransaction(null, null, 0, 0, 0, 5000, std::ptr::null()) };
+    if transaction as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    let transaction = unsafe { OwnedHandle::from_raw_handle(transaction) };
+    let tx = transaction.as_raw_handle();
+    if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let old = unsafe {
+        CreateFileTransactedW(displaced.as_ptr(), 0x80000000, 7, null, 3, 0x00200000,
+            null, tx, std::ptr::null_mut(), null)
+    };
+    if old as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    let file = unsafe { File::from_raw_handle(old) };
+    let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
+    let mut bytes = Vec::new();
+    file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0
+        || unsafe { CommitTransaction(tx) } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
 }
 
 #[cfg(all(test, windows))]

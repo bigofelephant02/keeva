@@ -35,6 +35,13 @@ enum Mutation<'a> {
 }
 
 impl NamespaceMutation<'_> {
+    pub fn replacement(&self) -> Option<(&Path, &Path, [u8; 32])> {
+        match self.0 {
+            Mutation::Replace(from, to, stamp) => Some((from, to, stamp.hash)),
+            _ => None,
+        }
+    }
+
     pub fn expected_replacement_hash(&self, target: &Path) -> Option<[u8; 32]> {
         match self.0 {
             Mutation::Replace(_, destination, stamp) if destination == target => Some(stamp.hash),
