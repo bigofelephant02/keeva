@@ -11,6 +11,7 @@ static SELECTED_PATHS: std::sync::Mutex<std::collections::BTreeMap<(u64, u64), S
 struct SelectedDocument {
     path: std::path::PathBuf,
     identity: Option<FileIdentity>,
+    times: Option<(i64, i64)>,
 }
 
 #[cfg(windows)]
@@ -51,15 +52,9 @@ fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
     (success != 0).then_some(identity)
 }
 
-#[cfg(all(test, windows))]
-fn probe_file_identity(
-    file: &std::fs::File,
-) -> Result<
-    vault_storage::windows_transaction::WindowsFileStamp,
-    vault_application::storage::StorageError,
-> {
+#[cfg(windows)]
+fn file_write_times(file: &std::fs::File) -> Option<(i64, i64)> {
     use std::os::windows::io::AsRawHandle;
-    use vault_application::storage::StorageError;
     #[repr(C)]
     #[derive(Default)]
     struct FileBasicInfo {
@@ -70,7 +65,6 @@ fn probe_file_identity(
         attributes: u32,
     }
     const FILE_BASIC_INFO: i32 = 0;
-    let id = file_identity(file).ok_or(StorageError::Unavailable)?;
     let mut info = FileBasicInfo::default();
     let success = unsafe {
         GetFileInformationByHandleEx(
@@ -80,14 +74,24 @@ fn probe_file_identity(
             std::mem::size_of::<FileBasicInfo>() as u32,
         )
     };
-    if success == 0 {
-        return Err(StorageError::Unavailable);
-    }
+    (success != 0).then_some((info.last_write, info.change_time))
+}
+
+#[cfg(all(test, windows))]
+fn probe_file_identity(
+    file: &std::fs::File,
+) -> Result<
+    vault_storage::windows_transaction::WindowsFileStamp,
+    vault_application::storage::StorageError,
+> {
+    use vault_application::storage::StorageError;
+    let id = file_identity(file).ok_or(StorageError::Unavailable)?;
+    let (last_write, change_time) = file_write_times(file).ok_or(StorageError::Unavailable)?;
     Ok(vault_storage::windows_transaction::WindowsFileStamp {
         volume: id.volume,
         file_id: id.identifier,
-        last_write: info.last_write,
-        change_time: info.change_time,
+        last_write,
+        change_time,
     })
 }
 
@@ -561,11 +565,13 @@ pub(crate) fn check_open_file(
     file: &std::fs::File,
 ) -> Result<(), crate::Status> {
     let identity = file_identity(file).ok_or(crate::Status::Conflict)?;
+    let times = file_write_times(file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
-    if selected
-        .get(&(owner, source))
-        .is_some_and(|stored| stored.path == path && stored.identity.as_ref() == Some(&identity))
-    {
+    if selected.get(&(owner, source)).is_some_and(|stored| {
+        stored.path == path
+            && stored.identity.as_ref() == Some(&identity)
+            && stored.times == Some(times)
+    }) {
         Ok(())
     } else {
         Err(crate::Status::Conflict)
@@ -657,6 +663,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let selected = SelectedDocument {
         path: opened_document_path(&file)?,
         identity: file_identity(&file),
+        times: file_write_times(&file),
     };
     let before = file.metadata().map_err(|_| Error::NotFound)?;
     let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
@@ -851,6 +858,20 @@ mod tests {
                 Err(crate::api::BridgeRecoveryStateError::RecoveryRequired)
             ));
             std::fs::remove_file(damaged).unwrap();
+            let original = std::fs::read(&path).unwrap();
+            let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            std::fs::write(&path, &original).unwrap();
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(&path)
+                .unwrap()
+                .set_times(std::fs::FileTimes::new().set_modified(modified))
+                .unwrap();
+            assert!(matches!(
+                crate::api::query_recovery_state(owner, source, registration),
+                Err(crate::api::BridgeRecoveryStateError::Conflict)
+            ));
             let moved = dir.path().join("previous.kdbx");
             std::fs::rename(&path, &moved).unwrap();
             std::fs::copy(&moved, &path).unwrap();

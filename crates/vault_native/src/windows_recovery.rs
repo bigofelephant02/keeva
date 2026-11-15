@@ -336,7 +336,7 @@ mod cleanup_tests {
         let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
         let root = directory.path().to_str().unwrap().as_bytes();
         let selected = path.to_str().unwrap().as_bytes();
-        let register = |cleanup| {
+        let register = |source, cleanup| {
             let mut handle = 0;
             let status = unsafe {
                 register_scope(
@@ -353,7 +353,7 @@ mod cleanup_tests {
             assert_eq!(status, 0);
             handle
         };
-        let reading = register(false);
+        let reading = register(source, false);
         assert!(matches!(
             cleanup_saved_recovery(owner, source, reading),
             Err(BridgeRecoveryCleanupError::InvalidHandle)
@@ -362,7 +362,7 @@ mod cleanup_tests {
             query(owner, source, reading).unwrap().disposition,
             crate::api::BridgeRecoveryDisposition::AlreadySaved
         ));
-        let cleanup = register(true);
+        let cleanup = register(source, true);
         assert!(matches!(
             query(owner, source, cleanup),
             Err(Error::InvalidHandle)
@@ -378,11 +378,12 @@ mod cleanup_tests {
         assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
         std::fs::remove_file(&path).unwrap();
         std::fs::rename(moved, &path).unwrap();
-        let cleanup = register(true);
+        let source = crate::document_entry::open(owner, path.to_str().unwrap()).unwrap();
+        let cleanup = register(source, true);
         let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
         assert_eq!(result.registration, cleanup);
         assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
-        let reading = register(false);
+        let reading = register(source, false);
         let state = query(owner, source, reading).unwrap();
         assert_eq!(state.source_epoch, result.source_epoch);
         assert!(matches!(
