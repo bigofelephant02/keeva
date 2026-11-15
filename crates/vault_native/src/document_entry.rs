@@ -1405,6 +1405,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_application::UnlockCredentials { password: Some("fixture-only"), keyfile: None },
     ).unwrap();
     assert!(intent.exists());
+    #[cfg(feature = "windows-write-acceptance")]
+    {
+        let registration = windows_save_scope::register_restore(
+            owner, source, canonical.clone(), directory.path().to_owned(),
+            directory.path().to_owned(), publication.clone(), transaction.clone(),
+        ).unwrap();
+        let unclaimed = windows_save_scope::authorize_editing(
+            owner, source, registration, token, 0, None,
+        ).unwrap();
+        windows_save_scope::close_restore_registration(owner, registration).unwrap();
+        assert!(matches!(host.save_status(unclaimed.writer), Err(vault_domain::CoreError::InvalidHandle)));
+        assert_eq!(host.session_revision(token).unwrap(), 0);
+        assert_eq!(std::fs::read(&path).unwrap(), interrupted_plan.encrypted());
+    }
     let registration = windows_save_scope::register_restore(
         owner, source, canonical.clone(), directory.path().to_owned(),
         directory.path().to_owned(), publication.clone(), transaction.clone(),

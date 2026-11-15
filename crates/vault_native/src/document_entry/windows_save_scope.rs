@@ -1061,8 +1061,27 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
         .cloned()
         .ok_or(Status::InvalidHandle)?;
     let pending = scope.pending.lock().map_err(|_| Status::Internal)?.take();
+    let editing = scope.editing.lock().map_err(|_| Status::Internal)?.take();
     restores.remove(&id);
     drop(restores);
+    if let Some(receipt) = editing {
+        let host = crate::hosts().get(owner)?;
+        let token = vault_application::SessionToken {
+            handle: receipt.session_handle,
+            epoch: receipt.epoch,
+        };
+        match host.abandon_editing_authorization(
+            receipt.writer,
+            token,
+            receipt.authority,
+            receipt.reused_writer,
+        ) {
+            Ok(_)
+            | Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::StaleEpoch) => {
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
     if let Some(receipt) = pending {
         let host = crate::hosts().get(owner)?;
         let token = vault_application::SessionToken {
