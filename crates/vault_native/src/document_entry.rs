@@ -946,9 +946,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         registration
     };
     let mismatched_source = open(restart_owner, path.to_str().unwrap()).unwrap();
+    let stale_restore = windows_save_scope::register_restore(
+        restart_owner, mismatched_source, canonical.clone(), directory.path().to_owned(),
+        directory.path().to_owned(), publication.clone(), transaction.clone(),
+    ).unwrap();
     let mismatched_read = restored_host.source_read_begin(mismatched_source).unwrap();
     assert_ne!(original.bytes, next);
     super::publish_kdbx_source(&restored_host, mismatched_read, &next).unwrap();
+    assert!(matches!(
+        crate::api::restore_vault(
+            restart_owner, mismatched_source, stale_restore, "fixture-only".into(),
+        ),
+        Err(crate::api::BridgeRecoveryUnlockError::StaleEpoch)
+    ));
     let mismatched_registration = register_recovery_read(mismatched_source);
     assert!(matches!(
         crate::api::query_recovery_state(restart_owner, mismatched_source, mismatched_registration),

@@ -656,8 +656,22 @@ pub(crate) fn save_from_request(
     Ok(state)
 }
 
+fn restore_source_witness(
+    host: &vault_application::CoreHost,
+    source: u64,
+) -> Result<(u64, u64), crate::Status> {
+    let state = host.host_snapshot()?;
+    let selected = state
+        .sources
+        .iter()
+        .find(|entry| entry.handle == source)
+        .ok_or(crate::Status::StaleEpoch)?;
+    Ok((state.generation, selected.epoch))
+}
+
 struct RestoreRegistration {
     pending: std::sync::Mutex<Option<crate::api::BridgeRecoveryUnlock>>,
+    witness: (u64, u64),
     owner: u64,
     source: u64,
     path: std::path::PathBuf,
@@ -680,6 +694,8 @@ pub(super) fn register_restore(
     publication: std::sync::Arc<ActivePublication>,
     transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
 ) -> Result<u64, crate::Status> {
+    let host = crate::hosts().get(owner)?;
+    let witness = restore_source_witness(&host, source)?;
     observe_selected_transaction(owner, source, &path, transaction.as_ref())
         .map_err(crate::recovery_inspection::storage_status)?;
     let id = vault_application::allocate_handle()?;
@@ -688,6 +704,7 @@ pub(super) fn register_restore(
         id,
         std::sync::Arc::new(RestoreRegistration {
             pending: Default::default(),
+            witness,
             owner,
             source,
             path,
@@ -697,6 +714,18 @@ pub(super) fn register_restore(
             transaction,
         }),
     );
+    drop(restores);
+    let current = crate::hosts()
+        .get(owner)
+        .ok()
+        .and_then(|current| restore_source_witness(&current, source).ok());
+    if current != Some(witness) {
+        RESTORES
+            .lock()
+            .map_err(|_| crate::Status::Internal)?
+            .remove(&id);
+        return Err(crate::Status::StaleEpoch);
+    }
     Ok(id)
 }
 
@@ -714,6 +743,9 @@ pub(crate) fn restore_from_request(
         .cloned()
         .ok_or(crate::Status::InvalidHandle)?;
     let host = crate::hosts().get(owner)?;
+    if restore_source_witness(&host, source)? != scope.witness {
+        return Err(crate::Status::StaleEpoch);
+    }
     let (token, writer) = unlock_selected_recovery(
         owner,
         source,
@@ -726,6 +758,9 @@ pub(crate) fn restore_from_request(
         },
     )?;
     let receipt = (|| {
+        if restore_source_witness(&host, source)? != scope.witness {
+            return Err(crate::Status::StaleEpoch);
+        }
         let receipt = crate::api::BridgeRecoveryUnlock {
             host: owner,
             source,
