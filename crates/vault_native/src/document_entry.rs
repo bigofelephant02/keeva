@@ -109,6 +109,33 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(transaction.read_snapshot(name).unwrap().bytes, expected);
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     }
+
+    let base = transaction.read_snapshot(name).unwrap();
+    assert!(matches!(
+        transaction.commit_with_hook(
+            name,
+            b"unpublished candidate",
+            Some(base.version),
+            |stage| {
+                if stage == Stage::BeforePublish {
+                    Err(std::io::Error::other("synthetic interruption"))
+                } else {
+                    Ok(())
+                }
+            }
+        ),
+        Err(StorageError::Unavailable)
+    ));
+    std::fs::write(&path, b"external replacement").unwrap();
+    assert!(matches!(
+        transaction.recover(name),
+        Err(StorageError::Conflict)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), b"external replacement");
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
+    assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
 }
 
 #[cfg(windows)]
