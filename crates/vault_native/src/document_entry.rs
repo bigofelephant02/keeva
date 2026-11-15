@@ -1557,13 +1557,19 @@ fn windows_snapshot_handle_blocks_writes_until_released() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("snapshot.kdbx");
     std::fs::write(&path, b"synthetic snapshot").unwrap();
+    let transaction = open_transaction(&path, publish_transaction_probe).unwrap();
+    let base = transaction.read_snapshot("snapshot.kdbx").unwrap();
 
     let handle = open_regular_document(path.to_str().unwrap()).unwrap();
     assert!(std::fs::OpenOptions::new().write(true).open(&path).is_err());
     assert!(std::fs::remove_file(&path).is_err());
+    assert!(transaction.commit("snapshot.kdbx", b"replacement", Some(base.version)).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     drop(handle);
 
-    std::fs::write(&path, b"replacement").unwrap();
+    transaction.recover("snapshot.kdbx").unwrap();
+    let base = transaction.read_snapshot("snapshot.kdbx").unwrap();
+    transaction.commit("snapshot.kdbx", b"replacement", Some(base.version)).unwrap();
     std::fs::remove_file(&path).unwrap();
 }
 
