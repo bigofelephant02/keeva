@@ -106,6 +106,31 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let candidate = fixture("Synthetic candidate");
     let next = fixture("Synthetic next");
     let external = fixture("Synthetic external replacement");
+    let client = std::env::var_os("KEELUNE_KEEPASSXC_CLI");
+    let run_client = |command: &str, target: &std::path::Path, tail: &[&str]| {
+        use std::{
+            io::Write,
+            os::windows::process::CommandExt,
+            process::{Command, Stdio},
+        };
+        let mut process = Command::new(client.as_ref().unwrap())
+            .args([command, "--quiet"])
+            .arg(target)
+            .args(tail)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000)
+            .spawn()
+            .unwrap();
+        process
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(b"fixture-only\n")
+            .unwrap();
+        assert!(process.wait().unwrap().success());
+    };
     std::fs::write(&path, first).unwrap();
     let editor = vault_application::CoreHost::default();
     let publication = std::sync::Mutex::new(None);
@@ -229,22 +254,28 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }
 
     let base = transaction.read_snapshot(name).unwrap();
+    let mut external_bytes = None;
     assert!(matches!(
         transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
-                Err(std::io::Error::other("synthetic interruption"))
-            } else {
-                Ok(())
+                if client.is_some() {
+                    run_client("add", &path, &["Synthetic late external write"]);
+                } else {
+                    std::fs::write(&path, &external)?;
+                }
+                external_bytes = Some(std::fs::read(&path)?);
             }
+            Ok(())
         }),
-        Err(StorageError::Unavailable)
+        Err(StorageError::Conflict)
     ));
-    std::fs::write(&path, &external).unwrap();
+    let external_bytes = external_bytes.unwrap();
+    assert_ne!(external_bytes, base.bytes);
     assert!(matches!(
         transaction.recover(name),
         Err(StorageError::Conflict)
     ));
-    assert_eq!(std::fs::read(&path).unwrap(), external);
+    assert_eq!(std::fs::read(&path).unwrap(), external_bytes);
     std::fs::remove_file(&path).unwrap();
     assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
@@ -349,29 +380,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .unwrap();
     assert!(confirmed.is_clean_at(1));
     assert_eq!(std::fs::read(&backup_path).unwrap(), base.bytes);
-    if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
-        use std::{
-            io::Write,
-            os::windows::process::CommandExt,
-            process::{Command, Stdio},
-        };
+    if client.is_some() {
         for target in [&path, &backup_path] {
-            let mut client = Command::new(&cli)
-                .args(["db-info", "--quiet"])
-                .arg(target)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .creation_flags(0x08000000)
-                .spawn()
-                .unwrap();
-            client
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(b"fixture-only\n")
-                .unwrap();
-            assert!(client.wait().unwrap().success());
+            run_client("db-info", target, &[]);
         }
     }
 }
