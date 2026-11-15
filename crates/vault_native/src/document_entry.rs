@@ -82,12 +82,40 @@ fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool 
         && before.ctime_nsec() == after.ctime_nsec()
 }
 
+#[cfg(windows)]
+fn opened_document_path(file: &std::fs::File) -> Result<std::path::PathBuf, Error> {
+    use std::os::windows::{ffi::OsStringExt, io::AsRawHandle};
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFinalPathNameByHandleW(
+            file: std::os::windows::io::RawHandle,
+            path: *mut u16,
+            capacity: u32,
+            flags: u32,
+        ) -> u32;
+    }
+
+    // Resolve the handle being read even if an ancestor of the input path moves.
+    let handle = file.as_raw_handle();
+    let capacity = unsafe { GetFinalPathNameByHandleW(handle, std::ptr::null_mut(), 0, 0) };
+    if capacity == 0 || capacity > 32_768 {
+        return Err(Error::Conflict);
+    }
+    let mut path = vec![0; capacity as usize];
+    let length = unsafe { GetFinalPathNameByHandleW(handle, path.as_mut_ptr(), capacity, 0) };
+    if length == 0 || length >= capacity {
+        return Err(Error::Conflict);
+    }
+    Ok(std::ffi::OsString::from_wide(&path[..length as usize]).into())
+}
+
 #[cfg(any(unix, windows))]
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut file = open_regular_document(path)?;
     #[cfg(windows)]
-    let selected = std::fs::canonicalize(path).map_err(|_| Error::Conflict)?;
+    let selected = opened_document_path(&file)?;
     let before = file.metadata().map_err(|_| Error::NotFound)?;
     let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
     if before.len() > maximum as u64 {
