@@ -3023,6 +3023,8 @@ pub fn query_vault_quick_unlock(
     }
     #[cfg(not(all(unix, feature = "local-product")))]
     {
+        // TODO(windows): Install a ProtectedKeychain provider that enforces
+        // user verification when releasing material and supports owned deletion.
         let _ = (host_handle, source_handle, session_handle, epoch);
         Err(BridgeQuickUnlockError::Unavailable)
     }
