@@ -141,6 +141,81 @@ impl StorageProvider for RecoveryDirectory<'_> {
     }
 }
 
+impl RecoveryDirectory<'_> {
+    /// Keeps an exact encrypted archive before removing the active record.
+    /// The caller holds the source retirement ticket until this returns.
+    pub fn retire_saved(
+        &self,
+        host: &vault_application::CoreHost,
+        ticket: vault_application::recovery_retirement::RecoveryRetirementTicket,
+        observed: &[u8],
+        fingerprint: [u8; 32],
+    ) -> Result<(), StorageError> {
+        use vault_application::save::RecoveryDisposition;
+        let check = || {
+            host.check_recovery_retirement_original(ticket, observed)
+                .map_err(|_| StorageError::Conflict)
+        };
+        check()?;
+        let name = self.id.file_name();
+        let active = self.directory.join(&name);
+        let file = WindowsFile {
+            destination: &active,
+        };
+        let (parent, _directories) = file.pin_destination()?;
+        let _lock = lock_regular_file(&parent.join(format!("{name}.lock")))?;
+        let hex: String = fingerprint
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        let archive = parent.join(format!("{name}.{hex}.retired"));
+        let archived = WindowsFile {
+            destination: &archive,
+        };
+        let active_bytes = match RecoveryBlob::read(self, &name) {
+            Ok((record, _))
+                if record.fingerprint() == fingerprint
+                    && record.disposition(self.id, observed)?
+                        == RecoveryDisposition::AlreadySaved =>
+            {
+                record
+            }
+            Ok(_) => return Err(StorageError::Conflict),
+            Err(StorageError::NotFound) => {
+                use sha2::{Digest, Sha256};
+                let snapshot = archived.read()?;
+                let digest: [u8; 32] = Sha256::digest(&snapshot.bytes).into();
+                if digest != fingerprint {
+                    return Err(StorageError::Conflict);
+                }
+                return check();
+            }
+            Err(error) => return Err(error),
+        };
+        let staged = stage_encrypted(parent, active_bytes.encoded())?;
+        check()?;
+        match host
+            .publish_recovery_retirement(ticket, || publish_new_file(staged, &archive))
+            .map_err(|_| StorageError::Conflict)?
+        {
+            Ok(()) | Err(StorageError::Conflict) => {}
+            Err(error) => return Err(error),
+        }
+        if archived.read()?.bytes != active_bytes.encoded() {
+            return Err(StorageError::Conflict);
+        }
+        let (current, _) = RecoveryBlob::read(self, &name)?;
+        if current.fingerprint() != fingerprint {
+            return Err(StorageError::Conflict);
+        }
+        check()?;
+        host.publish_recovery_retirement(ticket, || std::fs::remove_file(&active))
+            .map_err(|_| StorageError::Conflict)?
+            .map_err(|_| StorageError::CommitUncertain)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,6 +500,29 @@ mod tests {
             vault_application::save::RecoveryDisposition::AlreadySaved
         ));
         let backup_path = parent.join(backup.file_name().unwrap());
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let ticket = host.source_read_begin(source).unwrap();
+        host.source_read_publish(ticket, &committed.bytes).unwrap();
+        let state = host.host_snapshot().unwrap();
+        let epoch = state
+            .sources
+            .iter()
+            .find(|entry| entry.handle == source)
+            .unwrap()
+            .epoch;
+        let ticket = host
+            .prepare_recovery_retirement(source, epoch, state.generation)
+            .unwrap();
+        for _ in 0..2 {
+            read.retire_saved(&host, ticket, &committed.bytes, record.fingerprint())
+                .unwrap();
+        }
+        host.finish_recovery_retirement(ticket).unwrap();
+        assert!(matches!(
+            RecoveryBlob::read(&read, &id.file_name()),
+            Err(StorageError::NotFound)
+        ));
         assert_eq!(std::fs::read(&backup_path).unwrap(), original);
         if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
             use std::{
