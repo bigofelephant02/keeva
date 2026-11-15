@@ -127,7 +127,7 @@ pub(super) fn transactional_replace_probe(
     {
         return Err(conflict());
     }
-    park_transaction_probe_at("NativeOriginalVerified")?;
+    park_transaction_probe_at("NativeFilesVerified")?;
     if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());
     }

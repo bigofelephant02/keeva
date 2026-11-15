@@ -643,7 +643,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         ("BackupSynced", Recovery::Aborted, false),
         ("IntentSynced", Recovery::Aborted, false),
         ("BeforePublish", Recovery::Aborted, false),
-        ("NativeOriginalVerified", Recovery::Aborted, false),
+        ("NativeFilesVerified", Recovery::Aborted, false),
         ("BeforeNativeCommit", Recovery::Aborted, false),
         ("AfterNativeCommit", Recovery::Published, true),
         ("Published", Recovery::Published, true),
@@ -690,9 +690,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         });
         let reached = receive.recv_timeout(Duration::from_secs(10));
         let replacement = directory.path().join("external-replacement.kdbx");
-        let external_open = (point == "NativeOriginalVerified" && reached == Ok(true))
-            .then(|| std::fs::OpenOptions::new().write(true).open(&path));
-        let external_rename = (point == "NativeOriginalVerified" && reached == Ok(true))
+        let native_files_locked = point == "NativeFilesVerified" && reached == Ok(true);
+        let staged_path = directory.path().join(".keeplune-transaction.new");
+        let external_open = native_files_locked.then(|| {
+            [&path, &staged_path].map(|file| std::fs::OpenOptions::new().write(true).open(file))
+        });
+        let external_rename = native_files_locked
             .then(|| {
                 std::fs::write(&replacement, &external)
                     .map(|()| std::fs::rename(&replacement, &path))
@@ -701,8 +704,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         let status = child.wait().unwrap();
         reader.join().unwrap();
         assert_eq!(reached, Ok(true), "checkpoint {point:?}");
-        if let Some(result) = external_open {
-            assert!(result.is_err(), "native transaction did not isolate the verified original");
+        if let Some([original, candidate]) = external_open {
+            assert!(original.is_err(), "native transaction did not isolate the verified original");
+            assert!(candidate.is_err(), "native transaction did not isolate the verified candidate");
         }
         if let Some(result) = external_rename {
             assert!(result.unwrap().is_err(), "external rename replaced the verified original");
