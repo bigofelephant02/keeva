@@ -111,11 +111,9 @@ pub(super) fn commit_recovered_save(
     name: &str,
     transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
     publication: &ActivePublication,
+    observed: vault_application::storage::EncryptedSnapshot,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
 ) -> Result<vault_application::save::SavePhase, crate::Status> {
-    let observed = transaction
-        .read_snapshot(name)
-        .map_err(crate::recovery_inspection::storage_status)?;
     crate::safe_save_flow::commit_recovery(
         host,
         flow.token,
@@ -188,6 +186,7 @@ pub(super) fn save_recovered_revision(
     name: &str,
     transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
     publication: &ActivePublication,
+    observe: impl Fn() -> Result<vault_application::storage::EncryptedSnapshot, crate::Status>,
     backup: impl FnOnce(&[u8]) -> Result<(), crate::Status>,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
 ) -> Result<vault_application::save::SaveStatus, crate::Status> {
@@ -195,17 +194,20 @@ pub(super) fn save_recovered_revision(
         return Err(crate::Status::InvalidHandle);
     }
     let confirmed = flow.run(
-        || {
-            transaction
-                .read_snapshot(name)
-                .map(|ciphertext| (ciphertext, ()))
-                .map_err(crate::recovery_inspection::storage_status)
-        },
+        || observe().map(|ciphertext| (ciphertext, ())),
         |_| Ok(()),
         |_, encrypted| backup(encrypted),
         || {
-            commit_recovered_save(flow, host, name, transaction, publication, read_draft)
-                .map(|_| ())
+            commit_recovered_save(
+                flow,
+                host,
+                name,
+                transaction,
+                publication,
+                observe()?,
+                read_draft,
+            )
+            .map(|_| ())
         },
     )?;
     match confirmed {

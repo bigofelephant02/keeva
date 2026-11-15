@@ -991,6 +991,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let mut backup_path = None;
     let saved = windows_save_scope::save_recovered_revision(
         &flow, &restored_host, name, &*transaction, &publication,
+        || observe_selected_transaction(restart_owner, source, &canonical, &*transaction)
+            .map_err(crate::recovery_inspection::storage_status),
         |encrypted| {
             let backup_root = selected_backup()?;
             let backup = windows_save_scope::publish_automatic_backup(
