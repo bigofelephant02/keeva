@@ -1,4 +1,6 @@
-use crate::windows_file::{WindowsFile, lock_regular_file, publish_new_file, stage_encrypted};
+use crate::windows_file::{
+    WindowsFile, lock_regular_file, open_directory_for_sync, publish_new_file, stage_encrypted,
+};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
@@ -37,6 +39,12 @@ pub fn ensure_scoped_snapshot(
         destination: &lock_path,
     };
     let (_, _directories) = lock_target.pin_destination()?;
+    let directory = open_directory_for_sync(root)?;
+    let sync = || {
+        directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)
+    };
     let _lock = lock_regular_file(&lock_path)?;
     check()?;
     let mut index = read_index(root, vault_id, limit)?;
@@ -67,6 +75,7 @@ pub fn ensure_scoped_snapshot(
                 return Err(StorageError::RecoveryRequired);
             }
             if index.entries().contains(point) {
+                sync()?;
                 let same_request = point.kind == kind && expected == fingerprint;
                 if same_request {
                     let path = root.join(
@@ -81,9 +90,11 @@ pub fn ensure_scoped_snapshot(
                 }
                 if let Some(retired) = retired {
                     retire_snapshots(root, &index, retired.entries(), &check)?;
+                    sync()?;
                 }
                 check()?;
-                std::fs::remove_file(&pending_path).map_err(|_| StorageError::Unavailable)?;
+                std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
+                sync()?;
                 if same_request {
                     check().map_err(|_| StorageError::CommitUncertain)?;
                     return Ok(point.clone());
@@ -169,6 +180,7 @@ pub fn ensure_scoped_snapshot(
         check()?;
         publish_new_file(staged, &pending_path)?;
     }
+    sync()?;
     check()?;
     match publish_snapshot(root, &point, encrypted) {
         Ok(()) => {}
@@ -185,11 +197,17 @@ pub fn ensure_scoped_snapshot(
         }
         Err(error) => return Err(error),
     }
+    sync()?;
     check()?;
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
+    sync()?;
     retire_snapshots(root, &index, &removed, &check)?;
+    if !removed.is_empty() {
+        sync()?;
+    }
     check().map_err(|_| StorageError::CommitUncertain)?;
     std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
+    sync()?;
     Ok(point)
 }
 
