@@ -138,10 +138,16 @@ pub(crate) fn remember(directory: &Path, mut entry: Entry) -> Result<Option<Stri
     }
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut entries = load(directory)?.unwrap_or_default();
-    if let Some(index) = entries.iter().position(|old| old.reference == entry.reference) {
-        let old = entries.remove(index);
-        entry.title = entry.title.or(old.title);
-    }
+    entries.retain(|old| {
+        let same = old.reference == entry.reference;
+        #[cfg(windows)]
+        let same = same
+            || crate::document_entry::same_recent_file_reference(&old.reference, &entry.reference);
+        if same && entry.title.is_none() {
+            entry.title = old.title.clone();
+        }
+        !same
+    });
     entries.insert(0, entry);
     let retired = (entries.len() > LIMIT).then(|| entries.pop().unwrap().reference);
     persist(directory, &entries)?;
@@ -187,6 +193,30 @@ mod tests {
             format: None,
             read_only: false,
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn reopening_a_windows_vault_merges_legacy_spelling_and_keeps_the_title() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("synthetic.kdbx");
+        std::fs::write(&path, b"synthetic recent file").unwrap();
+        let case_alias = root.path().join("SYNTHETIC.KDBX");
+        let alias = if case_alias.exists() {
+            &case_alias
+        } else {
+            &path
+        };
+        let old_reference = alias.to_str().unwrap().replace('\\', "/");
+        assert_ne!(old_reference, path.to_str().unwrap());
+        let mut previous = entry(&old_reference, "SYNTHETIC.KDBX");
+        previous.title = Some("Synthetic title".into());
+        read(root.path(), Some(vec![previous])).unwrap();
+        remember(root.path(), entry(path.to_str().unwrap(), "synthetic.kdbx")).unwrap();
+        let entries = read(root.path(), None).unwrap().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].reference, path.to_str().unwrap());
+        assert_eq!(entries[0].title.as_deref(), Some("Synthetic title"));
     }
 
     #[test]

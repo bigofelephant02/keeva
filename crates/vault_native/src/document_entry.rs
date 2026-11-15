@@ -4,6 +4,25 @@ use crate::api::BridgeReadError as Error;
 use std::io::Read;
 
 #[cfg(windows)]
+pub(crate) fn same_recent_file_reference(left: &str, right: &str) -> bool {
+    use std::path::Path;
+    // Limit filesystem queries to alternate spellings of the same selection.
+    let spelling = |reference: &str| {
+        reference
+            .strip_prefix(r"\\?\")
+            .unwrap_or(reference)
+            .replace('/', "\\")
+    };
+    if !spelling(left).eq_ignore_ascii_case(&spelling(right)) {
+        return false;
+    }
+    let (left, right) = (Path::new(left), Path::new(right));
+    left.is_absolute()
+        && right.is_absolute()
+        && matches!((left.canonicalize(), right.canonicalize()), (Ok(left), Ok(right)) if left == right)
+}
+
+#[cfg(windows)]
 static SELECTED_PATHS: std::sync::Mutex<std::collections::BTreeMap<(u64, u64), SelectedDocument>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 
