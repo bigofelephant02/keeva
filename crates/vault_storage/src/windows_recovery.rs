@@ -1,9 +1,5 @@
-use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
-use std::{
-    fs::OpenOptions,
-    os::windows::fs::{MetadataExt, OpenOptionsExt},
-    path::Path,
-};
+use crate::windows_file::{WindowsFile, lock_regular_file, publish_new_file, stage_encrypted};
+use std::path::Path;
 use vault_application::{
     save::{RecoveryBlob, RecoveryDraft, RecoveryPublication, RecoveryStore},
     storage::{
@@ -30,22 +26,7 @@ impl RecoveryStore for WindowsRecoveryStore<'_> {
             destination: &destination,
         };
         let (parent, _directories) = file.pin_destination()?;
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .share_mode(3)
-            .custom_flags(0x00200000)
-            .open(parent.join(format!("{name}.lock")))
-            .map_err(|_| StorageError::Unavailable)?;
-        if !lock
-            .metadata()
-            .is_ok_and(|m| m.is_file() && m.file_attributes() & 0x400 == 0)
-        {
-            return Err(StorageError::InvalidLocator);
-        }
-        lock.lock().map_err(|_| StorageError::Unavailable)?;
+        let _lock = lock_regular_file(&parent.join(format!("{name}.lock")))?;
         let provider = ScopedRecord {
             file: &file,
             parent,
@@ -163,6 +144,7 @@ impl StorageProvider for RecoveryDirectory<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs::OpenOptions, os::windows::fs::OpenOptionsExt};
     use vault_application::{CoreHost, UnlockCredentials, creation::NewVaultCodec};
     use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
 

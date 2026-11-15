@@ -150,3 +150,22 @@ impl<'a> WindowsFile<'a> {
         })
     }
 }
+
+pub(crate) fn lock_regular_file(path: &Path) -> Result<File, StorageError> {
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|_| StorageError::Unavailable)?;
+    if !file.metadata().is_ok_and(|metadata| {
+        metadata.is_file() && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
+    }) {
+        return Err(StorageError::InvalidLocator);
+    }
+    file.lock().map_err(|_| StorageError::Unavailable)?;
+    Ok(file)
+}

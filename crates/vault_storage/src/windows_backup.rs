@@ -1,4 +1,4 @@
-use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
+use crate::windows_file::{WindowsFile, lock_regular_file, publish_new_file, stage_encrypted};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
@@ -31,30 +31,13 @@ pub fn ensure_scoped_snapshot(
     if limit == 0 || encrypted.is_empty() || encrypted.len() > MAX_SNAPSHOT_BYTES {
         return Err(StorageError::ResourceLimit);
     }
-    use std::os::windows::fs::OpenOptionsExt;
     let identity = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
     let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
     let lock_target = WindowsFile {
         destination: &lock_path,
     };
     let (_, _directories) = lock_target.pin_destination()?;
-    let lock = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .share_mode(3)
-        .custom_flags(0x00200000)
-        .open(&lock_path)
-        .map_err(|_| StorageError::Unavailable)?;
-    use std::os::windows::fs::MetadataExt;
-    if !lock
-        .metadata()
-        .is_ok_and(|metadata| metadata.is_file() && metadata.file_attributes() & 0x400 == 0)
-    {
-        return Err(StorageError::InvalidLocator);
-    }
-    lock.lock().map_err(|_| StorageError::Unavailable)?;
+    let _lock = lock_regular_file(&lock_path)?;
     check()?;
     let mut index = read_index(root, vault_id, limit)?;
     let pending_path = root.join(format!("pending-{}.json", identity.vault_id()));
