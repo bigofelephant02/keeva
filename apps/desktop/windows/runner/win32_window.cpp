@@ -1,5 +1,6 @@
 #include "win32_window.h"
 
+#include <algorithm>
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
@@ -134,10 +135,28 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
   double scale_factor = dpi / 96.0;
 
+  constexpr DWORD style = WS_OVERLAPPEDWINDOW;
+  const int client_width = Scale(size.width, scale_factor);
+  const int client_height = Scale(size.height, scale_factor);
+  RECT bounds = {0, 0, client_width, client_height};
+  AdjustWindowRectExForDpi(&bounds, style, FALSE, 0, dpi);
+  int width = bounds.right - bounds.left;
+  int height = bounds.bottom - bounds.top;
+  LONG x = Scale(origin.x, scale_factor);
+  LONG y = Scale(origin.y, scale_factor);
+  MONITORINFO work_area = {};
+  work_area.cbSize = sizeof(work_area);
+  if (GetMonitorInfoW(monitor, &work_area)) {
+    const RECT& work = work_area.rcWork;
+    width = std::min(width, static_cast<int>(work.right - work.left));
+    height = std::min(height, static_cast<int>(work.bottom - work.top));
+    x = std::clamp(x, work.left, work.right - width);
+    y = std::clamp(y, work.top, work.bottom - height);
+  }
+
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
+      window_class, title.c_str(), style,
+      x, y, width, height,
       nullptr, nullptr, GetModuleHandle(nullptr), this);
 
   if (!window) {
