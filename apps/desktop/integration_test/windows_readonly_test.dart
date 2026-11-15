@@ -243,6 +243,10 @@ void main() {
       expect(await windows.invokeMethod<bool>('closeAttachmentExportScope', {
         'host': host.toInt(), 'registration': exportScope['registration'],
       }), isFalse);
+      final disconnected = services.systemLockEvents!.first;
+      await Future<void>.delayed(Duration.zero);
+      await channel.invokeMethod<void>('postSyntheticSessionDisconnect');
+      await disconnected.timeout(const Duration(seconds: 10));
     } finally {
       core.closeDocumentHost(hostHandle: host);
       await files.release(selection.id);

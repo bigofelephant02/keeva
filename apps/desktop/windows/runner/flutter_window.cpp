@@ -39,6 +39,10 @@ bool FlutterWindow::OnCreate() {
   lock_channel.SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() == "listen") {
       if (!session_notifications_) {
+        session_notifications_ = WTSRegisterSessionNotification(
+            GetHandle(), NOTIFY_FOR_THIS_SESSION) != FALSE;
+      }
+      if (!session_notifications_) {
         result->Error("system_lock_unavailable");
         return;
       }
@@ -48,8 +52,11 @@ bool FlutterWindow::OnCreate() {
       listening_for_lock_ = false;
       result->Success();
 #ifdef KEELUNE_HEADLESS_INTEGRATION
-    } else if (call.method_name() == "postSyntheticSystemLock") {
-      if (PostMessageW(GetHandle(), WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, 0)) {
+    } else if (call.method_name() == "postSyntheticSystemLock" ||
+               call.method_name() == "postSyntheticSessionDisconnect") {
+      const auto event = call.method_name() == "postSyntheticSystemLock"
+          ? WTS_SESSION_LOCK : WTS_CONSOLE_DISCONNECT;
+      if (PostMessageW(GetHandle(), WM_WTSSESSION_CHANGE, event, 0)) {
         result->Success();
       } else {
         result->Error("system_lock_message_failed");
@@ -93,7 +100,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (flutter_controller_ && listening_for_lock_ &&
-      ((message == WM_WTSSESSION_CHANGE && wparam == WTS_SESSION_LOCK) ||
+      ((message == WM_WTSSESSION_CHANGE &&
+        (wparam == WTS_SESSION_LOCK || wparam == WTS_CONSOLE_DISCONNECT ||
+         wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
        (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND))) {
     const auto envelope =
         flutter::StandardMethodCodec::GetInstance().EncodeSuccessEnvelope();
