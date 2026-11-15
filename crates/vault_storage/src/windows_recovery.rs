@@ -228,7 +228,7 @@ mod tests {
         let (parent, _directories) = file.pin_destination().unwrap();
         let observed = file.read().unwrap();
         host.save_check_base(binding, &observed).unwrap();
-        crate::windows_backup::ensure_scoped_snapshot(
+        let backup = crate::windows_backup::ensure_scoped_snapshot(
             parent,
             "0123456789abcdef",
             4,
@@ -255,5 +255,35 @@ mod tests {
             )
             .unwrap();
         assert!(status.is_clean_at(1));
+        let backup_path = parent.join(backup.file_name().unwrap());
+        assert_eq!(std::fs::read(&backup_path).unwrap(), original);
+        if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
+            use std::{
+                io::Write,
+                os::windows::process::CommandExt,
+                process::{Command, Stdio},
+            };
+            let open = |path: &Path| {
+                let mut child = Command::new(&cli)
+                    .args(["db-info", "--quiet"])
+                    .arg(path)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .creation_flags(0x08000000)
+                    .spawn()
+                    .unwrap();
+                child
+                    .stdin
+                    .take()
+                    .unwrap()
+                    .write_all(b"fixture-only\n")
+                    .unwrap();
+                let result = child.wait_with_output().unwrap();
+                assert!(result.status.success());
+            };
+            open(&backup_path);
+            open(&destination);
+        }
     }
 }
