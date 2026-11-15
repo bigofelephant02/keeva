@@ -348,6 +348,29 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }
 
     let base = transaction.read_snapshot(name).unwrap();
+    let mut protected_reader = None;
+    assert_eq!(
+        transaction.commit_with_hook(name, &external, Some(base.version), |stage| {
+            if stage == Stage::BeforePublish {
+                use std::os::windows::fs::OpenOptionsExt;
+                protected_reader = Some(
+                    std::fs::OpenOptions::new()
+                        .read(true)
+                        .share_mode(1)
+                        .open(&path)?,
+                );
+            }
+            Ok(())
+        }),
+        Err(StorageError::CommitUncertain)
+    );
+    assert!(protected_reader.is_some());
+    drop(protected_reader);
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+
+    let base = transaction.read_snapshot(name).unwrap();
     let mut external_bytes = None;
     assert!(matches!(
         transaction.commit_with_hook(name, &candidate, Some(base.version), |stage| {
