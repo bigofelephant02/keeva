@@ -339,8 +339,11 @@ pub(super) fn refresh_saved_selection(
     )?
 }
 
-pub(super) struct SaveRegistration {
+pub(super) struct SaveRegistration<'scope> {
     owner: u64,
+    path: &'scope std::path::Path,
+    transaction: &'scope dyn vault_storage::windows_transaction::WindowsTransaction,
+    publication: &'scope ActivePublication,
     source: u64,
     token: vault_application::SessionToken,
     binding: u64,
@@ -349,9 +352,12 @@ pub(super) struct SaveRegistration {
     published: std::sync::Mutex<Option<(u64, vault_application::storage::StorageVersion)>>,
 }
 
-impl SaveRegistration {
+impl<'scope> SaveRegistration<'scope> {
     pub(super) fn new(
         owner: u64,
+        path: &'scope std::path::Path,
+        transaction: &'scope dyn vault_storage::windows_transaction::WindowsTransaction,
+        publication: &'scope ActivePublication,
         source: u64,
         flow: &crate::safe_save_flow::SaveFlow<'_>,
     ) -> Result<Self, crate::Status> {
@@ -360,8 +366,13 @@ impl SaveRegistration {
             return Err(crate::Status::InvalidHandle);
         }
         check_save_source(flow, &host, source)?;
+        observe_selected_transaction(owner, source, path, transaction)
+            .map_err(crate::recovery_inspection::storage_status)?;
         Ok(Self {
             owner,
+            path,
+            transaction,
+            publication,
             source,
             token: flow.token,
             binding: flow.binding,
@@ -386,9 +397,6 @@ impl SaveRegistration {
         request: &crate::api::BridgeSafeSaveRequest,
         policy: &crate::api::BridgeSafeSavePolicy,
         revision: u64,
-        path: &std::path::Path,
-        transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
-        publication: &ActivePublication,
         backup: impl FnOnce(&crate::safe_save_flow::SaveFlow<'_>, &[u8]) -> Result<(), crate::Status>,
         read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
     ) -> Result<
@@ -403,9 +411,9 @@ impl SaveRegistration {
                 flow,
                 self.owner,
                 self.source,
-                path,
-                transaction,
-                publication,
+                self.path,
+                self.transaction,
+                self.publication,
                 |encrypted| backup(flow, encrypted),
                 read_draft,
             )
@@ -427,8 +435,6 @@ impl SaveRegistration {
         request: &crate::api::BridgeSafeSaveRequest,
         policy: &crate::api::BridgeSafeSavePolicy,
         revision: u64,
-        path: &std::path::Path,
-        transaction: &dyn vault_storage::windows_transaction::WindowsTransaction,
     ) -> Result<(), crate::Status> {
         self.with_flow(request, policy, revision, |flow| {
             let (_, version) = self
@@ -437,7 +443,14 @@ impl SaveRegistration {
                 .map_err(|_| crate::Status::Internal)?
                 .filter(|(saved, _)| *saved == revision)
                 .ok_or(crate::Status::Conflict)?;
-            refresh_saved_selection(flow, self.owner, self.source, path, transaction, version)
+            refresh_saved_selection(
+                flow,
+                self.owner,
+                self.source,
+                self.path,
+                self.transaction,
+                version,
+            )
         })
     }
 

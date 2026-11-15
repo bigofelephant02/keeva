@@ -1014,7 +1014,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
-    let scope = windows_save_scope::SaveRegistration::new(restart_owner, source, &flow).unwrap();
+    let scope = windows_save_scope::SaveRegistration::new(
+        restart_owner, &canonical, &*transaction, &publication, source, &flow,
+    ).unwrap();
     let mut request = scope.request();
     let policy = crate::api::BridgeSafeSavePolicy {
         automatic_enabled: true,
@@ -1028,7 +1030,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let request = scope.request();
     let mut backup_path = None;
     let (saved, published_version) = scope.save(
-        &request, &policy, 1, &canonical, &*transaction, &publication,
+        &request, &policy, 1,
         |flow, encrypted| {
             let backup_root = selected_backup()?;
             let backup = windows_save_scope::publish_automatic_backup(
@@ -1046,10 +1048,10 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(published.bytes, plan.encrypted());
     assert_eq!(published_version, Some(published.version));
     assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
-    scope.refresh(&request, &policy, 1, &canonical, &*transaction).unwrap();
+    scope.refresh(&request, &policy, 1).unwrap();
     let confirmed = crate::api::run_save_state(request.epoch, || {
         let (state, repeated_publication) = scope.save(
-            &request, &policy, 1, &canonical, &*transaction, &publication,
+            &request, &policy, 1,
             |_, _| panic!("clean retry wrote a backup"),
             || panic!("clean retry replayed the draft"),
         )?;
@@ -1116,7 +1118,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         retention_limit: policy.retention_limit,
     };
     let (second_save, second_version) = scope.save(
-        &request, &no_backup, 2, &canonical, &*transaction, &publication,
+        &request, &no_backup, 2,
         |_, _| panic!("disabled automatic backup was requested"),
         read_draft,
     ).unwrap();
