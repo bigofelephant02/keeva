@@ -162,6 +162,14 @@ impl<'a> WindowsFile<'a> {
     }
 
     pub(crate) fn open_bounded(&self, limit: usize) -> Result<(File, u64), StorageError> {
+        let (file, length) = self.open_regular()?;
+        if length > limit.min(MAX_SNAPSHOT_BYTES) as u64 {
+            return Err(StorageError::ResourceLimit);
+        }
+        Ok((file, length))
+    }
+
+    pub(crate) fn open_regular(&self) -> Result<(File, u64), StorageError> {
         let file = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
@@ -174,9 +182,6 @@ impl<'a> WindowsFile<'a> {
         let metadata = file.metadata().map_err(|_| StorageError::Unavailable)?;
         if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
             return Err(StorageError::Conflict);
-        }
-        if metadata.len() > limit.min(MAX_SNAPSHOT_BYTES) as u64 {
-            return Err(StorageError::ResourceLimit);
         }
         Ok((file, metadata.len()))
     }

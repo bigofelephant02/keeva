@@ -1,7 +1,7 @@
 //! Create-only attachment output for a selected Windows destination.
 use crate::windows_file::{WindowsFile, open_directory_for_sync};
 use std::{
-    io::{ErrorKind, Write},
+    io::{ErrorKind, Read, Write},
     path::Path,
     sync::Mutex,
 };
@@ -53,6 +53,21 @@ impl AttachmentExport for WindowsAttachmentFile<'_> {
             })
             .map_err(|_| StorageError::Unavailable)??;
         pending.close().map_err(|_| StorageError::CommitUncertain)?;
+        let (mut output, length) = target
+            .open_regular()
+            .map_err(|_| StorageError::CommitUncertain)?;
+        if length != bytes.len() as u64 {
+            return Err(StorageError::CommitUncertain);
+        }
+        let mut verified = [0; 65536];
+        for chunk in bytes.chunks(verified.len()) {
+            let buffer = &mut verified[..chunk.len()];
+            let verified = output.read_exact(buffer).is_ok() && buffer == chunk;
+            buffer.fill(0);
+            if !verified {
+                return Err(StorageError::CommitUncertain);
+            }
+        }
         directory
             .sync_all()
             .map_err(|_| StorageError::CommitUncertain)
