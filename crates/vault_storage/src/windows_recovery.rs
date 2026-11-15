@@ -579,6 +579,29 @@ mod tests {
             };
             assert!(!contains_entry(&backup_path));
             assert!(contains_entry(&destination));
+            let round_trip = directory.path().join("independent-round-trip.kdbx");
+            std::fs::copy(&destination, &round_trip).unwrap();
+            let mut client = Command::new(&cli)
+                .args(["add", "--quiet"])
+                .arg(&round_trip)
+                .arg("Synthetic independent round trip")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(0x08000000)
+                .spawn()
+                .unwrap();
+            client
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(b"fixture-only\n")
+                .unwrap();
+            assert!(client.wait().unwrap().success());
+            assert!(contains_entry(&round_trip));
+            let reopened = WindowsFile::read_pinned(&round_trip).unwrap();
+            assert_ne!(reopened.bytes, committed.bytes);
+            assert_eq!(file.read().unwrap().bytes, committed.bytes);
         }
     }
 }
