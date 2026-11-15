@@ -182,17 +182,42 @@ pub(super) fn publish_automatic_backup(
 
 pub(super) fn save_recovered_revision(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
-    host: &std::sync::Arc<vault_application::CoreHost>,
-    name: &str,
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+
     transaction: &dyn vault_storage::windows_transaction::TransactionProbe,
     publication: &ActivePublication,
-    observe: impl Fn() -> Result<vault_application::storage::EncryptedSnapshot, crate::Status>,
     backup: impl FnOnce(&[u8]) -> Result<(), crate::Status>,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
 ) -> Result<vault_application::save::SaveStatus, crate::Status> {
+    let host = crate::hosts().get(owner)?;
     if !std::ptr::eq(flow.host, host.as_ref()) {
         return Err(crate::Status::InvalidHandle);
     }
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(crate::Status::InvalidArgument)?;
+    let state = host.host_snapshot()?;
+    let epoch = state
+        .sources
+        .iter()
+        .find(|selected| selected.handle == source)
+        .ok_or(crate::Status::InvalidHandle)?
+        .epoch;
+    host.prepare_editing_authorization(
+        flow.token,
+        source,
+        epoch,
+        state.generation,
+        flow.revision,
+        Some((flow.binding, flow.authority)),
+    )?;
+    let observe = || {
+        observe_selected_transaction(owner, source, path, transaction)
+            .map_err(crate::recovery_inspection::storage_status)
+    };
     let confirmed = flow.run(
         || observe().map(|ciphertext| (ciphertext, ())),
         |_| Ok(()),
@@ -200,7 +225,7 @@ pub(super) fn save_recovered_revision(
         || {
             commit_recovered_save(
                 flow,
-                host,
+                &host,
                 name,
                 transaction,
                 publication,
