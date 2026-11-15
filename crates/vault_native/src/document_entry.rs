@@ -73,8 +73,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let next = fixture("Synthetic next");
     let external = fixture("Synthetic external replacement");
     std::fs::write(&path, first).unwrap();
-    use std::sync::atomic::{AtomicBool, Ordering};
-    let revoked = AtomicBool::new(false);
+    let editor = vault_application::CoreHost::default();
+    let publication = std::sync::Mutex::new(None);
     let transaction = vault_storage::windows_transaction::open_probe(
         &path,
         |file| {
@@ -82,8 +82,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             Ok((id.volume, id.identifier))
         },
         |mutation| {
-            if revoked.load(Ordering::SeqCst) {
-                return Err(std::io::ErrorKind::PermissionDenied.into());
+            let ticket = *publication.lock().unwrap();
+            if let Some(ticket) = ticket {
+                return editor
+                    .save_publication(ticket, || mutation.execute())
+                    .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
             }
             mutation.execute()
         },
@@ -106,17 +109,41 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
 
     use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
     let base = transaction.read_snapshot(name).unwrap();
+    let token = editor
+        .unlock(&vault_kdbx::EditableKdbxCodec, &base.bytes, "fixture-only")
+        .unwrap();
+    let binding = editor.save_attach_formal(token, &base).unwrap();
+    let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
+        directory: directory.path(),
+    };
+    let (plan, _) = editor
+        .create_entry_recoverable_revision(
+            token,
+            binding,
+            vault_domain::VaultMutation::CreateEntry {
+                group: None,
+                fields: &[],
+                tags: &[],
+                attachments: &[],
+            },
+            vault_application::save::RecoveryId::new([41; 32]).unwrap(),
+            &recovery,
+            0,
+        )
+        .unwrap();
     assert!(matches!(
-        transaction.commit_with_hook(name, &next, Some(base.version), |stage| {
+        transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
-                revoked.store(true, Ordering::SeqCst);
+                editor.save_begin(plan.ticket).unwrap();
+                *publication.lock().unwrap() = Some(plan.ticket);
+                editor.lock_sessions().unwrap();
             }
             Ok(())
         }),
         Err(StorageError::CommitUncertain)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
-    revoked.store(false, Ordering::SeqCst);
+    *publication.lock().unwrap() = None;
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
 
     for (point, outcome, expected) in [
