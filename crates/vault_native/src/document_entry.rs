@@ -22,17 +22,19 @@ struct FileIdentity {
 }
 
 #[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetFileInformationByHandleEx(
+        file: std::os::windows::io::RawHandle,
+        class: i32,
+        output: *mut std::ffi::c_void,
+        size: u32,
+    ) -> i32;
+}
+
+#[cfg(windows)]
 fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
-    use std::os::windows::io::{AsRawHandle, RawHandle};
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetFileInformationByHandleEx(
-            file: RawHandle,
-            class: i32,
-            output: *mut std::ffi::c_void,
-            size: u32,
-        ) -> i32;
-    }
+    use std::os::windows::io::AsRawHandle;
     const FILE_ID_INFO: i32 = 18;
     let mut identity = FileIdentity {
         volume: 0,
@@ -52,9 +54,41 @@ fn file_identity(file: &std::fs::File) -> Option<FileIdentity> {
 #[cfg(all(test, windows))]
 fn probe_file_identity(
     file: &std::fs::File,
-) -> Result<(u64, [u8; 16]), vault_application::storage::StorageError> {
-    let id = file_identity(file).ok_or(vault_application::storage::StorageError::Unavailable)?;
-    Ok((id.volume, id.identifier))
+) -> Result<
+    vault_storage::windows_transaction::WindowsFileStamp,
+    vault_application::storage::StorageError,
+> {
+    use std::os::windows::io::AsRawHandle;
+    use vault_application::storage::StorageError;
+    #[repr(C)]
+    #[derive(Default)]
+    struct FileBasicInfo {
+        creation: i64,
+        last_access: i64,
+        last_write: i64,
+        change_time: i64,
+        attributes: u32,
+    }
+    const FILE_BASIC_INFO: i32 = 0;
+    let id = file_identity(file).ok_or(StorageError::Unavailable)?;
+    let mut info = FileBasicInfo::default();
+    let success = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            FILE_BASIC_INFO,
+            std::ptr::from_mut(&mut info).cast(),
+            std::mem::size_of::<FileBasicInfo>() as u32,
+        )
+    };
+    if success == 0 {
+        return Err(StorageError::Unavailable);
+    }
+    Ok(vault_storage::windows_transaction::WindowsFileStamp {
+        volume: id.volume,
+        file_id: id.identifier,
+        last_write: info.last_write,
+        change_time: info.change_time,
+    })
 }
 
 #[cfg(all(test, windows))]
@@ -158,6 +192,24 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
     drop(directory_lock);
+    let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(25));
+    std::fs::write(&path, &original.bytes).unwrap();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_times(std::fs::FileTimes::new().set_modified(modified))
+        .unwrap();
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().modified().unwrap(),
+        modified
+    );
+    assert_eq!(
+        transaction.commit(name, &candidate, Some(original.version)),
+        Err(StorageError::Conflict)
+    );
+    let original = transaction.read_snapshot(name).unwrap();
     let moved = directory.path().join("previous.kdbx");
     std::fs::rename(&path, &moved).unwrap();
     std::fs::copy(&moved, &path).unwrap();

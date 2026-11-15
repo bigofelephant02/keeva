@@ -16,7 +16,14 @@ use vault_application::storage::{
 
 pub use crate::transaction::{Recovery, Stage};
 
-type IdentifyFile = fn(&File) -> Result<(u64, [u8; 16]), StorageError>;
+pub struct WindowsFileStamp {
+    pub volume: u64,
+    pub file_id: [u8; 16],
+    pub last_write: i64,
+    pub change_time: i64,
+}
+
+type IdentifyFile = fn(&File) -> Result<WindowsFileStamp, StorageError>;
 
 pub struct NamespaceMutation<'a>(Mutation<'a>);
 
@@ -147,17 +154,16 @@ where
             Err(StorageError::NotFound) => return Ok(None),
             Err(error) => return Err(error),
         };
-        let (volume, file_id) = (self.identify)(&file)?;
-        let metadata = file.metadata().map_err(|_| StorageError::Unavailable)?;
+        let identity = (self.identify)(&file)?;
         Ok(Some(Loaded {
             stamp: Stamp {
                 hash: Sha256::digest(&snapshot.bytes).into(),
-                dev: volume,
+                dev: identity.volume,
                 inode: 0,
-                file_id,
-                len: metadata.len(),
-                modified: (metadata.last_write_time() as i64, 0),
-                changed: (metadata.creation_time() as i64, 0),
+                file_id: identity.file_id,
+                len: snapshot.bytes.len() as u64,
+                modified: (identity.last_write, 0),
+                changed: (identity.change_time, 0),
             },
             bytes: snapshot.bytes,
         }))
