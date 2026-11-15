@@ -45,6 +45,8 @@ mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
+#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+mod safe_save_flow;
 mod typed_generator;
 mod typed_history_reads;
 #[cfg(all(unix, feature = "local-product"))]

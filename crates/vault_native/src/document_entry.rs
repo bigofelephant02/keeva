@@ -144,7 +144,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             .unlock(&vault_kdbx::EditableKdbxCodec, &base.bytes, "fixture-only")
             .unwrap();
         let binding = editor.save_attach_formal(token, base).unwrap();
-        editor
+        let plan = editor
             .create_entry_recoverable_revision(
                 token,
                 binding,
@@ -159,10 +159,11 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 0,
             )
             .unwrap()
-            .0
+            .0;
+        (plan, token, binding)
     };
     let base = transaction.read_snapshot(name).unwrap();
-    let plan = prepare_edit(&base, 41);
+    let (plan, _, _) = prepare_edit(&base, 41);
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
@@ -249,29 +250,65 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     let base = transaction.read_snapshot(name).unwrap();
-    let plan = prepare_edit(&base, 42);
+    let (plan, token, binding) = prepare_edit(&base, 42);
     let backup_root = directory.path().join("backups");
     std::fs::create_dir(&backup_root).unwrap();
-    let backup = vault_storage::windows_backup::ensure_scoped_snapshot(
-        &backup_root,
-        "0123456789abcdef",
-        4,
-        1,
-        vault_application::backup::BackupKind::Automatic,
-        &base.bytes,
-        || Ok(()),
-    )
-    .unwrap();
-    let backup_path = backup_root.join(backup.file_name().unwrap());
-    transaction
-        .commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
-            if stage == Stage::BeforePublish {
-                editor.save_begin(plan.ticket).unwrap();
-                *publication.lock().unwrap() = Some(plan.ticket);
+    let flow = crate::safe_save_flow::SaveFlow {
+        host: &editor,
+        token,
+        binding,
+        authority: editor.save_status(binding).unwrap().authority,
+        revision: 1,
+        initially_clean: false,
+        automatic_backup: true,
+    };
+    let read = || Ok((transaction.read_snapshot(name).unwrap(), ()));
+    assert!(matches!(
+        flow.run(
+            read,
+            |_| Ok(()),
+            |_, _| Err(crate::Status::StorageUnavailable),
+            || panic!("backup failure reached publication")
+        ),
+        Err(crate::Status::StorageUnavailable)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    let mut backup_path = None;
+    assert!(
+        flow.run(
+            read,
+            |_| Ok(()),
+            |_, encrypted| {
+                let backup = vault_storage::windows_backup::ensure_scoped_snapshot(
+                    &backup_root,
+                    "0123456789abcdef",
+                    4,
+                    1,
+                    vault_application::backup::BackupKind::Automatic,
+                    encrypted,
+                    || Ok(()),
+                )
+                .map_err(|_| crate::Status::StorageUnavailable)?;
+                backup_path = Some(backup_root.join(backup.file_name().unwrap()));
+                Ok(())
+            },
+            || {
+                transaction
+                    .commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
+                        if stage == Stage::BeforePublish {
+                            editor.save_begin(plan.ticket).unwrap();
+                            *publication.lock().unwrap() = Some(plan.ticket);
+                        }
+                        Ok(())
+                    })
+                    .map_err(|_| crate::Status::CommitUncertain)?;
+                Ok(())
             }
-            Ok(())
-        })
-        .unwrap();
+        )
+        .unwrap()
+        .is_none()
+    );
+    let backup_path = backup_path.unwrap();
     *publication.lock().unwrap() = None;
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
@@ -282,6 +319,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         )
         .unwrap();
     assert!(status.is_clean_at(1));
+    let retry = crate::safe_save_flow::SaveFlow {
+        initially_clean: true,
+        ..flow
+    };
+    let confirmed = retry
+        .run(
+            read,
+            |_| Ok(()),
+            |_, _| panic!("clean retry wrote a backup"),
+            || panic!("clean retry republished the vault"),
+        )
+        .unwrap()
+        .unwrap();
+    assert!(confirmed.is_clean_at(1));
     assert_eq!(std::fs::read(&backup_path).unwrap(), base.bytes);
     if let Some(cli) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
         use std::{

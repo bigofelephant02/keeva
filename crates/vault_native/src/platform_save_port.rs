@@ -372,30 +372,6 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
-fn read_checked_original(
-    context: &Context,
-    original: &mut OriginalScope<'_>,
-    authority: u64,
-    revision: u64,
-) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
-    original.fence.preliminary = Some((
-        context.host.clone(),
-        context.token,
-        context.binding,
-        authority,
-        revision,
-    ));
-    let original = original.read(&context.file, &context.name).map_err(storage)?;
-    context
-        .host
-        .save_check_base(context.binding, &original)
-        .map_err(|error| {
-            eprintln!("[save-conflict] stage=base-check");
-            Status::from(error)
-        })?;
-    Ok(original)
-}
-
 fn backup_vault_id(id: RecoveryId) -> String {
     // Preserve the existing source identity namespace used by stored backups.
     id.bytes()[..8]
@@ -449,52 +425,50 @@ pub(crate) fn safe_save_typed(
         .map_err(|_| Status::Internal)?
         .as_secs();
     invoke(&r, mask, !initially_clean, |vault, recovery, backup| {
-        // Refuse an externally replaced original before writing any backup.
         let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
-        let state = c.host.save_status(c.binding).map_err(Status::from)?;
-        if state.revision != expected_revision
-            || (initially_clean && !state.is_clean_at(expected_revision))
-        {
-            eprintln!("[save-conflict] stage=save-scope reason=state-changed");
-            return Err(Status::Conflict);
-        }
-        let original = read_checked_original(&c, &mut original_scope, r.authority, state.revision)?;
-        if state.is_clean_at(expected_revision) {
-            original_scope.fence.check().map_err(|_| Status::StaleEpoch)?;
-            confirmed = Some(
-                c.host
-                    .save_confirm_clean(
-                        c.token,
-                        c.binding,
-                        r.authority,
-                        expected_revision,
-                        &original,
-                    )
-                    .map_err(Status::from)?,
-            );
-            return Ok(());
-        }
-        if policy.automatic_enabled {
-            unsafe {
+        let flow = crate::safe_save_flow::SaveFlow {
+            host: &c.host,
+            token: c.token,
+            binding: c.binding,
+            authority: r.authority,
+            revision: expected_revision,
+            initially_clean,
+            automatic_backup: policy.automatic_enabled,
+        };
+        confirmed = flow.run(
+            || {
+                original_scope.fence.preliminary = Some((
+                    c.host.clone(),
+                    c.token,
+                    c.binding,
+                    r.authority,
+                    expected_revision,
+                ));
+                let original = original_scope.read(&c.file, &c.name).map_err(storage)?;
+                Ok((original, original_scope))
+            },
+            |scope| scope.fence.check().map_err(|_| Status::StaleEpoch),
+            |scope, encrypted| unsafe {
                 ensure_scoped_backup(
                     backup,
-                    &original_scope.fence,
+                    &scope.fence,
                     c.id,
                     policy.retention_limit as usize,
                     now,
                     vault_application::backup::BackupKind::Automatic,
-                    &original.bytes,
+                    encrypted,
                 )
-            }?;
-        }
-        drop(original);
-        #[cfg(test)]
-        if let Some(inject) = BEFORE_PREPARE.with(|hook| hook.borrow_mut().take()) {
-            inject();
-        }
-        // Recheck base and prepare the existing recovery/ticket transaction;
-        // a backup failure never reaches this original-file save.
-        save_scoped(&c, vault, recovery, Some(expected_revision))
+            },
+            || {
+                #[cfg(test)]
+                if let Some(inject) = BEFORE_PREPARE.with(|hook| hook.borrow_mut().take()) {
+                    inject();
+                }
+                // This rechecks the base before preparing the recovery/ticket transaction.
+                save_scoped(&c, vault, recovery, Some(expected_revision))
+            },
+        )?;
+        Ok(())
     })?;
     // A transport error after save_complete(Clean) never rolls back that
     // verified commit or its history transition. Same-revision retry confirms
