@@ -5,6 +5,8 @@ use std::io::Read;
 
 #[cfg(all(test, windows))]
 mod windows_publication;
+#[cfg(all(test, windows))]
+use windows_publication::transaction_file_stamp;
 
 #[cfg(windows)]
 pub(crate) fn same_recent_file_reference(left: &str, right: &str) -> bool {
@@ -118,23 +120,6 @@ fn file_write_times(file: &std::fs::File) -> Option<(i64, i64)> {
 }
 
 #[cfg(all(test, windows))]
-fn probe_file_identity(
-    file: &std::fs::File,
-) -> Result<
-    vault_storage::windows_transaction::WindowsFileStamp,
-    vault_application::storage::StorageError,
-> {
-    use vault_application::storage::StorageError;
-    let stamp = document_stamp(file).ok_or(StorageError::Unavailable)?;
-    Ok(vault_storage::windows_transaction::WindowsFileStamp {
-        volume: stamp.identity.volume,
-        file_id: stamp.identity.identifier,
-        last_write: stamp.last_write,
-        change_time: stamp.change_time,
-    })
-}
-
-#[cfg(all(test, windows))]
 #[test]
 #[ignore = "launched by the Windows transaction test"]
 fn windows_shared_transaction_child() {
@@ -144,7 +129,7 @@ fn windows_shared_transaction_child() {
     let point = std::env::var("KEELUNE_TRANSACTION_TEST_POINT").unwrap();
     let name = "synthetic.kdbx";
     let destination = directory.join(name);
-    let transaction = open_probe(&destination, probe_file_identity, publish_transaction_probe)
+    let transaction = open_probe(&destination, transaction_file_stamp, publish_transaction_probe)
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
@@ -212,7 +197,7 @@ fn observe_selected_transaction(
 ) -> Result<vault_application::storage::EncryptedSnapshot, vault_application::storage::StorageError> {
     use vault_application::storage::StorageError;
     let selected = open_checked_path(owner, source, path).map_err(|_| StorageError::Conflict)?;
-    transaction.read_selected_snapshot(path, &probe_file_identity(&selected)?)
+    transaction.read_selected_snapshot(path, &transaction_file_stamp(&selected)?)
 }
 
 #[cfg(all(test, windows))]
@@ -244,7 +229,7 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
     database.save(&mut std::fs::File::create(&path).unwrap(),
         keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
-    let transaction = open_probe(&path, probe_file_identity, publish_transaction_probe).unwrap();
+    let transaction = open_probe(&path, transaction_file_stamp, publish_transaction_probe).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let candidate = disk_full_candidate(database);
     assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
@@ -303,7 +288,7 @@ fn windows_transaction_requires_a_conditional_publisher() {
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
-    let transaction = open_probe(&path, probe_file_identity, |mutation| mutation.execute()).unwrap();
+    let transaction = open_probe(&path, transaction_file_stamp, |mutation| mutation.execute()).unwrap();
     assert_eq!(
         transaction.capabilities().conditional_replace,
         ConditionalReplace::Unsupported
@@ -345,7 +330,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     };
     let transaction = vault_storage::windows_transaction::open_probe(
         &path,
-        probe_file_identity,
+        transaction_file_stamp,
         |mutation| {
             let Some(replacement) = mutation.replacement() else {
                 return mutation.execute();
@@ -406,7 +391,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }
     let redirected = vault_storage::windows_transaction::open_probe(
         &junction.join(name),
-        probe_file_identity,
+        transaction_file_stamp,
         |mutation| mutation.execute(),
     );
     assert!(matches!(redirected, Err(StorageError::Conflict)));
@@ -506,7 +491,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let revoke_before_commit = std::sync::atomic::AtomicBool::new(false);
     use std::sync::atomic::Ordering;
     let transaction =
-        vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
+        vault_storage::windows_transaction::open_probe(&path, transaction_file_stamp, |mutation| {
             let ticket = *publication.lock().unwrap();
             if let Some((host, ticket)) = ticket {
                 return publish_transaction_probe_with_fence(mutation, |action| {
@@ -536,7 +521,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if alias_path.exists() {
         let alias = vault_storage::windows_transaction::open_probe(
             &alias_path,
-            probe_file_identity,
+            transaction_file_stamp,
             |mutation| mutation.execute(),
         )
         .unwrap();
@@ -826,7 +811,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     std::fs::remove_file(&path).unwrap();
     let restore_race = vault_storage::windows_transaction::open_probe(
         &path,
-        probe_file_identity,
+        transaction_file_stamp,
         |mutation| {
             if mutation.links_to(&path) {
                 std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
@@ -1412,7 +1397,7 @@ mod tests {
         let copy = other_directory.path().join(path.file_name().unwrap());
         std::fs::copy(&path, &copy).unwrap();
         let other_transaction = vault_storage::windows_transaction::open_probe(
-            &copy, probe_file_identity, publish_transaction_probe,
+            &copy, transaction_file_stamp, publish_transaction_probe,
         ).unwrap();
         assert!(matches!(
             observe_selected_transaction(owner, source, &path.canonicalize().unwrap(), &*other_transaction),
@@ -1468,7 +1453,7 @@ mod tests {
             Err(crate::Status::Conflict)
         ));
         let transaction = vault_storage::windows_transaction::open_probe(
-            &alias, probe_file_identity, publish_transaction_probe,
+            &alias, transaction_file_stamp, publish_transaction_probe,
         ).unwrap();
         assert!(matches!(
             observe_selected_transaction(owner, source, &canonical, &*transaction),

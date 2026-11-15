@@ -1,7 +1,23 @@
 //! Windows transactional file publication. The caller owns authorization.
-use super::{file_identity, file_write_times};
+use super::{document_stamp, file_identity, file_write_times};
 use std::io::Read;
 use std::os::windows::io::{AsRawHandle, OwnedHandle, RawHandle};
+
+pub(super) fn transaction_file_stamp(
+    file: &std::fs::File,
+) -> Result<
+    vault_storage::windows_transaction::WindowsFileStamp,
+    vault_application::storage::StorageError,
+> {
+    use vault_application::storage::StorageError;
+    let stamp = document_stamp(file).ok_or(StorageError::Unavailable)?;
+    Ok(vault_storage::windows_transaction::WindowsFileStamp {
+        volume: stamp.identity.volume,
+        file_id: stamp.identity.identifier,
+        last_write: stamp.last_write,
+        change_time: stamp.change_time,
+    })
+}
 
 pub(super) struct PreparedReplacement(OwnedHandle);
 
