@@ -220,17 +220,24 @@ mod tests {
             let replacement = std::fs::read(directory.join("external.kdbx")).unwrap();
             std::fs::write(&destination, replacement).unwrap();
         }
+        host.save_begin(plan.ticket).unwrap();
         let latest = file.read().unwrap();
         match host.save_check_base(binding, &latest) {
             Err(vault_domain::CoreError::Conflict)
                 if interruption.as_deref() == Some("late-conflict") =>
             {
+                let status = host
+                    .save_complete(
+                        plan.ticket,
+                        vault_application::save::CommitOutcome::Failed(StorageError::Conflict),
+                    )
+                    .unwrap();
+                assert_eq!(status.phase, vault_application::save::SavePhase::Conflict);
                 drop(staged);
                 std::process::exit(75);
             }
             result => result.unwrap(),
         }
-        host.save_begin(plan.ticket).unwrap();
         host.save_publication(plan.ticket, || staged.persist(&destination))
             .unwrap()
             .unwrap();
