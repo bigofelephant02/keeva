@@ -141,11 +141,22 @@ pub(super) fn prepare_replacement(
         return Err(conflict());
     }
     let matches_hash = |file: File, expected: [u8; 32]| {
-        let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
-        let mut bytes = Vec::new();
-        file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+        let limit = vault_application::storage::MAX_SNAPSHOT_BYTES as u64;
+        let mut reader = file.take(limit + 1);
+        let mut hasher = Sha256::new();
+        let mut buffer = [0; 64 * 1024];
+        loop {
+            let count = match reader.read(&mut buffer) {
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                result => result?,
+            };
+            if count == 0 {
+                break;
+            }
+            hasher.update(&buffer[..count]);
+        }
         Ok::<_, io::Error>(
-            bytes.len() <= limit && <[u8; 32]>::from(Sha256::digest(&bytes)) == expected,
+            reader.limit() != 0 && <[u8; 32]>::from(hasher.finalize()) == expected,
         )
     };
     if !matches_hash(file, replacement.original_hash)?
