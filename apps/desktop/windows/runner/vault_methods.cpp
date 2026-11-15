@@ -23,13 +23,16 @@ using Result = flutter::MethodResult<Value>;
 using Microsoft::WRL::ComPtr;
 
 void ChooseFile(HWND owner, Result& result, const std::wstring* proposed = nullptr,
-                std::string* picked = nullptr, bool vault = true, bool folder = false) {
+                std::string* picked = nullptr, bool vault = true, bool folder = false,
+                const COMDLG_FILTERSPEC* extra_filter = nullptr) {
   ComPtr<IFileDialog> dialog;
   HRESULT status = CoCreateInstance(proposed ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
       CLSCTX_INPROC_SERVER, IID_PPV_ARGS(dialog.GetAddressOf()));
   if (SUCCEEDED(status) && vault) {
     const COMDLG_FILTERSPEC filter = {L"KeePass (*.kdbx)", L"*.kdbx"};
     status = dialog->SetFileTypes(1, &filter);
+  } else if (SUCCEEDED(status) && extra_filter) {
+    status = dialog->SetFileTypes(1, extra_filter);
   }
   if (SUCCEEDED(status)) {
     status = dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST |
@@ -105,7 +108,8 @@ void SelectQrImage(HWND owner, Result& result) {
   }
   path = Utf8FromUtf16(synthetic);
 #else
-  ChooseFile(owner, result, nullptr, &path, false);
+  const COMDLG_FILTERSPEC image_filter = {L"PNG / JPEG / BMP", L"*.png;*.jpg;*.jpeg;*.bmp"};
+  ChooseFile(owner, result, nullptr, &path, false, false, &image_filter);
 #endif
   if (path.empty()) return;
   std::ifstream stream(std::filesystem::u8path(path), std::ios::binary | std::ios::ate);
