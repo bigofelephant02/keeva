@@ -270,8 +270,30 @@ mod tests {
                 .unwrap(),
             vault_application::save::SaveResolution::OriginalPresent
         );
-        let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
         drop(failed);
+        host.shutdown();
+        drop(host);
+        drop(record);
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let read_ticket = host.source_read_begin(source).unwrap();
+        host.source_read_publish(read_ticket, &unchanged.bytes)
+            .unwrap();
+        let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
+        let (token, binding) = host
+            .unlock_recovery_source(
+                &EditableKdbxCodec,
+                source,
+                id,
+                &record,
+                &unchanged,
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
         let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
         host.save_begin(plan.ticket).unwrap();
         host.save_publication(plan.ticket, || staged.persist(&destination))
