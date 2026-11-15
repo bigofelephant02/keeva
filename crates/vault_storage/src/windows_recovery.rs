@@ -167,6 +167,39 @@ mod tests {
     use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
 
     #[test]
+    #[ignore = "launched by the Windows recovery integration test"]
+    fn recovery_from_disk_child() {
+        let directory =
+            std::path::PathBuf::from(std::env::var_os("KEELUNE_RECOVERY_TEST_DIR").unwrap());
+        let id = RecoveryId::new([73; 32]).unwrap();
+        let read = RecoveryDirectory {
+            directory: &directory,
+            id,
+        };
+        let observed = WindowsFile::read_pinned(&directory.join("synthetic.kdbx")).unwrap();
+        let (record, _) = RecoveryBlob::read(&read, &id.file_name()).unwrap();
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let ticket = host.source_read_begin(source).unwrap();
+        host.source_read_publish(ticket, &observed.bytes).unwrap();
+        let (token, binding) = host
+            .unlock_recovery_source(
+                &EditableKdbxCodec,
+                source,
+                id,
+                &record,
+                &observed,
+                UnlockCredentials {
+                    password: Some("fixture-only"),
+                    keyfile: None,
+                },
+            )
+            .unwrap();
+        let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
+        assert_eq!(plan.encrypted(), record.encrypted());
+    }
+
+    #[test]
     fn shared_edit_writes_recovery_and_saves_a_synthetic_vault() {
         let directory = tempfile::tempdir().unwrap();
         let original = NewKdbxVault
@@ -274,6 +307,21 @@ mod tests {
         host.shutdown();
         drop(host);
         drop(record);
+        {
+            use std::{os::windows::process::CommandExt, process::Command};
+            let status = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--ignored",
+                    "--exact",
+                    "windows_recovery::tests::recovery_from_disk_child",
+                ])
+                .env("KEELUNE_RECOVERY_TEST_DIR", directory.path())
+                .creation_flags(0x08000000)
+                .output()
+                .unwrap();
+            assert!(status.status.success(), "independent recovery test failed");
+            assert!(String::from_utf8_lossy(&status.stdout).contains("1 passed"));
+        }
         let host = CoreHost::default();
         let source = host.source_create().unwrap();
         let read_ticket = host.source_read_begin(source).unwrap();
