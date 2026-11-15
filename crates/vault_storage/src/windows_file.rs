@@ -13,6 +13,22 @@ const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
+pub(crate) fn open_directory_for_sync(path: &Path) -> Result<File, StorageError> {
+    let directory = OpenOptions::new()
+        .write(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|_| StorageError::Unavailable)?;
+    let metadata = directory
+        .metadata()
+        .map_err(|_| StorageError::Unavailable)?;
+    if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(StorageError::Conflict);
+    }
+    Ok(directory)
+}
+
 pub(crate) fn stage_encrypted(
     parent: &Path,
     encrypted: &[u8],

@@ -1,4 +1,6 @@
-use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
+use crate::windows_file::{
+    WindowsFile, open_directory_for_sync, publish_new_file, stage_encrypted,
+};
 use std::path::Path;
 use vault_application::{
     creation::{NewVaultPublication, NewVaultStore},
@@ -23,10 +25,14 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
             destination: self.destination,
         };
         let (parent, _directories) = file.pin_destination()?;
+        let directory = open_directory_for_sync(parent)?;
         let staged = stage_encrypted(parent, encrypted)?;
         publication
             .with_fence(|| publish_new_file(staged, self.destination))
             .map_err(|_| StorageError::Unavailable)??;
+        directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)?;
         file.read().map_err(|_| StorageError::CommitUncertain)
     }
 
@@ -38,12 +44,17 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         let file = WindowsFile {
             destination: self.destination,
         };
-        let (_, _directories) = file.pin_destination()?;
+        let (parent, _directories) = file.pin_destination()?;
         publication
             .with_fence(|| ())
             .map_err(|_| StorageError::Unavailable)?;
         let result = match file.read() {
-            Ok(snapshot) if snapshot.bytes == encrypted => Ok(Some(snapshot)),
+            Ok(snapshot) if snapshot.bytes == encrypted => {
+                open_directory_for_sync(parent)?
+                    .sync_all()
+                    .map_err(|_| StorageError::CommitUncertain)?;
+                Ok(Some(snapshot))
+            }
             Ok(_) => Err(StorageError::Conflict),
             Err(StorageError::NotFound) => Ok(None),
             Err(error) => Err(error),
