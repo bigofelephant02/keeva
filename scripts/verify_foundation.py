@@ -41,7 +41,7 @@ def main() -> None:
         graph = subprocess.check_output([
             "cargo", "tree", *extra, "--locked", "-p", "vault_native",
             "--edges", "normal", "--format", "{p} [{f}]",
-        ], cwd=ROOT, text=True)
+        ], cwd=ROOT, encoding="utf-8")
         storage = [line for line in graph.splitlines() if "vault_storage v" in line]
         if platform.system() == "Windows":
             # Windows ships create-only storage, attachment output and recovery cleanup.

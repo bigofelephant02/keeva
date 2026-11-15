@@ -20,7 +20,7 @@ def main():
         "src/db/types/structural.rs",
         "src/format/xml_db/allocation_charge.rs",
     }
-    actual = {str(path.relative_to(VENDOR)) for path in VENDOR.rglob("*")
+    actual = {path.relative_to(VENDOR).as_posix() for path in VENDOR.rglob("*")
               if path.is_file() and "target" not in path.relative_to(VENDOR).parts and path.name != ".DS_Store"}
     if actual != set(expected) | local | additions:
         raise SystemExit("Unexpected/missing vendored codec files")
@@ -33,7 +33,7 @@ def main():
         result = subprocess.run(["patch", "--batch", "--silent", "-R", "-p1", "-i", str(VENDOR / "keeplune.patch")], cwd=work, capture_output=True)
         if result.returncode:
             raise SystemExit("Codec patch no longer reverses cleanly")
-        reversed_files = {str(path.relative_to(work)) for path in work.rglob("*") if path.is_file()}
+        reversed_files = {path.relative_to(work).as_posix() for path in work.rglob("*") if path.is_file()}
         if reversed_files != set(expected):
             raise SystemExit("Unexpected/missing files after codec reverse patch")
         for name, digest in expected.items():
@@ -42,7 +42,7 @@ def main():
         reapplied = subprocess.run(["patch", "--batch", "--silent", "-p1", "-i", str(VENDOR / "keeplune.patch")], cwd=work, capture_output=True)
         if reapplied.returncode:
             raise SystemExit("Codec patch no longer applies to pinned upstream")
-        reapplied_files = {str(path.relative_to(work)) for path in work.rglob("*") if path.is_file()}
+        reapplied_files = {path.relative_to(work).as_posix() for path in work.rglob("*") if path.is_file()}
         if reapplied_files != set(expected) | additions:
             raise SystemExit("Unexpected/missing files after codec patch replay")
         for name in set(expected) | additions:
