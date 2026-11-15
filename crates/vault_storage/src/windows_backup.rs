@@ -1,9 +1,79 @@
 use crate::windows_file::{WindowsFile, publish_new_file, stage_encrypted};
 use std::path::Path;
 use vault_application::{
-    backup::{BackupDescriptor, BackupIndex, MAX_INDEX_BYTES},
+    backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES},
     storage::StorageError,
 };
+
+pub fn ensure_snapshot(
+    root: &Path,
+    vault_id: &str,
+    limit: usize,
+    now: u64,
+    kind: BackupKind,
+    encrypted: &[u8],
+) -> Result<BackupDescriptor, StorageError> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let identity = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
+    let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
+    let lock_target = WindowsFile {
+        destination: &lock_path,
+    };
+    let (_, _directories) = lock_target.pin_destination()?;
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(3)
+        .custom_flags(0x00200000)
+        .open(&lock_path)
+        .map_err(|_| StorageError::Unavailable)?;
+    use std::os::windows::fs::MetadataExt;
+    if !lock
+        .metadata()
+        .is_ok_and(|metadata| metadata.is_file() && metadata.file_attributes() & 0x400 == 0)
+    {
+        return Err(StorageError::InvalidLocator);
+    }
+    lock.lock().map_err(|_| StorageError::Unavailable)?;
+    let mut index = read_index(root, vault_id, limit)?;
+    if kind == BackupKind::Automatic {
+        if let Some(previous) = index.latest_snapshot_on_utc_day(now) {
+            let path = root.join(
+                previous
+                    .file_name()
+                    .map_err(|_| StorageError::InvalidLocator)?,
+            );
+            (WindowsFile { destination: &path }).read()?;
+            return Ok(previous.clone());
+        }
+    }
+    let point = index
+        .next_descriptor(kind, now)
+        .map_err(|_| StorageError::ResourceLimit)?;
+    if kind == BackupKind::Automatic && !index.retains_candidate(&point, now) {
+        return Err(StorageError::ResourceLimit);
+    }
+    index
+        .add(point.clone())
+        .map_err(|_| StorageError::InvalidLocator)?;
+    let removed = if kind == BackupKind::HighRisk {
+        index
+            .prune_with_new_high_risk(&point, now)
+            .map_err(|_| StorageError::InvalidLocator)?
+    } else {
+        index.prune(now)
+    };
+    publish_snapshot(root, &point, encrypted)?;
+    write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
+    for entry in removed {
+        if let Ok(name) = entry.file_name() {
+            let _ = std::fs::remove_file(root.join(name));
+        }
+    }
+    Ok(point)
+}
 
 /// Publishes the shared index in an authorized backup directory.
 /// The caller must serialize the complete backup transaction.
@@ -82,6 +152,23 @@ pub fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupInd
 mod tests {
     use super::*;
     use vault_application::backup::BackupKind;
+
+    #[test]
+    fn transaction_reuses_daily_snapshot_and_rotates_after_index_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let id = "0123456789abcdef";
+        let first = ensure_snapshot(root, id, 1, 1, BackupKind::Automatic, b"first").unwrap();
+        let reused = ensure_snapshot(root, id, 1, 2, BackupKind::Automatic, b"ignored").unwrap();
+        assert_eq!(first.file_name().unwrap(), reused.file_name().unwrap());
+        let next = ensure_snapshot(root, id, 1, 86_401, BackupKind::HighRisk, b"next").unwrap();
+        assert_eq!(read_index(root, id, 1).unwrap().entries().len(), 1);
+        assert!(!root.join(first.file_name().unwrap()).exists());
+        assert_eq!(
+            std::fs::read(root.join(next.file_name().unwrap())).unwrap(),
+            b"next"
+        );
+    }
 
     #[test]
     fn publishes_and_preserves_a_backup_on_name_conflict() {
