@@ -5,6 +5,28 @@ use vault_application::{
     storage::StorageError,
 };
 
+/// Publishes the shared index in an authorized backup directory.
+/// The caller must serialize the complete backup transaction.
+pub fn write_index(root: &Path, index: &BackupIndex) -> Result<(), StorageError> {
+    let destination = root.join(format!("index-{}.json", index.vault_id()));
+    let file = WindowsFile {
+        destination: &destination,
+    };
+    let (parent, _directories) = file.pin_destination()?;
+    let bytes = index.encode().map_err(|_| StorageError::ResourceLimit)?;
+    let staged = stage_encrypted(parent, &bytes)?;
+    staged
+        .persist(&destination)
+        .map_err(|_| StorageError::CommitUncertain)?;
+    let observed = file
+        .read_bounded(MAX_INDEX_BYTES)
+        .map_err(|_| StorageError::CommitUncertain)?;
+    if observed.bytes != bytes {
+        return Err(StorageError::CommitUncertain);
+    }
+    Ok(())
+}
+
 /// Publishes only a newly named encrypted backup. The save workflow owns the
 /// index update and must keep its backup-directory grant through both steps.
 pub fn publish_snapshot(
@@ -92,8 +114,14 @@ mod tests {
         std::fs::write(root.join("index.json"), &bytes).unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 1);
         let path = root.join(format!("index-{id}.json"));
-        std::fs::write(&path, &bytes).unwrap();
+        write_index(root, &index).unwrap();
         assert_eq!(read_index(root, id, 4).unwrap().limit(), 4);
+        let mut updated = read_index(root, id, 4).unwrap();
+        updated
+            .add(updated.next_descriptor(BackupKind::HighRisk, 2).unwrap())
+            .unwrap();
+        write_index(root, &updated).unwrap();
+        assert_eq!(read_index(root, id, 4).unwrap().entries().len(), 2);
         std::fs::write(path, b"damaged").unwrap();
         assert!(matches!(
             read_index(root, id, 4),
