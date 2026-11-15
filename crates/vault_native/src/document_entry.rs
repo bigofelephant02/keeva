@@ -989,6 +989,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(backup_root.read_dir().unwrap().all(|entry| {
         entry.unwrap().path().extension().is_some_and(|extension| extension == "lock")
     }));
+    let alternate_source = open(restart_owner, path.to_str().unwrap()).unwrap();
+    assert_ne!(alternate_source, source);
+    assert!(matches!(
+        windows_save_scope::save_recovered_revision(
+            &flow, restart_owner, alternate_source, &canonical, &*transaction, &publication,
+            |_| panic!("mismatched source must not reach backup"),
+            || panic!("mismatched source must not reach draft replay"),
+        ),
+        Err(crate::Status::Conflict)
+    ));
+    assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     let mut backup_path = None;
     let saved = windows_save_scope::save_recovered_revision(
         &flow, restart_owner, source, &canonical, &*transaction, &publication,
