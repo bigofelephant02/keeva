@@ -1002,7 +1002,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(crate::kl_source_revoke(restart_owner, alternate_source), 0);
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     let mut backup_path = None;
-    let saved = windows_save_scope::save_recovered_revision(
+    let (saved, published_version) = windows_save_scope::save_recovered_revision(
         &flow, restart_owner, source, &canonical, &*transaction, &publication,
         |encrypted| {
             let backup_root = selected_backup()?;
@@ -1018,6 +1018,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let backup_path = backup_path.unwrap();
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
+    assert_eq!(published_version, Some(published.version));
     assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
     let retry = crate::safe_save_flow::SaveFlow {
         initially_clean: true,

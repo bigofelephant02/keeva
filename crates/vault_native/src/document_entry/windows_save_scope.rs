@@ -113,8 +113,9 @@ pub(super) fn commit_recovered_save(
     publication: &ActivePublication,
     observed: vault_application::storage::EncryptedSnapshot,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
-) -> Result<vault_application::save::SavePhase, crate::Status> {
-    crate::safe_save_flow::commit_recovery(
+) -> Result<Option<vault_application::storage::StorageVersion>, crate::Status> {
+    let mut committed_version = None;
+    let phase = crate::safe_save_flow::commit_recovery(
         host,
         flow.token,
         flow.binding,
@@ -130,9 +131,12 @@ pub(super) fn commit_recovered_save(
             *active = Some((host.clone(), ticket));
             drop(active);
             let _guard = PublicationGuard(publication);
-            transaction.commit_receipt(name, encrypted, Some(version))
+            let receipt = transaction.commit_receipt(name, encrypted, Some(version))?;
+            committed_version = Some(receipt.version);
+            Ok(receipt)
         },
-    )
+    )?;
+    Ok(committed_version.filter(|_| phase == vault_application::save::SavePhase::Clean))
 }
 
 pub(super) fn publish_active_save(
@@ -190,7 +194,13 @@ pub(super) fn save_recovered_revision(
     publication: &ActivePublication,
     backup: impl FnOnce(&[u8]) -> Result<(), crate::Status>,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
-) -> Result<vault_application::save::SaveStatus, crate::Status> {
+) -> Result<
+    (
+        vault_application::save::SaveStatus,
+        Option<vault_application::storage::StorageVersion>,
+    ),
+    crate::Status,
+> {
     let host = crate::hosts().get(owner)?;
     if !std::ptr::eq(flow.host, host.as_ref()) {
         return Err(crate::Status::InvalidHandle);
@@ -218,12 +228,13 @@ pub(super) fn save_recovered_revision(
         observe_selected_transaction(owner, source, path, transaction)
             .map_err(crate::recovery_inspection::storage_status)
     };
+    let mut published_version = None;
     let confirmed = flow.run(
         || observe().map(|ciphertext| (ciphertext, ())),
         |_| Ok(()),
         |_, encrypted| backup(encrypted),
         || {
-            commit_recovered_save(
+            published_version = commit_recovered_save(
                 flow,
                 &host,
                 name,
@@ -231,12 +242,13 @@ pub(super) fn save_recovered_revision(
                 publication,
                 observe()?,
                 read_draft,
-            )
-            .map(|_| ())
+            )?;
+            Ok(())
         },
     )?;
-    match confirmed {
-        Some(state) => Ok(state),
-        None => host.save_status(flow.binding).map_err(Into::into),
-    }
+    let state = match confirmed {
+        Some(state) => state,
+        None => host.save_status(flow.binding)?,
+    };
+    Ok((state, published_version))
 }
