@@ -89,6 +89,7 @@ PlatformServices _documentServices({
   required VaultRecentHistory recentHistory,
   required MethodChannel metadataChannel,
   required PreferenceReader preferences,
+  Future<void> Function(Map<String, dynamic>, bool)? publishPreferences,
   Future<String?> Function()? legacyPaneWidths,
   VaultCreationAccess? creation,
   AttachmentExportAccess? attachmentExport,
@@ -119,6 +120,7 @@ PlatformServices _documentServices({
       directory: () => _entryMetadataDirectory(metadataChannel),
       legacy: preferences,
       clearClipboard: clipboard.clearOwned,
+      publish: publishPreferences,
     ),
     paneWidthStorage: RustPaneWidths(
       directory: () => _entryMetadataDirectory(metadataChannel),
@@ -153,6 +155,10 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
+      publishPreferences: (preferences, _) async {
+        final accepted = await window.invokeMethod<bool>('applyAppearance', preferences['appearance']);
+        if (accepted != true) throw PlatformException(code: 'appearance_unavailable');
+      },
     );
   }
   if (platform == TargetPlatform.android) {

@@ -255,6 +255,11 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_DWMCOLORIZATIONCOLORCHANGED:
       UpdateTheme(hwnd);
       return 0;
+    case WM_SETTINGCHANGE:
+      if (frame_appearance_ == FrameAppearance::kSystem) {
+        UpdateTheme(hwnd);
+      }
+      break;
   }
 
   return DefWindowProc(window_handle_, message, wparam, lparam);
@@ -311,17 +316,27 @@ void Win32Window::OnDestroy() {
   // No-op; provided for subclasses.
 }
 
-void Win32Window::UpdateTheme(HWND const window) {
-  DWORD light_mode;
-  DWORD light_mode_size = sizeof(light_mode);
-  LSTATUS result = RegGetValue(HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
-                               kGetPreferredBrightnessRegValue,
-                               RRF_RT_REG_DWORD, nullptr, &light_mode,
-                               &light_mode_size);
-
-  if (result == ERROR_SUCCESS) {
-    BOOL enable_dark_mode = light_mode == 0;
-    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                          &enable_dark_mode, sizeof(enable_dark_mode));
+bool Win32Window::SetFrameAppearance(FrameAppearance appearance) {
+  const auto previous = frame_appearance_;
+  frame_appearance_ = appearance;
+  if (UpdateTheme(window_handle_)) {
+    return true;
   }
+  frame_appearance_ = previous;
+  return false;
+}
+
+bool Win32Window::UpdateTheme(HWND window) {
+  BOOL enable_dark_mode = frame_appearance_ == FrameAppearance::kDark;
+  if (frame_appearance_ == FrameAppearance::kSystem) {
+    DWORD light_mode = 1;
+    DWORD light_mode_size = sizeof(light_mode);
+    if (RegGetValue(HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
+                    kGetPreferredBrightnessRegValue, RRF_RT_REG_DWORD,
+                    nullptr, &light_mode, &light_mode_size) == ERROR_SUCCESS) {
+      enable_dark_mode = light_mode == 0;
+    }
+  }
+  return SUCCEEDED(DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                                         &enable_dark_mode, sizeof(enable_dark_mode)));
 }

@@ -39,6 +39,20 @@ bool FlutterWindow::OnCreate() {
     if (call.method_name() == "interfaceState") {
       workspace_ready_ = true;
       result->Success(flutter::EncodableValue(true));
+    } else if (call.method_name() == "applyAppearance") {
+      const auto* value = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
+      if (!value || (*value != "system" && *value != "light" && *value != "dark")) {
+        result->Error("invalid_appearance");
+        return;
+      }
+      auto appearance = FrameAppearance::kSystem;
+      if (*value == "light") appearance = FrameAppearance::kLight;
+      if (*value == "dark") appearance = FrameAppearance::kDark;
+      if (SetFrameAppearance(appearance)) {
+        result->Success(flutter::EncodableValue(true));
+      } else {
+        result->Error("appearance_unavailable");
+      }
     } else if (call.method_name() == "requestApplicationExit") {
       std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> reply(std::move(result));
       RequestClose(true, [reply](bool approved) {
