@@ -91,6 +91,7 @@ pub(super) type ActivePublication = std::sync::Mutex<
     Option<(
         std::sync::Arc<vault_application::CoreHost>,
         vault_application::save::SaveTicket,
+        std::thread::ThreadId,
     )>,
 >;
 
@@ -128,7 +129,7 @@ pub(super) fn commit_recovered_save(
             if active.is_some() {
                 return Err(StorageError::Conflict);
             }
-            *active = Some((host.clone(), ticket));
+            *active = Some((host.clone(), ticket, std::thread::current().id()));
             drop(active);
             let _guard = PublicationGuard(publication);
             let receipt = transaction.commit_receipt(name, encrypted, Some(version))?;
@@ -144,10 +145,11 @@ pub(super) fn publish_active_save(
     publication: &ActivePublication,
     checkpoint: impl Fn(&str) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    let (host, ticket) = publication
+    let (host, ticket, _) = publication
         .lock()
         .map_err(|_| std::io::ErrorKind::PermissionDenied)?
         .clone()
+        .filter(|(_, _, thread)| *thread == std::thread::current().id())
         .ok_or(std::io::ErrorKind::PermissionDenied)?;
     super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
 }

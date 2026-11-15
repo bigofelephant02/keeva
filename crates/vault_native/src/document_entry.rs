@@ -488,7 +488,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     use std::sync::atomic::Ordering;
     let publish = |mutation: vault_storage::windows_transaction::NamespaceMutation<'_>| {
         let ticket = publication.lock().unwrap().clone();
-        if let Some((host, ticket)) = ticket {
+        if let Some((host, ticket, _)) = ticket {
             return windows_publication::publish_save(
                 mutation,
                 &host,
@@ -636,7 +636,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
-                *publication.lock().unwrap() = Some((editor.clone(), plan.ticket));
+                *publication.lock().unwrap() = Some((editor.clone(), plan.ticket, std::thread::current().id()));
                 revoke_before_commit.store(true, Ordering::SeqCst);
             }
             Ok(())
