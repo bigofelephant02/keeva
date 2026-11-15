@@ -2629,6 +2629,9 @@ pub fn authorize_vault_editing(
             previous_writer,
             previous_authority,
         );
+        #[cfg(windows)]
+        return Err(BridgeEditingAuthorizationError::StorageUnavailable);
+        #[cfg(not(windows))]
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }

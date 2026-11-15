@@ -1146,7 +1146,7 @@ mod tests {
                 None,
                 None,
             ),
-            Err(crate::api::BridgeEditingAuthorizationError::UnsupportedFormat)
+            Err(crate::api::BridgeEditingAuthorizationError::StorageUnavailable)
         ));
         lock_vault_sessions(owner).unwrap();
         let host = crate::hosts().get(owner).unwrap();
