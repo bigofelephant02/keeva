@@ -232,14 +232,14 @@ fn transactional_replace_probe(
     unsafe extern "system" {
         fn MoveFileTransactedW(from: *const u16, to: *const u16, progress: *mut std::ffi::c_void,
             context: *mut std::ffi::c_void, flags: u32, transaction: RawHandle) -> i32;
+        fn DeleteFileTransactedW(path: *const u16, transaction: RawHandle) -> i32;
         fn CreateFileTransactedW(path: *const u16, access: u32, share: u32,
             security: *mut std::ffi::c_void, disposition: u32, flags: u32, template: RawHandle,
             transaction: RawHandle, mini_version: *mut u16, extended: *mut std::ffi::c_void) -> RawHandle;
     }
     let null = std::ptr::null_mut();
     let encode = |path: &std::path::Path| path.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
-    let parking = tempfile::tempdir_in(to.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
-    let displaced = encode(&parking.path().join("original"));
+    let displaced = encode(&to.with_file_name(".keeplune-transaction.displaced"));
     let from = encode(from);
     let to = encode(to);
     let transaction = unsafe { CreateTransaction(null, null, 0, 0, 0, 5000, std::ptr::null()) };
@@ -270,6 +270,9 @@ fn transactional_replace_probe(
         return Err(io::ErrorKind::AlreadyExists.into());
     }
     if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if unsafe { DeleteFileTransactedW(displaced.as_ptr(), tx) } == 0 {
         return Err(io::Error::last_os_error());
     }
     park_transaction_probe_at("BeforeNativeCommit")?;
@@ -652,6 +655,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             "checkpoint {point:?}"
         );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
+        assert!(!directory.path().join(".keeplune-transaction.displaced").exists());
         if client.is_some() {
             run_client("db-info", &path, &[]);
         }
