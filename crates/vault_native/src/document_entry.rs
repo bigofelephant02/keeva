@@ -3,6 +3,36 @@ use crate::api::BridgeReadError as Error;
 #[cfg(any(unix, windows))]
 use std::io::Read;
 
+#[cfg(windows)]
+static SELECTED_PATHS: std::sync::Mutex<
+    std::collections::BTreeMap<(u64, u64), std::path::PathBuf>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+#[cfg(windows)]
+pub(crate) fn clear_paths(owner: u64) {
+    SELECTED_PATHS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|(host, _), _| *host != owner);
+}
+
+#[cfg(windows)]
+pub(crate) fn check_path(
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+) -> Result<(), crate::Status> {
+    let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
+    if selected
+        .get(&(owner, source))
+        .is_some_and(|stored| stored == path)
+    {
+        Ok(())
+    } else {
+        Err(crate::Status::Conflict)
+    }
+}
+
 #[cfg(any(unix, windows))]
 fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
     let mut options = std::fs::OpenOptions::new();
@@ -56,6 +86,8 @@ fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool 
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let mut file = open_regular_document(path)?;
+    #[cfg(windows)]
+    let selected = std::fs::canonicalize(path).map_err(|_| Error::Conflict)?;
     let before = file.metadata().map_err(|_| Error::NotFound)?;
     let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
     if before.len() > maximum as u64 {
@@ -84,6 +116,23 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let result = (|| {
         let ticket = host.source_read_begin(source).map_err(Error::from)?;
         super::publish_kdbx_source(&host, ticket, &bytes).map_err(Error::from)?;
+        #[cfg(windows)]
+        {
+            let mut paths = SELECTED_PATHS.lock().map_err(|_| Error::Internal)?;
+            let current = crate::hosts().get(owner).map_err(Error::from)?;
+            if !std::sync::Arc::ptr_eq(&host, &current) {
+                return Err(Error::Conflict);
+            }
+            let state = host.host_snapshot().map_err(Error::from)?;
+            paths.retain(|(key_owner, key_source), _| {
+                *key_owner != owner
+                    || state
+                        .sources
+                        .iter()
+                        .any(|entry| entry.handle == *key_source)
+            });
+            paths.insert((owner, source), selected);
+        }
         Ok(source)
     })();
     if result.is_err() {
@@ -127,8 +176,18 @@ mod tests {
         let path = directory.path().join("created.kdbx");
         let owner = crate::api::create_document_host().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let authority = crate::creation_receipt::CreationAuthority::new(host.clone(), std::sync::Arc::new(host.new_vault_ticket().unwrap()));
-        authority.prepare(&vault_kdbx::NewKdbxVault, "Synthetic", "fixture-only", || Ok(())).unwrap();
+        let authority = crate::creation_receipt::CreationAuthority::new(
+            host.clone(),
+            std::sync::Arc::new(host.new_vault_ticket().unwrap()),
+        );
+        authority
+            .prepare(
+                &vault_kdbx::NewKdbxVault,
+                "Synthetic",
+                "fixture-only",
+                || Ok(()),
+            )
+            .unwrap();
         let store = vault_storage::windows_creation::WindowsNewVaultFile { destination: &path };
         let mut prepared = authority.plan.lock().unwrap();
         let plan = prepared.as_mut().unwrap();
@@ -137,11 +196,17 @@ mod tests {
         use crate::creation_receipt::{creation_error, error};
         use vault_application::{creation::CreationError, storage::StorageError};
         assert!(matches!(
-            error(creation_error(CreationError::Storage(StorageError::CommitUncertain))),
+            error(creation_error(CreationError::Storage(
+                StorageError::CommitUncertain
+            ))),
             crate::api::BridgeVaultCreationError::CommitUncertain
         ));
-        assert!(matches!(receipt.phase, crate::api::BridgeVaultCreationPhase::Created));
-        let source = crate::api::open_document_source(owner, path.to_str().unwrap().into()).unwrap();
+        assert!(matches!(
+            receipt.phase,
+            crate::api::BridgeVaultCreationPhase::Created
+        ));
+        let source =
+            crate::api::open_document_source(owner, path.to_str().unwrap().into()).unwrap();
         let unlocked = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
         assert!(!unlocked.editable);
         assert_eq!(unlocked.vault_name.as_deref(), Some("Synthetic"));
@@ -169,19 +234,46 @@ mod tests {
             let directory = dir.path().to_str().unwrap().as_bytes();
             let selected = path.to_str().unwrap().as_bytes();
             let mut registration = 0;
+            let alternate = dir.path().join("other.kdbx");
+            std::fs::copy(&path, &alternate).unwrap();
+            let alternate = alternate.to_str().unwrap().as_bytes();
+            assert_eq!(
+                unsafe {
+                    kl_windows_recovery_read_scope_register(
+                        owner,
+                        source,
+                        directory.as_ptr(),
+                        directory.len(),
+                        alternate.as_ptr(),
+                        alternate.len(),
+                        &mut registration,
+                    )
+                },
+                crate::Status::Conflict as u32,
+            );
             let status = unsafe {
                 kl_windows_recovery_read_scope_register(
-                    owner, source, directory.as_ptr(), directory.len(),
-                    selected.as_ptr(), selected.len(), &mut registration,
+                    owner,
+                    source,
+                    directory.as_ptr(),
+                    directory.len(),
+                    selected.as_ptr(),
+                    selected.len(),
+                    &mut registration,
                 )
             };
             assert_eq!(status, 0);
             let recovery = crate::api::query_recovery_state(owner, source, registration).unwrap();
-            assert!(matches!(recovery.disposition, crate::api::BridgeRecoveryDisposition::None));
+            assert!(matches!(
+                recovery.disposition,
+                crate::api::BridgeRecoveryDisposition::None
+            ));
             use sha2::{Digest, Sha256};
             let canonical = path.canonicalize().unwrap();
             let id: String = Sha256::digest(canonical.as_os_str().as_encoded_bytes())
-                .iter().map(|byte| format!("{byte:02x}")).collect();
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
             let damaged = dir.path().join(format!("recovery-{id}.klr"));
             std::fs::write(&damaged, b"damaged synthetic recovery envelope").unwrap();
             assert!(matches!(
@@ -206,7 +298,14 @@ mod tests {
         #[cfg(windows)]
         assert!(matches!(
             crate::api::authorize_vault_editing(
-                owner, source, 0, token.session_handle, token.epoch, 0, None, None,
+                owner,
+                source,
+                0,
+                token.session_handle,
+                token.epoch,
+                0,
+                None,
+                None,
             ),
             Err(crate::api::BridgeEditingAuthorizationError::UnsupportedFormat)
         ));

@@ -104,6 +104,7 @@ unsafe fn register_scope(
         let selected = path(selected, selected_len)?
             .canonicalize()
             .map_err(|_| Status::NotFound)?;
+        crate::document_entry::check_path(owner, source, &selected)?;
         let id = RecoveryId::new(Sha256::digest(selected.as_os_str().as_encoded_bytes()).into())
             .map_err(|_| Status::InvalidArgument)?;
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
