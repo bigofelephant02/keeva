@@ -926,6 +926,32 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(editor.save_status(binding).unwrap().attempt.is_none());
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    #[cfg(feature = "windows-write-acceptance")]
+    {
+        windows_save_scope::close_restore_registration(owner, registration).unwrap();
+        let dirty = editor.save_status(binding).unwrap();
+        assert_eq!(dirty.revision, interrupted.revision);
+        assert_eq!(dirty.saved_revision, interrupted.saved_revision);
+        assert!(matches!(
+            windows_save_scope::request_for_session(owner, token),
+            Err(crate::Status::InvalidHandle)
+        ));
+        assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+
+        let registration = windows_save_scope::register_restore(
+            owner, source, canonical.clone(), directory.path().to_owned(),
+            directory.path().to_owned(), publication.clone(), transaction.clone(),
+        ).unwrap();
+        let retry = windows_save_scope::authorize_editing(
+            owner, source, registration, token, dirty.revision,
+            Some((binding, dirty.authority)),
+        ).unwrap();
+        assert_eq!(retry.writer, binding);
+        assert_eq!(retry.revision, dirty.revision);
+        assert_eq!(retry.saved_revision, dirty.saved_revision);
+        assert_ne!(retry.authority, renewed.authority);
+        windows_save_scope::close_restore_registration(owner, registration).unwrap();
+    }
     let probe = open_transaction(&path, publish_transaction_probe).unwrap();
     assert!(probe.commit_with_hook(
         name, plan.encrypted(), Some(probe.read_snapshot(name).unwrap().version),
