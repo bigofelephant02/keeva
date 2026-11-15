@@ -9,12 +9,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/core_runtime.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
 
 const _channel = MethodChannel('dev.keeplune/windows');
+
+class _AttachmentChannel extends MethodChannel {
+  const _AttachmentChannel(this.target) : super('dev.keeplune/windows');
+
+  final String target;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [dynamic arguments]) {
+    return super.invokeMethod<T>(method, {
+      ...(arguments as Map<String, int>),
+      'syntheticTarget': target,
+    });
+  }
+}
 
 class _RestoreScope implements DocumentRestoreAccess, DocumentEditingAccess {
   @override
@@ -37,7 +52,12 @@ class _RestoreScope implements DocumentRestoreAccess, DocumentEditingAccess {
   }
 }
 
-Future<void> _runClient(String command, String path, String title) async {
+Future<void> _runClient(
+  String command,
+  String path,
+  String title, [
+  List<String> tail = const [],
+]) async {
   const clientPath = String.fromEnvironment('KEELUNE_KEEPASSXC_CLI');
   expect(clientPath, isNotEmpty);
   final client = await Process.start(clientPath, [
@@ -45,6 +65,7 @@ Future<void> _runClient(String command, String path, String title) async {
     '--quiet',
     path,
     title,
+    ...tail,
   ]);
   final drained = Future.wait([
     client.stdout.drain<void>(),
@@ -260,11 +281,22 @@ void main() {
         expectedWriter: unlocked.writer!,
       );
       final request = (await access.scope(unlocked.session)).request;
+      final attachment = File('${appData.parent.path}/synthetic.bin');
+      const content = [1, 0, 42, 255];
+      await attachment.writeAsBytes(content);
+      final staging = ChannelAttachmentStagingAccess(
+        _AttachmentChannel(attachment.path),
+        request,
+      );
+      final staged = (await staging.select())!;
+      expect(staged['name'], 'synthetic.bin');
+      expect(staged['bytes'], content.length);
+      final attachmentToken = staged['token']! as String;
       const title = 'Synthetic ordinary entry';
       final draft = await core.commitEntryWorkspace(
         request: request,
         expectedRevision: BigInt.zero,
-        workspace: const core.BridgeEntryWorkspace(
+        workspace: core.BridgeEntryWorkspace(
           fields: [
             core.BridgeEntryFieldInput(
               name: 'Keeplune.Type',
@@ -278,7 +310,7 @@ void main() {
             ),
           ],
           removeAttachments: [],
-          attachmentTokens: [],
+          attachmentTokens: [attachmentToken],
         ),
       );
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
@@ -326,6 +358,12 @@ void main() {
       );
       expect(saved.phase, core.BridgeSavePhase.clean);
       await _runClient('show', file.path, title);
+      final exported = File('${appData.parent.path}/exported.bin');
+      await _runClient('attachment-export', file.path, title, [
+        'synthetic.bin',
+        exported.path,
+      ]);
+      expect(await exported.readAsBytes(), content);
       expect(
         await access.refresh(
           unlocked.session,

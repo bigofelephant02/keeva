@@ -1309,7 +1309,7 @@ pub(crate) fn check_open_file(
 }
 
 #[cfg(any(unix, windows))]
-fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
+pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

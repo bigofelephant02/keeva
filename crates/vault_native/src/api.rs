@@ -771,7 +771,16 @@ pub fn discard_staged_attachments(
             Err(save_error_from_code(code))
         }
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    {
+        let status = super::guard(|| {
+            super::attachment_stage_store::discard(&request, &tokens, || {
+                super::document_entry::windows_save_scope::validate_attachment_request(&request)
+            })
+        });
+        if status == 0 { Ok(()) } else { Err(save_error_from_code(status)) }
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
     {
         let _ = (request, tokens);
         Err(BridgeSaveError::UnsupportedFormat)

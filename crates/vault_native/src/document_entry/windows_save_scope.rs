@@ -272,7 +272,7 @@ fn check_save_source(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     host: &vault_application::CoreHost,
     source: u64,
-) -> Result<(), crate::Status> {
+) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, crate::Status> {
     let state = host.host_snapshot()?;
     let epoch = state
         .sources
@@ -280,7 +280,7 @@ fn check_save_source(
         .find(|selected| selected.handle == source)
         .ok_or(crate::Status::InvalidHandle)?
         .epoch;
-    host.prepare_editing_authorization(
+    let witness = host.prepare_editing_authorization(
         flow.token,
         source,
         epoch,
@@ -288,7 +288,7 @@ fn check_save_source(
         flow.revision,
         Some((flow.binding, flow.authority)),
     )?;
-    Ok(())
+    Ok(witness)
 }
 
 pub(super) fn refresh_saved_selection(
@@ -599,13 +599,19 @@ pub(crate) fn refresh_registered(
 }
 
 pub(super) fn clear(owner: u64, source: Option<u64>) {
-    RESTORES
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .retain(|_, scope| {
-            scope.owner != owner || source.is_some_and(|source| scope.source != source)
+    crate::attachment_stage_store::lifecycle(|| {
+        let mut registrations = REGISTRATIONS
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        registrations.retain(|_, scope| {
+            let keep = scope.owner != owner || source.is_some_and(|source| scope.source != source);
+            if !keep {
+                crate::attachment_stage_store::clear_registration(scope.binding, scope.id);
+            }
+            keep
         });
-    REGISTRATIONS
+    });
+    RESTORES
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .retain(|_, scope| {
@@ -872,6 +878,9 @@ pub(crate) fn abandon_restore(
 }
 
 pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) {
+    crate::attachment_stage_store::lifecycle(|| {
+        crate::attachment_stage_store::clear_session(owner, token.handle)
+    });
     REGISTRATIONS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
@@ -935,9 +944,17 @@ pub(crate) fn commit_workspace_from_request(
     };
     let scope = registered(request)?;
     let fields = workspace_fields(&mut input)?;
-    if !input.attachment_tokens.is_empty() {
-        return Err(Status::UnsupportedFormat);
-    }
+    let lease = crate::attachment_stage_store::borrow(request, &input.attachment_tokens, || {
+        validate_attachment_request(request)
+    })?;
+    let additions = lease
+        .items
+        .iter()
+        .map(|item| vault_domain::NewAttachment {
+            name: &item.name,
+            data: &item.bytes,
+        })
+        .collect::<Vec<_>>();
     let removals = input
         .remove_attachments
         .iter()
@@ -968,10 +985,11 @@ pub(crate) fn commit_workspace_from_request(
             &input,
             &fields,
             &removals,
-            &[],
+            &additions,
             id,
             &store,
         )?;
+        lease.consume();
         let state = flow
             .host
             .save_cancel_prepared_status(plan.ticket)
@@ -1052,14 +1070,22 @@ pub(crate) fn authorize_editing(
             observe_selected_transaction(owner, source, &scope.path, scope.transaction.as_ref())
                 .map_err(crate::recovery_inspection::storage_status)?;
         host.revoke_editing_authorization(witness)?;
-        REGISTRATIONS
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .retain(|_, registered| {
-                registered.owner != owner
+        crate::attachment_stage_store::lifecycle(|| {
+            let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
+            registrations.retain(|_, registered| {
+                let keep = registered.owner != owner
                     || registered.binding != writer
-                    || registered.authority != authority
+                    || registered.authority != authority;
+                if !keep {
+                    crate::attachment_stage_store::clear_registration(
+                        registered.binding,
+                        registered.id,
+                    );
+                }
+                keep
             });
+            Ok::<(), Status>(())
+        })?;
         let refreshed =
             host.reauthorize_editing_authorization(witness, writer, token, &observed)?;
         (writer, refreshed.status)
@@ -1200,4 +1226,22 @@ pub(crate) fn abandon_editing(
     clear_session(owner, token);
     host.abandon_editing_authorization(writer, token, authority, reused)?;
     Ok(())
+}
+
+pub(crate) fn validate_attachment_request(
+    request: &crate::api::BridgeSafeSaveRequest,
+) -> Result<(), crate::Status> {
+    let scope = registered(request)?;
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
+    let revision = crate::hosts()
+        .get(scope.owner)?
+        .session_revision(scope.token)?;
+    scope.with_flow(request, &policy, revision, |flow| {
+        let witness = check_save_source(flow, flow.host, scope.source)?;
+        flow.host.check_editing_authorization_live(witness)?;
+        Ok(())
+    })
 }

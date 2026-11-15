@@ -53,6 +53,8 @@ mod recent_vaults;
 mod safe_save_flow;
 #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
 mod entry_workspace_flow;
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+mod attachment_stage_store;
 mod typed_generator;
 mod typed_history_reads;
 #[cfg(all(unix, feature = "local-product"))]

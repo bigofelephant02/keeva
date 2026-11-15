@@ -734,6 +734,32 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
           call.method_name() != "closeDocumentRecoveryReadScope",
           call.method_name() == "prepareDocumentRecoveryCleanupScope", *result);
 #ifdef KEELUNE_HEADLESS_INTEGRATION
+    } else if (call.method_name() == "stageAttachment") {
+      using Stage = uint32_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+          const uint8_t*, size_t, uint8_t*, size_t, size_t*);
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto stage = dll ? reinterpret_cast<Stage>(
+          GetProcAddress(dll, "kl_windows_acceptance_stage_attachment")) : nullptr;
+      const auto* target = StringArgument(call.arguments(), "syntheticTarget");
+      uint8_t token[65]{};
+      size_t bytes = 0;
+      if (!stage || !target || stage(
+          ReadIntegerArgument(call.arguments(), "host"),
+          ReadIntegerArgument(call.arguments(), "writer"),
+          ReadIntegerArgument(call.arguments(), "handle"),
+          ReadIntegerArgument(call.arguments(), "epoch"),
+          ReadIntegerArgument(call.arguments(), "registration"),
+          reinterpret_cast<const uint8_t*>(target->data()), target->size(),
+          token, sizeof(token), &bytes) != KL_OK) {
+        result->Error("attachment_unavailable");
+        return;
+      }
+      const auto name = std::filesystem::u8path(*target).filename();
+      result->Success(Value(flutter::EncodableMap{
+          {Value("name"), Value(Utf8FromUtf16(name.c_str()))},
+          {Value("token"), Value(std::string(reinterpret_cast<const char*>(token)))},
+          {Value("bytes"), Value(static_cast<int64_t>(bytes))},
+      }));
     } else if (call.method_name() == "prepareDocumentRestoreScope") {
       using Prepare = uint32_t (*)(uint64_t, uint64_t, const uint8_t*, size_t, uint64_t*);
       const auto dll = GetModuleHandleW(L"vault_native.dll");
