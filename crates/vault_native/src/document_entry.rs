@@ -1031,25 +1031,22 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         Err(crate::Status::InvalidHandle)
     ));
     let request = scope.request();
-    let mut backup_path = None;
-    let (saved, published_version) = scope.save(
-        &request, &policy, 1,
-        |flow, encrypted| {
-            let backup_root = selected_backup()?;
-            let backup = windows_save_scope::publish_automatic_backup(
-                flow, &backup_root, "0123456789abcdef", policy.retention_limit as usize,
-                encrypted,
-            )?;
-            backup_path = Some(backup_root.join(backup.file_name().unwrap()));
-            Ok(())
+    let saved = crate::api::safe_save(
+        scope.request(),
+        crate::api::BridgeSafeSavePolicy {
+            automatic_enabled: policy.automatic_enabled,
+            retention_limit: policy.retention_limit,
         },
-        read_draft,
+        1,
     ).unwrap();
-    assert!(saved.is_clean_at(1));
-    let backup_path = backup_path.unwrap();
+    assert!(matches!(saved.phase, crate::api::BridgeSavePhase::Clean));
+    assert_eq!(saved.saved_revision, 1);
+    let mut backups = backup_root.read_dir().unwrap().map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "kdbx"));
+    let backup_path = backups.next().unwrap();
+    assert!(backups.next().is_none());
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
-    assert_eq!(published_version, Some(published.version));
     assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
     scope.refresh(&request, &policy, 1).unwrap();
     let confirmed = crate::api::run_save_state(request.epoch, || {
