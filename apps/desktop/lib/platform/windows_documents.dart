@@ -35,7 +35,13 @@ class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, D
 
   @override
   Future<VaultFileReference> retainFileReference(String selection) async {
-    final file = await _resolve(selection);
+    final String reference;
+    try {
+      reference = await File(selection).resolveSymbolicLinks();
+    } on FileSystemException {
+      throw const PlatformFailure.reselectVault();
+    }
+    final file = await _resolve(reference);
     return (
       reference: file.id,
       filename: file.name,
