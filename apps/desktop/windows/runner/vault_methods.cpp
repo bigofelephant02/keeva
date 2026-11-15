@@ -57,6 +57,14 @@ void ChooseFile(HWND owner, Result& result, const std::wstring* proposed = nullp
 }
 
 std::filesystem::path AppDirectory() {
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+  wchar_t root[MAX_PATH]{};
+  const auto length = GetEnvironmentVariableW(
+      L"KEELUNE_SYNTHETIC_APP_DATA", root, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) return {};
+  const std::filesystem::path directory(root);
+  return directory.is_absolute() ? directory : std::filesystem::path{};
+#else
   PWSTR root = nullptr;
   if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_CREATE,
                                  nullptr, &root))) {
@@ -65,6 +73,7 @@ std::filesystem::path AppDirectory() {
   const auto directory = std::filesystem::path(root) / L"Keelune";
   CoTaskMemFree(root);
   return directory;
+#endif
 }
 
 void BackupLocation(HWND owner, const std::string& method, Result& result,
