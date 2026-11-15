@@ -124,3 +124,38 @@ fn version_of(bytes: &[u8]) -> StorageVersion {
     let digest = Sha256::digest(bytes);
     StorageVersion(u64::from_le_bytes(digest[..8].try_into().unwrap()))
 }
+
+use vault_application::save::RecoveryId;
+pub struct RecoveryDirectory<'a> {
+    pub directory: &'a Path,
+    pub id: RecoveryId,
+}
+
+impl StorageProvider for RecoveryDirectory<'_> {
+    fn capabilities(&self) -> StorageCapabilities {
+        StorageCapabilities {
+            read_only: true,
+            atomic_publish: false,
+            create_no_replace: false,
+            conditional_replace: ConditionalReplace::Unsupported,
+            file_and_directory_sync: false,
+            power_loss_durability_verified: false,
+        }
+    }
+
+    fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
+        if name != self.id.file_name() {
+            return Err(StorageError::InvalidLocator);
+        }
+        WindowsFile::read_pinned(&self.directory.join(name))
+    }
+
+    fn commit(
+        &self,
+        _: &str,
+        _: &[u8],
+        _: Option<StorageVersion>,
+    ) -> Result<StorageVersion, StorageError> {
+        Err(StorageError::ReadOnly)
+    }
+}

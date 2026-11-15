@@ -5,10 +5,6 @@ use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 use vault_application::{
     allocate_handle,
     save::{RecoveryBlob, RecoveryId},
-    storage::{
-        ConditionalReplace, EncryptedSnapshot, StorageCapabilities, StorageError, StorageProvider,
-        StorageVersion,
-    },
 };
 
 #[derive(Clone)]
@@ -110,34 +106,6 @@ pub extern "C" fn kl_recovery_read_scope_unregister(owner: u64, registration: u6
     })
 }
 
-struct RecoveryDirectory(PathBuf);
-
-impl StorageProvider for RecoveryDirectory {
-    fn capabilities(&self) -> StorageCapabilities {
-        StorageCapabilities {
-            read_only: true,
-            atomic_publish: false,
-            create_no_replace: false,
-            conditional_replace: ConditionalReplace::Unsupported,
-            file_and_directory_sync: false,
-            power_loss_durability_verified: false,
-        }
-    }
-
-    fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
-        vault_storage::windows_creation::read_pinned_snapshot(&self.0.join(name))
-    }
-
-    fn commit(
-        &self,
-        _: &str,
-        _: &[u8],
-        _: Option<StorageVersion>,
-    ) -> Result<StorageVersion, StorageError> {
-        Err(StorageError::ReadOnly)
-    }
-}
-
 pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecoveryState, Error> {
     let lease = LEASES
         .lock()
@@ -149,7 +117,10 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
     let disposition = host
         .with_source_snapshot(source, lease.epoch, lease.generation, |observed| {
-            let directory = RecoveryDirectory(lease.directory.clone());
+            let directory = vault_storage::windows_recovery::RecoveryDirectory {
+                directory: &lease.directory,
+                id: lease.id,
+            };
             let record =
                 RecoveryBlob::read(&directory, &lease.id.file_name()).map(|(blob, _)| blob);
             crate::recovery_inspection::inspect(record, lease.id, observed)
