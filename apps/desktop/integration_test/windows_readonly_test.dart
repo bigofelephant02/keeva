@@ -85,6 +85,16 @@ void main() {
         isCurrent: () => true,
       );
       expect(route, VaultUnlockRoute.ordinary);
+      final cleanup = await directories.borrowCleanup(files.recoveryCleanup!, selection.id);
+      try {
+        await expectLater(
+          core.cleanupSavedRecovery(hostHandle: host, sourceHandle: source,
+              registration: cleanup.registration),
+          throwsA(core.BridgeRecoveryCleanupError.notFound),
+        );
+      } finally {
+        await cleanup.release();
+      }
       final attempt = core.prepareUnlockAttempt(
         hostHandle: host, sourceHandle: source,
       );

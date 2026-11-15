@@ -95,7 +95,7 @@ uint64_t ReadIntegerArgument(const Value* arguments, const char* name) {
   return 0;
 }
 
-void RecoveryScope(const Value* arguments, bool prepare, Result& result) {
+void RecoveryScope(const Value* arguments, bool prepare, bool cleanup, Result& result) {
   const auto dll = GetModuleHandleW(L"vault_native.dll");
   if (!dll) {
     result.Error("recovery_unavailable");
@@ -119,7 +119,8 @@ void RecoveryScope(const Value* arguments, bool prepare, Result& result) {
     return;
   }
   const auto open = reinterpret_cast<decltype(&kl_windows_recovery_read_scope_register)>(
-      GetProcAddress(dll, "kl_windows_recovery_read_scope_register"));
+      GetProcAddress(dll, cleanup ? "kl_windows_recovery_cleanup_scope_register"
+                                  : "kl_windows_recovery_read_scope_register"));
   const auto root = AppDirectory();
   const auto source = ReadIntegerArgument(arguments, "source");
   const auto* selection = Argument(arguments, "id");
@@ -405,9 +406,11 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
     } else if (call.method_name() == "entryMetadataDirectory") {
       MetadataDirectory(*result);
     } else if (call.method_name() == "prepareDocumentRecoveryReadScope" ||
+               call.method_name() == "prepareDocumentRecoveryCleanupScope" ||
                call.method_name() == "closeDocumentRecoveryReadScope") {
       RecoveryScope(call.arguments(),
-          call.method_name() == "prepareDocumentRecoveryReadScope", *result);
+          call.method_name() != "closeDocumentRecoveryReadScope",
+          call.method_name() == "prepareDocumentRecoveryCleanupScope", *result);
     } else if (call.method_name() == "readPreferences") {
       // Windows has no legacy preference store.
       result->Success();

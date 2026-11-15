@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'contracts.dart';
 import 'document_files.dart';
 
-class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, DocumentRecoveryAccess {
+class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, DocumentRecoveryAccess, DocumentRestoreScopeAccess {
   const WindowsDocumentFiles();
   static const channel = MethodChannel('dev.keeplune/windows');
 
@@ -50,8 +50,15 @@ class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, D
   Future<List<VaultFileReference>> legacyFileReferences() async => [];
 
   @override
-  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) async {
-    final handle = await channel.invokeMethod<int>('prepareDocumentRecoveryReadScope',
+  Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) =>
+      _openRecoveryScope('prepareDocumentRecoveryReadScope', selection, host, source);
+
+  @override
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) =>
+      _openRecoveryScope('prepareDocumentRecoveryCleanupScope', selection, host, source);
+
+  Future<int> _openRecoveryScope(String method, String selection, BigInt host, BigInt source) async {
+    final handle = await channel.invokeMethod<int>(method,
         {'id': selection, 'host': host.toInt(), 'source': source.toInt()});
     if (handle == null || handle <= 0) {
       throw PlatformException(code: 'recovery_unavailable');
@@ -65,4 +72,8 @@ class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, D
         {'host': host.toInt(), 'registration': registration});
     if (reply == null) throw PlatformException(code: 'recovery_release_unconfirmed');
   }
+
+  @override
+  Future<void> closeRestoreScope(BigInt host, int registration) =>
+      closeRecoveryRead(host, registration);
 }
