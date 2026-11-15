@@ -127,6 +127,27 @@ void main() {
           expectedWriter: unlocked.writer!,
         );
         final request = (await access.scope(unlocked.session)).request;
+        final backupRoot = await Directory(
+          '${appData.parent.path}/external-backups',
+        ).create();
+        final chosen = await _channel.invokeMapMethod<String, Object?>(
+          'chooseBackupLocation',
+          {'syntheticRoot': appData.path, 'syntheticTarget': backupRoot.path},
+        );
+        expect(chosen?['available'], isTrue);
+        final offline = await backupRoot.rename('${backupRoot.path}.offline');
+        await expectLater(
+          core.safeSave(
+            request: request,
+            policy: policy,
+            expectedRevision: BigInt.one,
+          ),
+          throwsA(core.BridgeSaveError.backupFailed),
+        );
+        expect(await original.readAsBytes(), base);
+        expect(await draft.readAsBytes(), [...envelope, ...updated]);
+        expect(await Directory('${appData.path}/Backups').exists(), isFalse);
+        await offline.rename(backupRoot.path);
         final saved = await core.safeSave(
           request: request,
           policy: policy,
@@ -143,7 +164,7 @@ void main() {
           isTrue,
         );
         expect(await original.readAsBytes(), updated);
-        final backups = await Directory('${appData.path}/Backups')
+        final backups = await backupRoot
             .list()
             .where((entry) => entry.path.endsWith('.kdbx'))
             .toList();
