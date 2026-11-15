@@ -931,6 +931,10 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     if bytes.len() as u64 != before.len() || before.len() != after.len() {
         return Err(Error::Conflict);
     }
+    #[cfg(windows)]
+    if selected.stamp.is_some() && selected.stamp != document_stamp(&file) {
+        return Err(Error::Conflict);
+    }
     #[cfg(unix)]
     {
         let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
