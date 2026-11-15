@@ -226,6 +226,25 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
 
 #[cfg(all(test, windows))]
 #[test]
+fn windows_transaction_requires_a_conditional_publisher() {
+    use vault_application::storage::StorageError;
+    use vault_storage::windows_transaction::{Recovery, open_probe};
+    let directory = tempfile::tempdir().unwrap();
+    let name = "synthetic.kdbx";
+    let path = directory.path().join(name);
+    std::fs::write(&path, b"original").unwrap();
+    let transaction = open_probe(&path, probe_file_identity, |mutation| mutation.execute()).unwrap();
+    let base = transaction.read_snapshot(name).unwrap();
+    assert_eq!(
+        transaction.commit(name, b"candidate", Some(base.version)),
+        Err(StorageError::CommitUncertain)
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+}
+
+#[cfg(all(test, windows))]
+#[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime] {
         assert_transaction_preserves_late_change(change);

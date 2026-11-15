@@ -71,7 +71,11 @@ impl NamespaceMutation<'_> {
 
     pub fn execute(self) -> io::Result<()> {
         match self.0 {
-            Mutation::Rename(from, to) | Mutation::Replace(from, to, _) => fs::rename(from, to),
+            Mutation::Rename(from, to) => fs::rename(from, to),
+            Mutation::Replace(..) => Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "conditional replacement requires a native publication provider",
+            )),
             Mutation::Link(from, to) => fs::hard_link(from, to),
             Mutation::Remove(path) => fs::remove_file(path),
         }
