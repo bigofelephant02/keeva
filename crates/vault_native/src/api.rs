@@ -2493,7 +2493,11 @@ pub fn cleanup_saved_recovery(
     {
         super::local::cleanup_saved_recovery_typed(host_handle, source_handle, registration)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(windows)]
+    {
+        super::windows_recovery::cleanup(host_handle, source_handle, registration)
+    }
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (host_handle, source_handle, registration);
         Err(BridgeRecoveryCleanupError::InvalidHandle)

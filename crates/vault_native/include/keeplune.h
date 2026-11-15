@@ -558,6 +558,9 @@ uint32_t kl_windows_creation_verify(uint64_t host, uint64_t request,
 uint32_t kl_windows_recovery_read_scope_register(uint64_t host, uint64_t source,
     const uint8_t *directory, size_t directory_len,
     const uint8_t *selected, size_t selected_len, uint64_t *registration);
+uint32_t kl_windows_recovery_cleanup_scope_register(uint64_t host, uint64_t source,
+    const uint8_t *directory, size_t directory_len,
+    const uint8_t *selected, size_t selected_len, uint64_t *registration);
 #endif
 /* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
  * retain/release thread-safe. with_scopes calls action exactly once synchronously

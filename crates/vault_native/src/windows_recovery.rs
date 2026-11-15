@@ -14,6 +14,8 @@ struct Lease {
     epoch: u64,
     generation: u64,
     directory: PathBuf,
+    original: PathBuf,
+    cleanup: bool,
     id: RecoveryId,
 }
 
@@ -36,6 +38,54 @@ pub unsafe extern "C" fn kl_windows_recovery_read_scope_register(
     selected: *const u8,
     selected_len: usize,
     out: *mut u64,
+) -> u32 {
+    unsafe {
+        register_scope(
+            owner,
+            source,
+            directory,
+            directory_len,
+            selected,
+            selected_len,
+            out,
+            false,
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_recovery_cleanup_scope_register(
+    owner: u64,
+    source: u64,
+    directory: *const u8,
+    directory_len: usize,
+    selected: *const u8,
+    selected_len: usize,
+    out: *mut u64,
+) -> u32 {
+    unsafe {
+        register_scope(
+            owner,
+            source,
+            directory,
+            directory_len,
+            selected,
+            selected_len,
+            out,
+            true,
+        )
+    }
+}
+
+unsafe fn register_scope(
+    owner: u64,
+    source: u64,
+    directory: *const u8,
+    directory_len: usize,
+    selected: *const u8,
+    selected_len: usize,
+    out: *mut u64,
+    cleanup: bool,
 ) -> u32 {
     guard(|| {
         if out.is_null() {
@@ -83,6 +133,8 @@ pub unsafe extern "C" fn kl_windows_recovery_read_scope_register(
                 epoch: entry.epoch,
                 generation: state.generation,
                 directory,
+                original: selected,
+                cleanup,
                 id,
             },
         );
@@ -155,4 +207,55 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         registration,
         disposition: disposition?,
     })
+}
+
+pub(crate) fn cleanup(
+    owner: u64,
+    source: u64,
+    registration: u64,
+) -> Result<crate::api::BridgeRecoveryCleanupResult, crate::api::BridgeRecoveryCleanupError> {
+    use crate::api::{BridgeRecoveryCleanupError as Failure, BridgeRecoveryCleanupResult};
+    use vault_application::storage::StorageError;
+    use vault_storage::windows_recovery::RecoveryDirectory;
+
+    let leases = LEASES.lock().map_err(|_| Failure::Internal)?;
+    let lease = leases
+        .get(&registration)
+        .filter(|lease| lease.owner == owner && lease.source == source && lease.cleanup)
+        .ok_or(Failure::InvalidHandle)?;
+    let host = hosts().get(owner).map_err(|_| Failure::InvalidHandle)?;
+    let directory = RecoveryDirectory {
+        directory: &lease.directory,
+        id: lease.id,
+    };
+    let (record, _) =
+        RecoveryBlob::read(&directory, &lease.id.file_name()).map_err(cleanup_error)?;
+    let ticket = host
+        .prepare_recovery_retirement(source, lease.epoch, lease.generation)
+        .map_err(|error| match error {
+            vault_domain::CoreError::Conflict => Failure::Conflict,
+            _ => Failure::StaleEpoch,
+        })?;
+    let retired = directory.retire_saved(&host, ticket, &lease.original, record.fingerprint());
+    let epoch = host.finish_recovery_retirement(ticket);
+    retired.map_err(cleanup_error)?;
+    let source_epoch = epoch.map_err(|_| Failure::CommitUncertain)?;
+    return Ok(BridgeRecoveryCleanupResult {
+        host: owner,
+        source,
+        registration,
+        source_epoch,
+    });
+
+    fn cleanup_error(error: StorageError) -> Failure {
+        match error {
+            StorageError::Conflict => Failure::Conflict,
+            StorageError::NotFound => Failure::NotFound,
+            StorageError::ResourceLimit => Failure::ResourceLimit,
+            StorageError::RecoveryRequired => Failure::RecoveryRequired,
+            StorageError::CommitUncertain => Failure::CommitUncertain,
+            StorageError::InvalidLocator => Failure::InvalidArgument,
+            _ => Failure::StorageUnavailable,
+        }
+    }
 }
