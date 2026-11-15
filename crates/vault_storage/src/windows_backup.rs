@@ -6,7 +6,8 @@ use vault_application::{
     storage::{MAX_SNAPSHOT_BYTES, StorageError},
 };
 
-pub fn ensure_snapshot(
+#[cfg(test)]
+fn ensure_snapshot(
     root: &Path,
     vault_id: &str,
     limit: usize,
@@ -14,6 +15,19 @@ pub fn ensure_snapshot(
     kind: BackupKind,
     encrypted: &[u8],
 ) -> Result<BackupDescriptor, StorageError> {
+    ensure_scoped_snapshot(root, vault_id, limit, now, kind, encrypted, || Ok(()))
+}
+
+pub fn ensure_scoped_snapshot(
+    root: &Path,
+    vault_id: &str,
+    limit: usize,
+    now: u64,
+    kind: BackupKind,
+    encrypted: &[u8],
+    check: impl Fn() -> Result<(), StorageError>,
+) -> Result<BackupDescriptor, StorageError> {
+    check()?;
     if limit == 0 || encrypted.is_empty() || encrypted.len() > MAX_SNAPSHOT_BYTES {
         return Err(StorageError::ResourceLimit);
     }
@@ -41,6 +55,7 @@ pub fn ensure_snapshot(
         return Err(StorageError::InvalidLocator);
     }
     lock.lock().map_err(|_| StorageError::Unavailable)?;
+    check()?;
     let mut index = read_index(root, vault_id, limit)?;
     let pending_path = root.join(format!("pending-{}.json", identity.vault_id()));
     let pending = WindowsFile {
@@ -62,6 +77,7 @@ pub fn ensure_snapshot(
                 return Err(StorageError::RecoveryRequired);
             }
             if index.entries().contains(point) {
+                check()?;
                 std::fs::remove_file(&pending_path).map_err(|_| StorageError::Unavailable)?;
                 None
             } else {
@@ -84,9 +100,14 @@ pub fn ensure_snapshot(
                     .file_name()
                     .map_err(|_| StorageError::InvalidLocator)?,
             );
-            if (WindowsFile { destination: &path }).read()?.bytes.is_empty() {
+            if (WindowsFile { destination: &path })
+                .read()?
+                .bytes
+                .is_empty()
+            {
                 return Err(StorageError::RecoveryRequired);
             }
+            check()?;
             return Ok(previous.clone());
         }
     }
@@ -119,8 +140,11 @@ pub fn ensure_snapshot(
     if !resuming {
         let mut bytes = fingerprint.to_vec();
         bytes.extend(journal.encode().map_err(|_| StorageError::ResourceLimit)?);
-        publish_new_file(stage_encrypted(root, &bytes)?, &pending_path)?;
+        let staged = stage_encrypted(root, &bytes)?;
+        check()?;
+        publish_new_file(staged, &pending_path)?;
     }
+    check()?;
     match publish_snapshot(root, &point, encrypted) {
         Ok(()) => {}
         Err(StorageError::Conflict) => {
@@ -136,9 +160,12 @@ pub fn ensure_snapshot(
         }
         Err(error) => return Err(error),
     }
+    check()?;
     write_index(root, &index).map_err(|_| StorageError::CommitUncertain)?;
+    check()?;
     std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)?;
     for entry in removed {
+        check()?;
         if let Ok(name) = entry.file_name() {
             let _ = std::fs::remove_file(root.join(name));
         }
