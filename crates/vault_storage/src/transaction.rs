@@ -122,8 +122,8 @@ pub(crate) trait Directory: Send + Sync {
         from: &Self::Location,
         to: &Self::Location,
         _observed: &Stamp,
-    ) -> io::Result<()> {
-        self.rename(from, to)
+    ) -> Result<(), StorageError> {
+        self.rename(from, to).map_err(uncertain)
     }
     fn link(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()>;
     /// Publish without replacement. May consume the staged source; cleanup is idempotent.
@@ -342,8 +342,7 @@ impl<D: Directory> Transaction<D> {
         }
         if let Some(stamp) = &expected_stamp {
             self.directory
-                .replace_observed(&paths.new, &paths.target, stamp)
-                .map_err(uncertain)?;
+                .replace_observed(&paths.new, &paths.target, stamp)?;
         } else {
             // Create-only publication also excludes non-cooperating creators.
             self.directory

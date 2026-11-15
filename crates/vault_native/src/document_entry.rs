@@ -199,7 +199,7 @@ fn assert_transaction_preserves_late_change(replace_same_bytes: bool) {
             match mutation.replacement() {
                 Some((from, to, hash, identity)) => {
                     let failure = transactional_replace_probe(from, to, hash, identity).unwrap_err();
-                    assert_eq!(failure.kind(), std::io::ErrorKind::AlreadyExists);
+                    assert!(failure.get_ref().unwrap().is::<vault_storage::windows_transaction::ReplacementConflict>());
                     Err(failure)
                 }
                 None => mutation.execute(),
@@ -210,7 +210,7 @@ fn assert_transaction_preserves_late_change(replace_same_bytes: bool) {
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
     assert!(std::fs::read(&path).unwrap() == external, "late external write was lost");
-    assert!(result.is_err());
+    assert_eq!(result, Err(vault_application::storage::StorageError::Conflict));
 }
 
 #[cfg(all(test, windows))]
@@ -227,6 +227,7 @@ fn transactional_replace_probe(
         fn CreateTransaction(attributes: *mut std::ffi::c_void, id: *mut std::ffi::c_void,
             options: u32, isolation: u32, flags: u32, timeout: u32, description: *const u16) -> RawHandle;
         fn CommitTransaction(transaction: RawHandle) -> i32;
+        fn RollbackTransaction(transaction: RawHandle) -> i32;
     }
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -248,6 +249,13 @@ fn transactional_replace_probe(
     }
     let transaction = unsafe { OwnedHandle::from_raw_handle(transaction) };
     let tx = transaction.as_raw_handle();
+    let conflict = || {
+        if unsafe { RollbackTransaction(tx) } == 0 {
+            io::Error::last_os_error()
+        } else {
+            io::Error::other(vault_storage::windows_transaction::ReplacementConflict)
+        }
+    };
     if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());
     }
@@ -261,13 +269,14 @@ fn transactional_replace_probe(
     let file = unsafe { File::from_raw_handle(old) };
     let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
     if observed.volume != expected_identity.volume || observed.identifier != expected_identity.file_id {
-        return Err(io::ErrorKind::AlreadyExists.into());
+        drop(file);
+        return Err(conflict());
     }
     let limit = vault_application::storage::MAX_SNAPSHOT_BYTES;
     let mut bytes = Vec::new();
     file.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > limit || <[u8; 32]>::from(Sha256::digest(&bytes)) != expected {
-        return Err(io::ErrorKind::AlreadyExists.into());
+        return Err(conflict());
     }
     if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());

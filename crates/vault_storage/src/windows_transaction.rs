@@ -27,6 +27,17 @@ type IdentifyFile = fn(&File) -> Result<WindowsFileStamp, StorageError>;
 
 pub struct NamespaceMutation<'a>(Mutation<'a>);
 
+#[derive(Debug)]
+pub struct ReplacementConflict;
+
+impl std::fmt::Display for ReplacementConflict {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("replacement target changed")
+    }
+}
+
+impl std::error::Error for ReplacementConflict {}
+
 enum Mutation<'a> {
     Rename(&'a Path, &'a Path),
     Replace(&'a Path, &'a Path, &'a Stamp),
@@ -216,8 +227,14 @@ where
         (self.publish)(NamespaceMutation(Mutation::Rename(from, to)))
     }
 
-    fn replace_observed(&self, from: &PathBuf, to: &PathBuf, observed: &Stamp) -> io::Result<()> {
-        (self.publish)(NamespaceMutation(Mutation::Replace(from, to, observed)))
+    fn replace_observed(&self, from: &PathBuf, to: &PathBuf, observed: &Stamp) -> Result<(), StorageError> {
+        (self.publish)(NamespaceMutation(Mutation::Replace(from, to, observed))).map_err(|error| {
+            if error.get_ref().is_some_and(|cause| cause.is::<ReplacementConflict>()) {
+                StorageError::Conflict
+            } else {
+                StorageError::CommitUncertain
+            }
+        })
     }
 
     fn link(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
