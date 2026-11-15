@@ -94,6 +94,17 @@ pub(super) type ActivePublication = std::sync::Mutex<
     )>,
 >;
 
+struct PublicationGuard<'a>(&'a ActivePublication);
+
+impl Drop for PublicationGuard<'_> {
+    fn drop(&mut self) {
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take();
+    }
+}
+
 pub(super) fn commit_recovered_save(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     host: &std::sync::Arc<vault_application::CoreHost>,
@@ -113,10 +124,15 @@ pub(super) fn commit_recovered_save(
         observed,
         read_draft,
         |ticket, encrypted, version| {
-            *publication.lock().unwrap() = Some((host.clone(), ticket));
-            let result = transaction.commit_receipt(name, encrypted, Some(version));
-            *publication.lock().unwrap() = None;
-            result
+            use vault_application::storage::StorageError;
+            let mut active = publication.lock().map_err(|_| StorageError::Unavailable)?;
+            if active.is_some() {
+                return Err(StorageError::Conflict);
+            }
+            *active = Some((host.clone(), ticket));
+            drop(active);
+            let _guard = PublicationGuard(publication);
+            transaction.commit_receipt(name, encrypted, Some(version))
         },
     )
 }
