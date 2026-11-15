@@ -165,6 +165,32 @@ fn windows_shared_transaction_child() {
 
 #[cfg(all(test, windows))]
 #[test]
+#[ignore = "FILE-02: Windows publication is not conditional at the final rename"]
+fn windows_transaction_preserves_an_external_write_after_the_final_read() {
+    let directory = tempfile::tempdir().unwrap();
+    let name = "synthetic.kdbx";
+    let path = directory.path().join(name);
+    let intent = directory.path().join(".keeplune-transaction.intent");
+    std::fs::write(&path, b"original").unwrap();
+    let transaction = vault_storage::windows_transaction::open_probe(
+        &path,
+        probe_file_identity,
+        |mutation| {
+            if intent.exists() && std::fs::read(&path)? == b"original" {
+                std::fs::write(&path, b"external")?;
+            }
+            mutation.execute()
+        },
+    )
+    .unwrap();
+    let base = transaction.read_snapshot(name).unwrap();
+    let result = transaction.commit(name, b"candidate", Some(base.version));
+    assert_eq!(std::fs::read(&path).unwrap(), b"external");
+    assert!(result.is_err());
+}
+
+#[cfg(all(test, windows))]
+#[test]
 fn windows_shared_transaction_detects_replacement_and_publishes() {
     use vault_application::storage::StorageError;
     let directory = tempfile::tempdir().unwrap();
