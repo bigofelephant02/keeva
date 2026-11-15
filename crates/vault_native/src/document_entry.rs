@@ -1249,11 +1249,28 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
     let interrupted = restored_host.save_status(binding).unwrap();
+    let intent = directory.path().join(".keeplune-transaction.intent");
+    let journal = std::fs::read(&intent).unwrap();
+    let committed = std::fs::read(&path).unwrap();
+    assert_ne!(external, committed);
+    std::fs::write(&path, &external).unwrap();
+    assert!(matches!(
+        windows_save_scope::authorize_editing(
+            restart_owner, source, registration, token, interrupted.revision,
+            Some((binding, interrupted.authority)),
+        ),
+        Err(crate::Status::Conflict)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), external);
+    assert_eq!(std::fs::read(&intent).unwrap(), journal);
+    assert_eq!(restored_host.save_status(binding).unwrap().attempt, interrupted.attempt);
+    std::fs::write(&path, &committed).unwrap();
     let renewed = windows_save_scope::authorize_editing(
         restart_owner, source, registration, token, interrupted.revision,
         Some((binding, interrupted.authority)),
     ).unwrap();
     assert_eq!(renewed.saved_revision, 3);
+    assert!(!intent.exists());
     assert_eq!(renewed.revision, 3);
     let published = observe_selected_transaction(
         restart_owner, source, &canonical, transaction.as_ref(),
