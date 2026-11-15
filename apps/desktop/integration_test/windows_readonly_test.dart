@@ -52,6 +52,29 @@ void main() {
         await drained;
       }
       const windows = MethodChannel('dev.keeplune/windows');
+      final metadata = Directory('${directory.path}/metadata');
+      final externalBackup = await Directory('${directory.path}/backup').create();
+      Future<Map<String, Object?>?> backupLocation(String method, {String? target}) =>
+          windows.invokeMapMethod<String, Object?>(method, {
+            'syntheticRoot': metadata.path,
+            'syntheticTarget': target,
+          });
+      final defaultBackup = (await backupLocation('readBackupLocation'))!;
+      expect(defaultBackup['isDefault'], isTrue);
+      expect(defaultBackup['available'], isTrue);
+      final selectedBackup = (await backupLocation(
+        'chooseBackupLocation', target: externalBackup.path,
+      ))!;
+      expect(selectedBackup['path'], externalBackup.path);
+      expect(selectedBackup['isDefault'], isFalse);
+      expect(selectedBackup['available'], isTrue);
+      expect(await backupLocation('chooseBackupLocation'), isNull);
+      await externalBackup.delete();
+      final offlineBackup = (await backupLocation('readBackupLocation'))!;
+      expect(offlineBackup['path'], selectedBackup['path']);
+      expect(offlineBackup['isDefault'], isFalse);
+      expect(offlineBackup['available'], isFalse);
+      expect(await backupLocation('useDefaultBackupLocation'), defaultBackup);
       const attemptId = 'synthetic-creation';
       final scope = (await windows.invokeMapMethod<String, Object?>(
         'prepareCreationScope',

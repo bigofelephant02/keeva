@@ -67,8 +67,8 @@ std::filesystem::path AppDirectory() {
   return directory;
 }
 
-void BackupLocation(HWND owner, const std::string& method, Result& result) {
-  const auto root = AppDirectory();
+void BackupLocation(HWND owner, const std::string& method, Result& result,
+                    const std::filesystem::path& root, const std::string* synthetic) {
   const auto dll = GetModuleHandleW(L"vault_native.dll");
   const auto read = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_snapshot)>(
       GetProcAddress(dll, "kl_windows_backup_location_snapshot")) : nullptr;
@@ -91,7 +91,15 @@ void BackupLocation(HWND owner, const std::string& method, Result& result) {
   if (method != "readBackupLocation") {
     std::string selected;
     if (method == "chooseBackupLocation") {
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      if (synthetic == nullptr || synthetic->empty()) {
+        result.Success();
+        return;
+      }
+      selected = *synthetic;
+#else
       ChooseFile(owner, result, nullptr, &selected, false, true);
+#endif
       if (selected.empty()) return;
       if (check(reinterpret_cast<const uint8_t*>(selected.data()), selected.size()) != KL_OK) {
         result.Error("file_access");
@@ -442,7 +450,17 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
     } else if (call.method_name() == "readBackupLocation" ||
                call.method_name() == "chooseBackupLocation" ||
                call.method_name() == "useDefaultBackupLocation") {
-      BackupLocation(owner, call.method_name(), *result);
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      const auto* test_root = StringArgument(call.arguments(), "syntheticRoot");
+      if (!test_root || test_root->empty()) {
+        result->Error("file_access");
+        return;
+      }
+      BackupLocation(owner, call.method_name(), *result, std::filesystem::u8path(*test_root),
+                     StringArgument(call.arguments(), "syntheticTarget"));
+#else
+      BackupLocation(owner, call.method_name(), *result, AppDirectory(), nullptr);
+#endif
     } else if (call.method_name() == "prepareAttachmentExportScope" ||
                call.method_name() == "closeAttachmentExportScope") {
       AttachmentScope(owner, call.arguments(),
