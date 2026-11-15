@@ -814,6 +814,25 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
     crate::api::close_document_host(restart_owner).unwrap();
+    let owner = crate::api::create_document_host().unwrap();
+    let source = open(owner, path.to_str().unwrap()).unwrap();
+    let mut cleanup = 0;
+    let status = unsafe {
+        crate::windows_recovery::kl_windows_recovery_cleanup_scope_register(
+            owner,
+            source,
+            root.as_ptr(),
+            root.len(),
+            original_path.as_ptr(),
+            original_path.len(),
+            &mut cleanup,
+        )
+    };
+    assert_eq!(status, 0);
+    crate::api::cleanup_saved_recovery(owner, source, cleanup).unwrap();
+    assert!(!directory.path().join(recovery_id.file_name()).exists());
+    assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
+    crate::api::close_document_host(owner).unwrap();
 }
 
 #[cfg(windows)]
