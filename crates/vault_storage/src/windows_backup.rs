@@ -33,6 +33,39 @@ fn directory_check_uses_the_backup_storage_scope_without_creating_files() {
 }
 
 #[cfg(test)]
+#[test]
+fn directory_check_detects_a_revoked_windows_write_permission() {
+    use std::{os::windows::process::CommandExt, process::Command};
+
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let root = tempfile::tempdir().unwrap();
+    let identity = Command::new("whoami.exe")
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .unwrap();
+    assert!(identity.status.success());
+    let identity = String::from_utf8(identity.stdout).unwrap();
+    let identity = identity.trim();
+    let change_acl = |action: &str, permission: &str| {
+        Command::new("icacls.exe")
+            .creation_flags(CREATE_NO_WINDOW)
+            .arg(root.path())
+            .args([action, permission])
+            .output()
+            .unwrap()
+            .status
+    };
+
+    check_directory(root.path()).unwrap();
+    assert!(change_acl("/deny", &format!("{identity}:(W)")).success());
+    let revoked = check_directory(root.path());
+    assert!(change_acl("/remove:d", identity).success());
+    assert!(matches!(revoked, Err(StorageError::Unavailable)));
+    check_directory(root.path()).unwrap();
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+}
+
+#[cfg(test)]
 fn ensure_snapshot(
     root: &Path,
     vault_id: &str,
