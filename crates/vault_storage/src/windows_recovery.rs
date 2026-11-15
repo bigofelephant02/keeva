@@ -247,6 +247,33 @@ mod tests {
         .unwrap();
         let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
         host.save_begin(plan.ticket).unwrap();
+        let reader = OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&destination)
+            .unwrap();
+        let failed = host
+            .save_publication(plan.ticket, || staged.persist(&destination))
+            .unwrap()
+            .unwrap_err();
+        let status = host
+            .save_complete(
+                plan.ticket,
+                vault_application::save::CommitOutcome::Failed(StorageError::CommitUncertain),
+            )
+            .unwrap();
+        drop(reader);
+        let unchanged = file.read().unwrap();
+        assert_eq!(unchanged.bytes, original);
+        assert_eq!(
+            host.save_reconcile(binding, status.attempt.unwrap(), &unchanged)
+                .unwrap(),
+            vault_application::save::SaveResolution::OriginalPresent
+        );
+        let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
+        drop(failed);
+        let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
+        host.save_begin(plan.ticket).unwrap();
         host.save_publication(plan.ticket, || staged.persist(&destination))
             .unwrap()
             .unwrap();
