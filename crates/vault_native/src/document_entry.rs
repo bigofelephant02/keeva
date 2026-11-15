@@ -844,10 +844,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     let base = transaction.read_snapshot(name).unwrap();
-    use sha2::{Digest, Sha256};
     let canonical = path.canonicalize().unwrap();
-    let recovery_id = RecoveryId::new(Sha256::digest(canonical.as_os_str().as_encoded_bytes()).into())
-        .unwrap();
+    let recovery_id = crate::windows_recovery::recovery_id_for_checked_path(&canonical).unwrap();
     let (plan, token, binding) = prepare_edit(&base, recovery_id, true);
     editor.save_cancel_prepared(plan.ticket).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {

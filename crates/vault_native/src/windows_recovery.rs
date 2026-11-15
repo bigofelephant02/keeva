@@ -4,13 +4,18 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     io::Read,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 use vault_application::{
     allocate_handle,
     save::{RecoveryBlob, RecoveryId},
 };
+
+pub(crate) fn recovery_id_for_checked_path(path: &Path) -> Result<RecoveryId, Status> {
+    RecoveryId::new(Sha256::digest(path.as_os_str().as_encoded_bytes()).into())
+        .map_err(|_| Status::InvalidArgument)
+}
 
 struct Lease {
     owner: u64,
@@ -134,8 +139,7 @@ unsafe fn register_scope(
             .canonicalize()
             .map_err(|_| Status::NotFound)?;
         let _original = crate::document_entry::open_checked_path(owner, source, &selected)?;
-        let id = RecoveryId::new(Sha256::digest(selected.as_os_str().as_encoded_bytes()).into())
-            .map_err(|_| Status::InvalidArgument)?;
+        let id = recovery_id_for_checked_path(&selected)?;
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
         let state = hosts()
             .get(owner)
