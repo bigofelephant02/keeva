@@ -89,6 +89,12 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_totp(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, uint64_t unix_seconds, uint8_t *buffer, size_t capacity,
     size_t *out_len);
+#ifdef _WIN32
+/* Decode a selected or pasted image into UTF-8 QR text without a NUL terminator.
+ * The caller owns the buffers and clears them after use. */
+uint32_t kl_windows_decode_qr_image(const uint8_t *input, size_t input_len,
+    uint8_t *output, size_t capacity, size_t *written);
+#endif
 /* Validate a pasted otpauth://totp/ URI without a session or code generation.
  * JSON <=1024: {valid:false} or {valid:true,algorithm,digits,period}. The URI,
  * secret and label never occur in the response. Malformed/unrecognized values

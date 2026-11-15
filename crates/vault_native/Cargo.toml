@@ -37,6 +37,8 @@ workspace = true
 keepass = { workspace = true, features = ["save_kdbx4"] }
 
 [target.'cfg(windows)'.dependencies]
+image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png"] }
+quircs = "0.10.3"
 vault_application = { workspace = true, features = ["local-write"] }
 vault_storage = { path = "../vault_storage", features = ["windows-create"] }
 vault_kdbx = { workspace = true, features = ["local-write"] }

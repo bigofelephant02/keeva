@@ -126,6 +126,9 @@ PlatformServices _documentServices({
       directory: () => _entryMetadataDirectory(metadataChannel),
       legacy: legacyPaneWidths,
     ),
+    totpQrImages: platform == TargetPlatform.windows
+        ? channelTotpQrImages(_contentChannel)
+        : null,
     vaultCreationAccess: creation,
     attachmentExportAccess: attachmentExport,
     backupLocationAccess: backupLocation,

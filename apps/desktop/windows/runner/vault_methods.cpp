@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include <filesystem>
+#include <fstream>
 #include <ctime>
 #include <cstring>
 #include <cwchar>
@@ -74,6 +75,110 @@ std::filesystem::path AppDirectory() {
   CoTaskMemFree(root);
   return directory;
 #endif
+}
+
+constexpr size_t kMaxQrImageBytes = 16 * 1024 * 1024;
+
+void DecodeQrImage(const uint8_t* bytes, size_t size, Result& result) {
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  const auto decode = dll ? reinterpret_cast<decltype(&kl_windows_decode_qr_image)>(
+      GetProcAddress(dll, "kl_windows_decode_qr_image")) : nullptr;
+  uint8_t output[4096]{};
+  size_t written = 0;
+  const bool ok = decode && decode(bytes, size, output, sizeof(output), &written) == KL_OK;
+  if (ok) {
+    result.Success(Value(std::string(reinterpret_cast<char*>(output), written)));
+  } else {
+    result.Error("qr_image");
+  }
+  SecureZeroMemory(output, sizeof(output));
+}
+
+void SelectQrImage(HWND owner, Result& result) {
+  std::string path;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+  result.Success();
+#else
+  ChooseFile(owner, result, nullptr, &path, false);
+#endif
+  if (path.empty()) return;
+  std::ifstream stream(std::filesystem::u8path(path), std::ios::binary | std::ios::ate);
+  const auto length = stream.tellg();
+  if (length <= 0 || length > static_cast<std::streamoff>(kMaxQrImageBytes)) {
+    result.Error("qr_image");
+    return;
+  }
+  std::vector<uint8_t> bytes(static_cast<size_t>(length));
+  stream.seekg(0);
+  if (stream.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) {
+    DecodeQrImage(bytes.data(), bytes.size(), result);
+  } else {
+    result.Error("qr_image");
+  }
+  SecureZeroMemory(bytes.data(), bytes.size());
+}
+
+std::vector<uint8_t> ReadClipboardBitmap() {
+  const auto image = static_cast<HBITMAP>(GetClipboardData(CF_BITMAP));
+  BITMAP bitmap{};
+  if (!image || !GetObjectW(image, sizeof(bitmap), &bitmap) ||
+      bitmap.bmWidth <= 0 || bitmap.bmHeight <= 0 ||
+      bitmap.bmWidth > 4096 || bitmap.bmHeight > 4096) return {};
+
+  BITMAPINFO info{};
+  info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  info.bmiHeader.biWidth = bitmap.bmWidth;
+  info.bmiHeader.biHeight = bitmap.bmHeight;
+  info.bmiHeader.biPlanes = 1;
+  info.bmiHeader.biBitCount = 32;
+  info.bmiHeader.biCompression = BI_RGB;
+
+  BITMAPFILEHEADER header{};
+  header.bfType = 0x4d42;
+  header.bfOffBits = sizeof(header) + sizeof(info.bmiHeader);
+  header.bfSize = header.bfOffBits + bitmap.bmWidth * bitmap.bmHeight * 4;
+  if (header.bfSize > kMaxQrImageBytes) return {};
+  std::vector<uint8_t> bytes(header.bfSize);
+  const auto dc = CreateCompatibleDC(nullptr);
+  if (!dc) return {};
+  const auto rows = GetDIBits(dc, image, 0, bitmap.bmHeight,
+      bytes.data() + header.bfOffBits, &info, DIB_RGB_COLORS);
+  DeleteDC(dc);
+  if (rows != bitmap.bmHeight) {
+    SecureZeroMemory(bytes.data(), bytes.size());
+    return {};
+  }
+  std::memcpy(bytes.data(), &header, sizeof(header));
+  std::memcpy(bytes.data() + sizeof(header), &info.bmiHeader, sizeof(info.bmiHeader));
+  return bytes;
+}
+
+void PasteQrImage(HWND owner, Result& result) {
+  const auto format = RegisterClipboardFormatW(L"PNG");
+  if (!format || !OpenClipboard(owner)) {
+    result.Error("qr_image");
+    return;
+  }
+  std::vector<uint8_t> bytes;
+  const auto data = GetClipboardData(format);
+  if (data) {
+    const auto length = GlobalSize(data);
+    if (length && length <= kMaxQrImageBytes) {
+      const auto* input = static_cast<const uint8_t*>(GlobalLock(data));
+      if (input) {
+        bytes.assign(input, input + length);
+        GlobalUnlock(data);
+      }
+    }
+  }
+  if (bytes.empty()) bytes = ReadClipboardBitmap();
+  CloseClipboard();
+  if (bytes.empty()) {
+    result.Error("qr_image");
+    return;
+  }
+  DecodeQrImage(bytes.data(), bytes.size(), result);
+  SecureZeroMemory(bytes.data(), bytes.size());
 }
 
 void BackupLocation(HWND owner, const std::string& method, Result& result,
@@ -447,6 +552,10 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
           result->Success(Value(clipboard->Clear(owner)));
         } else if (call.method_name() == "clipboardNoticeSeconds") {
           result->Success(clipboard->Notice());
+        } else if (call.method_name() == "selectTotpQrImage") {
+          SelectQrImage(owner, *result);
+        } else if (call.method_name() == "pasteTotpQrImage") {
+          PasteQrImage(owner, *result);
         } else if (call.method_name() == "openPreparedWebsite") {
           result->Success(Value(OpenWebsite(owner, call.arguments())));
         } else {

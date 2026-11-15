@@ -1690,3 +1690,6 @@ mod save_handoff;
 mod mutation_flow;
 
 mod settings_flow;
+
+#[cfg(windows)]
+mod windows_qr_image;
