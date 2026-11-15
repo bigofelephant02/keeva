@@ -65,7 +65,17 @@ pub(crate) fn check_path(
 ) -> Result<(), crate::Status> {
     let file = open_regular_document(path.to_str().ok_or(crate::Status::Conflict)?)
         .map_err(|_| crate::Status::Conflict)?;
-    let identity = file_identity(&file).ok_or(crate::Status::Conflict)?;
+    check_open_file(owner, source, path, &file)
+}
+
+#[cfg(windows)]
+pub(crate) fn check_open_file(
+    owner: u64,
+    source: u64,
+    path: &std::path::Path,
+    file: &std::fs::File,
+) -> Result<(), crate::Status> {
+    let identity = file_identity(file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
     if selected
         .get(&(owner, source))

@@ -150,6 +150,7 @@ impl RecoveryDirectory<'_> {
         ticket: vault_application::recovery_retirement::RecoveryRetirementTicket,
         original: &Path,
         fingerprint: [u8; 32],
+        check_file: impl FnOnce(&std::fs::File) -> Result<(), StorageError>,
     ) -> Result<(), StorageError> {
         use vault_application::save::RecoveryDisposition;
         use vault_application::storage::MAX_SNAPSHOT_BYTES;
@@ -157,7 +158,8 @@ impl RecoveryDirectory<'_> {
             destination: original,
         };
         let (_, _original_directories) = original.pin_destination()?;
-        let (snapshot, _original_guard) = original.read_guarded(MAX_SNAPSHOT_BYTES)?;
+        let (snapshot, original_guard) = original.read_guarded(MAX_SNAPSHOT_BYTES)?;
+        check_file(&original_guard)?;
         let observed = &snapshot.bytes;
         let check = || {
             host.check_recovery_retirement_original(ticket, observed)
@@ -405,7 +407,10 @@ mod tests {
         assert!(matches!(make_backup(), Err(StorageError::Unavailable)));
         assert_eq!(file.read().unwrap().bytes, original);
         assert_eq!(
-            RecoveryBlob::read(&read, &id.file_name()).unwrap().0.fingerprint(),
+            RecoveryBlob::read(&read, &id.file_name())
+                .unwrap()
+                .0
+                .fingerprint(),
             record.fingerprint()
         );
         std::fs::create_dir(&backup_root).unwrap();
@@ -534,8 +539,14 @@ mod tests {
             .prepare_recovery_retirement(source, epoch, state.generation)
             .unwrap();
         for _ in 0..2 {
-            read.retire_saved(&host, ticket, &destination, record.fingerprint())
-                .unwrap();
+            read.retire_saved(
+                &host,
+                ticket,
+                &destination,
+                record.fingerprint(),
+                |_| Ok(()),
+            )
+            .unwrap();
         }
         host.finish_recovery_retirement(ticket).unwrap();
         assert!(matches!(
@@ -618,7 +629,9 @@ mod tests {
                 .unlock(&EditableKdbxCodec, &reopened.bytes, "fixture-only")
                 .unwrap();
             for expected_title in [title, "Synthetic independent round trip"] {
-                let page = independent_host.search(token, expected_title, 0, 10).unwrap();
+                let page = independent_host
+                    .search(token, expected_title, 0, 10)
+                    .unwrap();
                 assert_eq!(page.total, 1);
             }
             assert_eq!(file.read().unwrap().bytes, committed.bytes);

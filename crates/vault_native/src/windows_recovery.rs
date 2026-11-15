@@ -237,7 +237,16 @@ pub(crate) fn cleanup(
             vault_domain::CoreError::Conflict => Failure::Conflict,
             _ => Failure::StaleEpoch,
         })?;
-    let retired = directory.retire_saved(&host, ticket, &lease.original, record.fingerprint());
+    let retired = directory.retire_saved(
+        &host,
+        ticket,
+        &lease.original,
+        record.fingerprint(),
+        |file| {
+            crate::document_entry::check_open_file(owner, source, &lease.original, file)
+                .map_err(|_| StorageError::Conflict)
+        },
+    );
     let epoch = host.finish_recovery_retirement(ticket);
     retired.map_err(cleanup_error)?;
     let source_epoch = epoch.map_err(|_| Failure::CommitUncertain)?;
@@ -353,6 +362,18 @@ mod cleanup_tests {
             query(owner, source, cleanup),
             Err(Error::InvalidHandle)
         ));
+        let moved = directory.path().join("previous.kdbx");
+        std::fs::rename(&path, &moved).unwrap();
+        std::fs::copy(&moved, &path).unwrap();
+        assert!(matches!(
+            cleanup_saved_recovery(owner, source, cleanup),
+            Err(BridgeRecoveryCleanupError::Conflict)
+        ));
+        assert!(directory.path().join(id.file_name()).exists());
+        assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::rename(moved, &path).unwrap();
+        let cleanup = register(true);
         let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
         assert_eq!(result.registration, cleanup);
         assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
