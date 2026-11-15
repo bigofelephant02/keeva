@@ -30,7 +30,37 @@ class ProcessInformation(ct.Structure):
     ]
 
 
+def require_empty_recent_registry() -> None:
+    # Use the same known folder as the runner. An environment override does not
+    # isolate SHGetKnownFolderPath from an existing Windows profile.
+    shell = ct.WinDLL("shell32")
+    ole = ct.WinDLL("ole32")
+    folder = (ct.c_ubyte * 16).from_buffer_copy(
+        uuid.UUID("f1b32785-6fba-4fcf-9d55-7b8e7f157091").bytes_le
+    )
+    path = win.LPWSTR()
+    get_folder = shell.SHGetKnownFolderPath
+    get_folder.argtypes = [ct.c_void_p, win.DWORD, win.HANDLE, ct.POINTER(win.LPWSTR)]
+    get_folder.restype = win.LONG
+    ole.CoTaskMemFree.argtypes = [ct.c_void_p]
+    ole.CoTaskMemFree.restype = None
+    if get_folder(ct.byref(folder), 0, None, ct.byref(path)) != 0:
+        raise RuntimeError("Could not verify the Windows application data directory")
+    try:
+        index = Path(path.value) / "Keelune" / "recent-vaults-v1.json"
+    finally:
+        ole.CoTaskMemFree(path)
+    try:
+        with index.open("rb") as file:
+            empty = file.read(3) == b"[]"
+    except FileNotFoundError:
+        return
+    if not empty:
+        raise RuntimeError("Use a test profile without Keelune recent vault records")
+
+
 def verify(executable: Path) -> None:
+    require_empty_recent_registry()
     user = ct.WinDLL("user32", use_last_error=True)
     kernel = ct.WinDLL("kernel32", use_last_error=True)
 
