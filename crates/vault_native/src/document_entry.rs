@@ -995,21 +995,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             |_| Ok(()),
             |_, encrypted| {
                 let backup_root = selected_backup()?;
-                let backup = vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
-                    &backup_root,
-                    "0123456789abcdef",
-                    4,
-                    1,
-                    vault_application::backup::BackupKind::Automatic,
-                    encrypted,
-                    || Ok(()),
-                    |action| {
-                        restored_host
-                            .save_scope_publication(token, binding, flow.authority, flow.revision, action)
-                            .map_err(|_| StorageError::Unavailable)?
-                    },
-                )
-                .map_err(|_| crate::Status::StorageUnavailable)?;
+                let backup = windows_save_scope::publish_automatic_backup(
+                    &flow, &backup_root, "0123456789abcdef", 4, encrypted,
+                )?;
                 backup_path = Some(backup_root.join(backup.file_name().unwrap()));
                 Ok(())
             },

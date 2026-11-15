@@ -149,3 +149,35 @@ pub(super) fn publish_active_save(
         .ok_or(std::io::ErrorKind::PermissionDenied)?;
     super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
 }
+
+pub(super) fn publish_automatic_backup(
+    flow: &crate::safe_save_flow::SaveFlow<'_>,
+    directory: &std::path::Path,
+    source_key: &str,
+    retention: usize,
+    encrypted: &[u8],
+) -> Result<vault_application::backup::BackupDescriptor, crate::Status> {
+    use vault_application::{backup::BackupKind, storage::StorageError};
+
+    vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
+        directory,
+        source_key,
+        retention,
+        flow.revision,
+        BackupKind::Automatic,
+        encrypted,
+        || Ok(()),
+        |action| {
+            flow.host
+                .save_scope_publication(
+                    flow.token,
+                    flow.binding,
+                    flow.authority,
+                    flow.revision,
+                    action,
+                )
+                .map_err(|_| StorageError::Unavailable)?
+        },
+    )
+    .map_err(crate::recovery_inspection::storage_status)
+}
