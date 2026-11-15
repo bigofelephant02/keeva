@@ -348,4 +348,30 @@ mod tests {
             "damaged"
         );
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_index_reader_without_delete_sharing_does_not_lose_recent_vaults() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        const FILE_SHARE_READ: u32 = 1;
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        remember(root, entry("original", "Original.kdbx")).unwrap();
+        let path = root.join(INDEX);
+        let before = std::fs::read(&path).unwrap();
+        let reader = OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&path)
+            .unwrap();
+
+        assert!(remember(root, entry("new", "New.kdbx")).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        drop(reader);
+        remember(root, entry("new", "New.kdbx")).unwrap();
+        let entries = read(root, None).unwrap().unwrap();
+        assert_eq!(entries[0].reference, "new");
+        assert_eq!(entries[1].reference, "original");
+    }
 }
