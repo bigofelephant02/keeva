@@ -179,3 +179,19 @@ pub(super) fn prepare_replacement(
     }
     Ok(PreparedReplacement(transaction))
 }
+
+pub(super) type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
+
+pub(super) fn publish(
+    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
+    fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
+    checkpoint: impl Fn(&str) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let Some(replacement) = mutation.replacement() else {
+        return fence(Box::new(|| mutation.execute()));
+    };
+    let prepared = prepare_replacement(replacement, || checkpoint("NativeFilesVerified"))?;
+    checkpoint("BeforeNativeCommit")?;
+    fence(Box::new(|| prepared.commit()))?;
+    checkpoint("AfterNativeCommit")
+}

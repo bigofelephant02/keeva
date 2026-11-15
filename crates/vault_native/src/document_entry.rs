@@ -6,7 +6,7 @@ use std::io::Read;
 #[cfg(all(test, windows))]
 mod windows_publication;
 #[cfg(all(test, windows))]
-use windows_publication::transaction_file_stamp;
+use windows_publication::{NamespaceAction, publish, transaction_file_stamp};
 
 #[cfg(windows)]
 pub(crate) fn same_recent_file_reference(left: &str, right: &str) -> bool {
@@ -155,9 +155,6 @@ fn park_transaction_probe_at(stage: &str) -> std::io::Result<()> {
 }
 
 #[cfg(all(test, windows))]
-type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
-
-#[cfg(all(test, windows))]
 fn transactional_replace_probe(
     replacement: vault_storage::windows_transaction::WindowsReplacement<'_>,
     fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
@@ -182,10 +179,7 @@ fn publish_transaction_probe_with_fence(
     mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
     fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    match mutation.replacement() {
-        Some(replacement) => transactional_replace_probe(replacement, fence),
-        None => fence(Box::new(|| mutation.execute())),
-    }
+    publish(mutation, fence, park_transaction_probe_at)
 }
 
 #[cfg(all(test, windows))]
