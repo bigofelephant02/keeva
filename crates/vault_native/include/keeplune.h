@@ -549,6 +549,8 @@ uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
  const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
 #ifdef _WIN32
+/* UTF-8 backup directory validated using the Windows storage adapter. */
+uint32_t kl_windows_backup_directory_check(const uint8_t *path, size_t path_len);
 /* One-shot create-only attachment output for an active Windows session. */
 uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
     const uint8_t *path, size_t path_len, uint64_t *registration);

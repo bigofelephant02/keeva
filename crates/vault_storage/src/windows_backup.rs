@@ -8,6 +8,26 @@ use vault_application::{
     storage::{MAX_SNAPSHOT_BYTES, StorageError},
 };
 
+pub fn check_directory(root: &Path) -> Result<(), StorageError> {
+    let probe = root.join(".keeplune-backup-directory");
+    let target = WindowsFile { destination: &probe };
+    let (_, _ancestors) = target.pin_destination()?;
+    open_directory_for_sync(root)?;
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn directory_check_uses_the_backup_storage_scope_without_creating_files() {
+    let root = tempfile::tempdir().unwrap();
+    check_directory(root.path()).unwrap();
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+    assert!(check_directory(&root.path().join("missing")).is_err());
+    let file = root.path().join("synthetic-file");
+    std::fs::write(&file, b"fixture").unwrap();
+    assert!(check_directory(&file).is_err());
+}
+
 #[cfg(test)]
 fn ensure_snapshot(
     root: &Path,

@@ -74,8 +74,10 @@ void BackupLocation(HWND owner, const std::string& method, Result& result) {
       GetProcAddress(dll, "kl_backup_location_read")) : nullptr;
   const auto write = dll ? reinterpret_cast<decltype(&kl_backup_location_write)>(
       GetProcAddress(dll, "kl_backup_location_write")) : nullptr;
+  const auto check = dll ? reinterpret_cast<decltype(&kl_windows_backup_directory_check)>(
+      GetProcAddress(dll, "kl_windows_backup_directory_check")) : nullptr;
   std::error_code error;
-  if (root.empty() || !read || !write) {
+  if (root.empty() || !read || !write || !check) {
     result.Error("file_access");
     return;
   }
@@ -91,6 +93,10 @@ void BackupLocation(HWND owner, const std::string& method, Result& result) {
     if (method == "chooseBackupLocation") {
       ChooseFile(owner, result, nullptr, &selected, false, true);
       if (selected.empty()) return;
+      if (check(reinterpret_cast<const uint8_t*>(selected.data()), selected.size()) != KL_OK) {
+        result.Error("file_access");
+        return;
+      }
     }
     if (write(directory_bytes, directory.size(),
               reinterpret_cast<const uint8_t*>(selected.data()), selected.size(), 0) != KL_OK) {
@@ -127,10 +133,12 @@ void BackupLocation(HWND owner, const std::string& method, Result& result) {
     }
   }
   if (is_default) std::filesystem::create_directories(destination, error);
-  const bool available = !error && std::filesystem::is_directory(destination, error);
+  const auto display = Utf8FromUtf16(destination.c_str());
+  const bool available = !error && !display.empty() &&
+      check(reinterpret_cast<const uint8_t*>(display.data()), display.size()) == KL_OK;
   result.Success(Value(flutter::EncodableMap{
       {Value("isDefault"), Value(is_default)},
-      {Value("path"), Value(Utf8FromUtf16(destination.c_str()))},
+      {Value("path"), Value(display)},
       {Value("available"), Value(available)},
       {Value("canChange"), Value(true)}}));
 }

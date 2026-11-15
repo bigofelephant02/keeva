@@ -283,6 +283,22 @@ pub unsafe extern "C" fn kl_backup_location_write(
     })
 }
 
+/// # Safety
+/// The input must reference a readable UTF-8 directory path.
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_backup_directory_check(
+    path: *const u8,
+    length: usize,
+) -> u32 {
+    guard(|| {
+        let bytes = unsafe { bytes(path, length, 128 * 1024)? };
+        let path = std::str::from_utf8(bytes).map_err(|_| Status::InvalidArgument)?;
+        vault_storage::windows_backup::check_directory(path.as_ref())
+            .map_err(|_| Status::StorageUnavailable)
+    })
+}
+
 /// Check the KDBX version header without creating a source or touching the host.
 ///
 /// # Safety
