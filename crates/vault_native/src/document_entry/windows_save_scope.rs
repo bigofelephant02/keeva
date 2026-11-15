@@ -487,3 +487,59 @@ impl SaveRegistration {
         action(&flow)
     }
 }
+
+static REGISTRATIONS: std::sync::Mutex<
+    std::collections::BTreeMap<u64, std::sync::Arc<SaveRegistration>>,
+> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+pub(super) fn register(
+    scope: SaveRegistration,
+) -> Result<crate::api::BridgeSafeSaveRequest, crate::Status> {
+    use crate::Status;
+    let request = scope.request();
+    let owner = scope.owner;
+    let source = scope.source;
+    let token = scope.token;
+    {
+        let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
+        registrations.insert(scope.id, std::sync::Arc::new(scope));
+    }
+    let valid = crate::hosts().get(owner).is_ok_and(|host| {
+        host.session_revision(token).is_ok()
+            && host.host_snapshot().is_ok_and(|state| {
+                state
+                    .sources
+                    .iter()
+                    .any(|selected| selected.handle == source)
+            })
+    });
+    if !valid {
+        REGISTRATIONS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .remove(&request.registration);
+        return Err(Status::StaleEpoch);
+    }
+    Ok(request)
+}
+
+pub(super) fn registered(
+    request: &crate::api::BridgeSafeSaveRequest,
+) -> Result<std::sync::Arc<SaveRegistration>, crate::Status> {
+    REGISTRATIONS
+        .lock()
+        .map_err(|_| crate::Status::Internal)?
+        .get(&request.registration)
+        .filter(|scope| scope.owner == request.host_handle)
+        .cloned()
+        .ok_or(crate::Status::InvalidHandle)
+}
+
+pub(super) fn clear(owner: u64, source: Option<u64>) {
+    REGISTRATIONS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|_, scope| {
+            scope.owner != owner || source.is_some_and(|source| scope.source != source)
+        });
+}

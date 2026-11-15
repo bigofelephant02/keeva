@@ -1018,7 +1018,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let scope = windows_save_scope::SaveRegistration::new(
         restart_owner, canonical.clone(), transaction.clone(), publication.clone(), source, &flow,
     ).unwrap();
-    let mut request = scope.request();
+    let request = windows_save_scope::register(scope).unwrap();
+    let scope = windows_save_scope::registered(&request).unwrap();
+    let mut request = request;
     let policy = crate::api::BridgeSafeSavePolicy {
         automatic_enabled: true,
         retention_limit: 4,
@@ -1132,6 +1134,10 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }
     crate::api::close_document_host(restart_owner).unwrap();
     assert!(matches!(
+        windows_save_scope::registered(&request),
+        Err(crate::Status::InvalidHandle)
+    ));
+    assert!(matches!(
         scope.with_flow::<()>(&request, &policy, 1, |_| panic!("closed host reached save")),
         Err(crate::Status::InvalidHandle)
     ));
@@ -1158,6 +1164,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
 
 #[cfg(windows)]
 pub(crate) fn clear_paths(owner: u64) {
+    #[cfg(test)]
+    windows_save_scope::clear(owner, None);
     SELECTED_PATHS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
@@ -1166,6 +1174,8 @@ pub(crate) fn clear_paths(owner: u64) {
 
 #[cfg(windows)]
 pub(crate) fn clear_source_path(owner: u64, source: u64) {
+    #[cfg(test)]
+    windows_save_scope::clear(owner, Some(source));
     SELECTED_PATHS
         .lock()
         .unwrap_or_else(|error| error.into_inner())
