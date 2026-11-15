@@ -299,6 +299,14 @@ void main() {
       expect(route, VaultUnlockRoute.ordinary);
       expect(await record.exists(), isFalse);
       expect(await archive.exists(), isTrue);
+      expect(await target.readAsBytes(), encrypted);
+      expect(await prepareRecoveryForUnlock(
+        selection: selection.id,
+        readAccess: directories.borrowRead,
+        cleanupAccess: (_) =>
+            throw StateError('Retired recovery record must stay retired'),
+        isCurrent: () => true,
+      ), VaultUnlockRoute.ordinary);
       final cleanup = await directories.borrowCleanup(files.recoveryCleanup!, selection.id);
       try {
         await expectLater(
