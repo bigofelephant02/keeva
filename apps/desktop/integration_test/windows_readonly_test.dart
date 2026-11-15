@@ -19,13 +19,73 @@ import 'package:keeplune/platform/core_runtime.dart';
 import 'package:keeplune/platform/rust_recent_vaults.dart';
 import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/platform/preference_storage.dart';
+import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
+
+class _SyntheticCreationChannel extends MethodChannel {
+  const _SyntheticCreationChannel(this.target) : super('dev.keeplune/windows');
+
+  final String target;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [dynamic arguments]) {
+    if (method == 'prepareCreationScope') {
+      arguments = <String, Object?>{
+        ...(arguments as Map<String, Object?>),
+        'syntheticTarget': target,
+      };
+    }
+    return super.invokeMethod<T>(method, arguments);
+  }
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final production = createPlatformServices(TargetPlatform.windows);
   final runtime = SharedCoreRuntime(production.requireCoreRuntime());
+
+  testWidgets('Windows creation form publishes through the native create-only scope', (tester) async {
+    final directory = await Directory.systemTemp.createTemp('keelune-create-form-');
+    addTearDown(() => directory.delete(recursive: true));
+    final target = File('${directory.path}/created.kdbx');
+    final services = PlatformServices(
+      runtime: runtime,
+      vaultFiles: production.vaultFiles,
+      secureInput: production.secureInput,
+      clipboard: production.clipboard,
+      recentHistory: RustRecentVaults(
+        directory: () async => directory.path,
+        files: production.vaultFiles! as VaultFileReferenceAccess,
+      ),
+      preferences: RustPreferenceStorage(
+        directory: () async => directory.path,
+        legacy: const JsonPreferenceReader(MethodChannel('dev.keeplune/windows')),
+        clearClipboard: () async {},
+      ),
+      vaultCreationAccess: ChannelVaultCreationAccess(_SyntheticCreationChannel(target.path)),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [platformServicesProvider.overrideWithValue(services)],
+      child: const KeepluneApp(home: AppEntry(buildWindow: buildVaultWindow)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('新建密码库'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('vault-name')), 'Synthetic Created');
+    await tester.enterText(find.byKey(const Key('vault-password')), 'fixture-only');
+    await tester.enterText(find.byKey(const Key('vault-confirmation')), 'fixture-only');
+    await tester.tap(find.byKey(const Key('create-vault')));
+    await tester.pumpAndSettle();
+    final unlock = find.byKey(const Key('password'));
+    for (var attempt = 0; attempt < 80 && unlock.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(unlock, findsOneWidget);
+    expect(await target.exists(), isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('Windows unlock form reaches the real Rust document host', (tester) async {
     const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
