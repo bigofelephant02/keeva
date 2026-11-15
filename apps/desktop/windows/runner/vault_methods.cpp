@@ -789,6 +789,14 @@ void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner
       } else {
         result->Error("write_unavailable");
       }
+#else
+    } else if (call.method_name() == "prepareDocumentRestoreScope" ||
+               call.method_name() == "closeDocumentRestoreScope") {
+      // TODO: Install the production write scope after Windows F2 qualification.
+      result->Error("write_unavailable");
+    } else if (call.method_name() == "stageAttachment") {
+      // Attachment staging requires an authorized document writer.
+      result->Error("attachment_unavailable");
 #endif
     } else if (call.method_name() == "readPreferences") {
       // Windows has no legacy preference store.
