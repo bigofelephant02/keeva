@@ -420,7 +420,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     tags: &[],
                     attachments: &[],
                 },
-                vault_application::save::RecoveryId::new([recovery_id; 32]).unwrap(),
+                recovery_id,
                 &recovery,
                 0,
             )
@@ -429,7 +429,8 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         (plan, token, binding)
     };
     let base = transaction.read_snapshot(name).unwrap();
-    let (plan, _, _) = prepare_edit(&base, 41);
+    use vault_application::save::RecoveryId;
+    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap());
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
@@ -568,9 +569,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
     let base = transaction.read_snapshot(name).unwrap();
-    let (plan, token, binding) = prepare_edit(&base, 42);
+    use sha2::{Digest, Sha256};
+    let canonical = path.canonicalize().unwrap();
+    let recovery_id = RecoveryId::new(Sha256::digest(canonical.as_os_str().as_encoded_bytes()).into())
+        .unwrap();
+    let (plan, token, binding) = prepare_edit(&base, recovery_id);
     editor.save_cancel_prepared(plan.ticket).unwrap();
-    let recovery_id = vault_application::save::RecoveryId::new([42; 32]).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
         directory: directory.path(),
         id: recovery_id,
@@ -676,6 +680,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     selected.read_to_end(&mut selected_bytes).unwrap();
     assert_eq!(selected_bytes, original.bytes);
     drop(selected);
+    let root = directory.path().to_str().unwrap().as_bytes();
+    let original_path = path.to_str().unwrap().as_bytes();
+    let mut registration = 0;
+    assert_eq!(unsafe {
+        crate::windows_recovery::kl_windows_recovery_read_scope_register(
+            restart_owner, source, root.as_ptr(), root.len(), original_path.as_ptr(),
+            original_path.len(), &mut registration,
+        )
+    }, 0);
+    let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
+    assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
+    assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
     let draft = read_draft().unwrap();
     let restore = |password| {
         restored_host.unlock_recovery_source(
