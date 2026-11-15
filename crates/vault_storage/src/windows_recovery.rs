@@ -190,7 +190,7 @@ impl RecoveryDirectory<'_> {
             Ok(_) => return Err(StorageError::Conflict),
             Err(StorageError::NotFound) => {
                 use sha2::{Digest, Sha256};
-                let snapshot = archived.read()?;
+                let (snapshot, _archive_guard) = archived.read_guarded(MAX_SNAPSHOT_BYTES)?;
                 let digest: [u8; 32] = Sha256::digest(&snapshot.bytes).into();
                 if digest != fingerprint {
                     return Err(StorageError::Conflict);
@@ -208,7 +208,9 @@ impl RecoveryDirectory<'_> {
             Ok(()) | Err(StorageError::Conflict) => {}
             Err(error) => return Err(error),
         }
-        if archived.read()?.bytes != active_bytes.encoded() {
+        // Keep the verified archive protected through removal of the active record.
+        let (archive_snapshot, _archive_guard) = archived.read_guarded(MAX_SNAPSHOT_BYTES)?;
+        if archive_snapshot.bytes != active_bytes.encoded() {
             return Err(StorageError::Conflict);
         }
         let (current, _) = RecoveryBlob::read(self, &name)?;
