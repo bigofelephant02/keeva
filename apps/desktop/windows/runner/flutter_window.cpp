@@ -45,6 +45,16 @@ bool FlutterWindow::OnCreate() {
         if (approved) reply->Success();
         else reply->Error("window_close_unavailable");
       });
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+    } else if (call.method_name() == "inspectSyntheticWindow") {
+      const RECT client = GetClientArea();
+      using Value = flutter::EncodableValue;
+      result->Success(Value(flutter::EncodableMap{
+          {Value("width"), Value(static_cast<int>(client.right - client.left))},
+          {Value("height"), Value(static_cast<int>(client.bottom - client.top))},
+          {Value("visible"), Value(IsWindowVisible(GetHandle()) != FALSE)},
+      }));
+#endif
     } else {
       result->NotImplemented();
     }

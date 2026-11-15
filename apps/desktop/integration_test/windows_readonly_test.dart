@@ -21,6 +21,11 @@ void main() {
   testWidgets('Windows host opens a synthetic read-only vault', (_) async {
     const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
     expect(fixture, isNotEmpty);
+    final client = (await const MethodChannel('dev.keeplune/window')
+        .invokeMapMethod<String, Object?>('inspectSyntheticWindow'))!;
+    expect(client['visible'], isFalse);
+    expect(client['width'], greaterThan(0));
+    expect(client['height'], greaterThan(0));
     final services = createPlatformServices(TargetPlatform.windows);
     // An expired request exercises native dispatch without changing the
     // interactive user's system clipboard.
