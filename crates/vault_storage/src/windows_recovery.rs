@@ -167,7 +167,7 @@ mod tests {
     use vault_kdbx::{EditableKdbxCodec, NewKdbxVault};
 
     #[test]
-    fn shared_edit_writes_a_private_recovery_record() {
+    fn shared_edit_writes_recovery_and_saves_a_synthetic_vault() {
         let directory = tempfile::tempdir().unwrap();
         let original = NewKdbxVault
             .create(
@@ -220,5 +220,40 @@ mod tests {
             record.disposition(id, &original).unwrap(),
             vault_application::save::RecoveryDisposition::Unsaved
         ));
+        let destination = directory.path().join("synthetic.kdbx");
+        std::fs::write(&destination, &original).unwrap();
+        let file = WindowsFile {
+            destination: &destination,
+        };
+        let (parent, _directories) = file.pin_destination().unwrap();
+        let observed = file.read().unwrap();
+        host.save_check_base(binding, &observed).unwrap();
+        crate::windows_backup::ensure_scoped_snapshot(
+            parent,
+            "0123456789abcdef",
+            4,
+            1,
+            vault_application::backup::BackupKind::Automatic,
+            &observed.bytes,
+            || Ok(()),
+        )
+        .unwrap();
+        let staged = stage_encrypted(parent, plan.encrypted()).unwrap();
+        host.save_begin(plan.ticket).unwrap();
+        host.save_publication(plan.ticket, || staged.persist(&destination))
+            .unwrap()
+            .unwrap();
+        let committed = file.read().unwrap();
+        assert!(matches!(
+            record.disposition(id, &committed.bytes).unwrap(),
+            vault_application::save::RecoveryDisposition::AlreadySaved
+        ));
+        let status = host
+            .save_complete(
+                plan.ticket,
+                vault_application::save::CommitOutcome::Committed(committed),
+            )
+            .unwrap();
+        assert!(status.is_clean_at(1));
     }
 }
