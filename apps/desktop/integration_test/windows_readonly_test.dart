@@ -21,6 +21,8 @@ import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
+import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
 
 class _SyntheticCreationChannel extends MethodChannel {
@@ -338,6 +340,19 @@ void main() {
         sessionHandle: session.sessionHandle, epoch: session.epoch,
       );
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
+      const policy = core.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 4);
+      final denied = isA<PlatformException>()
+          .having((error) => error.code, 'code', 'write_unavailable');
+      final saveAccess = ChannelSafeWriteAccess(windows, () => policy, expectedWriter: 1);
+      final opened = BridgeUnlockState(
+        host: host.toInt(), handle: session.sessionHandle.toInt(),
+        epoch: session.epoch.toInt(), editable: false, selection: selection.id,
+      );
+      await expectLater(saveAccess.scope(opened), throwsA(denied));
+      await expectLater(
+        saveAccess.refresh(opened, writer: 1, revision: 0),
+        throwsA(denied),
+      );
       await expectLater(
         core.safeSave(
           request: core.BridgeSafeSaveRequest(
