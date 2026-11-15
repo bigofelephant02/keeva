@@ -947,6 +947,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         authority: restored_host.save_status(binding).unwrap().authority,
         ..flow
     };
+    let backup_root = selected_backup().unwrap();
+    assert_eq!(
+        vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
+            &backup_root,
+            "0123456789abcdef",
+            4,
+            1,
+            vault_application::backup::BackupKind::Automatic,
+            &base.bytes,
+            || Ok(()),
+            |action| {
+                restored_host
+                    .save_scope_publication(token, binding, 0, flow.revision, action)
+                    .map_err(|_| StorageError::Unavailable)?
+            },
+        ).map(|_| ()),
+        Err(StorageError::Unavailable)
+    );
+    assert!(backup_root.read_dir().unwrap().all(|entry| {
+        entry.unwrap().path().extension().is_some_and(|extension| extension == "lock")
+    }));
     let mut backup_path = None;
     assert!(
         flow.run(
