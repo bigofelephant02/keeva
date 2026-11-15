@@ -298,7 +298,7 @@ mod tests {
     }
     #[test]
     fn deeply_nested_recycled_content_remains_recycled_and_restorable() {
-        let (original, _, _, entry) = fixture();
+        let (original, original_parent, _, entry) = fixture();
         let mut document = changed(&original, M::TrashEntry { id: &entry });
         let recycle = bin(&document.database).unwrap();
         let (_, deep) = chain(&mut document.database, recycle, 84);
@@ -312,7 +312,20 @@ mod tests {
         assert!(document.entry_location(&entry).unwrap().unwrap().recycled);
         assert_eq!(document.search("", 0, 100).unwrap().0, 0);
         assert!(structure::stage(&document, M::TrashEntry { id: &entry }).is_err());
-        let restored = changed(&document, M::RestoreEntry { id: &entry, destination: None });
+        assert!(matches!(
+            structure::stage(
+                &document,
+                M::RestoreEntry { id: &entry, destination: None }
+            ),
+            Err(CoreError::InvalidArgument)
+        ));
+        let restored = changed(
+            &document,
+            M::RestoreEntry {
+                id: &entry,
+                destination: Some(&original_parent),
+            },
+        );
         assert!(!restored.entry_location(&entry).unwrap().unwrap().recycled);
         assert_eq!(
             restored
