@@ -351,6 +351,19 @@ mod cleanup_tests {
         let cleanup = register(true);
         let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
         assert_eq!(result.registration, cleanup);
+        assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
+        let reading = register(false);
+        let state = query(owner, source, reading).unwrap();
+        assert_eq!(state.source_epoch, result.source_epoch);
+        assert!(matches!(
+            state.disposition,
+            crate::api::BridgeRecoveryDisposition::None
+        ));
+        assert_eq!(kl_recovery_read_scope_unregister(owner, reading), 0);
+        let opened =
+            crate::typed_unlock::attempts::unlock_and_claim(owner, source, "fixture-only", false)
+                .unwrap();
+        assert!(!opened.editable);
         assert!(!directory.path().join(id.file_name()).exists());
         assert_eq!(std::fs::read(&path).unwrap(), plan.encrypted());
         crate::api::close_document_host(owner).unwrap();
