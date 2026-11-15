@@ -4,7 +4,7 @@ use crate::windows_file::{
 use std::path::Path;
 use vault_application::{
     creation::{NewVaultPublication, NewVaultStore},
-    storage::{EncryptedSnapshot, StorageError},
+    storage::{EncryptedSnapshot, MAX_SNAPSHOT_BYTES, StorageError},
 };
 
 pub fn read_pinned_snapshot(destination: &Path) -> Result<EncryptedSnapshot, StorageError> {
@@ -48,16 +48,16 @@ impl NewVaultStore for WindowsNewVaultFile<'_> {
         publication
             .with_fence(|| ())
             .map_err(|_| StorageError::Unavailable)?;
-        let result = match file.read() {
-            Ok(snapshot) if snapshot.bytes == encrypted => {
+        let (result, _observed_file) = match file.read_guarded(MAX_SNAPSHOT_BYTES) {
+            Ok((snapshot, observed_file)) if snapshot.bytes == encrypted => {
                 open_directory_for_sync(parent)?
                     .sync_all()
                     .map_err(|_| StorageError::CommitUncertain)?;
-                Ok(Some(snapshot))
+                (Ok(Some(snapshot)), Some(observed_file))
             }
-            Ok(_) => Err(StorageError::Conflict),
-            Err(StorageError::NotFound) => Ok(None),
-            Err(error) => Err(error),
+            Ok(_) => (Err(StorageError::Conflict), None),
+            Err(StorageError::NotFound) => (Ok(None), None),
+            Err(error) => (Err(error), None),
         };
         publication
             .with_fence(|| ())
