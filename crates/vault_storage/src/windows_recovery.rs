@@ -182,19 +182,26 @@ mod tests {
         let source = host.source_create().unwrap();
         let ticket = host.source_read_begin(source).unwrap();
         host.source_read_publish(ticket, &observed.bytes).unwrap();
-        let (token, binding) = host
-            .unlock_recovery_source(
-                &EditableKdbxCodec,
-                source,
-                id,
-                &record,
-                &observed,
-                UnlockCredentials {
-                    password: Some("fixture-only"),
-                    keyfile: None,
-                },
-            )
-            .unwrap();
+        let recovered = host.unlock_recovery_source(
+            &EditableKdbxCodec,
+            source,
+            id,
+            &record,
+            &observed,
+            UnlockCredentials {
+                password: Some("fixture-only"),
+                keyfile: None,
+            },
+        );
+        let (token, binding) = match recovered {
+            Err(vault_domain::CoreError::Conflict)
+                if std::env::var_os("KEELUNE_RECOVERY_TEST_INTERRUPT").as_deref()
+                    == Some(std::ffi::OsStr::new("conflict")) =>
+            {
+                std::process::exit(74)
+            }
+            result => result.unwrap(),
+        };
         let plan = host.save_prepare_recovery(token, binding, &record).unwrap();
         assert_eq!(plan.encrypted(), record.encrypted());
         let destination = directory.join("synthetic.kdbx");
@@ -366,31 +373,10 @@ mod tests {
                     },
                 )
                 .unwrap();
-            let external_snapshot = EncryptedSnapshot {
-                bytes: external,
-                version: StorageVersion(2),
-            };
-            let fresh = CoreHost::default();
-            let source = fresh.source_create().unwrap();
-            let ticket = fresh.source_read_begin(source).unwrap();
-            fresh
-                .source_read_publish(ticket, &external_snapshot.bytes)
-                .unwrap();
-            assert!(matches!(
-                fresh.unlock_recovery_source(
-                    &EditableKdbxCodec,
-                    source,
-                    id,
-                    &pending,
-                    &external_snapshot,
-                    UnlockCredentials {
-                        password: Some("fixture-only"),
-                        keyfile: None
-                    },
-                ),
-                Err(vault_domain::CoreError::Conflict)
-            ));
-            assert_eq!(file.read().unwrap().bytes, original);
+            std::fs::write(&destination, &external).unwrap();
+            assert_eq!(resume("conflict").status.code(), Some(74));
+            assert_eq!(file.read().unwrap().bytes, external);
+            std::fs::write(&destination, &original).unwrap();
             assert_eq!(
                 RecoveryBlob::read(&read, &id.file_name())
                     .unwrap()
