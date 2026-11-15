@@ -1040,13 +1040,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     windows_save_scope::refresh_saved_selection(
         &retry, restart_owner, source, &canonical, &*transaction, published_version.unwrap(),
     ).unwrap();
-    let (confirmed, repeated_publication) = windows_save_scope::save_recovered_revision(
-        &retry, restart_owner, source, &canonical, &*transaction, &publication,
-        |_| panic!("clean retry wrote a backup"),
-        || panic!("clean retry replayed the draft"),
-    ).unwrap();
-    assert!(repeated_publication.is_none());
-    assert!(confirmed.is_clean_at(1));
+    let confirmed = crate::api::run_save_state(token.epoch, || {
+        let (state, repeated_publication) = windows_save_scope::save_recovered_revision(
+            &retry, restart_owner, source, &canonical, &*transaction, &publication,
+            |_| panic!("clean retry wrote a backup"),
+            || panic!("clean retry replayed the draft"),
+        )?;
+        assert!(repeated_publication.is_none());
+        Ok(state)
+    }).unwrap();
+    assert!(matches!(confirmed.phase, crate::api::BridgeSavePhase::Clean));
+    assert_eq!(confirmed.epoch, token.epoch);
+    assert_eq!(confirmed.revision, 1);
+    assert_eq!(confirmed.saved_revision, 1);
     let registration = register_recovery_read(source);
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::AlreadySaved));

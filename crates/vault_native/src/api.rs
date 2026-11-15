@@ -835,8 +835,8 @@ pub fn safe_save(
     }
 }
 
-#[cfg(all(unix, feature = "local-product"))]
-fn run_save_state(
+#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
+pub(crate) fn run_save_state(
     epoch: u64,
     action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
@@ -869,7 +869,7 @@ fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(any(all(unix, feature = "local-product"), all(test, windows)))]
 fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
