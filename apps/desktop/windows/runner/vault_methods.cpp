@@ -492,6 +492,8 @@ uint32_t LaunchWebsite(void* raw, const uint8_t* bytes, size_t size, uint64_t re
 }
 
 bool OpenWebsite(HWND owner, const Value* arguments) {
+  const auto* parameters = arguments ? std::get_if<flutter::EncodableMap>(arguments) : nullptr;
+  if (!parameters || parameters->size() != 4) return false;
   const auto host = ReadIntegerArgument(arguments, "host");
   const KlSessionToken token{ReadIntegerArgument(arguments, "handle"),
                              ReadIntegerArgument(arguments, "epoch")};
