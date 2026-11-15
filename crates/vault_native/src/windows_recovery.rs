@@ -149,15 +149,9 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
     let disposition = host
         .with_source_snapshot(source, lease.epoch, lease.generation, |observed| {
-            let id = lease
-                .id
-                .bytes()
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>();
             let directory = RecoveryDirectory(lease.directory.clone());
             let record =
-                RecoveryBlob::read(&directory, &format!("recovery-{id}.klr")).map(|(blob, _)| blob);
+                RecoveryBlob::read(&directory, &lease.id.file_name()).map(|(blob, _)| blob);
             crate::recovery_inspection::inspect(record, lease.id, observed)
                 .map(|(disposition, _)| disposition)
                 .map_err(|status| match status {

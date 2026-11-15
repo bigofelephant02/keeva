@@ -18,6 +18,11 @@ impl RecoveryId {
     pub fn bytes(self) -> [u8; 32] {
         self.0
     }
+
+    pub fn file_name(self) -> String {
+        let hex: String = self.0.iter().map(|byte| format!("{byte:02x}")).collect();
+        format!("recovery-{hex}.klr")
+    }
 }
 pub struct RecoveryDraft<'a> {
     pub(super) source: RecoveryId,

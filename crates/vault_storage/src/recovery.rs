@@ -30,8 +30,7 @@ impl RecoveryFileState {
         authority: &dyn NamespaceFence,
     ) -> Result<Self, StorageError> {
         directory_identity(directory, true)?;
-        let hex: String = id.bytes().iter().map(|b| format!("{b:02x}")).collect();
-        let name = format!("recovery-{hex}.klr");
+        let name = id.file_name();
         Ok(Self {
             file: AuthorizedFileState::new(directory, &name, authority)?,
             id,
