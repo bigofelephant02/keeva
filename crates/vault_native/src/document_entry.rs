@@ -1532,8 +1532,21 @@ pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> 
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
+        use std::path::{Component, Path, Prefix};
         const FILE_SHARE_READ: u32 = 1;
         const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
+        let mut components = Path::new(path).components();
+        if !matches!(
+            components.next(),
+            Some(Component::Prefix(prefix))
+                if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)
+                    | Prefix::UNC(..) | Prefix::VerbatimUNC(..))
+        ) || components.next() != Some(Component::RootDir)
+            || components.any(|part| matches!(part, Component::Normal(name)
+                if name.as_encoded_bytes().contains(&b':')))
+        {
+            return Err(Error::InvalidDatabase);
+        }
         // Keep the snapshot handle open without granting write or delete sharing.
         options.share_mode(FILE_SHARE_READ);
         options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
@@ -1688,6 +1701,24 @@ fn windows_snapshot_handle_blocks_writes_until_released() {
     let base = transaction.read_snapshot("snapshot.kdbx").unwrap();
     transaction.commit("snapshot.kdbx", b"replacement", Some(base.version)).unwrap();
     std::fs::remove_file(&path).unwrap();
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_document_reader_rejects_alternate_streams_and_device_namespaces() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("synthetic.kdbx");
+    std::fs::write(&path, b"synthetic snapshot").unwrap();
+    let path = path.to_str().unwrap();
+    assert!(open_regular_document(path).is_ok());
+    assert!(matches!(
+        open_regular_document(&format!("{path}:$DATA")),
+        Err(Error::InvalidDatabase)
+    ));
+    assert!(matches!(
+        open_regular_document(r"\\.\pipe\keelune-synthetic"),
+        Err(Error::InvalidDatabase)
+    ));
 }
 
 #[cfg(all(test, any(windows, all(unix, feature = "local-product"))))]
