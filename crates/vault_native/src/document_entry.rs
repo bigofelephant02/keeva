@@ -345,6 +345,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
     let current = transaction.read_snapshot(name).unwrap();
+    let external_reader = open_regular_document(path.to_str().unwrap()).unwrap();
+    assert_eq!(
+        transaction.commit(name, &candidate, Some(current.version)),
+        Err(StorageError::CommitUncertain)
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), current.bytes);
+    drop(external_reader);
+    assert_eq!(
+        transaction.recover(name).unwrap(),
+        vault_storage::windows_transaction::Recovery::Aborted
+    );
+    let current = transaction.read_snapshot(name).unwrap();
     transaction
         .commit(name, &candidate, Some(current.version))
         .unwrap();
