@@ -16,6 +16,24 @@ pub use crate::transaction::{Recovery, Stage};
 
 type IdentifyFile = fn(&File) -> Result<(u64, [u8; 16]), StorageError>;
 
+pub struct NamespaceMutation<'a>(Mutation<'a>);
+
+enum Mutation<'a> {
+    Rename(&'a Path, &'a Path),
+    Link(&'a Path, &'a Path),
+    Remove(&'a Path),
+}
+
+impl NamespaceMutation<'_> {
+    pub fn execute(self) -> io::Result<()> {
+        match self.0 {
+            Mutation::Rename(from, to) => fs::rename(from, to),
+            Mutation::Link(from, to) => fs::hard_link(from, to),
+            Mutation::Remove(path) => fs::remove_file(path),
+        }
+    }
+}
+
 pub trait TransactionProbe: StorageProvider {
     fn commit_with_hook(
         &self,
@@ -27,7 +45,10 @@ pub trait TransactionProbe: StorageProvider {
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
 }
 
-impl TransactionProbe for Transaction<WindowsDirectory> {
+impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
+where
+    F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
+{
     fn commit_with_hook(
         &self,
         name: &str,
@@ -43,12 +64,13 @@ impl TransactionProbe for Transaction<WindowsDirectory> {
     }
 }
 
-struct WindowsDirectory {
+struct WindowsDirectory<F> {
     parent: PathBuf,
     name: String,
     _ancestors: Vec<File>,
     directory: File,
     identify: IdentifyFile,
+    publish: F,
 }
 
 /// The caller supplies the native file-ID query. The adapter keeps the selected
@@ -56,6 +78,7 @@ struct WindowsDirectory {
 pub fn open_probe(
     destination: &Path,
     identify: IdentifyFile,
+    publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 ) -> Result<impl TransactionProbe, StorageError> {
     let file = WindowsFile { destination };
     let (parent, ancestors) = file.pin_destination()?;
@@ -70,11 +93,15 @@ pub fn open_probe(
         _ancestors: ancestors,
         directory: open_directory_for_sync(parent)?,
         identify,
+        publish,
     };
     Ok(Transaction::with_book(directory, Default::default()))
 }
 
-impl Directory for WindowsDirectory {
+impl<F> Directory for WindowsDirectory<F>
+where
+    F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
+{
     type Location = PathBuf;
 
     fn paths(&self, name: &str) -> Result<Paths<PathBuf>, StorageError> {
@@ -136,15 +163,15 @@ impl Directory for WindowsDirectory {
     }
 
     fn rename(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
-        fs::rename(from, to)
+        (self.publish)(NamespaceMutation(Mutation::Rename(from, to)))
     }
 
     fn link(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
-        fs::hard_link(from, to)
+        (self.publish)(NamespaceMutation(Mutation::Link(from, to)))
     }
 
     fn remove(&self, path: &PathBuf) -> Result<(), StorageError> {
-        match fs::remove_file(path) {
+        match (self.publish)(NamespaceMutation(Mutation::Remove(path))) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(_) => Err(StorageError::Unavailable),

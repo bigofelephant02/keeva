@@ -73,10 +73,21 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let next = fixture("Synthetic next");
     let external = fixture("Synthetic external replacement");
     std::fs::write(&path, first).unwrap();
-    let transaction = vault_storage::windows_transaction::open_probe(&path, |file| {
-        let id = file_identity(file).ok_or(StorageError::Unavailable)?;
-        Ok((id.volume, id.identifier))
-    })
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let revoked = AtomicBool::new(false);
+    let transaction = vault_storage::windows_transaction::open_probe(
+        &path,
+        |file| {
+            let id = file_identity(file).ok_or(StorageError::Unavailable)?;
+            Ok((id.volume, id.identifier))
+        },
+        |mutation| {
+            if revoked.load(Ordering::SeqCst) {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            mutation.execute()
+        },
+    )
     .unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let moved = directory.path().join("previous.kdbx");
@@ -94,6 +105,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, candidate);
 
     use vault_storage::windows_transaction::{Recovery, Stage, TransactionProbe};
+    let base = transaction.read_snapshot(name).unwrap();
+    assert!(matches!(
+        transaction.commit_with_hook(name, &next, Some(base.version), |stage| {
+            if stage == Stage::BeforePublish {
+                revoked.store(true, Ordering::SeqCst);
+            }
+            Ok(())
+        }),
+        Err(StorageError::CommitUncertain)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    revoked.store(false, Ordering::SeqCst);
+    assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
+
     for (point, outcome, expected) in [
         (
             Stage::BeforePublish,
