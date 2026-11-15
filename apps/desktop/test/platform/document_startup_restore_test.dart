@@ -1494,7 +1494,11 @@ void main() {
     expect(active, isNull);
   });
 
-  for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+  for (final platform in [
+    TargetPlatform.linux,
+    TargetPlatform.android,
+    TargetPlatform.windows,
+  ]) {
     testWidgets('read-only document detail uses shared login actions on $platform', (tester) async {
       tester.view.physicalSize = const Size(1120, 760);
       tester.view.devicePixelRatio = 1;
