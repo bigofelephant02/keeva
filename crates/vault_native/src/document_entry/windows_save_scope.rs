@@ -512,6 +512,12 @@ pub(super) fn register(
     let token = scope.token;
     {
         let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
+        if registrations
+            .values()
+            .any(|current| current.owner == owner && current.binding == scope.binding)
+        {
+            return Err(Status::Conflict);
+        }
         registrations.insert(scope.id, std::sync::Arc::new(scope));
     }
     let valid = crate::hosts().get(owner).is_ok_and(|host| {
@@ -543,6 +549,31 @@ pub(super) fn registered(
         .filter(|scope| scope.owner == request.host_handle)
         .cloned()
         .ok_or(crate::Status::InvalidHandle)
+}
+
+pub(super) fn refresh_registered(
+    owner: u64,
+    writer: u64,
+    session: u64,
+    epoch: u64,
+    revision: u64,
+) -> Result<(), crate::Status> {
+    let scope = REGISTRATIONS
+        .lock()
+        .map_err(|_| crate::Status::Internal)?
+        .values()
+        .find(|scope| {
+            scope.owner == owner && scope.binding == writer && scope.token.handle == session
+        })
+        .cloned()
+        .ok_or(crate::Status::InvalidHandle)?;
+    let mut request = scope.request();
+    request.epoch = epoch;
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
+    scope.refresh(&request, &policy, revision)
 }
 
 pub(super) fn clear(owner: u64, source: Option<u64>) {

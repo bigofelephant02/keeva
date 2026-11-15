@@ -1061,7 +1061,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
     assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
-    scope.refresh(&request, &policy, 1).unwrap();
+    assert!(matches!(
+        windows_save_scope::refresh_registered(restart_owner, binding, token.handle, 0, 1),
+        Err(crate::Status::StaleEpoch)
+    ));
+    windows_save_scope::refresh_registered(restart_owner, binding, token.handle, token.epoch, 1)
+        .unwrap();
     let confirmed = crate::api::run_save_state(request.epoch, || {
         let (state, repeated_publication) = scope.save(
             &request, &policy, 1,
