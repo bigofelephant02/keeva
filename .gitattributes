@@ -1,0 +1,2 @@
+# The embedded EFF word list has a pinned byte-level checksum.
+crates/vault_application/resources/eff_large_wordlist_2016.txt text eol=lf
