@@ -113,7 +113,7 @@ pub fn ensure_scoped_snapshot(
                 if expected != fingerprint {
                     return Err(StorageError::Conflict);
                 }
-                Some(point.clone())
+                Some((point.clone(), retired))
             }
         }
         Err(StorageError::NotFound) => None,
@@ -138,12 +138,13 @@ pub fn ensure_scoped_snapshot(
         }
     }
     let resuming = recovered.is_some();
-    let point = if let Some(point) = recovered {
-        point
+    let (point, original_retirements) = if let Some(recovered) = recovered {
+        recovered
     } else {
-        index
+        let point = index
             .next_descriptor(kind, now)
-            .map_err(|_| StorageError::ResourceLimit)?
+            .map_err(|_| StorageError::ResourceLimit)?;
+        (point, None)
     };
     let now = point.unix_seconds;
     if kind == BackupKind::Automatic && !index.retains_candidate(&point, now) {
@@ -159,6 +160,11 @@ pub fn ensure_scoped_snapshot(
     } else {
         index.prune(now)
     };
+    if let Some(original) = original_retirements {
+        if original.vault_id() != vault_id || original.entries() != removed {
+            return Err(StorageError::RecoveryRequired);
+        }
+    }
     let mut journal = identity;
     journal
         .add(point.clone())
