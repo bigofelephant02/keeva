@@ -465,7 +465,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     };
     let base = transaction.read_snapshot(name).unwrap();
     use vault_application::save::RecoveryId;
-    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), true);
+    let (plan, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), false);
     assert!(matches!(
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), &mut |stage| {
             if stage == Stage::BeforePublish {
@@ -622,7 +622,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let canonical = path.canonicalize().unwrap();
     let recovery_id = RecoveryId::new(Sha256::digest(canonical.as_os_str().as_encoded_bytes()).into())
         .unwrap();
-    let (plan, token, binding) = prepare_edit(&base, recovery_id, false);
+    let (plan, token, binding) = prepare_edit(&base, recovery_id, true);
     editor.save_cancel_prepared(plan.ticket).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
         directory: directory.path(),
@@ -838,13 +838,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(backup_host.search(backup_token, ENTRY, 0, 10).unwrap().total, 1);
     assert_eq!(backup_host.search(backup_token, EDITED, 0, 10).unwrap().total, 0);
     if client.is_some() {
-        for (index, target) in [&path, &backup_path].into_iter().enumerate() {
+        for (index, (target, title)) in [(&path, EDITED), (&backup_path, ENTRY)].into_iter().enumerate() {
             run_client("db-info", target, &[]);
             let exported = directory.path().join(format!("attachment-{index}.bin"));
             run_client(
                 "attachment-export",
                 target,
-                &[ENTRY, ATTACHMENT, exported.to_str().unwrap()],
+                &[title, ATTACHMENT, exported.to_str().unwrap()],
             );
             assert_eq!(std::fs::read(exported).unwrap(), CONTENT);
         }
@@ -857,9 +857,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         let token = reopened
             .unlock(&vault_kdbx::EditableKdbxCodec, &observed, "fixture-only")
             .unwrap();
-        for entry in [ENTRY, EDITED, "Synthetic independent entry"] {
+        for entry in [EDITED, "Synthetic independent entry"] {
             assert_eq!(reopened.search(token, entry, 0, 10).unwrap().total, 1);
         }
+        assert_eq!(reopened.search(token, ENTRY, 0, 10).unwrap().total, 0);
+        let edited = reopened.search(token, EDITED, 0, 10).unwrap();
+        assert_eq!(reopened.history_page(token, &edited.entries[0].id, 0, 10).unwrap().total, 1);
         assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
     crate::api::close_document_host(restart_owner).unwrap();
