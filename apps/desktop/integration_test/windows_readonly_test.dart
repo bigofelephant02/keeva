@@ -37,6 +37,20 @@ void main() {
       final directory = await Directory.systemTemp.createTemp('keelune-creation-');
       addTearDown(() => directory.delete(recursive: true));
       final target = File('${directory.path}/new.kdbx');
+      const clientPath = String.fromEnvironment('KEELUNE_KEEPASSXC_CLI');
+      const attachmentName = 'synthetic-attachment.bin';
+      const entryTitle = 'Synthetic attachment entry';
+      const attachmentBytes = [7, 0, 255, 42];
+      Future<void> runClient(List<String> arguments) async {
+        final client = await Process.start(clientPath, arguments);
+        final drained = Future.wait([
+          client.stdout.drain<void>(), client.stderr.drain<void>(),
+        ]);
+        client.stdin.writeln('fixture-only');
+        await client.stdin.close();
+        expect(await client.exitCode, 0);
+        await drained;
+      }
       const windows = MethodChannel('dev.keeplune/windows');
       const attemptId = 'synthetic-creation';
       final scope = (await windows.invokeMapMethod<String, Object?>(
@@ -58,16 +72,15 @@ void main() {
         );
         expect(activated.selection, target.path);
         expect(await target.exists(), isTrue);
-        const clientPath = String.fromEnvironment('KEELUNE_KEEPASSXC_CLI');
         if (clientPath.isNotEmpty) {
-          final client = await Process.start(
-            clientPath, ['db-info', '--quiet', target.path],
-          );
-          final drained = Future.wait([client.stdout.drain<void>(), client.stderr.drain<void>()]);
-          client.stdin.writeln('fixture-only');
-          await client.stdin.close();
-          expect(await client.exitCode, 0);
-          await drained;
+          await runClient(['db-info', '--quiet', target.path]);
+          final attachment = await File('${directory.path}/import.bin')
+              .writeAsBytes(attachmentBytes);
+          await runClient(['add', '--quiet', target.path, entryTitle]);
+          await runClient([
+            'attachment-import', '--quiet', target.path, entryTitle,
+            attachmentName, attachment.path,
+          ]);
         }
         selection = await files.refresh(activated.selection);
       } finally {
@@ -145,7 +158,7 @@ void main() {
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isNotEmpty);
       expect(services.attachmentExportAccess, isNotNull);
       final output = File('${directory.path}/synthetic-attachment.bin');
-      final exportScope = (await windows.invokeMapMethod<String, Object?>(
+      Future<Map<String, Object?>> openExportScope() async => (await windows.invokeMapMethod<String, Object?>(
         'prepareAttachmentExportScope',
         {
           'host': host.toInt(),
@@ -155,6 +168,36 @@ void main() {
           'syntheticTarget': output.path,
         },
       ))!;
+      if (clientPath.isNotEmpty) {
+        final entries = await core.queryEntryPage(
+          hostHandle: host, sessionHandle: session.sessionHandle,
+          epoch: session.epoch, offset: BigInt.zero,
+          query: const core.BridgeEntryQuery(kind: core.BridgeEntryQueryKind.search, value: entryTitle),
+        );
+        var registration = BigInt.zero;
+        expect(await core.runAttachmentExport(
+          host: host, session: session.sessionHandle, epoch: session.epoch,
+          entryId: entries.entries.single.id, attachmentName: attachmentName,
+          revision: entries.revision,
+          open: () async {
+            final scope = await openExportScope();
+            registration = BigInt.from(scope['registration']! as int);
+            return core.BridgeAttachmentExportScope(
+              host: BigInt.from(scope['host']! as int),
+              session: BigInt.from(scope['handle']! as int),
+              epoch: BigInt.from(scope['epoch']! as int),
+              registration: registration,
+            );
+          },
+          close: () async => (await windows.invokeMethod<bool>('closeAttachmentExportScope', {
+            'host': host.toInt(), 'registration': registration.toInt(),
+          })) == true,
+          isCurrent: () => true,
+        ), isTrue);
+        expect(await output.readAsBytes(), attachmentBytes);
+        await output.delete();
+      }
+      final exportScope = await openExportScope();
       expect(exportScope['host'], host.toInt());
       expect(exportScope['handle'], session.sessionHandle.toInt());
       expect(exportScope['epoch'], session.epoch.toInt());
