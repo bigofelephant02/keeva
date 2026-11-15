@@ -283,11 +283,24 @@ void main() {
       final request = (await access.scope(unlocked.session)).request;
       final attachment = File('${appData.parent.path}/synthetic.bin');
       const content = [1, 0, 42, 255];
-      await attachment.writeAsBytes(content);
       final staging = ChannelAttachmentStagingAccess(
         _AttachmentChannel(attachment.path),
         request,
       );
+      final oversized = await attachment.open(mode: FileMode.write);
+      await oversized.truncate(32 * 1024 * 1024 + 1);
+      await oversized.close();
+      await expectLater(
+        staging.select(),
+        throwsA(
+          isA<PlatformException>().having(
+            (error) => error.code,
+            'code',
+            'attachment_unavailable',
+          ),
+        ),
+      );
+      await attachment.writeAsBytes(content);
       final staged = (await staging.select())!;
       expect(staged['name'], 'synthetic.bin');
       expect(staged['bytes'], content.length);

@@ -192,8 +192,17 @@ pub unsafe extern "C" fn kl_windows_acceptance_stage_attachment(
             path.to_str().ok_or(Status::InvalidArgument)?,
         )
         .map_err(|_| Status::StorageUnavailable)?;
+        let limit = vault_kdbx::MAX_DATABASE_BYTES as u64;
+        if file
+            .metadata()
+            .map_err(|_| Status::StorageUnavailable)?
+            .len()
+            > limit
+        {
+            return Err(Status::ResourceLimit);
+        }
         let mut data = zeroize::Zeroizing::new(Vec::new());
-        file.take(vault_kdbx::MAX_DATABASE_BYTES as u64 + 1)
+        file.take(limit + 1)
             .read_to_end(&mut data)
             .map_err(|_| Status::StorageUnavailable)?;
         let token = crate::attachment_stage_store::stage(&request, name, &data, || {
