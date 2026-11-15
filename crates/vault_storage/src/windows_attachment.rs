@@ -3,6 +3,7 @@ use crate::windows_file::{WindowsFile, open_directory_for_sync};
 use std::{
     io::{ErrorKind, Write},
     path::Path,
+    sync::Mutex,
 };
 use vault_application::{
     attachments::{AttachmentExport, AttachmentPublication},
@@ -11,6 +12,7 @@ use vault_application::{
 
 pub struct WindowsAttachmentFile<'a> {
     pub destination: &'a Path,
+    pub active: &'a Mutex<bool>,
 }
 
 impl AttachmentExport for WindowsAttachmentFile<'_> {
@@ -39,12 +41,17 @@ impl AttachmentExport for WindowsAttachmentFile<'_> {
             .map_err(|_| StorageError::Unavailable)?;
         let pending = pending.into_temp_path();
         publication
-            .publish(|| std::fs::hard_link(&pending, self.destination))
-            .map_err(|_| StorageError::Unavailable)?
-            .map_err(|error| match error.kind() {
-                ErrorKind::AlreadyExists => StorageError::Conflict,
-                _ => StorageError::CommitUncertain,
-            })?;
+            .publish(|| {
+                let active = self.active.lock().map_err(|_| StorageError::Unavailable)?;
+                if !*active {
+                    return Err(StorageError::Unavailable);
+                }
+                std::fs::hard_link(&pending, self.destination).map_err(|error| match error.kind() {
+                    ErrorKind::AlreadyExists => StorageError::Conflict,
+                    _ => StorageError::CommitUncertain,
+                })
+            })
+            .map_err(|_| StorageError::Unavailable)??;
         pending.close().map_err(|_| StorageError::CommitUncertain)?;
         directory
             .sync_all()
@@ -79,6 +86,7 @@ mod tests {
         let destination = root.path().join("synthetic.bin");
         let output = WindowsAttachmentFile {
             destination: &destination,
+            active: &Mutex::new(true),
         };
         let host = CoreHost::default();
         let token = host.unlock(&Fixture, b"fixture", "fixture-only").unwrap();

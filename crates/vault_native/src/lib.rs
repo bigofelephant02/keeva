@@ -21,6 +21,8 @@ mod app_preferences;
 mod creation_receipt;
 #[cfg(windows)]
 mod windows_creation;
+#[cfg(windows)]
+mod windows_attachment;
 mod backup_location;
 mod clipboard_policy;
 mod document_entry;
@@ -320,6 +322,8 @@ fn retire_host_capabilities(handle: u64) {
     windows_creation::clear(handle);
     #[cfg(windows)]
     windows_recovery::clear(handle);
+    #[cfg(windows)]
+    windows_attachment::clear(handle);
     protected_keychain::registration::clear(Some(handle), None, true);
     #[cfg(all(unix, feature = "local-product"))]
     typed_quick::clear(Some(handle), None);
@@ -418,6 +422,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         {
             windows_creation::clear(handle);
             windows_recovery::clear(handle);
+            windows_attachment::clear(handle);
             creation_flow::clear(Some(handle));
         }
         typed_website::clear_host(Some(handle));

@@ -2533,6 +2533,10 @@ pub fn export_entry_attachment(
     attachment_name: String,
     expected_revision: u64,
 ) -> Result<BridgeAttachmentExportResult, BridgeAttachmentExportError> {
+    #[cfg(windows)]
+    {
+        super::windows_attachment::export(host_handle, session_handle, epoch, registration, &entry_id, &attachment_name, expected_revision)
+    }
     #[cfg(all(unix, feature = "local-product"))]
     {
         super::local::export_entry_attachment_typed(
@@ -2545,7 +2549,7 @@ pub fn export_entry_attachment(
             expected_revision,
         )
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
     {
         let _ = (
             host_handle,
