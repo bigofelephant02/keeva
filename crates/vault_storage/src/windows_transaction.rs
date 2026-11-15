@@ -90,6 +90,11 @@ impl NamespaceMutation<'_> {
 }
 
 pub trait TransactionProbe: StorageProvider {
+    fn read_selected_snapshot(
+        &self,
+        selected_path: &Path,
+        selected: &WindowsFileStamp,
+    ) -> Result<EncryptedSnapshot, StorageError>;
     fn commit_with_hook(
         &self,
         name: &str,
@@ -110,6 +115,29 @@ impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
 where
     F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 {
+    fn read_selected_snapshot(
+        &self,
+        selected_path: &Path,
+        selected: &WindowsFileStamp,
+    ) -> Result<EncryptedSnapshot, StorageError> {
+        let name = selected_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or(StorageError::InvalidLocator)?;
+        self.read_snapshot_checked(name, |path, stamp| {
+            let resolved = path.canonicalize().map_err(|_| StorageError::Conflict)?;
+            if resolved == selected_path
+                && stamp.dev == selected.volume
+                && stamp.file_id == selected.file_id
+                && stamp.modified.0 == selected.last_write
+                && stamp.changed.0 == selected.change_time
+            {
+                Ok(())
+            } else {
+                Err(StorageError::Conflict)
+            }
+        })
+    }
     fn commit_with_hook(
         &self,
         name: &str,

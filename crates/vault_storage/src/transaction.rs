@@ -581,20 +581,7 @@ impl<D: Directory> StorageProvider for Transaction<D> {
         }
     }
     fn read_snapshot(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
-        let paths = self.directory.paths(name)?;
-        let _lock = self.directory.lock(&paths.lock)?;
-        if self.directory.exists(&paths.intent)? {
-            return Err(StorageError::RecoveryRequired);
-        }
-        let file = self
-            .directory
-            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
-            .ok_or(StorageError::NotFound)?;
-        let version = self.remember(name, file.stamp)?;
-        Ok(EncryptedSnapshot {
-            bytes: file.bytes,
-            version,
-        })
+        self.read_snapshot_checked(name, |_, _| Ok(()))
     }
     fn commit(
         &self,
@@ -604,6 +591,30 @@ impl<D: Directory> StorageProvider for Transaction<D> {
     ) -> Result<StorageVersion, StorageError> {
         self.commit_receipt(name, encrypted, expected)
             .map(|receipt| receipt.version)
+    }
+}
+
+impl<D: Directory> Transaction<D> {
+    pub(crate) fn read_snapshot_checked(
+        &self,
+        name: &str,
+        check: impl FnOnce(&D::Location, &Stamp) -> Result<(), StorageError>,
+    ) -> Result<EncryptedSnapshot, StorageError> {
+        let paths = self.directory.paths(name)?;
+        let _lock = self.directory.lock(&paths.lock)?;
+        if self.directory.exists(&paths.intent)? {
+            return Err(StorageError::RecoveryRequired);
+        }
+        let file = self
+            .directory
+            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
+            .ok_or(StorageError::NotFound)?;
+        check(&paths.target, &file.stamp)?;
+        let version = self.remember(name, file.stamp)?;
+        Ok(EncryptedSnapshot {
+            bytes: file.bytes,
+            version,
+        })
     }
 }
 
