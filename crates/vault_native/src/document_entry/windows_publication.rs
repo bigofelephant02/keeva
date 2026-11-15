@@ -1,21 +1,32 @@
-//! Native transactional replacement used by Windows storage acceptance.
-use super::{file_identity, file_write_times, park_transaction_probe_at};
+//! Windows transactional file publication. The caller owns authorization.
+use super::{file_identity, file_write_times};
 use std::io::Read;
+use std::os::windows::io::{AsRawHandle, OwnedHandle, RawHandle};
 
-type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
+pub(super) struct PreparedReplacement(OwnedHandle);
 
-pub(super) fn transactional_replace_probe(
+impl PreparedReplacement {
+    pub(super) fn commit(&self) -> std::io::Result<()> {
+        #[link(name = "ktmw32")]
+        unsafe extern "system" {
+            fn CommitTransaction(transaction: RawHandle) -> i32;
+        }
+        if unsafe { CommitTransaction(self.0.as_raw_handle()) } == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn prepare_replacement(
     replacement: vault_storage::windows_transaction::WindowsReplacement<'_>,
-    fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
-) -> std::io::Result<()> {
+    after_validation: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<PreparedReplacement> {
     use sha2::{Digest, Sha256};
     use std::{
         fs::File,
         io,
-        os::windows::{
-            ffi::OsStrExt,
-            io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle},
-        },
+        os::windows::{ffi::OsStrExt, io::FromRawHandle},
     };
     #[link(name = "ktmw32")]
     unsafe extern "system" {
@@ -28,7 +39,6 @@ pub(super) fn transactional_replace_probe(
             timeout: u32,
             description: *const u16,
         ) -> RawHandle;
-        fn CommitTransaction(transaction: RawHandle) -> i32;
         fn RollbackTransaction(transaction: RawHandle) -> i32;
     }
     #[link(name = "kernel32")]
@@ -127,7 +137,7 @@ pub(super) fn transactional_replace_probe(
     {
         return Err(conflict());
     }
-    park_transaction_probe_at("NativeFilesVerified")?;
+    after_validation()?;
     if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
         return Err(io::Error::last_os_error());
     }
@@ -137,29 +147,5 @@ pub(super) fn transactional_replace_probe(
     if unsafe { DeleteFileTransactedW(displaced.as_ptr(), tx) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    park_transaction_probe_at("BeforeNativeCommit")?;
-    fence(Box::new(|| {
-        if unsafe { CommitTransaction(tx) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
-    }))?;
-    park_transaction_probe_at("AfterNativeCommit")?;
-    Ok(())
-}
-
-pub(super) fn publish_transaction_probe(
-    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
-) -> std::io::Result<()> {
-    publish_transaction_probe_with_fence(mutation, |action| action())
-}
-
-pub(super) fn publish_transaction_probe_with_fence(
-    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
-    fence: impl FnOnce(NamespaceAction<'_>) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    match mutation.replacement() {
-        Some(replacement) => transactional_replace_probe(replacement, fence),
-        None => fence(Box::new(|| mutation.execute())),
-    }
+    Ok(PreparedReplacement(transaction))
 }
