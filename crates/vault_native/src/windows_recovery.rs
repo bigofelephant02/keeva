@@ -1,13 +1,16 @@
 use crate::api::{BridgeRecoveryState, BridgeRecoveryStateError as Error};
 use crate::{Status, guard, hosts};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
+use std::{
+    collections::BTreeMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 use vault_application::{
     allocate_handle,
     save::{RecoveryBlob, RecoveryId},
 };
 
-#[derive(Clone)]
 struct Lease {
     owner: u64,
     source: u64,
@@ -17,15 +20,33 @@ struct Lease {
     original: PathBuf,
     cleanup: bool,
     id: RecoveryId,
+    active: Mutex<bool>,
 }
 
-static LEASES: Mutex<BTreeMap<u64, Lease>> = Mutex::new(BTreeMap::new());
+impl Lease {
+    fn keep_other_host(&self, owner: u64) -> bool {
+        if self.owner != owner {
+            return true;
+        }
+        self.revoke();
+        false
+    }
+
+    fn revoke(&self) {
+        *self
+            .active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = false;
+    }
+}
+
+static LEASES: Mutex<BTreeMap<u64, Arc<Lease>>> = Mutex::new(BTreeMap::new());
 
 pub fn clear(owner: u64) {
     LEASES
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .retain(|_, lease| lease.owner != owner);
+        .retain(|_, lease| lease.keep_other_host(owner));
 }
 
 /// Both paths are UTF-8 buffers supplied by the native host.
@@ -125,10 +146,10 @@ unsafe fn register_scope(
             return Err(Status::ResourceLimit);
         }
         let handle = allocate_handle().map_err(Status::from)?;
-        leases.retain(|_, lease| lease.owner != owner);
+        leases.retain(|_, lease| lease.keep_other_host(owner));
         leases.insert(
             handle,
-            Lease {
+            Arc::new(Lease {
                 owner,
                 source,
                 epoch: entry.epoch,
@@ -137,7 +158,8 @@ unsafe fn register_scope(
                 original: selected,
                 cleanup,
                 id,
-            },
+                active: Mutex::new(true),
+            }),
         );
         unsafe { out.write(handle) };
         Ok(())
@@ -148,12 +170,11 @@ unsafe fn register_scope(
 pub extern "C" fn kl_recovery_read_scope_unregister(owner: u64, registration: u64) -> u32 {
     guard(|| {
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
-        if leases
+        let lease = leases
             .get(&registration)
-            .is_none_or(|lease| lease.owner != owner)
-        {
-            return Err(Status::InvalidHandle);
-        }
+            .filter(|lease| lease.owner == owner)
+            .ok_or(Status::InvalidHandle)?;
+        lease.revoke();
         leases.remove(&registration);
         Ok(())
     })
@@ -224,10 +245,12 @@ pub(crate) fn cleanup(
     use vault_application::storage::StorageError;
     use vault_storage::windows_recovery::RecoveryDirectory;
 
-    let leases = LEASES.lock().map_err(|_| Failure::Internal)?;
-    let lease = leases
+    let lease = LEASES
+        .lock()
+        .map_err(|_| Failure::Internal)?
         .get(&registration)
         .filter(|lease| lease.owner == owner && lease.source == source && lease.cleanup)
+        .cloned()
         .ok_or(Failure::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Failure::InvalidHandle)?;
     let directory = RecoveryDirectory {
@@ -247,6 +270,7 @@ pub(crate) fn cleanup(
         ticket,
         &lease.original,
         record.fingerprint(),
+        &lease.active,
         |file| {
             crate::document_entry::check_open_file(owner, source, &lease.original, file)
                 .map_err(|_| StorageError::Conflict)

@@ -159,6 +159,7 @@ impl RecoveryDirectory<'_> {
         ticket: vault_application::recovery_retirement::RecoveryRetirementTicket,
         original: &Path,
         fingerprint: [u8; 32],
+        grant: &std::sync::Mutex<bool>,
         check_file: impl FnOnce(&std::fs::File) -> Result<(), StorageError>,
     ) -> Result<(), StorageError> {
         use vault_application::save::RecoveryDisposition;
@@ -171,6 +172,10 @@ impl RecoveryDirectory<'_> {
         check_file(&original_guard)?;
         let observed = &snapshot.bytes;
         let check = || {
+            let active = *grant.lock().map_err(|_| StorageError::Unavailable)?;
+            if !active {
+                return Err(StorageError::Unavailable);
+            }
             host.check_recovery_retirement_original(ticket, observed)
                 .map_err(|_| StorageError::Conflict)
         };
@@ -217,7 +222,13 @@ impl RecoveryDirectory<'_> {
         let staged = stage_encrypted(parent, active_bytes.encoded())?;
         check()?;
         match host
-            .publish_recovery_retirement(ticket, || publish_new_file(staged, &archive))
+            .publish_recovery_retirement(ticket, || {
+                let active = grant.lock().map_err(|_| StorageError::Unavailable)?;
+                if !*active {
+                    return Err(StorageError::Unavailable);
+                }
+                publish_new_file(staged, &archive)
+            })
             .map_err(|_| StorageError::Conflict)?
         {
             Ok(()) | Err(StorageError::Conflict) => {}
@@ -236,9 +247,14 @@ impl RecoveryDirectory<'_> {
             return Err(StorageError::Conflict);
         }
         check()?;
-        host.publish_recovery_retirement(ticket, || std::fs::remove_file(&active))
-            .map_err(|_| StorageError::Conflict)?
-            .map_err(|_| StorageError::CommitUncertain)?;
+        host.publish_recovery_retirement(ticket, || {
+            let granted = grant.lock().map_err(|_| StorageError::Unavailable)?;
+            if !*granted {
+                return Err(StorageError::Unavailable);
+            }
+            std::fs::remove_file(&active).map_err(|_| StorageError::CommitUncertain)
+        })
+        .map_err(|_| StorageError::Conflict)??;
         directory
             .sync_all()
             .map_err(|_| StorageError::CommitUncertain)
@@ -570,12 +586,36 @@ mod tests {
         let ticket = host
             .prepare_recovery_retirement(source, epoch, state.generation)
             .unwrap();
+        let grant = std::sync::Mutex::new(true);
+        assert_eq!(
+            read.retire_saved(
+                &host,
+                ticket,
+                &destination,
+                record.fingerprint(),
+                &grant,
+                |_| {
+                    *grant.lock().unwrap() = false;
+                    Ok(())
+                }
+            ),
+            Err(StorageError::Unavailable)
+        );
+        assert_eq!(
+            RecoveryBlob::read(&read, &id.file_name())
+                .unwrap()
+                .0
+                .fingerprint(),
+            record.fingerprint()
+        );
+        *grant.lock().unwrap() = true;
         for _ in 0..2 {
             read.retire_saved(
                 &host,
                 ticket,
                 &destination,
                 record.fingerprint(),
+                &grant,
                 |_| Ok(()),
             )
             .unwrap();
