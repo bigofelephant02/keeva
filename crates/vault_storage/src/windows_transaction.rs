@@ -34,6 +34,10 @@ enum Mutation<'a> {
 }
 
 impl NamespaceMutation<'_> {
+    pub fn replaces(&self, target: &Path) -> bool {
+        matches!(self.0, Mutation::Rename(_, destination) if destination == target)
+    }
+
     pub fn execute(self) -> io::Result<()> {
         match self.0 {
             Mutation::Rename(from, to) => fs::rename(from, to),

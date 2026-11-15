@@ -170,13 +170,12 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     let directory = tempfile::tempdir().unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
-    let intent = directory.path().join(".keeplune-transaction.intent");
     std::fs::write(&path, b"original").unwrap();
     let transaction = vault_storage::windows_transaction::open_probe(
         &path,
         probe_file_identity,
         |mutation| {
-            if intent.exists() && std::fs::read(&path)? == b"original" {
+            if mutation.replaces(&path) {
                 std::fs::write(&path, b"external")?;
             }
             mutation.execute()
@@ -185,7 +184,7 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
-    assert_eq!(std::fs::read(&path).unwrap(), b"external");
+    assert!(std::fs::read(&path).unwrap() == b"external", "late external write was lost");
     assert!(result.is_err());
 }
 
