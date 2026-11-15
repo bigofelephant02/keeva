@@ -2490,7 +2490,12 @@ pub fn abandon_recovery_unlock(
     {
         super::local::abandon_recovery_unlock_typed(host_handle, session_handle, epoch, writer)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(all(test, windows))]
+    {
+        super::document_entry::windows_save_scope::abandon_restore(host_handle, session_handle, epoch, writer)
+            .map_err(recovery_unlock_error)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(test, windows))))]
     {
         let _ = (host_handle, session_handle, epoch, writer);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)

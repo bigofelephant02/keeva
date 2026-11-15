@@ -971,7 +971,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    let restored = restore("fixture-only").unwrap();
+    let abandoned = restore("fixture-only").unwrap();
+    crate::api::abandon_recovery_unlock(
+        restart_owner, abandoned.session_handle, abandoned.epoch, abandoned.writer,
+    ).unwrap();
+    assert!(restored_host.session_revision(vault_application::SessionToken {
+        handle: abandoned.session_handle, epoch: abandoned.epoch,
+    }).is_err());
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    let restore_registration = windows_save_scope::register_restore(
+        restart_owner, source, canonical.clone(), directory.path().to_owned(), transaction.clone(),
+    ).unwrap();
+    let restored = crate::api::restore_vault(
+        restart_owner, source, restore_registration, "fixture-only".into(),
+    ).unwrap();
     assert_eq!(restored.registration, restore_registration);
     let mut forged = restored.clone();
     forged.epoch = 0;

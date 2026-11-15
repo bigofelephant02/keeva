@@ -760,3 +760,40 @@ pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<
     restores.remove(&value.registration);
     Ok(())
 }
+
+pub(crate) fn abandon_restore(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    writer: u64,
+) -> Result<(), crate::Status> {
+    use crate::Status;
+    let host = crate::hosts().get(owner)?;
+    let token = vault_application::SessionToken {
+        handle: session,
+        epoch,
+    };
+    let scope = {
+        let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
+        let id = restores
+            .iter()
+            .find_map(|(&id, scope)| {
+                let pending = scope.pending.lock().ok()?;
+                pending
+                    .as_ref()
+                    .filter(|value| {
+                        value.host == owner
+                            && value.session_handle == session
+                            && value.epoch == epoch
+                            && value.writer == writer
+                    })
+                    .map(|_| id)
+            })
+            .ok_or(Status::InvalidHandle)?;
+        restores.remove(&id).ok_or(Status::InvalidHandle)?
+    };
+    let _ = host.save_detach(writer);
+    crate::close_session_token_in(owner, &host, token)?;
+    drop(scope);
+    Ok(())
+}
