@@ -1243,7 +1243,9 @@ void main() {
       model.unlock('synthetic-password'),
       throwsA(isA<UnimplementedError>()),
     );
-    expect(window.value.operation, operation);
+    // Starting authentication advances the operation once. The failed exit
+    // must not advance it again by retiring the window session.
+    expect(window.value.operation, operation + 1);
     expect(core.unlocks, 0);
   });
 
