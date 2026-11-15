@@ -198,6 +198,26 @@ pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(
 mod tests {
     use super::*;
 
+    #[cfg(windows)]
+    #[test]
+    fn private_index_rejects_a_file_symlink() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("synthetic.json");
+        std::fs::write(&target, b"[]").unwrap();
+        assert!(require_private_file(&private_options().open(&target).unwrap()).is_ok());
+
+        let index = root.path().join(INDEX);
+        match std::os::windows::fs::symlink_file(&target, index) {
+            Ok(()) => {}
+            Err(error) if error.raw_os_error() == Some(1314) => {
+                eprintln!("skipped symlink assertion: Windows denied symlink creation");
+                return;
+            }
+            Err(error) => panic!("could not create synthetic file symlink: {error}"),
+        }
+        assert!(matches!(load(root.path()), Err(Error::InvalidDatabase)));
+    }
+
     fn entry(reference: &str, filename: &str) -> Entry {
         Entry {
             reference: reference.into(),
