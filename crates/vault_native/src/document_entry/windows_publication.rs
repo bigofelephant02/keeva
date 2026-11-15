@@ -195,3 +195,21 @@ pub(super) fn publish(
     fence(Box::new(|| prepared.commit()))?;
     checkpoint("AfterNativeCommit")
 }
+
+pub(super) fn publish_save(
+    mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
+    host: &vault_application::CoreHost,
+    ticket: vault_application::save::SaveTicket,
+    before_fence: impl FnOnce(),
+    checkpoint: impl Fn(&str) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    publish(
+        mutation,
+        |action| {
+            before_fence();
+            host.save_publication(ticket, action)
+                .map_err(|_| std::io::ErrorKind::PermissionDenied)?
+        },
+        checkpoint,
+    )
+}

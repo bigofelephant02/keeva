@@ -496,13 +496,17 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_storage::windows_transaction::open_probe(&path, transaction_file_stamp, |mutation| {
             let ticket = *publication.lock().unwrap();
             if let Some((host, ticket)) = ticket {
-                return publish_transaction_probe_with_fence(mutation, |action| {
-                    if revoke_before_commit.swap(false, Ordering::SeqCst) {
-                        host.lock_sessions().unwrap();
-                    }
-                    host.save_publication(ticket, action)
-                        .map_err(|_| std::io::ErrorKind::PermissionDenied)?
-                });
+                return windows_publication::publish_save(
+                    mutation,
+                    host,
+                    ticket,
+                    || {
+                        if revoke_before_commit.swap(false, Ordering::SeqCst) {
+                            host.lock_sessions().unwrap();
+                        }
+                    },
+                    park_transaction_probe_at,
+                );
             }
             publish_transaction_probe(mutation)
         })
