@@ -1122,10 +1122,8 @@ void main() {
     addTearDown(model.dispose);
 
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
-    await expectLater(
-      model.unlock('synthetic-password'),
-      throwsA(isA<UnimplementedError>()),
-    );
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.error, contains('上次修改仍保留在恢复记录中'));
     expect(model.unlocked, isFalse);
     expect(core.inspections, 1);
     expect(core.unlocks, 0);
