@@ -178,14 +178,16 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     };
     std::fs::write(&path, first).unwrap();
     let editor = vault_application::CoreHost::default();
+    let restored_host = vault_application::CoreHost::default();
     let publication = std::sync::Mutex::new(None);
     let transaction =
         vault_storage::windows_transaction::open_probe(&path, probe_file_identity, |mutation| {
             let ticket = *publication.lock().unwrap();
-            if let Some(ticket) = ticket {
-                return editor
-                    .save_publication(ticket, || mutation.execute())
-                    .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
+            if let Some((host, ticket)) = ticket {
+                return vault_application::CoreHost::save_publication(host, ticket, || {
+                    mutation.execute()
+                })
+                .map_err(|_| std::io::ErrorKind::PermissionDenied)?;
             }
             mutation.execute()
         })
@@ -268,7 +270,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.commit_with_hook(name, plan.encrypted(), Some(base.version), |stage| {
             if stage == Stage::BeforePublish {
                 editor.save_begin(plan.ticket).unwrap();
-                *publication.lock().unwrap() = Some(plan.ticket);
+                *publication.lock().unwrap() = Some((&editor, plan.ticket));
                 editor.lock_sessions().unwrap();
             }
             Ok(())
@@ -498,6 +500,41 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             .unwrap(),
         vault_application::save::SaveResolution::OriginalPresent
     );
+    editor.shutdown();
+    let source = restored_host.source_create().unwrap();
+    let original = transaction.read_snapshot(name).unwrap();
+    let source_ticket = restored_host.source_read_begin(source).unwrap();
+    restored_host
+        .source_read_publish(source_ticket, &original.bytes)
+        .unwrap();
+    let draft = read_draft().unwrap();
+    let restore = |password| {
+        restored_host.unlock_recovery_source(
+            &vault_kdbx::EditableKdbxCodec,
+            source,
+            recovery_id,
+            &draft,
+            &original,
+            vault_application::UnlockCredentials {
+                password: Some(password),
+                keyfile: None,
+            },
+        )
+    };
+    assert!(matches!(
+        restore("wrong-synthetic"),
+        Err(vault_domain::CoreError::AuthenticationFailed)
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+    let (token, binding) = restore("fixture-only").unwrap();
+    let flow = crate::safe_save_flow::SaveFlow {
+        host: &restored_host,
+        token,
+        binding,
+        authority: restored_host.save_status(binding).unwrap().authority,
+        ..flow
+    };
     let mut backup_path = None;
     assert!(
         flow.run(
@@ -520,14 +557,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             },
             || {
                 let phase = crate::safe_save_flow::commit_recovery(
-                    &editor,
+                    &restored_host,
                     token,
                     binding,
                     Some(1),
                     transaction.read_snapshot(name).unwrap(),
                     read_draft,
                     |ticket, encrypted, version| {
-                        *publication.lock().unwrap() = Some(ticket);
+                        *publication.lock().unwrap() = Some((&restored_host, ticket));
                         let result = transaction.commit_receipt(name, encrypted, Some(version));
                         *publication.lock().unwrap() = None;
                         result
@@ -543,7 +580,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let backup_path = backup_path.unwrap();
     let published = transaction.read_snapshot(name).unwrap();
     assert_eq!(published.bytes, plan.encrypted());
-    assert!(editor.save_status(binding).unwrap().is_clean_at(1));
+    assert!(restored_host.save_status(binding).unwrap().is_clean_at(1));
     let retry = crate::safe_save_flow::SaveFlow {
         initially_clean: true,
         ..flow
