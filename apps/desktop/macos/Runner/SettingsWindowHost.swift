@@ -76,12 +76,12 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         guard let operation = self.settingsOperation(call.arguments) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        self.chooseBackupLocation(main, operation: operation, result: result)
+        self.chooseBackupLocation(operation: operation, result: result)
       case "useDefaultBackupLocation":
         guard let operation = self.settingsOperation(call.arguments) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        guard self.backupLocationPanel == nil, main.canUseCommands else {
+        guard self.backupLocationPanel == nil else {
           result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
         }
         if self.writeBackupLocation(operation, result: result,
@@ -142,8 +142,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
   }
 
-  private func chooseBackupLocation(_ main: MainFlutterWindow, operation: String, result: @escaping FlutterResult) {
-    guard backupLocationPanel == nil, main.canUseCommands else {
+  private func chooseBackupLocation(operation: String, result: @escaping FlutterResult) {
+    guard backupLocationPanel == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
     let presentation = quickPresentationID
@@ -159,7 +159,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     let location = NativeBackupDirectory.locationSnapshot()
     if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
     publishSnapshot()
-    panel.beginSheetModal(for: window) { [weak self, weak main] response in
+    panel.beginSheetModal(for: window) { [weak self] response in
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
@@ -175,12 +175,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard let url = panel.url else {
         result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
       }
-      guard let main else {
+      guard self.vaultWindow?.settingsPresentation != nil else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
-      }
-      guard main.canUseCommands else {
-        result(FlutterError(code: "busy", message: "请等待当前操作完成后重新选择", details: nil))
-        return
       }
       self.writeBackupLocation(operation, result: result,
           failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
@@ -192,7 +188,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func snapshot(backupLocation: [String: Any]? = nil) -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
     var location = backupLocation ?? NativeBackupDirectory.locationSnapshot().transport
-    location["canChange"] = main.canUseCommands && backupLocationPanel == nil
+    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPanel == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),

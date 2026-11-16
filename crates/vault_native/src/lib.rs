@@ -324,6 +324,16 @@ pub unsafe extern "C" fn kl_backup_selection_dispose(state: *mut std::ffi::c_voi
 }
 
 /// # Safety
+/// State must be a live backup selection. The snapshot is advisory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_can_change(state: *const std::ffi::c_void) -> u8 {
+    if state.is_null() {
+        return 0;
+    }
+    u8::from(unsafe { &*state.cast::<backup_location::SelectionState>() }.can_change())
+}
+
+/// # Safety
 /// State must be live. The synchronous callback and context must remain valid
 /// for this call. The callback must not reenter this selection's change method.
 #[unsafe(no_mangle)]

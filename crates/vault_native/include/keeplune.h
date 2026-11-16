@@ -201,6 +201,8 @@ uint32_t kl_backup_selection_create(void **state);
 void kl_backup_selection_dispose(void *state);
 /* Synchronous platform preparation; the callback lifetime ends with the call. */
 typedef uint32_t (*KlBackupSelectionPrepare)(void *context);
+/* Advisory availability. The change call checks the same lease atomically. */
+uint8_t kl_backup_selection_can_change(const void *state);
 uint32_t kl_backup_selection_change(void *state, KlBackupSelectionPrepare prepare, void *context);
 uint32_t kl_backup_selection_transition(void *state, uint32_t action,
     uint64_t expected, uint32_t observation, uint64_t *generation, uint32_t *available);

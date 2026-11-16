@@ -111,11 +111,24 @@ mod tests {
     #[test]
     fn backup_change_waits_for_leases_and_commits_only_after_preparation() {
         let state = SelectionState::new();
+        assert!(state.can_change());
         let (original, _) = state.transition(4, 0, 0).unwrap();
-        assert_eq!(state.change(|| panic!("a leased selection cannot change")), Err(Status::Conflict));
+        assert!(!state.can_change());
+        assert_eq!(
+            state.change(|| panic!("a leased selection cannot change")),
+            Err(Status::Conflict)
+        );
         state.transition(7, original, 2).unwrap();
 
-        assert_eq!(state.change(|| Err(Status::StorageUnavailable)), Err(Status::StorageUnavailable));
+        assert!(state.can_change());
+        assert_eq!(
+            state.change(|| {
+                assert!(!state.can_change());
+                Err(Status::StorageUnavailable)
+            }),
+            Err(Status::StorageUnavailable)
+        );
+        assert!(state.can_change());
         assert_eq!(state.transition(0, 0, 0), Ok((original, true)));
         state.change(|| Ok(())).unwrap();
         assert_eq!(state.transition(4, original, 0), Err(Status::StaleEpoch));
@@ -157,7 +170,16 @@ impl SelectionState {
         }))
     }
 
-    pub(crate) fn change(&self, prepare: impl FnOnce() -> Result<(), Status>) -> Result<(), Status> {
+    pub(crate) fn can_change(&self) -> bool {
+        self.0
+            .lock()
+            .is_ok_and(|state| state.active == 0 && state.changing.is_none())
+    }
+
+    pub(crate) fn change(
+        &self,
+        prepare: impl FnOnce() -> Result<(), Status>,
+    ) -> Result<(), Status> {
         let (next, _) = self.transition(1, 0, 0)?;
         match prepare() {
             Ok(()) => self.transition(2, next, 0).map(|_| ()),
@@ -177,16 +199,21 @@ impl SelectionState {
         let mut state = self.0.lock().map_err(|_| Status::Internal)?;
         match action {
             0 => {} // Snapshot
-            1 => { // Begin change
+            1 => {
+                // Begin change
                 if state.changing.is_some() || state.active != 0 {
                     return Err(Status::Conflict);
                 }
-                let next = state.next_generation.checked_add(1).ok_or(Status::ResourceLimit)?;
+                let next = state
+                    .next_generation
+                    .checked_add(1)
+                    .ok_or(Status::ResourceLimit)?;
                 state.next_generation = next;
                 state.changing = Some(next);
                 return Ok((next, state.available));
             }
-            2 | 3 => { // Publish or cancel change
+            2 | 3 => {
+                // Publish or cancel change
                 if state.changing != Some(expected) {
                     return Err(Status::StaleEpoch);
                 }
@@ -196,7 +223,8 @@ impl SelectionState {
                 }
                 state.changing = None;
             }
-            4 | 5 => { // Acquire lease, optionally only when idle
+            4 | 5 => {
+                // Acquire lease, optionally only when idle
                 if expected != 0 && expected != state.generation {
                     return Err(Status::StaleEpoch);
                 }
@@ -205,12 +233,14 @@ impl SelectionState {
                 }
                 state.active = state.active.checked_add(1).ok_or(Status::ResourceLimit)?;
             }
-            6 => { // Check live generation
+            6 => {
+                // Check live generation
                 if state.changing.is_some() || expected != state.generation {
                     return Err(Status::StaleEpoch);
                 }
             }
-            7 => { // Release lease and apply its platform observation
+            7 => {
+                // Release lease and apply its platform observation
                 if observation > 2 || state.active == 0 || expected != state.generation {
                     return Err(Status::InvalidArgument);
                 }

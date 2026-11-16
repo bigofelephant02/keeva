@@ -103,12 +103,15 @@ struct BackupLocationSmoke {
             let generationStore = MemoryStore(), generationBackend = Backend(defaultURL)
             let selection = NativeBackupLocationSelection(store: generationStore, backend: generationBackend)
             let initial = selection.currentGeneration
+            try check(selection.canChange)
             try selection.withSelectedDirectory(expectedGeneration: initial) { access, capability in
                 try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
+                try check(!selection.canChange)
                 try refuses(.conflict) { try selection.choose(external) }
                 try refuses(.conflict) { try selection.useDefault() }
                 try check(selection.currentGeneration == initial)
             }
+            try check(selection.canChange)
             try selection.choose(external)
             let externalGeneration = selection.currentGeneration
             try check(externalGeneration != initial)

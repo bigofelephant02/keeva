@@ -170,6 +170,7 @@ enum NativeBackupDirectory {
         return support.appendingPathComponent("Keeplune/Backups", isDirectory: true)
     }
     static func locationSnapshot() -> NativeBackupLocationSnapshot { selected.snapshot() }
+    static var canChangeLocation: Bool { selected.canChange }
     static func chooseLocation(_ url: URL) throws { try selected.choose(url) }
     static func useDefaultLocation() throws { try selected.useDefault() }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
@@ -358,6 +359,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         case let .invalidExternal(path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: false)
         }
     }
+    var canChange: Bool { kl_backup_selection_can_change(state) == 1 }
     var currentGeneration: UInt64 {
         (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).generation) ?? 0
     }
