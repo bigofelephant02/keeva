@@ -61,4 +61,4 @@
 
 - 审查固定 Git 提交。从 V1 功能和正式入口列出共享 Flutter、Rust 与平台实现，逐项核对成功、失败、取消、重试、锁定或会话切换后回执。再从原生注册的通道、系统事件和 FFI 入口反查调用者，确认没有绕过正式流程的旧入口。证据使用代码位置。未覆盖的场景和平台缺口明确写出。
 - 改到业务分支时，给出 Rust 的决定点和至少一个对应的失败或撤销场景。Flutter 测试验证交互如何映射 Core 结果。原生实现验证 OS 效果及错误回执。新 UI 接线不需要重写这些决定。
-- `python3 scripts/check_first_principle.py` 已接入 Foundation 验证，检查 Core manifest 中的跨层依赖和桌面 Dart 原生通道的位置。给 Application 加 `vault_kdbx` 依赖、在业务页创建 `MethodChannel` 都是应拒绝的改动。此检查不判断跨层调用承载的语义。修改流程时仍要核对实际分支。当前未配置为 GitHub 合并必需检查。
+- `python3 scripts/check_first_principle.py` 已接入 Foundation 验证和 macOS 构建入口，检查 Core manifest 中的跨层依赖和桌面 Dart 原生通道的位置。给 Application 加 `vault_kdbx` 依赖、在业务页创建 `MethodChannel` 都是应拒绝的改动。此检查不判断跨层调用承载的语义。修改流程时仍要核对实际分支。当前未配置为 GitHub 合并必需检查。

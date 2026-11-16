@@ -91,6 +91,8 @@ class ReleaseBuildTests(unittest.TestCase):
             run_macos.main()
         pub = ['fvm', 'flutter', '--no-version-check', 'pub', 'get']
         build = ['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub']
+        source_guard = ['python3', 'scripts/check_first_principle.py']
+        self.assertLess(commands.index(source_guard), commands.index(pub))
         self.assertEqual(commands.count(pub), 1)
         self.assertEqual(commands.count(build), 1)
         self.assertLess(commands.index(pub), commands.index(build))
