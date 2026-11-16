@@ -44,7 +44,7 @@ struct SelectedDocument {
 }
 
 #[cfg(windows)]
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct DocumentStamp {
     identity: FileIdentity,
     last_write: i64,
@@ -63,7 +63,7 @@ fn document_stamp(file: &std::fs::File) -> Option<DocumentStamp> {
 }
 
 #[cfg(windows)]
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 struct FileIdentity {
     volume: u64,

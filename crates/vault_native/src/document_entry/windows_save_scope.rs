@@ -752,7 +752,32 @@ pub(crate) fn request_for_session(
         let witness = check_save_source(flow, flow.host, scope.source)?;
         Ok(flow.host.check_editing_authorization_live(witness)?)
     })?;
+    #[cfg(feature = "windows-local-write")]
+    check_windows_permissions(&scope)?;
     Ok(request)
+}
+
+#[cfg(feature = "windows-local-write")]
+fn check_windows_permissions(scope: &SaveRegistration) -> Result<(), crate::Status> {
+    use super::{SELECTED_PATHS, document_stamp, windows_writable_handle};
+    use crate::Status;
+    let file = windows_writable_handle(&scope.path).ok_or(Status::StorageUnavailable)?;
+    let current = document_stamp(&file).ok_or(Status::StorageUnavailable)?;
+    let paths = SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;
+    let previous = paths
+        .get(&(scope.owner, scope.source))
+        .filter(|selected| selected.path == scope.path)
+        .and_then(|selected| selected.stamp)
+        .ok_or(Status::StaleEpoch)?;
+    // ACL/attribute changes can invalidate the borrowed scope without changing
+    // the document. The renewal path verifies exact encrypted contents in Core.
+    if current.identity == previous.identity
+        && current.last_write == previous.last_write
+        && current.change_time != previous.change_time
+    {
+        return Err(Status::StorageUnavailable);
+    }
+    Ok(())
 }
 
 /// Identifies an existing native writer scope even after Core has revoked its
@@ -1461,7 +1486,7 @@ pub(crate) fn authorize_editing(
             Some((writer, authority)),
         )?;
         let attempt = host.save_status(writer)?.attempt;
-        let (observed, witness) = if let Some(attempt) = attempt {
+        let (observed, witness, attributes) = if let Some(attempt) = attempt {
             let file = open_registered_path(owner, source, &scope.path)?;
             let stamp = super::document_stamp(&file).ok_or(Status::Conflict)?;
             let file_stamp = transaction_file_stamp(&file)
@@ -1499,16 +1524,25 @@ pub(crate) fn authorize_editing(
                 .reconcile_editing_authorization(witness, writer, attempt, &observed)?
                 .witness;
             selected.stamp = Some(stamp);
-            (observed, witness)
+            (observed, witness, None)
         } else {
-            let observed = observe_selected_transaction(
-                owner,
-                source,
-                &scope.path,
-                scope.transaction.as_ref(),
-            )
-            .map_err(crate::recovery_inspection::storage_status)?;
-            (observed, witness)
+            let file = open_registered_path(owner, source, &scope.path)?;
+            let current = super::document_stamp(&file).ok_or(Status::Conflict)?;
+            let previous = super::SELECTED_PATHS
+                .lock()
+                .map_err(|_| Status::Internal)?
+                .get(&(owner, source))
+                .filter(|selected| selected.path == scope.path)
+                .and_then(|selected| selected.stamp)
+                .filter(|stamp| stamp.identity == current.identity)
+                .ok_or(Status::Conflict)?;
+            let file_stamp = transaction_file_stamp(&file)
+                .map_err(crate::recovery_inspection::storage_status)?;
+            let observed = scope
+                .transaction
+                .read_selected_snapshot(&scope.path, &file_stamp, false)
+                .map_err(crate::recovery_inspection::storage_status)?;
+            (observed, witness, Some((previous, current)))
         };
         host.revoke_editing_authorization(witness)?;
         crate::attachment_stage_store::lifecycle(|| {
@@ -1520,8 +1554,21 @@ pub(crate) fn authorize_editing(
             }
             Ok::<(), Status>(())
         })?;
-        let refreshed =
-            host.reauthorize_editing_authorization(witness, writer, token, &observed)?;
+        let refreshed = if let Some((previous, current)) = attributes {
+            // Publish a metadata-only stamp change only after Core has
+            // reconciled the exact retained ciphertext and session revision.
+            let mut paths = super::SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;
+            let selected = paths
+                .get_mut(&(owner, source))
+                .filter(|selected| selected.path == scope.path && selected.stamp == Some(previous))
+                .ok_or(Status::Conflict)?;
+            let refreshed =
+                host.reauthorize_editing_authorization(witness, writer, token, &observed)?;
+            selected.stamp = Some(current);
+            refreshed
+        } else {
+            host.reauthorize_editing_authorization(witness, writer, token, &observed)?
+        };
         (writer, refreshed.status, refreshed.witness.source_epoch())
     } else {
         if revision != 0 {

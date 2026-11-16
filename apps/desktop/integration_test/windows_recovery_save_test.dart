@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/bridge/editing_authorization.dart';
+import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/platform/composition.dart';
@@ -413,15 +414,36 @@ void main() {
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
       expect(await file.readAsBytes(), original);
       final authorization = platform.editingAuthorizationAccess!;
-      expect(
-        await authorizeVaultEditing(
-          access: authorization,
-          selection: file.path,
-          session: unlocked.session,
-          isCurrent: () => true,
-        ),
-        isTrue,
+      expect((await Process.run('attrib.exe', ['+R', file.path])).exitCode, 0);
+      try {
+        await expectLater(
+          access.scope(unlocked.session),
+          throwsA(isA<PlatformException>()),
+        );
+      } finally {
+        expect(
+          (await Process.run('attrib.exe', ['-R', file.path])).exitCode,
+          0,
+        );
+      }
+      var renewals = 0;
+      final saved = await safeSaveVault(
+        unlocked.session,
+        expectedRevision: 1,
+        access: access,
+        isCurrent: () => true,
+        renewAuthorization: (_) {
+          renewals++;
+          return authorizeVaultEditing(
+            access: authorization,
+            selection: file.path,
+            session: unlocked.session,
+            isCurrent: () => true,
+          );
+        },
       );
+      expect(renewals, 1);
+      expect(saved.phase, core.BridgeSavePhase.clean);
       await expectLater(
         core.safeSave(
           request: request,
@@ -432,12 +454,6 @@ void main() {
       );
       final refreshedRequest = (await access.scope(unlocked.session)).request;
       expect(refreshedRequest.registration, isNot(request.registration));
-      final saved = await core.safeSave(
-        request: refreshedRequest,
-        policy: policy,
-        expectedRevision: BigInt.one,
-      );
-      expect(saved.phase, core.BridgeSavePhase.clean);
       await _runClient('show', file.path, title);
       final exported = File('${appData.parent.path}/exported.bin');
       await _runClient('attachment-export', file.path, title, [
@@ -445,14 +461,6 @@ void main() {
         exported.path,
       ]);
       expect(await exported.readAsBytes(), content);
-      expect(
-        await access.refresh(
-          unlocked.session,
-          writer: unlocked.writer!,
-          revision: 1,
-        ),
-        isTrue,
-      );
       final pending = await core.commitEntryWorkspace(
         request: refreshedRequest,
         expectedRevision: BigInt.one,
