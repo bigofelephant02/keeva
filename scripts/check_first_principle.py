@@ -19,6 +19,15 @@ CORE_PLATFORM = re.compile(
     r'\b(?:std::(?:fs|os|net|process)\b|std::\{[^{};]*\b(?:fs|os|net|process)\b'
     r'|tokio::fs\b|extern\s+"C")'
 )
+# These low-level calls can bypass published source and creation coordinators.
+# Tests and generated bindings may still need direct ABI coverage.
+FLUTTER_WORKFLOW_BYPASS = re.compile(
+    r"\b(?:createDocumentHost|closeDocumentHost|adoptVaultSource|"
+    r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
+    r"runVaultCreation|cancelVaultCreation)\s*\("
+)
+APPLE_WORKFLOW_BYPASS = re.compile(r"\bkl_host_lock_all\s*\(")
+
 NATIVE_CHANNELS = re.compile(
     r'\bcase\s+"[a-zA-Z]\w*"|\.method_name\(\)\s*==\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
@@ -63,15 +72,25 @@ def check(root: Path):
         flutter = root / directory
         for file in sorted(flutter.rglob("*.dart")):
             relative = file.relative_to(flutter).parts
-            if directory.startswith("apps/") and (
-                relative[0] == "platform" or relative[:2] == ("src", "rust")
-            ):
+            is_app = directory.startswith("apps/")
+            if is_app and relative[:2] == ("src", "rust"):
                 continue
             source = file.read_text(encoding="utf-8")
-            for pattern in (CHANNEL_TYPES, PLATFORM_IMPORTS):
-                for found in pattern.finditer(source):
-                    line = source.count("\n", 0, found.start()) + 1
-                    yield f"{file.relative_to(root)}:{line}: route OS operations through lib/platform"
+            if not is_app or relative[0] != "platform":
+                for pattern in (CHANNEL_TYPES, PLATFORM_IMPORTS):
+                    for found in pattern.finditer(source):
+                        line = source.count("\n", 0, found.start()) + 1
+                        yield f"{file.relative_to(root)}:{line}: route OS operations through lib/platform"
+            for found in FLUTTER_WORKFLOW_BYPASS.finditer(source):
+                line = source.count("\n", 0, found.start()) + 1
+                yield f"{file.relative_to(root)}:{line}: use the Rust source or creation coordinator"
+
+    for directory in ("apps/desktop/macos/Runner", "native/apple"):
+        for file in sorted((root / directory).rglob("*.swift")):
+            source = file.read_text(encoding="utf-8")
+            for found in APPLE_WORKFLOW_BYPASS.finditer(source):
+                line = source.count("\n", 0, found.start()) + 1
+                yield f"{file.relative_to(root)}:{line}: use scoped source retirement with its Rust receipt"
 
 
 def inventory(root: Path):

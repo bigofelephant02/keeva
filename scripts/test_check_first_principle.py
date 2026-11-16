@@ -39,5 +39,17 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertTrue(any("os.dart:1" in failure for failure in failures))
 
 
+    def test_source_and_creation_coordinators_cannot_be_bypassed(self):
+        self.write("apps/desktop/lib/platform/documents.dart", "core.createDocumentHost();")
+        self.write("apps/desktop/lib/src/rust/api.dart", "int createDocumentHost() => 0;")
+        self.write("apps/desktop/macos/Runner/Bridge.swift", "_ = kl_host_lock_all(host)")
+        self.write("native/apple/Source.swift", "_ = kl_scoped_source_retire(host, nil, 0)")
+        self.write("foundation/harness/smoke.swift", "_ = kl_host_lock_all(host)")
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertIn("platform/documents.dart:1", failures[0])
+        self.assertIn("Runner/Bridge.swift:1", failures[1])
+
+
 if __name__ == "__main__":
     unittest.main()

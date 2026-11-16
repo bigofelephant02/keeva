@@ -63,4 +63,6 @@
 - 改到业务分支时，给出 Rust 的决定点和至少一个对应的失败或撤销场景。Flutter 测试验证交互如何映射 Core 结果。原生实现验证 OS 效果及错误回执。新 UI 接线不需要重写这些决定。
 - `python3 scripts/check_first_principle.py` 已接入 Foundation 验证和 macOS 构建入口，检查 Core manifest 的跨层依赖、Core 直接调用 OS 接口、Flutter 及共享组件绕过平台接口的原生通道与 I/O 导入。给 Application 加 `vault_kdbx` 依赖、在业务页创建 `MethodChannel` 都是应拒绝的改动。此检查不判断跨层调用承载的语义。修改流程时仍要核对实际分支。当前未配置为 GitHub 合并必需检查。
 
+- 选库和创建路径使用 Rust 的协调入口。源码门禁拒绝 Flutter 从低层接口自行建主机、接管来源或推进创建，也拒绝 macOS 绕过 Rust 撤销回执直接调用全量锁定接口。生成绑定和独立 ABI 测试可以覆盖低层接口。新增同类工作流时优先删除正式路径不再需要的低层桥接入口。
+
 - 全量复查时可用 `python3 scripts/check_first_principle.py --inventory` 枚举原生入口候选，逐条回查共享调用者或保留理由。动态注册、FFI 回调、生命周期事件和失败分支继续从源码追踪。清单用于缩小漏查范围，不能证明业务链覆盖。
