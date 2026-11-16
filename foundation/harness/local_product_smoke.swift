@@ -61,14 +61,15 @@ private func scopedSelection(_ encrypted: Data) throws {
     var revoked: UInt64 = 0, cancelledHost: UInt64 = 0
     try check(kl_scoped_selection_begin(&revoked) == KL_OK)
     defer { _ = kl_scoped_selection_revoke(revoked) }
-    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, &cancelledHost) == KL_CONFLICT)
+    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, 0, &cancelledHost) == KL_CONFLICT)
     try identity.withUnsafeBufferPointer { actual in
         try wrong.withUnsafeBufferPointer { expected in
             try check(kl_scoped_selection_ready(revoked, actual.baseAddress, expected.baseAddress) == KL_CONFLICT)
         }
         try check(kl_scoped_selection_ready(revoked, actual.baseAddress, actual.baseAddress) == KL_OK)
     }
-    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, &cancelledHost) == KL_OK)
+    try check(kl_scoped_selection_prepare(revoked, previous, previous, 1, 1, &cancelledHost) == KL_INVALID_ARGUMENT)
+    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, 0, &cancelledHost) == KL_OK)
     let cancelledSource = try source(cancelledHost, encrypted)
     try check(kl_scoped_selection_revoke(revoked) == KL_OK)
     try check(kl_scoped_selection_commit(revoked, cancelledSource, previous) == KL_STALE_EPOCH)
@@ -82,7 +83,7 @@ private func scopedSelection(_ encrypted: Data) throws {
     try identity.withUnsafeBufferPointer {
         try check(kl_scoped_selection_ready(adopted, $0.baseAddress, nil) == KL_OK)
     }
-    try check(kl_scoped_selection_prepare(adopted, previous, 0, 0, &candidate) == KL_OK)
+    try check(kl_scoped_selection_prepare(adopted, previous, 0, 0, 0, &candidate) == KL_OK)
     let prepared = try source(candidate, encrypted)
     try check(kl_scoped_selection_commit(adopted, prepared, 0) == KL_STALE_EPOCH)
     try check(kl_scoped_selection_commit(adopted, prepared, previous) == KL_OK)

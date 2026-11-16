@@ -267,9 +267,10 @@ class CoreBridge {
             guard status == KL_OK else { throw NativeCoreFailure(status: status) }
         }
 
-        func prepare(previous: UInt64, creationRequest: UInt64, registration: UInt64) throws -> UInt64 {
+        func prepare(previous: UInt64, creationHost: UInt64,
+                     creationRequest: UInt64, registration: UInt64) throws -> UInt64 {
             var host: UInt64 = 0
-            let status = kl_scoped_selection_prepare(ticket, previous, creationRequest, registration, &host)
+            let status = kl_scoped_selection_prepare(ticket, previous, creationHost, creationRequest, registration, &host)
             guard status == KL_OK else { throw NativeCoreFailure(status: status) }
             return host
         }
@@ -777,7 +778,8 @@ class CoreBridge {
                 throw FileAccessFailure.revoked
             }
             candidateHost = try intent.prepare(
-                previous: host, creationRequest: candidate.creation?.request ?? 0,
+                previous: host, creationHost: candidate.creation?.choice.scope.host ?? 0,
+                creationRequest: candidate.creation?.request ?? 0,
                 registration: candidate.creation?.choice.scope.registration ?? 0)
             if let creation = candidate.creation {
                 let status = endCreation(creation.choice)

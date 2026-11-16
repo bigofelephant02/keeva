@@ -130,6 +130,7 @@ pub unsafe extern "C" fn kl_scoped_selection_ready(
 pub unsafe extern "C" fn kl_scoped_selection_prepare(
     ticket: u64,
     previous: u64,
+    creation_host: u64,
     creation_request: u64,
     creation_registration: u64,
     out_host: *mut u64,
@@ -140,9 +141,16 @@ pub unsafe extern "C" fn kl_scoped_selection_prepare(
         }
         unsafe { out_host.write(0) };
         with_intent(ticket, |intent| {
-            if creation_request != 0 || creation_registration != 0 {
+            if (creation_host, creation_request, creation_registration) != (0, 0, 0) {
+                if creation_host == 0
+                    || creation_host == previous
+                    || creation_request == 0
+                    || creation_registration == 0
+                {
+                    return Err(Status::InvalidArgument);
+                }
                 crate::local::vault_creation::verify_created_receipt(
-                    previous,
+                    creation_host,
                     creation_request,
                     creation_registration,
                 )?;

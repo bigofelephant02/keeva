@@ -166,8 +166,10 @@ typedef uint32_t (*KlScopedSelectionEffect)(void *context);
 uint32_t kl_scoped_selection_begin(uint64_t *out_ticket);
 /* source and optional expected are 32-byte stable locator identities. */
 uint32_t kl_scoped_selection_ready(uint64_t ticket, const uint8_t *source, const uint8_t *expected);
+/* An optional creation receipt belongs to its own host, distinct from previous. */
 uint32_t kl_scoped_selection_prepare(uint64_t ticket, uint64_t previous,
-    uint64_t creation_request, uint64_t creation_registration, uint64_t *out_host);
+    uint64_t creation_host, uint64_t creation_request,
+    uint64_t creation_registration, uint64_t *out_host);
 uint32_t kl_scoped_selection_commit(uint64_t ticket, uint64_t source, uint64_t current);
 uint32_t kl_scoped_selection_discard(uint64_t ticket);
 uint32_t kl_scoped_selection_revoke(uint64_t ticket);
