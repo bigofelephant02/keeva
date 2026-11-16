@@ -24,12 +24,15 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
-  void RequestClose(bool conflict_exit, std::function<void(bool)> completion);
+  void RequestClose();
+  bool PostApprovedClose();
   // The project to run.
   flutter::DartProject project_;
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+  std::function<bool(UINT, WPARAM)> clipboard_event_;
+  HWND notification_window_ = nullptr;
   bool session_notifications_ = false;
   bool listening_for_lock_ = false;
   bool workspace_ready_ = false;

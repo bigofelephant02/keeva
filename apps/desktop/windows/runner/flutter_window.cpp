@@ -8,7 +8,8 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
-void RegisterWindowsVaultMethods(flutter::BinaryMessenger* messenger, HWND owner);
+std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
+    flutter::BinaryMessenger* messenger, HWND owner);
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -31,7 +32,8 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
-  RegisterWindowsVaultMethods(flutter_controller_->engine()->messenger(), GetHandle());
+  clipboard_event_ = RegisterWindowsVaultMethods(
+      flutter_controller_->engine()->messenger(), GetHandle());
   flutter::MethodChannel<flutter::EncodableValue> workspace_channel(
       flutter_controller_->engine()->messenger(), "dev.keeplune/window",
       &flutter::StandardMethodCodec::GetInstance());
@@ -54,11 +56,13 @@ bool FlutterWindow::OnCreate() {
         result->Error("appearance_unavailable");
       }
     } else if (call.method_name() == "requestApplicationExit") {
-      std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>> reply(std::move(result));
-      RequestClose(true, [reply](bool approved) {
-        if (approved) reply->Success();
-        else reply->Error("window_close_unavailable");
-      });
+      // The shared document workflow invokes this after user confirmation
+      // and successful session retirement.
+      if (workspace_ready_ && PostApprovedClose()) {
+        result->Success();
+      } else {
+        result->Error("window_close_unavailable");
+      }
 #ifdef KEELUNE_HEADLESS_INTEGRATION
     } else if (call.method_name() == "inspectSyntheticWindow") {
       const RECT client = GetClientArea();
@@ -73,8 +77,9 @@ bool FlutterWindow::OnCreate() {
       result->NotImplemented();
     }
   });
+  notification_window_ = GetHandle();
   session_notifications_ =
-      WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION) != FALSE;
+      WTSRegisterSessionNotification(notification_window_, NOTIFY_FOR_THIS_SESSION) != FALSE;
   flutter::MethodChannel<flutter::EncodableValue> lock_channel(
       flutter_controller_->engine()->messenger(), "dev.keeplune/session-lock",
       &flutter::StandardMethodCodec::GetInstance());
@@ -141,10 +146,15 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   if (session_notifications_) {
-    WTSUnRegisterSessionNotification(GetHandle());
+    WTSUnRegisterSessionNotification(notification_window_);
     session_notifications_ = false;
   }
+  notification_window_ = nullptr;
   listening_for_lock_ = false;
+  if (clipboard_event_) {
+    clipboard_event_(WM_DESTROY, 0);
+    clipboard_event_ = {};
+  }
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -152,22 +162,23 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
-void FlutterWindow::RequestClose(bool conflict_exit,
-                                 std::function<void(bool)> completion) {
-  if (!flutter_controller_ || !workspace_ready_ || close_pending_ || close_approved_) {
-    completion(false);
-    return;
-  }
+bool FlutterWindow::PostApprovedClose() {
+  if (close_approved_) return true;
+  close_approved_ = PostMessageW(GetHandle(), WM_CLOSE, 0, 0) != FALSE;
+  return close_approved_;
+}
+
+void FlutterWindow::RequestClose() {
+  if (close_pending_) return;
   close_pending_ = true;
   using Value = flutter::EncodableValue;
-  auto finish = [this, completion = std::move(completion)](bool approved) {
+  const auto finish = [this](bool approved) {
     close_pending_ = false;
-    close_approved_ = approved && PostMessageW(GetHandle(), WM_CLOSE, 0, 0) != FALSE;
-    completion(close_approved_);
+    if (approved) PostApprovedClose();
   };
   flutter::MethodChannel<Value> channel(flutter_controller_->engine()->messenger(),
       "dev.keeplune/window", &flutter::StandardMethodCodec::GetInstance());
-  channel.InvokeMethod("requestClose", std::make_unique<Value>(conflict_exit),
+  channel.InvokeMethod("requestClose", std::make_unique<Value>(false),
       std::make_unique<flutter::MethodResultFunctions<Value>>(
           [finish](const Value* response) {
             const auto* approved = response ? std::get_if<bool>(response) : nullptr;
@@ -181,9 +192,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (clipboard_event_ && clipboard_event_(message, wparam)) return 0;
   if (message == WM_CLOSE && flutter_controller_ && workspace_ready_ &&
       !close_approved_) {
-    RequestClose(false, [](bool) {});
+    RequestClose();
     return 0;
   }
   if (flutter_controller_ && listening_for_lock_ &&
