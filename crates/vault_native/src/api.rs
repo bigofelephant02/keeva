@@ -1118,6 +1118,21 @@ pub fn query_save_state(
 }
 /// Stage a pure master password only after a mandatory high-risk protection
 /// point. The caller saves precisely the returned candidate revision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeCredentialPreparationError {
+    Dirty,
+    Uncertain,
+    StateUnavailable,
+}
+
+pub async fn prepare_credential_change(
+    read: impl Fn() -> DartFnFuture<Option<BridgeSaveState>>,
+    save: impl Fn(u64) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<Option<BridgeSaveState>, BridgeCredentialPreparationError> {
+    super::save_handoff::prepare_credentials(read, save, is_current).await
+}
+
 pub fn change_master_password(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,

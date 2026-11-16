@@ -108,10 +108,17 @@ where
             if matches!(error, BridgeSaveError::ExternalModification)
                 && let Ok(owner) = crate::hosts().get(host)
             {
-                let _ = owner.record_save_conflict(vault_application::SessionToken { handle: session, epoch });
+                let _ = owner.record_save_conflict(vault_application::SessionToken {
+                    handle: session,
+                    epoch,
+                });
             }
-            BridgeSaveHandoffResult { saved: None, error: Some(error), failure: None }
-        },
+            BridgeSaveHandoffResult {
+                saved: None,
+                error: Some(error),
+                failure: None,
+            }
+        }
         Err(Failure::Code(code)) => BridgeSaveHandoffResult {
             saved: None,
             error: None,
@@ -241,7 +248,11 @@ where
     let Some(request) = host.begin_save_conflict_exit(token)? else {
         return Ok(false);
     };
-    struct ExitRequest<'a>(&'a vault_application::CoreHost, vault_application::SessionToken, u64);
+    struct ExitRequest<'a>(
+        &'a vault_application::CoreHost,
+        vault_application::SessionToken,
+        u64,
+    );
     impl Drop for ExitRequest<'_> {
         fn drop(&mut self) {
             self.0.close_save_conflict_exit(self.1, self.2);
@@ -260,4 +271,95 @@ where
         return Err(BridgeReadError::RetirementUnconfirmed);
     }
     Ok(exit().await)
+}
+
+pub(crate) async fn prepare_credentials<R, RF, S, SF, C, CF>(
+    read: R,
+    save: S,
+    current: C,
+) -> Result<Option<crate::api::BridgeSaveState>, crate::api::BridgeCredentialPreparationError>
+where
+    R: Fn() -> RF,
+    RF: std::future::Future<Output = Option<crate::api::BridgeSaveState>>,
+    S: Fn(u64) -> SF,
+    SF: std::future::Future<Output = bool>,
+    C: Fn() -> CF,
+    CF: std::future::Future<Output = bool>,
+{
+    use crate::api::{BridgeCredentialPreparationError as Error, BridgeSavePhase};
+
+    if !current().await {
+        return Ok(None);
+    }
+    let first = read().await;
+    if !current().await {
+        return Ok(None);
+    }
+    let mut state = first.ok_or(Error::StateUnavailable)?;
+    if state.phase == BridgeSavePhase::Uncertain {
+        return Err(Error::Uncertain);
+    }
+    let clean = |state: &crate::api::BridgeSaveState| {
+        state.phase == BridgeSavePhase::Clean && state.revision == state.saved_revision
+    };
+    if state.phase == BridgeSavePhase::Dirty && state.revision > state.saved_revision {
+        let (revision, epoch) = (state.revision, state.epoch);
+        let saved = save(revision).await;
+        if !current().await {
+            return Ok(None);
+        }
+        if !saved {
+            return Err(Error::StateUnavailable);
+        }
+        let reread = read().await;
+        if !current().await {
+            return Ok(None);
+        }
+        state = reread.ok_or(Error::StateUnavailable)?;
+        if state.epoch != epoch || state.revision != revision || !clean(&state) {
+            return Err(Error::StateUnavailable);
+        }
+    }
+    if !clean(&state) {
+        return Err(Error::Dirty);
+    }
+    Ok(Some(state))
+}
+
+#[cfg(test)]
+mod credential_tests {
+    use super::prepare_credentials;
+    use crate::api::{BridgeCredentialPreparationError as Error, BridgeSavePhase, BridgeSaveState};
+    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use std::{cell::Cell, future::ready};
+
+    #[test]
+    fn credential_change_rejects_a_different_revision_after_prerequisite_save() {
+        let read_count = Cell::new(0);
+        let saves = Cell::new(0);
+        let outcome = block_on(prepare_credentials(
+            || {
+                let first = read_count.replace(read_count.get() + 1) == 0;
+                ready(Some(BridgeSaveState {
+                    epoch: 7,
+                    revision: if first { 4 } else { 5 },
+                    saved_revision: if first { 3 } else { 5 },
+                    phase: if first {
+                        BridgeSavePhase::Dirty
+                    } else {
+                        BridgeSavePhase::Clean
+                    },
+                }))
+            },
+            |revision| {
+                assert_eq!(revision, 4);
+                saves.set(saves.get() + 1);
+                ready(true)
+            },
+            || ready(true),
+        ));
+        assert!(matches!(outcome, Err(Error::StateUnavailable)));
+        assert_eq!(read_count.get(), 2);
+        assert_eq!(saves.get(), 1);
+    }
 }

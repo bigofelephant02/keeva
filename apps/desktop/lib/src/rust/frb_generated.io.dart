@@ -245,6 +245,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeSaveState?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeStagedAttachment?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     dynamic raw,
@@ -694,6 +700,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationSubmission dco_decode_bridge_creation_submission(dynamic raw);
+
+  @protected
+  BridgeCredentialPreparationError
+  dco_decode_bridge_credential_preparation_error(dynamic raw);
 
   @protected
   BridgeDocumentSource dco_decode_bridge_document_source(dynamic raw);
@@ -1858,6 +1868,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCredentialPreparationError
+  sse_decode_bridge_credential_preparation_error(SseDeserializer deserializer);
+
+  @protected
   BridgeDocumentSource sse_decode_bridge_document_source(
     SseDeserializer deserializer,
   );
@@ -2965,6 +2979,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
+    FutureOr<BridgeSaveState?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     FutureOr<BridgeStagedAttachment?> Function() self,
     SseSerializer serializer,
@@ -3579,6 +3600,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_creation_submission(
     BridgeCreationSubmission self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_credential_preparation_error(
+    BridgeCredentialPreparationError self,
     SseSerializer serializer,
   );
 

@@ -361,8 +361,16 @@ Future<BridgeSaveState> querySaveState({
   required BridgeSafeSaveRequest request,
 }) => RustLib.instance.api.crateApiQuerySaveState(request: request);
 
-/// Stage a pure master password only after a mandatory high-risk protection
-/// point. The caller saves precisely the returned candidate revision.
+Future<BridgeSaveState?> prepareCredentialChange({
+  required FutureOr<BridgeSaveState?> Function() read,
+  required FutureOr<bool> Function(BigInt) save,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiPrepareCredentialChange(
+  read: read,
+  save: save,
+  isCurrent: isCurrent,
+);
+
 Future<BridgeSaveState> changeMasterPassword({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -2115,6 +2123,10 @@ class BridgeCreationSubmission {
           outcome == other.outcome &&
           error == other.error;
 }
+
+/// Stage a pure master password only after a mandatory high-risk protection
+/// point. The caller saves precisely the returned candidate revision.
+enum BridgeCredentialPreparationError { dirty, uncertain, stateUnavailable }
 
 class BridgeDocumentSource {
   final BigInt host;

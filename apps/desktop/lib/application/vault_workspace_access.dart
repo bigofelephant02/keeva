@@ -525,27 +525,43 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required Future<void> Function(BigInt revision) save,
   }) async {
     bool current() => active && isCommandCurrent();
-    if (!current()) return null;
-    var state = await credentialState(isCommandCurrent: current);
-    if (!current()) return null;
-    if (state.phase == core.BridgeSavePhase.uncertain) {
-      throw PlatformException(code: 'core_15');
+    Object? failure;
+    StackTrace? trace;
+    void observe(Object error, StackTrace stack) {
+      failure = error;
+      trace = stack;
     }
-    if (state.phase == core.BridgeSavePhase.dirty &&
-        state.revision > state.savedRevision) {
-      final revision = state.revision;
-      await save(revision);
-      if (!current()) return null;
-      state = await credentialState(isCommandCurrent: current);
-      if (!current()) return null;
-      if (state.revision != revision || !state.isClean) {
-        throw PlatformException(code: 'credential_state_unavailable');
-      }
+    try {
+      final state = await core.prepareCredentialChange(
+        read: () async {
+          try {
+            return await credentialState(isCommandCurrent: current);
+          } catch (error, stack) {
+            observe(error, stack);
+            return null;
+          }
+        },
+        save: (revision) async {
+          try {
+            await save(revision);
+            return true;
+          } catch (error, stack) {
+            observe(error, stack);
+            return false;
+          }
+        },
+        isCurrent: current,
+      );
+      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+      return state;
+    } on core.BridgeCredentialPreparationError catch (error) {
+      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+      throw PlatformException(code: switch (error) {
+        core.BridgeCredentialPreparationError.dirty => 'dirty',
+        core.BridgeCredentialPreparationError.uncertain => 'core_15',
+        core.BridgeCredentialPreparationError.stateUnavailable => 'credential_state_unavailable',
+      });
     }
-    if (!state.isClean) {
-      throw PlatformException(code: 'dirty');
-    }
-    return state;
   }
 
   Future<int> changeMasterPassword(

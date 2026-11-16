@@ -698,6 +698,36 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSaveState?> crateApiPrepareCredentialChange({
+    required FutureOr<frb.BridgeSaveState?> Function() read,
+    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return null;
+    var state = await read();
+    if (!await isCurrent()) return null;
+    if (state == null) throw frb.BridgeCredentialPreparationError.stateUnavailable;
+    if (state.phase == frb.BridgeSavePhase.uncertain) {
+      throw frb.BridgeCredentialPreparationError.uncertain;
+    }
+    bool clean(frb.BridgeSaveState state) =>
+        state.phase == frb.BridgeSavePhase.clean && state.revision == state.savedRevision;
+    if (state.phase == frb.BridgeSavePhase.dirty && state.revision > state.savedRevision) {
+      final revision = state.revision, epoch = state.epoch;
+      final saved = await save(revision);
+      if (!await isCurrent()) return null;
+      if (!saved) throw frb.BridgeCredentialPreparationError.stateUnavailable;
+      state = await read();
+      if (!await isCurrent()) return null;
+      if (state == null || state.revision != revision || state.epoch != epoch || !clean(state)) {
+        throw frb.BridgeCredentialPreparationError.stateUnavailable;
+      }
+    }
+    if (!clean(state)) throw frb.BridgeCredentialPreparationError.dirty;
+    return state;
+  }
+
+  @override
   Future<frb.BridgeEditingAuthorization> crateApiRunEditingHandoff({
     required BigInt host,
     required BigInt source,
