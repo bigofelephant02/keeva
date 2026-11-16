@@ -31,6 +31,13 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("vault_application depends on vault_kdbx", failures[0])
         self.assertIn("screens/start.dart:2", failures[1])
 
+    def test_rejects_platform_bypass_in_shared_ui_and_os_calls_in_core(self):
+        self.write("packages/keeplune_ui/lib/os.dart", "import 'dart:io';")
+        self.write("crates/vault_domain/src/rules.rs", "use std::fs::File;")
+        failures = list(check(self.root))
+        self.assertTrue(any("rules.rs:1" in failure for failure in failures))
+        self.assertTrue(any("os.dart:1" in failure for failure in failures))
+
 
 if __name__ == "__main__":
     unittest.main()
