@@ -5,9 +5,9 @@ mod windows_mutation_tests;
 #[cfg(any(unix, windows))]
 use std::io::Read;
 
-#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+#[cfg(all(windows, any(test, feature = "windows-local-write")))]
 pub(super) mod windows_publication;
-#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+#[cfg(all(windows, any(test, feature = "windows-local-write")))]
 pub(super) mod windows_save_scope;
 #[cfg(all(test, windows))]
 use windows_save_scope::{observe_selected_transaction, open_transaction};
@@ -928,7 +928,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(editor.save_status(binding).unwrap().attempt.is_none());
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    #[cfg(feature = "windows-write-acceptance")]
+    #[cfg(feature = "windows-local-write")]
     {
         windows_save_scope::close_restore_registration(owner, registration).unwrap();
         let dirty = editor.save_status(binding).unwrap();
@@ -1011,7 +1011,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
     assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
     assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
-    #[cfg(feature = "windows-write-acceptance")]
+    #[cfg(feature = "windows-local-write")]
     {
         let registration = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let close_before_removal = registration.clone();
@@ -1433,7 +1433,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_application::UnlockCredentials { password: Some("fixture-only"), keyfile: None },
     ).unwrap();
     assert!(intent.exists());
-    #[cfg(feature = "windows-write-acceptance")]
+    #[cfg(feature = "windows-local-write")]
     {
         let registration = windows_save_scope::register_restore(
             owner, source, canonical.clone(), directory.path().to_owned(),
@@ -1462,14 +1462,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     crate::api::close_document_host(owner).unwrap();
 }
 
-#[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+#[cfg(all(windows, any(test, feature = "windows-local-write")))]
 pub(super) fn clear_save_registrations(owner: u64) {
     windows_save_scope::clear(owner, None);
 }
 
 #[cfg(windows)]
 pub(crate) fn clear_paths(owner: u64) {
-    #[cfg(any(test, feature = "windows-write-acceptance"))]
+    #[cfg(any(test, feature = "windows-local-write"))]
     windows_save_scope::clear(owner, None);
     SELECTED_PATHS
         .lock()
@@ -1479,7 +1479,7 @@ pub(crate) fn clear_paths(owner: u64) {
 
 #[cfg(windows)]
 pub(crate) fn clear_source_path(owner: u64, source: u64) {
-    #[cfg(any(test, feature = "windows-write-acceptance"))]
+    #[cfg(any(test, feature = "windows-local-write"))]
     windows_save_scope::clear(owner, Some(source));
     SELECTED_PATHS
         .lock()
@@ -1489,9 +1489,26 @@ pub(crate) fn clear_source_path(owner: u64, source: u64) {
 
 /// Probe OS permissions without creating or changing any file. A readable
 /// source remains readable when its file or parent lacks write access.
-#[cfg(all(windows, feature = "windows-write-acceptance"))]
+#[cfg(all(windows, feature = "windows-local-write"))]
 pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
-    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::windows::{fs::{MetadataExt, OpenOptionsExt}, io::{AsRawHandle, RawHandle}};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetVolumeInformationByHandleW(
+            file: RawHandle,
+            volume_name: *mut u16,
+            volume_name_len: u32,
+            serial: *mut u32,
+            max_component: *mut u32,
+            flags: *mut u32,
+            filesystem_name: *mut u16,
+            filesystem_name_len: u32,
+        ) -> i32;
+    }
+    const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
+    const FILE_SUPPORTS_TRANSACTIONS: u32 = 0x00200000;
     let Ok(paths) = SELECTED_PATHS.lock() else {
         return false;
     };
@@ -1504,14 +1521,25 @@ pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
     let Ok(file) = std::fs::OpenOptions::new()
         .write(true)
         .share_mode(7)
-        .custom_flags(0x00200000) // FILE_FLAG_OPEN_REPARSE_POINT
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(&path)
     else {
         return false;
     };
-    if !file.metadata().is_ok_and(|info| info.is_file() && info.file_attributes() & 0x401 == 0)
-        || check_open_file(owner, source, &path, &file).is_err()
+    if !file.metadata().is_ok_and(|info| {
+        info.is_file()
+            && info.file_attributes() & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT) == 0
+    }) || check_open_file(owner, source, &path, &file).is_err()
     {
+        return false;
+    }
+    let mut flags = 0;
+    let null = std::ptr::null_mut();
+    // SAFETY: file is live and only the writable flags output is requested.
+    if unsafe {
+        GetVolumeInformationByHandleW(file.as_raw_handle(), null, 0,
+            std::ptr::null_mut(), std::ptr::null_mut(), &mut flags, null, 0)
+    } == 0 || flags & FILE_SUPPORTS_TRANSACTIONS == 0 {
         return false;
     }
     drop(file);
@@ -1988,9 +2016,9 @@ mod tests {
         #[cfg(windows)]
         {
             use crate::api::BridgeEditingAuthorizationError;
-            #[cfg(feature = "windows-write-acceptance")]
+            #[cfg(feature = "windows-local-write")]
             let expected = BridgeEditingAuthorizationError::InvalidHandle;
-            #[cfg(not(feature = "windows-write-acceptance"))]
+            #[cfg(not(feature = "windows-local-write"))]
             let expected = BridgeEditingAuthorizationError::StorageUnavailable;
             let result = crate::api::authorize_vault_editing(
                 owner,

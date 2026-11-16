@@ -51,13 +51,13 @@ mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 mod safe_save_flow;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 mod entry_workspace_flow;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 mod typed_mutations;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 mod attachment_stage_store;
 mod typed_generator;
 mod typed_history_reads;
@@ -104,7 +104,7 @@ enum Status {
     RecoveryRequired = 14,
     
     CommitUncertain = 15,
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     BackupFailed = 16,
     Internal = 255,
 }
@@ -434,7 +434,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         let result = hosts().get(handle)?.lock_sessions();
         #[cfg(windows)]
         {
-            #[cfg(any(test, feature = "windows-write-acceptance"))]
+            #[cfg(any(test, feature = "windows-local-write"))]
             document_entry::clear_save_registrations(handle);
             windows_creation::clear(handle);
             windows_recovery::clear(handle);
@@ -925,7 +925,7 @@ fn close_session_token_in(
 ) -> Result<(), CoreError> {
     let close = || {
         host.close_token(token)?;
-        #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+        #[cfg(all(windows, any(test, feature = "windows-local-write")))]
         document_entry::windows_save_scope::clear_session(host_handle, token);
         typed_website::clear_session(host_handle, token.handle);
         #[cfg(all(unix, feature = "local-product"))]

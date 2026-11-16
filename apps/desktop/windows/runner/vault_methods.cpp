@@ -756,54 +756,86 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
       RecoveryScope(call.arguments(),
           call.method_name() != "closeDocumentRecoveryReadScope",
           call.method_name() == "prepareDocumentRecoveryCleanupScope", *result);
-#ifdef KEELUNE_HEADLESS_INTEGRATION
     } else if (call.method_name() == "stageAttachment") {
-      using Stage = uint32_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
-          const uint8_t*, size_t, uint8_t*, size_t, size_t*);
       const auto dll = GetModuleHandleW(L"vault_native.dll");
-      const auto stage = dll ? reinterpret_cast<Stage>(
-          GetProcAddress(dll, "kl_windows_acceptance_stage_attachment")) : nullptr;
-      const auto* target = StringArgument(call.arguments(), "syntheticTarget");
+      const auto stage = dll ? reinterpret_cast<decltype(&kl_windows_stage_attachment)>(
+          GetProcAddress(dll, "kl_windows_stage_attachment")) : nullptr;
+      if (!stage) {
+        result->Error("attachment_unavailable");
+        return;
+      }
+      std::string target;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      const auto* synthetic = StringArgument(call.arguments(), "syntheticTarget");
+      if (!synthetic || synthetic->empty()) {
+        result->Error("attachment_unavailable");
+        return;
+      }
+      target = *synthetic;
+#else
+      ChooseFile(owner, *result, nullptr, &target, false);
+#endif
+      if (target.empty()) return;
       uint8_t token[65]{};
       size_t bytes = 0;
-      if (!stage || !target || stage(
+      const auto status = stage(
           ReadIntegerArgument(call.arguments(), "host"),
           ReadIntegerArgument(call.arguments(), "writer"),
           ReadIntegerArgument(call.arguments(), "handle"),
           ReadIntegerArgument(call.arguments(), "epoch"),
           ReadIntegerArgument(call.arguments(), "registration"),
-          reinterpret_cast<const uint8_t*>(target->data()), target->size(),
-          token, sizeof(token), &bytes) != KL_OK) {
-        result->Error("attachment_unavailable");
+          reinterpret_cast<const uint8_t*>(target.data()), target.size(),
+          token, sizeof(token), &bytes);
+      if (status != KL_OK) {
+        result->Error(status == KL_RESOURCE_LIMIT ? "core_9" : "attachment_unavailable");
         return;
       }
-      const auto name = std::filesystem::u8path(*target).filename();
+      const auto name = std::filesystem::u8path(target).filename();
       result->Success(Value(flutter::EncodableMap{
           {Value("name"), Value(Utf8FromUtf16(name.c_str()))},
           {Value("token"), Value(std::string(reinterpret_cast<const char*>(token)))},
           {Value("bytes"), Value(static_cast<int64_t>(bytes))},
       }));
     } else if (call.method_name() == "prepareDocumentRestoreScope") {
-      using Prepare = uint32_t (*)(uint64_t, uint64_t, const uint8_t*, size_t, uint64_t*);
       const auto dll = GetModuleHandleW(L"vault_native.dll");
-      const auto prepare = dll ? reinterpret_cast<Prepare>(
-          GetProcAddress(dll, "kl_windows_acceptance_prepare_restore")) : nullptr;
       const auto host = ReadIntegerArgument(call.arguments(), "host");
       const auto source = ReadIntegerArgument(call.arguments(), "source");
       const auto* selection = StringArgument(call.arguments(), "id");
+      if (!dll || !host || !source || !selection || selection->empty()) {
+        result->Error("write_unavailable");
+        return;
+      }
+      const auto* path = reinterpret_cast<const uint8_t*>(selection->data());
       uint64_t registration = 0;
-      if (prepare && selection && prepare(host, source,
-            reinterpret_cast<const uint8_t*>(selection->data()), selection->size(),
-            &registration) == KL_OK) {
+      uint32_t status = KL_STORAGE_UNAVAILABLE;
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      const auto prepare = reinterpret_cast<decltype(&kl_windows_acceptance_prepare_restore)>(
+          GetProcAddress(dll, "kl_windows_acceptance_prepare_restore"));
+      if (prepare) status = prepare(host, source, path, selection->size(), &registration);
+#else
+      const auto prepare = reinterpret_cast<decltype(&kl_windows_prepare_restore)>(
+          GetProcAddress(dll, "kl_windows_prepare_restore"));
+      const auto root = AppDirectory();
+      if (prepare && !root.empty()) {
+        std::error_code error;
+        std::filesystem::create_directories(root / L"Recovery", error);
+        const auto root_path = Utf8FromUtf16(root.c_str());
+        if (!error && !root_path.empty()) {
+          status = prepare(host, source, path, selection->size(),
+              reinterpret_cast<const uint8_t*>(root_path.data()), root_path.size(),
+              &registration);
+        }
+      }
+#endif
+      if (status == KL_OK) {
         result->Success(Value(static_cast<int64_t>(registration)));
       } else {
-        result->Error("write_unavailable");
+        result->Error(status == KL_CONFLICT ? "core_10" : "write_unavailable");
       }
     } else if (call.method_name() == "closeDocumentRestoreScope") {
-      using Close = uint32_t (*)(uint64_t, uint64_t);
       const auto dll = GetModuleHandleW(L"vault_native.dll");
-      const auto close = dll ? reinterpret_cast<Close>(
-          GetProcAddress(dll, "kl_windows_acceptance_close_restore")) : nullptr;
+      const auto close = dll ? reinterpret_cast<decltype(&kl_windows_close_restore)>(
+          GetProcAddress(dll, "kl_windows_close_restore")) : nullptr;
       const auto host = ReadIntegerArgument(call.arguments(), "host");
       const auto registration = ReadIntegerArgument(call.arguments(), "registration");
       const auto status = close ? close(host, registration) : KL_STORAGE_UNAVAILABLE;
@@ -812,15 +844,6 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
       } else {
         result->Error("write_unavailable");
       }
-#else
-    } else if (call.method_name() == "prepareDocumentRestoreScope" ||
-               call.method_name() == "closeDocumentRestoreScope") {
-      // TODO: Install the production write scope after Windows F2 qualification.
-      result->Error("write_unavailable");
-    } else if (call.method_name() == "stageAttachment") {
-      // Attachment staging requires an authorized document writer.
-      result->Error("attachment_unavailable");
-#endif
     } else if (call.method_name() == "readPreferences") {
       // Windows has no legacy preference store.
       result->Success();

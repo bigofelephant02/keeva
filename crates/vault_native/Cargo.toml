@@ -9,7 +9,8 @@ publish.workspace = true
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
-windows-write-acceptance = ["vault_storage/windows-transaction"]
+windows-local-write = ["vault_storage/windows-transaction"]
+windows-write-acceptance = ["windows-local-write"]
 # Internal acceptance artifact only; absent from local-product.
 acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
 # Product-only local write/recovery ABI; independently qualified before app use.

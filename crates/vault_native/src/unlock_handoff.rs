@@ -378,12 +378,12 @@ pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeR
             Err(BridgeReadError::StaleEpoch)
         }
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         crate::document_entry::windows_save_scope::claim_restore(value)
             .map_err(|_| BridgeReadError::StaleEpoch)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = value;
         Err(BridgeReadError::UnsupportedFormat)
@@ -411,7 +411,7 @@ fn claim_editing(
             Err(BridgeEditingAuthorizationError::StaleEpoch)
         }
     }
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     {
         crate::document_entry::windows_save_scope::confirm_editing(
             value.host, value.source, value.registration,
@@ -419,7 +419,7 @@ fn claim_editing(
             value.writer, value.authority, true,
         ).map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = value;
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)

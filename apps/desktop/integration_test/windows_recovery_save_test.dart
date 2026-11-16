@@ -31,27 +31,6 @@ class _AttachmentChannel extends MethodChannel {
   }
 }
 
-class _RestoreScope implements DocumentRestoreAccess, DocumentEditingAccess {
-  @override
-  Future<int> openRestoreScope(
-    String selection,
-    BigInt host,
-    BigInt source,
-  ) async => (await _channel.invokeMethod<int>('prepareDocumentRestoreScope', {
-    'id': selection,
-    'host': host.toInt(),
-    'source': source.toInt(),
-  }))!;
-
-  @override
-  Future<void> closeRestoreScope(BigInt host, int registration) async {
-    await _channel.invokeMethod<bool>('closeDocumentRestoreScope', {
-      'host': host.toInt(),
-      'registration': registration,
-    });
-  }
-}
-
 Future<void> _runClient(
   String command,
   String path,
@@ -92,10 +71,12 @@ void main() {
       final records = await Directory('${appData.path}/Recovery')
           .create(recursive: true);
       final fixtureFile = File(fixture);
-      final original = await fixtureFile
-          .copy('${fixtureFile.parent.path}/恢复原库.kdbx');
-      final candidate = await fixtureFile
-          .copy('${fixtureFile.parent.path}/恢复草稿.kdbx');
+      final original = await fixtureFile.copy(
+        '${fixtureFile.parent.path}/恢复原库.kdbx',
+      );
+      final candidate = await fixtureFile.copy(
+        '${fixtureFile.parent.path}/恢复草稿.kdbx',
+      );
       const title = 'Synthetic recovered entry';
       await _runClient('add', candidate.path, title);
       final base = await original.readAsBytes();
@@ -136,18 +117,17 @@ void main() {
           source: source,
           selection: original.path,
           password: 'fixture-only',
-          access: _RestoreScope(),
+          access: platform.vaultFiles! as DocumentRestoreAccess,
           isCurrent: () => true,
         );
         const policy = core.BridgeSafeSavePolicy(
           automaticEnabled: true,
           retentionLimit: 4,
         );
-        final access = ChannelSafeWriteAccess(
-          _channel,
+        final access = platform.documentRecoverySaveAccess!(
+          unlocked.writer!,
           () => policy,
-          expectedWriter: unlocked.writer!,
-        );
+        ) as ChannelSafeWriteAccess;
         final request = (await access.scope(unlocked.session)).request;
         final backupRoot = await Directory(
           '${appData.parent.path}/external-backups',
@@ -253,8 +233,9 @@ void main() {
     );
     await Directory('${appData.path}/Recovery').create(recursive: true);
     final fixtureFile = File(fixture);
-    final file = await fixtureFile
-        .copy('${fixtureFile.parent.path}/普通密码库.kdbx');
+    final file = await fixtureFile.copy(
+      '${fixtureFile.parent.path}/普通密码库.kdbx',
+    );
     final original = await file.readAsBytes();
     await runtime.initialize();
     final host = core.createDocumentHost();
@@ -269,7 +250,7 @@ void main() {
         source: source,
         selection: file.path,
         password: 'fixture-only',
-        editingAccess: _RestoreScope(),
+        editingAccess: platform.vaultFiles! as DocumentEditingAccess,
         isCurrent: () => true,
       );
       expect(unlocked.session.editable, isTrue);
@@ -277,11 +258,10 @@ void main() {
         automaticEnabled: false,
         retentionLimit: 4,
       );
-      final access = ChannelSafeWriteAccess(
-        _channel,
+      final access = platform.documentEditingSaveAccess!(
+        unlocked.writer!,
         () => policy,
-        expectedWriter: unlocked.writer!,
-      );
+      ) as ChannelSafeWriteAccess;
       final request = (await access.scope(unlocked.session)).request;
       final attachment = File('${appData.parent.path}/synthetic.bin');
       const content = [1, 0, 42, 255];
@@ -330,7 +310,7 @@ void main() {
       );
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
       expect(await file.readAsBytes(), original);
-      final platformScope = _RestoreScope();
+      final platformScope = platform.vaultFiles! as DocumentEditingAccess;
       final registration = await platformScope.openRestoreScope(
         file.path,
         host,

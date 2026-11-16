@@ -1061,7 +1061,7 @@ pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) 
         });
 }
 
-#[cfg(feature = "windows-write-acceptance")]
+#[cfg(feature = "windows-local-write")]
 pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crate::Status> {
     use crate::Status;
     let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;

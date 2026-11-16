@@ -84,18 +84,22 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 get_filename_component(KEELUNE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
 set(VAULT_NATIVE_TARGET_DIR "${KEELUNE_ROOT}/target")
-set(VAULT_NATIVE_ARGS --release)
+set(VAULT_NATIVE_ARGS --release --features=windows-local-write)
 set(VAULT_NATIVE_DLL "${VAULT_NATIVE_TARGET_DIR}/release/vault_native.dll")
 if("$ENV{KEELUNE_HEADLESS_INTEGRATION}" STREQUAL "1" AND
    "$ENV{KEELUNE_WINDOWS_WRITE_ACCEPTANCE}" STREQUAL "1")
-  set(VAULT_NATIVE_ARGS "$<IF:$<CONFIG:Debug>,--features=windows-write-acceptance,--release>")
+  set(VAULT_NATIVE_ARGS
+    "$<$<CONFIG:Debug>:--features=windows-write-acceptance>"
+    "$<$<NOT:$<CONFIG:Debug>>:--release>"
+    "$<$<NOT:$<CONFIG:Debug>>:--features=windows-local-write>")
   set(VAULT_NATIVE_DLL "${VAULT_NATIVE_TARGET_DIR}/$<IF:$<CONFIG:Debug>,debug,release>/vault_native.dll")
 endif()
 add_custom_target(keelune_vault_native
   COMMAND "${CARGO_EXECUTABLE}" build --locked --target-dir "${VAULT_NATIVE_TARGET_DIR}"
-          "${VAULT_NATIVE_ARGS}" -p vault_native
+          ${VAULT_NATIVE_ARGS} -p vault_native
   WORKING_DIRECTORY "${KEELUNE_ROOT}"
   BYPRODUCTS "${VAULT_NATIVE_DLL}"
+  COMMAND_EXPAND_LISTS
   VERBATIM)
 add_dependencies(${BINARY_NAME} keelune_vault_native)
 install(FILES "${VAULT_NATIVE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

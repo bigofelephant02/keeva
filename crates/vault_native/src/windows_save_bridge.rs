@@ -18,7 +18,7 @@ pub unsafe extern "C" fn kl_windows_save_scope_identity(
             writer.write(0);
             registration.write(0);
         }
-        #[cfg(any(test, feature = "windows-write-acceptance"))]
+        #[cfg(any(test, feature = "windows-local-write"))]
         {
             let request = crate::document_entry::windows_save_scope::request_for_session(
                 host,
@@ -33,7 +33,7 @@ pub unsafe extern "C" fn kl_windows_save_scope_identity(
             }
             Ok(())
         }
-        #[cfg(not(any(test, feature = "windows-write-acceptance")))]
+        #[cfg(not(any(test, feature = "windows-local-write")))]
         {
             let _ = (host, session, epoch);
             Err(Status::UnsupportedFormat)
@@ -50,13 +50,13 @@ pub extern "C" fn kl_windows_refresh_saved_location(
     revision: u64,
 ) -> u32 {
     guard(|| {
-        #[cfg(any(test, feature = "windows-write-acceptance"))]
+        #[cfg(any(test, feature = "windows-local-write"))]
         {
             crate::document_entry::windows_save_scope::refresh_registered(
                 host, writer, session, epoch, revision,
             )
         }
-        #[cfg(not(any(test, feature = "windows-write-acceptance")))]
+        #[cfg(not(any(test, feature = "windows-local-write")))]
         {
             let _ = (host, writer, session, epoch, revision);
             Err(Status::UnsupportedFormat)
@@ -74,37 +74,90 @@ pub unsafe extern "C" fn kl_windows_acceptance_prepare_restore(
     length: usize,
     registration: *mut u64,
 ) -> u32 {
-    use crate::document_entry::windows_save_scope::{
-        ActivePublication, open_save_transaction, register_restore,
-    };
-    use std::sync::Arc;
     guard(|| {
         if registration.is_null() {
             return Err(Status::InvalidArgument);
         }
         unsafe { registration.write(0) };
         let (path, app_data) =
-            acceptance_paths(unsafe { crate::bytes(selection, length, 32768)? })?;
-        let publication = Arc::new(ActivePublication::default());
-        let transaction = open_save_transaction(&path, &publication)
-            .map_err(crate::recovery_inspection::storage_status)?;
-        let id = register_restore(
-            host,
-            source,
-            path,
-            app_data.join("Recovery"),
-            app_data,
-            publication,
-            transaction,
-        )?;
+            acceptance_paths(unsafe { crate::bytes(selection, length, PATH_BYTES)? })?;
+        let id = prepare_restore(host, source, path, app_data)?;
         unsafe { registration.write(id) };
         Ok(())
     })
 }
 
-#[cfg(feature = "windows-write-acceptance")]
+/// Windows product runner grants its private data directory and one selected
+/// document. The transaction registration verifies the exact adopted source.
+#[cfg(all(
+    feature = "windows-local-write",
+    not(feature = "windows-write-acceptance")
+))]
 #[unsafe(no_mangle)]
-pub extern "C" fn kl_windows_acceptance_close_restore(host: u64, registration: u64) -> u32 {
+pub unsafe extern "C" fn kl_windows_prepare_restore(
+    host: u64,
+    source: u64,
+    selection: *const u8,
+    length: usize,
+    app_data: *const u8,
+    app_data_len: usize,
+    registration: *mut u64,
+) -> u32 {
+    guard(|| {
+        if registration.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { registration.write(0) };
+        let path = canonical_path(unsafe { crate::bytes(selection, length, PATH_BYTES)? })?;
+        let app_data =
+            canonical_path(unsafe { crate::bytes(app_data, app_data_len, PATH_BYTES)? })?;
+        let id = prepare_restore(host, source, path, app_data)?;
+        unsafe { registration.write(id) };
+        Ok(())
+    })
+}
+
+#[cfg(feature = "windows-local-write")]
+const PATH_BYTES: usize = 128 * 1024;
+
+#[cfg(feature = "windows-local-write")]
+fn canonical_path(value: &[u8]) -> Result<std::path::PathBuf, Status> {
+    let value = std::str::from_utf8(value).map_err(|_| Status::InvalidArgument)?;
+    let path = std::path::Path::new(value);
+    if !path.is_absolute() || value.contains('\0') {
+        return Err(Status::InvalidArgument);
+    }
+    path.canonicalize().map_err(|_| Status::NotFound)
+}
+
+#[cfg(feature = "windows-local-write")]
+fn prepare_restore(
+    host: u64,
+    source: u64,
+    path: std::path::PathBuf,
+    app_data: std::path::PathBuf,
+) -> Result<u64, Status> {
+    use crate::document_entry::windows_save_scope::{
+        ActivePublication, open_save_transaction, register_restore,
+    };
+    use std::sync::Arc;
+    let publication = Arc::new(ActivePublication::default());
+    let transaction = open_save_transaction(&path, &publication)
+        .map_err(crate::recovery_inspection::storage_status)?;
+    register_restore(
+        host,
+        source,
+        path,
+        app_data.join("Recovery"),
+        app_data,
+        publication,
+        transaction,
+    )
+}
+
+#[cfg(feature = "windows-local-write")]
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_windows_close_restore(host: u64, registration: u64) -> u32 {
     guard(|| {
         crate::document_entry::windows_save_scope::close_restore_registration(host, registration)
     })
@@ -122,10 +175,7 @@ fn acceptance_paths(selection: &[u8]) -> Result<(std::path::PathBuf, std::path::
         .ok_or(Status::InvalidArgument)?
         .canonicalize()
         .map_err(|_| Status::StorageUnavailable)?;
-    let selection = std::str::from_utf8(selection).map_err(|_| Status::InvalidArgument)?;
-    let path = PathBuf::from(selection)
-        .canonicalize()
-        .map_err(|_| Status::NotFound)?;
+    let path = canonical_path(selection)?;
     let app_data = app_data
         .canonicalize()
         .map_err(|_| Status::StorageUnavailable)?;
@@ -143,9 +193,9 @@ fn acceptance_paths(selection: &[u8]) -> Result<(std::path::PathBuf, std::path::
     Ok((path, app_data))
 }
 
-#[cfg(feature = "windows-write-acceptance")]
+#[cfg(feature = "windows-local-write")]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_windows_acceptance_stage_attachment(
+pub unsafe extern "C" fn kl_windows_stage_attachment(
     host: u64,
     writer: u64,
     session: u64,
@@ -177,7 +227,11 @@ pub unsafe extern "C" fn kl_windows_acceptance_stage_attachment(
             registration,
         };
         validate_attachment_request(&request)?;
-        let (path, _) = acceptance_paths(unsafe { crate::bytes(path, length, 32768)? })?;
+        let path = unsafe { crate::bytes(path, length, PATH_BYTES)? };
+        #[cfg(feature = "windows-write-acceptance")]
+        let (path, _) = acceptance_paths(path)?;
+        #[cfg(not(feature = "windows-write-acceptance"))]
+        let path = canonical_path(path)?;
         let name = path
             .file_name()
             .and_then(|name| name.to_str())

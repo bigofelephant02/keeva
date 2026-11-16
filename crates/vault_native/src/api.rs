@@ -426,7 +426,7 @@ pub fn unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     let request_editable = request_editable
         && super::document_entry::windows_source_can_write(host_handle, source_handle);
     let password = zeroize::Zeroizing::new(password);
@@ -735,7 +735,7 @@ pub fn commit_entry_workspace(
     workspace: BridgeEntryWorkspace,
 ) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
     let workspace = zeroize::Zeroizing::new(workspace);
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         let mut entry_id = None;
         let state = run_save_state(request.epoch, || {
@@ -754,7 +754,7 @@ pub fn commit_entry_workspace(
             entry_id: entry_id.ok_or(BridgeSaveError::Internal)?,
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, workspace);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -774,7 +774,7 @@ pub fn discard_staged_attachments(
             Err(save_error_from_code(code))
         }
     }
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     {
         let status = super::guard(|| {
             super::attachment_stage_store::discard(&request, &tokens, || {
@@ -783,7 +783,7 @@ pub fn discard_staged_attachments(
         });
         if status == 0 { Ok(()) } else { Err(save_error_from_code(status)) }
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (request, tokens);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -799,13 +799,13 @@ pub fn query_save_state(
             super::local::query_save_state_typed(&request)
         })
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
             super::document_entry::windows_save_scope::query_save_state(&request)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -831,13 +831,13 @@ pub fn change_master_password(
             )
         })
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
             super::document_entry::windows_save_scope::change_master_password(&request, expected_revision, new_password.as_str(), &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, new_password, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -857,20 +857,20 @@ pub fn safe_save(
             super::local::safe_save_typed(&request, &policy, expected_revision)
         })
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
             super::document_entry::windows_save_scope::save_from_request(&request, &policy, expected_revision)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, policy, expected_revision);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 pub(crate) fn run_save_state(
     epoch: u64,
     action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
@@ -904,7 +904,7 @@ pub(crate) fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
@@ -965,7 +965,7 @@ pub struct BridgeStructuralHistory {
 pub fn query_structural_history(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeStructuralHistory, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         let mut output = None;
         let code = super::guard(|| {
@@ -1019,7 +1019,7 @@ pub fn query_structural_history(
             Err(save_error_from_code(code))
         }
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1044,13 +1044,13 @@ pub fn execute_structural_history(
             )
         })
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
             super::document_entry::windows_save_scope::execute_structural_history(&request, expected_revision, cursor, direction, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, cursor, direction, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1137,13 +1137,13 @@ pub fn mutate_entries(
     operations: Vec<BridgeEntryMutation>,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_entries_typed(&request, expected_revision, &operations, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, operations, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1156,13 +1156,13 @@ pub fn mutate_group(
     mutation: BridgeGroupMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_group_typed(&request, expected_revision, &mutation, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1175,13 +1175,13 @@ pub fn mutate_metadata(
     mutation: BridgeVaultMetadataMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_metadata_typed(&request, expected_revision, &mutation, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1194,7 +1194,7 @@ pub fn mutate_entry_content(
     mutation: BridgeEntryContentMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_entry_content_typed(
@@ -1205,7 +1205,7 @@ pub fn mutate_entry_content(
             )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1217,13 +1217,13 @@ pub fn empty_recycle_bin(
     expected_revision: u64,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::empty_recycle_bin_typed(&request, expected_revision, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (request, expected_revision, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2462,7 +2462,7 @@ pub enum BridgeRecoveryUnlockError {
     CommitUncertain,
     Internal,
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance"))))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
 pub(crate) fn recovery_unlock_error(s: super::Status) -> BridgeRecoveryUnlockError {
     use super::Status;
     match s {
@@ -2505,13 +2505,13 @@ pub fn restore_vault(
     {
         super::local::restore_vault_typed(host_handle, source_handle, registration, &password)
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         super::document_entry::windows_save_scope::restore_from_request(
             host_handle, source_handle, registration, &password,
         ).map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (host_handle, source_handle, registration, password);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -2528,12 +2528,12 @@ pub fn abandon_recovery_unlock(
     {
         super::local::abandon_recovery_unlock_typed(host_handle, session_handle, epoch, writer)
     }
-    #[cfg(all(windows, any(test, feature = "windows-write-acceptance")))]
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         super::document_entry::windows_save_scope::abandon_restore(host_handle, session_handle, epoch, writer)
             .map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-write-acceptance")))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = (host_handle, session_handle, epoch, writer);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -2669,7 +2669,7 @@ pub struct BridgeEditingAuthorization {
     pub source_epoch: u64,
     pub reused_writer: bool,
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance")))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
 pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuthorizationError {
     use super::Status;
     match e {
@@ -2713,7 +2713,7 @@ pub fn authorize_vault_editing(
             previous_authority,
         )
     }
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     {
         let previous = match (previous_writer, previous_authority) {
             (Some(writer), Some(authority)) => Some((writer, authority)),
@@ -2726,7 +2726,7 @@ pub fn authorize_vault_editing(
             expected_revision, previous,
         ).map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (
             host_handle,
@@ -2765,7 +2765,7 @@ pub fn confirm_editing_authorization(
             authority,
         )
     }
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     {
         super::document_entry::windows_save_scope::confirm_editing(
             host_handle, source_handle, registration,
@@ -2773,7 +2773,7 @@ pub fn confirm_editing_authorization(
             writer, authority, false,
         ).map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (
             host_handle,
@@ -2806,14 +2806,14 @@ pub fn abandon_editing_authorization(
             reused_writer,
         )
     }
-    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    #[cfg(all(windows, feature = "windows-local-write"))]
     {
         super::document_entry::windows_save_scope::abandon_editing(
             host_handle, vault_application::SessionToken { handle: session_handle, epoch },
             writer, authority, reused_writer,
         ).map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (
             host_handle,

@@ -114,13 +114,13 @@ fn unlock_codecs(
         // Failure of optional platform metadata must not block primary fallback.
         let _ = crate::protected_keychain::workspace::ensure_cold_ready(fence.owner, fence.source);
     }
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance")))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     let editable: Option<&dyn VaultCodec> = if request_editable {
         Some(&vault_kdbx::EditableKdbxCodec)
     } else {
         None
     };
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-write-acceptance"))))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     let editable: Option<&dyn VaultCodec> = {
         let _ = request_editable;
         None

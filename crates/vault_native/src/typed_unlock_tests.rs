@@ -89,7 +89,7 @@ fn real_password_and_explicit_empty_password_share_host_and_readonly_boundary() 
                 result.editable,
                 editable && cfg!(any(
                     all(unix, feature = "local-product"),
-                    all(windows, feature = "windows-write-acceptance")
+                    all(windows, feature = "windows-local-write")
                 ))
             );
             assert!(
@@ -336,7 +336,7 @@ fn unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim
             value.editable,
             editable && cfg!(any(
                 all(unix, feature = "local-product"),
-                all(windows, feature = "windows-write-acceptance")
+                all(windows, feature = "windows-local-write")
             ))
         );
         assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);

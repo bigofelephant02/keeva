@@ -5,7 +5,14 @@ import 'package:flutter/services.dart';
 import 'contracts.dart';
 import 'document_files.dart';
 
-class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, DocumentRecoveryAccess, DocumentRestoreScopeAccess {
+class WindowsDocumentFiles
+    implements
+        DocumentFiles,
+        VaultFileReferenceAccess,
+        DocumentRecoveryAccess,
+        DocumentRecoveryCleanupAccess,
+        DocumentRestoreAccess,
+        DocumentEditingAccess {
   const WindowsDocumentFiles();
   static const channel = MethodChannel('dev.keeplune/windows');
 
@@ -24,8 +31,10 @@ class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, D
   }
 
   @override
-  Future<SelectedDocument> reopen(String reference, {String? currentSelection}) =>
-      _resolve(reference);
+  Future<SelectedDocument> reopen(
+    String reference, {
+    String? currentSelection,
+  }) => _resolve(reference);
 
   @override
   Future<SelectedDocument> refresh(String selectionId) => _resolve(selectionId);
@@ -57,29 +66,65 @@ class WindowsDocumentFiles implements DocumentFiles, VaultFileReferenceAccess, D
 
   @override
   Future<int> openRecoveryRead(String selection, BigInt host, BigInt source) =>
-      _openRecoveryScope('prepareDocumentRecoveryReadScope', selection, host, source);
+      _openScope('prepareDocumentRecoveryReadScope', selection, host, source);
+
+  @override
+  DocumentRestoreScopeAccess get cleanupAccess =>
+      const _WindowsRecoveryCleanup();
 
   @override
   Future<int> openRestoreScope(String selection, BigInt host, BigInt source) =>
-      _openRecoveryScope('prepareDocumentRecoveryCleanupScope', selection, host, source);
-
-  Future<int> _openRecoveryScope(String method, String selection, BigInt host, BigInt source) async {
-    final handle = await channel.invokeMethod<int>(method,
-        {'id': selection, 'host': host.toInt(), 'source': source.toInt()});
-    if (handle == null || handle <= 0) {
-      throw PlatformException(code: 'recovery_unavailable');
-    }
-    return handle;
-  }
+      _openScope('prepareDocumentRestoreScope', selection, host, source);
 
   @override
-  Future<void> closeRecoveryRead(BigInt host, int registration) async {
-    final reply = await channel.invokeMethod<bool>('closeDocumentRecoveryReadScope',
-        {'host': host.toInt(), 'registration': registration});
-    if (reply == null) throw PlatformException(code: 'recovery_release_unconfirmed');
-  }
+  Future<void> closeRecoveryRead(BigInt host, int registration) =>
+      _closeScope('closeDocumentRecoveryReadScope', host, registration);
 
   @override
   Future<void> closeRestoreScope(BigInt host, int registration) =>
-      closeRecoveryRead(host, registration);
+      _closeScope('closeDocumentRestoreScope', host, registration);
+}
+
+class _WindowsRecoveryCleanup implements DocumentRestoreScopeAccess {
+  const _WindowsRecoveryCleanup();
+
+  @override
+  Future<int> openRestoreScope(String selection, BigInt host, BigInt source) =>
+      _openScope(
+        'prepareDocumentRecoveryCleanupScope',
+        selection,
+        host,
+        source,
+      );
+
+  @override
+  Future<void> closeRestoreScope(BigInt host, int registration) =>
+      _closeScope('closeDocumentRecoveryReadScope', host, registration);
+}
+
+Future<int> _openScope(
+  String method,
+  String selection,
+  BigInt host,
+  BigInt source,
+) async {
+  final handle = await WindowsDocumentFiles.channel.invokeMethod<int>(method, {
+    'id': selection,
+    'host': host.toInt(),
+    'source': source.toInt(),
+  });
+  if (handle == null || handle <= 0) {
+    throw PlatformException(code: 'recovery_unavailable');
+  }
+  return handle;
+}
+
+Future<void> _closeScope(String method, BigInt host, int registration) async {
+  final reply = await WindowsDocumentFiles.channel.invokeMethod<bool>(method, {
+    'host': host.toInt(),
+    'registration': registration,
+  });
+  if (reply == null) {
+    throw PlatformException(code: 'recovery_release_unconfirmed');
+  }
 }

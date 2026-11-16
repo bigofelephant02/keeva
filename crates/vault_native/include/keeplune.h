@@ -567,6 +567,19 @@ uint32_t kl_windows_backup_location_snapshot(const uint8_t *directory, size_t di
 uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
     const uint8_t *path, size_t path_len, uint64_t *registration);
 uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
+/* Product runner: grant one adopted document and the native app-data folder.
+ * The write-acceptance build exports only the isolated fixture variant. */
+uint32_t kl_windows_prepare_restore(uint64_t host, uint64_t source,
+    const uint8_t *selection, size_t selection_len, const uint8_t *app_data,
+    size_t app_data_len, uint64_t *registration);
+uint32_t kl_windows_acceptance_prepare_restore(uint64_t host, uint64_t source,
+    const uint8_t *selection, size_t selection_len, uint64_t *registration);
+uint32_t kl_windows_close_restore(uint64_t host, uint64_t registration);
+/* Stage an attachment selected by the runner into the exact writer scope. */
+uint32_t kl_windows_stage_attachment(uint64_t host, uint64_t writer,
+    uint64_t session, uint64_t epoch, uint64_t registration,
+    const uint8_t *path, size_t path_len, uint8_t *token, size_t token_capacity,
+    size_t *staged_bytes);
 /* Resolve an existing writer registration. These calls never grant write authority. */
 uint32_t kl_windows_save_scope_identity(uint64_t host, uint64_t session,
     uint64_t epoch, uint64_t *writer, uint64_t *registration);

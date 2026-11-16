@@ -1,11 +1,11 @@
 //! Windows-hosted qualification of shared mutations with synthetic vaults only.
-use super::windows_save_scope::{self, ActivePublication, SaveRegistration};
-use crate::{api::*, safe_save_flow::SaveFlow};
+use super::windows_save_scope;
+use crate::api::*;
 use keepass::{
     Database, DatabaseKey,
     config::{DatabaseVersion, KdfConfig},
 };
-use std::{fs, sync::Arc};
+use std::{fs, path::Path};
 use vault_application::UnlockCredentials;
 
 #[test]
@@ -41,38 +41,8 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
                 },
             )
             .unwrap();
-        let publication = Arc::new(ActivePublication::default());
-        let transaction = windows_save_scope::open_save_transaction(&path, &publication).unwrap();
-        let (binding, _) = windows_save_scope::bind_selected_editing(
-            owner,
-            token,
-            source,
-            &path,
-            transaction.as_ref(),
-            None,
-        )
-        .unwrap();
-        let flow = SaveFlow {
-            host: &host,
-            token,
-            binding,
-            authority: host.save_status(binding).unwrap().authority,
-            revision: 0,
-            initially_clean: true,
-            automatic_backup: false,
-        };
-        let scope = SaveRegistration::new(
-            owner,
-            path.clone(),
-            transaction,
-            publication,
-            source,
-            directory.path().to_owned(),
-            recovery,
-            &flow,
-        )
-        .unwrap();
-        let request = windows_save_scope::register(scope).unwrap();
+        let request = writer(owner, source, token, &path, directory.path());
+        let binding = request.writer;
         let policy = BridgeSafeSavePolicy {
             automatic_enabled: false,
             retention_limit: 4,
@@ -124,7 +94,99 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
     }
 }
 
-#[cfg(feature = "windows-write-acceptance")]
+fn writer(
+    owner: u64,
+    source: u64,
+    token: vault_application::SessionToken,
+    path: &Path,
+    app_data: &Path,
+) -> BridgeSafeSaveRequest {
+    #[cfg(all(
+        feature = "windows-local-write",
+        not(feature = "windows-write-acceptance")
+    ))]
+    {
+        let selected = path.to_str().unwrap().as_bytes();
+        let root = app_data.to_str().unwrap().as_bytes();
+        let mut registration = 0;
+        assert_eq!(
+            unsafe {
+                crate::windows_save_bridge::kl_windows_prepare_restore(
+                    owner,
+                    source,
+                    selected.as_ptr(),
+                    selected.len(),
+                    root.as_ptr(),
+                    root.len(),
+                    &mut registration,
+                )
+            },
+            0
+        );
+        let authorized =
+            windows_save_scope::authorize_editing(owner, source, registration, token, 0, None)
+                .unwrap();
+        windows_save_scope::confirm_editing(
+            owner,
+            source,
+            registration,
+            token,
+            authorized.writer,
+            authorized.authority,
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            crate::windows_save_bridge::kl_windows_close_restore(owner, registration),
+            0
+        );
+        windows_save_scope::request_for_session(owner, token).unwrap()
+    }
+    #[cfg(not(all(
+        feature = "windows-local-write",
+        not(feature = "windows-write-acceptance")
+    )))]
+    {
+        use super::windows_save_scope::{ActivePublication, SaveRegistration};
+        use crate::safe_save_flow::SaveFlow;
+        use std::sync::Arc;
+        let host = crate::hosts().get(owner).unwrap();
+        let publication = Arc::new(ActivePublication::default());
+        let transaction = windows_save_scope::open_save_transaction(path, &publication).unwrap();
+        let (binding, _) = windows_save_scope::bind_selected_editing(
+            owner,
+            token,
+            source,
+            path,
+            transaction.as_ref(),
+            None,
+        )
+        .unwrap();
+        let flow = SaveFlow {
+            host: &host,
+            token,
+            binding,
+            authority: host.save_status(binding).unwrap().authority,
+            revision: 0,
+            initially_clean: true,
+            automatic_backup: false,
+        };
+        let scope = SaveRegistration::new(
+            owner,
+            path.to_owned(),
+            transaction,
+            publication,
+            source,
+            app_data.to_owned(),
+            app_data.join("Recovery"),
+            &flow,
+        )
+        .unwrap();
+        windows_save_scope::register(scope).unwrap()
+    }
+}
+
+#[cfg(feature = "windows-local-write")]
 #[test]
 fn windows_readonly_file_unlocks_without_a_writer() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap();
@@ -156,7 +218,7 @@ fn windows_readonly_file_unlocks_without_a_writer() {
     read_permissions_for_cleanup(&path);
 }
 
-#[cfg(feature = "windows-write-acceptance")]
+#[cfg(feature = "windows-local-write")]
 fn read_permissions_for_cleanup(path: &std::path::Path) {
     let mut permissions = fs::metadata(path).unwrap().permissions();
     permissions.set_readonly(false);

@@ -19,6 +19,12 @@ abstract interface class DocumentRestoreScopeAccess {
   Future<void> closeRestoreScope(BigInt host, int registration);
 }
 
+/// Some hosts use different OS grants for retiring a saved record and
+/// authorizing a write to the selected document.
+abstract interface class DocumentRecoveryCleanupAccess {
+  DocumentRestoreScopeAccess get cleanupAccess;
+}
+
 abstract interface class DocumentRestoreAccess
     implements DocumentRestoreScopeAccess {}
 
@@ -37,6 +43,7 @@ extension DocumentFileCapabilities on DocumentFiles {
   }
 
   DocumentRestoreScopeAccess? get recoveryCleanup => switch (this) {
+    DocumentRecoveryCleanupAccess transport => transport.cleanupAccess,
     DocumentRestoreScopeAccess access => access,
     _ => null,
   };

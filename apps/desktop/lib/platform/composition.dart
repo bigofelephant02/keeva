@@ -92,6 +92,7 @@ PlatformServices _documentServices({
   Future<void> Function(Map<String, dynamic>, bool)? publishPreferences,
   Future<String?> Function()? legacyPaneWidths,
   VaultCreationAccess? creation,
+  DocumentSaveAccessFactory? documentWriter,
   AttachmentExportAccess? attachmentExport,
   BackupLocationAccess? backupLocation,
   WorkspaceWindow? workspaceWindow,
@@ -130,6 +131,8 @@ PlatformServices _documentServices({
         ? channelTotpQrImages(_contentChannel)
         : null,
     vaultCreationAccess: creation,
+    documentEditingSaveAccess: documentWriter,
+    documentRecoverySaveAccess: documentWriter,
     attachmentExportAccess: attachmentExport,
     backupLocationAccess: backupLocation,
     workspaceWindow: workspaceWindow,
@@ -152,6 +155,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         files: files,
       ),
       creation: const ChannelVaultCreationAccess(channel),
+      documentWriter: (writer, policy) =>
+          ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       backupLocation: const ChannelBackupLocationAccess(channel),
       secureInput: (_) => const WindowsSecureInputAccess(),
