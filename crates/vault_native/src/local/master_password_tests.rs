@@ -1,6 +1,7 @@
 //! Internal real-cipher credential acceptance and independently checked artifacts.
 use super::structural_history_export_tests::Fixture;
 use super::*;
+use vault_application::save::CommitOutcome;
 use crate::api::*;
 use std::{fs, io::Cursor, path::PathBuf};
 use vault_application::VaultCodec;

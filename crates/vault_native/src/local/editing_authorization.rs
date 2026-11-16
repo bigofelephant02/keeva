@@ -1,5 +1,5 @@
-use crate::api::editing_authorization_error as bridge;
 //! Fresh-grant binding/reauthorization; pending results owned by the scope.
+use crate::api::editing_authorization_error as bridge;
 use super::*;
 use crate::api::{BridgeEditingAuthorization, BridgeEditingAuthorizationError};
 use vault_application::editing_authorization::EditingAuthorizationWitness;

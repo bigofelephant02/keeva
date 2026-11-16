@@ -1,5 +1,6 @@
 //! Actual KDBX authority adoption, pending-owner cleanup and dirty reconciliation.
 use super::*;
+use vault_application::save::CommitOutcome;
 use crate::local::restore_unlock::{
     kl_restore_scope_editing_check, kl_restore_scope_editing_claim,
 };

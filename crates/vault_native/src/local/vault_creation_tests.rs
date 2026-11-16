@@ -1,5 +1,6 @@
 //! Synthetic encrypted candidates; no production KDF shortcuts enter the app.
 use super::*;
+use crate::api::BridgeVaultCreationPhase as Phase;
 use std::sync::atomic::AtomicUsize;
 use std::{
     fs::{self, File},

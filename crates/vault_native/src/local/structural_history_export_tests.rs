@@ -1,6 +1,7 @@
 //! Real KDBX -> typed forward/save/inverse/save/redo/save acceptance artifacts.
 //! Compiled only into Rust tests. Never an application fixture or debug endpoint.
 use super::*;
+use vault_application::save::CommitOutcome;
 use crate::api::*;
 use serde::{Deserialize, Serialize};
 use std::{
