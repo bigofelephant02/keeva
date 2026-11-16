@@ -40,6 +40,7 @@ fn raw_status(value: u32) -> Result<(), Status> {
         14 => Err(Status::RecoveryRequired),
         15 => Err(Status::CommitUncertain),
         16 => Err(Status::BackupFailed),
+        17 => Err(Status::ExternalModification),
         _ => Err(Status::Internal),
     }
 }
@@ -149,6 +150,7 @@ fn context(host: u64, id: u64) -> Result<Arc<Context>, Status> {
 fn storage(error: StorageError) -> Status {
     match error {
         StorageError::Conflict => Status::Conflict,
+        StorageError::ExternalModification => Status::ExternalModification,
         StorageError::ResourceLimit => Status::ResourceLimit,
         StorageError::NotFound => Status::NotFound,
         StorageError::InvalidLocator => Status::InvalidArgument,

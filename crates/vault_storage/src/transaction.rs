@@ -334,7 +334,11 @@ impl<D: Directory> Transaction<D> {
         };
         if current.as_ref().map(|file| &file.stamp) != expected_stamp.as_ref() {
             eprintln!("[save-conflict] stage=storage reason=file-stamp-changed");
-            return Err(StorageError::Conflict);
+            return Err(if expected_stamp.is_some() {
+                StorageError::ExternalModification
+            } else {
+                StorageError::Conflict
+            });
         }
         let mut pending = self.directory.create_new(&paths.new)?;
         let split = bytes.len() / 2;
@@ -386,7 +390,11 @@ impl<D: Directory> Transaction<D> {
             .map(|file| &file.stamp)
             != expected_stamp.as_ref()
         {
-            return Err(StorageError::Conflict);
+            return Err(if expected_stamp.is_some() {
+                StorageError::ExternalModification
+            } else {
+                StorageError::Conflict
+            });
         }
         if let Some(stamp) = &expected_stamp {
             self.directory

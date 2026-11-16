@@ -7,6 +7,7 @@ use vault_application::{
 pub(crate) fn storage_status(error: StorageError) -> Status {
     match error {
         StorageError::Conflict => Status::Conflict,
+        StorageError::ExternalModification => Status::ExternalModification,
         StorageError::ResourceLimit => Status::ResourceLimit,
         StorageError::NotFound => Status::NotFound,
         StorageError::InvalidLocator => Status::InvalidArgument,

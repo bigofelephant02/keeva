@@ -8,6 +8,8 @@ pub enum StorageError {
     InvalidLocator,
     NotFound,
     Conflict,
+    /// The selected original changed after the save observation.
+    ExternalModification,
     ResourceLimit,
     Unavailable,
     RecoveryRequired,

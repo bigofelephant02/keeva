@@ -403,7 +403,7 @@ where
                 .get_ref()
                 .is_some_and(|cause| cause.is::<ReplacementConflict>())
             {
-                StorageError::Conflict
+                StorageError::ExternalModification
             } else {
                 StorageError::CommitUncertain
             }

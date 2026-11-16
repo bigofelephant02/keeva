@@ -72,13 +72,15 @@ pub(crate) fn prepare_replacement(
         })
     };
     let original = open(replacement.to)?;
-    let candidate = open(replacement.from)?;
+    let candidate = open_rename_source(replacement.from)?;
     let observed = transaction_file_stamp(&original).map_err(io::Error::other)?;
     if observed != replacement.original_identity
         || !snapshot_matches(&original, replacement.original_hash)?
-        || !snapshot_matches(&candidate, replacement.candidate_hash)?
     {
         return Err(conflict());
+    }
+    if !snapshot_matches(&candidate, replacement.candidate_hash)? {
+        return Err(io::ErrorKind::InvalidData.into());
     }
     after_validation()?;
     Ok(PreparedReplacement {

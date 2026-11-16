@@ -252,7 +252,7 @@ fn final_recheck_external_conflict_and_unknown_recovery_preserve_evidence() {
                 }
                 Ok(())
             }),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     assert_eq!(provider.recover(NAME), Err(StorageError::Conflict));
     assert_eq!(fs::read(dir.path().join(NAME)).unwrap(), b"external");

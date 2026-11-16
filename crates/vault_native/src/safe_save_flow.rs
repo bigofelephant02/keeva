@@ -28,13 +28,20 @@ pub(crate) fn commit_recovery(
         Status::from(error)
     })?;
     host.save_begin(plan.ticket).map_err(Status::from)?;
-    let outcome = match publish(plan.ticket, plan.encrypted(), observed.version) {
+    let publication = publish(plan.ticket, plan.encrypted(), observed.version);
+    let external = matches!(publication, Err(StorageError::ExternalModification));
+    let outcome = match publication {
         Ok(snapshot) => CommitOutcome::Committed(snapshot),
         Err(error) => CommitOutcome::Failed(error),
     };
-    host.save_complete(plan.ticket, outcome)
+    let phase = host
+        .save_complete(plan.ticket, outcome)
         .map(|state| state.phase)
-        .map_err(|_| Status::CommitUncertain)
+        .map_err(|_| Status::CommitUncertain)?;
+    if external && phase == SavePhase::Conflict {
+        return Err(Status::ExternalModification);
+    }
+    Ok(phase)
 }
 
 pub(crate) struct SaveFlow<'a> {

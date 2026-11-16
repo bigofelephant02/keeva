@@ -240,6 +240,7 @@ fn operation_result(status: u32) -> Result<(), StorageError> {
     match raw_status(status) {
         Ok(()) => Ok(()),
         Err(Status::Conflict) => Err(StorageError::Conflict),
+        Err(Status::ExternalModification) => Err(StorageError::ExternalModification),
         Err(Status::ResourceLimit) => Err(StorageError::ResourceLimit),
         Err(Status::CommitUncertain) => Err(StorageError::CommitUncertain),
         Err(Status::NotFound) => Err(StorageError::NotFound),

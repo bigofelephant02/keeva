@@ -398,6 +398,7 @@ final class NativeFileAccess: @unchecked Sendable {
 
 /// An error after publication cannot be reported as a retryable failed write.
 enum SelectedVaultReplacementFailure: Error {
+    case externalModification
     case commitUncertain
 }
 
@@ -438,7 +439,7 @@ enum SelectedVaultReplacement {
                 }
                 let actual = try NativeFileAccess.readBounded(coordinated, writable: true).observation
                 guard expected.matchesWritableObservation(actual) else {
-                    throw FileAccessFailure.conflict
+                    throw SelectedVaultReplacementFailure.externalModification
                 }
                 try publish {
                     guard !published else { throw SelectedVaultReplacementFailure.commitUncertain }

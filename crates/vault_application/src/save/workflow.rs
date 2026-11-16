@@ -911,7 +911,9 @@ impl CoreHost {
             CommitOutcome::Committed(_) | CommitOutcome::Failed(StorageError::CommitUncertain) => {
                 SavePhase::Uncertain
             }
-            CommitOutcome::Failed(StorageError::Conflict) => SavePhase::Conflict,
+            CommitOutcome::Failed(StorageError::Conflict | StorageError::ExternalModification) => {
+                SavePhase::Conflict
+            }
             CommitOutcome::Failed(_) => SavePhase::RecoveryRequired,
         };
         state

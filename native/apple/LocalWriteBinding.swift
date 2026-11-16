@@ -94,7 +94,8 @@ private final class SelectedFileLease {
     private static func status(_ error: Error) -> UInt32 {
         switch error {
         case let failure as NativeCoreFailure: failure.status
-        case is SelectedVaultReplacementFailure: UInt32(KL_COMMIT_UNCERTAIN)
+        case SelectedVaultReplacementFailure.externalModification: UInt32(KL_EXTERNAL_MODIFICATION)
+        case SelectedVaultReplacementFailure.commitUncertain: UInt32(KL_COMMIT_UNCERTAIN)
         case FileAccessFailure.revoked: UInt32(KL_STALE_EPOCH)
         case FileAccessFailure.conflict: UInt32(KL_CONFLICT)
         case FileAccessFailure.notFound: UInt32(KL_NOT_FOUND)

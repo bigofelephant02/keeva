@@ -263,6 +263,8 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
             finish(["parent_denied": true, "replaced": true])
         } catch FileAccessFailure.conflict {
             finish(["parent_denied": true, "conflict": true])
+        } catch SelectedVaultReplacementFailure.externalModification {
+            finish(["parent_denied": true, "conflict": true])
         } catch FileAccessFailure.revoked {
             finish(["parent_denied": true, "revoked": true])
         } catch SelectedVaultReplacementFailure.commitUncertain {
