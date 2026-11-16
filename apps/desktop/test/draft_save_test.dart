@@ -66,29 +66,6 @@ void main() {
     expect(saved, [12]);
   });
 
-  test('revocation during validation prevents acceptance and save', () async {
-    var current = true;
-    final validation = Completer<bool>();
-    final calls = <String>[];
-    final pending = const DraftSaveCoordinator().run(
-      submission: submission(otp: true),
-      receipt: AcceptedMutationSaveCoordinator(),
-      isCurrent: () => current,
-      validateTotp: (_) => validation.future,
-      accept: (_) async {
-        calls.add('accept');
-        return 2;
-      },
-      save: (_) async {
-        calls.add('save');
-      },
-      onAccepted: (_) => fail('revoked'),
-    );
-    current = false;
-    validation.complete(true);
-    expect(await pending, DraftSaveResult.revoked);
-    expect(calls, isEmpty);
-  });
   test('revocation during acceptance rejects late publication', () async {
     var current = true;
     final acceptance = Completer<int>();
@@ -97,7 +74,6 @@ void main() {
       submission: submission(),
       receipt: AcceptedMutationSaveCoordinator(),
       isCurrent: () => current,
-      validateTotp: (_) async => true,
       accept: (_) => acceptance.future,
       save: (n) async {
         calls.add(n);
@@ -109,7 +85,7 @@ void main() {
     expect(await pending, DraftSaveResult.revoked);
     expect(calls, isEmpty);
   });
-  test('failed save retries exact accepted revision without revalidation or acceptance', () async {
+  test('failed save retries exact accepted revision without accepting it again', () async {
     final receipt = AcceptedMutationSaveCoordinator();
     var accepts = 0;
     final saves = <int>[];
@@ -118,7 +94,6 @@ void main() {
       submission: submission(),
       receipt: receipt,
       isCurrent: () => true,
-      validateTotp: (_) async => true,
       accept: (_) async {
         accepts++;
         return 7;
@@ -149,7 +124,6 @@ void main() {
       submission: submission(),
       receipt: receipt,
       isCurrent: () => current,
-      validateTotp: (_) => throw StateError('retry'),
       accept: (_) => throw StateError('retry'),
       save: (_) => disk.future,
       onAccepted: (_) => fail('retry'),

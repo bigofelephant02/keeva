@@ -733,6 +733,11 @@ pub fn validate_totp_uri(uri: String) -> Result<Option<BridgeTotpMetadata>, Brid
     let uri = zeroize::Zeroizing::new(uri);
     super::typed_totp::validate(uri.as_str())
 }
+/// Validate a submitted setup URI or assemble one from a Base32 key.
+pub fn prepare_totp_setup(input: String) -> Result<Option<String>, BridgeReadError> {
+    let input = zeroize::Zeroizing::new(input);
+    super::typed_totp::prepare_setup(&input)
+}
 /// Generate against the displayed revision. None time samples the Rust clock;
 /// Some(0) is the real Unix epoch, never a sentinel. No URI/secret is returned.
 pub fn query_entry_totp(
@@ -853,12 +858,13 @@ pub struct BridgeStagedAttachment {
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
     owner: std::sync::Mutex<super::attachment_handoff::Owner>,
+    retirement: flutter_rust_bridge::for_generated::futures::lock::Mutex<()>,
 }
 
 impl BridgeAttachmentHandoff {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { owner: Default::default() }
+        Self { owner: Default::default(), retirement: Default::default() }
     }
 
     pub async fn pick(
@@ -916,11 +922,18 @@ impl BridgeAttachmentHandoff {
         discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
         close: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<(), BridgeReadError> {
-        let tokens = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.close(consumed);
+        let _guard = self.retirement.lock().await;
+        let tokens = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.begin_close(consumed);
         let Some(tokens) = tokens else { return Ok(()) };
-        let discarded = tokens.is_empty() || discard(tokens).await;
-        let closed = close().await;
-        if discarded && closed { Ok(()) } else { Err(BridgeReadError::StorageUnavailable) }
+        if !tokens.is_empty() && !discard(tokens.clone()).await && !discard(tokens).await {
+            return Err(BridgeReadError::StorageUnavailable);
+        }
+        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.confirm_discard();
+        if !close().await && !close().await {
+            return Err(BridgeReadError::StorageUnavailable);
+        }
+        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.confirm_close();
+        Ok(())
     }
 }
 /// Current save metadata from the exact existing writer; performs no FD IO.
@@ -1313,6 +1326,17 @@ pub struct BridgeMoveGroup {
     pub parent: Option<String>,
     pub recycled: bool,
     pub recycle_bin: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn entry_move_targets(current_group: Option<String>, groups: Vec<BridgeMoveGroup>) -> Vec<String> {
+    groups
+        .into_iter()
+        .filter(|group| {
+            !group.recycled && !group.recycle_bin && Some(&group.id) != current_group.as_ref()
+        })
+        .map(|group| group.id)
+        .collect()
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -3443,6 +3467,54 @@ pub fn quick_unlock_vault(
     }
 }
 
+#[derive(Clone)]
+pub struct BridgeDocumentSource {
+    pub host: u64,
+    pub source: u64,
+    pub selection: String,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeDocumentSourceOwner {
+    owner: super::document_source_handoff::Owner,
+}
+
+impl BridgeDocumentSourceOwner {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self { owner: Default::default() }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn current(&self) -> Result<Option<BridgeDocumentSource>, BridgeReadError> {
+        self.owner.current()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn close(&self, host: u64) -> Result<(), BridgeReadError> {
+        self.owner.close(host)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn retry(&self) -> Result<(), BridgeReadError> {
+        self.owner.retry()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn retire(&self, retain: bool) -> Result<(), BridgeReadError> {
+        self.owner.retire(retain)
+    }
+
+    pub async fn adopt(
+        &self,
+        path: String,
+        selection: String,
+        current: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<Option<BridgeDocumentSource>, BridgeReadError> {
+        self.owner.adopt(path, selection, async || current().await).await
+    }
+}
+
 /// Lifecycle owner for a document-provider entry workflow; no platform state.
 #[flutter_rust_bridge::frb(sync)]
 pub fn create_document_host() -> Result<u64, BridgeReadError> {
@@ -4109,6 +4181,70 @@ pub async fn run_save_conflict_exit(
 pub struct BridgeSourceAdoption {
     pub committed: bool,
     pub previous: Option<String>,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeSelectionRetirements {
+    pending: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    serial: flutter_rust_bridge::for_generated::futures::lock::Mutex<()>,
+}
+
+impl BridgeSelectionRetirements {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self { pending: Default::default(), serial: Default::default() }
+    }
+
+    pub async fn release(
+        &self,
+        selection: String,
+        retained: impl Fn(String) -> DartFnFuture<bool>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+    ) -> Option<bool> {
+        let _guard = self.serial.lock().await;
+        if retained(selection.clone()).await {
+            return None;
+        }
+        self.pending.lock().unwrap_or_else(|error| error.into_inner()).insert(selection.clone());
+        self.release_one(selection, &retained, &release).await
+    }
+
+    pub async fn retry(
+        &self,
+        current: impl Fn() -> DartFnFuture<bool>,
+        retained: impl Fn(String) -> DartFnFuture<bool>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+    ) -> Option<bool> {
+        let _guard = self.serial.lock().await;
+        let pending = self.pending.lock().unwrap_or_else(|error| error.into_inner()).clone();
+        for selection in pending {
+            if !current().await { return None }
+            if self.release_one(selection, &retained, &release).await == Some(false) {
+                return Some(false);
+            }
+        }
+        current().await.then_some(true)
+    }
+
+    async fn release_one(
+        &self,
+        selection: String,
+        retained: &impl Fn(String) -> DartFnFuture<bool>,
+        release: &impl Fn(String) -> DartFnFuture<bool>,
+    ) -> Option<bool> {
+        let queued = self.pending.lock().unwrap_or_else(|error| error.into_inner()).contains(&selection);
+        if !queued || retained(selection.clone()).await {
+            return None;
+        }
+        let released = release(selection.clone()).await;
+        if released {
+            self.pending.lock().unwrap_or_else(|error| error.into_inner()).remove(&selection);
+        }
+        if !released && retained(selection).await {
+            return None;
+        }
+        Some(released)
+    }
 }
 
 pub async fn run_selected_source_handoff(

@@ -88,8 +88,6 @@ frb.BridgeEntryWorkspace _workspacePayload(DraftSubmission submission) {
           value: field.removed ? '' : field.value,
           protected: field.removed
               ? null
-              : field.name == 'otp'
-              ? true
               : submission.creating
               ? (field.protected ? true : null)
               : field.isNew || field.name != field.originalName || field.protected != field.originalProtected

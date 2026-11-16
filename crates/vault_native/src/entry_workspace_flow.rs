@@ -76,6 +76,12 @@ pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<F
         if total > 4 * 1024 * 1024 {
             return Err(Status::ResourceLimit);
         }
+        if field.name == "otp" && !field.remove {
+            field.protected = Some(true);
+            if !field.value.trim().is_empty() {
+                vault_domain::totp::TotpConfig::parse(field.value.trim()).map_err(Status::from)?;
+            }
+        }
         fields.push(FieldEdit {
             name: std::mem::take(&mut field.name),
             value: std::mem::take(&mut field.value),

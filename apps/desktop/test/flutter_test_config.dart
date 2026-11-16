@@ -23,6 +23,46 @@ class SyntheticRustApi implements RustLibApi {
       _SyntheticAttachmentHandoff();
 
   @override
+  frb.BridgeDocumentSourceOwner crateApiBridgeDocumentSourceOwnerNew() =>
+      _SyntheticDocumentSourceOwner(this);
+
+  @override
+  frb.BridgeSelectionRetirements crateApiBridgeSelectionRetirementsNew() =>
+      _SyntheticSelectionRetirements();
+
+  @override
+  List<String> crateApiEntryMoveTargets({
+    String? currentGroup,
+    required List<frb.BridgeMoveGroup> groups,
+  }) => [
+    for (final group in groups)
+      if (group.id != currentGroup && !group.recycled && !group.recycleBin)
+        group.id,
+  ];
+
+  @override
+  List<String> crateApiGroupMoveTargets({
+    required String id,
+    required List<frb.BridgeMoveGroup> groups,
+  }) {
+    final byId = {for (final group in groups) group.id: group};
+    final source = byId[id];
+    if (source == null) return [];
+    bool allowed(frb.BridgeMoveGroup target) {
+      if (target.recycled || target.recycleBin || target.id == source.parent) return false;
+      final visited = <String>{};
+      String? next = target.id;
+      while (next != null) {
+        final node = byId[next];
+        if (next == id || !visited.add(next) || node == null) return false;
+        next = node.parent;
+      }
+      return true;
+    }
+    return groups.where(allowed).map((group) => group.id).toList();
+  }
+
+  @override
   Future<frb.BridgeQuickUnlockConfirmation> crateApiConfirmQuickUnlockChange({
     required bool enabled,
     required FutureOr<bool> Function() change,
@@ -2131,6 +2171,15 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<String?> crateApiPrepareTotpSetup({required String input}) async {
+    final value = input.trim();
+    final uri = value.startsWith('otpauth://')
+        ? value
+        : 'otpauth://totp/Keelune?secret=${value.replaceAll(RegExp(r"\s+"), "").toUpperCase()}';
+    return await crateApiValidateTotpUri(uri: uri) != null ? uri : null;
+  }
+
+  @override
   Future<frb.BridgeTotpMetadata?> crateApiValidateTotpUri({
     required String uri,
   }) async {
@@ -2704,7 +2753,7 @@ class PlatformExceptionFixture implements Exception {
 
 class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
   final _tokens = <String>{};
-  bool _closed = false;
+  bool _retired = false, _closed = false;
 
   @override
   Future<frb.BridgeStagedAttachment?> pick({
@@ -2717,7 +2766,7 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     if (item == null) return null;
     final live = await current(), token = item.token;
     if (_tokens.contains(token)) return null;
-    if (live && !_closed && token != null && token.isNotEmpty &&
+    if (live && !_retired && token != null && token.isNotEmpty &&
         item.name != null && item.bytes != null) {
       _tokens.add(token);
       return item;
@@ -2757,11 +2806,17 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     required FutureOr<bool> Function() close,
   }) async {
     if (_closed) return;
-    _closed = true;
+    _retired = true;
     final tokens = _tokens.toList();
+    if (!consumed && tokens.isNotEmpty &&
+        !await discard(tokens) && !await discard(tokens)) {
+      throw frb.BridgeReadError.storageUnavailable;
+    }
     _tokens.clear();
-    final discarded = consumed || tokens.isEmpty || await discard(tokens);
-    if (!await close() || !discarded) throw frb.BridgeReadError.storageUnavailable;
+    if (!await close() && !await close()) {
+      throw frb.BridgeReadError.storageUnavailable;
+    }
+    _closed = true;
   }
 
   @override
@@ -2843,6 +2898,143 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         revision != null &&
         await save(revision!) &&
         await isCurrent();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SyntheticSelectionRetirements implements frb.BridgeSelectionRetirements {
+  final _pending = <String>{};
+
+  @override
+  Future<bool?> release({
+    required String selection,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+  }) async {
+    if (await retained(selection)) return null;
+    _pending.add(selection);
+    return _retire(selection, retained, release);
+  }
+
+  Future<bool?> _retire(
+    String selection,
+    FutureOr<bool> Function(String) retained,
+    FutureOr<bool> Function(String) release,
+  ) async {
+    if (await retained(selection)) return null;
+    if (await release(selection)) {
+      _pending.remove(selection);
+      return true;
+    }
+    return await retained(selection) ? null : false;
+  }
+
+  @override
+  Future<bool?> retry({
+    required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+  }) async {
+    for (final selection in _pending.toList()) {
+      if (!await current()) return null;
+      if (await _retire(selection, retained, release) == false) return false;
+    }
+    return await current() ? true : null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
+  _SyntheticDocumentSourceOwner(this.api);
+
+  final SyntheticRustApi api;
+  frb.BridgeDocumentSource? _active;
+  ({Object attempt, BigInt host})? _opening;
+  final _pending = <BigInt>{};
+
+  @override
+  Future<frb.BridgeDocumentSource?> adopt({
+    required String path,
+    required String selection,
+    required FutureOr<bool> Function() current,
+  }) async {
+    if (!await current()) return null;
+    retry();
+    _cancelOpening();
+    final candidate = (attempt: Object(), host: api.crateApiCreateDocumentHost());
+    _opening = candidate;
+    try {
+      final source = await api.crateApiOpenDocumentSource(
+        hostHandle: candidate.host,
+        encryptedPath: path,
+      );
+      if (!await current() || _opening != candidate) return null;
+      api.crateApiAdoptVaultSource(
+        candidateHost: candidate.host,
+        candidateSource: source,
+        previousHost: _active?.host,
+      );
+      _opening = null;
+      return _active = frb.BridgeDocumentSource(
+        host: candidate.host,
+        source: source,
+        selection: selection,
+      );
+    } finally {
+      if (_opening == candidate) _cancelOpening();
+    }
+  }
+
+  void _cancelOpening() {
+    final candidate = _opening;
+    _opening = null;
+    if (candidate != null) _close(candidate.host);
+  }
+
+  void _close(BigInt host) {
+    _pending.add(host);
+    api.crateApiCloseDocumentHost(hostHandle: host);
+    _pending.remove(host);
+  }
+
+  @override
+  void close({required BigInt host}) {
+    if (_active?.host == host) _active = null;
+    _close(host);
+  }
+
+  @override
+  frb.BridgeDocumentSource? current() => _active;
+
+  @override
+  void retire({required bool retain}) {
+    try {
+      retry();
+    } finally {
+      try {
+        _cancelOpening();
+      } finally {
+        final host = _active?.host;
+        if (host != null) {
+          if (retain) {
+            api.crateApiLockVaultSessions(hostHandle: host);
+          } else {
+            close(host: host);
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  void retry() {
+    for (final host in _pending.toList()) {
+      _close(host);
+    }
   }
 
   @override

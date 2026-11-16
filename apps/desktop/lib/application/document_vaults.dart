@@ -158,17 +158,23 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   final VaultCreationAccess? creationAccess;
   final DocumentFiles files;
   final VaultRecentHistory? recentHistory;
-  ({BigInt host, BigInt source, String selection})? _adoptedSource;
-  BigInt? _openingHost;
-  final _pendingHostClosures = <BigInt>{};
+  late final _sourceOwner = core.BridgeDocumentSourceOwner();
+
+  ({BigInt host, BigInt source, String selection})? get _adoptedSource {
+    final source = _sourceOwner.current();
+    return source == null
+        ? null
+        : (host: source.host, source: source.source, selection: source.selection);
+  }
+
   VaultCreationFlow<SelectedDocument>? _creation;
   VaultCreationFlow<SelectedDocument> _creationFlow() =>
       _creation ??= VaultCreationFlow(
         access: requireVaultCreationAccess(creationAccess),
         openFlow: vaultOpenFlow,
         session: _windowSession,
-        beforeDestination: _retryPendingHostClosures,
-        closeHost: _closeHost,
+        beforeDestination: _sourceOwner.retry,
+        closeHost: (host) => _sourceOwner.close(host: host),
         unlock: (password, retained) async {
           try {
             await _unlock(password, retained);
@@ -298,41 +304,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     bool Function() isCurrent,
     CommitVaultSelection commit,
   ) async {
-    BigInt? candidate;
     try {
-      if (!isCurrent()) return;
-      _closeOpeningHosts();
-      candidate = core.createDocumentHost();
-      _openingHost = candidate;
-      final source = await core.openDocumentSource(
-        hostHandle: candidate,
-        encryptedPath: selected.encryptedPath,
-      );
-      if (!isCurrent()) return;
-      final previousHost = _adoptedSource?.host;
       final revokeClipboard = _windowSession.value.session != null;
-      final revokeCapabilities = revokeClipboard ? _revokeClipboard : null;
-      core.adoptVaultSource(
-        candidateHost: candidate,
-        candidateSource: source,
-        previousHost: previousHost,
+      final source = await _sourceOwner.adopt(
+        path: selected.encryptedPath,
+        selection: selected.id,
+        current: () async => isCurrent(),
       );
-      _adoptedSource = (host: candidate, source: source, selection: selected.id);
-      _openingHost = null;
-      if (!commit(revokeCapabilities: revokeCapabilities)) {
-        _adoptedSource = null;
-        _closeHost(candidate);
+      if (source != null &&
+          !commit(revokeCapabilities: revokeClipboard ? _revokeClipboard : null)) {
+        _sourceOwner.close(host: source.host);
       }
-      candidate = null;
     } on core.BridgeReadError catch (failure) {
       if (failure != core.BridgeReadError.notFound) rethrow;
       throw const PlatformFailure.reselectVault(
         '文件已无法访问，请重新选择密码库。',
       );
-    } finally {
-      if (candidate != null && _openingHost == candidate) {
-        _revokeOpening();
-      }
     }
   }
 
@@ -399,11 +386,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final cleanup = files.recoveryCleanup;
     void closePreparedSource(({BigInt host, BigInt source, String selection}) prepared) {
       if (_adoptedSource != prepared) return;
-      _adoptedSource = null;
       _windowSession.withdrawFailedUnlockSource(
         host: prepared.host.toInt(),
         selection: prepared.selection,
-        closeSource: () => _closeHost(prepared.host),
+        closeSource: () => _sourceOwner.close(host: prepared.host),
       );
     }
     final authorization = editingAuthorizationAccess;
@@ -507,40 +493,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     refreshing: true,
   );
 
-  void _closeHost(BigInt host) {
-    _pendingHostClosures.add(host);
-    core.closeDocumentHost(hostHandle: host);
-    _pendingHostClosures.remove(host);
-  }
-
-  void _retryPendingHostClosures() {
-    (Object, StackTrace)? firstFailure;
-    for (final host in _pendingHostClosures.toList()) {
-      try {
-        _closeHost(host);
-      } catch (error, stack) {
-        firstFailure ??= (error, stack);
-      }
-    }
-    if (firstFailure case final failure?) {
-      Error.throwWithStackTrace(failure.$1, failure.$2);
-    }
-  }
-
-  void _revokeOpening() {
-    final owner = _openingHost;
-    _openingHost = null;
-    if (owner != null) _closeHost(owner);
-  }
-
-  void _closeOpeningHosts() {
-    try {
-      _retryPendingHostClosures();
-    } finally {
-      _revokeOpening();
-    }
-  }
-
   @override
   void cancelCreation() {
     final creation = _creation;
@@ -569,30 +521,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     notifyListeners();
   }
 
-  void _retirePendingSources() {
+  void _retireDocumentSources({required bool retainSelection}) {
     try {
-      _closeOpeningHosts();
+      _sourceOwner.retire(retain: retainSelection);
     } finally {
       cancelCreation();
-    }
-  }
-
-  void _lockDocumentSessions() {
-    final host = _adoptedSource?.host;
-    try {
-      _retirePendingSources();
-    } finally {
-      if (host != null) core.lockVaultSessions(hostHandle: host);
-    }
-  }
-
-  void _closeDocumentSources() {
-    final host = _adoptedSource?.host;
-    _adoptedSource = null;
-    try {
-      _retirePendingSources();
-    } finally {
-      if (host != null) _closeHost(host);
     }
   }
 
@@ -604,7 +537,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     try {
       _windowSession.retireSession(
         retainSelection: retainSelection,
-        closeSource: retainSelection ? _lockDocumentSessions : _closeDocumentSources,
+        closeSource: () => _retireDocumentSources(retainSelection: retainSelection),
         onSourceRevocationFailure: (failure) {
           unconfirmed = failure;
           error = failure.message;
@@ -628,7 +561,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     try {
       _windowSession.retireSession(
         retainSelection: false,
-        closeSource: _closeDocumentSources,
+        closeSource: () => _retireDocumentSources(retainSelection: false),
         revokeCapabilities: _revokeClipboard,
       );
     } finally {

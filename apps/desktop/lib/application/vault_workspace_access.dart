@@ -798,7 +798,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       submission: submission,
       receipt: receipt,
       isCurrent: current,
-      validateTotp: validateTotpUri,
       accept: (draft) async {
         final committed = await commitDraft(
           revision,

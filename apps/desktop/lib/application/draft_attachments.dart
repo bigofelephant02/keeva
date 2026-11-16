@@ -72,8 +72,9 @@ Future<List<DraftAttachment>?> readMoreDraftAttachments({
 
 /// Transport exceptions are carried outside the typed business operation.
 Future<T> attachmentHandoff<T>(
-  Future<T> Function(Future<bool> Function(Future<void> Function()) transport) run,
-) async {
+  Future<T> Function(Future<bool> Function(Future<void> Function()) transport) run, {
+  bool recoveredTransportFailure = false,
+}) async {
   Object? failure;
   StackTrace? trace;
   Future<bool> transport(Future<void> Function() action) async {
@@ -89,7 +90,9 @@ Future<T> attachmentHandoff<T>(
 
   try {
     final result = await run(transport);
-    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    if (failure != null && !recoveredTransportFailure) {
+      Error.throwWithStackTrace(failure!, trace!);
+    }
     return result;
   } on BridgeReadError catch (error) {
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
@@ -147,11 +150,14 @@ Future<void> closeAttachmentHandoff(
   required AttachmentStagingAccess? staging,
   required Future<void> Function() close,
   bool consumed = false,
-}) => attachmentHandoff((transport) => owner.close(
-  consumed: consumed,
-  discard: (tokens) => staging == null ? Future.value(false) : transport(() => staging.discard(tokens)),
-  close: () => transport(close),
-));
+}) => attachmentHandoff(
+  (transport) => owner.close(
+    consumed: consumed,
+    discard: (tokens) => staging == null ? Future.value(false) : transport(() => staging.discard(tokens)),
+    close: () => transport(close),
+  ),
+  recoveredTransportFailure: true,
+);
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.
 class DraftAttachments {

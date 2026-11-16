@@ -1,4 +1,4 @@
-//! Typed TOTP projections: no URI, secret, labels or issuer leave Core.
+//! Typed TOTP projections never return stored setup secrets.
 use crate::api::{BridgeEntryTotp, BridgeReadError, BridgeTotpAlgorithm, BridgeTotpMetadata};
 use vault_application::SessionToken;
 use vault_domain::{
@@ -23,6 +23,26 @@ pub(crate) fn validate(uri: &str) -> Result<Option<BridgeTotpMetadata>, BridgeRe
             period: config.period(),
         }))
 }
+pub(crate) fn prepare_setup(input: &str) -> Result<Option<String>, BridgeReadError> {
+    const PREFIX: &str = "otpauth://totp/Keelune?secret=";
+    let input = input.trim();
+    if input.len() > MAX_TOTP_URI_BYTES {
+        return Err(BridgeReadError::ResourceLimit);
+    }
+    if input.starts_with("otpauth://") {
+        return Ok(validate(input)?.map(|_| input.to_owned()));
+    }
+    let mut uri = zeroize::Zeroizing::new(String::from(PREFIX));
+    for character in input.chars().filter(|character| !character.is_whitespace()) {
+        let character = character.to_ascii_uppercase();
+        if !matches!(character, 'A'..='Z' | '2'..='7' | '=') {
+            return Ok(None);
+        }
+        uri.push(character);
+    }
+    Ok(validate(&uri)?.map(|_| std::mem::take(&mut *uri)))
+}
+
 pub(crate) fn query(
     host_handle: u64,
     session_handle: u64,

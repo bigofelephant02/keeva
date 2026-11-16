@@ -164,8 +164,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   final void Function(String)? _onReleaseFailure;
   final void Function(String) _onRememberFailure;
 
-  final _pendingReleases = <String>{};
-  final _releasesInProgress = <String, Future<void>>{};
+  late final _retirements = handoff.BridgeSelectionRetirements();
   int _revision = 0;
   int _selectionIntent = 0;
   @override
@@ -271,13 +270,14 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   Future<bool Function()?> _prepareCurrentSelection(bool Function() current) async {
     if (!current()) return null;
-    for (final id in _pendingReleases.toList()) {
-      if (_retainedSelection() == id) continue;
-      await releaseUnretainedSelection(id);
-      if (!current()) return null;
-      if (_pendingReleases.contains(id)) {
-        throw const PlatformFailure('file_access', '无法完成旧文件授权的清理。');
-      }
+    final retired = await _retirements.retry(
+      current: () async => current(),
+      retained: (id) async => _retainedSelection() == id,
+      release: (id) => _releaseSelection(id, _windowOperation()),
+    );
+    if (retired == null || !current()) return null;
+    if (!retired) {
+      throw const PlatformFailure('file_access', '无法完成旧文件授权的清理。');
     }
     if (!await _prepareReplacement(current)) return null;
     return current() ? current : null;
@@ -502,34 +502,40 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   Future<void> releaseUnretained(T selected) =>
       releaseUnretainedSelection(selected.selection);
 
-  Future<void> releaseUnretainedSelection(String id) {
-    if (_retainedSelection() == id) return Future.value();
+  Future<void> releaseUnretainedSelection(String id) async {
     final operation = _windowOperation();
-    _pendingReleases.add(id);
-    return _releasesInProgress.putIfAbsent(
-      id,
-      () => Future<void>.microtask(() => _releaseSelection(id, operation))
-          .whenComplete(() {
-            _releasesInProgress.remove(id);
-          }),
+    Object? failure;
+    StackTrace? stackTrace;
+    await _retirements.release(
+      selection: id,
+      retained: (selection) async => _retainedSelection() == selection,
+      release: (selection) async {
+        try {
+          return await _releaseSelection(selection, operation);
+        } catch (error, stack) {
+          failure = error;
+          stackTrace = stack;
+          return false;
+        }
+      },
     );
+    if (failure != null) Error.throwWithStackTrace(failure!, stackTrace!);
   }
 
-  Future<void> _releaseSelection(String id, int operation) async {
-    if (_retainedSelection() == id) return;
+  Future<bool> _releaseSelection(String id, int operation) async {
+    // Check again at the native boundary after the bridge's async dispatch.
+    if (_retainedSelection() == id) return false;
     bool current() => _windowOperation() == operation && _retainedSelection() != id;
     try {
       await _files.release(id);
-      _pendingReleases.remove(id);
     } on Exception {
       if (current()) {
         _onReleaseFailure?.call('无法完成旧文件授权的清理。');
       }
-      return;
+      return false;
     }
-    if (current()) {
-      _onReleased?.call(id);
-    }
+    if (current()) _onReleased?.call(id);
+    return true;
   }
 
   Future<T> _readExisting(Future<T> Function() read) async {

@@ -277,3 +277,20 @@ fn typed_totp_late_real_candidate_revision_change_rejects_code_and_absence() {
         assert_eq!(f.host.session_revision(f.token).unwrap(), 1);
     }
 }
+
+#[test]
+fn setup_normalizes_base32_and_rejects_injected_parameters() {
+    let uri = crate::api::prepare_totp_setup("  jbsw y3dp\nfqqh e3de  ".into())
+        .unwrap()
+        .unwrap();
+    assert_eq!(uri, "otpauth://totp/Keelune?secret=JBSWY3DPFQQHE3DE");
+    assert_eq!(crate::api::prepare_totp_setup(uri.clone()), Ok(Some(uri)));
+    assert_eq!(
+        crate::api::prepare_totp_setup("JBSWY3DPFQQHE3DE&period=10".into()),
+        Ok(None)
+    );
+    assert_eq!(
+        crate::api::prepare_totp_setup("otpauth://hotp/Synthetic?secret=JBSWY3DP".into()),
+        Ok(None)
+    );
+}

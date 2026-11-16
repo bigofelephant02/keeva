@@ -6,26 +6,28 @@ import '../group_labels.dart';
 import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
-bool canMoveEntryTo(Map<String, dynamic> group, String? currentGroup) =>
-    group['id'] != currentGroup &&
-    group['recycled'] != true &&
-    group['recycle_bin'] != true;
+List<core.BridgeMoveGroup> _moveGroups(Iterable<Map<String, dynamic>> groups) => [
+  for (final group in groups)
+    core.BridgeMoveGroup(
+      id: group['id'] as String,
+      parent: group['parent'] as String?,
+      recycled: group['recycled'] == true,
+      recycleBin: group['recycle_bin'] == true,
+    ),
+];
+
+Set<String> eligibleEntryMoveTargets(
+  String? currentGroup,
+  Iterable<Map<String, dynamic>> groups,
+) => core.entryMoveTargets(
+  currentGroup: currentGroup,
+  groups: _moveGroups(groups),
+).toSet();
 
 Set<String> eligibleGroupMoveTargets(
   String id,
   Iterable<Map<String, dynamic>> groups,
-) => core.groupMoveTargets(
-  id: id,
-  groups: [
-    for (final group in groups)
-      core.BridgeMoveGroup(
-        id: group['id'] as String,
-        parent: group['parent'] as String?,
-        recycled: group['recycled'] == true,
-        recycleBin: group['recycle_bin'] == true,
-      ),
-  ],
-).toSet();
+) => core.groupMoveTargets(id: id, groups: _moveGroups(groups)).toSet();
 
 Widget moveMutationDialog({
   required String title,

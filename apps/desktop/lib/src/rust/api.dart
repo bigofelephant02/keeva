@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `project_host_state`, `release_one`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -281,6 +281,10 @@ Future<BridgeAttachmentPage> queryEntryAttachments({
 Future<BridgeTotpMetadata?> validateTotpUri({required String uri}) =>
     RustLib.instance.api.crateApiValidateTotpUri(uri: uri);
 
+/// Validate a submitted setup URI or assemble one from a Base32 key.
+Future<String?> prepareTotpSetup({required String input}) =>
+    RustLib.instance.api.crateApiPrepareTotpSetup(input: input);
+
 /// Generate against the displayed revision. None time samples the Rust clock;
 /// Some(0) is the real Unix epoch, never a sentinel. No URI/secret is returned.
 Future<BridgeEntryTotp?> queryEntryTotp({
@@ -394,6 +398,14 @@ bool groupOperationAllowed({
   root: root,
   recycleBin: recycleBin,
   recycled: recycled,
+);
+
+List<String> entryMoveTargets({
+  String? currentGroup,
+  required List<BridgeMoveGroup> groups,
+}) => RustLib.instance.api.crateApiEntryMoveTargets(
+  currentGroup: currentGroup,
+  groups: groups,
 );
 
 List<String> groupMoveTargets({
@@ -1369,6 +1381,26 @@ abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
   });
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeDocumentSourceOwner>>
+abstract class BridgeDocumentSourceOwner implements RustOpaqueInterface {
+  Future<BridgeDocumentSource?> adopt({
+    required String path,
+    required String selection,
+    required FutureOr<bool> Function() current,
+  });
+
+  void close({required BigInt host});
+
+  BridgeDocumentSource? current();
+
+  factory BridgeDocumentSourceOwner() =>
+      RustLib.instance.api.crateApiBridgeDocumentSourceOwnerNew();
+
+  void retire({required bool retain});
+
+  void retry();
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeMutationCoordinator>>
 abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
   factory BridgeMutationCoordinator() =>
@@ -1403,6 +1435,24 @@ abstract class BridgePreferencePresentation implements RustOpaqueInterface {
   BridgePreferenceEffect? next();
 
   void schedule({required BridgeAppPreferencesUpdate update});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>>
+abstract class BridgeSelectionRetirements implements RustOpaqueInterface {
+  factory BridgeSelectionRetirements() =>
+      RustLib.instance.api.crateApiBridgeSelectionRetirementsNew();
+
+  Future<bool?> release({
+    required String selection,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+  });
+
+  Future<bool?> retry({
+    required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+  });
 }
 
 class BridgeAppPreferences {
@@ -1847,6 +1897,30 @@ class BridgeCreationSubmission {
           location == other.location &&
           outcome == other.outcome &&
           error == other.error;
+}
+
+class BridgeDocumentSource {
+  final BigInt host;
+  final BigInt source;
+  final String selection;
+
+  const BridgeDocumentSource({
+    required this.host,
+    required this.source,
+    required this.selection,
+  });
+
+  @override
+  int get hashCode => host.hashCode ^ source.hashCode ^ selection.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeDocumentSource &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          selection == other.selection;
 }
 
 enum BridgeDraftFieldCheck { keep, omit, titleRequired, tooLong }

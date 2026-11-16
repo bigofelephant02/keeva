@@ -41,6 +41,7 @@ mod pane_widths;
 
 mod attachments;
 mod attachment_handoff;
+mod document_source_handoff;
 #[cfg(all(unix, feature = "local-product"))]
 pub mod enrollment_namespace;
 mod history;

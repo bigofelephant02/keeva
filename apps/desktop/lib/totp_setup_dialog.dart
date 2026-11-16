@@ -2,7 +2,7 @@ import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri;
+import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri, prepareTotpSetup;
 import 'platform/contracts.dart' show TotpQrDropTarget, TotpQrImages;
 import 'secure_input.dart';
 
@@ -10,6 +10,7 @@ class TotpSetupDialog extends StatefulWidget {
   const TotpSetupDialog({
     super.key,
     required this.inspect,
+    this.prepare = prepareTotpSetup,
     required this.readQrImage,
     required this.pasteQrImage,
     this.dropTarget,
@@ -29,6 +30,7 @@ class TotpSetupDialog extends StatefulWidget {
 
   final bool replacing;
   final Future<TotpSetupInfo?> Function(String) inspect;
+  final Future<String?> Function(String) prepare;
   final Future<String?> Function() readQrImage;
   final Future<String?> Function() pasteQrImage;
   final TotpQrDropTarget? dropTarget;
@@ -118,27 +120,14 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
 
   Future<void> add() async {
     if (checking || input.text.trim().isEmpty) return;
-    final raw = input.text.trim();
-    // Adapt a setup-key input to the standard URI representation. Rust owns
-    // secret decoding, parameter validation and TOTP semantics.
-    final uri = raw.toLowerCase().startsWith('otpauth://')
-        ? raw
-        : Uri(
-            scheme: 'otpauth',
-            host: 'totp',
-            path: '/Keelune',
-            queryParameters: {
-              'secret': raw.replaceAll(RegExp(r'\s+'), '').toUpperCase(),
-            },
-          ).toString();
     setState(() {
       checking = true;
       error = null;
     });
     try {
-      final valid = await widget.inspect(uri);
+      final uri = await widget.prepare(input.text);
       if (!mounted) return;
-      if (valid != null) {
+      if (uri != null) {
         Navigator.pop(context, uri);
       } else {
         setState(() => error = '无法识别此密钥或地址，请检查后重试。');

@@ -48,6 +48,14 @@ class TotpSetupInfo {
 
 Future<bool> validateTotpUri(String uri) async => await inspectTotpUri(uri) != null;
 
+Future<String?> prepareTotpSetup(String input) async {
+  try {
+    return await frb.prepareTotpSetup(input: input);
+  } on frb.BridgeReadError catch (error) {
+    throw _error(error);
+  }
+}
+
 Future<TotpSetupInfo?> inspectTotpUri(String uri) async {
   try {
     final value = await frb.validateTotpUri(uri: uri);

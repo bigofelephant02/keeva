@@ -2668,12 +2668,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       switch (result) {
         case DraftSaveResult.revoked:
           return;
-        case DraftSaveResult.invalidTotp:
-          setState(() {
-            draftLifecycleController.saveFailed(instance);
-            workspaceError = '一次性密码 URI 无效，请粘贴标准 otpauth://totp/ 地址';
-          });
-          return;
         case DraftSaveResult.saved:
           break;
       }
@@ -3366,12 +3360,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final confirmation = moveMutationDialog(
       title: group == null ? '移动条目' : '移动分组',
       groups: () {
-        if (group != null) targets = eligibleGroupMoveTargets(id, groupIndex.values);
+        targets = group == null
+            ? eligibleEntryMoveTargets(selectedEntryGroup, groupIndex.values)
+            : eligibleGroupMoveTargets(id, groupIndex.values);
         return groups;
       },
-      allowed: (candidate) => group == null
-          ? canMoveEntryTo(candidate, selectedEntryGroup)
-          : targets.contains(candidate['id']),
+      allowed: (candidate) => targets.contains(candidate['id']),
       hasMore: () => groupList.hasMore,
       loadMore: () => loadGroups(more: true),
       isCurrent: () => valid() && route.isActive,
