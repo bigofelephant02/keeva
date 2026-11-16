@@ -82,7 +82,10 @@ void main() {
     });
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [platformServicesProvider.overrideWithValue(platform)],
+        overrides: [
+          platformServicesProvider.overrideWithValue(platform),
+          sharedCoreRuntimeProvider.overrideWithValue(runtime),
+        ],
         child: const KeepluneApp(home: AppEntry(buildWindow: buildVaultWindow)),
       ),
     );
