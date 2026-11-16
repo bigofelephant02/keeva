@@ -416,6 +416,8 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 }
 
 fn retire_host_capabilities(handle: u64) {
+    #[cfg(all(unix, feature = "local-product"))]
+    scoped_source_handoff::forget_host(handle);
     attachment_handoff::revoke(handle, None);
     #[cfg(windows)]
     document_entry::clear_paths(handle);

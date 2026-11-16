@@ -226,3 +226,85 @@ pub unsafe extern "C" fn kl_scoped_selection_effect(
         })
     })
 }
+
+// A failed full revocation stays associated with the exact host and selection.
+// A delayed close for another selection must never revoke a more recent host.
+static PENDING_RETIREMENTS: Mutex<BTreeMap<u64, Option<String>>> = Mutex::new(BTreeMap::new());
+
+pub(crate) fn forget_host(host: u64) {
+    PENDING_RETIREMENTS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(&host);
+}
+
+fn revoke_source(pending: &mut BTreeMap<u64, Option<String>>, host: u64) -> Result<(), Status> {
+    if crate::kl_host_lock_all(host) == Status::Ok as u32 {
+        pending.remove(&host);
+        Ok(())
+    } else {
+        Err(Status::CommitUncertain)
+    }
+}
+
+/// # Safety
+/// A non-null selection must be readable for `len` bytes for the call.
+unsafe fn selection_id(selection: *const u8, len: usize) -> Result<Option<String>, Status> {
+    if len == 0 {
+        return Ok(None);
+    }
+    if selection.is_null() || len > 4096 {
+        return Err(Status::InvalidArgument);
+    }
+    std::str::from_utf8(unsafe { std::slice::from_raw_parts(selection, len) })
+        .map(|selection| Some(selection.to_owned()))
+        .map_err(|_| Status::InvalidArgument)
+}
+
+/// # Safety
+/// A non-null selection must be readable for `len` bytes for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_source_retire(
+    host: u64,
+    selection: *const u8,
+    len: usize,
+) -> u32 {
+    guard(|| {
+        if host == 0 {
+            return Ok(());
+        }
+        let selection = unsafe { selection_id(selection, len)? };
+        let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
+        pending.entry(host).or_insert(selection);
+        revoke_source(&mut pending, host)
+    })
+}
+
+/// # Safety
+/// A non-null selection must be readable for `len` bytes for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_source_retry_retirement(
+    host: u64,
+    selection: *const u8,
+    len: usize,
+    platform_idle: u8,
+) -> u32 {
+    guard(|| {
+        let selection = unsafe { selection_id(selection, len)? };
+        let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
+        let existing = pending.get(&host);
+        if selection
+            .as_ref()
+            .is_some_and(|expected| existing.and_then(Option::as_ref) != Some(expected))
+        {
+            return Err(Status::NotFound);
+        }
+        if existing.is_none() {
+            return Ok(());
+        }
+        if platform_idle != 1 {
+            return Err(Status::CommitUncertain);
+        }
+        revoke_source(&mut pending, host)
+    })
+}

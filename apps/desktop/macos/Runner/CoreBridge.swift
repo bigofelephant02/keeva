@@ -20,7 +20,6 @@ class CoreBridge {
     private var recoveryReadScope: NativeRecoveryReadScopeRegistration?
     private var sourceID: Data?
     private var selectionID: String?
-    private var pendingSelectionRevocation: String?
     private var vaultURL: URL?
     private var readCapability: FileCapability?
     private var readBookmark: Data?
@@ -554,10 +553,9 @@ class CoreBridge {
     @discardableResult
     private func reset(_ retirement: SelectionRetirement = .termination) -> UInt32 {
         let previousSelection = selectionID
-        let retiringSelection = previousSelection ?? pendingSelectionRevocation
         replaceLocationIntent()
         retirePlatformSelection()
-        let status = revokeHostSources(retiringSelection)
+        let status = retireSource(previousSelection)
         if let previousSelection,
            retirement == .release || (retirement == .windowClose && status != KL_OK) {
             channel?.invokeMethod("sourceInvalidated", arguments: [
@@ -584,18 +582,21 @@ class CoreBridge {
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
     }
 
-    private func revokeHostSources(_ selection: String?) -> UInt32 {
-        let status = host == 0 ? UInt32(KL_OK) : kl_host_lock_all(host)
-        pendingSelectionRevocation = status == KL_OK ? nil : selection
-        return status
+    private func retireSource(_ selection: String?) -> UInt32 {
+        Array((selection ?? "").utf8).withUnsafeBufferPointer {
+            kl_scoped_source_retire(host, $0.baseAddress, $0.count)
+        }
+    }
+
+    private func retrySourceRetirement(_ selection: String?) -> UInt32 {
+        let idle = openCandidate == nil && creationSelection == nil
+        return Array((selection ?? "").utf8).withUnsafeBufferPointer {
+            kl_scoped_source_retry_retirement(host, $0.baseAddress, $0.count, idle ? 1 : 0)
+        }
     }
 
     private func finishPendingSelectionRevocation() throws {
-        guard let selection = pendingSelectionRevocation else { return }
-        guard openCandidate == nil, creationSelection == nil else {
-            throw FileAccessFailure.revoked
-        }
-        let status = revokeHostSources(selection)
+        let status = retrySourceRetirement(nil)
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
 
@@ -1499,11 +1500,10 @@ class CoreBridge {
                 replaceLocationIntent()
                 result(true); return
             }
-            if selection == pendingSelectionRevocation {
-                do {
-                    try finishPendingSelectionRevocation()
-                    result(true)
-                } catch { result(failure(error)) }
+            let pendingStatus = retrySourceRetirement(selection)
+            if pendingStatus != KL_NOT_FOUND {
+                if pendingStatus == KL_OK { result(true) }
+                else { result(failure(NativeCoreFailure(status: pendingStatus))) }
                 return
             }
             guard selection == selectionID else {

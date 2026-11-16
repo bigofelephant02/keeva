@@ -173,6 +173,12 @@ uint32_t kl_scoped_selection_prepare(uint64_t ticket, uint64_t previous,
 uint32_t kl_scoped_selection_commit(uint64_t ticket, uint64_t source, uint64_t current);
 uint32_t kl_scoped_selection_discard(uint64_t ticket);
 uint32_t kl_scoped_selection_revoke(uint64_t ticket);
+/* Full source withdrawal. A non-empty opaque selection matches an exact failed
+ * release; no identifier allows retrying this host's pending withdrawal.
+ * Exact retry returns KL_NOT_FOUND if the pending selection differs. */
+uint32_t kl_scoped_source_retire(uint64_t host, const uint8_t *selection, size_t len);
+uint32_t kl_scoped_source_retry_retirement(uint64_t host, const uint8_t *selection,
+    size_t len, uint8_t platform_idle);
 uint32_t kl_scoped_selection_effect(uint64_t ticket, uint64_t candidate_host,
     KlScopedSelectionEffect effect, void *context);
 

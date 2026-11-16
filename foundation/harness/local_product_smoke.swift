@@ -90,6 +90,14 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_discard(adopted) == KL_OK)
     try check(kl_source_create(previous, &unused) == KL_INVALID_HANDLE)
     try check(kl_source_create(candidate, &unused) == KL_OK)
+    try identity.withUnsafeBufferPointer { selection in
+        try check(kl_scoped_source_retry_retirement(candidate, selection.baseAddress, selection.count, 1) == KL_NOT_FOUND)
+        try check(kl_scoped_source_retire(candidate, selection.baseAddress, selection.count) == KL_OK)
+        try check(kl_scoped_source_retry_retirement(candidate, selection.baseAddress, selection.count, 1) == KL_NOT_FOUND)
+    }
+    try check(kl_scoped_source_retry_retirement(candidate, nil, 0, 0) == KL_OK)
+    var retiredTicket = KlSourceReadTicket()
+    try check(kl_source_read_begin(candidate, prepared, &retiredTicket) == KL_INVALID_HANDLE)
 }
 private func credentials(_ mode: Int) -> (Data?, Data?) {
     (mode == 2 ? nil : Data((mode == 3 ? "" : "fixture-only").utf8), mode == 0 ? nil : Data(repeating: 7, count: 32))
