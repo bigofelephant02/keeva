@@ -3,6 +3,268 @@
 use crate::api::*;
 use std::future::Future;
 
+pub(crate) async fn run_workflow<R, RF, P, PF, C, CF>(
+    using_password: bool,
+    has_recovery_authentication: bool,
+    read_recovery: R,
+    perform: P,
+    current: C,
+) -> BridgeUnlockWorkflowResult
+where
+    R: Fn() -> RF,
+    RF: Future<Output = Option<BridgeRecoveryDisposition>>,
+    P: Fn(BridgeUnlockStep) -> PF,
+    PF: Future<Output = BridgeUnlockStepResult>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+{
+    use BridgeUnlockRecoveryAction as Action;
+    use BridgeUnlockStep as Step;
+    use BridgeUnlockStepResult as Reply;
+    use BridgeUnlockWorkflowResult as Result;
+
+    let perform = &perform;
+    let fail = |reply| async move {
+        if using_password && reply != Reply::Interrupted {
+            perform(Step::CloseFailedSource).await;
+        }
+        Result::Failed
+    };
+
+    if !current().await {
+        return Result::Cancelled;
+    }
+    let metadata = perform(Step::PrepareQuickMetadata).await;
+    if !current().await {
+        return Result::Cancelled;
+    }
+    if metadata != Reply::Done && !(metadata == Reply::MetadataUnavailable && using_password) {
+        return fail(metadata).await;
+    }
+    // An unavailable protected store permits primary authentication without a
+    // writer. A pending save must keep its recovery record until it can resume.
+    let metadata_ready = metadata == Reply::Done;
+    let mut rechecking_conflict = false;
+    let recovery = loop {
+        let disposition = read_recovery().await;
+        if !current().await {
+            return Result::Cancelled;
+        }
+        let Some(disposition) = disposition else {
+            return fail(Reply::Failed).await;
+        };
+        let action = plan_unlock_recovery(
+            disposition,
+            using_password && has_recovery_authentication && metadata_ready,
+            rechecking_conflict,
+        );
+        let recovery = match action {
+            Action::Authenticate => false,
+            Action::RetireSavedRecord => {
+                let reply = perform(Step::RetireSavedRecovery).await;
+                if !current().await {
+                    return Result::Cancelled;
+                }
+                if reply != Reply::Done {
+                    return fail(reply).await;
+                }
+                false
+            }
+            Action::ReportExternalConflict => {
+                return match perform(Step::ReportExternalConflict).await {
+                    Reply::Done | Reply::Cancelled => Result::Cancelled,
+                    reply => fail(reply).await,
+                };
+            }
+            Action::ReportAuthenticationConflict => return fail(Reply::Conflict).await,
+            Action::RequirePassword if !using_password => return Result::RequirePassword,
+            Action::RequirePassword => {
+                return if perform(Step::CloseFailedSource).await == Reply::Done {
+                    Result::RecoveryUnavailable
+                } else {
+                    Result::Failed
+                };
+            }
+            Action::ResumeSubmittedSave => true,
+        };
+        if recovery {
+            let reply = perform(Step::AuthorizeRecovery).await;
+            if reply == Reply::Cancelled || !current().await {
+                return Result::Cancelled;
+            }
+            if reply != Reply::Done {
+                return fail(reply).await;
+            }
+        }
+        let step = match (recovery, metadata_ready) {
+            (true, _) => Step::AuthenticateRecovery,
+            (false, true) => Step::AuthenticateWithWriter,
+            (false, false) => Step::AuthenticateReadOnly,
+        };
+        let reply = perform(step).await;
+        if !current().await {
+            if reply == Reply::Interrupted
+                || (reply == Reply::Done && perform(Step::RejectReceipt).await != Reply::Done)
+            {
+                return Result::Failed;
+            }
+            return Result::Cancelled;
+        }
+        match reply {
+            Reply::Done => break recovery,
+            Reply::Conflict if recovery => rechecking_conflict = true,
+            reply => return fail(reply).await,
+        }
+    };
+
+    let reply = perform(if recovery {
+        Step::PublishRecovery
+    } else {
+        Step::PublishOrdinary
+    })
+    .await;
+    let still_current = current().await;
+    if reply != Reply::Done || !still_current {
+        if perform(Step::RejectReceipt).await != Reply::Done {
+            return Result::Failed;
+        }
+        if !still_current && reply != Reply::Interrupted {
+            return Result::Cancelled;
+        }
+        return match reply {
+            Reply::Cancelled | Reply::Done => Result::Cancelled,
+            reply => fail(reply).await,
+        };
+    }
+
+    if recovery {
+        match perform(Step::ResumeSave).await {
+            Reply::Cancelled => {
+                return if perform(Step::RejectReceipt).await == Reply::Done {
+                    Result::Cancelled
+                } else {
+                    Result::Failed
+                };
+            }
+            Reply::Conflict => match perform(Step::ReportSaveConflict).await {
+                Reply::Done => {}
+                Reply::Cancelled => return Result::Cancelled,
+                reply => return fail(reply).await,
+            },
+            Reply::Done | Reply::Failed => {}
+            Reply::Interrupted | Reply::MetadataUnavailable => return Result::Failed,
+        }
+    }
+
+    let reply = perform(Step::FinishPresentation).await;
+    if reply == Reply::Cancelled || (reply == Reply::Failed && !recovery) {
+        if perform(Step::RejectReceipt).await != Reply::Done {
+            return Result::Failed;
+        }
+    }
+    match reply {
+        Reply::Done => Result::Published,
+        Reply::Cancelled => Result::Cancelled,
+        _ => Result::Failed,
+    }
+}
+
+#[cfg(test)]
+mod workflow_tests {
+    use super::*;
+    use std::{
+        cell::RefCell,
+        future::ready,
+        pin::pin,
+        task::{Context, Poll, Waker},
+    };
+
+    fn advance(
+        using_password: bool,
+        dispositions: &[BridgeRecoveryDisposition],
+        reply: impl Fn(&BridgeUnlockStep) -> BridgeUnlockStepResult,
+    ) -> (BridgeUnlockWorkflowResult, Vec<BridgeUnlockStep>) {
+        let steps = RefCell::new(Vec::new());
+        let dispositions = RefCell::new(dispositions.iter().copied());
+        let result = pin!(run_workflow(
+            using_password,
+            true,
+            || ready(dispositions.borrow_mut().next()),
+            |step| {
+                let result = reply(&step);
+                steps.borrow_mut().push(step);
+                ready(result)
+            },
+            || ready(true),
+        ))
+        .poll(&mut Context::from_waker(Waker::noop()));
+        let Poll::Ready(result) = result else {
+            panic!("synthetic callbacks resolve immediately");
+        };
+        (result, steps.into_inner())
+    }
+
+    #[test]
+    fn failed_protected_metadata_does_not_request_a_writer() {
+        use BridgeRecoveryDisposition as Disposition;
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use BridgeUnlockWorkflowResult as Result;
+
+        let reply = |step: &Step| match step {
+            Step::PrepareQuickMetadata => Reply::MetadataUnavailable,
+            _ => Reply::Done,
+        };
+        let (result, steps) = advance(true, &[Disposition::None], reply);
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::PrepareQuickMetadata,
+                Step::AuthenticateReadOnly,
+                Step::PublishOrdinary,
+                Step::FinishPresentation
+            ]
+        ));
+        let (result, steps) = advance(true, &[Disposition::Unsaved], reply);
+        assert!(matches!(result, Result::RecoveryUnavailable));
+        assert!(matches!(
+            steps.as_slice(),
+            [Step::PrepareQuickMetadata, Step::CloseFailedSource]
+        ));
+    }
+
+    #[test]
+    fn recovery_conflict_is_rechecked_before_ordinary_authentication() {
+        use BridgeRecoveryDisposition as Disposition;
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use BridgeUnlockWorkflowResult as Result;
+
+        let (result, steps) = advance(
+            true,
+            &[Disposition::Unsaved, Disposition::AlreadySaved],
+            |step| match step {
+                Step::AuthenticateRecovery => Reply::Conflict,
+                _ => Reply::Done,
+            },
+        );
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::PrepareQuickMetadata,
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::RetireSavedRecovery,
+                Step::AuthenticateWithWriter,
+                Step::PublishOrdinary,
+                Step::FinishPresentation
+            ]
+        ));
+    }
+}
+
 struct Provisional {
     unlock: BridgeVaultUnlock,
     writer: Option<u64>,

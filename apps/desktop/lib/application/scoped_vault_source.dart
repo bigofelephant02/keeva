@@ -63,7 +63,8 @@ PreparedUnlockSource bindScopedUnlockSource({
   isCurrent: isCurrent,
   readRecovery: services.recoveryReadAccess,
   cleanupRecovery: services.recoveryCleanupAccess,
-  closeOnFailure: null,
+  prepareQuickMetadata: null,
+  closeSource: null,
   rejectUnlock: (receipt) =>
       revokePlatformVaultUnlock(services.requireVaultUnlockAccess(), receipt),
   bindWriter: (receipt, _) {
@@ -74,7 +75,8 @@ PreparedUnlockSource bindScopedUnlockSource({
     return () => makeWriteAccess(readSavePolicy);
   },
   bindWorkspace: bindWorkspace,
-  authenticate: authenticate,
+  authenticate: (selection, current, {required allowWriter}) =>
+      authenticate(selection, current),
   authenticateRecovery: authenticateRecovery,
   authorizeRecovery: authorizeRecovery,
 );

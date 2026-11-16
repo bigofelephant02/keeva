@@ -4,6 +4,7 @@ import 'package:keeplune/bridge/session_write_state.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show VaultUnlockReceipt;
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
+import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -26,6 +27,19 @@ class StateApi extends SyntheticRustApi {
     expectSync(epoch, BigInt.one);
     abandoned++;
   }
+
+  @override
+  Future<frb.BridgeRecoveryState> crateApiQueryRecoveryState({
+    required BigInt hostHandle,
+    required BigInt sourceHandle,
+    required BigInt registration,
+  }) async => frb.BridgeRecoveryState(
+    host: hostHandle,
+    source: sourceHandle,
+    registration: registration,
+    sourceEpoch: BigInt.one,
+    disposition: frb.BridgeRecoveryDisposition.none,
+  );
 
   @override
   Future<frb.BridgeSessionWriteState> crateApiQuerySessionWriteState({
@@ -108,17 +122,49 @@ void main() {
     expect(api.calls, 0);
   });
 
+  Future<PublishedVaultUnlock?> confirmUnlock(
+    WindowSessionController controller, {
+    required Future<VaultUnlockReceipt> Function() authenticate,
+    required Future<void> Function(VaultUnlockReceipt) reject,
+    required bool Function() isCurrent,
+  }) {
+    controller.advance();
+    return controller.unlockWorkspace(
+      usingPassword: true,
+      isCurrent: isCurrent,
+      initialize: null,
+      onConflict: (_) async => fail('unexpected conflict'),
+      prepareSource: (_, _) => (
+        isCurrent: () => true,
+        readRecovery: (_) async => RecoveryDirectoryLease(
+          host: BigInt.two,
+          source: BigInt.from(3),
+          registration: BigInt.from(4),
+          release: () async {},
+        ),
+        cleanupRecovery: null,
+        prepareQuickMetadata: null,
+        closeSource: null,
+        rejectUnlock: reject,
+        bindWriter: (_, _) => null,
+        bindWorkspace: (receipt, current, _) => RustVaultWorkspaceAccess(receipt.session, current),
+        authenticate: (_, _, {required allowWriter}) => authenticate(),
+        authorizeRecovery: null,
+        authenticateRecovery: null,
+      ),
+    );
+  }
+
   test('workspace publication cancels a revoked unlock but reports live failure', () async {
     final controller = WindowSessionController()
       ..clearSession(selection: (id: session.selection, filename: null));
     addTearDown(controller.dispose);
     var rejected = 0;
-    Future<VaultUnlockReceipt?> confirm() => controller.authenticateAndPublish(
+    Future<PublishedVaultUnlock?> confirm() => confirmUnlock(
+      controller,
       authenticate: () async => const VaultUnlockReceipt(session, vaultName: 'Synthetic'),
-      operation: controller.advance(),
       isCurrent: () => current,
-      createWorkspace: (receipt, current) => RustVaultWorkspaceAccess(receipt.session, current),
-      onRejected: (_) async {
+      reject: (_) async {
         rejected++;
         expect(api.abandoned, rejected);
       },
@@ -159,15 +205,14 @@ void main() {
     addTearDown(controller.dispose);
 
     await expectLater(
-      controller.authenticateAndPublish(
-        operation: controller.advance(),
+      confirmUnlock(
+        controller,
         isCurrent: () => true,
         authenticate: () async {
           controller.clearSession(revokePending: true);
           return const VaultUnlockReceipt(session, vaultName: 'Synthetic');
         },
-        createWorkspace: (_, _) => throw StateError('stale workspace published'),
-        onRejected: (_) async => throw UnimplementedError('synthetic revocation'),
+        reject: (_) async => throw UnimplementedError('synthetic revocation'),
       ),
       throwsA(isA<UnimplementedError>()),
     );

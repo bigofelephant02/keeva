@@ -109,10 +109,10 @@ void main() {
   for (final revoke in [false, true]) {
     test('failed cleanup cannot turn a saved record into ordinary unlock: revoke=$revoke', () async {
       api.disposition = frb.BridgeRecoveryDisposition.alreadySaved;
-      final result = prepareRecoveryForUnlock(
+      await read();
+      final result = retireSavedRecoveryForUnlock(
         selection: 'synthetic',
-        readAccess: const ChannelRecoveryDirectoryAccess(channel).borrowRead,
-        cleanupAccess: (selection) async {
+        access: (selection) async {
           expect(selection, 'synthetic');
           expect(closed, [4]);
           if (revoke) current = false;
@@ -120,18 +120,14 @@ void main() {
         },
         isCurrent: () => current,
       );
-      if (revoke) {
-        expect(await result, isNull);
-      } else {
-        await expectLater(
-          result,
-          throwsA(isA<PlatformException>().having(
-            (error) => error.code,
-            'code',
-            'recovery_unavailable',
-          )),
-        );
-      }
+      await expectLater(
+        result,
+        throwsA(isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          revoke ? 'core_4' : 'recovery_unavailable',
+        )),
+      );
     });
   }
   for (final (disposition, expected) in [

@@ -769,6 +769,113 @@ class SyntheticRustApi implements RustLibApi {
   void crateApiLockVaultSessions({required BigInt hostHandle}) {}
 
   @override
+  bool crateApiCanResumeSubmittedUnlockSave({
+    required bool dirty,
+    required bool needsRecovery,
+    required bool canSave,
+    required bool canAuthorize,
+  }) => dirty && !needsRecovery && (canSave || canAuthorize);
+
+  @override
+  Future<frb.BridgeUnlockWorkflowResult> crateApiRunUnlockWorkflow({
+    required bool usingPassword,
+    required bool hasRecoveryAuthentication,
+    required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    const done = frb.BridgeUnlockStepResult.done;
+    const cancelled = frb.BridgeUnlockWorkflowResult.cancelled;
+    const failed = frb.BridgeUnlockWorkflowResult.failed;
+    const conflict = frb.BridgeUnlockStepResult.conflict;
+    Future<frb.BridgeUnlockWorkflowResult> fail(frb.BridgeUnlockStepResult reply) async {
+      if (usingPassword && reply != frb.BridgeUnlockStepResult.interrupted) {
+        await perform(frb.BridgeUnlockStep.closeFailedSource);
+      }
+      return failed;
+    }
+    if (!await isCurrent()) return cancelled;
+    final metadata = await perform(frb.BridgeUnlockStep.prepareQuickMetadata);
+    if (!await isCurrent()) return cancelled;
+    final ready = metadata == done;
+    if (!ready && !(usingPassword && metadata == frb.BridgeUnlockStepResult.metadataUnavailable)) {
+      return fail(metadata);
+    }
+    var rechecking = false;
+    var restoring = false;
+    while (true) {
+      final state = await readRecovery();
+      if (!await isCurrent()) return cancelled;
+      if (state == null) return fail(frb.BridgeUnlockStepResult.failed);
+      final action = crateApiPlanUnlockRecovery(
+        disposition: state,
+        canAuthenticateRecovery: usingPassword && hasRecoveryAuthentication && ready,
+        recheckingAuthenticationConflict: rechecking,
+      );
+      restoring = action == frb.BridgeUnlockRecoveryAction.resumeSubmittedSave;
+      switch (action) {
+        case frb.BridgeUnlockRecoveryAction.authenticate:
+          break;
+        case frb.BridgeUnlockRecoveryAction.retireSavedRecord:
+          final reply = await perform(frb.BridgeUnlockStep.retireSavedRecovery);
+          if (!await isCurrent()) return cancelled;
+          if (reply != done) return fail(reply);
+        case frb.BridgeUnlockRecoveryAction.reportExternalConflict:
+          final reply = await perform(frb.BridgeUnlockStep.reportExternalConflict);
+          return reply == done || reply == frb.BridgeUnlockStepResult.cancelled
+              ? cancelled : fail(reply);
+        case frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict:
+          return fail(conflict);
+        case frb.BridgeUnlockRecoveryAction.requirePassword:
+          if (!usingPassword) return frb.BridgeUnlockWorkflowResult.requirePassword;
+          await perform(frb.BridgeUnlockStep.closeFailedSource);
+          return frb.BridgeUnlockWorkflowResult.recoveryUnavailable;
+        case frb.BridgeUnlockRecoveryAction.resumeSubmittedSave:
+          final reply = await perform(frb.BridgeUnlockStep.authorizeRecovery);
+          if (!await isCurrent() || reply == frb.BridgeUnlockStepResult.cancelled) return cancelled;
+          if (reply != done) return fail(reply);
+      }
+      final reply = await perform(restoring
+          ? frb.BridgeUnlockStep.authenticateRecovery
+          : ready ? frb.BridgeUnlockStep.authenticateWithWriter : frb.BridgeUnlockStep.authenticateReadOnly);
+      if (!await isCurrent()) {
+        if (reply == done && await perform(frb.BridgeUnlockStep.rejectReceipt) != done) return failed;
+        return reply == frb.BridgeUnlockStepResult.interrupted ? failed : cancelled;
+      }
+      if (reply == done) break;
+      if (reply != conflict || !restoring) return fail(reply);
+      rechecking = true;
+    }
+    final publication = await perform(restoring
+        ? frb.BridgeUnlockStep.publishRecovery : frb.BridgeUnlockStep.publishOrdinary);
+    final stillCurrent = await isCurrent();
+    if (publication != done || !stillCurrent) {
+      if (await perform(frb.BridgeUnlockStep.rejectReceipt) != done) return failed;
+      if (!stillCurrent && publication != frb.BridgeUnlockStepResult.interrupted) return cancelled;
+      return publication == done || publication == frb.BridgeUnlockStepResult.cancelled
+          ? cancelled : fail(publication);
+    }
+    if (restoring) {
+      final save = await perform(frb.BridgeUnlockStep.resumeSave);
+      if (save == frb.BridgeUnlockStepResult.cancelled) {
+        return await perform(frb.BridgeUnlockStep.rejectReceipt) == done ? cancelled : failed;
+      }
+      if (save == conflict && await perform(frb.BridgeUnlockStep.reportSaveConflict) != done) {
+        return cancelled;
+      }
+    }
+    final result = await perform(frb.BridgeUnlockStep.finishPresentation);
+    if (result == frb.BridgeUnlockStepResult.cancelled || (result == frb.BridgeUnlockStepResult.failed && !restoring)) {
+      if (await perform(frb.BridgeUnlockStep.rejectReceipt) != done) return failed;
+    }
+    return switch (result) {
+      frb.BridgeUnlockStepResult.done => frb.BridgeUnlockWorkflowResult.published,
+      frb.BridgeUnlockStepResult.cancelled => cancelled,
+      _ => failed,
+    };
+  }
+
+  @override
   frb.BridgeUnlockRecoveryAction crateApiPlanUnlockRecovery({
     required frb.BridgeRecoveryDisposition disposition,
     required bool canAuthenticateRecovery,

@@ -12,7 +12,10 @@ import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlock
 import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
-import '../src/rust/api.dart' show BridgeReadError, BridgeSessionWriteState, hostStateTyped;
+import '../src/rust/api.dart' show
+    BridgeReadError, BridgeSessionWriteState, BridgeUnlockStep,
+    BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
+    canResumeSubmittedUnlockSave, hostStateTyped, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -110,11 +113,16 @@ typedef PreparedUnlockSource = ({
   bool Function() isCurrent,
   RecoveryDirectoryAccess? readRecovery,
   RecoveryDirectoryAccess? cleanupRecovery,
-  void Function()? closeOnFailure,
+  Future<void> Function()? prepareQuickMetadata,
+  void Function()? closeSource,
   Future<void> Function(VaultUnlockReceipt) rejectUnlock,
   SafeWriteAccess Function()? Function(VaultUnlockReceipt, VaultUnlockRoute) bindWriter,
   UnlockedWorkspaceFactory bindWorkspace,
-  VaultAuthentication authenticate,
+  Future<VaultUnlockReceipt> Function(
+    String selection,
+    bool Function() isCurrent, {
+    required bool allowWriter,
+  }) authenticate,
   Future<bool> Function(
     String selection,
     bool Function() isCurrent,
@@ -289,37 +297,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
   }
 
-  /// An ordinary unlock is usable only after its workspace initializes. A
-  /// recovery unlock may already own submitted changes that must stay live.
-  Future<void> _completeUnlockWorkspace(
-    PublishedVaultUnlock unlock, {
-    required InitializeUnlockedWorkspace? initialize,
-    required void Function(RecoveredSaveOutcome)? onRecoveredSave,
-    required Future<void> Function(VaultUnlockReceipt) onRejected,
-  }) async {
-    final recovery = unlock.recoveredSave;
-    if (unlock.isCurrent() && recovery != null) onRecoveredSave?.call(recovery);
-    if (!unlock.isCurrent()) {
-      await rejectUnlock(unlock.receipt, onRejected);
-      return;
-    }
-    if (initialize == null) return;
-    try {
-      await initialize(unlock.workspace, recovery);
-    } on PlatformException catch (failure) {
-      if (recovery == null) {
-        await rejectUnlock(unlock.receipt, onRejected);
-        rethrow;
-      }
-      if (!unlock.isCurrent()) return;
-      throw RecoveredWorkspaceInitializationFailure(
-        failure,
-        saved: recovery.saved,
-        isCurrent: unlock.isCurrent,
-      );
-    }
-  }
-
   int advanceKeepingWorkspace() => advance(retainWorkspace: true);
 
   int advance({
@@ -423,6 +400,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<PublishedVaultUnlock?> unlockWorkspace({
+    required bool usingPassword,
     required bool Function() isCurrent,
     required Future<void> Function(bool Function() isCurrent) onConflict,
     required InitializeUnlockedWorkspace? initialize,
@@ -447,203 +425,222 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (preparedSource?.isCurrent() ?? true);
-    Future<PublishedVaultUnlock?> run(PreparedUnlockSource source, {bool rechecked = false}) async {
-      if (!current()) return null;
-      final route = await prepareRecoveryForUnlock(
-        selection: selection,
-        readAccess: source.readRecovery,
-        cleanupAccess: source.cleanupRecovery,
-        isCurrent: current,
-        canAuthenticateRecovery: source.authenticateRecovery != null,
-      );
-      if (route == null || !current()) return null;
-      onRecoveryStatus?.call(route.recoveryStatus);
-      if (!current()) return null;
-      if (route == VaultUnlockRoute.externalConflict) {
-        await onConflict(current);
-        return null;
-      }
-      if (route == VaultUnlockRoute.requirePassword) {
-        throw PlatformException(
-          code: 'quick_unlock',
-          message: '请使用主密码解锁，以完成上次修改。',
-        );
-      }
-      final VaultAuthentication authenticateSelected;
-      if (route == VaultUnlockRoute.resumeSubmittedSave) {
-        final authorize = source.authorizeRecovery;
-        if (authorize != null && !await authorize(selection, current)) return null;
-        authenticateSelected = source.authenticateRecovery!;
-      } else {
-        authenticateSelected = source.authenticate;
-      }
-      if (!current()) return null;
-      var authenticationStarted = false;
-      var recoveryAuthenticationConflict = false;
-      final VaultUnlockReceipt? receipt;
+    if (refreshSource != null &&
+        (!await refreshSource(selection, current) || !current())) {
+      return null;
+    }
+    final source = await prepareSource(selection, current);
+    preparedSource = source;
+    if (source == null || !current()) return null;
+
+    VaultUnlockReceipt? receipt;
+    WindowSession? published;
+    RustVaultWorkspaceAccess? access;
+    RecoveredSaveOutcome? recoveredSave;
+    (Object, StackTrace)? failure;
+    final attempt = Object();
+    void finishAuthentication() {
+      if (identical(_authentication?.identity, attempt)) _authentication = null;
+    }
+
+    Future<VaultUnlockReceipt> authenticate(
+      Future<VaultUnlockReceipt> Function() run,
+    ) async {
+      _authentication = (identity: attempt, operation: operation);
       try {
-        receipt = await authenticateAndPublish(
-          authenticate: () async {
-            authenticationStarted = true;
-            try {
-              return await authenticateSelected(selection, current);
-            } on PlatformException catch (failure) {
-              recoveryAuthenticationConflict =
-                  route == VaultUnlockRoute.resumeSubmittedSave &&
-                  failure.code == 'core_10';
-              rethrow;
-            }
-          },
-          operation: operation,
-          isCurrent: current,
-          createWorkspace: (receipt, isCurrent) =>
-              source.bindWorkspace(receipt, isCurrent, source.bindWriter(receipt, route)),
-          onRejected: source.rejectUnlock,
-          route: route,
-        );
-      } on PlatformException catch (failure) {
-        if (failure.code == 'vault_revocation_unconfirmed') {
-          if (current()) requireReopeningAfterConnectionLoss();
-          rethrow;
-        }
-        if (!recoveryAuthenticationConflict || rechecked || !current()) rethrow;
-        final status = await readRecoveryState(
-          selection: selection,
-          access: source.readRecovery,
-          isCurrent: current,
-        );
-        if (!current()) return null;
-        onRecoveryStatus?.call(status);
-        if (shouldRecheckUnlockRecovery(status)) {
-          return run(source, rechecked: true);
-        }
+        return await run();
+      } catch (_) {
+        finishAuthentication();
         rethrow;
       }
-      if (receipt == null) {
-        if (authenticationStarted && value.accepts(operation)) {
-          throw PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
-        }
-        return null;
-      }
-      final acceptedReceipt = receipt;
-      final published = value;
-      final access = workspace;
-      bool publishedIsCurrent() =>
-          current() &&
-          identical(value, published) &&
-          identical(published.session, acceptedReceipt.session) &&
-          access != null &&
-          identical(workspace, access);
-      var handedOff = false;
+    }
+
+    bool publishedCurrent() =>
+        current() && published != null && identical(value, published) &&
+        identical(value.session, receipt?.session) &&
+        access != null && identical(workspace, access);
+
+    Future<BridgeUnlockStepResult> perform(BridgeUnlockStep step) async {
+      const done = BridgeUnlockStepResult.done;
+      const cancelled = BridgeUnlockStepResult.cancelled;
       try {
-        if (access == null || !publishedIsCurrent()) return null;
-        final recoveredSave = route == VaultUnlockRoute.resumeSubmittedSave
-            ? await _resumePublishedSave(access, publishedIsCurrent, onRecoverySaveStarted)
-            : null;
-        if (!publishedIsCurrent()) return null;
-        handedOff = true;
-        if (recoveredSave?.conflict == true) {
-          // Confirmation may revoke this published session before exiting.
-          await onConflict(publishedIsCurrent);
-          if (!publishedIsCurrent()) return null;
+        switch (step) {
+          case BridgeUnlockStep.prepareQuickMetadata:
+            await source.prepareQuickMetadata?.call();
+          case BridgeUnlockStep.retireSavedRecovery:
+            await retireSavedRecoveryForUnlock(
+              selection: selection,
+              access: source.cleanupRecovery,
+              isCurrent: current,
+            );
+            if (current()) onRecoveryStatus?.call(VaultRecoveryStatus.none);
+          case BridgeUnlockStep.authorizeRecovery:
+            final authorize = source.authorizeRecovery;
+            if (authorize != null && !await authorize(selection, current)) {
+              return cancelled;
+            }
+          case BridgeUnlockStep.authenticateReadOnly:
+          case BridgeUnlockStep.authenticateWithWriter:
+            receipt = await authenticate(() => source.authenticate(
+              selection,
+              current,
+              allowWriter: step == BridgeUnlockStep.authenticateWithWriter,
+            ));
+          case BridgeUnlockStep.authenticateRecovery:
+            receipt = await authenticate(() => source.authenticateRecovery!(selection, current));
+          case BridgeUnlockStep.publishOrdinary:
+          case BridgeUnlockStep.publishRecovery:
+            final route = step == BridgeUnlockStep.publishOrdinary
+                ? VaultUnlockRoute.ordinary : VaultUnlockRoute.resumeSubmittedSave;
+            final authenticated = receipt!;
+            try {
+              published = await _publishAuthenticated(
+                authenticated,
+                operation: operation,
+                isCurrent: current,
+                createWorkspace: (result, active) => source.bindWorkspace(
+                  result, active, source.bindWriter(result, route),
+                ),
+                route: route,
+              );
+            } finally {
+              finishAuthentication();
+            }
+            if (published == null) return cancelled;
+            access = workspace;
+            if (!publishedCurrent()) return cancelled;
+          case BridgeUnlockStep.resumeSave:
+            final outcome = await _resumePublishedSave(
+              access!, publishedCurrent, onRecoverySaveStarted,
+            );
+            if (outcome == null) return cancelled;
+            recoveredSave = outcome;
+            if (outcome.conflict) return BridgeUnlockStepResult.conflict;
+          case BridgeUnlockStep.reportExternalConflict:
+            onRecoveryStatus?.call(VaultRecoveryStatus.conflict);
+            await onConflict(current);
+            return cancelled;
+          case BridgeUnlockStep.reportSaveConflict:
+            await onConflict(publishedCurrent);
+            return publishedCurrent() ? done : cancelled;
+          case BridgeUnlockStep.finishPresentation:
+            if (!publishedCurrent()) return cancelled;
+            final recovery = recoveredSave;
+            if (recovery != null) onRecoveredSave?.call(recovery);
+            if (!publishedCurrent()) return cancelled;
+            try {
+              await initialize?.call(access!, recovery);
+            } on PlatformException catch (issue) {
+              if (recovery == null) rethrow;
+              if (!publishedCurrent()) return cancelled;
+              throw RecoveredWorkspaceInitializationFailure(
+                issue, saved: recovery.saved, isCurrent: publishedCurrent,
+              );
+            }
+            return publishedCurrent() ? done : cancelled;
+          case BridgeUnlockStep.rejectReceipt:
+            await rejectUnlock(receipt!, source.rejectUnlock);
+          case BridgeUnlockStep.closeFailedSource:
+            source.closeSource?.call();
         }
-        return (
-          receipt: receipt,
-          workspace: access,
-          recoveredSave: recoveredSave,
-          isCurrent: publishedIsCurrent,
-        );
-      } finally {
-        if (!handedOff) await rejectUnlock(receipt, source.rejectUnlock);
+        return done;
+      } catch (issue, stack) {
+        failure = (issue, stack);
+        if (issue is PlatformException) {
+          if (issue.code == 'vault_revocation_unconfirmed') {
+            if (current()) requireReopeningAfterConnectionLoss();
+            return BridgeUnlockStepResult.interrupted;
+          }
+          if (step == BridgeUnlockStep.authenticateRecovery && issue.code == 'core_10') {
+            return BridgeUnlockStepResult.conflict;
+          }
+          if (step == BridgeUnlockStep.prepareQuickMetadata &&
+              (issue.code == 'quick_unlock' || issue.code == 'file_access')) {
+            return BridgeUnlockStepResult.metadataUnavailable;
+          }
+        }
+        return BridgeUnlockStepResult.failed;
       }
     }
 
-    final PublishedVaultUnlock? unlock;
-    final PreparedUnlockSource source;
     try {
-      if (refreshSource != null) {
-        if (!await refreshSource(selection, current) || !current()) return null;
+      final result = await runUnlockWorkflow(
+        usingPassword: usingPassword,
+        hasRecoveryAuthentication: source.authenticateRecovery != null,
+        readRecovery: () async {
+          try {
+            final status = await readRecoveryState(
+              selection: selection, access: source.readRecovery, isCurrent: current,
+            );
+            if (current()) onRecoveryStatus?.call(status);
+            return status;
+          } catch (issue, stack) {
+            failure = (issue, stack);
+            return null;
+          }
+        },
+        perform: perform,
+        isCurrent: () async => current(),
+      );
+      switch (result) {
+        case BridgeUnlockWorkflowResult.cancelled:
+          return null;
+        case BridgeUnlockWorkflowResult.requirePassword:
+          throw PlatformException(
+            code: 'quick_unlock',
+            message: '请使用主密码解锁，以完成上次修改。',
+          );
+        case BridgeUnlockWorkflowResult.failed:
+          if (failure case (final issue, final stack)) {
+            Error.throwWithStackTrace(issue, stack);
+          }
+          throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
+        case BridgeUnlockWorkflowResult.recoveryUnavailable:
+          throw PlatformException(
+            code: 'recovery_unavailable',
+            message: '暂时无法接续上次保存。上次修改仍保留在恢复记录中。',
+          );
+        case BridgeUnlockWorkflowResult.published:
+          return publishedCurrent() ? (
+            receipt: receipt!,
+            workspace: access!,
+            recoveredSave: recoveredSave,
+            isCurrent: publishedCurrent,
+          ) : null;
       }
-      final candidate = await prepareSource(selection, current);
-      preparedSource = candidate;
-      if (candidate == null || !current()) return null;
-      source = candidate;
-      unlock = await run(source);
-    } catch (_) {
-      preparedSource?.closeOnFailure?.call();
-      rethrow;
+    } finally {
+      finishAuthentication();
     }
-    if (unlock == null) return null;
-    await _completeUnlockWorkspace(
-      unlock,
-      initialize: initialize,
-      onRecoveredSave: onRecoveredSave,
-      onRejected: source.rejectUnlock,
-    );
-    return unlock.isCurrent() ? unlock : null;
   }
 
-  Future<VaultUnlockReceipt?> authenticateAndPublish({
-    required Future<VaultUnlockReceipt> Function() authenticate,
+  Future<WindowSession?> _publishAuthenticated(
+    VaultUnlockReceipt receipt, {
     required int operation,
     required bool Function() isCurrent,
     required RustVaultWorkspaceAccess Function(
       VaultUnlockReceipt receipt, bool Function() isCurrent,
     ) createWorkspace,
-    required Future<void> Function(VaultUnlockReceipt) onRejected,
-    VaultUnlockRoute route = VaultUnlockRoute.ordinary,
+    required VaultUnlockRoute route,
   }) async {
-    if (_disposed || !isCurrent() || connectionInterrupted || !value.accepts(operation)) return null;
-    if (route != VaultUnlockRoute.ordinary &&
-        route != VaultUnlockRoute.resumeSubmittedSave) {
-      throw StateError('This recovery action cannot publish an unlock');
+    final session = receipt.session;
+    bool current() => isCurrent() && selectedSource == session.selection;
+    if (!current()) return null;
+    if (route == VaultUnlockRoute.ordinary) {
+      await readSessionWriteState(session, isCurrent: current);
     }
-    final attempt = Object();
-    _authentication = (identity: attempt, operation: operation);
-    try {
-      final receipt = await authenticate();
-      final session = receipt.session;
-      bool current() => !_disposed && isCurrent() &&
-          !connectionInterrupted &&
-          value.accepts(operation) && selectedSource == session.selection;
-      var published = false;
-      try {
-        if (!current()) return null;
-        // An accepted recovery must finish its pending save before the regular
-        // session readback. Its caller still checks the recovery revision.
-        if (route == VaultUnlockRoute.ordinary) {
-          try {
-            await readSessionWriteState(session, isCurrent: current);
-          } on PlatformException {
-            if (!current()) return null;
-            rethrow;
-          }
-        }
-        if (!current()) return null;
-        final next = value.publish(session, operation: operation);
-        if (next == null) return null;
-        final access = createWorkspace(
-          receipt,
-          () => current() && identical(value, next),
-        );
-        if (!current()) return null;
-        vaultTitle = receipt.vaultName;
-        _workspace = (
-          window: next,
-          access: access,
-          create: (_, isCurrent) => createWorkspace(receipt, isCurrent),
-        );
-        value = next;
-        if (!identical(value, next)) return null;
-        published = current();
-        if (!published) clearSession();
-        return published ? receipt : null;
-      } finally {
-        if (!published) await rejectUnlock(receipt, onRejected);
-      }
-    } finally {
-      if (identical(_authentication?.identity, attempt)) _authentication = null;
-    }
+    if (!current()) return null;
+    final next = value.publish(session, operation: operation);
+    if (next == null) return null;
+    final access = createWorkspace(receipt, () => current() && identical(value, next));
+    if (!current()) return null;
+    vaultTitle = receipt.vaultName;
+    _workspace = (
+      window: next,
+      access: access,
+      create: (_, isCurrent) => createWorkspace(receipt, isCurrent),
+    );
+    value = next;
+    return current() && identical(value, next) ? next : null;
   }
 
   Future<void> rejectUnlock(
@@ -713,9 +710,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       if (!current()) return null;
       final state = await access.writeState(isCommandCurrent: current);
       if (!current()) return null;
-      if (!state.dirty ||
-          state.needsRecovery ||
-          (!state.canSave && access.authorizeWrite == null)) {
+      if (!canResumeSubmittedUnlockSave(
+        dirty: state.dirty,
+        needsRecovery: state.needsRecovery,
+        canSave: state.canSave,
+        canAuthorize: access.authorizeWrite != null,
+      )) {
         throw PlatformException(
           code: 'core_14',
           message: '恢复状态已改变，请重新打开密码库核对。',

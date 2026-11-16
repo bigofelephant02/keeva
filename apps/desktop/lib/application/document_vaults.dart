@@ -420,6 +420,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     };
     final initialize = initializeWorkspace;
     await _windowSession.unlockWorkspace(
+      usingPassword: password != null,
       isCurrent: isCurrent,
       refreshSource: refreshSource,
       prepareSource: (selection, current) async {
@@ -429,19 +430,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           throw StateError('Document unlock requires an adopted Rust source');
         }
         final owner = prepared.host, source = prepared.source;
-        var metadataReady = true;
         final readQuick = quickUnlockContext;
-        if (readQuick != null) {
-          try {
-            await readQuick(selection);
-          } on PlatformException {
-            if (password == null) rethrow;
-            // Keep primary read access even when the installed protected store
-            // cannot prove its metadata. Core must see it before any update.
-            metadataReady = false;
-          }
-          if (!current() || _adoptedSource != prepared) return null;
-        }
         final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
         return (
           isCurrent: () => _adoptedSource == prepared,
@@ -449,7 +438,10 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           cleanupRecovery: cleanup == null
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
-          closeOnFailure: password == null ? null : () => closePreparedSource(prepared),
+          prepareQuickMetadata: readQuick == null ? null : () async {
+            await readQuick(selection);
+          },
+          closeSource: () => closePreparedSource(prepared),
           bindWriter: (receipt, route) {
             final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
                 ? recoverySaveAccess
@@ -464,7 +456,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             if (isCurrent()) closePreparedSource(prepared);
           },
           authorizeRecovery: null,
-          authenticateRecovery: password == null || !metadataReady ? null : (selection, current) {
+          authenticateRecovery: password == null ? null : (selection, current) {
             if (recoverySaveAccess == null) {
               // TODO: Supply the recovery save destination on remaining hosts.
               throw PlatformException(
@@ -481,12 +473,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
               isCurrent: current,
             );
           },
-          authenticate: (selection, isCurrent) => unlockDocumentVault(
+          authenticate: (selection, isCurrent, {required allowWriter}) => unlockDocumentVault(
             host: owner,
             source: source,
             selection: selection,
             password: password,
-            editingAccess: metadataReady && editingSaveAccess != null
+            editingAccess: allowWriter && editingSaveAccess != null
                 ? files.requireEditingWriter()
                 : null,
             isCurrent: isCurrent,

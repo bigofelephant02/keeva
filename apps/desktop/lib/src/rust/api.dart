@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_host_state`, `run_save_state`, `save_error_from_code`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `project_host_state`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -725,6 +725,32 @@ BridgeUnlockRecoveryAction planUnlockRecovery({
   disposition: disposition,
   canAuthenticateRecovery: canAuthenticateRecovery,
   recheckingAuthenticationConflict: recheckingAuthenticationConflict,
+);
+
+Future<BridgeUnlockWorkflowResult> runUnlockWorkflow({
+  required bool usingPassword,
+  required bool hasRecoveryAuthentication,
+  required FutureOr<BridgeRecoveryDisposition?> Function() readRecovery,
+  required FutureOr<BridgeUnlockStepResult> Function(BridgeUnlockStep) perform,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunUnlockWorkflow(
+  usingPassword: usingPassword,
+  hasRecoveryAuthentication: hasRecoveryAuthentication,
+  readRecovery: readRecovery,
+  perform: perform,
+  isCurrent: isCurrent,
+);
+
+bool canResumeSubmittedUnlockSave({
+  required bool dirty,
+  required bool needsRecovery,
+  required bool canSave,
+  required bool canAuthorize,
+}) => RustLib.instance.api.crateApiCanResumeSubmittedUnlockSave(
+  dirty: dirty,
+  needsRecovery: needsRecovery,
+  canSave: canSave,
+  canAuthorize: canAuthorize,
 );
 
 Future<BridgeRecoveryState> queryRecoveryState({
@@ -3486,6 +3512,40 @@ enum BridgeUnlockRecoveryAction {
   retireSavedRecord,
   reportExternalConflict,
   reportAuthenticationConflict,
+}
+
+enum BridgeUnlockStep {
+  prepareQuickMetadata,
+  retireSavedRecovery,
+  authorizeRecovery,
+  authenticateReadOnly,
+  authenticateWithWriter,
+  authenticateRecovery,
+  publishOrdinary,
+  publishRecovery,
+  resumeSave,
+  reportExternalConflict,
+  reportSaveConflict,
+  finishPresentation,
+  rejectReceipt,
+  closeFailedSource,
+}
+
+enum BridgeUnlockStepResult {
+  done,
+  cancelled,
+  failed,
+  conflict,
+  interrupted,
+  metadataUnavailable,
+}
+
+enum BridgeUnlockWorkflowResult {
+  published,
+  cancelled,
+  requirePassword,
+  recoveryUnavailable,
+  failed,
 }
 
 enum BridgeVaultCreationError {

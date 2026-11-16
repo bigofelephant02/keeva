@@ -299,23 +299,50 @@ void main() {
         }
       });
       await record.writeAsBytes([...envelope, ...encrypted], flush: true);
-      final route = await prepareRecoveryForUnlock(
-        selection: selection.id,
-        readAccess: directories.borrowRead,
-        cleanupAccess: (id) => directories.borrowCleanup(files.recoveryCleanup!, id),
-        isCurrent: () => true,
-      );
-      expect(route, VaultUnlockRoute.ordinary);
+      Future<List<core.BridgeUnlockStep>> inspectUnlock() async {
+        final steps = <core.BridgeUnlockStep>[];
+        final result = await core.runUnlockWorkflow(
+          usingPassword: true,
+          hasRecoveryAuthentication: false,
+          readRecovery: () => readRecoveryState(
+            selection: selection.id,
+            access: directories.borrowRead,
+            isCurrent: () => true,
+          ),
+          perform: (step) async {
+            steps.add(step);
+            if (step == core.BridgeUnlockStep.retireSavedRecovery) {
+              await retireSavedRecoveryForUnlock(
+                selection: selection.id,
+                access: (id) => directories.borrowCleanup(files.recoveryCleanup!, id),
+                isCurrent: () => true,
+              );
+            }
+            return core.BridgeUnlockStepResult.done;
+          },
+          isCurrent: () => true,
+        );
+        expect(result, core.BridgeUnlockWorkflowResult.published);
+        return steps;
+      }
+
+      final first = await inspectUnlock();
+      expect(first, [
+        core.BridgeUnlockStep.prepareQuickMetadata,
+        core.BridgeUnlockStep.retireSavedRecovery,
+        core.BridgeUnlockStep.authenticateWithWriter,
+        core.BridgeUnlockStep.publishOrdinary,
+        core.BridgeUnlockStep.finishPresentation,
+      ]);
       expect(await record.exists(), isFalse);
       expect(await archive.exists(), isTrue);
       expect(await target.readAsBytes(), encrypted);
-      expect(await prepareRecoveryForUnlock(
-        selection: selection.id,
-        readAccess: directories.borrowRead,
-        cleanupAccess: (_) =>
-            throw StateError('Retired recovery record must stay retired'),
-        isCurrent: () => true,
-      ), VaultUnlockRoute.ordinary);
+      expect(await inspectUnlock(), [
+        core.BridgeUnlockStep.prepareQuickMetadata,
+        core.BridgeUnlockStep.authenticateWithWriter,
+        core.BridgeUnlockStep.publishOrdinary,
+        core.BridgeUnlockStep.finishPresentation,
+      ]);
       final cleanup = await directories.borrowCleanup(files.recoveryCleanup!, selection.id);
       try {
         await expectLater(

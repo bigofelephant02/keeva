@@ -499,6 +499,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return;
       }
       await unlockScopedVault(
+        usingPassword: false,
         authenticate: (selection, isCurrent) => unlockVaultWithBiometrics(
           access: ref.read(platformServicesProvider).requireVaultUnlockAccess(),
           selection: selection,
@@ -1708,6 +1709,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> _unlockScopedWithPassword(String password) {
     late final access = ref.read(platformServicesProvider).requireVaultUnlockAccess();
     return unlockScopedVault(
+      usingPassword: true,
       authenticate: (selection, isCurrent) => unlockVaultWithPassword(
         access: access,
         selection: selection,
@@ -1724,6 +1726,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> unlockScopedVault({
+    required bool usingPassword,
     required VaultAuthentication authenticate,
     required VaultAuthentication? authenticateRecovery,
   }) async {
@@ -1743,6 +1746,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
       try {
         final result = await sessionController.unlockWorkspace(
+          usingPassword: usingPassword,
           isCurrent: current,
           prepareSource: (selected, _) => bindScopedUnlockSource(
             services: services,

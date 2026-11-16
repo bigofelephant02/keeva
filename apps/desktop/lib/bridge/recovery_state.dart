@@ -14,81 +14,25 @@ PlatformException _unavailable() => PlatformException(
 
 typedef VaultRecoveryStatus = frb.BridgeRecoveryDisposition;
 
-enum VaultUnlockRoute {
-  ordinary(VaultRecoveryStatus.none),
-  resumeSubmittedSave(VaultRecoveryStatus.unsaved),
-  requirePassword(VaultRecoveryStatus.unsaved),
-  externalConflict(VaultRecoveryStatus.conflict);
+enum VaultUnlockRoute { ordinary, resumeSubmittedSave }
 
-  const VaultUnlockRoute(this.recoveryStatus);
-  final VaultRecoveryStatus recoveryStatus;
-}
-
-bool shouldRecheckUnlockRecovery(VaultRecoveryStatus status) {
-  final action = frb.planUnlockRecovery(
-    disposition: status,
-    canAuthenticateRecovery: true,
-    recheckingAuthenticationConflict: true,
-  );
-  return action != frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict;
-}
-
-/// Inspect before authenticating. Only Rust's confirmed saved disposition can
-/// retire the old record and continue to ordinary unlock.
-Future<VaultUnlockRoute?> prepareRecoveryForUnlock({
-  required String? selection,
-  required RecoveryDirectoryAccess? readAccess,
-  required RecoveryDirectoryAccess? cleanupAccess,
+Future<void> retireSavedRecoveryForUnlock({
+  required String selection,
+  required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
-  bool canAuthenticateRecovery = true,
 }) async {
-  if (!isCurrent()) return null;
   try {
-    final status = await readRecoveryState(
-      selection: selection,
-      access: readAccess,
-      isCurrent: isCurrent,
+    await cleanupSavedRecovery(
+      selection: selection, access: access, isCurrent: isCurrent,
     );
-    if (!isCurrent()) return null;
-    switch (frb.planUnlockRecovery(
-      disposition: status,
-      canAuthenticateRecovery: canAuthenticateRecovery,
-      recheckingAuthenticationConflict: false,
-    )) {
-      case frb.BridgeUnlockRecoveryAction.authenticate:
-        return VaultUnlockRoute.ordinary;
-      case frb.BridgeUnlockRecoveryAction.resumeSubmittedSave:
-        return VaultUnlockRoute.resumeSubmittedSave;
-      case frb.BridgeUnlockRecoveryAction.requirePassword:
-        return VaultUnlockRoute.requirePassword;
-      case frb.BridgeUnlockRecoveryAction.reportExternalConflict:
-        return VaultUnlockRoute.externalConflict;
-      case frb.BridgeUnlockRecoveryAction.retireSavedRecord:
-        break;
-      case frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict:
-        throw StateError('Invalid recovery action for a new unlock');
-    }
-    try {
-      await cleanupSavedRecovery(
-        selection: selection,
-        access: cleanupAccess,
-        isCurrent: isCurrent,
-      );
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      if (!isCurrent()) return null;
-      throw PlatformException(
-        code: 'recovery_unavailable',
-        message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
-      );
-    }
-    return isCurrent() ? VaultUnlockRoute.ordinary : null;
   } on UnimplementedError {
     rethrow;
   } catch (_) {
-    if (!isCurrent()) return null;
-    rethrow;
+    if (!isCurrent()) throw _stale();
+    throw PlatformException(
+      code: 'recovery_unavailable',
+      message: '暂时无法确认上次修改是否已保存，请重新打开密码库后重试。',
+    );
   }
 }
 

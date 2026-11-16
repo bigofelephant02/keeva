@@ -2865,6 +2865,69 @@ pub fn plan_unlock_recovery(
         Disposition::Unsaved => Action::RequirePassword,
     }
 }
+
+pub enum BridgeUnlockStep {
+    PrepareQuickMetadata,
+    RetireSavedRecovery,
+    AuthorizeRecovery,
+    AuthenticateReadOnly,
+    AuthenticateWithWriter,
+    AuthenticateRecovery,
+    PublishOrdinary,
+    PublishRecovery,
+    ResumeSave,
+    ReportExternalConflict,
+    ReportSaveConflict,
+    FinishPresentation,
+    RejectReceipt,
+    CloseFailedSource,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeUnlockStepResult {
+    Done,
+    Cancelled,
+    Failed,
+    Conflict,
+    Interrupted,
+    MetadataUnavailable,
+}
+
+pub enum BridgeUnlockWorkflowResult {
+    Published,
+    Cancelled,
+    RequirePassword,
+    RecoveryUnavailable,
+    Failed,
+}
+
+pub async fn run_unlock_workflow(
+    using_password: bool,
+    has_recovery_authentication: bool,
+    read_recovery: impl Fn() -> DartFnFuture<Option<BridgeRecoveryDisposition>>,
+    perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeUnlockWorkflowResult {
+    super::unlock_handoff::run_workflow(
+        using_password,
+        has_recovery_authentication,
+        read_recovery,
+        perform,
+        is_current,
+    )
+    .await
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn can_resume_submitted_unlock_save(
+    dirty: bool,
+    needs_recovery: bool,
+    can_save: bool,
+    can_authorize: bool,
+) -> bool {
+    dirty && !needs_recovery && (can_save || can_authorize)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeRecoveryStateError {
     InvalidArgument,
