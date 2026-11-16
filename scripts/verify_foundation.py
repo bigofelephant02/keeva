@@ -35,6 +35,7 @@ def run(*args: str, timeout: float | None = None) -> None:
 def main() -> None:
     if os.environ.get("CARGO_TARGET_DIR"):
         raise SystemExit("Unset CARGO_TARGET_DIR: harness expects this checkout's target/.")
+    run("python3", "scripts/check_first_principle.py")
     run("python3", "scripts/verify_vendor.py")
     extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
     with TIMELINE.stage("production dependency graph", "rust_graph") if TIMELINE else nullcontext():
