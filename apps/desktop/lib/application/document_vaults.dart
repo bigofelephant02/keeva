@@ -174,7 +174,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         openFlow: vaultOpenFlow,
         session: _windowSession,
         beforeDestination: _sourceOwner.retry,
-        closeHost: (host) => _sourceOwner.close(host: host),
         unlock: (password, retained) async {
           try {
             await _unlock(password, retained);

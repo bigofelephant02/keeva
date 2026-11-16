@@ -141,6 +141,10 @@ class SyntheticRustApi implements RustLibApi {
       _SyntheticDocumentSourceOwner(this);
 
   @override
+  frb.BridgeRecentOpenState crateApiBridgeRecentOpenStateNew() =>
+      _SyntheticRecentOpenState();
+
+  @override
   frb.BridgeSelectionRetirements crateApiBridgeSelectionRetirementsNew() =>
       _SyntheticSelectionRetirements();
 
@@ -380,10 +384,11 @@ class SyntheticRustApi implements RustLibApi {
   frb.BridgeMutationCoordinator crateApiBridgeMutationCoordinatorNew() =>
       _SyntheticMutationReceipt();
   late final _creationFlows = SyntheticCreationFlows(this);
+
   @override
-  BigInt crateApiStartCreationFlow({BigInt? host, String? selection}) => _creationFlows.start(host, selection);
-  @override
-  Future<void> crateApiCloseCreationFlow({required BigInt flow, required FutureOr<bool> Function(String) close}) => _creationFlows.close(flow, close);
+  frb.BridgeCreationForm crateApiBridgeCreationFormNew() =>
+      SyntheticCreationForm(this, _creationFlows);
+
   @override
   frb.BridgeCreationOutcome crateApiCreationFlowOutcome({BigInt? flow, String? failure}) => _creationFlows.outcome(flow, failure);
   @override
@@ -395,12 +400,6 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function(String) close,
     required FutureOr<bool> Function() isCurrent,
   }) => _creationFlows.submit(flow: flow, title: title, password: password, open: open, renew: renew, activate: activate, close: close, isCurrent: isCurrent);
-  @override
-  bool crateApiCreationKeepsDestination({
-    required frb.BridgeCreationOutcome outcome,
-  }) =>
-      outcome == frb.BridgeCreationOutcome.openCreated ||
-      outcome == frb.BridgeCreationOutcome.retrySameDestination;
   @override
   bool crateApiCredentialRetryBlocked({required String code}) =>
       const ['credential_unconfirmed', 'core_14', 'core_15'].contains(code);
@@ -2698,6 +2697,35 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeSourceReloadOutcome> crateApiReloadSelectedSource({
+    String? selection,
+    required bool ownsSelection,
+    required FutureOr<String?> Function(String) read,
+    required FutureOr<bool> Function() adopt,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    final current = await isCurrent();
+    if (selection == null || selection.isEmpty) {
+      return current
+          ? frb.BridgeSourceReloadOutcome.missingSelection
+          : frb.BridgeSourceReloadOutcome.notAdopted;
+    }
+    final actual = current ? await read(selection) : null;
+    if (actual == selection) {
+      return await adopt()
+          ? frb.BridgeSourceReloadOutcome.adopted
+          : frb.BridgeSourceReloadOutcome.notAdopted;
+    }
+    if (actual != null) await release(actual);
+    final different = actual != null && await isCurrent();
+    if (ownsSelection) await release(selection);
+    return different
+        ? frb.BridgeSourceReloadOutcome.differentSelection
+        : frb.BridgeSourceReloadOutcome.notAdopted;
+  }
+
+  @override
   Future<bool> crateApiRunSelectedSourceHandoff({
     required String selection,
     required FutureOr<bool> Function() prepare,
@@ -2726,12 +2754,12 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function() unlock,
     required FutureOr<bool> Function() retained,
     required FutureOr<bool> Function() selected,
-  }) async => await adopt() &&
-      await retained() &&
-      await close() &&
-      await retained() &&
-      await unlock() &&
-      await selected();
+  }) async {
+    final adopted = await adopt() && await retained();
+    final retired = await close();
+    return adopted && retired && await retained() &&
+        await unlock() && await selected();
+  }
 
   @override
   bool crateApiGroupOperationAllowed({
@@ -3122,6 +3150,53 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         await save(revision!) &&
         await isCurrent();
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
+  final _unavailable = <String>{};
+
+  @override
+  frb.BridgeVaultOpenFeedback failed({
+    String? id,
+    required bool selectionStarted,
+    required bool startup,
+    String? code,
+    String? reason,
+    required bool accessExpired,
+  }) {
+    if (!selectionStarted) return frb.BridgeVaultOpenFeedback.operationFailure;
+    if (id != null && (accessExpired || code == 'core_6' || code == 'core_7')) {
+      _unavailable.add(id);
+    }
+    if (startup) return frb.BridgeVaultOpenFeedback.operationFailure;
+    return switch (code) {
+      'core_6' => frb.BridgeVaultOpenFeedback.invalidFormat,
+      'core_7' => frb.BridgeVaultOpenFeedback.unsupportedFormat,
+      'core_9' => frb.BridgeVaultOpenFeedback.tooLarge,
+      'file_access' => switch (reason) {
+        'permissionDenied' => frb.BridgeVaultOpenFeedback.permissionDenied,
+        'notFound' => frb.BridgeVaultOpenFeedback.missing,
+        'resourceLimit' => frb.BridgeVaultOpenFeedback.tooLarge,
+        'conflict' => frb.BridgeVaultOpenFeedback.changed,
+        _ => frb.BridgeVaultOpenFeedback.unreadable,
+      },
+      _ => frb.BridgeVaultOpenFeedback.operationFailure,
+    };
+  }
+
+  @override
+  void opened({required String id}) {
+    _unavailable.remove(id);
+  }
+
+  @override
+  void retain({required List<String> ids}) => _unavailable.retainAll(ids);
+
+  @override
+  List<String> unavailable() => _unavailable.toList();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

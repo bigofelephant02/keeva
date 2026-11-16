@@ -1744,6 +1744,84 @@ pub async fn run_recent_startup(
     Complete
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BridgeVaultOpenFeedback {
+    OperationFailure,
+    Unreadable,
+    PermissionDenied,
+    Missing,
+    TooLarge,
+    InvalidFormat,
+    UnsupportedFormat,
+    Changed,
+}
+
+/// Availability observations last for the current workspace. The persistent
+/// recent list remains the source for membership and identity.
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeRecentOpenState {
+    unavailable: std::sync::Mutex<std::collections::BTreeSet<String>>,
+}
+
+impl BridgeRecentOpenState {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self { unavailable: Default::default() }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn retain(&self, ids: Vec<String>) {
+        let ids: std::collections::HashSet<_> = ids.into_iter().collect();
+        let mut unavailable = self.unavailable.lock().unwrap_or_else(|e| e.into_inner());
+        unavailable.retain(|id| ids.contains(id));
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn unavailable(&self) -> Vec<String> {
+        self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn opened(&self, id: String) {
+        self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn failed(
+        &self,
+        id: Option<String>,
+        selection_started: bool,
+        startup: bool,
+        code: Option<String>,
+        reason: Option<String>,
+        access_expired: bool,
+    ) -> BridgeVaultOpenFeedback {
+        use BridgeVaultOpenFeedback::*;
+        if !selection_started {
+            return OperationFailure;
+        }
+        let feedback = match code.as_deref() {
+            Some("core_6") => InvalidFormat,
+            Some("core_7") => UnsupportedFormat,
+            Some("core_9") => TooLarge,
+            Some("file_access") => match reason.as_deref() {
+                Some("permissionDenied") => PermissionDenied,
+                Some("notFound") => Missing,
+                Some("resourceLimit") => TooLarge,
+                Some("conflict") => Changed,
+                _ => Unreadable,
+            },
+            _ => OperationFailure,
+        };
+        if let Some(id) = id
+            && (matches!(feedback, InvalidFormat | UnsupportedFormat) || access_expired)
+        {
+            self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+        }
+        if startup { OperationFailure } else { feedback }
+    }
+}
+
 /// Public metadata and an opaque host file-access reference. No vault secrets.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BridgeRecentVault {
@@ -2288,6 +2366,29 @@ fn project_host_state(snapshot: vault_domain::HostStateSnapshot) -> BridgeHostSt
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recent_open_failure_updates_only_the_attempted_record() {
+        use super::{BridgeRecentOpenState, BridgeVaultOpenFeedback};
+        let state = BridgeRecentOpenState::new();
+        let id = Some("synthetic-recent".to_string());
+        let unavailable = Some("file_access".to_string());
+        let missing = Some("notFound".to_string());
+        assert_eq!(
+            state.failed(id.clone(), false, false, unavailable.clone(), missing.clone(), true),
+            BridgeVaultOpenFeedback::OperationFailure
+        );
+        assert!(state.unavailable().is_empty());
+        assert_eq!(
+            state.failed(id, true, true, unavailable, missing, true),
+            BridgeVaultOpenFeedback::OperationFailure
+        );
+        assert_eq!(state.unavailable(), vec!["synthetic-recent".to_string()]);
+        state.opened("another-record".into());
+        assert_eq!(state.unavailable().len(), 1);
+        state.opened("synthetic-recent".into());
+        assert!(state.unavailable().is_empty());
+    }
+
     use std::sync::{Arc, Barrier};
     use vault_application::{VaultCodec, VaultDocument};
     use vault_domain::{CoreError, EntrySummary};
@@ -4055,19 +4156,8 @@ pub struct BridgeCreationSubmission {
     pub error: Option<String>,
 }
 #[flutter_rust_bridge::frb(sync)]
-pub fn start_creation_flow(
-    host: Option<u64>,
-    selection: Option<String>,
-) -> Result<u64, BridgeVaultCreationError> {
-    crate::creation_flow::start(host, selection)
-}
-#[flutter_rust_bridge::frb(sync)]
 pub fn creation_flow_outcome(flow: Option<u64>, failure: Option<String>) -> BridgeCreationOutcome {
     crate::creation_flow::outcome(flow, failure)
-}
-#[flutter_rust_bridge::frb(sync)]
-pub fn creation_keeps_destination(outcome: BridgeCreationOutcome) -> bool {
-    crate::creation_flow::keeps_destination(outcome)
 }
 pub async fn submit_creation_flow(
     flow: u64,
@@ -4084,11 +4174,47 @@ pub async fn submit_creation_flow(
     )
     .await
 }
-pub async fn close_creation_flow(
-    flow: u64,
-    close: impl Fn(String) -> DartFnFuture<bool>,
-) -> Result<(), BridgeVaultCreationError> {
-    crate::creation_flow::close(flow, close).await
+pub struct BridgeCreationFormSelection {
+    pub selection: Option<String>,
+}
+#[derive(Clone)]
+pub struct BridgeCreationFormAttempt {
+    pub flow: u64,
+    pub host: u64,
+    pub selection: Option<String>,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeCreationForm {
+    owner: crate::creation_flow::FormOwner,
+}
+impl BridgeCreationForm {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self { owner: Default::default() }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn withdraw(&self, shutting_down: bool) -> Result<(), BridgeVaultCreationError> {
+        self.owner.withdraw(shutting_down)
+    }
+
+    pub async fn finish(
+        &self, release: impl Fn(String) -> DartFnFuture<bool>,
+    ) -> Result<(), BridgeVaultCreationError> {
+        self.owner.finish(release).await
+    }
+
+    pub async fn run(
+        &self,
+        can_resume: bool,
+        prepare: impl Fn(bool) -> DartFnFuture<Option<BridgeCreationFormSelection>>,
+        submit: impl Fn(BridgeCreationFormAttempt) -> DartFnFuture<BridgeCreationOutcome>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<Option<BridgeCreationOutcome>, BridgeVaultCreationError> {
+        self.owner.run(can_resume, prepare, submit, release, is_current).await
+    }
 }
 
 pub struct BridgeSaveScopeReply {
@@ -4569,6 +4695,50 @@ impl BridgeSelectionRetirements {
         }
         Some(released)
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSourceReloadOutcome {
+    Adopted,
+    NotAdopted,
+    MissingSelection,
+    DifferentSelection,
+}
+
+pub async fn reload_selected_source(
+    selection: Option<String>,
+    owns_selection: bool,
+    read: impl Fn(String) -> DartFnFuture<Option<String>>,
+    adopt: impl Fn() -> DartFnFuture<bool>,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeSourceReloadOutcome {
+    use BridgeSourceReloadOutcome::*;
+
+    let current = is_current().await;
+    let Some(selection) = selection.filter(|selection| !selection.is_empty()) else {
+        return if current { MissingSelection } else { NotAdopted };
+    };
+    let outcome = if current {
+        match read(selection.clone()).await {
+            Some(actual) if actual == selection => {
+                // The adoption entry owns an exact candidate, including the
+                // release when its UI or source has already been withdrawn.
+                return if adopt().await { Adopted } else { NotAdopted };
+            }
+            Some(actual) => {
+                release(actual).await;
+                if is_current().await { DifferentSelection } else { NotAdopted }
+            }
+            None => NotAdopted,
+        }
+    } else {
+        NotAdopted
+    };
+    if owns_selection {
+        release(selection).await;
+    }
+    outcome
 }
 
 pub async fn run_selected_source_handoff(

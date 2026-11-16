@@ -28,7 +28,8 @@ class _Files implements VaultCreationAccess {
     required int host,
     required int request,
     required String attempt,
-  }) async => throw StateError('unexpected renewal');
+  }) async =>
+      throw StateError('unexpected renewal');
   @override
   Future<VaultLocation> activate({
     required int host,
@@ -50,29 +51,21 @@ class _Files implements VaultCreationAccess {
 
 class _Api extends SyntheticRustApi {
   @override
-  BigInt crateApiStartCreationFlow({BigInt? host, String? selection}) {
-    expect(host, BigInt.two);
-    return BigInt.one;
-  }
-
-  @override
   Future<frb.BridgeCreationSubmission> crateApiSubmitCreationFlow({
     required BigInt flow,
     required String title,
     required String password,
     required FutureOr<frb.BridgeCreationScopeReply> Function(String, String)
-    open,
+        open,
     required FutureOr<frb.BridgeCreationScopeReply> Function(
       BigInt,
       BigInt,
       String,
-    )
-    renew,
+    ) renew,
     required FutureOr<frb.BridgeCreatedLocationReply> Function(
       frb.BridgeVaultCreationReceipt,
       String,
-    )
-    activate,
+    ) activate,
     required FutureOr<bool> Function(String) close,
     required FutureOr<bool> Function() isCurrent,
   }) async {
@@ -94,14 +87,6 @@ class _Api extends SyntheticRustApi {
       outcome: frb.BridgeCreationOutcome.opened,
     );
   }
-
-  @override
-  Future<void> crateApiCloseCreationFlow({
-    required BigInt flow,
-    required FutureOr<bool> Function(String) close,
-  }) async {
-    expect(await close('rust-ticket'), true);
-  }
 }
 
 void main() {
@@ -114,12 +99,15 @@ void main() {
     RustLib.dispose();
     RustLib.initMock(api: SyntheticRustApi());
   });
-  test('creation adapter forwards Rust capability requests and result without selecting steps', () async {
+  test(
+      'creation adapter forwards Rust capability requests and result without selecting steps',
+      () async {
     final files = _Files();
     final attempt = VaultCreationAttempt(
       access: files,
       selection: 'old',
       destinationHost: 2,
+      flow: BigInt.one,
       isCurrent: () => true,
     );
     final result = await attempt.submit(
@@ -130,10 +118,6 @@ void main() {
     expect(result.outcome, VaultCreationOutcome.opened);
     expect(result.location?.selection, 'new');
     expect(files.calls, ['open:Rust suggested.kdbx', 'activate']);
-    await attempt.close();
-    await attempt.close();
-    expect(files.calls.last, 'close');
-    expect(files.calls.length, 3);
   });
   test('uncertain creation outcome comes from Rust', () {
     expect(

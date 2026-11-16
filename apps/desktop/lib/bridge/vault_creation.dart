@@ -8,52 +8,51 @@ export '../platform/vault_creation_access.dart' show vaultCreatedNotOpenedCode;
 
 typedef VaultCreationOutcome = frb.BridgeCreationOutcome;
 
-extension VaultCreationOutcomePresentation on VaultCreationOutcome {
-  bool get keepsDestination => frb.creationKeepsDestination(outcome: this);
-}
-
 VaultCreationOutcome nextVaultCreationOutcome(
   VaultCreationAttempt? attempt, {
   PlatformException? failure,
-}) => frb.creationFlowOutcome(flow: attempt?._flow, failure: failure?.code);
+}) =>
+    frb.creationFlowOutcome(flow: attempt?.flow, failure: failure?.code);
 
 const vaultCreationUnconfirmedMessage = '无法确认密码库是否已创建，请先检查保存位置。';
 PlatformException vaultCreatedNotOpened() => PlatformException(
-  code: vaultCreatedNotOpenedCode,
-  message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
-);
+      code: vaultCreatedNotOpenedCode,
+      message: '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+    );
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '创建操作已失效，请重新选择保存位置');
 PlatformException _uncertain() => PlatformException(
-  code: 'core_15',
-  message: vaultCreationUnconfirmedMessage,
-);
-PlatformException _failure(frb.BridgeVaultCreationError error) =>
+      code: 'core_15',
+      message: vaultCreationUnconfirmedMessage,
+    );
+PlatformException vaultCreationFailure(frb.BridgeVaultCreationError error) =>
     switch (error) {
       frb.BridgeVaultCreationError.invalidHandle ||
-      frb.BridgeVaultCreationError.staleEpoch => _stale(),
+      frb.BridgeVaultCreationError.staleEpoch =>
+        _stale(),
       frb.BridgeVaultCreationError.conflict => PlatformException(
-        code: 'core_10',
-        message: '所选位置已有其他文件，请选择另一个保存位置。',
-      ),
+          code: 'core_10',
+          message: '所选位置已有其他文件，请选择另一个保存位置。',
+        ),
       frb.BridgeVaultCreationError.resourceLimit => PlatformException(
-        code: 'core_9',
-        message: '当前资源不足，无法创建密码库，请稍后重试',
-      ),
+          code: 'core_9',
+          message: '当前资源不足，无法创建密码库，请稍后重试',
+        ),
       frb.BridgeVaultCreationError.storageUnavailable => PlatformException(
-        code: 'core_13',
-        message: '无法访问保存位置，请检查磁盘和文件权限后重试',
-      ),
+          code: 'core_13',
+          message: '无法访问保存位置，请检查磁盘和文件权限后重试',
+        ),
       frb.BridgeVaultCreationError.recoveryRequired ||
-      frb.BridgeVaultCreationError.commitUncertain => _uncertain(),
+      frb.BridgeVaultCreationError.commitUncertain =>
+        _uncertain(),
       frb.BridgeVaultCreationError.invalidArgument => PlatformException(
-        code: 'core_1',
-        message: '无法创建密码库，请检查名称和主密码后重试',
-      ),
+          code: 'core_1',
+          message: '无法创建密码库，请检查名称和主密码后重试',
+        ),
       frb.BridgeVaultCreationError.notFound => PlatformException(
-        code: 'core_11',
-        message: '创建操作已结束，请重新选择保存位置',
-      ),
+          code: 'core_11',
+          message: '创建操作已结束，请重新选择保存位置',
+        ),
       _ => _uncertain(),
     };
 
@@ -64,20 +63,21 @@ class VaultCreationAttempt {
     required this.access,
     required this.selection,
     required this.isCurrent,
-    this.destinationHost,
+    required this.destinationHost,
+    required this.flow,
   });
   final VaultCreationAccess access;
   final String? selection;
-  final int? destinationHost;
+  final int destinationHost;
   final bool Function() isCurrent;
-  BigInt? _flow;
-  bool _closed = false;
-  Future<void>? _closing;
+  final BigInt flow;
 
   Future<
-    ({VaultLocation? location, VaultCreationOutcome outcome, String? message})
-  >
-  submit({
+      ({
+        VaultLocation? location,
+        VaultCreationOutcome outcome,
+        String? message
+      })> submit({
     required String title,
     required String password,
     required bool Function() canOpen,
@@ -115,11 +115,7 @@ class VaultCreationAttempt {
     }
 
     try {
-      if (_closed || !isCurrent()) throw _stale();
-      final flow = _flow ??= frb.startCreationFlow(
-        host: destinationHost == null ? null : BigInt.from(destinationHost!),
-        selection: selection,
-      );
+      if (!isCurrent()) throw _stale();
       final result = await frb.submitCreationFlow(
         flow: flow,
         title: title,
@@ -167,26 +163,25 @@ class VaultCreationAttempt {
           }
         },
         close: _release,
-        isCurrent: () => !_closed && isCurrent() && canOpen(),
+        isCurrent: () => isCurrent() && canOpen(),
       );
       if (unavailable != null) throw unavailable!;
       final location = result.location;
-      if (location != null && activatedLocation?.selection != location.selection) {
+      if (location != null &&
+          activatedLocation?.selection != location.selection) {
         throw _uncertain();
       }
       return (
-        location: location == null
-            ? null
-            : activatedLocation,
+        location: location == null ? null : activatedLocation,
         outcome: result.outcome,
         message: result.error == null || result.error == 'cancelled'
             ? null
             : platformFailure?.code == result.error
-            ? platformFailure?.message
-            : _message(result.error!),
+                ? platformFailure?.message
+                : _message(result.error!),
       );
     } on frb.BridgeVaultCreationError catch (error) {
-      final failure = _failure(error);
+      final failure = vaultCreationFailure(error);
       return (
         location: null,
         outcome: nextVaultCreationOutcome(this, failure: failure),
@@ -203,35 +198,16 @@ class VaultCreationAttempt {
       return false;
     }
   }
-
-  Future<void> close() {
-    _closed = true;
-    return _closing ??= _close();
-  }
-
-  Future<void> _close() async {
-    final flow = _flow;
-    _flow = null;
-    if (flow == null) return;
-    try {
-      await frb.closeCreationFlow(flow: flow, close: _release);
-    } on frb.BridgeVaultCreationError {
-      throw PlatformException(
-        code: creationRetirementUnconfirmedCode,
-        message: '无法确认创建操作已取消，请先检查保存位置。',
-      );
-    }
-  }
 }
 
 String _message(String code) => switch (code) {
-  'core_1' => '无法创建密码库，请检查名称和主密码后重试',
-  'core_4' => '创建操作已失效，请重新选择保存位置',
-  'core_9' => '当前资源不足，无法创建密码库，请稍后重试',
-  'core_10' => '所选位置已有其他文件，请选择另一个保存位置。',
-  'core_13' || 'file_access' => '无法访问保存位置，请检查磁盘和文件权限后重试',
-  'created_not_opened' => '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
-  'creation_not_written' => '文件尚未创建，可以重试。现有文件不会被覆盖。',
-  'creation_retirement_unconfirmed' => '无法确认创建操作已取消，请先检查保存位置。',
-  _ => vaultCreationUnconfirmedMessage,
-};
+      'core_1' => '无法创建密码库，请检查名称和主密码后重试',
+      'core_4' => '创建操作已失效，请重新选择保存位置',
+      'core_9' => '当前资源不足，无法创建密码库，请稍后重试',
+      'core_10' => '所选位置已有其他文件，请选择另一个保存位置。',
+      'core_13' || 'file_access' => '无法访问保存位置，请检查磁盘和文件权限后重试',
+      'created_not_opened' => '密码库已创建，但未能打开。请使用“打开密码库”选择它。',
+      'creation_not_written' => '文件尚未创建，可以重试。现有文件不会被覆盖。',
+      'creation_retirement_unconfirmed' => '无法确认创建操作已取消，请先检查保存位置。',
+      _ => vaultCreationUnconfirmedMessage,
+    };

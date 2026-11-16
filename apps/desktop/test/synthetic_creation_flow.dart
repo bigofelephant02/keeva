@@ -96,6 +96,74 @@ class SyntheticCreationFlows {
   }
 }
 
+class SyntheticCreationForm implements core.BridgeCreationForm {
+  SyntheticCreationForm(this.api, this.flows);
+
+  final RustLibApi api;
+  final SyntheticCreationFlows flows;
+  core.BridgeCreationFormAttempt? _attempt;
+  final _pending = <BigInt>{};
+  bool _closed = false;
+
+  @override
+  void withdraw({required bool shuttingDown}) {
+    _closed |= shuttingDown;
+    final attempt = _attempt;
+    _attempt = null;
+    if (attempt == null) return;
+    api.crateApiCloseDocumentHost(hostHandle: attempt.host);
+    _pending.add(attempt.flow);
+  }
+
+  @override
+  Future<void> finish({required FutureOr<bool> Function(String) release}) async {
+    withdraw(shuttingDown: false);
+    await _drain(release);
+  }
+
+  Future<void> _drain(FutureOr<bool> Function(String) release) async {
+    for (final flow in _pending.toList()) {
+      await flows.close(flow, release);
+      _pending.remove(flow);
+    }
+  }
+
+  @override
+  Future<core.BridgeCreationOutcome?> run({
+    required bool canResume,
+    required FutureOr<core.BridgeCreationFormSelection?> Function(bool) prepare,
+    required FutureOr<core.BridgeCreationOutcome> Function(core.BridgeCreationFormAttempt) submit,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (_closed || !await isCurrent()) return null;
+    final resume = canResume && _attempt != null;
+    if (!resume) withdraw(shuttingDown: false);
+    await _drain(release);
+    final prepared = await prepare(resume);
+    if (prepared == null || _closed || !await isCurrent()) return null;
+    final host = _attempt?.host ?? api.crateApiCreateDocumentHost();
+    final attempt = _attempt ??= core.BridgeCreationFormAttempt(
+      host: host,
+      flow: flows.start(host, prepared.selection),
+      selection: prepared.selection,
+    );
+    final result = await submit(attempt);
+    final live = !_closed && await isCurrent();
+    if (!live || !const {
+      core.BridgeCreationOutcome.opened,
+      core.BridgeCreationOutcome.openCreated,
+      core.BridgeCreationOutcome.retrySameDestination,
+    }.contains(result)) {
+      await finish(release: release);
+    }
+    return live ? result : null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _State {
   _State(this.host, this.selection, this.ticket);
   final BigInt? host;

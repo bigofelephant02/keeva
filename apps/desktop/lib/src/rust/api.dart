@@ -1154,19 +1154,11 @@ BridgeTagSelection selectDraftTag({
   choose: choose,
 );
 
-BigInt startCreationFlow({BigInt? host, String? selection}) => RustLib
-    .instance
-    .api
-    .crateApiStartCreationFlow(host: host, selection: selection);
-
 BridgeCreationOutcome creationFlowOutcome({BigInt? flow, String? failure}) =>
     RustLib.instance.api.crateApiCreationFlowOutcome(
       flow: flow,
       failure: failure,
     );
-
-bool creationKeepsDestination({required BridgeCreationOutcome outcome}) =>
-    RustLib.instance.api.crateApiCreationKeepsDestination(outcome: outcome);
 
 Future<BridgeCreationSubmission> submitCreationFlow({
   required BigInt flow,
@@ -1192,11 +1184,6 @@ Future<BridgeCreationSubmission> submitCreationFlow({
   close: close,
   isCurrent: isCurrent,
 );
-
-Future<void> closeCreationFlow({
-  required BigInt flow,
-  required FutureOr<bool> Function(String) close,
-}) => RustLib.instance.api.crateApiCloseCreationFlow(flow: flow, close: close);
 
 Future<BridgeSaveHandoffResult> runSaveHandoff({
   required BigInt host,
@@ -1382,6 +1369,22 @@ Future<bool> runSaveConflictExit({
   isCurrent: isCurrent,
 );
 
+Future<BridgeSourceReloadOutcome> reloadSelectedSource({
+  String? selection,
+  required bool ownsSelection,
+  required FutureOr<String?> Function(String) read,
+  required FutureOr<bool> Function() adopt,
+  required FutureOr<bool> Function(String) release,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiReloadSelectedSource(
+  selection: selection,
+  ownsSelection: ownsSelection,
+  read: read,
+  adopt: adopt,
+  release: release,
+  isCurrent: isCurrent,
+);
+
 Future<bool> runSelectedSourceHandoff({
   required String selection,
   required FutureOr<bool> Function() prepare,
@@ -1442,6 +1445,25 @@ abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
     required String token,
     required FutureOr<bool> Function(List<String>) discard,
   });
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeCreationForm>>
+abstract class BridgeCreationForm implements RustOpaqueInterface {
+  Future<void> finish({required FutureOr<bool> Function(String) release});
+
+  factory BridgeCreationForm() =>
+      RustLib.instance.api.crateApiBridgeCreationFormNew();
+
+  Future<BridgeCreationOutcome?> run({
+    required bool canResume,
+    required FutureOr<BridgeCreationFormSelection?> Function(bool) prepare,
+    required FutureOr<BridgeCreationOutcome> Function(BridgeCreationFormAttempt)
+    submit,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
+  void withdraw({required bool shuttingDown});
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeDocumentSourceOwner>>
@@ -1518,6 +1540,27 @@ abstract class BridgePreferencePresentation implements RustOpaqueInterface {
     required bool presentsPreferences,
     required bool hasLegacyNavigation,
   });
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeRecentOpenState>>
+abstract class BridgeRecentOpenState implements RustOpaqueInterface {
+  BridgeVaultOpenFeedback failed({
+    String? id,
+    required bool selectionStarted,
+    required bool startup,
+    String? code,
+    String? reason,
+    required bool accessExpired,
+  });
+
+  factory BridgeRecentOpenState() =>
+      RustLib.instance.api.crateApiBridgeRecentOpenStateNew();
+
+  void opened({required String id});
+
+  void retain({required List<String> ids});
+
+  List<String> unavailable();
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>>
@@ -1897,6 +1940,46 @@ class BridgeCreatedLocationReply {
           runtimeType == other.runtimeType &&
           location == other.location &&
           error == other.error;
+}
+
+class BridgeCreationFormAttempt {
+  final BigInt flow;
+  final BigInt host;
+  final String? selection;
+
+  const BridgeCreationFormAttempt({
+    required this.flow,
+    required this.host,
+    this.selection,
+  });
+
+  @override
+  int get hashCode => flow.hashCode ^ host.hashCode ^ selection.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeCreationFormAttempt &&
+          runtimeType == other.runtimeType &&
+          flow == other.flow &&
+          host == other.host &&
+          selection == other.selection;
+}
+
+class BridgeCreationFormSelection {
+  final String? selection;
+
+  const BridgeCreationFormSelection({this.selection});
+
+  @override
+  int get hashCode => selection.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeCreationFormSelection &&
+          runtimeType == other.runtimeType &&
+          selection == other.selection;
 }
 
 enum BridgeCreationOutcome {
@@ -3804,6 +3887,13 @@ class BridgeSourceAdoption {
           previous == other.previous;
 }
 
+enum BridgeSourceReloadOutcome {
+  adopted,
+  notAdopted,
+  missingSelection,
+  differentSelection,
+}
+
 class BridgeStagedAttachment {
   final String? name;
   final BigInt? bytes;
@@ -4243,6 +4333,17 @@ class BridgeVaultMetadataMutation {
           historyMaxSize == other.historyMaxSize &&
           recycleBinEnabled == other.recycleBinEnabled &&
           confirmHistoryPruning == other.confirmHistoryPruning;
+}
+
+enum BridgeVaultOpenFeedback {
+  operationFailure,
+  unreadable,
+  permissionDenied,
+  missing,
+  tooLarge,
+  invalidFormat,
+  unsupportedFormat,
+  changed,
 }
 
 /// Authenticated vault metadata only; callers must keep its epoch/revision bound.

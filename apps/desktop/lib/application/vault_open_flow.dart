@@ -172,7 +172,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   @override
   List<RecentVaultLocation> recentVaults = const [];
   @override
-  final unavailableRecentVaults = <String>{};
+  Set<String> get unavailableRecentVaults => _recentOpenStatus.unavailable().toSet();
+  late final _recentOpenStatus = handoff.BridgeRecentOpenState();
   int _recentRequest = 0;
 
   ({String selection, VaultFileReference file})? _currentRecent;
@@ -208,7 +209,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   void _publishRecent(List<VaultFileReference> files) {
     final references = {for (final file in files) _recentId(file.reference): file.reference};
-    unavailableRecentVaults.retainAll(references.keys);
+    _recentOpenStatus.retain(ids: references.keys.toList(growable: false));
     _recentReferences = references;
     recentVaults = files.map((file) {
       final current = _currentRecent;
@@ -467,41 +468,68 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     bool ownsSelection = false,
     bool refreshing = false,
   }) async {
-    T? selected;
-    try {
-      if (!isCurrent()) return false;
-      if (selection == null || selection.isEmpty) {
+    T? candidate;
+    Object? failure;
+    StackTrace? trace;
+    void observe(Object error, StackTrace stack) {
+      failure = error;
+      trace = stack;
+    }
+    final outcome = await handoff.reloadSelectedSource(
+      selection: selection,
+      ownsSelection: ownsSelection,
+      isCurrent: isCurrent,
+      read: (id) async {
+        try {
+          final value = await _readExisting(() => read(id));
+          candidate = value;
+          return value.selection;
+        } catch (error, stack) {
+          observe(error, stack);
+          return null;
+        }
+      },
+      adopt: () async {
+        final value = candidate;
+        if (value == null) return false;
+        try {
+          return await adoptSelection(
+            value,
+            isCurrent: isCurrent,
+            remember: remember,
+            refreshing: refreshing,
+          );
+        } catch (error, stack) {
+          observe(error, stack);
+          return false;
+        }
+      },
+      release: (id) async {
+        try {
+          await releaseUnretainedSelection(id);
+          return true;
+        } catch (error, stack) {
+          observe(error, stack);
+          return false;
+        }
+      },
+    );
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    return switch (outcome) {
+      handoff.BridgeSourceReloadOutcome.adopted => true,
+      handoff.BridgeSourceReloadOutcome.notAdopted => false,
+      handoff.BridgeSourceReloadOutcome.missingSelection =>
         throw const PlatformFailure.reselectVault(
           '文件位置已失效，请重新选择密码库。',
-        );
-      }
-      final reloaded = await _readExisting(() => read(selection));
-      if (reloaded.selection != selection) {
-        await releaseUnretained(reloaded);
-        if (!isCurrent()) return false;
+        ),
+      handoff.BridgeSourceReloadOutcome.differentSelection =>
         throw const PlatformFailure.reselectVault(
           '返回的文件与所选密码库不一致，请重新选择。',
-        );
-      }
-      selected = reloaded;
-      return await adoptSelection(
-        selected,
-        isCurrent: isCurrent,
-        remember: remember,
-        refreshing: refreshing,
-      );
-    } finally {
-      if (ownsSelection && selection != null && selection.isNotEmpty &&
-          selected?.selection != selection) {
-        await releaseUnretainedSelection(selection);
-      }
-    }
+        ),
+    };
   }
 
   /// A late result or failed adoption must never close the active selection.
-  Future<void> releaseUnretained(T selected) =>
-      releaseUnretainedSelection(selected.selection);
-
   Future<void> releaseUnretainedSelection(String id) async {
     final operation = _windowOperation();
     Object? failure;
@@ -580,7 +608,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           _onSelectionStarted?.call();
         },
       );
-      if (opened && recentId != null) unavailableRecentVaults.remove(recentId);
+      if (opened && recentId != null) _recentOpenStatus.opened(id: recentId);
       return opened;
     } on UnimplementedError {
       rethrow;
@@ -591,28 +619,26 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           PlatformException() => (failure.code, failure.details),
           _ => (null, null),
         };
-        final invalidFormat = code == 'core_6' || code == 'core_7';
-        if (selectionStarted && recentId != null &&
-            (invalidFormat || vaultFileFailureFeedback(failure)?.canReselect == true)) {
-          unavailableRecentVaults.add(recentId);
-        }
-        if (selectionStarted && startupIsCurrent == null &&
-            (code == 'file_access' || invalidFormat || code == 'core_9')) {
-          final reason = code == 'file_access'
-              ? (details is Map ? details['fileReason'] : null)
-              : code;
-          candidateFileFailure = switch (reason) {
-            'permissionDenied' => '没有权限读取所选密码库。',
-            'notFound' => '找不到所选密码库文件。',
-            'resourceLimit' || 'core_9' => '所选密码库超过可处理的大小。',
-            'core_6' => '所选文件不是可读取的密码库。',
-            'core_7' => '暂不支持所选密码库的格式。',
-            'conflict' => '所选密码库在读取期间发生了变化。',
-            _ => '无法读取所选密码库。',
-          };
-        } else {
-          _onOpenFailure(failure);
-        }
+        final fileReason = details is Map ? details['fileReason'] : null;
+        final feedback = _recentOpenStatus.failed(
+          id: recentId,
+          selectionStarted: selectionStarted,
+          startup: startupIsCurrent != null,
+          code: code,
+          reason: fileReason is String ? fileReason : null,
+          accessExpired: code != null && vaultAccessCanReselect(code, details),
+        );
+        candidateFileFailure = switch (feedback) {
+          handoff.BridgeVaultOpenFeedback.permissionDenied => '没有权限读取所选密码库。',
+          handoff.BridgeVaultOpenFeedback.missing => '找不到所选密码库文件。',
+          handoff.BridgeVaultOpenFeedback.tooLarge => '所选密码库超过可处理的大小。',
+          handoff.BridgeVaultOpenFeedback.invalidFormat => '所选文件不是可读取的密码库。',
+          handoff.BridgeVaultOpenFeedback.unsupportedFormat => '暂不支持所选密码库的格式。',
+          handoff.BridgeVaultOpenFeedback.changed => '所选密码库在读取期间发生了变化。',
+          handoff.BridgeVaultOpenFeedback.unreadable => '无法读取所选密码库。',
+          handoff.BridgeVaultOpenFeedback.operationFailure => null,
+        };
+        if (candidateFileFailure == null) _onOpenFailure(failure);
       }
       return false;
     } finally {

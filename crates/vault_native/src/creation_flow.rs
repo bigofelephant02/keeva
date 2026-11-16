@@ -20,6 +20,7 @@ struct State {
 }
 struct Flow {
     host: Option<u64>,
+    managed: bool,
     selection: Option<String>,
     ticket: String,
     state: Mutex<State>,
@@ -57,6 +58,15 @@ impl Flow {
         self.state.lock().map_err(|_| Error::Internal)?.receipt = Some(value);
         Ok(())
     }
+    fn revoke_owned_host(&self) -> Result<(), Error> {
+        if let Some(host) = self.host.filter(|_| self.managed) {
+            match crate::destroy_host(host) {
+                Ok(()) | Err(vault_domain::CoreError::InvalidHandle) => {}
+                Err(_) => return Err(Error::CommitUncertain),
+            }
+        }
+        Ok(())
+    }
     fn cancel_candidate(&self) -> bool {
         let Ok(Some(value)) = self.receipt() else {
             return true;
@@ -67,7 +77,16 @@ impl Flow {
         )
     }
 }
+#[cfg(test)]
 pub(crate) fn start(host: Option<u64>, selection: Option<String>) -> Result<u64, Error> {
+    start_with_host(host, selection, false)
+}
+
+fn start_with_host(
+    host: Option<u64>,
+    selection: Option<String>,
+    managed: bool,
+) -> Result<u64, Error> {
     if host == Some(0)
         || selection
             .as_ref()
@@ -84,6 +103,7 @@ pub(crate) fn start(host: Option<u64>, selection: Option<String>) -> Result<u64,
         id,
         Arc::new(Flow {
             host,
+            managed,
             selection,
             ticket: format!("vault-creation-{id}"),
             state: Mutex::new(State::default()),
@@ -343,20 +363,182 @@ where
         error,
     })
 }
+static RETIRING: flutter_rust_bridge::for_generated::futures::lock::Mutex<()> =
+    flutter_rust_bridge::for_generated::futures::lock::Mutex::new(());
+
 pub(crate) async fn close<C, CF>(id: u64, close: C) -> Result<(), Error>
 where
     C: Fn(String) -> CF,
     CF: Future<Output = bool>,
 {
-    let flow = FLOWS.lock().map_err(|_| Error::Internal)?.remove(&id);
+    let _serial = RETIRING.lock().await;
+    let flow = FLOWS.lock().map_err(|_| Error::Internal)?.get(&id).cloned();
     let Some(flow) = flow else { return Ok(()) };
     flow.closed.store(true, Ordering::SeqCst);
     let cancelled = flow.cancel_candidate();
+    let revoked = flow.revoke_owned_host().is_ok();
     let released = close(flow.ticket.clone()).await;
-    if cancelled && released {
+    if !cancelled || !revoked || !released {
+        return Err(Error::CommitUncertain);
+    }
+    // A picker can still return after cancellation. Keep its receipt until
+    // submission returns and has itself withdrawn any late grant.
+    if !flow.busy.load(Ordering::SeqCst) {
+        FLOWS.lock().map_err(|_| Error::Internal)?.remove(&id);
+    }
+    Ok(())
+}
+
+async fn drain_retired<C, CF>(release: &C) -> Result<(), Error>
+where
+    C: Fn(String) -> CF,
+    CF: Future<Output = bool>,
+{
+    let pending: Vec<_> = FLOWS
+        .lock()
+        .map_err(|_| Error::Internal)?
+        .iter()
+        .filter(|(_, flow)| flow.managed && !flow.live())
+        .map(|(id, _)| *id)
+        .collect();
+    for id in pending {
+        close(id, release).await?;
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct FormState {
+    attempt: Option<BridgeCreationFormAttempt>,
+    closed: bool,
+    adopting: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct FormOwner {
+    state: Mutex<FormState>,
+    serial: flutter_rust_bridge::for_generated::futures::lock::Mutex<()>,
+}
+
+impl Drop for FormOwner {
+    fn drop(&mut self) {
+        let _ = self.withdraw(true);
+    }
+}
+
+impl FormOwner {
+    fn state(&self) -> Result<std::sync::MutexGuard<'_, FormState>, Error> {
+        self.state.lock().map_err(|_| Error::Internal)
+    }
+
+    pub(crate) fn withdraw(&self, shutting_down: bool) -> Result<(), Error> {
+        let attempt = {
+            let mut state = self.state()?;
+            state.closed |= shutting_down;
+            state.adopting = false;
+            state.attempt.take()
+        };
+        if let Some(attempt) = attempt {
+            let flow = get(attempt.flow)?;
+            flow.closed.store(true, Ordering::SeqCst);
+            flow.revoke_owned_host()?;
+        }
         Ok(())
-    } else {
-        Err(Error::CommitUncertain)
+    }
+
+    pub(crate) async fn finish<C, CF>(&self, release: C) -> Result<(), Error>
+    where
+        C: Fn(String) -> CF,
+        CF: Future<Output = bool>,
+    {
+        self.withdraw(false)?;
+        drain_retired(&release).await
+    }
+
+    pub(crate) async fn run<P, PF, S, SF, C, CF, L, LF>(
+        &self,
+        can_resume: bool,
+        prepare: P,
+        submit: S,
+        release: C,
+        current: L,
+    ) -> Result<Option<Outcome>, Error>
+    where
+        P: Fn(bool) -> PF,
+        PF: Future<Output = Option<BridgeCreationFormSelection>>,
+        S: Fn(BridgeCreationFormAttempt) -> SF,
+        SF: Future<Output = Outcome>,
+        C: Fn(String) -> CF,
+        CF: Future<Output = bool>,
+        L: Fn() -> LF,
+        LF: Future<Output = bool>,
+    {
+        let _operation = self.serial.lock().await;
+        if !current().await {
+            return Ok(None);
+        }
+        {
+            let state = self.state()?;
+            if state.closed || state.adopting {
+                return Ok(None);
+            }
+        }
+        let resume = can_resume && self.state()?.attempt.is_some();
+        if !resume {
+            self.withdraw(false)?;
+        }
+        drain_retired(&release).await?;
+        let Some(prepared) = prepare(resume).await else {
+            if !current().await {
+                self.finish(release).await?;
+            }
+            return Ok(None);
+        };
+        if !current().await {
+            self.finish(release).await?;
+            return Ok(None);
+        }
+        let attempt = {
+            let mut state = self.state()?;
+            if state.closed {
+                return Ok(None);
+            }
+            if let Some(attempt) = state.attempt.as_ref() {
+                if attempt.selection != prepared.selection {
+                    return Err(Error::StaleEpoch);
+                }
+                attempt.clone()
+            } else {
+                let host = crate::hosts().create().map_err(|_| Error::ResourceLimit)?;
+                let flow = start_with_host(Some(host), prepared.selection.clone(), true);
+                let flow = match flow {
+                    Ok(flow) => flow,
+                    Err(error) => {
+                        let _ = crate::destroy_host(host);
+                        return Err(error);
+                    }
+                };
+                let attempt = BridgeCreationFormAttempt {
+                    flow,
+                    host,
+                    selection: prepared.selection,
+                };
+                state.attempt = Some(attempt.clone());
+                attempt
+            }
+        };
+        let outcome = submit(attempt).await;
+        let live = {
+            let current = current().await;
+            let mut state = self.state()?;
+            let live = current && !state.closed && state.attempt.is_some();
+            state.adopting = live && outcome == Outcome::Opened;
+            live
+        };
+        if !live || (!keeps_destination(outcome) && outcome != Outcome::Opened) {
+            self.finish(release).await?;
+        }
+        Ok(live.then_some(outcome))
     }
 }
 
@@ -367,6 +549,26 @@ pub(crate) fn seed_fixture(id: u64, receipt: BridgeVaultCreationReceipt) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn created_scope_is_withdrawn_when_adoption_fails() {
+        use std::future::ready;
+        use std::sync::atomic::AtomicUsize;
+        let closes = AtomicUsize::new(0);
+        let adopted =
+            flutter_rust_bridge::for_generated::futures::executor::block_on(complete_handoff(
+                || ready(false),
+                || {
+                    closes.fetch_add(1, Ordering::SeqCst);
+                    ready(true)
+                },
+                || -> std::future::Ready<bool> { panic!("failed adoption must not unlock") },
+                || ready(true),
+                || ready(false),
+            ));
+        assert!(!adopted);
+        assert_eq!(closes.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn creation_outcomes_never_offer_blind_retry_for_uncertain_publication() {
         for failure in [
@@ -414,10 +616,9 @@ where
     S: Fn() -> SF,
     SF: Future<Output = bool>,
 {
-    if !adopt().await || !retained().await {
-        return false;
-    }
-    if !close().await || !retained().await || !unlock().await {
+    let adopted = adopt().await && retained().await;
+    let retired = close().await;
+    if !adopted || !retired || !retained().await || !unlock().await {
         return false;
     }
     selected().await
