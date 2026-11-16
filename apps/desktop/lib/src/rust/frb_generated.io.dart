@@ -195,8 +195,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<List<BridgeRecentVault>?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_list_bridge_recent_vault_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<BigInt> Function()
+  dco_decode_DartFn_Inputs__Output_u_64_AnyhowException(dynamic raw);
+
+  @protected
   FutureOr<bool> Function(BridgeEditingAuthorization)
   dco_decode_DartFn_Inputs_bridge_editing_authorization_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<bool> Function(BridgeEntryTotp)
+  dco_decode_DartFn_Inputs_bridge_entry_totp_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences)
+  dco_decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     dynamic raw,
   );
 
@@ -315,10 +337,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeAppPreferencesUpdate
-  dco_decode_box_autoadd_bridge_app_preferences_update(dynamic raw);
-
-  @protected
   BridgeAttachmentExportScope
   dco_decode_box_autoadd_bridge_attachment_export_scope(dynamic raw);
 
@@ -347,6 +365,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeDocumentSource dco_decode_box_autoadd_bridge_document_source(
     dynamic raw,
   );
+
+  @protected
+  BridgeDraftWorkspaceSubmission
+  dco_decode_box_autoadd_bridge_draft_workspace_submission(dynamic raw);
 
   @protected
   BridgeEditingAuthorization
@@ -397,11 +419,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
-    dynamic raw,
-  );
-
-  @protected
-  BridgePreferenceEffect dco_decode_box_autoadd_bridge_preference_effect(
     dynamic raw,
   );
 
@@ -491,11 +508,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeAppPreferences dco_decode_bridge_app_preferences(dynamic raw);
 
   @protected
-  BridgeAppPreferencesUpdate dco_decode_bridge_app_preferences_update(
-    dynamic raw,
-  );
-
-  @protected
   BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
     dynamic raw,
   );
@@ -572,6 +584,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeDraftFieldCheck dco_decode_bridge_draft_field_check(dynamic raw);
+
+  @protected
+  BridgeDraftMutationField dco_decode_bridge_draft_mutation_field(dynamic raw);
+
+  @protected
+  BridgeDraftWorkspaceSubmission dco_decode_bridge_draft_workspace_submission(
+    dynamic raw,
+  );
 
   @protected
   BridgeEditingAuthorization dco_decode_bridge_editing_authorization(
@@ -865,7 +885,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeTotpAlgorithm dco_decode_bridge_totp_algorithm(dynamic raw);
 
   @protected
+  BridgeTotpCopyResult dco_decode_bridge_totp_copy_result(dynamic raw);
+
+  @protected
   BridgeTotpMetadata dco_decode_bridge_totp_metadata(dynamic raw);
+
+  @protected
+  BridgeTrashDisposition dco_decode_bridge_trash_disposition(dynamic raw);
+
+  @protected
+  BridgeTrashPlan dco_decode_bridge_trash_plan(dynamic raw);
 
   @protected
   BridgeUnlockAuthentication dco_decode_bridge_unlock_authentication(
@@ -926,6 +955,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw);
 
   @protected
+  BridgeWindowLockOutcome dco_decode_bridge_window_lock_outcome(dynamic raw);
+
+  @protected
   BridgeWorkspaceEntryOptions dco_decode_bridge_workspace_entry_options(
     dynamic raw,
   );
@@ -947,6 +979,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeAttachmentSummary> dco_decode_list_bridge_attachment_summary(
+    dynamic raw,
+  );
+
+  @protected
+  List<BridgeDraftMutationField> dco_decode_list_bridge_draft_mutation_field(
     dynamic raw,
   );
 
@@ -1000,11 +1037,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
-
-  @protected
-  BridgeAppPreferences? dco_decode_opt_box_autoadd_bridge_app_preferences(
-    dynamic raw,
-  );
 
   @protected
   BridgeAttachmentExportScope?
@@ -1068,11 +1100,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions? dco_decode_opt_box_autoadd_bridge_password_options(
-    dynamic raw,
-  );
-
-  @protected
-  BridgePreferenceEffect? dco_decode_opt_box_autoadd_bridge_preference_effect(
     dynamic raw,
   );
 
@@ -1292,12 +1319,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeAppPreferencesUpdate
-  sse_decode_box_autoadd_bridge_app_preferences_update(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeAttachmentExportScope
   sse_decode_box_autoadd_bridge_attachment_export_scope(
     SseDeserializer deserializer,
@@ -1332,6 +1353,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeDocumentSource sse_decode_box_autoadd_bridge_document_source(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeDraftWorkspaceSubmission
+  sse_decode_box_autoadd_bridge_draft_workspace_submission(
     SseDeserializer deserializer,
   );
 
@@ -1404,11 +1431,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgePreferenceEffect sse_decode_box_autoadd_bridge_preference_effect(
     SseDeserializer deserializer,
   );
 
@@ -1522,11 +1544,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeAppPreferencesUpdate sse_decode_bridge_app_preferences_update(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(
     SseDeserializer deserializer,
   );
@@ -1623,6 +1640,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeDraftFieldCheck sse_decode_bridge_draft_field_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeDraftMutationField sse_decode_bridge_draft_mutation_field(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeDraftWorkspaceSubmission sse_decode_bridge_draft_workspace_submission(
     SseDeserializer deserializer,
   );
 
@@ -2026,9 +2053,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeTotpCopyResult sse_decode_bridge_totp_copy_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeTotpMetadata sse_decode_bridge_totp_metadata(
     SseDeserializer deserializer,
   );
+
+  @protected
+  BridgeTrashDisposition sse_decode_bridge_trash_disposition(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeTrashPlan sse_decode_bridge_trash_plan(SseDeserializer deserializer);
 
   @protected
   BridgeUnlockAuthentication sse_decode_bridge_unlock_authentication(
@@ -2109,6 +2149,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeWindowLockOutcome sse_decode_bridge_window_lock_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeWorkspaceEntryOptions sse_decode_bridge_workspace_entry_options(
     SseDeserializer deserializer,
   );
@@ -2130,6 +2175,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeAttachmentSummary> sse_decode_list_bridge_attachment_summary(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BridgeDraftMutationField> sse_decode_list_bridge_draft_mutation_field(
     SseDeserializer deserializer,
   );
 
@@ -2199,11 +2249,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
-
-  @protected
-  BridgeAppPreferences? sse_decode_opt_box_autoadd_bridge_app_preferences(
-    SseDeserializer deserializer,
-  );
 
   @protected
   BridgeAttachmentExportScope?
@@ -2281,11 +2326,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions? sse_decode_opt_box_autoadd_bridge_password_options(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgePreferenceEffect? sse_decode_opt_box_autoadd_bridge_preference_effect(
     SseDeserializer deserializer,
   );
 
@@ -2596,8 +2636,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_opt_list_bridge_recent_vault_AnyhowException(
+    FutureOr<List<BridgeRecentVault>?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs__Output_u_64_AnyhowException(
+    FutureOr<BigInt> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_bridge_editing_authorization_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgeEditingAuthorization) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs_bridge_entry_totp_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeEntryTotp) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences) self,
     SseSerializer serializer,
   );
 
@@ -2739,12 +2805,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_bridge_app_preferences_update(
-    BridgeAppPreferencesUpdate self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_box_autoadd_bridge_attachment_export_scope(
     BridgeAttachmentExportScope self,
     SseSerializer serializer,
@@ -2783,6 +2843,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_document_source(
     BridgeDocumentSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_draft_workspace_submission(
+    BridgeDraftWorkspaceSubmission self,
     SseSerializer serializer,
   );
 
@@ -2867,12 +2933,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_password_options(
     BridgePasswordOptions self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_preference_effect(
-    BridgePreferenceEffect self,
     SseSerializer serializer,
   );
 
@@ -3003,12 +3063,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_app_preferences_update(
-    BridgeAppPreferencesUpdate self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_attachment_export_error(
     BridgeAttachmentExportError self,
     SseSerializer serializer,
@@ -3125,6 +3179,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_draft_field_check(
     BridgeDraftFieldCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_draft_mutation_field(
+    BridgeDraftMutationField self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_draft_workspace_submission(
+    BridgeDraftWorkspaceSubmission self,
     SseSerializer serializer,
   );
 
@@ -3645,8 +3711,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_totp_copy_result(
+    BridgeTotpCopyResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_totp_metadata(
     BridgeTotpMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_trash_disposition(
+    BridgeTrashDisposition self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_trash_plan(
+    BridgeTrashPlan self,
     SseSerializer serializer,
   );
 
@@ -3747,6 +3831,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_window_lock_outcome(
+    BridgeWindowLockOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_workspace_entry_options(
     BridgeWorkspaceEntryOptions self,
     SseSerializer serializer,
@@ -3770,6 +3860,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_attachment_summary(
     List<BridgeAttachmentSummary> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_draft_mutation_field(
+    List<BridgeDraftMutationField> self,
     SseSerializer serializer,
   );
 
@@ -3858,12 +3954,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_bridge_app_preferences(
-    BridgeAppPreferences? self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_opt_box_autoadd_bridge_attachment_export_scope(
     BridgeAttachmentExportScope? self,
     SseSerializer serializer,
@@ -3950,12 +4040,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_password_options(
     BridgePasswordOptions? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_preference_effect(
-    BridgePreferenceEffect? self,
     SseSerializer serializer,
   );
 

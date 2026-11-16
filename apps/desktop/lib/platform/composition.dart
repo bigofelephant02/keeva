@@ -286,6 +286,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
             _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
         legacy: const ChannelPreferenceReader(channel),
         clearClipboard: clipboard.clearOwned,
+        hasLegacyNavigation: true,
         publish: (preferences, clearLegacyNavigation) async {
           final accepted = await channel.invokeMethod<bool>(
             'applyPreferencesPresentation',

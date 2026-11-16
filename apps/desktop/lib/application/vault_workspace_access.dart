@@ -971,7 +971,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         id,
         revision,
         isCurrent: () => active && isSelected() && authorityIsCurrent(),
-        copy: (value, _) => _copyWithNotice(
+        copy: (value) => _copyWithNotice(
           transport,
           value.code,
           lifetime,

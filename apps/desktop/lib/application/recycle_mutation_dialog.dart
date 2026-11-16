@@ -3,28 +3,40 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge/editing_state.dart';
-import '../bridge/vault_settings.dart';
+import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
-/// Keyboard recycle is a trash-only intent. Recheck it before the first
-/// mutation because vault settings can change while confirmation is visible.
-Future<({bool disabled, int revision})?> readRecycleBinPolicy({
+Future<core.BridgeTrashPlan?> readRecycleBinPolicy({
   required BridgeUnlockState session,
-  required Future<VaultSettingsSnapshot> Function() read,
   required bool Function() isCurrent,
   required bool trashOnly,
 }) async {
   if (!isCurrent()) return null;
-  final settings = await read();
-  if (!isCurrent() || !settings.matches(session)) return null;
-  final disabled = settings.recycleBinEnabled == false;
-  if (disabled && trashOnly) {
+  try {
+    final plan = await core.planRecycleTrash(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      trashOnly: trashOnly,
+    );
+    if (!isCurrent()) return null;
+    if (plan.disposition == core.BridgeTrashDisposition.recycleDisabled) {
+      throw PlatformException(
+        code: 'recycle_disabled',
+        message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+      );
+    }
+    return plan;
+  } on core.BridgeReadError catch (error) {
     throw PlatformException(
-      code: 'recycle_disabled',
-      message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+      code: switch (error) {
+        core.BridgeReadError.invalidHandle || core.BridgeReadError.locked ||
+        core.BridgeReadError.staleEpoch => 'core_4',
+        _ => 'recycle_unavailable',
+      },
+      message: '无法确认回收站状态，请刷新后重试。',
     );
   }
-  return (disabled: disabled, revision: settings.revision);
 }
 
 Widget recycleMutationDialog({

@@ -78,23 +78,15 @@ class RustPreferenceStorage implements PreferenceStorage {
     required this.legacy,
     this.clearClipboard,
     this.publish,
+    this.hasLegacyNavigation = false,
   });
 
   final Future<String> Function() directory;
   final PreferenceReader legacy;
   final Future<void> Function()? clearClipboard;
   final Future<void> Function(Map<String, dynamic>, bool)? publish;
-  Future<void> _pending = Future.value();
+  final bool hasLegacyNavigation;
   late final _presentation = core.BridgePreferencePresentation.create();
-
-  Future<T> _serialize<T>(Future<T> Function() action) {
-    final request = _pending.then((_) => action());
-    _pending = request.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace __) {},
-    );
-    return request;
-  }
 
   Map<String, dynamic> _transport(core.BridgeAppPreferences value) => {
     'appearance': value.appearance,
@@ -107,56 +99,81 @@ class RustPreferenceStorage implements PreferenceStorage {
     'backupLimit': value.backupLimit,
   };
 
-  Future<void> _apply(Map<String, dynamic> value) async {
-    while (true) {
-      final effect = _presentation.next();
-      if (effect == null) return;
-      switch (effect) {
-        case core.BridgePreferenceEffect.clearClipboard:
-          await clearClipboard?.call();
-        case core.BridgePreferenceEffect.publish:
-          await publish?.call(value, false);
-        case core.BridgePreferenceEffect.publishAndClearLegacyNavigation:
-          await publish?.call(value, true);
-      }
-      _presentation.acknowledge(effect: effect);
+  Future<Map<String, dynamic>> _request(
+    Future<core.BridgeAppPreferences> Function(
+      Future<bool> Function(core.BridgePreferenceEffect, core.BridgeAppPreferences),
+    ) execute,
+  ) async {
+    Object? transportError;
+    StackTrace? transportTrace;
+    try {
+      final value = await execute((effect, value) async {
+        try {
+          switch (effect) {
+            case core.BridgePreferenceEffect.clearClipboard:
+              await clearClipboard!();
+            case core.BridgePreferenceEffect.publish:
+              await publish!(_transport(value), false);
+            case core.BridgePreferenceEffect.publishAndClearLegacyNavigation:
+              await publish!(_transport(value), true);
+          }
+          return true;
+        } catch (error, trace) {
+          transportError = error;
+          transportTrace = trace;
+          return false;
+        }
+      });
+      return _transport(value);
+    } on core.BridgeReadError {
+      if (transportError != null) Error.throwWithStackTrace(transportError!, transportTrace!);
+      throw PlatformException(code: 'preferences', message: '无法确认应用设置，请重试。');
     }
   }
 
   @override
-  Future<Map<String, dynamic>> read() => _serialize(() async {
-    final path = await directory();
-    final value =
-        await core.appPreferences(directory: path) ??
-        await core.appPreferences(
-          directory: path,
-          legacy: jsonEncode(await legacy.read()),
-        );
-    if (value == null) throw PlatformException(code: 'preferences');
-    final result = _transport(value);
-    await _apply(result);
-    return result;
+  Future<Map<String, dynamic>> read() => _request((apply) async {
+    Object? legacyFailure;
+    StackTrace? legacyTrace;
+    try {
+      return await _presentation.read(
+        directory: await directory(),
+        legacy: () async {
+          try {
+            return jsonEncode(await legacy.read());
+          } catch (failure, trace) {
+            legacyFailure = failure;
+            legacyTrace = trace;
+            return null;
+          }
+        },
+        apply: apply,
+        managesClipboard: clearClipboard != null,
+        presentsPreferences: publish != null,
+        hasLegacyNavigation: hasLegacyNavigation,
+      );
+    } on core.BridgeReadError {
+      if (legacyFailure != null) Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
+      rethrow;
+    }
   });
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
-      _serialize(() async {
-        final updated = await core.updateAppPreferences(
-          directory: await directory(),
-          value: core.BridgeAppPreferences(
-            appearance: value['appearance'] as String,
-            listDensity: value['listDensity'] as String,
-            idleMinutes: value['idleMinutes'] as int,
-            clipboardSeconds: value['clipboardSeconds'] as int,
-            restoreRecentVault: value['restoreRecentVault'] as bool,
-            restoreNavigation: value['restoreNavigation'] as bool,
-            backupEnabled: value['backupEnabled'] as bool,
-            backupLimit: value['backupLimit'] as int,
-          ),
-        );
-        final saved = _transport(updated.value);
-        _presentation.schedule(update: updated);
-        await _apply(saved);
-        return saved;
-      });
-}
+      _request((apply) async => _presentation.write(
+        directory: await directory(),
+        value: core.BridgeAppPreferences(
+          appearance: value['appearance'] as String,
+          listDensity: value['listDensity'] as String,
+          idleMinutes: value['idleMinutes'] as int,
+          clipboardSeconds: value['clipboardSeconds'] as int,
+          restoreRecentVault: value['restoreRecentVault'] as bool,
+          restoreNavigation: value['restoreNavigation'] as bool,
+          backupEnabled: value['backupEnabled'] as bool,
+          backupLimit: value['backupLimit'] as int,
+        ),
+        apply: apply,
+        managesClipboard: clearClipboard != null,
+        presentsPreferences: publish != null,
+        hasLegacyNavigation: hasLegacyNavigation,
+      ));

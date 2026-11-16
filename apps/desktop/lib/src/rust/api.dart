@@ -7,8 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attachment_discard_receipt`, `editing_authorization_error`, `project_host_state`, `recovery_unlock_error`, `release_one`, `run_save_state`, `save_error_from_code`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `attachment_discard_receipt`, `editing_authorization_error`, `prepare_workspace_submission`, `project_host_state`, `recovery_unlock_error`, `release_one`, `run_save_state`, `save_error_from_code`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -303,6 +304,36 @@ Future<BridgeEntryTotp?> queryEntryTotp({
   unixSeconds: unixSeconds,
 );
 
+Future<BridgeTotpCopyResult> copyEntryTotp({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+  required FutureOr<BigInt> Function() now,
+  required FutureOr<bool> Function(BridgeEntryTotp) copy,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiCopyEntryTotp(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
+  now: now,
+  copy: copy,
+  isCurrent: isCurrent,
+);
+
+Future<BridgeEntryWorkspaceResult> commitWorkspaceDraft({
+  required BridgeSafeSaveRequest request,
+  required BigInt expectedRevision,
+  required BridgeDraftWorkspaceSubmission draft,
+}) => RustLib.instance.api.crateApiCommitWorkspaceDraft(
+  request: request,
+  expectedRevision: expectedRevision,
+  draft: draft,
+);
+
 Future<BridgeEntryWorkspaceResult> commitEntryWorkspace({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -463,22 +494,6 @@ Future<BridgeSaveState> emptyRecycleBin({
   policy: policy,
 );
 
-Future<BridgeAppPreferences?> appPreferences({
-  required String directory,
-  String? legacy,
-}) => RustLib.instance.api.crateApiAppPreferences(
-  directory: directory,
-  legacy: legacy,
-);
-
-Future<BridgeAppPreferencesUpdate> updateAppPreferences({
-  required String directory,
-  required BridgeAppPreferences value,
-}) => RustLib.instance.api.crateApiUpdateAppPreferences(
-  directory: directory,
-  value: value,
-);
-
 Future<BridgePaneWidthState?> workspacePaneWidths({
   required String directory,
   String? legacy,
@@ -503,12 +518,16 @@ String? startupRecentVault({
   references: references,
 );
 
-Future<List<BridgeRecentVault>?> recentVaults({
+Future<List<BridgeRecentVault>> readRecentVaultHistory({
   required String directory,
-  List<BridgeRecentVault>? legacy,
-}) => RustLib.instance.api.crateApiRecentVaults(
+  required bool releasesGrants,
+  required FutureOr<List<BridgeRecentVault>?> Function() legacy,
+  required FutureOr<bool> Function(String) release,
+}) => RustLib.instance.api.crateApiReadRecentVaultHistory(
   directory: directory,
+  releasesGrants: releasesGrants,
   legacy: legacy,
+  release: release,
 );
 
 Future<void> removeRecentVault({
@@ -527,6 +546,7 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   required String directory,
   required bool releasesGrants,
   String? format,
+  required FutureOr<List<BridgeRecentVault>?> Function() legacy,
   required FutureOr<String?> Function() identify,
   required FutureOr<BridgeRecentVault?> Function() retain,
   required FutureOr<bool> Function(String) release,
@@ -534,16 +554,9 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   directory: directory,
   releasesGrants: releasesGrants,
   format: format,
+  legacy: legacy,
   identify: identify,
   retain: retain,
-  release: release,
-);
-
-Future<void> finishRecentGrantRetirements({
-  required String directory,
-  required FutureOr<bool> Function(String) release,
-}) => RustLib.instance.api.crateApiFinishRecentGrantRetirements(
-  directory: directory,
   release: release,
 );
 
@@ -687,6 +700,18 @@ Future<BridgeEntryDetail> queryEntryDetail({
   sessionHandle: sessionHandle,
   epoch: epoch,
   entryId: entryId,
+);
+
+Future<BridgeTrashPlan> planRecycleTrash({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required bool trashOnly,
+}) => RustLib.instance.api.crateApiPlanRecycleTrash(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  trashOnly: trashOnly,
 );
 
 Future<BridgeRecycleRestorePlan> planRecycleRestore({
@@ -839,6 +864,14 @@ BridgeUnlockRecoveryAction planUnlockRecovery({
   recheckingAuthenticationConflict: recheckingAuthenticationConflict,
 );
 
+BridgeUnlockStepResult classifyUnlockStepFailure({
+  required BridgeUnlockStep step,
+  String? code,
+}) => RustLib.instance.api.crateApiClassifyUnlockStepFailure(
+  step: step,
+  code: code,
+);
+
 Future<BridgeUnlockWorkflowResult> runUnlockWorkflow({
   required bool usingPassword,
   required bool hasRecoveryAuthentication,
@@ -927,32 +960,22 @@ Future<BridgeQuickUnlockState> queryVaultQuickUnlock({
   epoch: epoch,
 );
 
-Future<BridgeQuickUnlockState> enableVaultQuickUnlock({
+Future<BridgeQuickUnlockState> configureVaultQuickUnlock({
   required BigInt hostHandle,
   required BigInt sourceHandle,
   required BigInt sessionHandle,
   required BigInt epoch,
   required BigInt operation,
-}) => RustLib.instance.api.crateApiEnableVaultQuickUnlock(
+  required bool enabled,
+  required bool authenticatorAvailable,
+}) => RustLib.instance.api.crateApiConfigureVaultQuickUnlock(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
   sessionHandle: sessionHandle,
   epoch: epoch,
   operation: operation,
-);
-
-Future<BridgeQuickUnlockState> disableVaultQuickUnlock({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt operation,
-}) => RustLib.instance.api.crateApiDisableVaultQuickUnlock(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  operation: operation,
+  enabled: enabled,
+  authenticatorAvailable: authenticatorAvailable,
 );
 
 Future<void> cancelVaultQuickUnlock({
@@ -1283,6 +1306,18 @@ Future<BridgeQuickUnlockConfirmation> confirmQuickUnlockChange({
   isCurrent: isCurrent,
 );
 
+Future<BridgeWindowLockOutcome> finishWindowLock({
+  required bool localRevoked,
+  required bool requiresHostConfirmation,
+  required FutureOr<bool> Function() revokeHost,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiFinishWindowLock(
+  localRevoked: localRevoked,
+  requiresHostConfirmation: requiresHostConfirmation,
+  revokeHost: revokeHost,
+  isCurrent: isCurrent,
+);
+
 Future<BridgeSubmittedSaveResult> finishSubmittedSave({
   required BigInt host,
   required BigInt session,
@@ -1451,14 +1486,34 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>
 abstract class BridgePreferencePresentation implements RustOpaqueInterface {
-  void acknowledge({required BridgePreferenceEffect effect});
-
   static BridgePreferencePresentation create() =>
       RustLib.instance.api.crateApiBridgePreferencePresentationCreate();
 
-  BridgePreferenceEffect? next();
+  Future<BridgeAppPreferences> read({
+    required String directory,
+    required FutureOr<String?> Function() legacy,
+    required FutureOr<bool> Function(
+      BridgePreferenceEffect,
+      BridgeAppPreferences,
+    )
+    apply,
+    required bool managesClipboard,
+    required bool presentsPreferences,
+    required bool hasLegacyNavigation,
+  });
 
-  void schedule({required BridgeAppPreferencesUpdate update});
+  Future<BridgeAppPreferences> write({
+    required String directory,
+    required BridgeAppPreferences value,
+    required FutureOr<bool> Function(
+      BridgePreferenceEffect,
+      BridgeAppPreferences,
+    )
+    apply,
+    required bool managesClipboard,
+    required bool presentsPreferences,
+    required bool hasLegacyNavigation,
+  });
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>>
@@ -1524,31 +1579,6 @@ class BridgeAppPreferences {
           restoreNavigation == other.restoreNavigation &&
           backupEnabled == other.backupEnabled &&
           backupLimit == other.backupLimit;
-}
-
-class BridgeAppPreferencesUpdate {
-  final BridgeAppPreferences value;
-  final bool clearClipboard;
-  final bool clearLegacyNavigation;
-
-  const BridgeAppPreferencesUpdate({
-    required this.value,
-    required this.clearClipboard,
-    required this.clearLegacyNavigation,
-  });
-
-  @override
-  int get hashCode =>
-      value.hashCode ^ clearClipboard.hashCode ^ clearLegacyNavigation.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeAppPreferencesUpdate &&
-          runtimeType == other.runtimeType &&
-          value == other.value &&
-          clearClipboard == other.clearClipboard &&
-          clearLegacyNavigation == other.clearLegacyNavigation;
 }
 
 enum BridgeAttachmentExportError {
@@ -1972,6 +2002,96 @@ class BridgeDocumentSource {
 }
 
 enum BridgeDraftFieldCheck { keep, omit, titleRequired, tooLong }
+
+class BridgeDraftMutationField {
+  final String name;
+  final String? originalName;
+  final String value;
+  final bool protected;
+  final bool originalProtected;
+  final bool remove;
+
+  const BridgeDraftMutationField({
+    required this.name,
+    this.originalName,
+    required this.value,
+    required this.protected,
+    required this.originalProtected,
+    required this.remove,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      originalName.hashCode ^
+      value.hashCode ^
+      protected.hashCode ^
+      originalProtected.hashCode ^
+      remove.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeDraftMutationField &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          originalName == other.originalName &&
+          value == other.value &&
+          protected == other.protected &&
+          originalProtected == other.originalProtected &&
+          remove == other.remove;
+}
+
+class BridgeDraftWorkspaceSubmission {
+  final String? id;
+  final String? group;
+  final String? rootGroup;
+  final List<String> tags;
+  final List<BridgeDraftMutationField> fields;
+  final bool groupChanged;
+  final bool tagsChanged;
+  final List<String> attachmentTokens;
+  final List<String> removedAttachments;
+
+  const BridgeDraftWorkspaceSubmission({
+    this.id,
+    this.group,
+    this.rootGroup,
+    required this.tags,
+    required this.fields,
+    required this.groupChanged,
+    required this.tagsChanged,
+    required this.attachmentTokens,
+    required this.removedAttachments,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      group.hashCode ^
+      rootGroup.hashCode ^
+      tags.hashCode ^
+      fields.hashCode ^
+      groupChanged.hashCode ^
+      tagsChanged.hashCode ^
+      attachmentTokens.hashCode ^
+      removedAttachments.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeDraftWorkspaceSubmission &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          group == other.group &&
+          rootGroup == other.rootGroup &&
+          tags == other.tags &&
+          fields == other.fields &&
+          groupChanged == other.groupChanged &&
+          tagsChanged == other.tagsChanged &&
+          attachmentTokens == other.attachmentTokens &&
+          removedAttachments == other.removedAttachments;
+}
 
 class BridgeEditingAuthorization {
   final BigInt host;
@@ -3836,6 +3956,8 @@ class BridgeTemplateField {
 
 enum BridgeTotpAlgorithm { sha1, sha256, sha512 }
 
+enum BridgeTotpCopyResult { copied, expired, unavailable, revoked }
+
 class BridgeTotpMetadata {
   final BridgeTotpAlgorithm algorithm;
   final int digits;
@@ -3858,6 +3980,30 @@ class BridgeTotpMetadata {
           algorithm == other.algorithm &&
           digits == other.digits &&
           period == other.period;
+}
+
+enum BridgeTrashDisposition {
+  recycle,
+  confirmPermanentDeletion,
+  recycleDisabled,
+}
+
+class BridgeTrashPlan {
+  final BigInt revision;
+  final BridgeTrashDisposition disposition;
+
+  const BridgeTrashPlan({required this.revision, required this.disposition});
+
+  @override
+  int get hashCode => revision.hashCode ^ disposition.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeTrashPlan &&
+          runtimeType == other.runtimeType &&
+          revision == other.revision &&
+          disposition == other.disposition;
 }
 
 /// An authentication result remains provisional until the shared handoff completes.
@@ -4196,6 +4342,8 @@ class BridgeWebsiteLaunch {
           revision == other.revision &&
           launchToken == other.launchToken;
 }
+
+enum BridgeWindowLockOutcome { locked, revoked, unconfirmed }
 
 class BridgeWorkspaceEntryOptions {
   final String search;

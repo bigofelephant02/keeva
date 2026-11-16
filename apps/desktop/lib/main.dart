@@ -273,7 +273,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ref.read(windowNavigationProvider.notifier);
   bool creatingVault = false;
   String? reportedInterfaceState;
-  quick_bridge.QuickVaultStatus? quickStatus, quickActionStatus;
+  quick_bridge.QuickVaultStatus? quickStatus;
+  QuickUnlockContext? quickActionContext;
   BridgeUnlockState? quickStatusSession;
   String? quickStatusSelection,
       quickQueryStamp,
@@ -281,7 +282,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       quickStatusError,
       quickActionPresentation;
   bool quickWorking = false;
-  bool? quickDesiredState;
   int quickIntent = 0, quickQuery = 0;
 
   bool get quickStatusCurrent =>
@@ -354,14 +354,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickStatusSelection = selection;
         quickStatusSession = current;
         quickStatusError = null;
-        if (quickDesiredState != null) {
-          if (status.state.enabled == quickDesiredState) {
-            quickError = null;
-          } else {
-            quickError ??= '暂时无法更改快速解锁，请稍后重试。';
-          }
-          quickDesiredState = null;
-        }
+
       });
     } on UnimplementedError {
       rethrow;
@@ -396,39 +389,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       quickWorking = true;
       busy = true;
       quickError = null;
-      quickDesiredState = enabled;
       quickActionPresentation = presentation;
     });
     try {
-      final status = await quick_bridge.queryQuickUnlock(
-        readContext: readContext,
-        selection: selection,
-        session: session,
-        isCurrent: valid,
-      );
+      final context = await readContext(selection);
       if (!valid()) return;
-      quickActionStatus = status;
-      if (enabled
-          ? !status.available || !status.state.canEnable
-          : !status.state.canDisable)
-        throw PlatformException(
-          code: 'quick_unlock',
-          message: '请先用主密码解锁当前密码库，再更改快速解锁。',
-        );
-      await quick_bridge.configureQuickUnlock(
-        status: status,
+      quickActionContext = context;
+      final result = await quick_bridge.configureQuickUnlock(
+        context: context,
         session: session,
         enabled: enabled,
         operation: intent,
         isCurrent: valid,
       );
       if (!valid()) return;
+      setState(() {
+        quickStatus = quick_bridge.QuickVaultStatus(result, context.available);
+        quickStatusSelection = selection;
+        quickStatusSession = current;
+        quickStatusError = null;
+      });
     } on UnimplementedError {
       rethrow;
     } catch (issue) {
       final failure = quick_bridge.quickUnlockError(issue);
-      if (valid() && (failure.code == 'cancelled' || failure.code == 'core_4'))
-        quickDesiredState = null;
       if (valid() && failure.code != 'cancelled' && failure.code != 'core_4')
         setState(
           () => quickError = enabled
@@ -440,15 +424,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() {
           quickWorking = false;
           busy = false;
-          quickActionStatus = null;
+          quickActionContext = null;
           quickActionPresentation = null;
           quickQueryStamp = null;
         });
         await refreshQuickUnlock();
-        if (valid() &&
-            quickStatusCurrent &&
-            quickStatus?.state.enabled == enabled)
-          setState(() => quickError = null);
       }
     }
   }
@@ -458,7 +438,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         quickActionPresentation == null ||
         quickActionPresentation != presentation)
       return;
-    final status = quickActionStatus,
+    final status = quickActionContext,
         started = operation,
         current = token,
         selection = sourceSelection,
@@ -480,10 +460,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!valid()) return;
     setState(() {
       quickIntent++;
-      quickDesiredState = null;
       quickWorking = false;
       busy = false;
-      quickActionStatus = null;
+      quickActionContext = null;
       quickActionPresentation = null;
       quickQueryStamp = null;
     });
@@ -1487,9 +1466,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     quickStatusSelection = null;
     quickQueryStamp = null;
     quickWorking = false;
-    quickActionStatus = null;
+    quickActionContext = null;
     quickActionPresentation = null;
-    quickDesiredState = null;
     quickError = null;
     quickStatusError = null;
     mutationBlockedSession = null;
@@ -3477,13 +3455,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (requestedTrash) {
         final state = await readRecycleBinPolicy(
           session: current,
-          read: access.settings,
           isCurrent: () => valid() && matchesSelection(),
           trashOnly: trashOnly,
         );
         if (state == null) return;
-        disabled = state.disabled;
-        confirmedRevision = state.revision;
+        disabled = state.disposition == BridgeTrashDisposition.confirmPermanentDeletion;
+        confirmedRevision = state.revision.toInt();
         if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
       } else {
         confirmedRevision = (await access.documentCleanRevision()).toInt();
@@ -3563,21 +3540,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ? '条目'
           : '分组';
       Future<MutationSaveResult> commit(bool Function() isCurrent) async {
-        if (trashOnly && !staged) {
-          final state = await readRecycleBinPolicy(
-            session: current,
-            read: access.settings,
-            isCurrent: isCurrent,
-            trashOnly: true,
-          );
-          if (state == null) return MutationSaveResult.revoked;
-          if (state.disabled != disabled || state.revision != confirmedRevision) {
-            throw PlatformException(
-              code: 'core_10',
-              message: '密码库已改变，请关闭后重新确认操作。',
-            );
-          }
-        }
         void onStaged(bool _) {
           staged = true;
           if (publishMutationReceipt(coordinator.receipt, current)) {

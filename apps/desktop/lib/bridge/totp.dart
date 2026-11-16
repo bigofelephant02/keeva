@@ -147,28 +147,50 @@ Future<EntryTotp?> readEntryTotp(
   }
 }
 
-enum TotpCopyResult { copied, expired, unavailable, revoked }
+typedef TotpCopyResult = frb.BridgeTotpCopyResult;
 
 int totpUnixSeconds() => clock.now().millisecondsSinceEpoch ~/ 1000;
 
-/// Read a fresh code at the gesture and lend it to the clipboard only for its
-/// remaining validity window. The caller binds the operation to its session.
 Future<TotpCopyResult> copyEntryTotp(
   BridgeUnlockState session,
   String id,
   int revision, {
   required bool Function() isCurrent,
-  required Future<bool> Function(EntryTotp, int) copy,
+  required Future<bool> Function(EntryTotp) copy,
 }) async {
-  if (!isCurrent()) return TotpCopyResult.revoked;
-  final value = await readEntryTotp(session, id, revision, isCurrent: isCurrent);
-  if (!isCurrent()) return TotpCopyResult.revoked;
-  final now = totpUnixSeconds();
-  if (value == null || !value.validAt(now)) return TotpCopyResult.expired;
-  final copied = await copy(value, value.remainingAt(now));
-  if (!isCurrent()) return TotpCopyResult.revoked;
-  if (!value.validAt(totpUnixSeconds())) return TotpCopyResult.expired;
-  return copied ? TotpCopyResult.copied : TotpCopyResult.unavailable;
+  Object? transportError;
+  StackTrace? transportTrace;
+  try {
+    final result = await frb.copyEntryTotp(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      entryId: id,
+      expectedRevision: BigInt.from(revision),
+      now: () async => BigInt.from(totpUnixSeconds().clamp(0, 0x7fffffffffffffff)),
+      isCurrent: () async => isCurrent(),
+      copy: (code) async {
+        try {
+          return await copy(EntryTotp(
+            code: code.code,
+            validUntil: code.validUntil.toInt(),
+            sampledAt: code.sampledAt.toInt(),
+            period: code.period,
+          ));
+        } catch (error, trace) {
+          transportError = error;
+          transportTrace = trace;
+          return false;
+        }
+      },
+    );
+    if (result == TotpCopyResult.unavailable && transportError != null) {
+      Error.throwWithStackTrace(transportError!, transportTrace!);
+    }
+    return result;
+  } on frb.BridgeReadError catch (error) {
+    throw _error(error);
+  }
 }
 
 /// A read can straddle the boundary between two codes. Retry once while the

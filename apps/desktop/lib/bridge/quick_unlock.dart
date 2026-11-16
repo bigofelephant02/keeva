@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
-import '../platform/contracts.dart' show ReadQuickUnlockContext;
+import '../platform/contracts.dart' show QuickUnlockContext, ReadQuickUnlockContext;
 import 'editing_state.dart';
 
 class QuickVaultStatus {
@@ -66,39 +66,29 @@ Future<QuickVaultStatus> queryQuickUnlock({
   }
 }
 
-Future<void> configureQuickUnlock({
-  required QuickVaultStatus status,
+Future<frb.BridgeQuickUnlockState> configureQuickUnlock({
+  required QuickUnlockContext context,
   required BridgeUnlockState session,
   required bool enabled,
   required int operation,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  if (session.host != status.host) throw PlatformException(code: 'core_4');
+  if (session.host != context.host || session.selection != context.selection) {
+    throw PlatformException(code: 'core_4');
+  }
   try {
-    final state = enabled
-        ? await frb.enableVaultQuickUnlock(
-            hostHandle: BigInt.from(status.host),
-            sourceHandle: BigInt.from(status.source),
-            sessionHandle: BigInt.from(session.handle),
-            epoch: BigInt.from(session.epoch),
-            operation: BigInt.from(operation),
-          )
-        : await frb.disableVaultQuickUnlock(
-            hostHandle: BigInt.from(status.host),
-            sourceHandle: BigInt.from(status.source),
-            sessionHandle: BigInt.from(session.handle),
-            epoch: BigInt.from(session.epoch),
-            operation: BigInt.from(operation),
-          );
+    final state = await frb.configureVaultQuickUnlock(
+      hostHandle: BigInt.from(context.host),
+      sourceHandle: BigInt.from(context.source),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      operation: BigInt.from(operation),
+      enabled: enabled,
+      authenticatorAvailable: context.available,
+    );
     _current(isCurrent);
-    if (state.host != BigInt.from(status.host) ||
-        state.source != BigInt.from(status.source) ||
-        state.enabled != enabled)
-      throw PlatformException(
-        code: 'quick_unlock',
-        message: '暂时无法确认快速解锁状态，请稍后重试。',
-      );
+    return state;
   } on UnimplementedError {
     rethrow;
   } catch (error) {
@@ -106,11 +96,11 @@ Future<void> configureQuickUnlock({
   }
 }
 
-Future<void> cancelQuickUnlock(QuickVaultStatus status, int operation) async {
+Future<void> cancelQuickUnlock(QuickUnlockContext context, int operation) async {
   try {
     await frb.cancelVaultQuickUnlock(
-      hostHandle: BigInt.from(status.host),
-      sourceHandle: BigInt.from(status.source),
+      hostHandle: BigInt.from(context.host),
+      sourceHandle: BigInt.from(context.source),
       operation: BigInt.from(operation),
     );
   } on UnimplementedError {

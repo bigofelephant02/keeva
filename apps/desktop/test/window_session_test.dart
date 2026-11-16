@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/window_session.dart';
@@ -93,6 +95,28 @@ void main() {
     expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);
     expect(updates.single.session, isNull);
+  });
+
+  test('unconfirmed host lock does not inspect or reopen recovery', () async {
+    final controller = WindowSessionController();
+    addTearDown(controller.dispose);
+    controller.publishSelection(const VaultLocation(
+      selection: 'synthetic', name: 'Synthetic.kdbx',
+    ));
+    PlatformException? failure;
+    await controller.finishLock(
+      retire: () {
+        controller.retireSession(retainSelection: true);
+        return null;
+      },
+      isWindowActive: () => true,
+      revoke: () async => throw StateError('synthetic revocation failure'),
+      onRevoking: (_) {},
+      onFailure: (error) => failure = error,
+      inspectRecovery: () async => fail('Retirement must be confirmed first'),
+    );
+    expect(failure?.code, 'vault_revocation_unconfirmed');
+    expect(controller.canAuthenticateSelection, isFalse);
   });
 
   test('late lock failure cannot invalidate a replacement selection', () async {

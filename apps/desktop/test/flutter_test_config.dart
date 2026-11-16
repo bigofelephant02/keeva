@@ -19,6 +19,78 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
 
 class SyntheticRustApi implements RustLibApi {
   @override
+  Future<frb.BridgeEntryWorkspaceResult> crateApiCommitWorkspaceDraft({
+    required frb.BridgeSafeSaveRequest request,
+    required BigInt expectedRevision,
+    required frb.BridgeDraftWorkspaceSubmission draft,
+  }) {
+    final id = draft.id, group = draft.group, rootGroup = draft.rootGroup;
+    final tags = draft.tags, fields = draft.fields;
+    final groupChanged = draft.groupChanged, tagsChanged = draft.tagsChanged;
+    final attachmentTokens = draft.attachmentTokens, removedAttachments = draft.removedAttachments;
+    final result = <frb.BridgeEntryFieldInput>[];
+    final creating = id == null;
+    for (final field in fields) {
+      if (creating && field.remove) continue;
+      final old = field.originalName;
+      final renamed = !creating && old != null && old != field.name;
+      if (renamed && old != null) {
+        result.add(frb.BridgeEntryFieldInput(name: old, value: '', remove: true));
+      }
+      if (renamed && field.remove) continue;
+      result.add(frb.BridgeEntryFieldInput(
+        name: field.name,
+        value: field.remove ? '' : field.value,
+        protected: field.remove || (creating && !field.protected)
+            ? null
+            : creating || old == null || renamed || field.protected != field.originalProtected
+            ? field.protected
+            : null,
+        remove: field.remove,
+      ));
+    }
+    return crateApiCommitEntryWorkspace(
+      request: request,
+      expectedRevision: expectedRevision,
+      workspace: frb.BridgeEntryWorkspace(
+        id: id,
+        group: creating ? group : groupChanged ? group ?? rootGroup : null,
+        tags: creating || tagsChanged ? tags : null,
+        fields: result,
+        attachmentTokens: attachmentTokens,
+        removeAttachments: removedAttachments,
+      ),
+    );
+  }
+
+  @override
+  frb.BridgeUnlockStepResult crateApiClassifyUnlockStepFailure({
+    required frb.BridgeUnlockStep step,
+    String? code,
+  }) => switch ((step, code)) {
+    (_, 'vault_revocation_unconfirmed') => frb.BridgeUnlockStepResult.interrupted,
+    (frb.BridgeUnlockStep.authenticateRecovery, 'external_modification' || 'core_10') =>
+      frb.BridgeUnlockStepResult.conflict,
+    (frb.BridgeUnlockStep.prepareQuickMetadata, 'quick_unlock' || 'file_access') =>
+      frb.BridgeUnlockStepResult.metadataUnavailable,
+    _ => frb.BridgeUnlockStepResult.failed,
+  };
+
+  @override
+  Future<frb.BridgeWindowLockOutcome> crateApiFinishWindowLock({
+    required bool localRevoked,
+    required bool requiresHostConfirmation,
+    required FutureOr<bool> Function() revokeHost,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeWindowLockOutcome.revoked;
+    if (!localRevoked) return frb.BridgeWindowLockOutcome.unconfirmed;
+    final confirmed = !requiresHostConfirmation || await revokeHost();
+    if (!await isCurrent()) return frb.BridgeWindowLockOutcome.revoked;
+    return confirmed ? frb.BridgeWindowLockOutcome.locked : frb.BridgeWindowLockOutcome.unconfirmed;
+  }
+
+  @override
   frb.BridgeAttachmentHandoff crateApiBridgeAttachmentHandoffNew() =>
       _SyntheticAttachmentHandoff(this);
 
@@ -1036,39 +1108,46 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeQuickUnlockState> crateApiEnableVaultQuickUnlock({
+  Future<frb.BridgeQuickUnlockState> crateApiConfigureVaultQuickUnlock({
     required BigInt hostHandle,
     required BigInt sourceHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
     required BigInt operation,
+    required bool enabled,
+    required bool authenticatorAvailable,
   }) async {
-    final raw = await quickCall('syntheticEnableQuickUnlock', {
-      'host': hostHandle.toInt(),
-      'source': sourceHandle.toInt(),
-      'handle': sessionHandle.toInt(),
-      'epoch': epoch.toInt(),
-      'operation': operation.toInt(),
-    });
-    return quickState(raw, hostHandle, sourceHandle);
-  }
-
-  @override
-  Future<frb.BridgeQuickUnlockState> crateApiDisableVaultQuickUnlock({
-    required BigInt hostHandle,
-    required BigInt sourceHandle,
-    required BigInt sessionHandle,
-    required BigInt epoch,
-    required BigInt operation,
-  }) async {
-    final raw = await quickCall('syntheticDisableQuickUnlock', {
-      'host': hostHandle.toInt(),
-      'source': sourceHandle.toInt(),
-      'handle': sessionHandle.toInt(),
-      'epoch': epoch.toInt(),
-      'operation': operation.toInt(),
-    });
-    return quickState(raw, hostHandle, sourceHandle);
+    Future<frb.BridgeQuickUnlockState> read() => crateApiQueryVaultQuickUnlock(
+      hostHandle: hostHandle, sourceHandle: sourceHandle,
+      sessionHandle: sessionHandle, epoch: epoch,
+    );
+    final before = await read();
+    if (enabled ? !before.canEnable || !authenticatorAvailable : !before.canDisable) {
+      throw frb.BridgeQuickUnlockError.conflict;
+    }
+    late frb.BridgeQuickUnlockError failure;
+    try {
+      final raw = await quickCall(
+        enabled ? 'syntheticEnableQuickUnlock' : 'syntheticDisableQuickUnlock',
+        {
+          'host': hostHandle.toInt(), 'source': sourceHandle.toInt(),
+          'handle': sessionHandle.toInt(), 'epoch': epoch.toInt(),
+          'operation': operation.toInt(),
+        },
+      );
+      final state = quickState(raw, hostHandle, sourceHandle);
+      if (state.enabled == enabled) return state;
+      failure = frb.BridgeQuickUnlockError.uncertain;
+    } on frb.BridgeQuickUnlockError catch (e) {
+      if ({
+        frb.BridgeQuickUnlockError.cancelled, frb.BridgeQuickUnlockError.invalidHandle,
+        frb.BridgeQuickUnlockError.locked, frb.BridgeQuickUnlockError.staleEpoch,
+      }.contains(e)) rethrow;
+      failure = e;
+    }
+    final state = await read();
+    if (state.enabled == enabled) return state;
+    throw failure;
   }
 
   @override
@@ -1768,6 +1847,26 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeTrashPlan> crateApiPlanRecycleTrash({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required bool trashOnly,
+  }) async {
+    final value = await crateApiQueryVaultSettings(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+    );
+    return frb.BridgeTrashPlan(
+      revision: value.revision,
+      disposition: value.recycleBinEnabled != false
+          ? frb.BridgeTrashDisposition.recycle
+          : trashOnly
+          ? frb.BridgeTrashDisposition.recycleDisabled
+          : frb.BridgeTrashDisposition.confirmPermanentDeletion,
+    );
+  }
+
+  @override
   Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -2268,6 +2367,33 @@ class SyntheticRustApi implements RustLibApi {
       digits: 6,
       period: 30,
     );
+  }
+
+  @override
+  Future<frb.BridgeTotpCopyResult> crateApiCopyEntryTotp({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required FutureOr<BigInt> Function() now,
+    required FutureOr<bool> Function(frb.BridgeEntryTotp) copy,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeTotpCopyResult.revoked;
+    final value = await crateApiQueryEntryTotp(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+      entryId: entryId, expectedRevision: expectedRevision,
+    );
+    if (!await isCurrent()) return frb.BridgeTotpCopyResult.revoked;
+    if (value == null) return frb.BridgeTotpCopyResult.expired;
+    bool valid(BigInt now) =>
+        now >= value.validUntil - BigInt.from(value.period) && now < value.validUntil;
+    if (!valid(await now())) return frb.BridgeTotpCopyResult.expired;
+    final copied = await copy(value);
+    if (!await isCurrent()) return frb.BridgeTotpCopyResult.revoked;
+    if (!valid(await now())) return frb.BridgeTotpCopyResult.expired;
+    return copied ? frb.BridgeTotpCopyResult.copied : frb.BridgeTotpCopyResult.unavailable;
   }
 
   @override

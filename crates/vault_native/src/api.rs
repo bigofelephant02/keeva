@@ -757,6 +757,63 @@ pub fn query_entry_totp(
         unix_seconds,
     )
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeTotpCopyResult {
+    Copied,
+    Expired,
+    Unavailable,
+    Revoked,
+}
+
+pub async fn copy_entry_totp(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+    now: impl Fn() -> DartFnFuture<u64>,
+    copy: impl Fn(BridgeEntryTotp) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<BridgeTotpCopyResult, BridgeReadError> {
+    use BridgeTotpCopyResult as Outcome;
+    use vault_application::SessionToken;
+    let token = SessionToken { handle: session_handle, epoch };
+    let owner = crate::hosts().get(host_handle)?;
+    let live = || owner.session_revision(token).is_ok_and(|revision| revision == expected_revision);
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
+    let sampled = now().await;
+    let mut code = zeroize::Zeroizing::new(super::typed_totp::query(
+        host_handle, session_handle, epoch, &entry_id, expected_revision, Some(sampled),
+    )?);
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
+    let Some(value) = code.as_ref() else {
+        return Ok(Outcome::Expired);
+    };
+    let start = value.valid_until.saturating_sub(u64::from(value.period));
+    let end = value.valid_until;
+    let before_copy = now().await;
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
+    if !(start..end).contains(&before_copy) {
+        return Ok(Outcome::Expired);
+    }
+    let value = code.take().ok_or(BridgeReadError::Internal)?;
+    let copied = copy(value).await;
+    let after_copy = now().await;
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
+    if !(start..end).contains(&after_copy) {
+        return Ok(Outcome::Expired);
+    }
+    Ok(if copied { Outcome::Copied } else { Outcome::Unavailable })
+}
+
 /// A field delta. None protection retains the existing protection setting.
 pub struct BridgeEntryFieldInput {
     pub name: String,
@@ -769,6 +826,88 @@ impl zeroize::Zeroize for BridgeEntryFieldInput {
         zeroize::Zeroize::zeroize(&mut self.value);
     }
 }
+pub struct BridgeDraftMutationField {
+    pub name: String,
+    pub original_name: Option<String>,
+    pub value: String,
+    pub protected: bool,
+    pub original_protected: bool,
+    pub remove: bool,
+}
+
+impl zeroize::Zeroize for BridgeDraftMutationField {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.value);
+    }
+}
+
+pub struct BridgeDraftWorkspaceSubmission {
+    pub id: Option<String>,
+    pub group: Option<String>,
+    pub root_group: Option<String>,
+    pub tags: Vec<String>,
+    pub fields: Vec<BridgeDraftMutationField>,
+    pub group_changed: bool,
+    pub tags_changed: bool,
+    pub attachment_tokens: Vec<String>,
+    pub removed_attachments: Vec<String>,
+}
+
+pub fn commit_workspace_draft(
+    request: BridgeSafeSaveRequest,
+    expected_revision: u64,
+    draft: BridgeDraftWorkspaceSubmission,
+) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
+    commit_entry_workspace(request, expected_revision, prepare_workspace_submission(draft))
+}
+
+fn prepare_workspace_submission(draft: BridgeDraftWorkspaceSubmission) -> BridgeEntryWorkspace {
+    let BridgeDraftWorkspaceSubmission {
+        id, group, root_group, tags, fields, group_changed, tags_changed,
+        attachment_tokens, removed_attachments,
+    } = draft;
+    let creating = id.is_none();
+    let mut input = zeroize::Zeroizing::new(fields);
+    let mut fields = Vec::new();
+    for field in input.iter_mut() {
+        if creating && field.remove {
+            continue;
+        }
+        let original = field.original_name.take();
+        let renamed = !creating && original.as_deref().is_some_and(|name| name != field.name);
+        let is_new = original.is_none();
+        let named_new = is_new || renamed;
+        if renamed && let Some(name) = original {
+            fields.push(BridgeEntryFieldInput { name, value: String::new(), protected: None, remove: true });
+        }
+        if field.remove && renamed {
+            continue;
+        }
+        let protected = if field.remove || creating && !field.protected {
+            None
+        } else if creating || named_new || field.protected != field.original_protected {
+            Some(field.protected)
+        } else {
+            None
+        };
+        fields.push(BridgeEntryFieldInput {
+            name: std::mem::take(&mut field.name),
+            value: if field.remove { String::new() } else { std::mem::take(&mut field.value) },
+            protected,
+            remove: field.remove,
+        });
+    }
+    let group = if creating { group } else if group_changed { group.or(root_group) } else { None };
+    BridgeEntryWorkspace {
+        id,
+        group,
+        tags: (creating || tags_changed).then_some(tags),
+        fields,
+        remove_attachments: removed_attachments,
+        attachment_tokens,
+    }
+}
+
 pub struct BridgeEntryWorkspace {
     pub id: Option<String>,
     pub group: Option<String>,
@@ -1465,7 +1604,7 @@ pub fn empty_recycle_bin(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
-#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[derive(Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct BridgeAppPreferences {
     pub appearance: String,
@@ -1493,7 +1632,7 @@ pub enum BridgePreferenceEffect {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgePreferencePresentation {
-    state: std::sync::Mutex<super::app_preferences::Presentation>,
+    state: flutter_rust_bridge::for_generated::futures::lock::Mutex<super::app_preferences::Presentation>,
 }
 
 impl BridgePreferencePresentation {
@@ -1502,34 +1641,44 @@ impl BridgePreferencePresentation {
         Self { state: Default::default() }
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn schedule(&self, update: BridgeAppPreferencesUpdate) {
-        self.state.lock().unwrap_or_else(|error| error.into_inner()).schedule(&update);
+    pub async fn read(
+        &self,
+        directory: String,
+        legacy: impl Fn() -> DartFnFuture<Option<String>>,
+        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
+        manages_clipboard: bool,
+        presents_preferences: bool,
+        has_legacy_navigation: bool,
+    ) -> Result<BridgeAppPreferences, BridgeReadError> {
+        let mut presentation = self.state.lock().await;
+        let directory = std::path::Path::new(&directory);
+        let value = match super::app_preferences::load(directory, None)? {
+            Some(value) => value,
+            None => {
+                let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
+                super::app_preferences::load(directory, Some(&legacy))?
+                    .ok_or(BridgeReadError::StorageUnavailable)?
+            }
+        };
+        presentation.flush(&value, apply, manages_clipboard, presents_preferences, has_legacy_navigation).await?;
+        Ok(value)
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn next(&self) -> Option<BridgePreferenceEffect> {
-        self.state.lock().unwrap_or_else(|error| error.into_inner()).next()
+    pub async fn write(
+        &self,
+        directory: String,
+        value: BridgeAppPreferences,
+        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
+        manages_clipboard: bool,
+        presents_preferences: bool,
+        has_legacy_navigation: bool,
+    ) -> Result<BridgeAppPreferences, BridgeReadError> {
+        let mut presentation = self.state.lock().await;
+        let update = super::app_preferences::save(directory.as_ref(), value)?;
+        presentation.schedule(&update);
+        presentation.flush(&update.value, apply, manages_clipboard, presents_preferences, has_legacy_navigation).await?;
+        Ok(update.value)
     }
-
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn acknowledge(&self, effect: BridgePreferenceEffect) {
-        self.state.lock().unwrap_or_else(|error| error.into_inner()).acknowledge(effect);
-    }
-}
-
-pub fn app_preferences(
-    directory: String,
-    legacy: Option<String>,
-) -> Result<Option<BridgeAppPreferences>, BridgeReadError> {
-    super::app_preferences::load(directory.as_ref(), legacy.as_deref())
-}
-
-pub fn update_app_preferences(
-    directory: String,
-    value: BridgeAppPreferences,
-) -> Result<BridgeAppPreferencesUpdate, BridgeReadError> {
-    super::app_preferences::save(directory.as_ref(), value)
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -1580,11 +1729,23 @@ pub struct BridgeRecentVault {
     pub read_only: bool,
 }
 
-pub fn recent_vaults(
+pub async fn read_recent_vault_history(
     directory: String,
-    legacy: Option<Vec<BridgeRecentVault>>,
-) -> Result<Option<Vec<BridgeRecentVault>>, BridgeReadError> {
-    super::recent_vaults::read(directory.as_ref(), legacy)
+    releases_grants: bool,
+    legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<Vec<BridgeRecentVault>, BridgeReadError> {
+    let directory = std::path::Path::new(&directory);
+    if releases_grants {
+        let _guard = super::recent_vaults::GRANTS.lock().await;
+        let _process_guard = super::recent_vaults::lock_grants(directory)?;
+        super::recent_vaults::finish_retirements(directory, release).await?;
+    }
+    if let Some(entries) = super::recent_vaults::read(directory, None)? {
+        return Ok(entries);
+    }
+    let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
+    super::recent_vaults::read(directory, Some(legacy))?.ok_or(BridgeReadError::StorageUnavailable)
 }
 
 pub async fn remove_recent_vault(
@@ -1606,22 +1767,21 @@ pub async fn remember_recent_vault_with_grant(
     directory: String,
     releases_grants: bool,
     format: Option<String>,
+    legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
     identify: impl Fn() -> DartFnFuture<Option<String>>,
     retain: impl Fn() -> DartFnFuture<Option<BridgeRecentVault>>,
     release: impl Fn(String) -> DartFnFuture<bool>,
 ) -> Result<BridgeRecentVault, BridgeReadError> {
+    let path = std::path::Path::new(&directory);
+    if super::recent_vaults::read(path, None)?.is_none() {
+        // A missing legacy index cannot prevent recording a new usable file.
+        if let Some(legacy) = legacy().await {
+            super::recent_vaults::read(path, Some(legacy))?;
+        }
+    }
     super::recent_vaults::remember_with_grant(
         directory.as_ref(), identify, retain, release, releases_grants, format,
     ).await
-}
-
-pub async fn finish_recent_grant_retirements(
-    directory: String,
-    release: impl Fn(String) -> DartFnFuture<bool>,
-) -> Result<(), BridgeReadError> {
-    let _guard = super::recent_vaults::GRANTS.lock().await;
-    let _process_guard = super::recent_vaults::lock_grants(directory.as_ref())?;
-    super::recent_vaults::finish_retirements(directory.as_ref(), release).await
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -1964,6 +2124,35 @@ pub fn query_entry_detail(
             },
         }),
     })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeTrashDisposition {
+    Recycle,
+    ConfirmPermanentDeletion,
+    RecycleDisabled,
+}
+
+pub struct BridgeTrashPlan {
+    pub revision: u64,
+    pub disposition: BridgeTrashDisposition,
+}
+
+pub fn plan_recycle_trash(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    trash_only: bool,
+) -> Result<BridgeTrashPlan, BridgeReadError> {
+    use BridgeTrashDisposition::*;
+    let token = vault_application::SessionToken { handle: session_handle, epoch };
+    let snapshot = super::hosts().get(host_handle)?.vault_settings(token)?;
+    let disposition = match (snapshot.settings.recycle_bin_enabled, trash_only) {
+        (Some(false), true) => RecycleDisabled,
+        (Some(false), false) => ConfirmPermanentDeletion,
+        _ => Recycle,
+    };
+    Ok(BridgeTrashPlan { revision: snapshot.revision, disposition })
 }
 
 pub struct BridgeRecycleRestoreChoice {
@@ -3233,6 +3422,21 @@ pub enum BridgeUnlockStepResult {
     MetadataUnavailable,
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn classify_unlock_step_failure(
+    step: BridgeUnlockStep,
+    code: Option<String>,
+) -> BridgeUnlockStepResult {
+    use BridgeUnlockStep::*;
+    use BridgeUnlockStepResult::*;
+    match (step, code.as_deref()) {
+        (_, Some("vault_revocation_unconfirmed")) => Interrupted,
+        (AuthenticateRecovery, Some("external_modification" | "core_10")) => Conflict,
+        (PrepareQuickMetadata, Some("quick_unlock" | "file_access")) => MetadataUnavailable,
+        _ => Failed,
+    }
+}
+
 pub enum BridgeUnlockWorkflowResult {
     Published,
     Cancelled,
@@ -3455,40 +3659,45 @@ pub fn query_vault_quick_unlock(
         Err(BridgeQuickUnlockError::Unavailable)
     }
 }
-pub fn enable_vault_quick_unlock(
+pub fn configure_vault_quick_unlock(
     host_handle: u64,
     source_handle: u64,
     session_handle: u64,
     epoch: u64,
     operation: u64,
+    enabled: bool,
+    authenticator_available: bool,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
     #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
-        super::typed_quick::enable(host_handle, source_handle, session_handle, epoch, operation)
+        use BridgeQuickUnlockError as Error;
+        let query = || super::typed_quick::query(host_handle, source_handle, Some(session_handle), Some(epoch));
+        let available = query()?;
+        if enabled && (!available.can_enable || !authenticator_available)
+            || !enabled && !available.can_disable
+        {
+            return Err(Error::Conflict);
+        }
+        let action = if enabled { super::typed_quick::enable } else { super::typed_quick::disable };
+        let failure = match action(host_handle, source_handle, session_handle, epoch, operation) {
+            Ok(state) if state.enabled == enabled => return Ok(state),
+            Err(error @ (Error::Cancelled | Error::InvalidHandle | Error::Locked | Error::StaleEpoch)) => return Err(error),
+            Ok(_) => Error::Uncertain,
+            Err(error) => error,
+        };
+        match query() {
+            Ok(state) if state.enabled == enabled => Ok(state),
+            Err(error @ (Error::InvalidHandle | Error::Locked | Error::StaleEpoch)) => Err(error),
+            _ => Err(failure),
+        }
     }
     #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
-        let _ = (host_handle, source_handle, session_handle, epoch, operation);
+        let _ = (host_handle, source_handle, session_handle, epoch, operation, enabled, authenticator_available);
         Err(BridgeQuickUnlockError::Unavailable)
     }
 }
-pub fn disable_vault_quick_unlock(
-    host_handle: u64,
-    source_handle: u64,
-    session_handle: u64,
-    epoch: u64,
-    operation: u64,
-) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
-    {
-        super::typed_quick::disable(host_handle, source_handle, session_handle, epoch, operation)
-    }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
-    {
-        let _ = (host_handle, source_handle, session_handle, epoch, operation);
-        Err(BridgeQuickUnlockError::Unavailable)
-    }
-}
+
 pub fn cancel_vault_quick_unlock(
     host_handle: u64,
     source_handle: u64,
@@ -4191,6 +4400,33 @@ pub async fn confirm_quick_unlock_change(
         Some(_) => Result::Failed,
         None => Result::Unconfirmed,
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeWindowLockOutcome {
+    Locked,
+    Revoked,
+    Unconfirmed,
+}
+
+pub async fn finish_window_lock(
+    local_revoked: bool,
+    requires_host_confirmation: bool,
+    revoke_host: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeWindowLockOutcome {
+    use BridgeWindowLockOutcome::*;
+    if !is_current().await {
+        return Revoked;
+    }
+    if !local_revoked {
+        return Unconfirmed;
+    }
+    let confirmed = !requires_host_confirmation || revoke_host().await;
+    if !is_current().await {
+        return Revoked;
+    }
+    if confirmed { Locked } else { Unconfirmed }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

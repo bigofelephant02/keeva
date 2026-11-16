@@ -25,23 +25,33 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   );
 
   Future<List<BridgeRecentVault>> _read(String path) async {
-    final current = await recentVaults(directory: path);
-    if (current != null) return current;
-    final legacy = await files.legacyFileReferences();
-    return (await recentVaults(
-      directory: path,
-      legacy: legacy.map(_encode).toList(),
-    ))!;
+    Object? legacyFailure;
+    StackTrace? legacyTrace;
+    try {
+      return await readRecentVaultHistory(
+        directory: path,
+        releasesGrants: releaseFileReference != null,
+        legacy: () async {
+          try {
+            return (await files.legacyFileReferences()).map(_encode).toList();
+          } catch (failure, trace) {
+            legacyFailure = failure;
+            legacyTrace = trace;
+            return null;
+          }
+        },
+        release: _release,
+      );
+    } on BridgeReadError {
+      if (legacyFailure != null) Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
+      rethrow;
+    }
   }
 
   @override
   Future<List<VaultFileReference>> read() async {
     try {
-      final path = await directory();
-      if (releaseFileReference != null) {
-        await finishRecentGrantRetirements(directory: path, release: _release);
-      }
-      final entries = await _read(path);
+      final entries = await _read(await directory());
       return entries.map((entry) => (
         reference: entry.reference,
         filename: entry.filename,
@@ -96,16 +106,22 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
     Object? capabilityError;
     try {
       final path = await directory();
-      try {
-        await _read(path);
-      } on PlatformFailure {
-        // Rust can admit a selection without a legacy platform index.
-      }
       final entry = await rememberRecentVaultWithGrant(
         directory: path,
         releasesGrants: releaseFileReference != null,
         format: format,
+        legacy: () async {
+          try {
+            return (await files.legacyFileReferences()).map(_encode).toList();
+          } on PlatformFailure {
+            return null;
+          } catch (error) {
+            capabilityError = error;
+            return null;
+          }
+        },
         identify: () async {
+          if (capabilityError != null) return null;
           try {
             final identify = identifyFileReference;
             if (identify == null) {
@@ -119,6 +135,7 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
           }
         },
         retain: () async {
+          if (capabilityError != null) return null;
           try {
             return _encode(await files.retainFileReference(selection.selection));
           } catch (error) {

@@ -53,6 +53,32 @@ impl Presentation {
             }
         }
     }
+
+    pub(crate) async fn flush(
+        &mut self,
+        value: &Preferences,
+        apply: impl Fn(crate::api::BridgePreferenceEffect, Preferences)
+            -> flutter_rust_bridge::DartFnFuture<bool>,
+        manages_clipboard: bool,
+        presents_preferences: bool,
+        has_legacy_navigation: bool,
+    ) -> Result<(), Error> {
+        use crate::api::BridgePreferenceEffect::*;
+        while let Some(effect) = self.next() {
+            let requested = match effect {
+                ClearClipboard if manages_clipboard => Some(ClearClipboard),
+                Publish if presents_preferences => Some(Publish),
+                PublishAndClearLegacyNavigation if has_legacy_navigation => Some(effect),
+                PublishAndClearLegacyNavigation if presents_preferences => Some(Publish),
+                _ => None,
+            };
+            if let Some(requested) = requested && !apply(requested, value.clone()).await {
+                return Err(Error::StorageUnavailable);
+            }
+            self.acknowledge(effect);
+        }
+        Ok(())
+    }
 }
 
 impl Default for Preferences {
@@ -151,6 +177,33 @@ mod tests {
             Some(PublishAndClearLegacyNavigation)
         ));
         presentation.acknowledge(PublishAndClearLegacyNavigation);
+        assert!(presentation.next().is_none());
+    }
+
+    #[test]
+    fn failed_platform_effect_is_retried_without_replaying_completed_effects() {
+        use crate::api::BridgePreferenceEffect::*;
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut presentation = Presentation::default();
+        let value = Preferences::default();
+        presentation.schedule(&BridgeAppPreferencesUpdate {
+            value: value.clone(),
+            clear_clipboard: true,
+            clear_legacy_navigation: true,
+        });
+        let observed = AtomicUsize::new(0);
+        let first = |effect, _| -> flutter_rust_bridge::DartFnFuture<bool> {
+            observed.fetch_add(1, Ordering::SeqCst);
+            Box::pin(std::future::ready(matches!(effect, ClearClipboard)))
+        };
+        assert_eq!(block_on(presentation.flush(&value, first, true, true, true)), Err(Error::StorageUnavailable));
+        assert_eq!(observed.load(Ordering::SeqCst), 2);
+        let next = |effect, _| -> flutter_rust_bridge::DartFnFuture<bool> {
+            assert!(matches!(effect, PublishAndClearLegacyNavigation));
+            Box::pin(std::future::ready(true))
+        };
+        assert!(block_on(presentation.flush(&value, next, true, true, true)).is_ok());
         assert!(presentation.next().is_none());
     }
 

@@ -13,9 +13,9 @@ import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
-    BridgeReadError, BridgeSessionWriteState, BridgeUnlockStep,
+    BridgeReadError, BridgeSessionWriteState, BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    canResumeSubmittedUnlockSave, consumeSaveConflictExit, hostStateTyped,
+    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit, finishWindowLock, hostStateTyped,
     runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
@@ -210,24 +210,40 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final failure = retire();
     final locked = value;
     bool current() => !_disposed && isWindowActive() && identical(value, locked);
+    Object? capabilityError;
+    StackTrace? capabilityTrace;
+    final outcome = await finishWindowLock(
+      localRevoked: failure == null,
+      requiresHostConfirmation: revoke != null,
+      isCurrent: () async => current(),
+      revokeHost: () async {
+        if (!current()) return false;
+        onRevoking(true);
+        try {
+          await revoke!();
+          return true;
+        } catch (error, trace) {
+          capabilityError = error;
+          capabilityTrace = trace;
+          return false;
+        } finally {
+          if (current()) onRevoking(false);
+        }
+      },
+    );
     if (!current()) return;
-    if (failure != null) {
-      onFailure(failure);
-      return;
+    switch (outcome) {
+      case BridgeWindowLockOutcome.revoked:
+        return;
+      case BridgeWindowLockOutcome.unconfirmed:
+        if (capabilityError is UnimplementedError) {
+          requireReopeningAfterConnectionLoss();
+          Error.throwWithStackTrace(capabilityError!, capabilityTrace!);
+        }
+        onFailure(failure ?? unconfirmedLock());
+      case BridgeWindowLockOutcome.locked:
+        await inspectRecovery?.call();
     }
-    if (revoke != null) {
-      onRevoking(true);
-      try {
-        await _confirmLockRevocation(
-          revoke,
-          isCurrent: current,
-          onFailure: onFailure,
-        );
-      } finally {
-        if (current()) onRevoking(false);
-      }
-    }
-    if (current() && inspectRecovery != null) await inspectRecovery();
   }
 
   /// Confirm host revocation without applying a late failure to a new selection.
@@ -568,21 +584,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return done;
       } catch (issue, stack) {
         failure = (issue, stack);
-        if (issue is PlatformException) {
-          if (issue.code == 'vault_revocation_unconfirmed') {
-            if (current()) requireReopeningAfterConnectionLoss();
-            return BridgeUnlockStepResult.interrupted;
-          }
-          if (step == BridgeUnlockStep.authenticateRecovery &&
-              (issue.code == 'external_modification' || issue.code == 'core_10')) {
-            return BridgeUnlockStepResult.conflict;
-          }
-          if (step == BridgeUnlockStep.prepareQuickMetadata &&
-              (issue.code == 'quick_unlock' || issue.code == 'file_access')) {
-            return BridgeUnlockStepResult.metadataUnavailable;
-          }
+        final result = classifyUnlockStepFailure(
+          step: step,
+          code: issue is PlatformException ? issue.code : null,
+        );
+        if (result == BridgeUnlockStepResult.interrupted && current()) {
+          requireReopeningAfterConnectionLoss();
         }
-        return BridgeUnlockStepResult.failed;
+        return result;
       }
     }
 

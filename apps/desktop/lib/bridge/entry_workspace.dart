@@ -51,8 +51,16 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
       access: access,
     );
     final receipt = await _commitEntryWorkspace(
-      session, expectedRevision, _workspacePayload(submission),
-      scope: scope, isCurrent: isCurrent,
+      session,
+      expectedRevision,
+      expectedId: submission.creating ? null : submission.id,
+      submit: () => frb.commitWorkspaceDraft(
+        request: scope.request,
+        expectedRevision: BigInt.from(expectedRevision),
+        draft: _workspacePayload(submission),
+      ),
+      scope: scope,
+      isCurrent: isCurrent,
     );
     if (isCurrent()) onCommitted?.call(receipt);
     return receipt;
@@ -64,64 +72,48 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   return receipt;
 }
 
-frb.BridgeEntryWorkspace _workspacePayload(DraftSubmission submission) {
-  final source = submission.creating
-      ? submission.draft.fields.where((field) => !field.removed)
-      : submission.changed;
-  return frb.BridgeEntryWorkspace(
+frb.BridgeDraftWorkspaceSubmission _workspacePayload(DraftSubmission submission) {
+  final draft = submission.draft;
+  return frb.BridgeDraftWorkspaceSubmission(
     id: submission.creating ? null : submission.id,
-    group: submission.creating
-        ? submission.draft.group
-        : submission.groupChanged
-        ? submission.draft.group ?? submission.rootGroup
-        : null,
-    tags: submission.creating || submission.tagsChanged
-        ? submission.draft.tags
-        : null,
+    group: draft.group,
+    rootGroup: submission.rootGroup,
+    tags: draft.tags,
+    groupChanged: submission.groupChanged,
+    tagsChanged: submission.tagsChanged,
     fields: [
-      for (final field in source) ...[
-        if (!submission.creating && !field.isNew && field.name != field.originalName)
-          frb.BridgeEntryFieldInput(name: field.originalName, value: '', protected: null, remove: true),
-        if (!field.removed || field.name == field.originalName)
-        frb.BridgeEntryFieldInput(
+      for (final field in submission.creating ? draft.fields : submission.changed)
+        frb.BridgeDraftMutationField(
           name: field.name,
+          originalName: field.isNew ? null : field.originalName,
           value: field.removed ? '' : field.value,
-          protected: field.removed
-              ? null
-              : submission.creating
-              ? (field.protected ? true : null)
-              : field.isNew || field.name != field.originalName || field.protected != field.originalProtected
-              ? field.protected
-              : null,
+          protected: field.protected,
+          originalProtected: field.originalProtected,
           remove: field.removed,
         ),
-      ],
     ],
-    removeAttachments: submission.removedAttachments,
     attachmentTokens: submission.attachmentTokens,
+    removedAttachments: submission.removedAttachments,
   );
 }
 
 Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
   BridgeUnlockState session,
-  int expectedRevision,
-  frb.BridgeEntryWorkspace workspace, {
+  int expectedRevision, {
+  required String? expectedId,
+  required Future<frb.BridgeEntryWorkspaceResult> Function() submit,
   required SafeWriteScope scope,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
   scope.requireSession(session);
   try {
-    final result = await frb.commitEntryWorkspace(
-      request: scope.request,
-      expectedRevision: BigInt.from(expectedRevision),
-      workspace: workspace,
-    );
+    final result = await submit();
     _current(isCurrent);
     final revision = _accepted(result.state, session, expectedRevision);
     if (result.entryId.isEmpty ||
         result.entryId.length > 128 ||
-        (workspace.id != null && result.entryId != workspace.id))
+        (expectedId != null && result.entryId != expectedId))
       throw _unconfirmed();
     return WorkspaceCommitReceipt(revision, result.entryId);
   } on frb.BridgeSaveError catch (error) {
@@ -146,11 +138,16 @@ Future<int> addEntryAttachment(
   final receipt = await _commitEntryWorkspace(
     session,
     expectedRevision,
-    frb.BridgeEntryWorkspace(
-      id: id,
-      fields: const [],
-      removeAttachments: const [],
-      attachmentTokens: [attachmentToken],
+    expectedId: id,
+    submit: () => frb.commitEntryWorkspace(
+      request: scope.request,
+      expectedRevision: BigInt.from(expectedRevision),
+      workspace: frb.BridgeEntryWorkspace(
+        id: id,
+        fields: const [],
+        removeAttachments: const [],
+        attachmentTokens: [attachmentToken],
+      ),
     ),
     scope: scope,
     isCurrent: isCurrent,
