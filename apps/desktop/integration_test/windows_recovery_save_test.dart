@@ -228,6 +228,17 @@ void main() {
         );
         expect(chosen?['available'], isTrue);
         final offline = await backupRoot.rename('${backupRoot.path}.offline');
+        final defaultBackupRoot = Directory('${appData.path}/Backups');
+        Future<List<String>> defaultBackups() async {
+          if (!await defaultBackupRoot.exists()) return [];
+          final names = await defaultBackupRoot
+              .list(recursive: true)
+              .map((entry) => entry.path)
+              .toList();
+          return names..sort();
+        }
+
+        final backupsBefore = await defaultBackups();
         await expectLater(
           core.safeSave(
             request: request,
@@ -238,7 +249,7 @@ void main() {
         );
         expect(await original.readAsBytes(), base);
         expect(await draft.readAsBytes(), [...envelope, ...updated]);
-        expect(await Directory('${appData.path}/Backups').exists(), isFalse);
+        expect(await defaultBackups(), backupsBefore);
         await offline.rename(backupRoot.path);
         final saved = await core.safeSave(
           request: request,
