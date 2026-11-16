@@ -457,9 +457,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
                 : () => saveAccess(writer);
           },
           bindWorkspace: bindWorkspace,
-          rejectUnlock: (_) async {
-            if (isCurrent()) closePreparedSource(prepared);
-          },
+          rejectUnlock: (_) async => closePreparedSource(prepared),
           authorizeRecovery: null,
           authenticateRecovery: password == null ? null : (selection, current) {
             if (recoverySaveAccess == null) {

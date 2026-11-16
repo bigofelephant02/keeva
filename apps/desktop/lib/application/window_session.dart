@@ -542,10 +542,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             if (outcome == null) return cancelled;
             recoveredSave = outcome;
             if (outcome.conflict) return BridgeUnlockStepResult.conflict;
-          case BridgeUnlockStep.reportExternalConflict:
-            onRecoveryStatus?.call(VaultRecoveryStatus.conflict);
-            await onConflict(current);
-            return cancelled;
           case BridgeUnlockStep.reportSaveConflict:
             await onConflict(publishedCurrent);
             return publishedCurrent() ? done : cancelled;
@@ -626,6 +622,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           throw PlatformException(
             code: 'recovery_unavailable',
             message: '暂时无法接续上次保存。上次修改仍保留在恢复记录中。',
+          );
+        case BridgeUnlockWorkflowResult.externalModification:
+          throw PlatformException(
+            code: 'external_modification',
+            message: '密码库已被其他应用修改。上次修改仍保留在恢复记录中。',
           );
         case BridgeUnlockWorkflowResult.published:
           return publishedCurrent() ? (

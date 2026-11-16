@@ -828,7 +828,7 @@ void main() {
 
     expect(await model.unlock('synthetic-only'), isFalse);
     expect(model.workspace, isNull);
-    expect(model.error, '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空');
+    expect(model.error, isNull, reason: 'The revoked unlock no longer owns the selected view');
     expect(core.closed, 2);
     core.reject = false;
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1171,46 +1171,32 @@ void main() {
     expect((await files.reopen(imported.last.reference)).encryptedPath, '$path.older');
   });
 
-  test('document conflict revokes the source before requesting exit', () async {
+  test('external conflict during unlock keeps the selected document locked', () async {
     final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.conflict);
     RustLib.dispose();
     RustLib.initMock(api: core);
     var exits = 0;
-    late int closedAtConfirmation;
     final window = WindowSessionController();
     addTearDown(window.dispose);
-    late final DocumentVaults model;
-    model = DocumentVaults(
+    final model = DocumentVaults(
       _RecoveryFiles(),
       windowSession: window,
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      resolveConflict: (current) => window.resolveSaveConflict(
-        isCurrent: current,
-        confirmExit: (isCurrent) async {
-          expect(isCurrent(), isTrue);
-          closedAtConfirmation = core.closed;
-          return true;
-        },
-        retirement: (
-          retire: model.retire,
-          confirmHost: null,
-          readLockedRecovery: null,
-        ),
-        exit: () async {
-          expect(core.closed, closedAtConfirmation + 1);
-          expect(core.unlocks, 0);
-          exits++;
-        },
-      ),
+      resolveConflict: (_) async => exits++,
     );
     addTearDown(model.dispose);
 
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
-    await model.unlock('synthetic-password');
-    expect(exits, 1);
+    final selection = model.selectedSource;
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.selectedSource, selection);
+    expect(model.unlocked, isFalse);
+    expect(model.error, contains('上次修改仍保留'));
+    expect(core.unlocks, 0);
+    expect(exits, 0);
   });
 
-  test('a document conflict reports missing exit before locking the window', () async {
+  test('external conflict during unlock needs no application exit capability', () async {
     final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.conflict);
     RustLib.dispose();
     RustLib.initMock(api: core);
@@ -1240,12 +1226,8 @@ void main() {
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
     final operation = window.value.operation;
 
-    await expectLater(
-      model.unlock('synthetic-password'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    // Starting authentication advances the operation once. The failed exit
-    // must not advance it again by retiring the window session.
+    expect(await model.unlock('synthetic-password'), isFalse);
+    expect(model.error, contains('已被其他应用修改'));
     expect(window.value.operation, operation + 1);
     expect(core.unlocks, 0);
   });

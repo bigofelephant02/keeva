@@ -820,9 +820,7 @@ class SyntheticRustApi implements RustLibApi {
           if (!await isCurrent()) return cancelled;
           if (reply != done) return fail(reply);
         case frb.BridgeUnlockRecoveryAction.reportExternalConflict:
-          final reply = await perform(frb.BridgeUnlockStep.reportExternalConflict);
-          return reply == done || reply == frb.BridgeUnlockStepResult.cancelled
-              ? cancelled : fail(reply);
+          return frb.BridgeUnlockWorkflowResult.externalModification;
         case frb.BridgeUnlockRecoveryAction.reportAuthenticationConflict:
           return fail(conflict);
         case frb.BridgeUnlockRecoveryAction.requirePassword:
@@ -839,7 +837,9 @@ class SyntheticRustApi implements RustLibApi {
           : frb.BridgeUnlockStep.authenticateWithWriter);
       if (!await isCurrent()) {
         if (reply == done && await perform(frb.BridgeUnlockStep.rejectReceipt) != done) return failed;
-        return reply == frb.BridgeUnlockStepResult.interrupted ? failed : cancelled;
+        if (reply == frb.BridgeUnlockStepResult.interrupted) return failed;
+        if (reply != done && await perform(frb.BridgeUnlockStep.closeFailedSource) != done) return failed;
+        return cancelled;
       }
       if (reply == done) break;
       if (reply != conflict || !restoring) return fail(reply);

@@ -3017,7 +3017,6 @@ pub enum BridgeUnlockStep {
     PublishOrdinary,
     PublishRecovery,
     ResumeSave,
-    ReportExternalConflict,
     ReportSaveConflict,
     FinishPresentation,
     RejectReceipt,
@@ -3039,6 +3038,7 @@ pub enum BridgeUnlockWorkflowResult {
     Cancelled,
     RequirePassword,
     RecoveryUnavailable,
+    ExternalModification,
     Failed,
 }
 

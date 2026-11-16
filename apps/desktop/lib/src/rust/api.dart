@@ -3734,7 +3734,6 @@ enum BridgeUnlockStep {
   publishOrdinary,
   publishRecovery,
   resumeSave,
-  reportExternalConflict,
   reportSaveConflict,
   finishPresentation,
   rejectReceipt,
@@ -3755,6 +3754,7 @@ enum BridgeUnlockWorkflowResult {
   cancelled,
   requirePassword,
   recoveryUnavailable,
+  externalModification,
   failed,
 }
 

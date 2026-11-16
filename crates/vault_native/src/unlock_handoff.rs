@@ -70,12 +70,7 @@ where
                 }
                 false
             }
-            Action::ReportExternalConflict => {
-                return match perform(Step::ReportExternalConflict).await {
-                    Reply::Done | Reply::Cancelled => Result::Cancelled,
-                    reply => fail(reply).await,
-                };
-            }
+            Action::ReportExternalConflict => return Result::ExternalModification,
             Action::ReportAuthenticationConflict => return fail(Reply::Conflict).await,
             Action::RequirePassword if !using_password => return Result::RequirePassword,
             Action::RequirePassword => {
@@ -105,6 +100,7 @@ where
         if !current().await {
             if reply == Reply::Interrupted
                 || (reply == Reply::Done && perform(Step::RejectReceipt).await != Reply::Done)
+                || (reply != Reply::Done && perform(Step::CloseFailedSource).await != Reply::Done)
             {
                 return Result::Failed;
             }
@@ -229,6 +225,18 @@ mod workflow_tests {
         let (result, steps) = advance(false, &[], reply);
         assert!(matches!(result, Result::Failed));
         assert!(matches!(steps.as_slice(), [Step::PrepareQuickMetadata]));
+    }
+
+    #[test]
+    fn external_conflict_leaves_the_locked_source_and_recovery_untouched() {
+        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::Conflict], |_| {
+            panic!("no authentication or platform cleanup may run")
+        });
+        assert!(matches!(
+            result,
+            BridgeUnlockWorkflowResult::ExternalModification
+        ));
+        assert!(steps.is_empty());
     }
 
     #[test]

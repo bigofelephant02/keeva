@@ -678,7 +678,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byTooltip('切换密码库'));
+      await tester.tap(find.text('Synthetic'));
       await tester.pumpAndSettle();
       expect(find.text('关闭密码库'), findsNothing);
       await tester.tap(find.text('打开其他密码库…'));

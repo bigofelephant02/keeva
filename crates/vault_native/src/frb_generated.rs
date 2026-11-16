@@ -8089,11 +8089,10 @@ impl SseDecode for crate::api::BridgeUnlockStep {
             6 => crate::api::BridgeUnlockStep::PublishOrdinary,
             7 => crate::api::BridgeUnlockStep::PublishRecovery,
             8 => crate::api::BridgeUnlockStep::ResumeSave,
-            9 => crate::api::BridgeUnlockStep::ReportExternalConflict,
-            10 => crate::api::BridgeUnlockStep::ReportSaveConflict,
-            11 => crate::api::BridgeUnlockStep::FinishPresentation,
-            12 => crate::api::BridgeUnlockStep::RejectReceipt,
-            13 => crate::api::BridgeUnlockStep::CloseFailedSource,
+            9 => crate::api::BridgeUnlockStep::ReportSaveConflict,
+            10 => crate::api::BridgeUnlockStep::FinishPresentation,
+            11 => crate::api::BridgeUnlockStep::RejectReceipt,
+            12 => crate::api::BridgeUnlockStep::CloseFailedSource,
             _ => unreachable!("Invalid variant for BridgeUnlockStep: {}", inner),
         };
     }
@@ -8124,7 +8123,8 @@ impl SseDecode for crate::api::BridgeUnlockWorkflowResult {
             1 => crate::api::BridgeUnlockWorkflowResult::Cancelled,
             2 => crate::api::BridgeUnlockWorkflowResult::RequirePassword,
             3 => crate::api::BridgeUnlockWorkflowResult::RecoveryUnavailable,
-            4 => crate::api::BridgeUnlockWorkflowResult::Failed,
+            4 => crate::api::BridgeUnlockWorkflowResult::ExternalModification,
+            5 => crate::api::BridgeUnlockWorkflowResult::Failed,
             _ => unreachable!("Invalid variant for BridgeUnlockWorkflowResult: {}", inner),
         };
     }
@@ -11778,11 +11778,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeUnlockStep {
             Self::PublishOrdinary => 6.into_dart(),
             Self::PublishRecovery => 7.into_dart(),
             Self::ResumeSave => 8.into_dart(),
-            Self::ReportExternalConflict => 9.into_dart(),
-            Self::ReportSaveConflict => 10.into_dart(),
-            Self::FinishPresentation => 11.into_dart(),
-            Self::RejectReceipt => 12.into_dart(),
-            Self::CloseFailedSource => 13.into_dart(),
+            Self::ReportSaveConflict => 9.into_dart(),
+            Self::FinishPresentation => 10.into_dart(),
+            Self::RejectReceipt => 11.into_dart(),
+            Self::CloseFailedSource => 12.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -11828,7 +11827,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeUnlockWorkflowResult {
             Self::Cancelled => 1.into_dart(),
             Self::RequirePassword => 2.into_dart(),
             Self::RecoveryUnavailable => 3.into_dart(),
-            Self::Failed => 4.into_dart(),
+            Self::ExternalModification => 4.into_dart(),
+            Self::Failed => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -13634,11 +13634,10 @@ impl SseEncode for crate::api::BridgeUnlockStep {
                 crate::api::BridgeUnlockStep::PublishOrdinary => 6,
                 crate::api::BridgeUnlockStep::PublishRecovery => 7,
                 crate::api::BridgeUnlockStep::ResumeSave => 8,
-                crate::api::BridgeUnlockStep::ReportExternalConflict => 9,
-                crate::api::BridgeUnlockStep::ReportSaveConflict => 10,
-                crate::api::BridgeUnlockStep::FinishPresentation => 11,
-                crate::api::BridgeUnlockStep::RejectReceipt => 12,
-                crate::api::BridgeUnlockStep::CloseFailedSource => 13,
+                crate::api::BridgeUnlockStep::ReportSaveConflict => 9,
+                crate::api::BridgeUnlockStep::FinishPresentation => 10,
+                crate::api::BridgeUnlockStep::RejectReceipt => 11,
+                crate::api::BridgeUnlockStep::CloseFailedSource => 12,
                 _ => {
                     unimplemented!("");
                 }
@@ -13677,7 +13676,8 @@ impl SseEncode for crate::api::BridgeUnlockWorkflowResult {
                 crate::api::BridgeUnlockWorkflowResult::Cancelled => 1,
                 crate::api::BridgeUnlockWorkflowResult::RequirePassword => 2,
                 crate::api::BridgeUnlockWorkflowResult::RecoveryUnavailable => 3,
-                crate::api::BridgeUnlockWorkflowResult::Failed => 4,
+                crate::api::BridgeUnlockWorkflowResult::ExternalModification => 4,
+                crate::api::BridgeUnlockWorkflowResult::Failed => 5,
                 _ => {
                     unimplemented!("");
                 }
