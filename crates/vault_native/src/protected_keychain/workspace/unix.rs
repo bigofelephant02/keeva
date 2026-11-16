@@ -1,15 +1,14 @@
 //! Unix adapter for owned quick-unlock metadata directories.
-use super::{DirectoryIdentity, MAX_WORKSPACES, attach_ports, current};
+use super::{DirectoryGate, DirectoryIdentity, attach_ports, current, directory_gate};
 use crate::{Status, guard};
 use std::{
-    collections::BTreeMap,
     fs::File,
     io,
     os::{
         fd::{AsFd, FromRawFd},
         unix::fs::MetadataExt,
     },
-    sync::{Arc, Mutex, OnceLock, Weak},
+    sync::Arc,
 };
 #[cfg(test)]
 use vault_application::CoreHost;
@@ -38,27 +37,9 @@ impl NamespaceFence for PrivateFence {
         mutation.execute()
     }
 }
-type JournalGate = Mutex<()>;
-static JOURNAL_GATES: OnceLock<Mutex<BTreeMap<Identity, Weak<JournalGate>>>> = OnceLock::new();
-fn journal_gate(identity: Identity) -> Result<Arc<JournalGate>, CoreError> {
-    let mut gates = JOURNAL_GATES
-        .get_or_init(Mutex::default)
-        .lock()
-        .map_err(|_| CoreError::Internal)?;
-    gates.retain(|_, gate| gate.strong_count() != 0);
-    if let Some(gate) = gates.get(&identity).and_then(Weak::upgrade) {
-        return Ok(gate);
-    }
-    if gates.len() >= MAX_WORKSPACES {
-        return Err(CoreError::ResourceLimit);
-    }
-    let gate = Arc::new(Mutex::new(()));
-    gates.insert(identity, Arc::downgrade(&gate));
-    Ok(gate)
-}
 struct OwnedJournal {
     directory: File,
-    gate: Arc<JournalGate>,
+    gate: Arc<DirectoryGate>,
 }
 impl OwnedJournal {
     fn with_io<T>(
@@ -190,7 +171,7 @@ fn attach(
     )?;
     let journal = Arc::new(OwnedJournal {
         directory: journal_file,
-        gate: journal_gate(journal_identity)?,
+        gate: directory_gate(directory_identity(journal_identity))?,
     });
     let configuration = Arc::new(OwnedConfiguration {
         directory: configuration_file,
@@ -455,11 +436,11 @@ mod tests {
         let identity = (metadata.dev(), metadata.ino());
         let old = OwnedJournal {
             directory: first,
-            gate: journal_gate(identity).unwrap(),
+            gate: directory_gate(directory_identity(identity)).unwrap(),
         };
         let new = OwnedJournal {
             directory: File::open(dir.path()).unwrap(),
-            gate: journal_gate(identity).unwrap(),
+            gate: directory_gate(directory_identity(identity)).unwrap(),
         };
         assert!(Arc::ptr_eq(&old.gate, &new.gate));
         let lock = std::fs::OpenOptions::new()

@@ -54,8 +54,6 @@ struct WebAuthn {
   KEELUNE_HELLO_API(WebAuthNCancelCurrentOperation);
 #undef KEELUNE_HELLO_API
 
-  ~WebAuthn() { if (library) FreeLibrary(library); }
-
   bool Ready() const {
     return WebAuthNGetApiVersionNumber && WebAuthNGetApiVersionNumber() >= WEBAUTHN_API_VERSION_6 &&
         WebAuthNIsUserVerifyingPlatformAuthenticatorAvailable &&
@@ -68,6 +66,8 @@ struct WebAuthn {
 };
 
 const WebAuthn& Api() {
+  // Worker callbacks can still be retiring when the window exits. The OS
+  // releases this system DLL with the process.
   static const WebAuthn api;
   return api;
 }

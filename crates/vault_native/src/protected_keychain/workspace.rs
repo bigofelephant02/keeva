@@ -34,6 +34,27 @@ impl DirectoryIdentity {
     }
 }
 
+// Queue same-process metadata operations before attempting the OS lock. Each
+// source can own a separate handle to the same physical metadata directory.
+type DirectoryGate = Mutex<()>;
+static DIRECTORY_GATES: OnceLock<Mutex<BTreeMap<DirectoryIdentity, Weak<DirectoryGate>>>> = OnceLock::new();
+fn directory_gate(identity: DirectoryIdentity) -> Result<Arc<DirectoryGate>, CoreError> {
+    let mut gates = DIRECTORY_GATES
+        .get_or_init(Mutex::default)
+        .lock()
+        .map_err(|_| CoreError::Internal)?;
+    gates.retain(|_, gate| gate.strong_count() != 0);
+    if let Some(gate) = gates.get(&identity).and_then(Weak::upgrade) {
+        return Ok(gate);
+    }
+    if gates.len() >= MAX_WORKSPACES {
+        return Err(CoreError::ResourceLimit);
+    }
+    let gate = Arc::new(Mutex::new(()));
+    gates.insert(identity, Arc::downgrade(&gate));
+    Ok(gate)
+}
+
 type Owners = BTreeMap<DirectoryIdentity, Weak<EnrollmentConfigurationOwner>>;
 static OWNERS: OnceLock<Mutex<Owners>> = OnceLock::new();
 fn owners() -> &'static Mutex<Owners> {

@@ -1,6 +1,6 @@
 //! Durable non-secret Windows quick-unlock metadata. Core owns the records and
 //! their publication fences. This adapter supplies bounded, exact NTFS writes.
-use super::{DirectoryIdentity, MAX_WORKSPACES, attach_ports};
+use super::{DirectoryGate, DirectoryIdentity, MAX_WORKSPACES, attach_ports, directory_gate};
 use crate::document_entry::windows_publication::{prepare_replacement, transaction_file_stamp};
 use sha2::{Digest, Sha256};
 use std::{
@@ -9,7 +9,7 @@ use std::{
     io::{ErrorKind, Write},
     os::windows::fs::MetadataExt,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 use vault_application::{
     CoreHost, SessionToken,
@@ -59,18 +59,19 @@ fn recoverable_io(error: std::io::Error) -> CoreError {
 
 struct Metadata {
     directory: WindowsMetadataDirectory,
-    gate: Mutex<()>,
+    gate: Arc<DirectoryGate>,
 }
 
 impl Metadata {
     fn open(path: &Path) -> Result<(DirectoryIdentity, Self), CoreError> {
         let directory = WindowsMetadataDirectory::open(path).map_err(storage)?;
         let stamp = transaction_file_stamp(directory.handle()).map_err(storage)?;
+        let identity = DirectoryIdentity::new(stamp.volume, stamp.file_id);
         Ok((
-            DirectoryIdentity::new(stamp.volume, stamp.file_id),
+            identity,
             Self {
                 directory,
-                gate: Mutex::new(()),
+                gate: directory_gate(identity)?,
             },
         ))
     }
@@ -493,12 +494,10 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let (_, first) = Metadata::open(directory.path()).unwrap();
         let (_, other) = Metadata::open(directory.path()).unwrap();
-        first
-            .locked(|| {
-                assert_eq!(other.locked(|| Ok(())), Err(CoreError::Conflict));
-                Ok(())
-            })
-            .unwrap();
+        assert!(Arc::ptr_eq(&first.gate, &other.gate));
+        let lock = first.directory.lock().unwrap();
+        assert!(matches!(other.directory.lock(), Err(StorageError::Conflict)));
+        drop(lock);
         fs::write(first.directory.child(ROWS).unwrap(), b"partial").unwrap();
         assert!(matches!(
             Configuration(other).load(),
