@@ -108,6 +108,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(create, findsOneWidget);
+    final original = await copy.readAsBytes();
+    await tester.tap(find.byKey(const Key('new-group')));
+    await tester.pumpAndSettle();
+    const title = 'Synthetic Windows workspace group';
+    await tester.enterText(find.byKey(const Key('new-name')), title);
+    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pumpAndSettle();
+    final group = find.text(title);
+    for (var attempt = 0; attempt < 80 && group.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(group, findsWidgets);
+    expect(await copy.readAsBytes(), isNot(original));
+    await _runClient('ls', copy.path, title);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });

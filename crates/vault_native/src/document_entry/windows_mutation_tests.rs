@@ -138,7 +138,7 @@ fn writer(
         .unwrap();
         assert_eq!(
             crate::windows_save_bridge::kl_windows_close_restore(owner, registration),
-            0
+            crate::Status::InvalidHandle as u32
         );
         windows_save_scope::request_for_session(owner, token).unwrap()
     }
