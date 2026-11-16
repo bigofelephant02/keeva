@@ -64,6 +64,24 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecentStartupOutcome> crateApiRunRecentStartup({
+    required FutureOr<bool?> Function() preference,
+    required FutureOr<List<String>?> Function() history,
+    required FutureOr<bool> Function(String) reopen,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
+    final enabled = await preference();
+    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
+    if (enabled == null) return frb.BridgeRecentStartupOutcome.preferenceUnavailable;
+    final references = await history();
+    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
+    if (references == null) return frb.BridgeRecentStartupOutcome.historyUnavailable;
+    if (enabled && references.isNotEmpty) await reopen(references.first);
+    return frb.BridgeRecentStartupOutcome.complete;
+  }
+
+  @override
   frb.BridgeUnlockStepResult crateApiClassifyUnlockStepFailure({
     required frb.BridgeUnlockStep step,
     String? code,

@@ -65,10 +65,6 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
     }
   }
 
-  @override
-  String? startupCandidate(bool enabled, List<VaultFileReference> files) =>
-      startupRecentVault(enabled: enabled, references: files.map((file) => file.reference).toList());
-
   Future<bool> _release(String reference) async {
     try {
       await releaseFileReference!(reference);

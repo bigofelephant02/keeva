@@ -1706,13 +1706,42 @@ pub fn update_workspace_pane_widths(
     super::pane_widths::save(directory.as_ref(), widths)
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn startup_recent_vault(enabled: bool, references: Vec<String>) -> Option<String> {
-    if enabled {
-        references.into_iter().next()
-    } else {
-        None
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecentStartupOutcome {
+    Complete,
+    Revoked,
+    PreferenceUnavailable,
+    HistoryUnavailable,
+}
+
+pub async fn run_recent_startup(
+    preference: impl Fn() -> DartFnFuture<Option<bool>>,
+    history: impl Fn() -> DartFnFuture<Option<Vec<String>>>,
+    reopen: impl Fn(String) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeRecentStartupOutcome {
+    use BridgeRecentStartupOutcome::*;
+    if !is_current().await {
+        return Revoked;
     }
+    let enabled = preference().await;
+    if !is_current().await {
+        return Revoked;
+    }
+    let Some(enabled) = enabled else {
+        return PreferenceUnavailable;
+    };
+    let history = history().await;
+    if !is_current().await {
+        return Revoked;
+    }
+    let Some(history) = history else {
+        return HistoryUnavailable;
+    };
+    if enabled && let Some(reference) = history.into_iter().next() {
+        let _ = reopen(reference).await;
+    }
+    Complete
 }
 
 /// Public metadata and an opaque host file-access reference. No vault secrets.

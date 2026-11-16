@@ -643,37 +643,67 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         _windowOperation() == operation &&
         _retainedSelection() == null &&
         canReopen();
+    Object? transportError;
+    StackTrace? transportTrace;
+    PlatformFailure? preferenceFailure, historyFailure;
     try {
-      final bool restore;
-      try {
-        restore = await readPreference();
-      } on PlatformFailure catch (failure) {
-        if (canRestore()) _onOpenFailure(failure);
-        return;
+      final result = await handoff.runRecentStartup(
+        isCurrent: () async => canRestore(),
+        preference: () async {
+          try {
+            return await readPreference();
+          } on PlatformFailure catch (failure) {
+            preferenceFailure = failure;
+          } catch (error, trace) {
+            transportError = error;
+            transportTrace = trace;
+          }
+          return null;
+        },
+        history: () async {
+          try {
+            final files = await _history?.read() ?? const <VaultFileReference>[];
+            if (!canRestore()) return null;
+            _publishRecent(files);
+            return files.map((file) => file.reference).toList(growable: false);
+          } on PlatformFailure catch (failure) {
+            historyFailure = failure;
+          } catch (error, trace) {
+            transportError = error;
+            transportTrace = trace;
+          }
+          return null;
+        },
+        reopen: (reference) async {
+          try {
+            return await _requestOpen(
+              recentId: _recentId(reference),
+              readLocation: (selection) => _readExisting(
+                () => _files.reopen(reference, currentSelection: selection),
+              ),
+              startupIsCurrent: startupIsCurrent,
+            );
+          } catch (error, trace) {
+            transportError = error;
+            transportTrace = trace;
+            return false;
+          }
+        },
+      );
+      if (startupIsCurrent() && transportError != null) {
+        Error.throwWithStackTrace(transportError!, transportTrace!);
       }
       if (!canRestore()) return;
-      final List<VaultFileReference> files;
-      try {
-        files = await _history?.read() ?? const [];
-      } on PlatformFailure catch (failure) {
-        if (canRestore()) {
-          _onOpenFailure(PlatformFailure(
-            failure.code,
-            '暂时无法读取上次打开的密码库。',
-          ));
-        }
-        return;
-      }
-      if (!canRestore()) return;
-      _publishRecent(files);
-      if (_history?.startupCandidate(restore, files) case final String savedLocator) {
-        await _requestOpen(
-          recentId: _recentId(savedLocator),
-          readLocation: (selection) => _readExisting(
-            () => _files.reopen(savedLocator, currentSelection: selection),
-          ),
-          startupIsCurrent: startupIsCurrent,
-        );
+      switch (result) {
+        case handoff.BridgeRecentStartupOutcome.preferenceUnavailable:
+          if (preferenceFailure != null) _onOpenFailure(preferenceFailure!);
+        case handoff.BridgeRecentStartupOutcome.historyUnavailable:
+          if (historyFailure case final failure?) {
+            _onOpenFailure(PlatformFailure(failure.code, '暂时无法读取上次打开的密码库。'));
+          }
+        case handoff.BridgeRecentStartupOutcome.complete:
+        case handoff.BridgeRecentStartupOutcome.revoked:
+          break;
       }
     } finally {
       if (revision == _revision) {

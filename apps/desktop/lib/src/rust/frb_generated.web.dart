@@ -155,6 +155,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs__Output_opt_String_AnyhowException(dynamic raw);
 
   @protected
+  FutureOr<bool?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeAttachmentExportScope?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
     dynamic raw,
@@ -195,6 +201,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
     dynamic raw,
   );
+
+  @protected
+  FutureOr<List<String>?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_list_String_AnyhowException(dynamic raw);
 
   @protected
   FutureOr<List<BridgeRecentVault>?> Function()
@@ -774,6 +784,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
+
+  @protected
+  BridgeRecentStartupOutcome dco_decode_bridge_recent_startup_outcome(
+    dynamic raw,
+  );
 
   @protected
   BridgeRecentVault dco_decode_bridge_recent_vault(dynamic raw);
@@ -1902,6 +1917,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecentStartupOutcome sse_decode_bridge_recent_startup_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecentVault sse_decode_bridge_recent_vault(
     SseDeserializer deserializer,
   );
@@ -2589,6 +2609,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
+    FutureOr<bool?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
     FutureOr<BridgeAttachmentExportScope?> Function() self,
@@ -2633,6 +2659,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
     FutureOr<BigInt?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs__Output_opt_list_String_AnyhowException(
+    FutureOr<List<String>?> Function() self,
     SseSerializer serializer,
   );
 
@@ -3517,6 +3549,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_read_only_reason(
     BridgeReadOnlyReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recent_startup_outcome(
+    BridgeRecentStartupOutcome self,
     SseSerializer serializer,
   );
 

@@ -510,12 +510,16 @@ Future<void> updateWorkspacePaneWidths({
   widths: widths,
 );
 
-String? startupRecentVault({
-  required bool enabled,
-  required List<String> references,
-}) => RustLib.instance.api.crateApiStartupRecentVault(
-  enabled: enabled,
-  references: references,
+Future<BridgeRecentStartupOutcome> runRecentStartup({
+  required FutureOr<bool?> Function() preference,
+  required FutureOr<List<String>?> Function() history,
+  required FutureOr<bool> Function(String) reopen,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunRecentStartup(
+  preference: preference,
+  history: history,
+  reopen: reopen,
+  isCurrent: isCurrent,
 );
 
 Future<List<BridgeRecentVault>> readRecentVaultHistory({
@@ -3306,6 +3310,13 @@ enum BridgeReadOnlyReason {
   noStorageSource,
   readOnlySource,
   writePermissionRequired,
+}
+
+enum BridgeRecentStartupOutcome {
+  complete,
+  revoked,
+  preferenceUnavailable,
+  historyUnavailable,
 }
 
 /// Public metadata and an opaque host file-access reference. No vault secrets.

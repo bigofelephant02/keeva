@@ -31,10 +31,6 @@ class SyntheticRecentHistory implements VaultRecentHistory {
   }
 
   @override
-  String? startupCandidate(bool enabled, List<VaultFileReference> files) =>
-      enabled ? files.firstOrNull?.reference : null;
-
-  @override
   Future<VaultFileReference> remember(VaultLocation selection, {String? format}) async {
     await onRemember?.call(selection.selection);
     final previous = _loaded?.where((file) => file.filename == selection.name).firstOrNull;
