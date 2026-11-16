@@ -123,16 +123,7 @@ class AppPreferences {
     Object? raw, {
     AppPreferences? expected,
   }) {
-    if (raw case {
-      'appearance': final String appearance,
-      'listDensity': final String listDensity,
-      'idleMinutes': final int idleMinutes,
-      'clipboardSeconds': final int clipboardSeconds,
-      'restoreRecentVault': final bool restoreRecentVault,
-      'restoreNavigation': final bool restoreNavigation,
-      'backupEnabled': final bool backupEnabled,
-      'backupLimit': final int backupLimit,
-    }) {
+    if (raw is Map && raw.keys.every((key) => key is String)) {
       final AppPreferences parsed;
       try {
         parsed = _fromCore(core.decodePreferences(raw: jsonEncode(raw)));
@@ -140,7 +131,7 @@ class AppPreferences {
         return null;
       }
       final normalized = parsed.toMap();
-      if (!mapEquals(normalized, raw as Map) ||
+      if (!mapEquals(normalized, raw) ||
           (expected != null && !mapEquals(normalized, expected.toMap()))) {
         return null;
       }

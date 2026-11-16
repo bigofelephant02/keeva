@@ -177,3 +177,4 @@ class RustPreferenceStorage implements PreferenceStorage {
         presentsPreferences: publish != null,
         hasLegacyNavigation: hasLegacyNavigation,
       ));
+}
