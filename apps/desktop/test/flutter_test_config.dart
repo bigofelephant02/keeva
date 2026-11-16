@@ -34,7 +34,7 @@ class SyntheticRustApi implements RustLibApi {
       if (creating && field.remove) continue;
       final old = field.originalName;
       final renamed = !creating && old != null && old != field.name;
-      if (renamed && old != null) {
+      if (renamed) {
         result.add(frb.BridgeEntryFieldInput(name: old, value: '', remove: true));
       }
       if (renamed && field.remove) continue;

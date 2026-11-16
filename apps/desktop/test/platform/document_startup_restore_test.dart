@@ -318,12 +318,6 @@ class _EditingFiles extends _RecoveryFiles implements DocumentEditingAccess {
     return super.openRestoreScope(selection, host, source);
   }
 
-  @override
-  Future<bool> claimEditing(BridgeEditingAuthorization receipt) async {
-    expect(receipt.registration, BigInt.from(4));
-    expect(receipt.writer, BigInt.from(8));
-    return true;
-  }
 }
 
 class _EditingCore extends _ResumeCore {

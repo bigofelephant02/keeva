@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -362,7 +361,8 @@ void main() {
         final steps = <core.BridgeUnlockStep>[];
         final result = await core.runUnlockWorkflow(
           usingPassword: true,
-          hasRecoveryAuthentication: false,
+          refreshSource: () => core.BridgeUnlockPreflight.ready,
+          prepareSource: () => core.BridgeUnlockPreflight.ready,
           readRecovery: () => readRecoveryState(
             selection: selection.id,
             access: directories.borrowRead,
