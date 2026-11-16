@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri;
-import 'platform/contracts.dart' show TotpQrImages;
+import 'platform/contracts.dart' show TotpQrDropTarget, TotpQrImages;
 import 'secure_input.dart';
 
 class TotpSetupDialog extends StatefulWidget {
@@ -12,22 +12,26 @@ class TotpSetupDialog extends StatefulWidget {
     required this.inspect,
     required this.readQrImage,
     required this.pasteQrImage,
+    this.dropTarget,
     this.replacing = false,
   });
   factory TotpSetupDialog.forEditor(
     TotpQrImages Function() requireImages, {
+    TotpQrDropTarget? dropTarget,
     bool replacing = false,
   }) => TotpSetupDialog(
     replacing: replacing,
     inspect: inspectTotpUri,
     readQrImage: () async => requireImages().select(),
     pasteQrImage: () async => requireImages().paste(),
+    dropTarget: dropTarget,
   );
 
   final bool replacing;
   final Future<TotpSetupInfo?> Function(String) inspect;
   final Future<String?> Function() readQrImage;
   final Future<String?> Function() pasteQrImage;
+  final TotpQrDropTarget? dropTarget;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -89,6 +93,27 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
     } finally {
       if (mounted) setState(() => checking = false);
     }
+  }
+
+  Widget qrDrop(TotpQrDropTarget target) {
+    final design = KDesign.of(context);
+    return SizedBox(
+      width: double.infinity,
+      height: 40,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: design.separator),
+              borderRadius: BorderRadius.circular(KRadius.control),
+            ),
+            child: Center(child: Text('拖入二维码图片', style: design.typography.control)),
+          ),
+          target(readImage),
+        ],
+      ),
+    );
   }
 
   Future<void> add() async {
@@ -195,6 +220,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
               icon: const Icon(Icons.content_paste),
               label: const Text('粘贴二维码图片'),
             ),
+            if (widget.dropTarget case final target?) qrDrop(target),
             const SizedBox(height: 12),
             const Text('密码与验证码保存在同一密码库，会降低两者的存储独立性。'),
             if (checking) const LinearProgressIndicator(),

@@ -23,6 +23,7 @@ import 'document_files.dart';
 import 'linux_documents.dart';
 import 'windows_documents.dart';
 import 'macos_services.dart';
+import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
 import 'secure_input_access.dart';
 import 'session_lock_events.dart';
@@ -127,6 +128,7 @@ PlatformServices _documentServices({
       legacy: legacyPaneWidths,
     ),
     totpQrImages: platform == TargetPlatform.windows
+          // TODO(Windows, Android): Provide native QR image drop transport.
         ? channelTotpQrImages(_contentChannel)
         : null,
     vaultCreationAccess: creation,
@@ -264,7 +266,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
-      totpQrImages: channelTotpQrImages(channel),
+      totpQrImages: channelTotpQrImages(channel, dropTarget: MacosQrDropTarget.new),
       safeWriteAccess: (readPolicy) =>
           MacosSafeWriteAccess(channel, readPolicy),
       vaultCreationAccess: ChannelVaultCreationAccess(

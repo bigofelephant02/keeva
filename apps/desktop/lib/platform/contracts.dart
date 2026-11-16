@@ -12,7 +12,7 @@ import 'content_actions.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 
-export 'content_actions.dart' show TotpQrImages;
+export 'content_actions.dart' show TotpQrDropTarget, TotpQrImages;
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.

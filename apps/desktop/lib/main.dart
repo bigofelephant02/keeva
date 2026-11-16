@@ -2481,11 +2481,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> addWorkspaceTotp() {
     final started = operation, instance = workspaceInstance;
     final fields = workspaceFields;
+    final services = ref.read(platformServicesProvider);
     return configureDraftTotp(
       context: context,
       dialogs: draftDialogs,
       fields: fields,
-      requireImages: ref.read(platformServicesProvider).requireTotpQrImages,
+      requireImages: services.requireTotpQrImages,
+      dropTarget: services.totpQrImages?.dropTarget,
       isCurrent: () => mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
