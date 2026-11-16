@@ -8,10 +8,7 @@ mod typed_mutations;
 pub(crate) use structural_history::{
     execute_structural_history_typed, query_structural_history_typed,
 };
-pub(crate) use typed_mutations::{
-    empty_recycle_bin_typed, mutate_entries_typed, mutate_entry_content_typed, mutate_group_typed,
-    mutate_metadata_typed,
-};
+pub(crate) use typed_mutations::perform_mutation;
 
 #[path = "local/master_password.rs"]
 mod master_password;

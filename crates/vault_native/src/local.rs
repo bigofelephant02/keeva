@@ -49,12 +49,11 @@ mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
 pub(super) mod vault_creation;
+pub(crate) use platform_save_port::perform_mutation;
 pub(super) use platform_save_port::{
     attachment_lifecycle, change_master_password_typed, clear_staged_host, clear_staged_session,
-    commit_entry_workspace_typed, discard_staged_attachments_typed, empty_recycle_bin_typed,
-    execute_structural_history_typed, mutate_entries_typed, mutate_entry_content_typed,
-    mutate_group_typed, mutate_metadata_typed, query_save_state_typed,
-    query_structural_history_typed, safe_save_typed,
+    commit_entry_workspace_typed, discard_staged_attachments_typed, execute_structural_history_typed,
+    query_save_state_typed, query_structural_history_typed, safe_save_typed,
 };
 mod saved_location;
 

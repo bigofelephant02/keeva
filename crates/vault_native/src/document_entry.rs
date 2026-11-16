@@ -1,5 +1,7 @@
 //! Document-provider entry adapter. Only encrypted staging files cross platforms.
 use crate::api::BridgeReadError as Error;
+#[cfg(all(test, windows))]
+mod windows_mutation_tests;
 #[cfg(any(unix, windows))]
 use std::io::Read;
 
