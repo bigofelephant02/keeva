@@ -54,14 +54,14 @@ pub(super) fn origin(
     bin: GroupId,
 ) -> Result<RecycleOrigin, CoreError> {
     let available = original.is_some_and(|id| !under(database, id, bin));
-    let path = original.map(|id| group_path(database, id, bin)).transpose()?;
+    let path = original.map(|id| group_path(database, id, Some(bin))).transpose()?;
     Ok(RecycleOrigin { path, available })
 }
 
-fn group_path(database: &Database, mut id: GroupId, bin: GroupId) -> Result<String, CoreError> {
+pub(super) fn group_path(database: &Database, mut id: GroupId, bin: Option<GroupId>) -> Result<String, CoreError> {
     let mut names = Vec::new();
     let mut bytes = 0;
-    while id != bin {
+    while Some(id) != bin {
         let group = database.group(id).ok_or(CoreError::NotFound)?;
         bytes += group.name.len() + 1;
         if bytes > 64 * 1024 || names.len() >= 100_000 {

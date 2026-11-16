@@ -20,7 +20,31 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
 class SyntheticRustApi implements RustLibApi {
   @override
   frb.BridgeAttachmentHandoff crateApiBridgeAttachmentHandoffNew() =>
-      _SyntheticAttachmentHandoff();
+      _SyntheticAttachmentHandoff(this);
+
+  final _pendingAttachmentCleanup = <frb.BridgeAttachmentRetirementScope, List<Future<bool> Function()>>{};
+
+  @override
+  Future<void> crateApiRetryAttachmentRetirements({
+    required frb.BridgeAttachmentRetirementScope scope,
+  }) async {
+    final pending = _pendingAttachmentCleanup[scope];
+    if (pending == null) return;
+    for (final cleanup in pending.toList()) {
+      if (!await cleanup()) throw frb.BridgeReadError.storageUnavailable;
+      pending.remove(cleanup);
+    }
+    if (pending.isEmpty) _pendingAttachmentCleanup.remove(scope);
+  }
+
+  Future<void> _enqueueAttachmentCleanup(
+    frb.BridgeAttachmentRetirementScope scope,
+    Future<bool> Function() cleanup,
+  ) async {
+    if (!await cleanup()) {
+      (_pendingAttachmentCleanup[scope] ??= []).add(cleanup);
+    }
+  }
 
   @override
   frb.BridgeDocumentSourceOwner crateApiBridgeDocumentSourceOwnerNew() =>
@@ -1575,6 +1599,57 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecycleRestorePlan> crateApiPlanRecycleRestore({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt expectedRevision,
+    required String id,
+    required bool group,
+    frb.BridgeRecycleRestoreChoice? choice,
+  }) async {
+    Future<frb.BridgeGroupPage> readGroups(BigInt offset) => crateApiQueryGroupPage(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, offset: offset,
+    );
+    Future<frb.BridgeGroupSummary?> findGroup(String? id) async {
+      var offset = BigInt.zero;
+      while (true) {
+        final page = await readGroups(offset);
+        if (page.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+        final found = page.groups.where((item) => id == null ? item.parent == null : item.id == id).firstOrNull;
+        if (found != null) return found;
+        if (page.groups.isEmpty) return null;
+        offset += BigInt.from(page.groups.length);
+        if (offset >= page.total) return null;
+      }
+    }
+
+    final frb.BridgeRecycleOrigin? origin;
+    if (group) {
+      origin = (await findGroup(id))?.recycleOrigin;
+    } else {
+      final detail = await crateApiQueryEntryDetail(
+        hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: id,
+      );
+      if (detail.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+      origin = detail.location?.recycleOrigin;
+    }
+    if (origin == null) throw frb.BridgeReadError.notFound;
+    if (choice == null) {
+      return frb.BridgeRecycleRestorePlan(
+        chooseDestination: !origin.available, path: origin.available ? origin.path : null, root: false,
+      );
+    }
+    if (origin.available) throw frb.BridgeReadError.conflict;
+    final target = await findGroup(choice.group);
+    if (target == null || target.recycled || target.recycleBin) throw frb.BridgeReadError.notFound;
+    return frb.BridgeRecycleRestorePlan(
+      chooseDestination: false, targetGroup: target.id, path: choice.group == null ? null : target.path,
+      root: choice.group == null,
+    );
+  }
+
+  @override
   Future<frb.BridgeGroupPage> crateApiQueryGroupPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -2752,11 +2827,15 @@ class PlatformExceptionFixture implements Exception {
 }
 
 class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
+  _SyntheticAttachmentHandoff(this.api);
+
+  final SyntheticRustApi api;
   final _tokens = <String>{};
-  bool _retired = false, _closed = false;
+  bool _retired = false;
 
   @override
   Future<frb.BridgeStagedAttachment?> pick({
+    required frb.BridgeAttachmentRetirementScope scope,
     required FutureOr<frb.BridgeStagedAttachment?> Function() select,
     required FutureOr<bool> Function(List<String>) discard,
     required FutureOr<bool> Function() current,
@@ -2771,8 +2850,8 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
       _tokens.add(token);
       return item;
     }
-    if (token != null && token.isNotEmpty && !await discard([token])) {
-      throw frb.BridgeReadError.storageUnavailable;
+    if (token != null && token.isNotEmpty) {
+      await api._enqueueAttachmentCleanup(scope, () async => await discard([token]));
     }
     if (live) throw frb.BridgeReadError.invalidArgument;
     return null;
@@ -2801,22 +2880,22 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
 
   @override
   Future<void> close({
+    required frb.BridgeAttachmentRetirementScope scope,
     required bool consumed,
     required FutureOr<bool> Function(List<String>) discard,
     required FutureOr<bool> Function() close,
   }) async {
-    if (_closed) return;
+    if (_retired) return;
     _retired = true;
-    final tokens = _tokens.toList();
-    if (!consumed && tokens.isNotEmpty &&
-        !await discard(tokens) && !await discard(tokens)) {
-      throw frb.BridgeReadError.storageUnavailable;
-    }
+    final tokens = consumed ? <String>[] : _tokens.toList();
     _tokens.clear();
-    if (!await close() && !await close()) {
-      throw frb.BridgeReadError.storageUnavailable;
-    }
-    _closed = true;
+    await api._enqueueAttachmentCleanup(scope, () async {
+      if (tokens.isNotEmpty) {
+        if (!await discard(tokens)) return false;
+        tokens.clear();
+      }
+      return await close();
+    });
   }
 
   @override

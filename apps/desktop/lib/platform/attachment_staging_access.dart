@@ -39,15 +39,8 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   Future<void> discard(List<String> tokens) async {
     try {
       await rust.discardStagedAttachments(request: request, tokens: tokens);
-    } on rust.BridgeSaveError catch (error) {
-      switch (error) {
-        case rust.BridgeSaveError.invalidHandle:
-        case rust.BridgeSaveError.locked:
-        case rust.BridgeSaveError.staleEpoch:
-          return;
-        default:
-          throw PlatformException(code: 'attachment_unavailable');
-      }
+    } on rust.BridgeSaveError {
+      throw PlatformException(code: 'attachment_unavailable');
     }
   }
 }

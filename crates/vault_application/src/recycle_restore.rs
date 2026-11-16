@@ -1,0 +1,76 @@
+use crate::{CoreHost, SessionToken};
+use vault_domain::{CoreError, RecycleOrigin};
+
+/// Format-specific facts about a group, independent of any restore intent.
+pub struct RecycleGroupLocation {
+    pub id: String,
+    pub path: String,
+    pub recycled: bool,
+    pub origin: Option<RecycleOrigin>,
+}
+
+#[derive(Clone, Copy)]
+pub enum RestoreChoice<'a> {
+    Unselected,
+    Root,
+    Group(&'a str),
+}
+
+pub enum RestorePlan {
+    Original(Option<String>),
+    ChooseDestination,
+    Explicit { group: String, path: Option<String> },
+}
+
+impl CoreHost {
+    pub fn plan_recycle_restore(
+        &self,
+        token: SessionToken,
+        expected_revision: u64,
+        id: &str,
+        group: bool,
+        choice: RestoreChoice<'_>,
+    ) -> Result<RestorePlan, CoreError> {
+        let valid_id = |id: &str| !id.is_empty() && id.len() <= 256 && !id.contains('\0');
+        if !valid_id(id) || matches!(choice, RestoreChoice::Group(id) if !valid_id(id)) {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |document, revision| {
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
+            let origin = if group {
+                document
+                    .recycle_group_location(Some(id))?
+                    .and_then(|group| group.origin)
+            } else {
+                document
+                    .entry_location(id)?
+                    .and_then(|entry| entry.recycle_origin)
+            }
+            .ok_or(CoreError::NotFound)?;
+            match (origin.available, choice) {
+                (true, RestoreChoice::Unselected) => Ok(RestorePlan::Original(origin.path)),
+                (false, RestoreChoice::Unselected) => Ok(RestorePlan::ChooseDestination),
+                // The original has become available. Do not reinterpret an
+                // explicit choice for a different plan.
+                (true, _) => Err(CoreError::Conflict),
+                (false, choice) => {
+                    let destination = match choice {
+                        RestoreChoice::Group(id) => Some(id),
+                        RestoreChoice::Root => None,
+                        RestoreChoice::Unselected => unreachable!(),
+                    };
+                    let target = document
+                        .recycle_group_location(destination)?
+                        .filter(|group| !group.recycled)
+                        .ok_or(CoreError::NotFound)?;
+                    Ok(RestorePlan::Explicit {
+                        group: target.id,
+                        path: destination.map(|_| target.path),
+                    })
+                }
+            }
+        })
+    }
+}

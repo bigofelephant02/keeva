@@ -325,6 +325,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_bridge_attachment_export_scope(dynamic raw);
 
   @protected
+  BridgeAttachmentRetirementScope
+  dco_decode_box_autoadd_bridge_attachment_retirement_scope(dynamic raw);
+
+  @protected
   BridgeBackupLocation dco_decode_box_autoadd_bridge_backup_location(
     dynamic raw,
   );
@@ -424,6 +428,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeRecycleOrigin dco_decode_box_autoadd_bridge_recycle_origin(dynamic raw);
 
   @protected
+  BridgeRecycleRestoreChoice
+  dco_decode_box_autoadd_bridge_recycle_restore_choice(dynamic raw);
+
+  @protected
   BridgeSafeSavePolicy dco_decode_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   );
@@ -506,6 +514,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw);
+
+  @protected
+  BridgeAttachmentRetirementScope dco_decode_bridge_attachment_retirement_scope(
+    dynamic raw,
+  );
 
   @protected
   BridgeAttachmentSummary dco_decode_bridge_attachment_summary(dynamic raw);
@@ -774,6 +787,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecycleOrigin dco_decode_bridge_recycle_origin(dynamic raw);
+
+  @protected
+  BridgeRecycleRestoreChoice dco_decode_bridge_recycle_restore_choice(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeRecycleRestorePlan dco_decode_bridge_recycle_restore_plan(dynamic raw);
 
   @protected
   BridgeSafeSavePolicy dco_decode_bridge_safe_save_policy(dynamic raw);
@@ -1081,6 +1102,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecycleRestoreChoice?
+  dco_decode_opt_box_autoadd_bridge_recycle_restore_choice(dynamic raw);
+
+  @protected
   BridgeSafeSavePolicy? dco_decode_opt_box_autoadd_bridge_safe_save_policy(
     dynamic raw,
   );
@@ -1281,6 +1306,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeAttachmentRetirementScope
+  sse_decode_box_autoadd_bridge_attachment_retirement_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeBackupLocation sse_decode_box_autoadd_bridge_backup_location(
     SseDeserializer deserializer,
   );
@@ -1410,6 +1441,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecycleRestoreChoice
+  sse_decode_box_autoadd_bridge_recycle_restore_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSafeSavePolicy sse_decode_box_autoadd_bridge_safe_save_policy(
     SseDeserializer deserializer,
   );
@@ -1508,6 +1545,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentPage sse_decode_bridge_attachment_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeAttachmentRetirementScope sse_decode_bridge_attachment_retirement_scope(
     SseDeserializer deserializer,
   );
 
@@ -1874,6 +1916,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecycleOrigin sse_decode_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleRestoreChoice sse_decode_bridge_recycle_restore_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleRestorePlan sse_decode_bridge_recycle_restore_plan(
     SseDeserializer deserializer,
   );
 
@@ -2263,6 +2315,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecycleOrigin? sse_decode_opt_box_autoadd_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleRestoreChoice?
+  sse_decode_opt_box_autoadd_bridge_recycle_restore_choice(
     SseDeserializer deserializer,
   );
 
@@ -2695,6 +2753,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_attachment_retirement_scope(
+    BridgeAttachmentRetirementScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_backup_location(
     BridgeBackupLocation self,
     SseSerializer serializer,
@@ -2845,6 +2909,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_recycle_restore_choice(
+    BridgeRecycleRestoreChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_safe_save_policy(
     BridgeSafeSavePolicy self,
     SseSerializer serializer,
@@ -2961,6 +3031,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_attachment_page(
     BridgeAttachmentPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_attachment_retirement_scope(
+    BridgeAttachmentRetirementScope self,
     SseSerializer serializer,
   );
 
@@ -3433,6 +3509,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recycle_restore_choice(
+    BridgeRecycleRestoreChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recycle_restore_plan(
+    BridgeRecycleRestorePlan self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_safe_save_policy(
     BridgeSafeSavePolicy self,
     SseSerializer serializer,
@@ -3900,6 +3988,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_recycle_origin(
     BridgeRecycleOrigin? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_recycle_restore_choice(
+    BridgeRecycleRestoreChoice? self,
     SseSerializer serializer,
   );
 

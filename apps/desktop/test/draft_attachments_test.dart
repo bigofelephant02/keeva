@@ -20,7 +20,10 @@ const item = DraftAttachment(
 
 class _Picker implements AttachmentStagingAccess {
   @override
-  BridgeSafeSaveRequest get request => throw StateError('No Rust grant for this picker');
+  BridgeSafeSaveRequest get request => BridgeSafeSaveRequest(
+    hostHandle: BigInt.one, sessionHandle: BigInt.two, epoch: BigInt.from(3),
+    writer: BigInt.from(4), registration: BigInt.from(5),
+  );
 
   final result = Completer<Map<String, dynamic>?>();
   final discarded = <String>[];

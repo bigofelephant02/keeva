@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import '../src/rust/api.dart' as core;
 import '../src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 
@@ -51,6 +52,25 @@ PlatformException invalidSafeWriteScope() => PlatformException(
   code: 'save_scope_invalid',
   message: '保存状态已改变，修改仍保留，请重新打开密码库。',
 );
+
+core.BridgeAttachmentRetirementScope attachmentRetirementScope(
+  BridgeUnlockState session,
+) => core.BridgeAttachmentRetirementScope(
+  host: BigInt.from(session.host),
+  session: BigInt.from(session.handle),
+  epoch: BigInt.from(session.epoch),
+);
+
+Future<void> resumeAttachmentRetirements(BridgeUnlockState session) async {
+  try {
+    await core.retryAttachmentRetirements(scope: attachmentRetirementScope(session));
+  } on core.BridgeReadError {
+    throw PlatformException(
+      code: 'attachment_unavailable',
+      message: '无法完成上次附件暂存的清理，请重试。',
+    );
+  }
+}
 
 /// The platform lends existing file authority to a Rust transaction.
 abstract interface class SafeWriteAccess {
@@ -105,6 +125,7 @@ class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefr
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {
+    await resumeAttachmentRetirements(session);
     final Object? raw;
     try {
       raw = await channel.invokeMethod<Object>('saveScopeIdentity', {

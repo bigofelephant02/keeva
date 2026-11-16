@@ -3503,34 +3503,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       String? restorePath;
       if (restoring) {
         bool currentRestore() => valid() && matchesSelection();
-        final BridgeRecycleOrigin? origin;
-        if (group == null) {
-          final detail = await access.detail(id!);
-          if (!currentRestore()) return;
-          if (detail.revision != BigInt.from(confirmedRevision)) {
-            throw PlatformException(code: 'core_10', message: '密码库已改变，请重新选择条目。');
+        Future<BridgeRecycleRestorePlan> plan([WorkspaceGroupChoice? choice]) async {
+          try {
+            return await planRecycleRestore(
+              hostHandle: BigInt.from(current.host),
+              sessionHandle: BigInt.from(current.handle),
+              epoch: BigInt.from(current.epoch),
+              expectedRevision: BigInt.from(confirmedRevision),
+              id: id!,
+              group: group != null,
+              choice: choice == null ? null : BridgeRecycleRestoreChoice(group: choice.group),
+            );
+          } on BridgeReadError catch (failure) {
+            throw switch (failure) {
+              BridgeReadError.conflict => PlatformException(
+                code: 'core_10', message: '密码库已改变，请重新选择条目或分组。',
+              ),
+              BridgeReadError.invalidHandle || BridgeReadError.locked || BridgeReadError.staleEpoch =>
+                PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
+              _ => PlatformException(
+                code: 'restore_origin', message: '无法读取恢复位置，请刷新后重试。',
+              ),
+            };
           }
-          origin = detail.location?.recycleOrigin;
-        } else {
+        }
+        var restore = await plan();
+        if (!currentRestore()) return;
+        if (restore.chooseDestination) {
           if (!groupList.isAtRevision(confirmedRevision)) await loadGroups();
           if (!currentRestore()) return;
-          if (!groupList.isAtRevision(confirmedRevision)) {
-            throw PlatformException(code: 'core_10', message: '密码库已改变，请重新选择分组。');
-          }
-          origin = groupList.index[id]?.recycleOrigin;
-        }
-        if (origin == null) {
-          throw PlatformException(code: 'restore_origin', message: '无法读取原位置，请刷新后重试。');
-        }
-        if (origin.available) {
-          restorePath = origin.path;
-        } else {
-          if (!groupList.isAtRevision(confirmedRevision)) await loadGroups();
-          if (!currentRestore()) return;
-          final root = groupList.groups.where((item) => item.parent == null).firstOrNull;
-          if (root == null || !groupList.isAtRevision(confirmedRevision)) {
-            throw PlatformException(code: 'core_10', message: '无法读取恢复位置，请重试。');
-          }
           final choice = await draftDialogs.show<WorkspaceGroupChoice>(
             context,
             (_) => workspaceGroupPicker(
@@ -3543,9 +3544,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
           );
           if (choice == null || !currentRestore()) return;
-          restoreDestination = choice.group ?? root.id;
-          restorePath = choice.group == null ? '密码库根目录' : groupList.index[choice.group]?.path;
+          restore = await plan(choice);
+          if (!currentRestore()) return;
         }
+        restoreDestination = restore.targetGroup;
+        restorePath = restore.root ? '密码库根目录' : restore.path;
       }
       final label = kind == 'empty_recycle_bin'
           ? '清空回收站'

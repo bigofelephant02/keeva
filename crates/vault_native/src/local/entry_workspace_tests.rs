@@ -348,6 +348,22 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
 }
 
 #[test]
+fn attachment_discard_continues_when_the_inflight_borrow_is_dropped() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = fixture();
+    let token = stage(&fixture, "pending.bin", b"synthetic");
+    let tokens = std::slice::from_ref(&token);
+    let request = fixture.request();
+    let lease = borrow(&request, tokens).unwrap();
+    attachment_staging::discard(&request, tokens).unwrap();
+    assert!(attachment_staging::contains_for_test(&token));
+    assert!(matches!(borrow(&request, tokens), Err(Status::Conflict)));
+    drop(lease);
+    assert!(!attachment_staging::contains_for_test(&token));
+    attachment_staging::discard(&request, tokens).unwrap();
+}
+
+#[test]
 fn revoked_inflight_attachment_copies_keep_global_budget_until_zeroized_drop() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

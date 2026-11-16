@@ -14,6 +14,7 @@ struct Staged {
     registration: u64,
     name: String,
     in_use: bool,
+    discard_on_release: bool,
     bytes: Zeroizing<Vec<u8>>,
 }
 static STAGED: Mutex<BTreeMap<String, Staged>> = Mutex::new(BTreeMap::new());
@@ -91,7 +92,11 @@ impl Drop for AttachmentLease {
         let mut staged = STAGED.lock().unwrap_or_else(|p| p.into_inner());
         for token in &self.tokens {
             if let Some(item) = staged.get_mut(token).filter(|s| matches(s, &self.request)) {
-                item.in_use = false;
+                if item.discard_on_release {
+                    staged.remove(token);
+                } else {
+                    item.in_use = false;
+                }
             }
         }
     }
@@ -118,7 +123,7 @@ pub(crate) fn borrow(
             .get(token)
             .filter(|s| matches(s, request))
             .ok_or(Status::InvalidHandle)?;
-        if item.in_use || !names.insert(&item.name) {
+        if item.in_use || item.discard_on_release || !names.insert(&item.name) {
             return Err(Status::Conflict);
         }
         bytes = bytes
@@ -171,14 +176,17 @@ pub(crate) fn discard(
     let _gate = ADMISSION.lock().map_err(|_| Status::Internal)?;
     validate()?;
     let mut staged = STAGED.lock().map_err(|_| Status::Internal)?;
-    if tokens.iter().any(|t| {
-        staged
-            .get(t)
-            .is_some_and(|s| matches(s, request) && s.in_use)
-    }) {
-        return Err(Status::Conflict);
+    for token in tokens {
+        if let Some(item) = staged.get_mut(token).filter(|item| matches(item, request)) {
+            if item.in_use {
+                // The already-borrowed working copy remains charged and is
+                // zeroized separately. No later borrow can reuse this token.
+                item.discard_on_release = true;
+            } else {
+                staged.remove(token);
+            }
+        }
     }
-    remove_owned_tokens(&mut staged, request, tokens);
     Ok(())
 }
 
@@ -216,6 +224,7 @@ pub(crate) fn stage(
             registration: request.registration,
             name: name.into(),
             in_use: false,
+            discard_on_release: false,
             bytes: Zeroizing::new(bytes.to_vec()),
         },
     );

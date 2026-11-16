@@ -6,7 +6,8 @@ import '../bridge/editing_state.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart'
-    show BridgeAttachmentHandoff, BridgeAttachmentPage, BridgeReadError, BridgeStagedAttachment;
+    show BridgeAttachmentHandoff, BridgeAttachmentPage, BridgeAttachmentRetirementScope,
+        BridgeReadError, BridgeStagedAttachment;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'draft_lifecycle.dart';
@@ -72,9 +73,8 @@ Future<List<DraftAttachment>?> readMoreDraftAttachments({
 
 /// Transport exceptions are carried outside the typed business operation.
 Future<T> attachmentHandoff<T>(
-  Future<T> Function(Future<bool> Function(Future<void> Function()) transport) run, {
-  bool recoveredTransportFailure = false,
-}) async {
+  Future<T> Function(Future<bool> Function(Future<void> Function()) transport) run,
+) async {
   Object? failure;
   StackTrace? trace;
   Future<bool> transport(Future<void> Function() action) async {
@@ -90,7 +90,7 @@ Future<T> attachmentHandoff<T>(
 
   try {
     final result = await run(transport);
-    if (failure != null && !recoveredTransportFailure) {
+    if (failure != null) {
       Error.throwWithStackTrace(failure!, trace!);
     }
     return result;
@@ -105,12 +105,28 @@ Future<T> attachmentHandoff<T>(
   }
 }
 
+Future<bool> _attachmentCleanupEffect(Future<void> Function() execute) async {
+  try {
+    await execute();
+    return true;
+  } catch (_) {
+    // Rust retains the exact cleanup effect until the platform confirms it.
+    return false;
+  }
+}
+
 Future<DraftAttachment?> stageDraftAttachment({
   required AttachmentStagingAccess access,
   required bool Function() isCurrent,
   required BridgeAttachmentHandoff owner,
 }) async {
+  final request = access.request;
   final attachment = await attachmentHandoff((transport) => owner.pick(
+    scope: BridgeAttachmentRetirementScope(
+      host: request.hostHandle,
+      session: request.sessionHandle,
+      epoch: request.epoch,
+    ),
     current: () async => isCurrent(),
     select: () async {
       Map<Object?, Object?>? raw;
@@ -135,7 +151,7 @@ Future<DraftAttachment?> stageDraftAttachment({
         token: token is String ? token : null,
       );
     },
-    discard: (tokens) => transport(() => access.discard(tokens)),
+    discard: (tokens) => _attachmentCleanupEffect(() => access.discard(tokens)),
   ));
   if (attachment == null) return null;
   return DraftAttachment(
@@ -148,15 +164,16 @@ Future<DraftAttachment?> stageDraftAttachment({
 Future<void> closeAttachmentHandoff(
   BridgeAttachmentHandoff owner, {
   required AttachmentStagingAccess? staging,
+  required BridgeUnlockState session,
   required Future<void> Function() close,
   bool consumed = false,
-}) => attachmentHandoff(
-  (transport) => owner.close(
-    consumed: consumed,
-    discard: (tokens) => staging == null ? Future.value(false) : transport(() => staging.discard(tokens)),
-    close: () => transport(close),
-  ),
-  recoveredTransportFailure: true,
+}) => owner.close(
+  scope: attachmentRetirementScope(session),
+  consumed: consumed,
+  discard: (tokens) => staging == null
+      ? Future.value(false)
+      : _attachmentCleanupEffect(() => staging.discard(tokens)),
+  close: () => _attachmentCleanupEffect(close),
 );
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.
@@ -261,9 +278,10 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
       unawaited(closeAttachmentHandoff(
         owner,
         staging: staging,
+        session: grant.session,
         consumed: consumed,
         close: () => grant.writer.close(grant.session),
-      ).catchError((Object _) {}, test: (error) => error is Exception));
+      ));
     }
   }
 

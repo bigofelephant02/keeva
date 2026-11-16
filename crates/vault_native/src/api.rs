@@ -827,11 +827,7 @@ pub fn discard_staged_attachments(
     {
         let code =
             super::guard(|| super::local::discard_staged_attachments_typed(&request, &tokens));
-        if code == 0 {
-            Ok(())
-        } else {
-            Err(save_error_from_code(code))
-        }
+        attachment_discard_receipt(code)
     }
     #[cfg(all(windows, feature = "windows-local-write"))]
     {
@@ -840,12 +836,23 @@ pub fn discard_staged_attachments(
                 super::document_entry::windows_save_scope::validate_attachment_request(&request)
             })
         });
-        if status == 0 { Ok(()) } else { Err(save_error_from_code(status)) }
+        attachment_discard_receipt(status)
     }
     #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (request, tokens);
         Err(BridgeSaveError::UnsupportedFormat)
+    }
+}
+
+#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+fn attachment_discard_receipt(code: u32) -> Result<(), BridgeSaveError> {
+    match code {
+        0 => Ok(()),
+        _ => match save_error_from_code(code) {
+            BridgeSaveError::InvalidHandle | BridgeSaveError::Locked | BridgeSaveError::StaleEpoch => Ok(()),
+            error => Err(error),
+        },
     }
 }
 
@@ -855,34 +862,48 @@ pub struct BridgeStagedAttachment {
     pub token: Option<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct BridgeAttachmentRetirementScope {
+    pub host: u64,
+    pub session: u64,
+    pub epoch: u64,
+}
+
+pub async fn retry_attachment_retirements(
+    scope: BridgeAttachmentRetirementScope,
+) -> Result<(), BridgeReadError> {
+    super::attachment_handoff::retry(scope).await
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
     owner: std::sync::Mutex<super::attachment_handoff::Owner>,
-    retirement: flutter_rust_bridge::for_generated::futures::lock::Mutex<()>,
 }
 
 impl BridgeAttachmentHandoff {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { owner: Default::default(), retirement: Default::default() }
+        Self { owner: Default::default() }
     }
 
     pub async fn pick(
         &self,
+        scope: BridgeAttachmentRetirementScope,
         select: impl Fn() -> DartFnFuture<Option<BridgeStagedAttachment>>,
-        discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
+        discard: impl Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync + 'static,
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<Option<BridgeStagedAttachment>, BridgeReadError> {
-        if !current().await { return Ok(None) }
+        if !current().await || !super::attachment_handoff::live(&scope) { return Ok(None) }
+        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.bind_scope(scope)?;
         let Some(item) = select().await else { return Ok(None) };
-        let live = current().await;
+        let live = current().await && super::attachment_handoff::live(&scope);
         let admission = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.admit(&item, live);
         match admission {
             super::attachment_handoff::Admission::Accepted => Ok(Some(item)),
             super::attachment_handoff::Admission::Duplicate => Ok(None),
             super::attachment_handoff::Admission::Rejected => {
                 if let Some(token) = item.token.filter(|token| !token.is_empty()) {
-                    if !discard(vec![token]).await { return Err(BridgeReadError::StorageUnavailable) }
+                    super::attachment_handoff::enqueue(scope, vec![token], Box::new(discard), None).await?;
                 }
                 if live { Err(BridgeReadError::InvalidArgument) } else { Ok(None) }
             }
@@ -918,21 +939,19 @@ impl BridgeAttachmentHandoff {
 
     pub async fn close(
         &self,
+        scope: BridgeAttachmentRetirementScope,
         consumed: bool,
-        discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
-        close: impl Fn() -> DartFnFuture<bool>,
+        discard: impl Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync + 'static,
+        close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     ) -> Result<(), BridgeReadError> {
-        let _guard = self.retirement.lock().await;
-        let tokens = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.begin_close(consumed);
-        let Some(tokens) = tokens else { return Ok(()) };
-        if !tokens.is_empty() && !discard(tokens.clone()).await && !discard(tokens).await {
-            return Err(BridgeReadError::StorageUnavailable);
+        let tokens = {
+            let mut owner = self.owner.lock().map_err(|_| BridgeReadError::Internal)?;
+            owner.bind_scope(scope)?;
+            owner.retire(consumed)
+        };
+        if let Some(tokens) = tokens {
+            super::attachment_handoff::enqueue(scope, tokens, Box::new(discard), Some(Box::new(close))).await?;
         }
-        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.confirm_discard();
-        if !close().await && !close().await {
-            return Err(BridgeReadError::StorageUnavailable);
-        }
-        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.confirm_close();
         Ok(())
     }
 }
@@ -1945,6 +1964,46 @@ pub fn query_entry_detail(
             },
         }),
     })
+}
+
+pub struct BridgeRecycleRestoreChoice {
+    pub group: Option<String>,
+}
+
+pub struct BridgeRecycleRestorePlan {
+    pub choose_destination: bool,
+    pub target_group: Option<String>,
+    pub path: Option<String>,
+    pub root: bool,
+}
+
+pub fn plan_recycle_restore(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    expected_revision: u64,
+    id: String,
+    group: bool,
+    choice: Option<BridgeRecycleRestoreChoice>,
+) -> Result<BridgeRecycleRestorePlan, BridgeReadError> {
+    use vault_application::recycle_restore::{RestoreChoice, RestorePlan};
+    let choice = match choice.as_ref().map(|choice| choice.group.as_deref()) {
+        None => RestoreChoice::Unselected,
+        Some(None) => RestoreChoice::Root,
+        Some(Some(id)) => RestoreChoice::Group(id),
+    };
+    let host = super::hosts().get(host_handle)?;
+    let token = vault_application::SessionToken { handle: session_handle, epoch };
+    let plan = host.plan_recycle_restore(token, expected_revision, &id, group, choice)?;
+    let (choose_destination, target_group, path, root) = match plan {
+        RestorePlan::Original(path) => (false, None, path, false),
+        RestorePlan::ChooseDestination => (true, None, None, false),
+        RestorePlan::Explicit { group, path } => {
+            let root = path.is_none();
+            (false, Some(group), path, root)
+        }
+    };
+    Ok(BridgeRecycleRestorePlan { choose_destination, target_group, path, root })
 }
 
 pub fn query_group_page(

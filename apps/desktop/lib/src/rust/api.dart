@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_host_state`, `release_one`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `attachment_discard_receipt`, `editing_authorization_error`, `project_host_state`, `recovery_unlock_error`, `release_one`, `run_save_state`, `save_error_from_code`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -320,6 +320,10 @@ Future<void> discardStagedAttachments({
   request: request,
   tokens: tokens,
 );
+
+Future<void> retryAttachmentRetirements({
+  required BridgeAttachmentRetirementScope scope,
+}) => RustLib.instance.api.crateApiRetryAttachmentRetirements(scope: scope);
 
 /// Current save metadata from the exact existing writer; performs no FD IO.
 Future<BridgeSaveState> querySaveState({
@@ -683,6 +687,24 @@ Future<BridgeEntryDetail> queryEntryDetail({
   sessionHandle: sessionHandle,
   epoch: epoch,
   entryId: entryId,
+);
+
+Future<BridgeRecycleRestorePlan> planRecycleRestore({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BigInt expectedRevision,
+  required String id,
+  required bool group,
+  BridgeRecycleRestoreChoice? choice,
+}) => RustLib.instance.api.crateApiPlanRecycleRestore(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  id: id,
+  group: group,
+  choice: choice,
 );
 
 Future<BridgeGroupPage> queryGroupPage({
@@ -1361,6 +1383,7 @@ abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
   });
 
   Future<void> close({
+    required BridgeAttachmentRetirementScope scope,
     required bool consumed,
     required FutureOr<bool> Function(List<String>) discard,
     required FutureOr<bool> Function() close,
@@ -1370,6 +1393,7 @@ abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
       RustLib.instance.api.crateApiBridgeAttachmentHandoffNew();
 
   Future<BridgeStagedAttachment?> pick({
+    required BridgeAttachmentRetirementScope scope,
     required FutureOr<BridgeStagedAttachment?> Function() select,
     required FutureOr<bool> Function(List<String>) discard,
     required FutureOr<bool> Function() current,
@@ -1636,6 +1660,30 @@ class BridgeAttachmentPage {
           total == other.total &&
           offset == other.offset &&
           attachments == other.attachments;
+}
+
+class BridgeAttachmentRetirementScope {
+  final BigInt host;
+  final BigInt session;
+  final BigInt epoch;
+
+  const BridgeAttachmentRetirementScope({
+    required this.host,
+    required this.session,
+    required this.epoch,
+  });
+
+  @override
+  int get hashCode => host.hashCode ^ session.hashCode ^ epoch.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAttachmentRetirementScope &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          session == other.session &&
+          epoch == other.epoch;
 }
 
 class BridgeAttachmentSummary {
@@ -3356,6 +3404,53 @@ class BridgeRecycleOrigin {
           runtimeType == other.runtimeType &&
           path == other.path &&
           available == other.available;
+}
+
+class BridgeRecycleRestoreChoice {
+  final String? group;
+
+  const BridgeRecycleRestoreChoice({this.group});
+
+  @override
+  int get hashCode => group.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecycleRestoreChoice &&
+          runtimeType == other.runtimeType &&
+          group == other.group;
+}
+
+class BridgeRecycleRestorePlan {
+  final bool chooseDestination;
+  final String? targetGroup;
+  final String? path;
+  final bool root;
+
+  const BridgeRecycleRestorePlan({
+    required this.chooseDestination,
+    this.targetGroup,
+    this.path,
+    required this.root,
+  });
+
+  @override
+  int get hashCode =>
+      chooseDestination.hashCode ^
+      targetGroup.hashCode ^
+      path.hashCode ^
+      root.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecycleRestorePlan &&
+          runtimeType == other.runtimeType &&
+          chooseDestination == other.chooseDestination &&
+          targetGroup == other.targetGroup &&
+          path == other.path &&
+          root == other.root;
 }
 
 class BridgeSafeSavePolicy {

@@ -185,6 +185,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
   Future<void>? _closing;
+  bool _retired = false;
   Completer<void>? _released;
 
   // Rust registers a single port per writer, including temporary read scopes.
@@ -199,7 +200,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     final released = _released = Completer<void>();
     _queued[key] = released.future;
     if (previous != null) await previous;
-    if (_closing != null) return null;
+    if (_retired) return null;
     try {
       return await channel.invokeMethod<int>('prepareDocumentSaveScope', {
         ..._arguments(session),
@@ -231,14 +232,15 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {
+    await resumeAttachmentRetirements(session);
     final owner = _identity(session);
-    if (_closing != null || (_owner != null && _owner != owner)) {
+    if (_retired || (_owner != null && _owner != owner)) {
       throw PlatformException(code: 'stale');
     }
     _owner = owner;
     final request = _registration ??= _register(session);
     final id = await request;
-    if (_closing != null) throw PlatformException(code: 'stale');
+    if (_retired) throw PlatformException(code: 'stale');
     if (id == null) throw invalidSafeWriteScope();
     return SafeWriteScope.fromPlatform(
       session: session,
@@ -255,7 +257,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
     BridgeUnlockState session,
   ) async {
     final grant = await scope(session);
-    if (_closing != null) throw PlatformException(code: 'stale');
+    if (_retired) throw PlatformException(code: 'stale');
     return ChannelAttachmentStagingAccess(channel, grant.request);
   }
 
@@ -266,7 +268,11 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
         PlatformException(code: 'stale', message: '写入授权已不属于当前密码库会话。'),
       );
     }
-    return _closing ??= _close(session);
+    _retired = true;
+    return _closing ??= _close(session).onError((Object error, StackTrace trace) {
+      _closing = null;
+      Error.throwWithStackTrace(error, trace);
+    });
   }
 
   Future<void> _close(BridgeUnlockState session) async {
@@ -290,6 +296,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
       );
     } finally {
       final released = _released;
+      _released = null;
       if (released != null) {
         final key = _queueKey(session);
         if (identical(_queued[key], released.future)) _queued.remove(key);

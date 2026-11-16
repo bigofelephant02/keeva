@@ -19,6 +19,7 @@ pub mod events;
 pub mod password;
 pub mod quick_unlock;
 pub mod recovery_retirement;
+pub mod recycle_restore;
 pub mod source;
 mod source_snapshot;
 pub mod workspace_entries;
@@ -138,6 +139,13 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
     fn attachment_bytes(&self, _id: &str, _name: &str) -> Result<&[u8], CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
+    fn recycle_group_location(
+        &self,
+        _id: Option<&str>,
+    ) -> Result<Option<recycle_restore::RecycleGroupLocation>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 

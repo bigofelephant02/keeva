@@ -475,6 +475,30 @@ impl VaultDocument for KdbxDocument {
         editing::stage_entry(self, edit)
     }
 
+    fn recycle_group_location(
+        &self,
+        id: Option<&str>,
+    ) -> Result<Option<vault_application::recycle_restore::RecycleGroupLocation>, CoreError> {
+        let id = match id {
+            Some(id) => keepass::db::GroupId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?),
+            None => self.database.root().id(),
+        };
+        let Some(group) = self.database.group(id) else {
+            return Ok(None);
+        };
+        let bin = recycle::bin(&self.database);
+        let recycled = bin.is_some_and(|bin| recycle::under(&self.database, id, bin));
+        let origin = bin.filter(|bin| recycled && *bin != id)
+            .map(|bin| recycle::origin(&self.database, recycle::group_original_parent(&group, bin), bin))
+            .transpose()?;
+        Ok(Some(vault_application::recycle_restore::RecycleGroupLocation {
+            id: id.uuid().to_string(),
+            path: if recycled { String::new() } else { recycle::group_path(&self.database, id, None)? },
+            recycled,
+            origin,
+        }))
+    }
+
     fn groups(
         &self,
         offset: u64,

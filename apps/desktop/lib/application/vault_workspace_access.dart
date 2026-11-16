@@ -12,6 +12,7 @@ import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
 import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
+import '../platform/attachment_staging_access.dart' show AttachmentStagingAccess;
 import '../platform/safe_write_access.dart';
 import '../platform/contracts.dart' show PlatformServices;
 
@@ -412,48 +413,51 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool current() => active && isSelected();
     if (!current()) return null;
     final access = requireAttachmentWriteAccess(_requireWriteAccess()());
-    return withWriteAccess(session, access, () async {
-      final staging = await access.attachmentStaging(session);
+    final owner = core.BridgeAttachmentHandoff();
+    AttachmentStagingAccess? staging;
+    final targetSession = session;
+    Future<void> retire() => closeAttachmentHandoff(
+      owner,
+      staging: staging,
+      session: targetSession,
+      close: () => closeWriteAccess(targetSession, access),
+    );
+    try {
+      final grant = await access.attachmentStaging(session);
+      staging = grant;
       if (!current()) return null;
-      final owner = core.BridgeAttachmentHandoff();
-      try {
-        final attachment = await stageDraftAttachment(
-          access: staging,
-          isCurrent: current,
-          owner: owner,
-        );
-        if (attachment == null || !current()) return null;
-        final token = attachment.token!;
-        return await use(() async {
-          final accepted = await attachmentHandoff((transport) => owner.accept(
-            token: token,
-            apply: () async {
-              BigInt? result;
-              await transport(() async {
-                final value = await addEntryAttachment(
-                  session, revision, id, token,
-                  scope: SafeWriteScope(request: staging.request), isCurrent: current,
-                );
-                result = BigInt.from(value);
-              });
-              return result;
-            },
-          ));
-          if (accepted == null) {
-            throw PlatformException(code: 'core_4', message: '操作已失效，请重试');
-          }
-          if (current()) onAccepted?.call(accepted.toInt());
-          await closeAttachmentHandoff(
-            owner, staging: staging, close: () => closeWriteAccess(session, access),
-          );
-          return accepted.toInt();
-        });
-      } finally {
-        await closeAttachmentHandoff(
-          owner, staging: staging, close: () => closeWriteAccess(session, access),
-        );
-      }
-    });
+      final attachment = await stageDraftAttachment(
+        access: grant,
+        isCurrent: current,
+        owner: owner,
+      );
+      if (attachment == null || !current()) return null;
+      final token = attachment.token!;
+      return await use(() async {
+        final accepted = await attachmentHandoff((transport) => owner.accept(
+          token: token,
+          apply: () async {
+            BigInt? result;
+            await transport(() async {
+              final value = await addEntryAttachment(
+                session, revision, id, token,
+                scope: SafeWriteScope(request: grant.request), isCurrent: current,
+              );
+              result = BigInt.from(value);
+            });
+            return result;
+          },
+        ));
+        if (accepted == null) {
+          throw PlatformException(code: 'core_4', message: '操作已失效，请重试');
+        }
+        if (current()) onAccepted?.call(accepted.toInt());
+        await retire();
+        return accepted.toInt();
+      });
+    } finally {
+      await retire();
+    }
   }
 
   Future<int> _mutateHistory(

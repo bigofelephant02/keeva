@@ -1,5 +1,11 @@
-use crate::api::BridgeStagedAttachment;
-use std::collections::BTreeSet;
+use crate::api::{
+    BridgeAttachmentRetirementScope as Scope, BridgeReadError, BridgeStagedAttachment,
+};
+use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, Mutex},
+};
 
 pub(crate) enum Admission {
     Accepted,
@@ -10,11 +16,19 @@ pub(crate) enum Admission {
 #[derive(Default)]
 pub(crate) struct Owner {
     tokens: BTreeSet<String>,
+    scope: Option<Scope>,
     retired: bool,
-    closed: bool,
 }
 
 impl Owner {
+    pub(crate) fn bind_scope(&mut self, scope: Scope) -> Result<(), BridgeReadError> {
+        if *self.scope.get_or_insert(scope) == scope {
+            Ok(())
+        } else {
+            Err(BridgeReadError::InvalidHandle)
+        }
+    }
+
     pub(crate) fn admit(&mut self, item: &BridgeStagedAttachment, live: bool) -> Admission {
         let Some(token) = item.token.as_ref().filter(|token| !token.is_empty()) else {
             return Admission::Rejected;
@@ -37,26 +51,172 @@ impl Owner {
         self.tokens.remove(token)
     }
 
-    pub(crate) fn begin_close(&mut self, consumed: bool) -> Option<Vec<String>> {
-        self.retired = true;
-        if consumed {
-            self.tokens.clear();
+    pub(crate) fn retire(&mut self, consumed: bool) -> Option<Vec<String>> {
+        if std::mem::replace(&mut self.retired, true) {
+            return None;
         }
-        (!self.closed).then(|| self.tokens.iter().cloned().collect())
+        let tokens = std::mem::take(&mut self.tokens);
+        Some(if consumed {
+            Vec::new()
+        } else {
+            tokens.into_iter().collect()
+        })
     }
+}
 
-    pub(crate) fn confirm_discard(&mut self) {
-        self.tokens.clear();
-    }
+type Discard = Box<dyn Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync>;
+type Close = Box<dyn Fn() -> DartFnFuture<bool> + Send + Sync>;
 
-    pub(crate) fn confirm_close(&mut self) {
-        self.closed = true;
+struct Effects {
+    tokens: Vec<String>,
+    discard: Discard,
+    close: Option<Close>,
+}
+
+struct Retirement {
+    scope: Scope,
+    effects: AsyncMutex<Effects>,
+}
+
+static PENDING: Mutex<Vec<Arc<Retirement>>> = Mutex::new(Vec::new());
+
+pub(crate) fn live(scope: &Scope) -> bool {
+    crate::hosts().get(scope.host).is_ok_and(|host| {
+        host.session_revision(vault_application::SessionToken {
+            handle: scope.session,
+            epoch: scope.epoch,
+        })
+        .is_ok()
+    })
+}
+
+pub(crate) fn revoke(host: u64, session: Option<(u64, Option<u64>)>) {
+    PENDING
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .retain(|pending| {
+            pending.scope.host != host
+                || session.is_some_and(|(session, epoch)| {
+                    pending.scope.session != session
+                        || epoch.is_some_and(|epoch| pending.scope.epoch != epoch)
+                })
+        });
+}
+
+async fn finish(
+    pending: &Arc<Retirement>,
+    live: impl Fn(&Scope) -> bool,
+) -> Result<bool, BridgeReadError> {
+    let mut effects = pending.effects.lock().await;
+    if live(&pending.scope) {
+        if !effects.tokens.is_empty() {
+            if !(effects.discard)(effects.tokens.clone()).await {
+                return Ok(false);
+            }
+            effects.tokens.clear();
+        }
+        if live(&pending.scope)
+            && let Some(close) = &effects.close
+            && !close().await
+        {
+            return Ok(false);
+        }
     }
+    effects.tokens.clear();
+    effects.close = None;
+    PENDING
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?
+        .retain(|queued| !Arc::ptr_eq(queued, pending));
+    Ok(true)
+}
+
+pub(crate) async fn enqueue(
+    scope: Scope,
+    tokens: Vec<String>,
+    discard: Discard,
+    close: Option<Close>,
+) -> Result<(), BridgeReadError> {
+    let pending = Arc::new(Retirement {
+        scope,
+        effects: AsyncMutex::new(Effects {
+            tokens,
+            discard,
+            close,
+        }),
+    });
+    {
+        let mut queue = PENDING.lock().map_err(|_| BridgeReadError::Internal)?;
+        if !live(&pending.scope) {
+            return Ok(());
+        }
+        queue.push(pending.clone());
+    }
+    // Failure leaves the exact job in Rust. The next scope acquisition
+    // retries it before borrowing any new writer for this session.
+    let _ = finish(&pending, live).await?;
+    Ok(())
+}
+
+pub(crate) async fn retry(scope: Scope) -> Result<(), BridgeReadError> {
+    let jobs: Vec<_> = PENDING
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?
+        .iter()
+        .filter(|pending| pending.scope == scope)
+        .cloned()
+        .collect();
+    for pending in jobs {
+        if !finish(&pending, live).await? {
+            return Err(BridgeReadError::StorageUnavailable);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_close_keeps_the_receipt_without_replaying_discard() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let discards = Arc::new(AtomicUsize::new(0));
+        let closes = Arc::new(AtomicUsize::new(0));
+        let pending = Arc::new(Retirement {
+            scope: Scope {
+                host: 1,
+                session: 2,
+                epoch: 3,
+            },
+            effects: AsyncMutex::new(Effects {
+                tokens: vec!["synthetic".into()],
+                discard: Box::new({
+                    let discards = discards.clone();
+                    move |_| {
+                        Box::pin(std::future::ready(
+                            discards.fetch_add(1, Ordering::SeqCst) == 0,
+                        ))
+                    }
+                }),
+                close: Some(Box::new({
+                    let closes = closes.clone();
+                    move || {
+                        Box::pin(std::future::ready(
+                            closes.fetch_add(1, Ordering::SeqCst) > 0,
+                        ))
+                    }
+                })),
+            }),
+        });
+        assert!(!block_on(finish(&pending, |_| true)).unwrap());
+        assert!(block_on(finish(&pending, |_| true)).unwrap());
+        assert!(block_on(finish(&pending, |_| false)).unwrap());
+        assert_eq!(discards.load(Ordering::SeqCst), 1);
+        assert_eq!(closes.load(Ordering::SeqCst), 2);
+    }
 
     #[test]
     fn retirement_rejects_late_results_and_only_releases_unconsumed_tokens() {
@@ -66,16 +226,24 @@ mod tests {
             token: Some(token.into()),
         };
         let mut owner = Owner::default();
-        assert!(matches!(owner.admit(&attachment("apply"), true), Admission::Accepted));
-        assert!(matches!(owner.admit(&attachment("apply"), true), Admission::Duplicate));
-        assert!(matches!(owner.admit(&attachment("remove"), true), Admission::Accepted));
+        assert!(matches!(
+            owner.admit(&attachment("apply"), true),
+            Admission::Accepted
+        ));
+        assert!(matches!(
+            owner.admit(&attachment("apply"), true),
+            Admission::Duplicate
+        ));
+        assert!(matches!(
+            owner.admit(&attachment("remove"), true),
+            Admission::Accepted
+        ));
         assert!(owner.transfer("apply"));
-        assert_eq!(owner.begin_close(false), Some(vec!["remove".into()]));
-        assert!(matches!(owner.admit(&attachment("late"), true), Admission::Rejected));
-        assert_eq!(owner.begin_close(false), Some(vec!["remove".into()]));
-        owner.confirm_discard();
-        assert_eq!(owner.begin_close(false), Some(Vec::new()));
-        owner.confirm_close();
-        assert_eq!(owner.begin_close(false), None);
+        assert_eq!(owner.retire(false), Some(vec!["remove".into()]));
+        assert!(matches!(
+            owner.admit(&attachment("late"), true),
+            Admission::Rejected
+        ));
+        assert_eq!(owner.retire(false), None);
     }
 }

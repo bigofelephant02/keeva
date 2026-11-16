@@ -406,6 +406,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 }
 
 fn retire_host_capabilities(handle: u64) {
+    attachment_handoff::revoke(handle, None);
     #[cfg(windows)]
     document_entry::clear_paths(handle);
     #[cfg(windows)]
@@ -472,6 +473,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         {
             local::attachment_lifecycle(|| {
                 let result = host(handle)?.lock_all().map_err(Status::from);
+                attachment_handoff::revoke(handle, None);
                 local::clear_staged_host(Some(handle));
                 local::clear_source_registrations(Some(handle));
                 typed_website::clear_host(Some(handle));
@@ -482,6 +484,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         #[cfg(not(all(unix, feature = "local-product")))]
         {
             let result = host(handle)?.lock_all().map_err(Status::from);
+            attachment_handoff::revoke(handle, None);
             typed_website::clear_host(Some(handle));
             typed_unlock::attempts::clear(Some(handle));
             result
@@ -500,6 +503,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
     {
         local::attachment_lifecycle(|| {
             let result = hosts().get(handle)?.lock_sessions();
+            attachment_handoff::revoke(handle, None);
             local::clear_staged_host(Some(handle));
             local::clear_source_registrations(Some(handle));
             typed_website::clear_host(Some(handle));
@@ -510,6 +514,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
     #[cfg(not(all(unix, feature = "local-product")))]
     {
         let result = hosts().get(handle)?.lock_sessions();
+        attachment_handoff::revoke(handle, None);
         #[cfg(windows)]
         {
             #[cfg(any(test, feature = "windows-local-write"))]
@@ -954,6 +959,7 @@ pub unsafe extern "C" fn kl_session_lock(
         })?;
         #[cfg(not(all(unix, feature = "local-product")))]
         let status = host(host_handle)?.lock(session).map_err(Status::from)?;
+        attachment_handoff::revoke(host_handle, Some((session, None)));
         typed_website::clear_session(host_handle, session);
         unsafe {
             out_status.write(KlSessionStatus {
@@ -974,6 +980,7 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
         {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?.close(session).map_err(Status::from);
+                attachment_handoff::revoke(host_handle, Some((session, None)));
                 local::clear_staged_session(host_handle, session);
                 local::clear_source_registrations(Some(host_handle));
                 typed_website::clear_session(host_handle, session);
@@ -983,6 +990,7 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
         #[cfg(not(all(unix, feature = "local-product")))]
         {
             let result = host(host_handle)?.close(session).map_err(Status::from);
+            attachment_handoff::revoke(host_handle, Some((session, None)));
             typed_website::clear_session(host_handle, session);
             result
         }
@@ -1003,6 +1011,7 @@ fn close_session_token_in(
 ) -> Result<(), CoreError> {
     let close = || {
         host.close_token(token)?;
+        attachment_handoff::revoke(host_handle, Some((token.handle, Some(token.epoch))));
         #[cfg(all(windows, any(test, feature = "windows-local-write")))]
         document_entry::windows_save_scope::clear_session(host_handle, token);
         typed_website::clear_session(host_handle, token.handle);
