@@ -2,7 +2,7 @@
 //! imported from a journal. OS cleanup runs only after Core's disk proofs and
 //! outside admission/configuration locks, using the registered noninteractive
 //! exact-ownership delete capability.
-use super::ProtectedKeychainProvider;
+use super::{ProtectedKeychainProvider, workspace::DirectoryIdentity};
 use std::{
     collections::BTreeMap,
     sync::{
@@ -15,7 +15,7 @@ use vault_application::quick_unlock::{
     recover_enrollment_journal, retry_revoked_cleanup,
 };
 use vault_domain::CoreError;
-type Key = ((u64, u64), (u64, u64));
+type Key = (DirectoryIdentity, DirectoryIdentity);
 struct State {
     records: Option<Vec<RecoveredEnrollment>>,
     admitted: bool,

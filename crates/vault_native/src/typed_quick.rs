@@ -1,5 +1,4 @@
 //! Typed product coordination over Core-owned configuration and source attempts.
-#![cfg(all(unix, feature = "local-product"))]
 use crate::api::{
     BridgeQuickUnlockError as Error, BridgeQuickUnlockState as View, BridgeUnlockError,
     BridgeVaultUnlock,
@@ -521,16 +520,13 @@ pub(crate) fn authenticate(
     result.map_err(|e| failure.unwrap_or_else(|| unlock_error(e)))
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, any(target_os = "macos", windows)))]
 mod tests {
     use super::*;
     use crate::protected_keychain::callbacks::{KlProtectedKeychainCallbacks, Visitor};
-    use std::{
-        ffi::c_void,
-        fs::File,
-        os::{fd::AsRawFd, unix::fs::PermissionsExt},
-        sync::atomic::{AtomicBool, Ordering},
-    };
+    use std::{ffi::c_void, sync::atomic::{AtomicBool, Ordering}};
+    #[cfg(target_os = "macos")]
+    use std::{fs::File, os::{fd::AsRawFd, unix::fs::PermissionsExt}};
     type Item = ([u8; 32], zeroize::Zeroizing<Vec<u8>>);
     #[derive(Default)]
     struct Fake(Mutex<BTreeMap<[u8; 64], Item>>);
@@ -641,12 +637,34 @@ mod tests {
             -25300
         }
     }
+    #[cfg(target_os = "macos")]
+    fn unix_metadata(owner: u64, source: u64, stable: &[u8; 32]) -> (tempfile::TempDir, tempfile::TempDir) {
+        let journal = tempfile::tempdir().unwrap();
+        let config = tempfile::tempdir().unwrap();
+        for path in [journal.path(), config.path()] {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        let journal_fd = File::open(journal.path()).unwrap();
+        let config_fd = File::open(config.path()).unwrap();
+        assert_eq!(
+            unsafe {
+                workspace::kl_quick_source_attach(
+                    owner, source, stable.as_ptr(), journal_fd.as_raw_fd(), config_fd.as_raw_fd(),
+                )
+            },
+            0
+        );
+        (journal, config)
+    }
+
     struct Fixture {
         owner: u64,
         source: u64,
         host: Arc<CoreHost>,
         token: SessionToken,
+        #[cfg(target_os = "macos")]
         _journal: tempfile::TempDir,
+        #[cfg(target_os = "macos")]
         _config: tempfile::TempDir,
         _fake: Arc<Fake>,
     }
@@ -666,28 +684,13 @@ mod tests {
             .unwrap();
             let source_read = host.source_read_begin(source).unwrap();
             host.source_read_publish(source_read, &bytes).unwrap();
-            let journal = tempfile::tempdir().unwrap();
-            let config = tempfile::tempdir().unwrap();
-            for p in [journal.path(), config.path()] {
-                std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o700)).unwrap();
-            }
-            let jf = File::open(journal.path()).unwrap();
-            let cf = File::open(config.path()).unwrap();
             let mut stable = [1; 32];
             stable[..8]
                 .copy_from_slice(&vault_application::allocate_handle().unwrap().to_le_bytes());
-            assert_eq!(
-                unsafe {
-                    workspace::kl_quick_source_attach(
-                        owner,
-                        source,
-                        stable.as_ptr(),
-                        jf.as_raw_fd(),
-                        cf.as_raw_fd(),
-                    )
-                },
-                0
-            );
+            #[cfg(target_os = "macos")]
+            let (journal, config) = unix_metadata(owner, source, &stable);
+            #[cfg(windows)]
+            workspace::windows_test_metadata::attach(owner, source, host.clone(), stable).unwrap();
             let fake = Arc::new(Fake::default());
             let callbacks = KlProtectedKeychainCallbacks {
                 version: 1,
@@ -722,7 +725,9 @@ mod tests {
                 source,
                 host,
                 token,
+                #[cfg(target_os = "macos")]
                 _journal: journal,
+                #[cfg(target_os = "macos")]
                 _config: config,
                 _fake: fake,
             }
