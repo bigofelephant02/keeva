@@ -53,6 +53,43 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
     try check(code == KL_OK); return source
 }
 private func host() throws -> UInt64 { var host: UInt64 = 0; try check(kl_host_create(&host) == KL_OK); return host }
+private func scopedSelection(_ encrypted: Data) throws {
+    let previous = try host()
+    defer { _ = kl_host_destroy(previous) }
+    let identity = Array(repeating: UInt8(1), count: 32)
+    let wrong = Array(repeating: UInt8(2), count: 32)
+    var revoked: UInt64 = 0, cancelledHost: UInt64 = 0
+    try check(kl_scoped_selection_begin(&revoked) == KL_OK)
+    defer { _ = kl_scoped_selection_revoke(revoked) }
+    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, &cancelledHost) == KL_CONFLICT)
+    try identity.withUnsafeBufferPointer { actual in
+        try wrong.withUnsafeBufferPointer { expected in
+            try check(kl_scoped_selection_ready(revoked, actual.baseAddress, expected.baseAddress) == KL_CONFLICT)
+        }
+        try check(kl_scoped_selection_ready(revoked, actual.baseAddress, actual.baseAddress) == KL_OK)
+    }
+    try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, &cancelledHost) == KL_OK)
+    let cancelledSource = try source(cancelledHost, encrypted)
+    try check(kl_scoped_selection_revoke(revoked) == KL_OK)
+    try check(kl_scoped_selection_commit(revoked, cancelledSource, previous) == KL_STALE_EPOCH)
+    var unused: UInt64 = 0
+    try check(kl_source_create(cancelledHost, &unused) == KL_INVALID_HANDLE)
+    try check(kl_source_create(previous, &unused) == KL_OK)
+
+    var adopted: UInt64 = 0, candidate: UInt64 = 0
+    try check(kl_scoped_selection_begin(&adopted) == KL_OK)
+    defer { _ = kl_scoped_selection_revoke(adopted); _ = kl_host_destroy(candidate) }
+    try identity.withUnsafeBufferPointer {
+        try check(kl_scoped_selection_ready(adopted, $0.baseAddress, nil) == KL_OK)
+    }
+    try check(kl_scoped_selection_prepare(adopted, previous, 0, 0, &candidate) == KL_OK)
+    let prepared = try source(candidate, encrypted)
+    try check(kl_scoped_selection_commit(adopted, prepared, 0) == KL_STALE_EPOCH)
+    try check(kl_scoped_selection_commit(adopted, prepared, previous) == KL_OK)
+    try check(kl_scoped_selection_discard(adopted) == KL_OK)
+    try check(kl_source_create(previous, &unused) == KL_INVALID_HANDLE)
+    try check(kl_source_create(candidate, &unused) == KL_OK)
+}
 private func credentials(_ mode: Int) -> (Data?, Data?) {
     (mode == 2 ? nil : Data((mode == 3 ? "" : "fixture-only").utf8), mode == 0 ? nil : Data(repeating: 7, count: 32))
 }
@@ -639,6 +676,7 @@ struct LocalProductSmoke {
             }
             try check(CommandLine.arguments.count == 5)
             let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
+            try scopedSelection(inputs[0])
             for mode in 0...3 { try roundtrip(inputs[mode], mode) }
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])

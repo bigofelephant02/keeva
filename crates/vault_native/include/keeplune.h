@@ -155,6 +155,25 @@ uint32_t kl_abi_version(void);
  * previous=0 means the first selection. Failure preserves the previous host.
  * Success consumes previous and revokes all its sessions and capabilities. */
 uint32_t kl_adopt_vault_source(uint64_t candidate, uint64_t source, uint64_t previous);
+
+/* Scoped file selection. Rust holds the candidate until commit succeeds.
+ * Commit compares the current host and retires the exact previous host.
+ * Discard closes only an unpublished candidate. Revoke also fences further
+ * file effects. A nonzero candidate_host requires the exact pending owner.
+ * The callback is synchronous, must not unwind or re-enter
+ * this selection API, and must not retain the supplied context. */
+typedef uint32_t (*KlScopedSelectionEffect)(void *context);
+uint32_t kl_scoped_selection_begin(uint64_t *out_ticket);
+/* source and optional expected are 32-byte stable locator identities. */
+uint32_t kl_scoped_selection_ready(uint64_t ticket, const uint8_t *source, const uint8_t *expected);
+uint32_t kl_scoped_selection_prepare(uint64_t ticket, uint64_t previous,
+    uint64_t creation_request, uint64_t creation_registration, uint64_t *out_host);
+uint32_t kl_scoped_selection_commit(uint64_t ticket, uint64_t source, uint64_t current);
+uint32_t kl_scoped_selection_discard(uint64_t ticket);
+uint32_t kl_scoped_selection_revoke(uint64_t ticket);
+uint32_t kl_scoped_selection_effect(uint64_t ticket, uint64_t candidate_host,
+    KlScopedSelectionEffect effect, void *context);
+
 /* V29: set navigation availability for the app's private metadata directory.
  * Disabling atomically clears saved locations and retires old imports. */
 uint32_t kl_set_workspace_navigation_enabled(const uint8_t *directory, size_t len, uint32_t previous, uint32_t enabled, uint32_t *out_clear_legacy);

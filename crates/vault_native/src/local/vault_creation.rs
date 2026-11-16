@@ -406,28 +406,32 @@ pub unsafe extern "C" fn kl_creation_scope_created(
             return Err(Status::InvalidArgument);
         }
         unsafe { out.write(0) };
-        let r = get(owner, registration)?;
-        if r.request_id != request {
-            return Err(Status::InvalidHandle);
-        }
-        let _operation = r
-            .request
-            .operation
-            .try_lock()
-            .map_err(|_| Status::Conflict)?;
-        if !r.verified.load(Ordering::SeqCst) {
-            return Err(Status::Conflict);
-        }
-        let plan = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
-        let plan = plan.as_ref().ok_or(Status::NotFound)?;
-        plan.check(&r.request.creation.host).map_err(Status::from)?;
-        if plan.phase() != NewVaultPhase::Created {
-            return Err(Status::Conflict);
-        }
-        validate(&r)?;
+        verify_created_receipt(owner, request, registration)?;
         unsafe { out.write(1) };
         Ok(())
     })
+}
+pub(crate) fn verify_created_receipt(owner: u64, request: u64, registration: u64) -> Result<(), Status> {
+    let r = get(owner, registration)?;
+    if r.request_id != request {
+        return Err(Status::InvalidHandle);
+    }
+    let _operation = r
+        .request
+        .operation
+        .try_lock()
+        .map_err(|_| Status::Conflict)?;
+    if !r.verified.load(Ordering::SeqCst) {
+        return Err(Status::Conflict);
+    }
+    let plan = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
+    let plan = plan.as_ref().ok_or(Status::NotFound)?;
+    plan.check(&r.request.creation.host).map_err(Status::from)?;
+    if plan.phase() != NewVaultPhase::Created {
+        return Err(Status::Conflict);
+    }
+    validate(&r)?;
+    Ok(())
 }
 #[cfg(test)]
 #[path = "vault_creation_tests.rs"]
