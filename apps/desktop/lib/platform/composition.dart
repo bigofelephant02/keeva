@@ -162,6 +162,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       backupLocation: const ChannelBackupLocationAccess(channel),
+      // The existing shared masked editor has no Windows native input attachment.
+      // TODO: Implement the native secure input capability when available.
       secureInput: (_) => const WindowsSecureInputAccess(),
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
@@ -186,6 +188,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
           'vaultMetadataDirectory',
         ),
         files: files,
+        identifyFileReference: files.identifyFileReference,
         releaseFileReference: files.releaseFileReference,
       ),
       secureInput: AndroidSecureInputAccess.new,

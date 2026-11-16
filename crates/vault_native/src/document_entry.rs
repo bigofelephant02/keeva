@@ -335,8 +335,8 @@ fn persisted_windows_recent(path: &std::path::Path) -> String {
     use crate::api;
     let store = tempfile::tempdir().unwrap();
     let store = store.path().to_str().unwrap().to_owned();
-    api::remember_recent_vault(
-        store.clone(),
+    crate::recent_vaults::remember(
+        store.as_ref(),
         api::BridgeRecentVault {
             reference: path.canonicalize().unwrap().to_str().unwrap().to_owned(),
             filename: path.file_name().unwrap().to_str().unwrap().to_owned(),

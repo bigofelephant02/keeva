@@ -103,7 +103,7 @@ impl CoreHost {
             return Err(CoreError::Conflict);
         }
         let current = session(&state, token)?;
-        if current.encrypted_identity != identity {
+        if current.save_conflict.is_some() || current.encrypted_identity != identity {
             return Err(CoreError::Conflict);
         }
         if state.saves.bindings.values().any(|binding| {

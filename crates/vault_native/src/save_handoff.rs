@@ -104,10 +104,13 @@ where
             error: None,
             failure: None,
         },
-        Err(Failure::Save(error)) => BridgeSaveHandoffResult {
-            saved: None,
-            error: Some(error),
-            failure: None,
+        Err(Failure::Save(error)) => {
+            if matches!(error, BridgeSaveError::Conflict)
+                && let Ok(owner) = crate::hosts().get(host)
+            {
+                let _ = owner.record_save_conflict(vault_application::SessionToken { handle: session, epoch });
+            }
+            BridgeSaveHandoffResult { saved: None, error: Some(error), failure: None }
         },
         Err(Failure::Code(code)) => BridgeSaveHandoffResult {
             saved: None,
@@ -161,4 +164,100 @@ mod tests {
         }
         assert!(renewable("file_access"));
     }
+}
+
+pub(crate) async fn finish_submitted<O, OF, S, SF, C, CF>(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    expected: Option<u64>,
+    observe: O,
+    save: S,
+    current: C,
+) -> Result<BridgeSubmittedSaveResult, BridgeReadError>
+where
+    O: Fn(BridgeSessionWriteState) -> OF,
+    OF: Future<Output = bool>,
+    S: Fn(u64) -> SF,
+    SF: Future<Output = BridgeSubmittedSaveResult>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+{
+    use BridgeSubmittedSaveResult as Outcome;
+    if !current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    let state = query_session_write_state(host, session, epoch)?;
+    let (revision, needs_recovery, dirty) = (state.revision, state.needs_recovery, state.dirty);
+    if !observe(state).await || !current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    if expected.is_some_and(|expected| expected != revision) {
+        return Err(BridgeReadError::Conflict);
+    }
+    if needs_recovery {
+        return Err(BridgeReadError::RecoveryRequired);
+    }
+    if !dirty {
+        return Ok(Outcome::Complete);
+    }
+    let outcome = save(revision).await;
+    if !current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    if outcome == Outcome::Complete {
+        let saved = query_session_write_state(host, session, epoch)?;
+        if saved.dirty || saved.needs_recovery || saved.revision != revision {
+            return Err(BridgeReadError::CommitUncertain);
+        }
+    }
+    Ok(outcome)
+}
+
+pub(crate) async fn conflict_exit<C, CF, R, RF, E, EF, L, LF>(
+    host_id: u64,
+    token: vault_application::SessionToken,
+    host_confirms_exit: bool,
+    supports_exit: bool,
+    confirm: C,
+    retire: R,
+    exit: E,
+    current: L,
+) -> Result<bool, BridgeReadError>
+where
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+    R: Fn() -> RF,
+    RF: Future<Output = bool>,
+    E: Fn() -> EF,
+    EF: Future<Output = bool>,
+    L: Fn() -> LF,
+    LF: Future<Output = bool>,
+{
+    let host = crate::hosts().get(host_id)?;
+    if !current().await {
+        return Ok(false);
+    }
+    let Some(request) = host.begin_save_conflict_exit(token)? else {
+        return Ok(false);
+    };
+    struct ExitRequest<'a>(&'a vault_application::CoreHost, vault_application::SessionToken, u64);
+    impl Drop for ExitRequest<'_> {
+        fn drop(&mut self) {
+            self.0.close_save_conflict_exit(self.1, self.2);
+        }
+    }
+    let _exit_request = ExitRequest(&host, token, request);
+    if !confirm().await || !current().await {
+        return Ok(false);
+    }
+    if !supports_exit {
+        return Err(BridgeReadError::StorageUnavailable);
+    }
+    if host_confirms_exit {
+        host.approve_save_conflict_exit(token, request)?;
+    } else if !retire().await {
+        return Err(BridgeReadError::RetirementUnconfirmed);
+    }
+    Ok(exit().await)
 }

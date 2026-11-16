@@ -383,7 +383,14 @@ pub struct SessionStatus {
 
 type SharedDocument = Arc<Mutex<Box<dyn VaultDocument>>>;
 
+#[derive(Default)]
+struct SaveConflict {
+    exit_request: Option<u64>,
+    exit_approved: bool,
+}
+
 struct Session {
+    save_conflict: Option<SaveConflict>,
     configuration_auth: Option<quick_unlock::configuration::AuthenticationConfigurationWitness>,
     epoch: u64,
     document: Option<SharedDocument>,
@@ -522,6 +529,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             Session {
+                save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,
                 document: Some(Arc::new(Mutex::new(document))),
@@ -850,6 +858,7 @@ impl CoreHost {
                             state.sessions.insert(
                                 handle,
                                 Session {
+                                    save_conflict: None,
                                     configuration_auth: retained_configuration_auth.clone(),
                                     epoch: 1,
                                     document: Some(Arc::new(Mutex::new(document))),
@@ -964,6 +973,69 @@ impl CoreHost {
         }
         Ok(session.revision)
     }
+    pub fn session_save_conflicted(&self, token: SessionToken) -> Result<bool, CoreError> {
+        let mut state = self.state()?;
+        Ok(Self::conflict_session(&mut state, token)?.save_conflict.is_some())
+    }
+
+    pub fn record_save_conflict(&self, token: SessionToken) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        let session = Self::conflict_session(&mut state, token)?;
+        if session.save_conflict.is_none() {
+            session.save_conflict = Some(SaveConflict::default());
+            state.changed()?;
+        }
+        Ok(())
+    }
+
+    pub fn begin_save_conflict_exit(&self, token: SessionToken) -> Result<Option<u64>, CoreError> {
+        let mut state = self.state()?;
+        let conflict = Self::conflict_session(&mut state, token)?
+            .save_conflict.get_or_insert_with(SaveConflict::default);
+        if conflict.exit_request.is_some() {
+            return Ok(None);
+        }
+        let request = allocate_handle()?;
+        conflict.exit_request = Some(request);
+        Ok(Some(request))
+    }
+
+    pub fn approve_save_conflict_exit(&self, token: SessionToken, request: u64) -> Result<(), CoreError> {
+        let mut state = self.state()?;
+        let conflict = Self::conflict_session(&mut state, token)?.save_conflict.as_mut()
+            .filter(|conflict| conflict.exit_request == Some(request))
+            .ok_or(CoreError::StaleEpoch)?;
+        conflict.exit_approved = true;
+        Ok(())
+    }
+
+    pub fn consume_save_conflict_exit(&self, token: SessionToken) -> Result<bool, CoreError> {
+        let mut state = self.state()?;
+        Ok(Self::conflict_session(&mut state, token)?.save_conflict.as_mut()
+            .is_some_and(|conflict| std::mem::take(&mut conflict.exit_approved)))
+    }
+
+    pub fn close_save_conflict_exit(&self, token: SessionToken, request: u64) {
+        if let Ok(mut state) = self.state()
+            && let Ok(session) = Self::conflict_session(&mut state, token)
+            && let Some(conflict) = &mut session.save_conflict
+            && conflict.exit_request == Some(request)
+        {
+            *conflict = SaveConflict::default();
+        }
+    }
+
+    fn conflict_session(state: &mut HostState, token: SessionToken) -> Result<&mut Session, CoreError> {
+        let session = state.sessions.get_mut(&token.handle).ok_or(CoreError::InvalidHandle)?;
+        if session.epoch != token.epoch {
+            return Err(CoreError::StaleEpoch);
+        }
+        if session.document.is_none() {
+            return Err(CoreError::Locked);
+        }
+        Ok(session)
+    }
+
     pub fn write_status(&self, token: SessionToken) -> Result<WriteStatus, CoreError> {
         self.session_write_state(token)
             .map(|snapshot| snapshot.status)

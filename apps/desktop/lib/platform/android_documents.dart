@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../src/rust/api.dart' show documentSnapshotLimit;
 import 'document_files.dart';
 import 'contracts.dart';
 
@@ -38,7 +39,7 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
 
   @override
   Future<SelectedDocument?> choose({String? currentSelection}) async {
-    final raw = await _call('choose');
+    final raw = await _call('choose', {'maximumBytes': documentSnapshotLimit()});
     return raw == null ? null : _decode(raw);
   }
 
@@ -50,6 +51,14 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
   Future<List<VaultFileReference>> legacyFileReferences() async =>
       decodeLegacyVaultReferences(await _invoke('legacyFileReferences'));
 
+  Future<String> identifyFileReference(String selection) async {
+    final value = await _invoke('identifyFileReference', {'id': selection});
+    if (value is! String || value.isEmpty) {
+      throw const PlatformFailure('recent_history', '无法确认所选文件的引用。');
+    }
+    return value;
+  }
+
   Future<void> releaseFileReference(String reference) async {
     if (await _invoke('releaseFileReference', {'reference': reference}) != true) {
       throw const PlatformFailure('recent_history', '未能释放旧文件访问。');
@@ -58,7 +67,9 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
 
   @override
   Future<SelectedDocument> reopen(String reference, {String? currentSelection}) async {
-    final raw = await _call('reopenFileReference', {'reference': reference});
+    final raw = await _call('reopenFileReference', {
+      'reference': reference, 'maximumBytes': documentSnapshotLimit(),
+    });
     if (raw == null) throw const PlatformFailure.reselectVault();
     return _decode(raw);
   }
@@ -68,7 +79,7 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
       _readSelection('refresh', selectionId);
 
   Future<SelectedDocument> _readSelection(String method, String id) async {
-    final raw = await _call(method, {'id': id});
+    final raw = await _call(method, {'id': id, 'maximumBytes': documentSnapshotLimit()});
     if (raw == null) {
       throw const PlatformFailure.reselectVault();
     }

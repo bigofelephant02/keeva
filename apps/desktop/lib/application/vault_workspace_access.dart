@@ -194,12 +194,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final SafeWriteAccess Function()? _writeAccess;
   final Future<bool> Function()? authorizeWrite;
   final void Function(bool canSave)? onWriteAuthorizationChanged;
-  bool _documentWritesBlocked = false;
-  bool get documentWritesBlocked => _documentWritesBlocked;
-  SafeWriteAccess Function()? get writeAccess =>
-      _documentWritesBlocked ? null : _writeAccess;
-
-  void blockDocumentWrites() => _documentWritesBlocked = true;
+  SafeWriteAccess Function()? get writeAccess {
+    if (!active) return null;
+    try {
+      return core.sessionSaveConflicted(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+      ) ? null : _writeAccess;
+    } on core.BridgeReadError {
+      return null;
+    }
+  }
 
   Future<core.BridgeSaveState> mutateEntry(
     core.BridgeEntryMutation mutation, {
@@ -602,34 +608,62 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     Future<void> Function(bool Function() isCurrent)? onSaveConflict,
   }) async {
     bool current() => active && isCommandCurrent();
-    if (!current()) return false;
-    final state = await writeState(isCommandCurrent: current);
-    if (!current()) return false;
-    onObserved?.call(state);
-    if (!current()) return false;
-    if (expectedRevision != null && state.revision != BigInt.from(expectedRevision)) {
-      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试');
-    }
-    if (state.needsRecovery) {
-      throw PlatformException(
-        code: 'core_14',
-        message: '上次修改仍需恢复，请锁定后重新解锁密码库。',
-      );
-    }
-    if (!state.dirty) return true;
+    Object? failure;
     try {
-      if (saveRevision != null) {
-        return await saveRevision(state.revision.toInt()) && current();
-      }
-      await saveWorkspace(
-        expectedRevision: state.revision.toInt(),
-        isCommandCurrent: current,
+      final outcome = await core.finishSubmittedSave(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        expectedRevision: expectedRevision == null ? null : BigInt.from(expectedRevision),
+        isCurrent: () async => current(),
+        observe: (state) async {
+          if (!current()) return false;
+          onObserved?.call(state);
+          return true;
+        },
+        save: (revision) async {
+          try {
+            if (saveRevision != null) {
+              return await saveRevision(revision.toInt())
+                  ? core.BridgeSubmittedSaveResult.complete
+                  : core.BridgeSubmittedSaveResult.cancelled;
+            }
+            await saveWorkspace(
+              expectedRevision: revision.toInt(),
+              isCommandCurrent: current,
+            );
+            return core.BridgeSubmittedSaveResult.complete;
+          } catch (error) {
+            failure = error;
+            if (error is PlatformException && error.code == 'core_10') {
+              return core.BridgeSubmittedSaveResult.conflict;
+            }
+            return core.BridgeSubmittedSaveResult.failed;
+          }
+        },
       );
-      return current();
-    } on PlatformException catch (failure) {
-      if (failure.code != 'core_10' || onSaveConflict == null) rethrow;
-      if (current()) await onSaveConflict(current);
-      return false;
+      switch (outcome) {
+        case core.BridgeSubmittedSaveResult.complete:
+          return current();
+        case core.BridgeSubmittedSaveResult.cancelled:
+          return false;
+        case core.BridgeSubmittedSaveResult.conflict:
+          if (onSaveConflict == null) throw failure!;
+          if (current()) await onSaveConflict(current);
+          return false;
+        case core.BridgeSubmittedSaveResult.failed:
+          throw failure!;
+      }
+    } on core.BridgeReadError catch (error) {
+      throw switch (error) {
+        core.BridgeReadError.conflict =>
+          PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试'),
+        core.BridgeReadError.recoveryRequired =>
+          PlatformException(code: 'core_14', message: '上次修改仍需恢复，请锁定后重新解锁密码库。'),
+        core.BridgeReadError.commitUncertain =>
+          PlatformException(code: 'core_15', message: '无法确认修改已保存，请重新打开核对。'),
+        _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),
+      };
     }
   }
 
@@ -773,10 +807,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   SafeWriteAccess Function() _requireWriteAccess() {
     _current();
-    if (_documentWritesBlocked || !session.editable) {
+    final access = writeAccess;
+    if (!session.editable || (access == null && _writeAccess != null)) {
       throw _documentWriteUnavailable();
     }
-    return _writeAccess ?? _missingPlatformCapability('SafeWriteAccess');
+    return access ?? _missingPlatformCapability('SafeWriteAccess');
   }
 
   PlatformException _documentWriteUnavailable() =>

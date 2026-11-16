@@ -441,6 +441,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             crate::Session {
+                save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,
                 document: Some(Arc::new(std::sync::Mutex::new(model))),

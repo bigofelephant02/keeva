@@ -228,6 +228,9 @@ fn other_dirty_source_model(state: &HostState, token: SessionToken) -> Result<bo
 }
 fn binding(state: &HostState, id: u64, token: SessionToken) -> Result<&Binding, CoreError> {
     let current = session(state, token)?;
+    if current.save_conflict.is_some() {
+        return Err(CoreError::Conflict);
+    }
     let binding = state
         .saves
         .bindings

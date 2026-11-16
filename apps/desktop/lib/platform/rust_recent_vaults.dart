@@ -6,14 +6,14 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   RustRecentVaults({
     required this.directory,
     required this.files,
+    this.identifyFileReference,
     this.releaseFileReference,
   });
 
   final Future<String> Function() directory;
   final VaultFileReferenceAccess files;
+  final Future<String> Function(String)? identifyFileReference;
   final Future<void> Function(String)? releaseFileReference;
-  Future<void> _pending = Future.value();
-  final _retired = <String>{};
 
   BridgeRecentVault _encode(VaultFileReference item) => BridgeRecentVault(
     reference: item.reference,
@@ -36,9 +36,12 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
 
   @override
   Future<List<VaultFileReference>> read() async {
-    await _pending;
     try {
-      final entries = await _read(await directory());
+      final path = await directory();
+      if (releaseFileReference != null) {
+        await finishRecentGrantRetirements(directory: path, release: _release);
+      }
+      final entries = await _read(path);
       return entries.map((entry) => (
         reference: entry.reference,
         filename: entry.filename,
@@ -56,88 +59,86 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   String? startupCandidate(bool enabled, List<VaultFileReference> files) =>
       startupRecentVault(enabled: enabled, references: files.map((file) => file.reference).toList());
 
-  @override
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) {
-    final operation = _pending.then((_) => _remember(selection, format));
-    _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return operation;
+  Future<bool> _release(String reference) async {
+    try {
+      await releaseFileReference!(reference);
+      return true;
+    } on PlatformFailure {
+      return false;
+    }
   }
 
   @override
-  Future<void> remove(String reference) {
-    final operation = _pending.then((_) async {
-      try {
-        await removeRecentVault(directory: await directory(), reference: reference);
-      } on BridgeReadError {
-        throw const PlatformFailure('recent_history', '无法移除最近记录，请重试。');
-      }
-    });
-    _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return operation;
+  Future<void> remove(String reference) async {
+    try {
+      await removeRecentVault(
+        directory: await directory(),
+        reference: reference,
+        releasesGrants: releaseFileReference != null,
+        release: _release,
+      );
+    } on BridgeReadError {
+      throw const PlatformFailure('recent_history', '无法移除最近记录，请重试。');
+    }
   }
 
   @override
-  Future<void> name(String reference, String title) {
-    final operation = _pending.then((_) async {
-      try {
-        await nameRecentVault(directory: await directory(), reference: reference, title: title);
-      } on BridgeReadError {
-        throw const PlatformFailure('recent_history', '暂时无法更新密码库名称。');
-      }
-    });
-    _pending = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return operation;
+  Future<void> name(String reference, String title) async {
+    try {
+      await nameRecentVault(directory: await directory(), reference: reference, title: title);
+    } on BridgeReadError {
+      throw const PlatformFailure('recent_history', '暂时无法更新密码库名称。');
+    }
   }
 
-  Future<VaultFileReference> _remember(VaultLocation selection, String? format) async {
+  @override
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) async {
+    Object? capabilityError;
     try {
       final path = await directory();
-      var previous = const <BridgeRecentVault>[];
       try {
-        previous = await _read(path);
+        await _read(path);
       } on PlatformFailure {
-        // A damaged pre-upgrade index must not block recording new selections.
-        // Rust still refuses to replace a damaged current index.
+        // Rust can admit a selection without a legacy platform index.
       }
-      final retained = await files.retainFileReference(selection.selection);
-      final entry = (
-        reference: retained.reference,
-        filename: retained.filename,
-        directory: retained.directory,
-        title: retained.title,
-        format: format ?? retained.format,
-        readOnly: retained.readOnly,
-      );
-      final release = releaseFileReference;
-      _retired.remove(entry.reference);
-      try {
-        final removed = await rememberRecentVault(directory: path, entry: _encode(entry));
-        if (removed != null && release != null) _retired.add(removed);
-      } on BridgeReadError {
-        if (release != null && !previous.any((item) => item.reference == entry.reference)) {
-          // Publication could have committed before the storage error. Confirm
-          // the reference is absent before relinquishing its system grant.
-          final current = await recentVaults(directory: path);
-          if (current != null && !current.any((item) => item.reference == entry.reference)) {
-            _retired.add(entry.reference);
-          }
-        }
-        rethrow;
-      } finally {
-        if (release != null) {
-          for (final reference in _retired.toList()) {
-            try {
-              await release(reference);
-              _retired.remove(reference);
-            } on PlatformFailure {
-              // Retrying capability cleanup does not undo the committed history.
+      final entry = await rememberRecentVaultWithGrant(
+        directory: path,
+        releasesGrants: releaseFileReference != null,
+        format: format,
+        identify: () async {
+          try {
+            final identify = identifyFileReference;
+            if (identify == null) {
+              // TODO: Bind an exact reference lookup on hosts with releasable grants.
+              throw UnimplementedError('File reference lookup is not configured');
             }
+            return await identify(selection.selection);
+          } catch (error) {
+            capabilityError = error;
+            return null;
           }
-        }
-      }
-      return entry;
+        },
+        retain: () async {
+          try {
+            return _encode(await files.retainFileReference(selection.selection));
+          } catch (error) {
+            capabilityError = error;
+            return null;
+          }
+        },
+        release: _release,
+      );
+      return (
+        reference: entry.reference,
+        filename: entry.filename,
+        directory: entry.directory,
+        title: entry.title,
+        format: entry.format,
+        readOnly: entry.readOnly,
+      );
     } on BridgeReadError {
-      throw const PlatformFailure('recent_history', '未能记住本次打开的密码库。');
+      throw capabilityError ??
+          const PlatformFailure('recent_history', '未能记住本次打开的密码库。');
     }
   }
 }

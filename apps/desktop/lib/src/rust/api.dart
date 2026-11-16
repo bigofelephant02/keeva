@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `project_host_state`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `editing_authorization_error`, `project_host_state`, `recovery_unlock_error`, `run_save_state`, `save_error_from_code`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -81,6 +81,20 @@ Future<BridgeSessionWriteState> querySessionWriteState({
   hostHandle: hostHandle,
   sessionHandle: sessionHandle,
   epoch: epoch,
+);
+
+Future<BridgeSessionWriteState> queryCleanSessionWriteState({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  BigInt? expectedRevision,
+  required bool requireWriter,
+}) => RustLib.instance.api.crateApiQueryCleanSessionWriteState(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  requireWriter: requireWriter,
 );
 
 Future<BridgeVaultUnlock> unlockVault({
@@ -440,21 +454,44 @@ Future<List<BridgeRecentVault>?> recentVaults({
   legacy: legacy,
 );
 
-Future<String?> rememberRecentVault({
-  required String directory,
-  required BridgeRecentVault entry,
-}) => RustLib.instance.api.crateApiRememberRecentVault(
-  directory: directory,
-  entry: entry,
-);
-
 Future<void> removeRecentVault({
   required String directory,
   required String reference,
+  required bool releasesGrants,
+  required FutureOr<bool> Function(String) release,
 }) => RustLib.instance.api.crateApiRemoveRecentVault(
   directory: directory,
   reference: reference,
+  releasesGrants: releasesGrants,
+  release: release,
 );
+
+Future<BridgeRecentVault> rememberRecentVaultWithGrant({
+  required String directory,
+  required bool releasesGrants,
+  String? format,
+  required FutureOr<String?> Function() identify,
+  required FutureOr<BridgeRecentVault?> Function() retain,
+  required FutureOr<bool> Function(String) release,
+}) => RustLib.instance.api.crateApiRememberRecentVaultWithGrant(
+  directory: directory,
+  releasesGrants: releasesGrants,
+  format: format,
+  identify: identify,
+  retain: retain,
+  release: release,
+);
+
+Future<void> finishRecentGrantRetirements({
+  required String directory,
+  required FutureOr<bool> Function(String) release,
+}) => RustLib.instance.api.crateApiFinishRecentGrantRetirements(
+  directory: directory,
+  release: release,
+);
+
+int documentSnapshotLimit() =>
+    RustLib.instance.api.crateApiDocumentSnapshotLimit();
 
 Future<void> nameRecentVault({
   required String directory,
@@ -1168,6 +1205,66 @@ Future<BridgeQuickUnlockConfirmation> confirmQuickUnlockChange({
   enabled: enabled,
   change: change,
   readBack: readBack,
+  isCurrent: isCurrent,
+);
+
+Future<BridgeSubmittedSaveResult> finishSubmittedSave({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+  BigInt? expectedRevision,
+  required FutureOr<bool> Function(BridgeSessionWriteState) observe,
+  required FutureOr<BridgeSubmittedSaveResult> Function(BigInt) save,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiFinishSubmittedSave(
+  host: host,
+  session: session,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  observe: observe,
+  save: save,
+  isCurrent: isCurrent,
+);
+
+bool sessionSaveConflicted({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiSessionSaveConflicted(
+  host: host,
+  session: session,
+  epoch: epoch,
+);
+
+bool consumeSaveConflictExit({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiConsumeSaveConflictExit(
+  host: host,
+  session: session,
+  epoch: epoch,
+);
+
+Future<bool> runSaveConflictExit({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+  required bool hostConfirmsExit,
+  required bool supportsExit,
+  required FutureOr<bool> Function() confirm,
+  required FutureOr<bool> Function() retire,
+  required FutureOr<bool> Function() exit,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunSaveConflictExit(
+  host: host,
+  session: session,
+  epoch: epoch,
+  hostConfirmsExit: hostConfirmsExit,
+  supportsExit: supportsExit,
+  confirm: confirm,
+  retire: retire,
+  exit: exit,
   isCurrent: isCurrent,
 );
 
@@ -3341,6 +3438,8 @@ class BridgeStructuralHistory {
 enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
 
 enum BridgeStructuralHistoryDirection { undo, redo }
+
+enum BridgeSubmittedSaveResult { complete, cancelled, conflict, failed }
 
 class BridgeTagSelection {
   final List<String> tags;

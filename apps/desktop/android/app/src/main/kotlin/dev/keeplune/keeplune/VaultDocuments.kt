@@ -71,7 +71,7 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             }
             retiredGrants.remove(uri)
         }
-        true
+        uri !in retiredGrants
     } catch (_: Exception) {
         false
     }
@@ -92,12 +92,17 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         } catch (_: Exception) {
             false
         }
-        val grantReleased = releaseRetiredGrant(selected.uri)
-        check(deleted && grantReleased)
+        releaseRetiredGrant(selected.uri)
+        check(deleted)
         retiringSelections.remove(id)
         return true
     }
-    private var pending: MethodChannel.Result? = null
+    private data class Pick(val result: MethodChannel.Result, val maximumBytes: Long)
+    private class DocumentTooLarge : Exception()
+    private var pending: Pick? = null
+
+    private fun maximumBytes(call: MethodCall): Long =
+        requireNotNull(call.argument<Number>("maximumBytes")).toLong().also { require(it > 0) }
     init {
         // Only encrypted process-local staging; never document-provider files.
         root.listFiles()?.forEach { it.deleteRecursively() }
@@ -160,8 +165,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             "closeDocumentRecoveryReadScope" -> closeRecoveryRead(call, result)
             "choose" -> {
                 if (pending != null) { fail(result, "busy"); return }
-                pending = result
                 try {
+                    pending = Pick(result, maximumBytes(call))
                     activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -175,6 +180,14 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     activity.runOnUiThread { result.success(entries) }
                 } catch (_: Exception) {
                     activity.runOnUiThread { result.error("recent_history", "暂时无法读取以前打开的密码库。", null) }
+                }
+            }
+            "identifyFileReference" -> {
+                val selection = selections[call.argument<String>("id")]
+                if (selection == null) {
+                    result.error("recent_history", "无法确认所选文件的引用。", null)
+                } else {
+                    result.success(selection.uri.toString())
                 }
             }
             "retainFileReference" -> try {
@@ -194,14 +207,14 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             } catch (_: Exception) { result.success(false) }
             "reopenFileReference" -> try {
                 val uri = referenceUri(call.argument<String>("reference"))
-                if (hasReadGrant(uri)) readDocument(uri, result) else fail(result)
+                if (hasReadGrant(uri)) readDocument(uri, result, maximumBytes(call)) else fail(result)
             } catch (_: Exception) { fail(result) }
-            "refresh" -> {
+            "refresh" -> try {
                 val id = call.argument<String>("id")
                 val previous = selections[id]
                 if (id == null || previous == null) fail(result)
-                else readDocument(previous.uri, result, Refresh(id, previous))
-            }
+                else readDocument(previous.uri, result, maximumBytes(call), Refresh(id, previous))
+            } catch (_: Exception) { fail(result) }
             "release" -> {
                 val id = call.argument<String>("id")
                 if (id == null || id.isEmpty()) {
@@ -219,18 +232,19 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     }
     fun onResult(request: Int, code: Int, data: Intent?): Boolean {
         if (request != 4701) return false
-        val result = pending ?: return true
+        val chosen = pending ?: return true
         pending = null
+        val result = chosen.result
         val uri = data?.data
         if (code == Activity.RESULT_CANCELED) { result.success(null); return true }
         if (code != Activity.RESULT_OK || uri == null ||
             uri.scheme != "content" || uri.authority.isNullOrBlank()) {
             fail(result); return true
         }
-        readDocument(uri, result)
+        readDocument(uri, result, chosen.maximumBytes)
         return true
     }
-    private fun readDocument(uri: Uri, result: MethodChannel.Result, refresh: Refresh? = null) {
+    private fun readDocument(uri: Uri, result: MethodChannel.Result, maximumBytes: Long, refresh: Refresh? = null) {
         pendingReads[uri] = pendingReads.getOrDefault(uri, 0) + 1
         worker.execute {
             var temporary: File? = null
@@ -241,8 +255,15 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 val dir = File(root, stagingId).apply { check(mkdir()) }; temporary = dir
                 val file = File(dir, "vault.kdbx")
                 resolver.openInputStream(uri)?.use { input -> file.outputStream().use { output ->
-                    val buffer = ByteArray(65536); var total = 0
-                    while (true) { val n = input.read(buffer); if (n < 0) break; total += n; require(total <= 32 * 1024 * 1024); output.write(buffer, 0, n) }
+                    val buffer = ByteArray(65536)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count > maximumBytes - total) throw DocumentTooLarge()
+                        output.write(buffer, 0, count)
+                        total += count
+                    }
                 } } ?: throw IllegalStateException()
                 val selected = Selection(file, name, uri)
                 activity.runOnUiThread {
@@ -262,12 +283,17 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     }
                 }
                 temporary = null
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 temporary?.deleteRecursively()
                 activity.runOnUiThread {
                     finishRead(uri)
                     releaseRetiredGrant(uri)
-                    fail(result)
+                    if (error is DocumentTooLarge) {
+                        result.error("file_access", "所选密码库超过可处理的大小。",
+                            mapOf("canReselect" to false, "fileReason" to "resourceLimit"))
+                    } else {
+                        fail(result)
+                    }
                 }
             }
         }

@@ -399,6 +399,21 @@ pub fn query_session_write_state(
 ) -> Result<BridgeSessionWriteState, BridgeReadError> {
     super::typed_write_state::query(host_handle, session_handle, epoch)
 }
+pub fn query_clean_session_write_state(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    expected_revision: Option<u64>,
+    require_writer: bool,
+) -> Result<BridgeSessionWriteState, BridgeReadError> {
+    let state = query_session_write_state(host_handle, session_handle, epoch)?;
+    if state.dirty || state.needs_recovery || require_writer && !state.can_save
+        || expected_revision.is_some_and(|revision| revision != state.revision)
+    {
+        return Err(BridgeReadError::Conflict);
+    }
+    Ok(state)
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeUnlockError {
     InvalidArgument,
@@ -1301,7 +1316,7 @@ pub fn startup_recent_vault(enabled: bool, references: Vec<String>) -> Option<St
 }
 
 /// Public metadata and an opaque host file-access reference. No vault secrets.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct BridgeRecentVault {
     pub reference: String,
     pub filename: String,
@@ -1321,15 +1336,44 @@ pub fn recent_vaults(
     super::recent_vaults::read(directory.as_ref(), legacy)
 }
 
-pub fn remember_recent_vault(
+pub async fn remove_recent_vault(
     directory: String,
-    entry: BridgeRecentVault,
-) -> Result<Option<String>, BridgeReadError> {
-    super::recent_vaults::remember(directory.as_ref(), entry)
+    reference: String,
+    releases_grants: bool,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<(), BridgeReadError> {
+    let _guard = super::recent_vaults::GRANTS.lock().await;
+    super::recent_vaults::remove(directory.as_ref(), &reference, releases_grants)?;
+    if releases_grants {
+        let _ = super::recent_vaults::finish_retirements(directory.as_ref(), release).await;
+    }
+    Ok(())
 }
 
-pub fn remove_recent_vault(directory: String, reference: String) -> Result<(), BridgeReadError> {
-    super::recent_vaults::remove(directory.as_ref(), &reference)
+pub async fn remember_recent_vault_with_grant(
+    directory: String,
+    releases_grants: bool,
+    format: Option<String>,
+    identify: impl Fn() -> DartFnFuture<Option<String>>,
+    retain: impl Fn() -> DartFnFuture<Option<BridgeRecentVault>>,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<BridgeRecentVault, BridgeReadError> {
+    super::recent_vaults::remember_with_grant(
+        directory.as_ref(), identify, retain, release, releases_grants, format,
+    ).await
+}
+
+pub async fn finish_recent_grant_retirements(
+    directory: String,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<(), BridgeReadError> {
+    let _guard = super::recent_vaults::GRANTS.lock().await;
+    super::recent_vaults::finish_retirements(directory.as_ref(), release).await
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn document_snapshot_limit() -> u32 {
+    vault_application::storage::MAX_SNAPSHOT_BYTES as u32
 }
 
 pub fn name_recent_vault(
@@ -3806,4 +3850,48 @@ pub async fn confirm_quick_unlock_change(
         Some(_) => Result::Failed,
         None => Result::Unconfirmed,
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeSubmittedSaveResult {
+    Complete,
+    Cancelled,
+    Conflict,
+    Failed,
+}
+
+pub async fn finish_submitted_save(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    expected_revision: Option<u64>,
+    observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
+    save: impl Fn(u64) -> DartFnFuture<BridgeSubmittedSaveResult>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<BridgeSubmittedSaveResult, BridgeReadError> {
+    super::save_handoff::finish_submitted(host, session, epoch, expected_revision, observe, save, is_current).await
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn session_save_conflicted(host: u64, session: u64, epoch: u64) -> Result<bool, BridgeReadError> {
+    Ok(crate::hosts().get(host)?.session_save_conflicted(vault_application::SessionToken { handle: session, epoch })?)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn consume_save_conflict_exit(host: u64, session: u64, epoch: u64) -> Result<bool, BridgeReadError> {
+    Ok(crate::hosts().get(host)?.consume_save_conflict_exit(vault_application::SessionToken { handle: session, epoch })?)
+}
+
+pub async fn run_save_conflict_exit(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    host_confirms_exit: bool,
+    supports_exit: bool,
+    confirm: impl Fn() -> DartFnFuture<bool>,
+    retire: impl Fn() -> DartFnFuture<bool>,
+    exit: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<bool, BridgeReadError> {
+    super::save_handoff::conflict_exit(host, vault_application::SessionToken { handle: session, epoch }, host_confirms_exit, supports_exit, confirm, retire, exit, is_current).await
 }

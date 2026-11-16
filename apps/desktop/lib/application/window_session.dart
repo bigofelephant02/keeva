@@ -15,7 +15,8 @@ import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
     BridgeReadError, BridgeSessionWriteState, BridgeUnlockStep,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    canResumeSubmittedUnlockSave, hostStateTyped, runUnlockWorkflow;
+    canResumeSubmittedUnlockSave, consumeSaveConflictExit, hostStateTyped,
+    runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -315,17 +316,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       _workspace = null;
     } else {
       final access = create(session, () => !_disposed && identical(value, next));
-      if (retained?.access.documentWritesBlocked == true) {
-        access.blockDocumentWrites();
-      }
       _workspace = (window: next, access: access, create: create);
     }
     value = next;
     return next.operation;
   }
-
-  WindowSession? _conflictExitApproval;
-  WindowSession? _conflictExitIntent;
 
   Future<void> resolveSaveConflict({
     required bool Function() isCurrent,
@@ -333,37 +328,56 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function()? exit,
     required VaultSessionRetirement retirement,
   }) async {
-    final session = value;
-    bool current() => !_disposed && isCurrent() && identical(session, value);
-    if (!current() || identical(_conflictExitIntent, session)) return;
-    _conflictExitIntent = session;
+    final window = value;
+    final session = window.session;
+    bool current() => !_disposed && isCurrent() && identical(window, value);
+    if (!current() || session == null) return;
+    Object? failure;
+    Future<bool> platform(Future<bool> Function() action) async {
+      try {
+        return await action();
+      } catch (error) {
+        failure = error;
+        return false;
+      }
+    }
     try {
-      workspace?.blockDocumentWrites();
-      if (!await confirmExit(current) || !current()) return;
-      if (exit == null) {
+      await runSaveConflictExit(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        hostConfirmsExit: retirement.confirmHost != null,
+        supportsExit: exit != null,
+        isCurrent: () async => current(),
+        confirm: () => platform(() => current() ? confirmExit(current) : Future.value(false)),
+        retire: () => platform(() async {
+          final error = retirement.retire(retainSelection: false);
+          if (error != null) throw error;
+          return true;
+        }),
+        exit: () => platform(() async {
+          if (exit == null) {
+            // TODO: Supply application termination when bringing up each host.
+            throw UnimplementedError('Application exit is not configured for this host');
+          }
+          if (_disposed) return false;
+          await exit();
+          return true;
+        }),
+      );
+    } on BridgeReadError catch (error) {
+      if (failure != null) throw failure!;
+      if (error == BridgeReadError.storageUnavailable && exit == null) {
         // TODO: Supply application termination when bringing up each host.
         throw UnimplementedError('Application exit is not configured for this host');
       }
-      if (retirement.confirmHost == null) {
-        final failure = retirement.retire(retainSelection: false);
-        if (failure != null) throw failure;
-        if (_disposed) return;
-      } else {
-        // Hosts that confirm close asynchronously may bypass saving only for
-        // this exact session and this termination request.
-        _conflictExitApproval = session;
-      }
-      await exit();
-    } finally {
-      if (identical(_conflictExitApproval, session)) _conflictExitApproval = null;
-      if (identical(_conflictExitIntent, session)) _conflictExitIntent = null;
+      throw switch (error) {
+        BridgeReadError.retirementUnconfirmed =>
+          PlatformException(code: 'unlock_retirement_unconfirmed', message: '无法确认密码库已关闭，请重试。'),
+        _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),
+      };
     }
-  }
-
-  bool _consumeConflictExitApproval() {
-    final approved = _conflictExitApproval;
-    _conflictExitApproval = null;
-    return identical(approved, value);
+    if (failure != null) throw failure!;
   }
 
   Future<bool> approveWindowClose({
@@ -374,7 +388,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     final closing = value;
     bool current() => !_disposed && isWindowActive() && identical(value, closing);
     if (!current()) return false;
-    if (conflictExit) return _consumeConflictExitApproval();
+    if (conflictExit) {
+      final session = closing.session;
+      if (session == null) return false;
+      try {
+        return consumeSaveConflictExit(
+          host: BigInt.from(session.host),
+          session: BigInt.from(session.handle),
+          epoch: BigInt.from(session.epoch),
+        );
+      } on BridgeReadError {
+        return false;
+      }
+    }
     return await prepareClose(current) && current();
   }
 
@@ -729,7 +755,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     } on PlatformException catch (failure) {
       if (!current()) return null;
       final outcome = RecoveredSaveOutcome(failure: failure);
-      if (outcome.conflict) access.blockDocumentWrites();
       return outcome;
     }
   }
@@ -901,7 +926,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     VaultSelection? selection,
     VoidCallback? revokeCapabilities,
   }) {
-    _conflictExitApproval = null;
     if (selection != null) {
       final id = selection.id;
       _selection = id == null ? null : (id: id, filename: selection.filename);

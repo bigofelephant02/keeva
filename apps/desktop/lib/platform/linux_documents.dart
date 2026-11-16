@@ -30,7 +30,8 @@ class LinuxDocumentFiles
       reference: file.path,
       filename: _name(file.path),
       directory: file.parent.path,
-      readOnly: false,
+      // TODO: Attach a conditional writer before advertising editing on Linux.
+      readOnly: true,
       title: null,
       format: null,
     );

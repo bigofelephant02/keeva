@@ -83,10 +83,14 @@ pub(crate) fn lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
     Ok(file)
 }
 
+fn valid_reference(reference: &str) -> bool {
+    !reference.is_empty() && reference.len() <= 16 * 1024 && !reference.contains('\0')
+}
+
 fn valid(entry: &Entry) -> bool {
     let valid_text =
         |value: &str, max: usize| !value.is_empty() && value.len() <= max && !value.contains('\0');
-    valid_text(&entry.reference, 16 * 1024)
+    valid_reference(&entry.reference)
         && valid_text(&entry.filename, 1024)
         && entry
             .directory
@@ -96,7 +100,20 @@ fn valid(entry: &Entry) -> bool {
         && entry.format.as_deref().is_none_or(|value| matches!(value, "4.0" | "4.1"))
 }
 
-fn load(directory: &Path) -> Result<Option<Vec<Entry>>, Error> {
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Index {
+    entries: Vec<Entry>,
+    retired: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredIndex {
+    Current(Index),
+    Legacy(Vec<Entry>),
+}
+
+fn load(directory: &Path) -> Result<Option<Index>, Error> {
     let file = match private_options().open(directory.join(INDEX)) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -110,20 +127,24 @@ fn load(directory: &Path) -> Result<Option<Vec<Entry>>, Error> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(Error::ResourceLimit);
     }
-    let entries: Vec<Entry> = serde_json::from_slice(&bytes).map_err(|_| Error::InvalidDatabase)?;
+    let index = match serde_json::from_slice(&bytes).map_err(|_| Error::InvalidDatabase)? {
+        StoredIndex::Current(index) => index,
+        StoredIndex::Legacy(entries) => Index { entries, retired: Vec::new() },
+    };
     let mut seen = HashSet::new();
-    if entries.len() > LIMIT
-        || entries
-            .iter()
-            .any(|entry| !valid(entry) || !seen.insert(&entry.reference))
+    if index.entries.len() > LIMIT
+        || index.entries.iter().any(|entry| !valid(entry) || !seen.insert(entry.reference.as_str()))
+        || index.retired.iter().any(|reference| {
+            !valid_reference(reference) || !seen.insert(reference.as_str())
+        })
     {
         return Err(Error::InvalidDatabase);
     }
-    Ok(Some(entries))
+    Ok(Some(index))
 }
 
-fn persist(directory: &Path, entries: &[Entry]) -> Result<(), Error> {
-    let bytes = serde_json::to_vec(entries).map_err(|_| Error::Internal)?;
+fn persist(directory: &Path, index: &Index) -> Result<(), Error> {
+    let bytes = serde_json::to_vec(index).map_err(|_| Error::Internal)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(Error::ResourceLimit);
     }
@@ -145,8 +166,8 @@ pub(crate) fn read(
     legacy: Option<Vec<Entry>>,
 ) -> Result<Option<Vec<Entry>>, Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
-    if let Some(entries) = load(directory)? {
-        return Ok(Some(entries));
+    if let Some(index) = load(directory)? {
+        return Ok(Some(index.entries));
     }
     let Some(mut legacy) = legacy else {
         return Ok(None);
@@ -154,17 +175,23 @@ pub(crate) fn read(
     let mut seen = HashSet::new();
     legacy.retain(|entry| valid(entry) && seen.insert(entry.reference.clone()));
     legacy.truncate(LIMIT);
-    persist(directory, &legacy)?;
-    Ok(Some(legacy))
+    let index = Index { entries: legacy, retired: Vec::new() };
+    persist(directory, &index)?;
+    Ok(Some(index.entries))
 }
 
-pub(crate) fn remember(directory: &Path, mut entry: Entry) -> Result<Option<String>, Error> {
+#[cfg(test)]
+pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>, Error> {
+    remember_with_cleanup(directory, entry, false)
+}
+
+fn remember_with_cleanup(directory: &Path, mut entry: Entry, releases_grants: bool) -> Result<Option<String>, Error> {
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
     let _lock = lock(directory, "recent-vaults.lock")?;
-    let mut entries = load(directory)?.unwrap_or_default();
-    entries.retain(|old| {
+    let mut index = load(directory)?.unwrap_or_default();
+    index.entries.retain(|old| {
         let same = old.reference == entry.reference;
         #[cfg(windows)]
         let same = same
@@ -174,26 +201,33 @@ pub(crate) fn remember(directory: &Path, mut entry: Entry) -> Result<Option<Stri
         }
         !same
     });
-    entries.insert(0, entry);
-    let retired = (entries.len() > LIMIT).then(|| entries.pop().unwrap().reference);
-    persist(directory, &entries)?;
+    index.retired.retain(|reference| reference != &entry.reference);
+    index.entries.insert(0, entry);
+    let retired = (index.entries.len() > LIMIT).then(|| index.entries.pop().unwrap().reference);
+    if let Some(reference) = retired.as_ref().filter(|_| releases_grants) {
+        index.retired.push(reference.clone());
+    }
+    persist(directory, &index)?;
     Ok(retired)
 }
 
-pub(crate) fn remove(directory: &Path, reference: &str) -> Result<(), Error> {
+pub(crate) fn remove(directory: &Path, reference: &str, releases_grants: bool) -> Result<(), Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
-    let mut entries = load(directory)?.unwrap_or_default();
-    if let Some(index) = entries.iter().position(|entry| entry.reference == reference) {
-        entries.remove(index);
-        persist(directory, &entries)?;
+    let mut index = load(directory)?.unwrap_or_default();
+    if let Some(position) = index.entries.iter().position(|entry| entry.reference == reference) {
+        let removed = index.entries.remove(position);
+        if releases_grants {
+            index.retired.push(removed.reference);
+        }
+        persist(directory, &index)?;
     }
     Ok(())
 }
 
 pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(), Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
-    let mut entries = load(directory)?.unwrap_or_default();
-    let Some(entry) = entries.iter_mut().find(|item| item.reference == reference) else {
+    let mut index = load(directory)?.unwrap_or_default();
+    let Some(entry) = index.entries.iter_mut().find(|item| item.reference == reference) else {
         return Ok(());
     };
     if entry.title.as_deref() == Some(title.as_str()) {
@@ -203,7 +237,98 @@ pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(
     if !valid(entry) {
         return Err(Error::InvalidArgument);
     }
-    persist(directory, &entries)
+    persist(directory, &index)
+}
+
+// Serialize OS grant operations across window presentations in this process.
+// The journal is persisted under the existing file lock before any release.
+pub(crate) static GRANTS: flutter_rust_bridge::for_generated::futures::lock::Mutex<()> =
+    flutter_rust_bridge::for_generated::futures::lock::Mutex::new(());
+
+pub(crate) async fn finish_retirements<F, R>(directory: &Path, release: F) -> Result<(), Error>
+where
+    F: Fn(String) -> R,
+    R: std::future::Future<Output = bool>,
+{
+    let pending = {
+        let _lock = lock(directory, "recent-vaults.lock")?;
+        load(directory)?.unwrap_or_default().retired
+    };
+    let mut confirmed = HashSet::new();
+    for reference in pending {
+        if release(reference.clone()).await {
+            confirmed.insert(reference);
+        }
+    }
+    if confirmed.is_empty() {
+        return Ok(());
+    }
+    let _lock = lock(directory, "recent-vaults.lock")?;
+    let mut index = load(directory)?.unwrap_or_default();
+    index.retired.retain(|reference| !confirmed.contains(reference));
+    persist(directory, &index)
+}
+
+fn stage_grant(directory: &Path, reference: &str) -> Result<(), Error> {
+    if !valid_reference(reference) {
+        return Err(Error::InvalidArgument);
+    }
+    let _lock = lock(directory, "recent-vaults.lock")?;
+    let mut index = load(directory)?.unwrap_or_default();
+    // Persist potential cleanup first. A crash after OS retention but
+    // before index publication must still leave a reference to retire.
+    if !index.entries.iter().any(|entry| entry.reference == reference)
+        && !index.retired.iter().any(|retired| retired == reference)
+    {
+        index.retired.push(reference.to_owned());
+        persist(directory, &index)?;
+    }
+    Ok(())
+}
+
+pub(crate) async fn remember_with_grant<I, IF, F, RF, G, GF>(
+    directory: &Path,
+    identify: I,
+    retain: F,
+    release: G,
+    releases_grants: bool,
+    format: Option<String>,
+) -> Result<Entry, Error>
+where
+    I: Fn() -> IF,
+    IF: std::future::Future<Output = Option<String>>,
+    F: Fn() -> RF,
+    RF: std::future::Future<Output = Option<Entry>>,
+    G: Fn(String) -> GF,
+    GF: std::future::Future<Output = bool>,
+{
+    let _guard = GRANTS.lock().await;
+    // Reject a damaged current index before obtaining another system grant.
+    read(directory, None)?;
+    let expected = if releases_grants {
+        let reference = identify().await.ok_or(Error::StorageUnavailable)?;
+        stage_grant(directory, &reference)?;
+        Some(reference)
+    } else {
+        None
+    };
+
+    let result = async {
+        let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
+        if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
+            return Err(Error::Conflict);
+        }
+        if format.is_some() {
+            entry.format = format;
+        }
+        remember_with_cleanup(directory, entry.clone(), releases_grants)?;
+        Ok(entry)
+    }.await;
+
+    if releases_grants {
+        let _ = finish_retirements(directory, release).await;
+    }
+    result
 }
 
 #[cfg(test)]
@@ -271,13 +396,35 @@ mod tests {
         let root = root.path();
         let legacy = || Some(vec![entry("one", "Same.kdbx"), entry("two", "Same.kdbx")]);
         read(root, legacy()).unwrap();
-        remove(root, "one").unwrap();
-        remove(root, "one").unwrap();
+        remove(root, "one", false).unwrap();
+        remove(root, "one", false).unwrap();
         let remaining = read(root, None).unwrap().unwrap();
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].reference, "two");
-        remove(root, "two").unwrap();
+        remove(root, "two", false).unwrap();
         assert!(read(root, legacy()).unwrap().unwrap().is_empty());
+    }
+
+    #[test]
+    fn records_grant_retirement_with_removal_and_cancels_it_on_retain() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        stage_grant(path, "not-yet-retained").unwrap();
+        assert_eq!(load(path).unwrap().unwrap().retired, ["not-yet-retained"]);
+        remember_with_cleanup(path, entry("not-yet-retained", "Test.kdbx"), true).unwrap();
+        assert!(load(path).unwrap().unwrap().retired.is_empty());
+
+        remember_with_cleanup(path, entry("one", "Same.kdbx"), true).unwrap();
+        remove(path, "not-yet-retained", false).unwrap();
+        remove(path, "one", true).unwrap();
+        let reopened = load(path).unwrap().unwrap();
+        assert!(reopened.entries.is_empty());
+        assert_eq!(reopened.retired, ["one"]);
+
+        remember_with_cleanup(path, entry("one", "Same.kdbx"), true).unwrap();
+        let reopened = load(path).unwrap().unwrap();
+        assert!(reopened.retired.is_empty());
+        assert_eq!(reopened.entries[0].reference, "one");
     }
 
     #[test]

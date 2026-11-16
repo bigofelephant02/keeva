@@ -48,14 +48,28 @@ Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
   bool requireWriter = false,
   required String conflictMessage,
 }) async {
-  final state = await readSessionWriteState(session, isCurrent: isCurrent);
-  if (state.dirty ||
-      state.needsRecovery ||
-      (requireWriter && !state.canSave) ||
-      (expectedRevision != null && state.revision != expectedRevision)) {
-    throw PlatformException(code: 'core_10', message: conflictMessage);
+  PlatformException stale() =>
+      PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开');
+  if (!isCurrent()) throw stale();
+  try {
+    final state = await frb.queryCleanSessionWriteState(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      expectedRevision: expectedRevision,
+      requireWriter: requireWriter,
+    );
+    if (!isCurrent()) throw stale();
+    return state;
+  } on frb.BridgeReadError catch (error) {
+    if (error == frb.BridgeReadError.conflict) {
+      throw PlatformException(code: 'core_10', message: conflictMessage);
+    }
+    if (error == frb.BridgeReadError.locked ||
+        error == frb.BridgeReadError.staleEpoch ||
+        error == frb.BridgeReadError.invalidHandle) throw stale();
+    throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
   }
-  return state;
 }
 
 String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}) {
