@@ -169,12 +169,12 @@ Future<frb.BridgeVaultUnlock> _authenticatePassword(
   }
 }
 
-/// Both source adapters use the same Rust password attempt and exact receipt.
+/// Document authentication uses the shared Rust attempt and exact receipt.
 Future<VaultUnlockReceipt> unlockDocumentVault({
   required BigInt host,
   required BigInt source,
   required String selection,
-  required String password,
+  required String? password,
   required DocumentEditingAccess? editingAccess,
   required bool Function() isCurrent,
 }) async {
@@ -211,13 +211,16 @@ Future<VaultUnlockReceipt> unlockDocumentVault({
     },
     cancelPreparation: (_) => close(),
     authenticate: (scope) async => (
-      unlock: await _unlockWithPassword(
-        host,
-        source,
-        scope.unlockAttempt!,
-        password,
-        scope.requestEditable,
-      ),
+      unlock: password == null
+          ? await frb.quickUnlockVault(
+              hostHandle: host,
+              sourceHandle: source,
+              unlockAttempt: scope.unlockAttempt!,
+              requestEditable: scope.requestEditable,
+            )
+          : await _unlockWithPassword(
+              host, source, scope.unlockAttempt!, password, scope.requestEditable,
+            ),
       recovered: null,
     ),
     authorizeWriter: editingAccess == null

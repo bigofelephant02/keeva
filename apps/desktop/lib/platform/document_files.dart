@@ -1,10 +1,19 @@
-import 'contracts.dart' show VaultLocation, VaultSelectionAccess;
+import 'contracts.dart' show QuickUnlockContext, VaultLocation, VaultSelectionAccess;
 
 /// File transport is injected; only encrypted staging locators enter this layer.
 abstract interface class DocumentFiles
     implements VaultSelectionAccess<SelectedDocument> {
   /// Re-read the same selection. The encrypted staging path can change.
   Future<SelectedDocument> refresh(String selectionId);
+}
+
+/// Optional protected store for the exact adopted document and Core source.
+abstract interface class DocumentQuickUnlockAccess {
+  Future<QuickUnlockContext> readQuickUnlockContext(
+    String selection,
+    BigInt host,
+    BigInt source,
+  );
 }
 
 /// Scoped file-system capability for inspecting private recovery records.

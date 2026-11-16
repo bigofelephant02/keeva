@@ -17,6 +17,7 @@
 #include <map>
 
 #include "utils.h"
+#include "windows_hello.h"
 #include "../../../../crates/vault_native/include/keeplune.h"
 
 namespace {
@@ -748,6 +749,51 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         }
       }
       result->Error("file_access");
+    } else if (call.method_name() == "prepareQuickUnlockContext") {
+#ifdef KEELUNE_HEADLESS_INTEGRATION
+      result->Success(Value(false));
+#else
+      const auto host = ReadIntegerArgument(call.arguments(), "host");
+      const auto source = ReadIntegerArgument(call.arguments(), "source");
+      const auto* selection = StringArgument(call.arguments(), "id");
+      const auto root = AppDirectory();
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      if (!host || !source || !selection || selection->empty() || root.empty() || !dll) {
+        result->Error("file_access");
+        return;
+      }
+      const auto attach = reinterpret_cast<decltype(&kl_windows_quick_source_attach)>(
+          GetProcAddress(dll, "kl_windows_quick_source_attach"));
+      KlProtectedKeychainCallbacks callbacks{};
+      if (!attach || !CreateWindowsHelloCallbacks(owner, &callbacks)) {
+        result->Success(Value(false));
+        return;
+      }
+      const auto directory = root / L"QuickUnlock";
+      const auto private_directory = [](const std::filesystem::path& path) {
+        std::error_code error;
+        std::filesystem::create_directory(path, error);
+        if (error) return false;
+        const auto flags = GetFileAttributesW(path.c_str());
+        return flags != INVALID_FILE_ATTRIBUTES && (flags & FILE_ATTRIBUTE_DIRECTORY) &&
+            !(flags & FILE_ATTRIBUTE_REPARSE_POINT);
+      };
+      const bool prepared = private_directory(root) &&
+          private_directory(directory) &&
+          private_directory(directory / L"Journal") &&
+          private_directory(directory / L"Configuration");
+      const auto path = Utf8FromUtf16(directory.c_str());
+      const auto status = !prepared || path.empty() ? KL_STORAGE_UNAVAILABLE
+          : attach(host, source, reinterpret_cast<const uint8_t*>(selection->data()),
+                   selection->size(), reinterpret_cast<const uint8_t*>(path.data()),
+                   path.size(), &callbacks);
+      callbacks.release(callbacks.context);
+      if (status == KL_OK) {
+        result->Success(Value(WindowsHelloAvailable()));
+      } else {
+        result->Error(status == KL_STALE_EPOCH ? "core_4" : "quick_unlock");
+      }
+#endif
     } else if (call.method_name() == "documentEditingIdentity") {
       const auto* selection = StringArgument(call.arguments(), "id");
       const auto dll = GetModuleHandleW(L"vault_native.dll");

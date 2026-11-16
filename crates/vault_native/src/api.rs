@@ -3041,14 +3041,12 @@ pub fn query_vault_quick_unlock(
     session_handle: Option<u64>,
     epoch: Option<u64>,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
         super::typed_quick::query(host_handle, source_handle, session_handle, epoch)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
-        // TODO(windows): Install a ProtectedKeychain provider that enforces
-        // user verification when releasing material and supports owned deletion.
         let _ = (host_handle, source_handle, session_handle, epoch);
         Err(BridgeQuickUnlockError::Unavailable)
     }
@@ -3060,11 +3058,11 @@ pub fn enable_vault_quick_unlock(
     epoch: u64,
     operation: u64,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
         super::typed_quick::enable(host_handle, source_handle, session_handle, epoch, operation)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (host_handle, source_handle, session_handle, epoch, operation);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -3077,11 +3075,11 @@ pub fn disable_vault_quick_unlock(
     epoch: u64,
     operation: u64,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
         super::typed_quick::disable(host_handle, source_handle, session_handle, epoch, operation)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (host_handle, source_handle, session_handle, epoch, operation);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -3092,11 +3090,11 @@ pub fn cancel_vault_quick_unlock(
     source_handle: u64,
     operation: u64,
 ) -> Result<(), BridgeQuickUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
         super::typed_quick::cancel(host_handle, source_handle, operation)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (host_handle, source_handle, operation);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -3108,7 +3106,7 @@ pub fn quick_unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeQuickUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
         super::typed_quick::authenticate(
             host_handle,
@@ -3117,7 +3115,7 @@ pub fn quick_unlock_vault(
             unlock_attempt,
         )
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = (host_handle, source_handle, request_editable, unlock_attempt);
         Err(BridgeQuickUnlockError::Unavailable)

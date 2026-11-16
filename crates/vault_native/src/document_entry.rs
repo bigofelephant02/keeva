@@ -1487,6 +1487,27 @@ pub(crate) fn clear_source_path(owner: u64, source: u64) {
         .remove(&(owner, source));
 }
 
+/// Stable locator for the exact adopted Windows document. Derive it from
+/// its final path because a qualified atomic save replaces the NTFS file ID.
+#[cfg(all(windows, feature = "windows-local-write"))]
+pub(crate) fn windows_quick_identity(
+    owner: u64,
+    source: u64,
+    selection: &str,
+) -> Result<vault_application::quick_unlock::EnrollmentSourceIdentity, crate::Status> {
+    use sha2::{Digest, Sha256};
+    use std::os::windows::ffi::OsStrExt;
+    let file = open_regular_document(selection).map_err(|_| crate::Status::NotFound)?;
+    let path = opened_document_path(&file).map_err(|_| crate::Status::Conflict)?;
+    check_open_file(owner, source, &path, &file)?;
+    let mut hash = Sha256::new();
+    hash.update(b"Keelune Windows Hello location v1");
+    for unit in path.as_os_str().encode_wide() {
+        hash.update(unit.to_le_bytes());
+    }
+    Ok(vault_application::quick_unlock::EnrollmentSourceIdentity::new(hash.finalize().into())?)
+}
+
 /// Probe OS permissions without creating or changing any file. A readable
 /// source remains readable when its file or parent lacks write access.
 #[cfg(all(windows, feature = "windows-local-write"))]

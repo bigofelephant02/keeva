@@ -123,6 +123,20 @@ pub(crate) fn query(
         .map(|t| binding(&host, source, t))
         .transpose()
         .map_err(error)?;
+    #[cfg(windows)]
+    if matches!(workspace::get(owner, source), Err(CoreError::NotFound)) {
+        if !host.host_snapshot().map_err(error)?.sources.iter().any(|entry| entry.handle == source) {
+            return Err(Error::StaleEpoch);
+        }
+        return Ok(View {
+            host: owner,
+            source,
+            enabled: false,
+            can_enable: false,
+            can_disable: false,
+            can_authenticate: false,
+        });
+    }
     let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let config = workspace.configuration();
     config.refresh().map_err(error)?;
@@ -485,6 +499,8 @@ pub(crate) fn authenticate(
     editable: bool,
     attempt: u64,
 ) -> Result<BridgeVaultUnlock, Error> {
+    #[cfg(all(windows, feature = "windows-local-write"))]
+    let editable = editable && crate::document_entry::windows_source_can_write(owner, source);
     let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let port = registration::operation(owner, source).map_err(error)?;
     let cancel = port.clone();

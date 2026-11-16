@@ -13,6 +13,7 @@ class WindowsDocumentFiles
         DocumentFiles,
         VaultFileReferenceAccess,
         DocumentRecoveryAccess,
+        DocumentQuickUnlockAccess,
         DocumentRecoveryCleanupAccess,
         DocumentRestoreAccess,
         DocumentEditingAccess {
@@ -65,6 +66,25 @@ class WindowsDocumentFiles
       title: null,
       format: null,
       readOnly: writable != true,
+    );
+  }
+
+  @override
+  Future<QuickUnlockContext> readQuickUnlockContext(
+    String selection,
+    BigInt host,
+    BigInt source,
+  ) async {
+    final available = await channel.invokeMethod<bool>(
+      'prepareQuickUnlockContext',
+      {'id': selection, 'host': host.toInt(), 'source': source.toInt()},
+    );
+    if (available == null) throw PlatformException(code: 'quick_unlock');
+    return (
+      host: host.toInt(),
+      source: source.toInt(),
+      selection: selection,
+      available: available,
     );
   }
 

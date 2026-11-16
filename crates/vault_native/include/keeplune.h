@@ -810,6 +810,12 @@ typedef struct {
  * Failure never grants configured status or permission to overwrite a vault. */
 uint32_t kl_quick_source_attach(uint64_t host, uint64_t source, const uint8_t *stable,
     int32_t journal_fd, int32_t configuration_fd);
+#ifdef _WIN32
+/* Windows selected document and private metadata root are borrowed UTF-8 paths. */
+uint32_t kl_windows_quick_source_attach(uint64_t host, uint64_t source,
+    const uint8_t *selection, size_t selection_len, const uint8_t *directory,
+    size_t directory_len, const KlProtectedKeychainCallbacks *callbacks);
+#endif
 uint32_t kl_quick_platform_register(uint64_t host, uint64_t source, const KlProtectedKeychainCallbacks *callbacks);
 /* Cancel/unregister are idempotent exact-scope cleanup, including stale owners. */
 uint32_t kl_quick_platform_unregister(uint64_t host, uint64_t source);

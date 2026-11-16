@@ -147,8 +147,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     const files = WindowsDocumentFiles();
     const channel = WindowsDocumentFiles.channel;
     const window = MethodChannel('dev.keeplune/window');
-    // TODO(Windows Hello): Supply a user-verified OS key provider and durable
-    // enrollment metadata ports for Rust's shared quick-unlock flow.
     return _documentServices(
       platform: platform,
       runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)

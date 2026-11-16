@@ -3,7 +3,7 @@
 mod unix;
 #[cfg(all(unix, feature = "local-product"))]
 pub use unix::kl_quick_source_attach;
-#[cfg(all(test, windows, feature = "windows-local-write"))]
+#[cfg(all(windows, feature = "windows-local-write"))]
 pub(crate) mod windows;
 
 use std::{

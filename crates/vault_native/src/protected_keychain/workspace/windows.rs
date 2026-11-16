@@ -364,6 +364,64 @@ pub(crate) fn attach(
     )
 }
 
+/// Trusted Win32 adapter supplies existing app-private directories and an
+/// exact selected document. The callback table is copied and retained by Rust.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_quick_source_attach(
+    owner: u64,
+    source: u64,
+    selection: *const u8,
+    selection_len: usize,
+    directory: *const u8,
+    directory_len: usize,
+    callbacks: *const crate::protected_keychain::callbacks::KlProtectedKeychainCallbacks,
+) -> u32 {
+    use crate::{Status, bytes, guard};
+    guard(|| {
+        let text = |pointer, len| {
+            std::str::from_utf8(unsafe { bytes(pointer, len, 128 * 1024)? })
+                .map_err(|_| Status::InvalidArgument)
+        };
+        let selection = text(selection, selection_len)?;
+        let directory = Path::new(text(directory, directory_len)?);
+        if !directory.is_absolute() || directory.as_os_str().to_string_lossy().contains('\0') {
+            return Err(Status::InvalidArgument);
+        }
+        let stable = crate::document_entry::windows_quick_identity(owner, source, selection)?;
+        match super::get(owner, source) {
+            Ok(workspace) if workspace.stable_identity() == stable => return Ok(()),
+            Ok(_) => return Err(Status::Conflict),
+            Err(CoreError::NotFound) => {}
+            Err(error) => return Err(error.into()),
+        }
+        let host = crate::hosts().get(owner)?;
+        let status = unsafe {
+            crate::protected_keychain::registration::kl_quick_platform_register(
+                owner, source, callbacks,
+            )
+        };
+        if status != Status::Ok as u32 {
+            return Err(if status == Status::Conflict as u32 {
+                Status::Conflict
+            } else {
+                Status::StorageUnavailable
+            });
+        }
+        let result = attach(
+            owner,
+            source,
+            host,
+            stable,
+            &directory.join("Journal"),
+            &directory.join("Configuration"),
+        );
+        if result.is_err() {
+            crate::protected_keychain::registration::clear(Some(owner), Some(source), true);
+        }
+        result.map_err(Status::from)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

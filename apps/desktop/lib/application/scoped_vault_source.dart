@@ -22,6 +22,8 @@ VaultEntryBinding bindScopedVaultEntry({
   busy: () => false,
   feedback: () => null,
   unlock: unlock,
+  unlockQuick: null,
+  quickUnlockContext: null,
   prepareCreation: () async {
     final access = requireVaultCreationAccess(services().vaultCreationAccess);
     if (opening.opening) return null;

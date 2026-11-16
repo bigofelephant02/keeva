@@ -319,10 +319,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     error: quickStatusError ?? quickError,
   );
 
+  ReadQuickUnlockContext? get quickUnlockContext =>
+      _vaultEntry.quickUnlockContext ??
+      ref.read(platformServicesProvider).readQuickUnlockContext;
+
   Future<void> refreshQuickUnlock() async {
     if (!mounted || windowEntryBusy || editing || leaving || quickWorking ||
         sessionController.connectionInterrupted) return;
-    final readContext = ref.read(platformServicesProvider).readQuickUnlockContext;
+    final readContext = quickUnlockContext;
     if (readContext == null) return;
     final selection = sourceSelection,
         current = token,
@@ -374,7 +378,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> changeQuickUnlock(bool enabled, {String? presentation}) async {
     if (!mounted || busy || editing || leaving || quickWorking) return;
-    final readContext = ref.read(platformServicesProvider).requireQuickUnlockContext();
+    final readContext = quickUnlockContext;
+    if (readContext == null) return;
     final selection = sourceSelection,
         current = token,
         session = sessionController.value.session,
@@ -488,6 +493,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> unlockWithBiometrics() async {
     if (!quickAuthenticationAvailable || windowEntryBusy || editing || leaving) return;
     try {
+      final document = _vaultEntry.unlockQuick;
+      if (document != null) {
+        await document();
+        return;
+      }
       await unlockScopedVault(
         authenticate: (selection, isCurrent) => unlockVaultWithBiometrics(
           access: ref.read(platformServicesProvider).requireVaultUnlockAccess(),
@@ -4808,7 +4818,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ref.watch(draftHistoryProvider);
     ref.watch(draftLifecycleProvider);
     ref.watch(draftAttachmentsProvider);
-    if (services.readQuickUnlockContext != null) {
+    if (quickUnlockContext != null) {
       final quickStamp =
           '$operation/$sourceSelection/${token?.handle}/${token?.epoch}/$dirty/$mutationBlocked/$windowEntryBusy/$editing/$leaving';
       if (quickQueryStamp != quickStamp) {
@@ -4890,7 +4900,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onRecent: (id) => unawaited(
         openSelection(() => openingFlow.requestRecent(id)),
       ),
-      quickUnlock: services.readQuickUnlockContext != null &&
+      quickUnlock: quickUnlockContext != null &&
               services.vaultUnlockAccess != null
           ? unlockWithBiometrics
           : null,

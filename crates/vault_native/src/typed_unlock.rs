@@ -107,7 +107,7 @@ fn unlock_codecs(
     password: &str,
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     if crate::protected_keychain::workspace::get(fence.owner, fence.source).is_ok() {
         // Optional quick capability admission precedes password authentication,
         // so its own cold generation fence cannot stale this primary attempt.

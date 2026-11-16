@@ -1,4 +1,6 @@
 import '../bridge/local_entry_metadata.dart';
+import '../bridge/editing_authorization.dart';
+import '../platform/editing_authorization_access.dart';
 import '../bridge/recovery_state.dart' show VaultUnlockRoute;
 import '../platform/vault_navigation_store.dart';
 import '../bridge/vault_unlock.dart' show unlockDocumentVault, unlockRecoveredDocument;
@@ -73,6 +75,10 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   busy: () => entry.busy,
   feedback: () => (message: entry.error, canReselect: entry.canReselect),
   unlock: (secret) async { await entry.unlock(secret); },
+  unlockQuick: entry is DocumentVaults && entry.quickUnlockContext != null
+      ? () async { await entry.unlockQuick(); }
+      : null,
+  quickUnlockContext: entry is DocumentVaults ? entry.quickUnlockContext : null,
   prepareCreation: () async => _bindDocumentVaultCreation(entry),
   retirement: (
     retire: entry.retire,
@@ -102,6 +108,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.creationAccess,
     this.recoverySaveAccess,
     this.editingSaveAccess,
+    this.editingAuthorizationAccess,
     required this.resolveConflict,
     this.initializeWorkspace,
     required this.prepareReplacement,
@@ -131,12 +138,14 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       creationAccess: services.vaultCreationAccess,
       recoverySaveAccess: bind(services.documentRecoverySaveAccess),
       editingSaveAccess: bind(services.documentEditingSaveAccess),
+      editingAuthorizationAccess: services.editingAuthorizationAccess,
       resolveConflict: resolveConflict,
       initializeWorkspace: initializeWorkspace,
       prepareReplacement: prepareReplacement,
     );
   }
 
+  final EditingAuthorizationAccess? editingAuthorizationAccess;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<void> Function(bool Function() isCurrent) resolveConflict;
@@ -268,7 +277,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     } on UnimplementedError {
       rethrow;
     } catch (e) {
-      if (current()) {
+      if (current() && (e is! PlatformException || e.code != 'cancelled')) {
         _reportOperationFailure(e);
       }
       return false;
@@ -342,7 +351,27 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return result;
   }
 
-  Future<bool> unlock(String password) async {
+  ReadQuickUnlockContext? get quickUnlockContext {
+    final Object transport = files;
+    if (transport is! DocumentQuickUnlockAccess) return null;
+    return (selection) async {
+      final adopted = _adoptedSource;
+      if (adopted == null || adopted.selection != selection) {
+        throw PlatformException(code: 'core_4');
+      }
+      final result = await transport.readQuickUnlockContext(
+        selection, adopted.host, adopted.source,
+      );
+      if (_adoptedSource != adopted) throw PlatformException(code: 'core_4');
+      return result;
+    };
+  }
+
+  Future<bool> unlockQuick() => _submitUnlock(null);
+
+  Future<bool> unlock(String password) => _submitUnlock(password);
+
+  Future<bool> _submitUnlock(String? password) async {
     if (!_windowSession.canAuthenticateSelection) return false;
     final completed = await _run((current) async {
       if (!_windowSession.canAuthenticateSelection) return;
@@ -356,7 +385,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   Future<void> _unlock(
-    String password,
+    String? password,
     bool Function() isCurrent, {
     Future<bool> Function(String selection, bool Function() isCurrent)?
         refreshSource,
@@ -372,11 +401,18 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         closeSource: () => _closeHost(prepared.host),
       );
     }
+    final authorization = editingAuthorizationAccess;
     final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
       return RustVaultWorkspaceAccess(
         receipt.session,
         sessionCurrent,
         writeAccess: writeAccess,
+        authorizeWrite: authorization == null ? null : () => authorizeVaultEditing(
+          access: authorization,
+          selection: receipt.session.selection,
+          session: receipt.session,
+          isCurrent: sessionCurrent,
+        ),
         content: content,
         platformEntryMetadata: entryMetadataStore,
         vaultNavigationStore: vaultNavigationStore,
@@ -386,13 +422,26 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     await _windowSession.unlockWorkspace(
       isCurrent: isCurrent,
       refreshSource: refreshSource,
-      prepareSource: (selection, current) {
+      prepareSource: (selection, current) async {
         if (!current()) return null;
         final prepared = _adoptedSource;
         if (prepared == null || prepared.selection != selection) {
           throw StateError('Document unlock requires an adopted Rust source');
         }
         final owner = prepared.host, source = prepared.source;
+        var metadataReady = true;
+        final readQuick = quickUnlockContext;
+        if (readQuick != null) {
+          try {
+            await readQuick(selection);
+          } on PlatformException {
+            if (password == null) rethrow;
+            // Keep primary read access even when the installed protected store
+            // cannot prove its metadata. Core must see it before any update.
+            metadataReady = false;
+          }
+          if (!current() || _adoptedSource != prepared) return null;
+        }
         final directories = DocumentRecoveryDirectoryAccess(recovery, owner, source);
         return (
           isCurrent: () => _adoptedSource == prepared,
@@ -400,7 +449,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           cleanupRecovery: cleanup == null
               ? null
               : (selection) => directories.borrowCleanup(cleanup, selection),
-          closeOnFailure: () => closePreparedSource(prepared),
+          closeOnFailure: password == null ? null : () => closePreparedSource(prepared),
           bindWriter: (receipt, route) {
             final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
                 ? recoverySaveAccess
@@ -415,7 +464,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             if (isCurrent()) closePreparedSource(prepared);
           },
           authorizeRecovery: null,
-          authenticateRecovery: (selection, current) {
+          authenticateRecovery: password == null || !metadataReady ? null : (selection, current) {
             if (recoverySaveAccess == null) {
               // TODO: Supply the recovery save destination on remaining hosts.
               throw PlatformException(
@@ -437,7 +486,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
             source: source,
             selection: selection,
             password: password,
-            editingAccess: editingSaveAccess == null ? null : files.requireEditingWriter(),
+            editingAccess: metadataReady && editingSaveAccess != null
+                ? files.requireEditingWriter()
+                : null,
             isCurrent: isCurrent,
           ),
         );
