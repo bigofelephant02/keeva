@@ -32,6 +32,8 @@ mod recovery_inspection;
 mod windows_recovery;
 #[cfg(windows)]
 mod windows_save_bridge;
+#[cfg(windows)]
+mod windows_backup_location;
 #[cfg(all(windows, feature = "windows-write-acceptance", not(debug_assertions)))]
 compile_error!("Windows write acceptance must not be included in Release builds");
 mod frb_generated;
@@ -288,50 +290,6 @@ pub unsafe extern "C" fn kl_backup_location_write(
             .map_err(|_| Status::InvalidArgument)?;
         let reference = unsafe { bytes(reference, reference_len, backup_location::MAX_REFERENCE)? };
         backup_location::save(path.as_ref(), reference, migrate_only == 1)
-    })
-}
-
-/// # Safety
-/// The input must reference a readable UTF-8 directory path.
-#[cfg(windows)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_windows_backup_directory_check(
-    path: *const u8,
-    length: usize,
-) -> u32 {
-    guard(|| {
-        let bytes = unsafe { bytes(path, length, 128 * 1024)? };
-        let path = std::str::from_utf8(bytes).map_err(|_| Status::InvalidArgument)?;
-        vault_storage::windows_backup::check_directory(path.as_ref())
-            .map_err(|_| Status::StorageUnavailable)
-    })
-}
-
-/// # Safety
-/// Input and outputs satisfy the caller-owned buffer contract in keeplune.h.
-#[cfg(windows)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_windows_backup_location_snapshot(
-    directory: *const u8,
-    directory_len: usize,
-    buffer: *mut u8,
-    capacity: usize,
-    out_len: *mut usize,
-    flags: *mut u8,
-) -> u32 {
-    guard(|| unsafe {
-        if flags.is_null() {
-            return Err(Status::InvalidArgument);
-        }
-        flags.write(0);
-        json_output_limited(buffer, capacity, out_len, 128 * 1024, || {
-            let directory = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
-                .map_err(|_| Status::InvalidArgument)?;
-            let location = backup_location::windows_location(directory.as_ref())?;
-            let path = location.path.to_str().ok_or(Status::InvalidArgument)?;
-            flags.write(u8::from(location.is_default) | (u8::from(location.available) << 1));
-            Ok(path.as_bytes().to_vec())
-        })
     })
 }
 

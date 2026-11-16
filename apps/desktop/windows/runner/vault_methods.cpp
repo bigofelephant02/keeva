@@ -196,12 +196,10 @@ void BackupLocation(HWND owner, const std::string& method, Result& result,
   const auto dll = GetModuleHandleW(L"vault_native.dll");
   const auto read = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_snapshot)>(
       GetProcAddress(dll, "kl_windows_backup_location_snapshot")) : nullptr;
-  const auto write = dll ? reinterpret_cast<decltype(&kl_backup_location_write)>(
-      GetProcAddress(dll, "kl_backup_location_write")) : nullptr;
-  const auto check = dll ? reinterpret_cast<decltype(&kl_windows_backup_directory_check)>(
-      GetProcAddress(dll, "kl_windows_backup_directory_check")) : nullptr;
+  const auto select = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_select)>(
+      GetProcAddress(dll, "kl_windows_backup_location_select")) : nullptr;
   std::error_code error;
-  if (root.empty() || !read || !write || !check) {
+  if (root.empty() || !read || !select) {
     result.Error("file_access");
     return;
   }
@@ -212,44 +210,37 @@ void BackupLocation(HWND owner, const std::string& method, Result& result,
     return;
   }
   const auto* directory_bytes = reinterpret_cast<const uint8_t*>(directory.data());
-  if (method != "readBackupLocation") {
-    std::string selected;
-    if (method == "chooseBackupLocation") {
+  std::string selected;
+  if (method == "chooseBackupLocation") {
 #ifdef KEELUNE_HEADLESS_INTEGRATION
-      if (synthetic == nullptr || synthetic->empty()) {
-        result.Success();
-        return;
-      }
-      selected = *synthetic;
-#else
-      ChooseFile(owner, result, nullptr, &selected, false, true);
-#endif
-      if (selected.empty()) return;
-      if (check(reinterpret_cast<const uint8_t*>(selected.data()), selected.size()) != KL_OK) {
-        result.Error("file_access");
-        return;
-      }
-    }
-    if (write(directory_bytes, directory.size(),
-              reinterpret_cast<const uint8_t*>(selected.data()), selected.size(), 0) != KL_OK) {
-      result.Error("file_access");
+    if (synthetic == nullptr || synthetic->empty()) {
+      result.Success();
       return;
     }
+    selected = *synthetic;
+#else
+    ChooseFile(owner, result, nullptr, &selected, false, true);
+#endif
+    if (selected.empty()) return;
   }
-  // One bounded read avoids a change in reference size between two calls.
-  std::string selected(128 * 1024, '\0');
+
+  std::string display_path(128 * 1024, '\0');
   size_t size = 0;
   uint8_t flags = 0;
-  const auto status = read(directory_bytes, directory.size(),
-      reinterpret_cast<uint8_t*>(selected.data()), selected.size(), &size, &flags);
+  auto* output = reinterpret_cast<uint8_t*>(display_path.data());
+  const auto status = method == "readBackupLocation"
+      ? read(directory_bytes, directory.size(), output, display_path.size(), &size, &flags)
+      : select(directory_bytes, directory.size(),
+               reinterpret_cast<const uint8_t*>(selected.data()), selected.size(),
+               output, display_path.size(), &size, &flags);
   if (status != KL_OK) {
     result.Error("file_access");
     return;
   }
-  selected.resize(size);
+  display_path.resize(size);
   result.Success(Value(flutter::EncodableMap{
       {Value("isDefault"), Value((flags & 1) != 0)},
-      {Value("path"), Value(selected)},
+      {Value("path"), Value(display_path)},
       {Value("available"), Value((flags & 2) != 0)},
       {Value("canChange"), Value(true)}}));
 }
