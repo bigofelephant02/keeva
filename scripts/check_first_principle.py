@@ -26,13 +26,22 @@ FLUTTER_WORKFLOW_BYPASS = re.compile(
     r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
     r"runVaultCreation|cancelVaultCreation)\s*\("
 )
+FLUTTER_RAW_AUTHORIZATION = re.compile(
+    r"\b(?:frb|core|rust)\s*\.\s*(?:authorizeVaultEditing|confirmEditingAuthorization|abandonEditingAuthorization)\s*\("
+)
 APPLE_WORKFLOW_BYPASS = re.compile(r"\bkl_host_lock_all\s*\(")
 
 NATIVE_CHANNELS = re.compile(
     r'\bcase\s+"[a-zA-Z]\w*"|\.method_name\(\)\s*==\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
-    r'|setMethodCallHandler'
+    r'|(?:\.method|\bmethod)\s*(?:==|!=)\s*"[^"]+"'
+    r'|\.invokeMethod\s*\(\s*"[^"]+"'
+    r'|setMethodCallHandler|fl_method_channel_set_method_call_handler'
+    r'|\bJNIEXPORT\b|\b(?:external\s+fun|RegisterNatives)\b'
 )
+RUST_BRIDGE_ENTRY = re.compile(r"^pub (?:async )?fn \w+\s*(?:<|\()")
+RUST_NATIVE_ENTRY = re.compile(r'\bextern\s+"C"\s+fn\s+kl_\w+')
+
 
 
 def dependency_tables(manifest):
@@ -81,9 +90,10 @@ def check(root: Path):
                     for found in pattern.finditer(source):
                         line = source.count("\n", 0, found.start()) + 1
                         yield f"{file.relative_to(root)}:{line}: route OS operations through lib/platform"
-            for found in FLUTTER_WORKFLOW_BYPASS.finditer(source):
-                line = source.count("\n", 0, found.start()) + 1
-                yield f"{file.relative_to(root)}:{line}: use the Rust source or creation coordinator"
+            for pattern in (FLUTTER_WORKFLOW_BYPASS, FLUTTER_RAW_AUTHORIZATION):
+                for found in pattern.finditer(source):
+                    line = source.count("\n", 0, found.start()) + 1
+                    yield f"{file.relative_to(root)}:{line}: use the shared Rust lifecycle or authorization entry"
 
     for directory in ("apps/desktop/macos/Runner", "native/apple"):
         for file in sorted((root / directory).rglob("*.swift")):
@@ -106,12 +116,30 @@ def inventory(root: Path):
                     yield f"{file.relative_to(root)}:{number}: {line.strip()}"
 
 
+def rust_inventory(root: Path):
+    native = root / "crates/vault_native/src"
+    for file in sorted(native.rglob("*.rs")):
+        if file.name == "frb_generated.rs":
+            continue
+        for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+            if RUST_NATIVE_ENTRY.search(line) or (
+                file == native / "api.rs" and RUST_BRIDGE_ENTRY.match(line.strip())
+            ):
+                yield f"{file.relative_to(root)}:{number}: {line.strip()}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", action="store_true",
                         help="list native channel entry candidates to check in an architecture review")
-    if parser.parse_args().inventory:
-        print("\n".join(inventory(ROOT)))
+    parser.add_argument("--rust-inventory", action="store_true",
+                        help="list Rust bridge and native ABI entry candidates")
+    args = parser.parse_args()
+    if args.inventory or args.rust_inventory:
+        if args.inventory:
+            print("\n".join(inventory(ROOT)))
+        if args.rust_inventory:
+            print("\n".join(rust_inventory(ROOT)))
         return
     failures = list(check(ROOT))
     if failures:

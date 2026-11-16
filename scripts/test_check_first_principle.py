@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_first_principle import check
+from check_first_principle import check, inventory, rust_inventory
 
 
 class ArchitectureBoundariesTest(unittest.TestCase):
@@ -49,6 +49,34 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertEqual(len(failures), 2)
         self.assertIn("platform/documents.dart:1", failures[0])
         self.assertIn("Runner/Bridge.swift:1", failures[1])
+
+
+    def test_inventory_includes_callbacks_and_abi_entries(self):
+        self.write(
+            "apps/desktop/macos/Runner/Bridge.swift",
+            'if call.method == "begin" { channel.invokeMethod("retired", arguments: nil) }',
+        )
+        self.write(
+            "apps/desktop/android/app/src/main/cpp/bridge.cpp",
+            "JNIEXPORT jint JNICALL Java_Feature_close();",
+        )
+        self.write(
+            "crates/vault_native/src/api.rs", "pub async fn open() {}",
+        )
+        self.write(
+            "crates/vault_native/src/file.rs", 'pub extern "C" fn kl_retire() {}',
+        )
+        self.assertEqual(len(list(inventory(self.root))), 2)
+        self.assertEqual(len(list(rust_inventory(self.root))), 2)
+
+    def test_raw_authorization_is_rejected_but_shared_helper_is_allowed(self):
+        self.write(
+            "apps/desktop/lib/bridge/edit.dart",
+            "authorizeVaultEditing();\nfrb.authorizeVaultEditing();",
+        )
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("bridge/edit.dart:2", failures[0])
 
 
 if __name__ == "__main__":
