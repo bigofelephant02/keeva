@@ -1538,6 +1538,9 @@ impl CoreHost {
             .ok_or(CoreError::ResourceLimit)?;
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         state.saves.invalidate_all();
+        for source in state.sources.values_mut() {
+            source.pending = None;
+        }
         state.sessions.clear();
         state.recovery_retirements.clear();
         state.changed()?;
@@ -1700,6 +1703,21 @@ mod tests {
             assert!(!locked.unwrap().unwrap().unlocked);
             assert_eq!(worker.join().unwrap(), Some(CoreError::StaleEpoch));
         }
+    }
+
+    #[test]
+    fn locking_revokes_a_pending_source_repair() {
+        let host = CoreHost::default();
+        let source = host.source_create().unwrap();
+        let read = host.source_read_begin(source).unwrap();
+        host.lock_sessions().unwrap();
+
+        assert_eq!(
+            host.publish_source_repair(read, || panic!("revoked rename must not execute")),
+            Err::<(), _>(CoreError::StaleEpoch),
+        );
+        let fresh_read = host.source_read_begin(source).unwrap();
+        assert_eq!(host.publish_source_repair(fresh_read, || true), Ok(true));
     }
 
     #[test]
