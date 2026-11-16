@@ -390,36 +390,39 @@ pub unsafe extern "C" fn kl_windows_quick_source_attach(
         }
         let stable = crate::document_entry::windows_quick_identity(owner, source, selection)?;
         match super::get(owner, source) {
-            Ok(workspace) if workspace.stable_identity() == stable => return Ok(()),
+            Ok(workspace) if workspace.stable_identity() == stable => {}
             Ok(_) => return Err(Status::Conflict),
-            Err(CoreError::NotFound) => {}
+            Err(CoreError::NotFound) => {
+                let host = crate::hosts().get(owner)?;
+                let status = unsafe {
+                    crate::protected_keychain::registration::kl_quick_platform_register(
+                        owner, source, callbacks,
+                    )
+                };
+                if status != Status::Ok as u32 {
+                    return Err(if status == Status::Conflict as u32 {
+                        Status::Conflict
+                    } else {
+                        Status::StorageUnavailable
+                    });
+                }
+                if let Err(error) = attach(
+                    owner,
+                    source,
+                    host,
+                    stable,
+                    &directory.join("Journal"),
+                    &directory.join("Configuration"),
+                ) {
+                    crate::protected_keychain::registration::clear(Some(owner), Some(source), true);
+                    return Err(error.into());
+                }
+            }
             Err(error) => return Err(error.into()),
         }
-        let host = crate::hosts().get(owner)?;
-        let status = unsafe {
-            crate::protected_keychain::registration::kl_quick_platform_register(
-                owner, source, callbacks,
-            )
-        };
-        if status != Status::Ok as u32 {
-            return Err(if status == Status::Conflict as u32 {
-                Status::Conflict
-            } else {
-                Status::StorageUnavailable
-            });
-        }
-        let result = attach(
-            owner,
-            source,
-            host,
-            stable,
-            &directory.join("Journal"),
-            &directory.join("Configuration"),
-        );
-        if result.is_err() {
-            crate::protected_keychain::registration::clear(Some(owner), Some(source), true);
-        }
-        result.map_err(Status::from)
+        // Admit the persisted journal before the document workflow prepares
+        // its unlock attempt and decides whether it can lend a writable scope.
+        super::ensure_cold_ready(owner, source).map(|_| ()).map_err(Status::from)
     })
 }
 

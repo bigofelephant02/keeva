@@ -766,7 +766,7 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
           GetProcAddress(dll, "kl_windows_quick_source_attach"));
       KlProtectedKeychainCallbacks callbacks{};
       if (!attach || !CreateWindowsHelloCallbacks(owner, &callbacks)) {
-        result->Success(Value(false));
+        result->Error("quick_unlock");
         return;
       }
       const auto directory = root / L"QuickUnlock";
