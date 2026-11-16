@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../bridge/editing_state.dart';
-import '../bridge/host_state.dart';
 import '../bridge/recovery_state.dart';
 import '../bridge/session_write_state.dart';
 import '../bridge/vault_unlock.dart' show VaultUnlockReceipt, abandonVaultUnlockReceipt;
@@ -13,9 +12,10 @@ import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
-    BridgeReadError, BridgeSessionWriteState, BridgeUnlockStep, BridgeWindowLockOutcome,
+    BridgeReadError, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
+    BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit, finishWindowLock, hostStateTyped,
+    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit, finishWindowLock, probeVaultSessionConnection,
     runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
@@ -467,14 +467,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         !connectionInterrupted &&
         value.accepts(operation) && selectedSource == selection &&
         (preparedSource?.isCurrent() ?? true);
-    if (refreshSource != null &&
-        (!await refreshSource(selection, current) || !current())) {
-      return null;
-    }
-    final source = await prepareSource(selection, current);
-    preparedSource = source;
-    if (source == null || !current()) return null;
-
     VaultUnlockReceipt? receipt;
     WindowSession? published;
     RustVaultWorkspaceAccess? access;
@@ -503,6 +495,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         access != null && identical(workspace, access);
 
     Future<BridgeUnlockStepResult> perform(BridgeUnlockStep step) async {
+      final source = preparedSource!;
       const done = BridgeUnlockStepResult.done;
       const cancelled = BridgeUnlockStepResult.cancelled;
       try {
@@ -598,11 +591,35 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     try {
       final result = await runUnlockWorkflow(
         usingPassword: usingPassword,
-        hasRecoveryAuthentication: source.authenticateRecovery != null,
+        refreshSource: () async {
+          try {
+            final refreshed = refreshSource == null ||
+                await refreshSource(selection, current);
+            return refreshed
+                ? BridgeUnlockPreflight.ready
+                : BridgeUnlockPreflight.cancelled;
+          } catch (issue, stack) {
+            failure = (issue, stack);
+            return BridgeUnlockPreflight.failed;
+          }
+        },
+        prepareSource: () async {
+          try {
+            final source = await prepareSource(selection, current);
+            preparedSource = source;
+            if (source == null) return BridgeUnlockPreflight.cancelled;
+            return source.authenticateRecovery == null
+                ? BridgeUnlockPreflight.ready
+                : BridgeUnlockPreflight.recoveryReady;
+          } catch (issue, stack) {
+            failure = (issue, stack);
+            return BridgeUnlockPreflight.failed;
+          }
+        },
         readRecovery: () async {
           try {
             final status = await readRecoveryState(
-              selection: selection, access: source.readRecovery, isCurrent: current,
+              selection: selection, access: preparedSource!.readRecovery, isCurrent: current,
             );
             if (current()) onRecoveryStatus?.call(status);
             return status;
@@ -784,19 +801,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _checkingConnection = window;
     SessionConnectionLoss? loss;
     try {
-      final snapshot = await hostStateTyped(hostHandle: BigInt.from(session.host));
-      if (!BridgeHostState.containsTyped(snapshot, handle: session.handle, epoch: session.epoch)) {
-        loss = SessionConnectionLoss.retired;
-      }
+      final connection = await probeVaultSessionConnection(
+        hostHandle: BigInt.from(session.host),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+      );
+      loss = switch (connection) {
+        BridgeSessionConnection.active => null,
+        BridgeSessionConnection.retired => SessionConnectionLoss.retired,
+        BridgeSessionConnection.interrupted => SessionConnectionLoss.interrupted,
+      };
     } on UnimplementedError {
       if (current()) rethrow;
-    } catch (failure) {
-      loss = switch (failure) {
-        BridgeReadError.invalidHandle ||
-        BridgeReadError.locked ||
-        BridgeReadError.staleEpoch => SessionConnectionLoss.retired,
-        _ => SessionConnectionLoss.interrupted,
-      };
+    } catch (_) {
+      loss = SessionConnectionLoss.interrupted;
     } finally {
       if (identical(_checkingConnection, window)) _checkingConnection = null;
     }

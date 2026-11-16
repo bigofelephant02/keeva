@@ -189,6 +189,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeUnlockPreflight> Function()
+  dco_decode_DartFn_Inputs__Output_bridge_unlock_preflight_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<String?> Function()
   dco_decode_DartFn_Inputs__Output_opt_String_AnyhowException(dynamic raw);
 
@@ -940,6 +946,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
 
   @protected
+  BridgeSessionConnection dco_decode_bridge_session_connection(dynamic raw);
+
+  @protected
   BridgeSessionWriteState dco_decode_bridge_session_write_state(dynamic raw);
 
   @protected
@@ -1009,6 +1018,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeUnlockHandoff dco_decode_bridge_unlock_handoff(dynamic raw);
+
+  @protected
+  BridgeUnlockPreflight dco_decode_bridge_unlock_preflight(dynamic raw);
 
   @protected
   BridgeUnlockPreparation dco_decode_bridge_unlock_preparation(dynamic raw);
@@ -2171,6 +2183,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
 
   @protected
+  BridgeSessionConnection sse_decode_bridge_session_connection(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSessionWriteState sse_decode_bridge_session_write_state(
     SseDeserializer deserializer,
   );
@@ -2264,6 +2281,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeUnlockHandoff sse_decode_bridge_unlock_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeUnlockPreflight sse_decode_bridge_unlock_preflight(
     SseDeserializer deserializer,
   );
 
@@ -2809,6 +2831,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs__Output_bridge_source_adoption_AnyhowException(
     FutureOr<BridgeSourceAdoption> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs__Output_bridge_unlock_preflight_AnyhowException(
+    FutureOr<BridgeUnlockPreflight> Function() self,
     SseSerializer serializer,
   );
 
@@ -3941,6 +3969,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_session_connection(
+    BridgeSessionConnection self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_session_write_state(
     BridgeSessionWriteState self,
     SseSerializer serializer,
@@ -4057,6 +4091,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_unlock_handoff(
     BridgeUnlockHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_unlock_preflight(
+    BridgeUnlockPreflight self,
     SseSerializer serializer,
   );
 

@@ -2059,6 +2059,27 @@ pub fn host_state_typed(host_handle: u64) -> Result<BridgeHostState, BridgeReadE
     Ok(project_host_state(snapshot))
 }
 
+pub enum BridgeSessionConnection {
+    Active,
+    Retired,
+    Interrupted,
+}
+
+pub fn probe_vault_session_connection(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+) -> BridgeSessionConnection {
+    use BridgeSessionConnection::*;
+    use vault_domain::CoreError;
+    let token = vault_application::SessionToken { handle: session_handle, epoch };
+    match super::hosts().get(host_handle).and_then(|host| host.session_revision(token)) {
+        Ok(_) => Active,
+        Err(CoreError::InvalidHandle | CoreError::Locked | CoreError::StaleEpoch) => Retired,
+        Err(_) => Interrupted,
+    }
+}
+
 pub fn query_entry_page(
     host_handle: u64,
     session_handle: u64,
@@ -2989,6 +3010,38 @@ mod tests {
     }
 
     #[test]
+    fn session_connection_probe_requires_the_exact_live_epoch() {
+        use super::{BridgeSessionConnection as State, probe_vault_session_connection as probe};
+        let owner = super::super::hosts().create().unwrap();
+        let other = super::super::hosts().create().unwrap();
+        let host = super::super::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        assert!(matches!(probe(owner, token.handle, token.epoch), State::Active));
+        assert!(matches!(probe(owner, token.handle, token.epoch + 1), State::Retired));
+        assert!(matches!(probe(other, token.handle, token.epoch), State::Retired));
+        host.lock(token.handle).unwrap();
+        assert!(matches!(probe(owner, token.handle, token.epoch), State::Retired));
+        super::close_document_host(owner).unwrap();
+        super::close_document_host(other).unwrap();
+    }
+
+    #[test]
+    fn unlock_refresh_failure_does_not_prepare_or_authenticate() {
+        use super::{BridgeUnlockPreflight as Preflight, BridgeUnlockWorkflowResult as Outcome};
+        let result = flutter_rust_bridge::for_generated::futures::executor::block_on(
+            super::run_unlock_workflow(
+                true,
+                || Box::pin(async { Preflight::Failed }),
+                || panic!("do not prepare after an unsuccessful file refresh"),
+                || panic!("do not inspect recovery after an unsuccessful file refresh"),
+                |_| panic!("do not authenticate after an unsuccessful file refresh"),
+                || Box::pin(async { true }),
+            ),
+        );
+        assert!(matches!(result, Outcome::Failed));
+    }
+
+    #[test]
     fn typed_snapshot_resolves_explicit_host_and_rejects_removed_handle() {
         let first = super::super::hosts().create().unwrap();
         let second = super::super::hosts().create().unwrap();
@@ -3576,13 +3629,45 @@ pub enum BridgeUnlockWorkflowResult {
     Failed,
 }
 
+pub enum BridgeUnlockPreflight {
+    Ready,
+    RecoveryReady,
+    Cancelled,
+    Failed,
+}
+
 pub async fn run_unlock_workflow(
     using_password: bool,
-    has_recovery_authentication: bool,
+    refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
+    prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
     read_recovery: impl Fn() -> DartFnFuture<Option<BridgeRecoveryDisposition>>,
     perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeUnlockWorkflowResult {
+    use BridgeUnlockPreflight as Preflight;
+    use BridgeUnlockWorkflowResult as Outcome;
+    if !is_current().await {
+        return Outcome::Cancelled;
+    }
+    let refreshed = refresh_source().await;
+    if !is_current().await {
+        return Outcome::Cancelled;
+    }
+    match refreshed {
+        Preflight::Ready | Preflight::RecoveryReady => {}
+        Preflight::Cancelled => return Outcome::Cancelled,
+        Preflight::Failed => return Outcome::Failed,
+    }
+    let prepared = prepare_source().await;
+    if !is_current().await {
+        return Outcome::Cancelled;
+    }
+    let has_recovery_authentication = match prepared {
+        Preflight::Ready => false,
+        Preflight::RecoveryReady => true,
+        Preflight::Cancelled => return Outcome::Cancelled,
+        Preflight::Failed => return Outcome::Failed,
+    };
     super::unlock_handoff::run_workflow(
         using_password,
         has_recovery_authentication,

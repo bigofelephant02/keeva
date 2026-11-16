@@ -660,6 +660,16 @@ Future<int> bridgeAbiVersion() =>
 Future<BridgeHostState> hostStateTyped({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiHostStateTyped(hostHandle: hostHandle);
 
+Future<BridgeSessionConnection> probeVaultSessionConnection({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+}) => RustLib.instance.api.crateApiProbeVaultSessionConnection(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+);
+
 Future<BridgeEntryPage> queryEntryPage({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -878,13 +888,15 @@ BridgeUnlockStepResult classifyUnlockStepFailure({
 
 Future<BridgeUnlockWorkflowResult> runUnlockWorkflow({
   required bool usingPassword,
-  required bool hasRecoveryAuthentication,
+  required FutureOr<BridgeUnlockPreflight> Function() refreshSource,
+  required FutureOr<BridgeUnlockPreflight> Function() prepareSource,
   required FutureOr<BridgeRecoveryDisposition?> Function() readRecovery,
   required FutureOr<BridgeUnlockStepResult> Function(BridgeUnlockStep) perform,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiRunUnlockWorkflow(
   usingPassword: usingPassword,
-  hasRecoveryAuthentication: hasRecoveryAuthentication,
+  refreshSource: refreshSource,
+  prepareSource: prepareSource,
   readRecovery: readRecovery,
   perform: perform,
   isCurrent: isCurrent,
@@ -3826,6 +3838,8 @@ class BridgeSaveState {
           phase == other.phase;
 }
 
+enum BridgeSessionConnection { active, retired, interrupted }
+
 class BridgeSessionWriteState {
   final BigInt epoch;
   final BigInt revision;
@@ -4164,6 +4178,8 @@ class BridgeUnlockHandoff {
           writer == other.writer &&
           authority == other.authority;
 }
+
+enum BridgeUnlockPreflight { ready, recoveryReady, cancelled, failed }
 
 class BridgeUnlockPreparation {
   final BigInt host;

@@ -936,7 +936,8 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<frb.BridgeUnlockWorkflowResult> crateApiRunUnlockWorkflow({
     required bool usingPassword,
-    required bool hasRecoveryAuthentication,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() prepareSource,
     required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
     required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
     required FutureOr<bool> Function() isCurrent,
@@ -952,6 +953,13 @@ class SyntheticRustApi implements RustLibApi {
       return failed;
     }
     if (!await isCurrent()) return cancelled;
+    final refreshed = await refreshSource();
+    if (!await isCurrent() || refreshed == frb.BridgeUnlockPreflight.cancelled) return cancelled;
+    if (refreshed == frb.BridgeUnlockPreflight.failed) return failed;
+    final prepared = await prepareSource();
+    if (!await isCurrent() || prepared == frb.BridgeUnlockPreflight.cancelled) return cancelled;
+    if (prepared == frb.BridgeUnlockPreflight.failed) return failed;
+    final hasRecoveryAuthentication = prepared == frb.BridgeUnlockPreflight.recoveryReady;
     if (!usingPassword) {
       final metadata = await perform(frb.BridgeUnlockStep.prepareQuickMetadata);
       if (!await isCurrent()) return cancelled;
@@ -1545,6 +1553,18 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   final safeSaveExpectedRevisions = <BigInt>[];
+  @override
+  Future<frb.BridgeSessionConnection> crateApiProbeVaultSessionConnection({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+  }) async {
+    final state = await crateApiHostStateTyped(hostHandle: hostHandle);
+    final active = state.sessions.any((session) =>
+        session.handle == sessionHandle && session.epoch == epoch && session.unlocked);
+    return active ? frb.BridgeSessionConnection.active : frb.BridgeSessionConnection.retired;
+  }
+
   @override
   Future<frb.BridgeHostState> crateApiHostStateTyped({
     required BigInt hostHandle,
