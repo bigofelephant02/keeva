@@ -165,6 +165,25 @@ uint32_t kl_backup_location_read(const uint8_t *directory, size_t directory_len,
                                  uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_backup_location_write(const uint8_t *directory, size_t directory_len,
                                   const uint8_t *reference, size_t reference_len, uint32_t migrate_only);
+
+/* Backup selection and lease ordering. The host coordinates OS references
+   under its platform mutex. Observe 0 for unchanged, 1 for unavailable, 2 for available.
+   Dispose only after all transitions have returned. */
+enum {
+    KL_BACKUP_SELECTION_SNAPSHOT = 0,
+    KL_BACKUP_SELECTION_ACQUIRE = 4,
+    KL_BACKUP_SELECTION_ACQUIRE_IDLE = 5,
+    KL_BACKUP_SELECTION_CHECK = 6,
+    KL_BACKUP_SELECTION_RELEASE = 7
+};
+uint32_t kl_backup_selection_create(void **state);
+void kl_backup_selection_dispose(void *state);
+/* Synchronous platform preparation; the callback lifetime ends with the call. */
+typedef uint32_t (*KlBackupSelectionPrepare)(void *context);
+uint32_t kl_backup_selection_change(void *state, KlBackupSelectionPrepare prepare, void *context);
+uint32_t kl_backup_selection_transition(void *state, uint32_t action,
+    uint64_t expected, uint32_t observation, uint64_t *generation, uint32_t *available);
+
 /* V28: check up to the first 12 bytes of a candidate KDBX file before replacing
  * the current source. Does not authenticate or create any session or handle. */
 uint32_t kl_vault_check_header(const uint8_t *encrypted, size_t len);

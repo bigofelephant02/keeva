@@ -300,17 +300,35 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     private let backend: any NativeBackupLocationBackend
     private let defaultPath: String
     private var selection: Selection
-    private var available = false
-    private var generation: UInt64 = 1
-    private var active = 0
-    private var changing = false
+    private let state: UnsafeMutableRawPointer?
     init(store: any NativeBackupLocationStore,
          backend: any NativeBackupLocationBackend = NativeBackupSystemLocationBackend()) {
         self.store = store; self.backend = backend; self.defaultPath = backend.defaultDisplayPath
+        var created: UnsafeMutableRawPointer?
+        self.state = kl_backup_selection_create(&created) == KL_OK ? created : nil
         do {
             if let data = try store.load() { self.selection = Self.decode(data) }
             else { self.selection = .appDefault }
         } catch { self.selection = .invalidExternal(path: "") }
+    }
+    deinit { kl_backup_selection_dispose(state) }
+
+    private func transition(_ action: UInt32, expected: UInt64 = 0, observation: UInt32 = 0) throws -> (generation: UInt64, available: Bool) {
+        guard let state else { throw FileAccessFailure.unavailable }
+        var generation: UInt64 = 0
+        var available: UInt32 = 0
+        let status = kl_backup_selection_transition(state, action, expected, observation, &generation, &available)
+        try checkStatus(status)
+        return (generation, available == 1)
+    }
+    private func checkStatus(_ status: UInt32) throws {
+        switch status {
+        case UInt32(KL_OK): return
+        case UInt32(KL_STALE_EPOCH): throw FileAccessFailure.revoked
+        case UInt32(KL_CONFLICT): throw FileAccessFailure.conflict
+        case UInt32(KL_RESOURCE_LIMIT): throw FileAccessFailure.resourceLimit
+        default: throw FileAccessFailure.unavailable
+        }
     }
     private static func displayPath(_ value: String) -> String {
         guard !value.isEmpty, value.hasPrefix("/"),
@@ -332,6 +350,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     }
     func snapshot() -> NativeBackupLocationSnapshot {
         mutex.lock(); defer { mutex.unlock() }
+        let available = (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).available) ?? false
         switch selection {
         case .appDefault: return NativeBackupLocationSnapshot(isDefault: true, path: defaultPath, available: available)
         case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available)
@@ -339,53 +358,71 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         }
     }
     var currentGeneration: UInt64 {
-        mutex.lock(); defer { mutex.unlock() }
-        return generation
+        (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).generation) ?? 0
     }
     private func checkGeneration(_ expected: UInt64) throws {
-        mutex.lock(); defer { mutex.unlock() }
-        guard !changing, generation == expected else { throw FileAccessFailure.revoked }
+        _ = try transition(UInt32(KL_BACKUP_SELECTION_CHECK), expected: expected)
     }
-    private func beginChange() throws -> UInt64 {
-        mutex.lock(); defer { mutex.unlock() }
-        guard !changing, active == 0 else { throw FileAccessFailure.conflict }
-        let next = generation.addingReportingOverflow(1)
-        guard !next.overflow else { throw FileAccessFailure.resourceLimit }
-        changing = true; return next.partialValue
+    private final class Preparation {
+        let run: () -> UInt32
+        init(_ run: @escaping () -> UInt32) { self.run = run }
     }
-    private func abortChange() { mutex.lock(); changing = false; mutex.unlock() }
-    private func publish(_ value: Selection, next: UInt64) {
-        mutex.lock(); selection = value; generation = next; available = true; changing = false; mutex.unlock()
+    private func change(_ prepare: @escaping () throws -> (Selection, Data?)) throws {
+        guard let state else { throw FileAccessFailure.unavailable }
+        var prepared: Selection?
+        var issue: Error?
+        // Protect the platform reference from the Rust publication through its
+        // local adoption. The mutex is acquired only after system I/O.
+        let callback = Preparation {
+            do {
+                let (value, data) = try prepare()
+                try self.store.save(data)
+                self.mutex.lock()
+                prepared = value
+                return UInt32(KL_OK)
+            } catch {
+                issue = error
+                return UInt32(KL_STORAGE_UNAVAILABLE)
+            }
+        }
+        let status = withExtendedLifetime(callback) {
+            kl_backup_selection_change(state, { raw in
+                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                return Unmanaged<Preparation>.fromOpaque(raw).takeUnretainedValue().run()
+            }, Unmanaged.passUnretained(callback).toOpaque())
+        }
+        defer { if prepared != nil { mutex.unlock() } }
+        if let issue { throw issue }
+        try checkStatus(status)
+        guard let prepared else { throw FileAccessFailure.unavailable }
+        selection = prepared
     }
     private func validate(_ pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)) throws {
         defer { pair.0.shutdown() }
         try pair.0.withDirectory(pair.1) { lease in try lease.withDescriptor { _ in () } }
     }
     func choose(_ url: URL) throws {
-        let next = try beginChange(); var published = false
-        defer { if !published { abortChange() } }
-        guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
-        let path = Self.displayPath(url.standardizedFileURL.path)
-        guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
-        let bookmark = try backend.bookmark(forSelected: url)
-        guard !bookmark.isEmpty else { throw FileAccessFailure.invalidGrant }
-        guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
-        try validate(backend.openExternal(bookmark))
-        let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
-        try store.save(data)
-        publish(.external(bookmark: bookmark, path: path), next: next); published = true
+        try change { [self] in
+            guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
+            let path = Self.displayPath(url.standardizedFileURL.path)
+            guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
+            let bookmark = try backend.bookmark(forSelected: url)
+            guard !bookmark.isEmpty else { throw FileAccessFailure.invalidGrant }
+            guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
+            try validate(backend.openExternal(bookmark))
+            let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
+            return (.external(bookmark: bookmark, path: path), data)
+        }
     }
     func useDefault() throws {
-        let next = try beginChange(); var published = false
-        defer { if !published { abortChange() } }
-        try validate(backend.openDefault())
-        try store.save(nil)
-        publish(.appDefault, next: next); published = true
+        try change { [self] in
+            try validate(backend.openDefault())
+            return (.appDefault, nil)
+        }
     }
     private func finishLease(_ started: UInt64, availability: Bool?) {
-        mutex.lock(); active -= 1
-        if generation == started, let availability { available = availability }
-        mutex.unlock()
+        let observation: UInt32 = availability.map { $0 ? 2 : 1 } ?? 0
+        _ = try? transition(UInt32(KL_BACKUP_SELECTION_RELEASE), expected: started, observation: observation)
     }
     private static func provesUnavailable(_ error: Error) -> Bool {
         guard let failure = error as? FileAccessFailure else { return false }
@@ -399,22 +436,20 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: nil, action)
     }
     func withSelectedDirectory<T>(expectedGeneration: UInt64, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
-        try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: expectedGeneration, action)
+        guard expectedGeneration != 0 else { throw FileAccessFailure.revoked }
+        return try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: expectedGeneration, action)
     }
     private func withSelectedDirectory<T>(onlyWhenIdle: Bool, expectedGeneration: UInt64?, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
-        mutex.lock()
-        if let expectedGeneration, expectedGeneration != generation {
-            mutex.unlock(); throw FileAccessFailure.revoked
+        let started: UInt64
+        let selected: Selection
+        do {
+            mutex.lock(); defer { mutex.unlock() }
+            let operation = onlyWhenIdle ? KL_BACKUP_SELECTION_ACQUIRE_IDLE : KL_BACKUP_SELECTION_ACQUIRE
+            started = try transition(UInt32(operation), expected: expectedGeneration ?? 0).generation
+            selected = selection
+        } catch FileAccessFailure.conflict where onlyWhenIdle {
+            throw AvailabilityProbeSkipped.busy
         }
-        guard !changing && (!onlyWhenIdle || active == 0) else {
-            mutex.unlock()
-            if onlyWhenIdle { throw AvailabilityProbeSkipped.busy }
-            throw FileAccessFailure.conflict
-        }
-        let next = active.addingReportingOverflow(1)
-        guard !next.overflow else { mutex.unlock(); throw FileAccessFailure.resourceLimit }
-        active = next.partialValue; let started = generation; let selected = selection
-        mutex.unlock()
         let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
         do {
             try checkGeneration(started)
@@ -438,19 +473,15 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             // A Rust business/authentication error is not evidence that the
             // selected directory went offline. Only platform failures/revocation
             // change its cached availability; they never change its selection.
-            outcomeAvailable = pair.0.isCurrent(pair.1) && !Self.provesUnavailable(error)
+            outcomeAvailable = !onlyWhenIdle && pair.0.isCurrent(pair.1) && !Self.provesUnavailable(error)
             throw error
         }
     }
 
     func refreshAvailability() {
-        mutex.lock(); let started = generation; mutex.unlock()
-        do { try withSelectedDirectory(onlyWhenIdle: true, expectedGeneration: started) { access, capability in
+        do { try withSelectedDirectory(onlyWhenIdle: true, expectedGeneration: nil) { access, capability in
             try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
-        } } catch AvailabilityProbeSkipped.busy { return }
-        catch {
-            mutex.lock(); if generation == started && !changing && active == 0 { available = false }; mutex.unlock()
-        }
+        } } catch { return }
     }
 }
 

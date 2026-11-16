@@ -16,6 +16,10 @@ pub(crate) const MAX_REFERENCE: usize = 1024 * 1024 + 65536;
 
 pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    load_locked(directory)
+}
+
+fn load_locked(directory: &Path) -> Result<Vec<u8>, Status> {
     let file = match private_options().open(directory.join(INDEX)) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Err(Status::NotFound),
@@ -37,6 +41,10 @@ pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
 
 pub(crate) fn save(directory: &Path, reference: &[u8], migrate_only: bool) -> Result<(), Status> {
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    save_locked(directory, reference, migrate_only)
+}
+
+fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result<(), Status> {
     let path = directory.join(INDEX);
     if migrate_only && path.symlink_metadata().is_ok() {
         return Ok(());
@@ -101,6 +109,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn backup_change_waits_for_leases_and_commits_only_after_preparation() {
+        let state = SelectionState::new();
+        let (original, _) = state.transition(4, 0, 0).unwrap();
+        assert_eq!(state.change(|| panic!("a leased selection cannot change")), Err(Status::Conflict));
+        state.transition(7, original, 2).unwrap();
+
+        assert_eq!(state.change(|| Err(Status::StorageUnavailable)), Err(Status::StorageUnavailable));
+        assert_eq!(state.transition(0, 0, 0), Ok((original, true)));
+        state.change(|| Ok(())).unwrap();
+        assert_eq!(state.transition(4, original, 0), Err(Status::StaleEpoch));
+    }
+
+    #[test]
     fn explicit_default_cannot_be_replaced_by_a_late_legacy_reference() {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path();
@@ -110,5 +131,112 @@ mod tests {
         save(directory, b"", false).unwrap();
         save(directory, b"late-legacy", true).unwrap();
         assert!(load(directory).unwrap().is_empty());
+    }
+}
+
+/// The selected directory cannot change while a save holds a lease. Hosts
+/// carry their own OS references and report availability for that generation.
+pub(crate) struct SelectionState(std::sync::Mutex<Selection>);
+
+struct Selection {
+    generation: u64,
+    next_generation: u64,
+    active: u64,
+    changing: Option<u64>,
+    available: bool,
+}
+
+impl SelectionState {
+    pub(crate) fn new() -> Self {
+        Self(std::sync::Mutex::new(Selection {
+            generation: 1,
+            next_generation: 1,
+            active: 0,
+            changing: None,
+            available: false,
+        }))
+    }
+
+    pub(crate) fn change(&self, prepare: impl FnOnce() -> Result<(), Status>) -> Result<(), Status> {
+        let (next, _) = self.transition(1, 0, 0)?;
+        match prepare() {
+            Ok(()) => self.transition(2, next, 0).map(|_| ()),
+            Err(error) => {
+                self.transition(3, next, 0)?;
+                Err(error)
+            }
+        }
+    }
+
+    pub(crate) fn transition(
+        &self,
+        action: u32,
+        expected: u64,
+        observation: u32,
+    ) -> Result<(u64, bool), Status> {
+        let mut state = self.0.lock().map_err(|_| Status::Internal)?;
+        match action {
+            0 => {} // Snapshot
+            1 => { // Begin change
+                if state.changing.is_some() || state.active != 0 {
+                    return Err(Status::Conflict);
+                }
+                let next = state.next_generation.checked_add(1).ok_or(Status::ResourceLimit)?;
+                state.next_generation = next;
+                state.changing = Some(next);
+                return Ok((next, state.available));
+            }
+            2 | 3 => { // Publish or cancel change
+                if state.changing != Some(expected) {
+                    return Err(Status::StaleEpoch);
+                }
+                if action == 2 {
+                    state.generation = expected;
+                    state.available = true;
+                }
+                state.changing = None;
+            }
+            4 | 5 => { // Acquire lease, optionally only when idle
+                if expected != 0 && expected != state.generation {
+                    return Err(Status::StaleEpoch);
+                }
+                if state.changing.is_some() || action == 5 && state.active != 0 {
+                    return Err(Status::Conflict);
+                }
+                state.active = state.active.checked_add(1).ok_or(Status::ResourceLimit)?;
+            }
+            6 => { // Check live generation
+                if state.changing.is_some() || expected != state.generation {
+                    return Err(Status::StaleEpoch);
+                }
+            }
+            7 => { // Release lease and apply its platform observation
+                if observation > 2 || state.active == 0 || expected != state.generation {
+                    return Err(Status::InvalidArgument);
+                }
+                state.active -= 1;
+                if observation != 0 {
+                    state.available = observation == 2;
+                }
+            }
+            _ => return Err(Status::InvalidArgument),
+        }
+        Ok((state.generation, state.available))
+    }
+}
+
+/// Verify the exact committed reference, including a lost persistence reply.
+pub(crate) fn select(
+    directory: &Path,
+    reference: &[u8],
+    validate: impl FnOnce() -> Result<(), Status>,
+) -> Result<(), Status> {
+    validate()?;
+    let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    let write = save_locked(directory, reference, false);
+    match load_locked(directory) {
+        Ok(actual) if actual == reference => Ok(()),
+        Ok(_) | Err(Status::NotFound) => write.and(Err(Status::CommitUncertain)),
+        Err(_) => Err(Status::CommitUncertain),
     }
 }

@@ -291,7 +291,83 @@ pub unsafe extern "C" fn kl_backup_location_write(
         let path = std::str::from_utf8(unsafe { bytes(directory, directory_len, 16 * 1024)? })
             .map_err(|_| Status::InvalidArgument)?;
         let reference = unsafe { bytes(reference, reference_len, backup_location::MAX_REFERENCE)? };
-        backup_location::save(path.as_ref(), reference, migrate_only == 1)
+        if migrate_only == 1 {
+            backup_location::save(path.as_ref(), reference, true)
+        } else {
+            backup_location::select(path.as_ref(), reference, || Ok(()))
+        }
+    })
+}
+
+/// # Safety
+/// The non-null output is writable and aligned for a pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_create(out: *mut *mut std::ffi::c_void) -> u32 {
+    guard(|| {
+        if out.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { out.write(Box::into_raw(Box::new(backup_location::SelectionState::new())).cast()) };
+        Ok(())
+    })
+}
+
+/// # Safety
+/// State must be live and exclusively owned. No transitions may still be running.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_dispose(state: *mut std::ffi::c_void) {
+    if !state.is_null() {
+        drop(unsafe { Box::from_raw(state.cast::<backup_location::SelectionState>()) });
+    }
+}
+
+/// # Safety
+/// State must be live. The synchronous callback and context must remain valid
+/// for this call. The callback must not reenter this selection's change method.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_change(
+    state: *mut std::ffi::c_void,
+    prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    guard(|| {
+        if state.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let prepare = prepare.ok_or(Status::InvalidArgument)?;
+        let state = unsafe { &*state.cast::<backup_location::SelectionState>() };
+        state.change(|| {
+            if unsafe { prepare(context) } == Status::Ok as u32 {
+                Ok(())
+            } else {
+                Err(Status::StorageUnavailable)
+            }
+        })
+    })
+}
+
+/// # Safety
+/// State must be live. Both outputs are writable, aligned and disjoint.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_transition(
+    state: *mut std::ffi::c_void,
+    action: u32,
+    expected: u64,
+    observation: u32,
+    generation: *mut u64,
+    available: *mut u32,
+) -> u32 {
+    guard(|| {
+        if state.is_null() || generation.is_null() || available.is_null() || (1..=3).contains(&action) {
+            return Err(Status::InvalidArgument);
+        }
+        let state = unsafe { &*state.cast::<backup_location::SelectionState>() };
+        let (current, supported) = state.transition(action, expected, observation)?;
+        unsafe {
+            generation.write(current);
+            available.write(u32::from(supported));
+        }
+        Ok(())
     })
 }
 

@@ -12,6 +12,12 @@ scope port ABI2仅接受mask3（vault/recovery）或7（另含backup），版本
 
 保存绑定捕获revision；save_prepare_recovery_revision在同一Core锁中核对并进入Encoding，拒绝备份后插入的新候选，保留其Dirty和恢复数据。成功/提交不确定后外层失败、重复action或撤销仍是CommitUncertain；Dart在FRB与可选书签刷新后均核窗口代次，不发布迟到结果。
 
+### 自动备份位置的发布与借用
+
+Rust 使用同一个持久化入口确认备份目录引用。选目录与打开目录由平台执行。只有实际可用的目录能够提交，Rust 持锁核对持久化后的确切引用。
+
+macOS 的 `kl_backup_selection_change` 在有活动租约时拒绝切换。同步回调完成书签准备、目录验证和 Rust 持久化调用后，Rust 才发布新代次。Swift 用同一把平台锁保护书签与代次的交接。目录借用和空闲探测按 Rust 代次登记与归还，释放时报告平台观察到的可用性。C ABI 状态在所有调用完成后销毁。
+
 ## 当前源码验证
 
 - Application107/Native42共149项通过，含备份后插入第二个durable candidate并拒绝旧保存、随后可单独保存的新回归；严格Clippy默认reader及all-features通过，fmt通过。初轮修复了sibling方法可见性与默认特性unused imports，失败日志保留。

@@ -112,6 +112,8 @@ struct BackupLocationSmoke {
             try selection.choose(external)
             let externalGeneration = selection.currentGeneration
             try check(externalGeneration != initial)
+            try check(selection.snapshot().available)
+            try check(selection.snapshot().path == external.path)
             var called = false
             let beforeStale = generationBackend.counts
             try refuses(.revoked) {

@@ -14,18 +14,20 @@ fn path(input: &[u8]) -> Result<&Path, Status> {
 }
 
 fn select(directory: &Path, reference: &[u8]) -> Result<backup_location::WindowsLocation, Status> {
-    if !reference.is_empty() {
-        vault_storage::windows_backup::check_directory(path(reference)?)
-            .map_err(|_| Status::StorageUnavailable)?;
-    }
-    backup_location::save(directory, reference, false)?;
-    let location = backup_location::windows_location(directory)?;
-    if location.is_default != reference.is_empty()
-        || (!location.is_default && location.path != path(reference)?)
-    {
-        return Err(Status::CommitUncertain);
-    }
-    Ok(location)
+    let is_default = reference.is_empty();
+    let selected = if is_default {
+        directory.join("Backups")
+    } else {
+        path(reference)?.to_owned()
+    };
+    backup_location::select(directory, reference, || {
+        if is_default {
+            std::fs::create_dir_all(&selected).map_err(|_| Status::StorageUnavailable)?;
+        }
+        vault_storage::windows_backup::check_directory(&selected)
+            .map_err(|_| Status::StorageUnavailable)
+    })?;
+    Ok(backup_location::WindowsLocation { path: selected, is_default, available: true })
 }
 
 fn snapshot(location: backup_location::WindowsLocation, flags: &mut u8) -> Result<Vec<u8>, Status> {
