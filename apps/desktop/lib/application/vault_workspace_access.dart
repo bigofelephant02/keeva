@@ -415,30 +415,43 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return withWriteAccess(session, access, () async {
       final staging = await access.attachmentStaging(session);
       if (!current()) return null;
-      final attachment = await stageDraftAttachment(
-        access: staging,
-        isCurrent: current,
-      );
-      if (attachment == null) return null;
-      final token = attachment.token!;
-      var accepted = false;
+      final owner = core.BridgeAttachmentHandoff();
       try {
-        if (!current()) return null;
+        final attachment = await stageDraftAttachment(
+          access: staging,
+          isCurrent: current,
+          owner: owner,
+        );
+        if (attachment == null || !current()) return null;
+        final token = attachment.token!;
         return await use(() async {
-          final revisionAccepted = await addEntryAttachment(
-            session, revision, id, token,
-            scope: SafeWriteScope(request: staging.request), isCurrent: current,
+          final accepted = await attachmentHandoff((transport) => owner.accept(
+            token: token,
+            apply: () async {
+              BigInt? result;
+              await transport(() async {
+                final value = await addEntryAttachment(
+                  session, revision, id, token,
+                  scope: SafeWriteScope(request: staging.request), isCurrent: current,
+                );
+                result = BigInt.from(value);
+              });
+              return result;
+            },
+          ));
+          if (accepted == null) {
+            throw PlatformException(code: 'core_4', message: '操作已失效，请重试');
+          }
+          if (current()) onAccepted?.call(accepted.toInt());
+          await closeAttachmentHandoff(
+            owner, staging: staging, close: () => closeWriteAccess(session, access),
           );
-          accepted = true;
-          if (current()) onAccepted?.call(revisionAccepted);
-          // A temporary grant must end before saving the accepted revision.
-          await closeWriteAccess(session, access);
-          return revisionAccepted;
+          return accepted.toInt();
         });
       } finally {
-        if (!accepted) {
-          await discardUnclaimedAttachment(staging, token);
-        }
+        await closeAttachmentHandoff(
+          owner, staging: staging, close: () => closeWriteAccess(session, access),
+        );
       }
     });
   }

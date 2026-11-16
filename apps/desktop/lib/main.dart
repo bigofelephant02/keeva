@@ -1962,8 +1962,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         workspaceOpen &&
         selected == id &&
         identical(token, current);
-    bool ownsToken(String token) => mounted &&
-        draftAttachments.added.any((item) => item.token == token);
     setState(() => selectingWorkspaceAttachment = true);
     try {
       final staging = await draftAttachmentsController.staging(
@@ -1973,19 +1971,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (staging == null) {
         throw PlatformException(code: 'attachment_unavailable', message: '无法添加附件');
       }
-      final attachment = await stageDraftAttachment(
-        access: staging,
-        isCurrent: currentDraft,
-        alreadyOwned: ownsToken,
-      );
-      if (attachment == null) return;
-      if (!currentDraft() || !draftAttachmentsController.add(instance, attachment)) {
-        await discardUnclaimedAttachment(
-          staging,
-          attachment.token,
-          alreadyOwned: ownsToken,
-        );
-      }
+      await draftAttachmentsController.pick(instance, isCurrent: currentDraft);
     } on PlatformException catch (e) {
       if (currentDraft()) setState(() => workspaceError = e.message ?? '无法添加附件');
     } finally {
@@ -3197,10 +3183,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (group == null) return false;
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
-      final target = groupIndex[targetID];
-      if (target == null ||
-          !canMoveGroupTo(request.id, group['parent'] as String?, target,
-              (id) => groupIndex[id])) return false;
+      if (!eligibleGroupMoveTargets(request.id, groupIndex.values).contains(targetID)) {
+        return false;
+      }
     }
     return request.allowsTarget(
       root: group['parent'] == null,
@@ -3373,17 +3358,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     String? destination;
-    bool allowed(Map<String, dynamic> candidate) => group == null
-        ? canMoveEntryTo(candidate, selectedEntryGroup)
-        : canMoveGroupTo(
-            id, group['parent'] as String?, candidate, (id) => groupIndex[id],
-          );
+    Set<String> targets = const {};
 
     late final DialogRoute<bool> route;
     final confirmation = moveMutationDialog(
       title: group == null ? '移动条目' : '移动分组',
-      groups: () => groups,
-      allowed: allowed,
+      groups: () {
+        if (group != null) targets = eligibleGroupMoveTargets(id, groupIndex.values);
+        return groups;
+      },
+      allowed: (candidate) => group == null
+          ? canMoveEntryTo(candidate, selectedEntryGroup)
+          : targets.contains(candidate['id']),
       hasMore: () => groupList.hasMore,
       loadMore: () => loadGroups(more: true),
       isCurrent: () => valid() && route.isActive,

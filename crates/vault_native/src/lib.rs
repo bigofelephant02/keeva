@@ -40,6 +40,7 @@ mod interaction_policy;
 mod pane_widths;
 
 mod attachments;
+mod attachment_handoff;
 #[cfg(all(unix, feature = "local-product"))]
 pub mod enrollment_namespace;
 mod history;

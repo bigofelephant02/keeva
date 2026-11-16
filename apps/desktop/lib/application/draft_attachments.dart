@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import '../bridge/editing_state.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
-import '../src/rust/api.dart' show BridgeAttachmentPage;
+import '../src/rust/api.dart'
+    show BridgeAttachmentHandoff, BridgeAttachmentPage, BridgeReadError, BridgeStagedAttachment;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'draft_lifecycle.dart';
@@ -69,45 +70,88 @@ Future<List<DraftAttachment>?> readMoreDraftAttachments({
   ];
 }
 
-/// Retire a picker result that never became part of the current draft.
+/// Transport exceptions are carried outside the typed business operation.
+Future<T> attachmentHandoff<T>(
+  Future<T> Function(Future<bool> Function(Future<void> Function()) transport) run,
+) async {
+  Object? failure;
+  StackTrace? trace;
+  Future<bool> transport(Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } catch (error, stack) {
+      failure ??= error;
+      trace ??= stack;
+      return false;
+    }
+  }
+
+  try {
+    final result = await run(transport);
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    return result;
+  } on BridgeReadError catch (error) {
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    throw PlatformException(
+      code: 'attachment_unavailable',
+      message: error == BridgeReadError.invalidArgument
+          ? '无法读取附件信息，请重新选择文件'
+          : '无法确认附件暂存权限，请重试',
+    );
+  }
+}
+
 Future<DraftAttachment?> stageDraftAttachment({
   required AttachmentStagingAccess access,
   required bool Function() isCurrent,
-  bool Function(String token)? alreadyOwned,
+  required BridgeAttachmentHandoff owner,
 }) async {
-  if (!isCurrent()) return null;
-  final Map<Object?, Object?>? raw;
-  try {
-    raw = await access.select();
-  } on UnimplementedError {
-    rethrow;
-  } catch (error) {
-    if (error is PlatformException && error.code == 'attachment_unavailable') rethrow;
-    throw PlatformException(
-      code: 'attachment_unavailable',
-      message: '无法读取所选附件，请重新选择文件后重试',
-    );
-  }
-  if (raw == null) return null;
-  final attachment = DraftAttachment.parse(raw, staged: true);
-  if (isCurrent() && attachment != null) return attachment;
-  await discardUnclaimedAttachment(access, raw['token'], alreadyOwned: alreadyOwned);
-  if (!isCurrent()) return null;
-  throw PlatformException(
-    code: 'attachment_unavailable',
-    message: '无法读取附件信息，请重新选择文件',
+  final attachment = await attachmentHandoff((transport) => owner.pick(
+    current: () async => isCurrent(),
+    select: () async {
+      Map<Object?, Object?>? raw;
+      final selected = await transport(() async {
+        try {
+          raw = await access.select();
+        } on UnimplementedError {
+          rethrow;
+        } catch (error) {
+          if (error is PlatformException && error.code == 'attachment_unavailable') rethrow;
+          throw PlatformException(
+            code: 'attachment_unavailable',
+            message: '无法读取所选附件，请重新选择文件后重试',
+          );
+        }
+      });
+      if (!selected || raw == null) return null;
+      final name = raw!['name'], bytes = raw!['bytes'], token = raw!['token'];
+      return BridgeStagedAttachment(
+        name: name is String ? name : null,
+        bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
+        token: token is String ? token : null,
+      );
+    },
+    discard: (tokens) => transport(() => access.discard(tokens)),
+  ));
+  if (attachment == null) return null;
+  return DraftAttachment(
+    name: attachment.name!,
+    bytes: attachment.bytes!.toInt(),
+    token: attachment.token!,
   );
 }
 
-Future<void> discardUnclaimedAttachment(
-  AttachmentStagingAccess access,
-  Object? token, {
-  bool Function(String token)? alreadyOwned,
-}) async {
-  if (token is String && token.isNotEmpty && !(alreadyOwned?.call(token) ?? false)) {
-    await access.discard([token]);
-  }
-}
+Future<void> closeAttachmentHandoff(
+  BridgeAttachmentHandoff owner, {
+  required AttachmentStagingAccess? staging,
+  required Future<void> Function() close,
+  bool consumed = false,
+}) => attachmentHandoff((transport) => owner.close(
+  consumed: consumed,
+  discard: (tokens) => staging == null ? Future.value(false) : transport(() => staging.discard(tokens)),
+  close: () => transport(close),
+));
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.
 class DraftAttachments {
@@ -166,7 +210,7 @@ typedef DraftAttachmentGrant = ({
 });
 
 class DraftAttachmentsController extends Notifier<DraftAttachments> {
-  final Set<String> _ownedTokens = {};
+  BridgeAttachmentHandoff? _owner;
   ({AttachmentWriteAccess writer, BridgeUnlockState session})? _grant;
 
   AttachmentStagingAccess? _staging;
@@ -187,6 +231,7 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     if (!_current(instance, editing: true)) return null;
     if (_grant == null) {
       final writer = requireAttachmentWriteAccess(createWriter?.call());
+      _owner = BridgeAttachmentHandoff();
       _grant = (writer: writer, session: session);
     }
     final grant = _grant!;
@@ -196,36 +241,23 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
       if (!_current(instance, editing: true) || _grant != grant) return null;
       return _staging ??= staging;
     } catch (_) {
-      if (_grant == grant && _ownedTokens.isEmpty) _release();
+      if (_grant == grant && _staging == null) _release();
       rethrow;
     }
   }
 
-  void _release() {
-    final tokens = List<String>.of(_ownedTokens);
-    final grant = _grant;
-    final staging = _staging;
+  void _release({bool consumed = false}) {
+    final owner = _owner, grant = _grant, staging = _staging;
+    _owner = null;
     _staging = null;
-    _ownedTokens.clear();
     _grant = null;
-    if (grant != null) {
-      unawaited(_releaseGrant(grant.writer, grant.session, staging, tokens).catchError(
-        (Object _) {},
-        test: (error) => error is Exception,
-      ));
-    }
-  }
-
-  Future<void> _releaseGrant(
-    AttachmentWriteAccess writer,
-    BridgeUnlockState session,
-    AttachmentStagingAccess? staging,
-    List<String> tokens,
-  ) async {
-    try {
-      if (staging != null && tokens.isNotEmpty) await staging.discard(tokens);
-    } finally {
-      await writer.close(session);
+    if (grant != null && owner != null) {
+      unawaited(closeAttachmentHandoff(
+        owner,
+        staging: staging,
+        consumed: consumed,
+        close: () => grant.writer.close(grant.session),
+      ).catchError((Object _) {}, test: (error) => error is Exception));
     }
   }
 
@@ -260,14 +292,16 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     return true;
   }
 
-  bool add(int instance, DraftAttachment attachment) {
-    if (!_current(instance, editing: true) ||
-        _staging == null ||
-        attachment.token == null ||
-        state.added.any((item) => item.token == attachment.token))
-      return false;
-    _ownedTokens.add(attachment.token!);
-    state = state.withAdded(attachment);
+  Future<bool> pick(
+    int instance, {
+    required bool Function() isCurrent,
+  }) async {
+    final staging = _staging, owner = _owner;
+    bool current() => isCurrent() && _current(instance, editing: true) && identical(owner, _owner);
+    if (staging == null || owner == null || !current()) return false;
+    final item = await stageDraftAttachment(access: staging, isCurrent: current, owner: owner);
+    if (item == null || !current()) return false;
+    state = state.withAdded(item);
     return true;
   }
 
@@ -277,19 +311,13 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     required bool Function() isCurrent,
   }) async {
     bool editing() => isCurrent() && _current(instance, editing: true);
-    if (!editing() || !_ownedTokens.contains(token)) return false;
-    final grant = _grant;
-    final staging = _staging;
-    if (grant == null || staging == null) {
-      throw PlatformException(
-        code: 'attachment_unavailable',
-        message: '无法确认附件暂存权限，请重试',
-      );
-    }
-    bool current() => editing() && _grant == grant;
-    await staging.discard([token]);
-    if (!current()) return false;
-    _ownedTokens.remove(token);
+    final owner = _owner, staging = _staging;
+    if (!editing() || owner == null || staging == null) return false;
+    final removed = await attachmentHandoff((transport) => owner.remove(
+      token: token,
+      discard: (tokens) => transport(() => staging.discard(tokens)),
+    ));
+    if (!removed || !editing() || !identical(owner, _owner)) return false;
     state = state.withoutAdded(token);
     return true;
   }
@@ -301,14 +329,12 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
 
   void accepted(int instance) {
     if (!_current(instance)) return;
-    _ownedTokens.clear();
-    _release();
+    _release(consumed: true);
     state = state.accepted();
   }
 
   void saved(int instance) {
     if (!_current(instance)) return;
-    _ownedTokens.clear();
     state = DraftAttachments(
       instance: instance,
       existing: state.existing,

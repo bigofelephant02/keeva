@@ -843,6 +843,86 @@ pub fn discard_staged_attachments(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
+
+pub struct BridgeStagedAttachment {
+    pub name: Option<String>,
+    pub bytes: Option<u64>,
+    pub token: Option<String>,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeAttachmentHandoff {
+    owner: std::sync::Mutex<super::attachment_handoff::Owner>,
+}
+
+impl BridgeAttachmentHandoff {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self { owner: Default::default() }
+    }
+
+    pub async fn pick(
+        &self,
+        select: impl Fn() -> DartFnFuture<Option<BridgeStagedAttachment>>,
+        discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
+        current: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<Option<BridgeStagedAttachment>, BridgeReadError> {
+        if !current().await { return Ok(None) }
+        let Some(item) = select().await else { return Ok(None) };
+        let live = current().await;
+        let admission = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.admit(&item, live);
+        match admission {
+            super::attachment_handoff::Admission::Accepted => Ok(Some(item)),
+            super::attachment_handoff::Admission::Duplicate => Ok(None),
+            super::attachment_handoff::Admission::Rejected => {
+                if let Some(token) = item.token.filter(|token| !token.is_empty()) {
+                    if !discard(vec![token]).await { return Err(BridgeReadError::StorageUnavailable) }
+                }
+                if live { Err(BridgeReadError::InvalidArgument) } else { Ok(None) }
+            }
+        }
+    }
+
+    pub async fn remove(
+        &self,
+        token: String,
+        discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
+    ) -> Result<bool, BridgeReadError> {
+        if !self.owner.lock().map_err(|_| BridgeReadError::Internal)?.owns(&token) {
+            return Ok(false);
+        }
+        if !discard(vec![token.clone()]).await { return Err(BridgeReadError::StorageUnavailable) }
+        Ok(self.owner.lock().map_err(|_| BridgeReadError::Internal)?.transfer(&token))
+    }
+
+    pub async fn accept(
+        &self,
+        token: String,
+        apply: impl Fn() -> DartFnFuture<Option<u64>>,
+    ) -> Result<Option<u64>, BridgeReadError> {
+        if !self.owner.lock().map_err(|_| BridgeReadError::Internal)?.owns(&token) {
+            return Ok(None);
+        }
+        let revision = apply().await;
+        if revision.is_some() {
+            self.owner.lock().map_err(|_| BridgeReadError::Internal)?.transfer(&token);
+        }
+        Ok(revision)
+    }
+
+    pub async fn close(
+        &self,
+        consumed: bool,
+        discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
+        close: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<(), BridgeReadError> {
+        let tokens = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.close(consumed);
+        let Some(tokens) = tokens else { return Ok(()) };
+        let discarded = tokens.is_empty() || discard(tokens).await;
+        let closed = close().await;
+        if discarded && closed { Ok(()) } else { Err(BridgeReadError::StorageUnavailable) }
+    }
+}
 /// Current save metadata from the exact existing writer; performs no FD IO.
 pub fn query_save_state(
     request: BridgeSafeSaveRequest,
@@ -1226,6 +1306,41 @@ pub fn group_operation_allowed(
         BridgeGroupOperation::Move | BridgeGroupOperation::Trash => !recycled,
         BridgeGroupOperation::Restore | BridgeGroupOperation::Delete => recycled,
     }
+}
+
+pub struct BridgeMoveGroup {
+    pub id: String,
+    pub parent: Option<String>,
+    pub recycled: bool,
+    pub recycle_bin: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<String> {
+    use std::collections::{HashMap, HashSet};
+    let groups: HashMap<_, _> = groups.iter().map(|group| (group.id.as_str(), group)).collect();
+    let Some(source) = groups.get(id.as_str()) else { return Vec::new() };
+    let mut valid = HashMap::new();
+    let mut targets = Vec::new();
+    for target in groups.values() {
+        if target.recycled || target.recycle_bin || source.parent.as_ref() == Some(&target.id) {
+            continue;
+        }
+        let mut path = HashSet::new();
+        let mut next = target.id.as_str();
+        let allowed = loop {
+            if next == id || !path.insert(next) { break false }
+            if let Some(&allowed) = valid.get(next) { break allowed }
+            let Some(group) = groups.get(next) else { break false };
+            match group.parent.as_deref() {
+                Some(parent) => next = parent,
+                None => break true,
+            }
+        };
+        valid.extend(path.into_iter().map(|node| (node, allowed)));
+        if allowed { targets.push(target.id.clone()) }
+    }
+    targets
 }
 
 pub fn mutate_group(

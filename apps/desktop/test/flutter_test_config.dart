@@ -19,6 +19,10 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
 
 class SyntheticRustApi implements RustLibApi {
   @override
+  frb.BridgeAttachmentHandoff crateApiBridgeAttachmentHandoffNew() =>
+      _SyntheticAttachmentHandoff();
+
+  @override
   Future<frb.BridgeQuickUnlockConfirmation> crateApiConfirmQuickUnlockChange({
     required bool enabled,
     required FutureOr<bool> Function() change,
@@ -2696,6 +2700,72 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
 class PlatformExceptionFixture implements Exception {
   const PlatformExceptionFixture(this.code);
   final String code;
+}
+
+class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
+  final _tokens = <String>{};
+  bool _closed = false;
+
+  @override
+  Future<frb.BridgeStagedAttachment?> pick({
+    required FutureOr<frb.BridgeStagedAttachment?> Function() select,
+    required FutureOr<bool> Function(List<String>) discard,
+    required FutureOr<bool> Function() current,
+  }) async {
+    if (!await current()) return null;
+    final item = await select();
+    if (item == null) return null;
+    final live = await current(), token = item.token;
+    if (_tokens.contains(token)) return null;
+    if (live && !_closed && token != null && token.isNotEmpty &&
+        item.name != null && item.bytes != null) {
+      _tokens.add(token);
+      return item;
+    }
+    if (token != null && token.isNotEmpty && !await discard([token])) {
+      throw frb.BridgeReadError.storageUnavailable;
+    }
+    if (live) throw frb.BridgeReadError.invalidArgument;
+    return null;
+  }
+
+  @override
+  Future<bool> remove({
+    required String token,
+    required FutureOr<bool> Function(List<String>) discard,
+  }) async {
+    if (!_tokens.contains(token)) return false;
+    if (!await discard([token])) throw frb.BridgeReadError.storageUnavailable;
+    return _tokens.remove(token);
+  }
+
+  @override
+  Future<BigInt?> accept({
+    required String token,
+    required FutureOr<BigInt?> Function() apply,
+  }) async {
+    if (!_tokens.contains(token)) return null;
+    final result = await apply();
+    if (result != null) _tokens.remove(token);
+    return result;
+  }
+
+  @override
+  Future<void> close({
+    required bool consumed,
+    required FutureOr<bool> Function(List<String>) discard,
+    required FutureOr<bool> Function() close,
+  }) async {
+    if (_closed) return;
+    _closed = true;
+    final tokens = _tokens.toList();
+    _tokens.clear();
+    final discarded = consumed || tokens.isEmpty || await discard(tokens);
+    if (!await close() || !discarded) throw frb.BridgeReadError.storageUnavailable;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {

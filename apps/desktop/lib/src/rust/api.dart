@@ -396,6 +396,11 @@ bool groupOperationAllowed({
   recycled: recycled,
 );
 
+List<String> groupMoveTargets({
+  required String id,
+  required List<BridgeMoveGroup> groups,
+}) => RustLib.instance.api.crateApiGroupMoveTargets(id: id, groups: groups);
+
 Future<BridgeSaveState> mutateGroup({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -1335,6 +1340,34 @@ Future<bool> completeCreatedSourceHandoff({
   retained: retained,
   selected: selected,
 );
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeAttachmentHandoff>>
+abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
+  Future<BigInt?> accept({
+    required String token,
+    required FutureOr<BigInt?> Function() apply,
+  });
+
+  Future<void> close({
+    required bool consumed,
+    required FutureOr<bool> Function(List<String>) discard,
+    required FutureOr<bool> Function() close,
+  });
+
+  factory BridgeAttachmentHandoff() =>
+      RustLib.instance.api.crateApiBridgeAttachmentHandoffNew();
+
+  Future<BridgeStagedAttachment?> pick({
+    required FutureOr<BridgeStagedAttachment?> Function() select,
+    required FutureOr<bool> Function(List<String>) discard,
+    required FutureOr<bool> Function() current,
+  });
+
+  Future<bool> remove({
+    required String token,
+    required FutureOr<bool> Function(List<String>) discard,
+  });
+}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeMutationCoordinator>>
 abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
@@ -2751,6 +2784,34 @@ class BridgeMetadataScope {
           epoch == other.epoch;
 }
 
+class BridgeMoveGroup {
+  final String id;
+  final String? parent;
+  final bool recycled;
+  final bool recycleBin;
+
+  const BridgeMoveGroup({
+    required this.id,
+    this.parent,
+    required this.recycled,
+    required this.recycleBin,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ parent.hashCode ^ recycled.hashCode ^ recycleBin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeMoveGroup &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          parent == other.parent &&
+          recycled == other.recycled &&
+          recycleBin == other.recycleBin;
+}
+
 class BridgeMutationExecution {
   final BigInt? revision;
   final String? failure;
@@ -3441,6 +3502,26 @@ class BridgeSourceAdoption {
           runtimeType == other.runtimeType &&
           committed == other.committed &&
           previous == other.previous;
+}
+
+class BridgeStagedAttachment {
+  final String? name;
+  final BigInt? bytes;
+  final String? token;
+
+  const BridgeStagedAttachment({this.name, this.bytes, this.token});
+
+  @override
+  int get hashCode => name.hashCode ^ bytes.hashCode ^ token.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeStagedAttachment &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          bytes == other.bytes &&
+          token == other.token;
 }
 
 /// Ephemeral success payload. Never Debug/cache/log generated values.

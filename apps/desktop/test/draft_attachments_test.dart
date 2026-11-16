@@ -5,7 +5,7 @@ import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
-import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
+import 'package:keeplune/src/rust/api.dart' show BridgeAttachmentHandoff, BridgeSafeSavePolicy, BridgeSafeSaveRequest;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -42,6 +42,7 @@ void main() {
     const channel = MethodChannel('test/draft-staging-withdrawal');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'stageAttachment') return item.toMap();
       expect(call.method, 'saveScopeIdentity');
       return {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
     });
@@ -79,7 +80,7 @@ void main() {
     );
     final access = ChannelAttachmentStagingAccess(channel, scope.request);
     final attachment = await stageDraftAttachment(
-      access: access, isCurrent: () => true,
+      access: access, isCurrent: () => true, owner: BridgeAttachmentHandoff(),
     );
     await access.discard([attachment!.token!]);
     const identity = {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
@@ -94,6 +95,7 @@ void main() {
       var current = true;
       final selection = stageDraftAttachment(
         access: picker,
+        owner: BridgeAttachmentHandoff(),
         isCurrent: () => current,
       );
       current = !revoked;
@@ -149,11 +151,9 @@ void main() {
         expect(await staging, isNotNull);
         expect(attachments.writer, same(writer));
         expect(await attachments.staging(instance, session, () => fail('writer was already bound')), isNotNull);
-        expect(attachments.add(instance, item), isTrue);
         lifecycle.beginSave(instance);
         lifecycle.markStaged(instance);
         attachments.accepted(instance);
-        expect(container.read(draftAttachmentsProvider).added.single.token, isNull);
       }
       await closed.future;
       expect(attachments.writer, isNull);
@@ -181,8 +181,8 @@ void main() {
     final instance = lifecycle.begin(creating: true);
     attachments.begin(instance);
     await attachments.staging(instance, session, () => stagingWriter(discarded));
-    expect(attachments.add(instance, item), isTrue);
-    expect(attachments.add(instance, item), isFalse);
+    expect(await attachments.pick(instance, isCurrent: () => true), isTrue);
+    expect(await attachments.pick(instance, isCurrent: () => true), isFalse);
     lifecycle.beginSave(instance);
     lifecycle.markStaged(instance);
     attachments.accepted(instance);
@@ -212,13 +212,13 @@ void main() {
       final old = lifecycle.begin(creating: true);
       attachments.begin(old);
       await attachments.staging(old, session, () => stagingWriter(discarded));
-      attachments.add(old, item);
+      await attachments.pick(old, isCurrent: () => true);
       lifecycle.close();
       final next = lifecycle.begin(creating: true);
       attachments.begin(next);
       await Future<void>.delayed(Duration.zero);
       expect(discarded, [item.token]);
-      expect(attachments.add(old, item), isFalse);
+      expect(await attachments.pick(old, isCurrent: () => true), isFalse);
       expect(container.read(draftAttachmentsProvider).added, isEmpty);
       expect(
         () => container.read(draftAttachmentsProvider).removed.add('foreign'),

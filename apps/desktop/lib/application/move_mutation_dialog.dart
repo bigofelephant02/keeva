@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../group_labels.dart';
+import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
 bool canMoveEntryTo(Map<String, dynamic> group, String? currentGroup) =>
@@ -10,25 +11,21 @@ bool canMoveEntryTo(Map<String, dynamic> group, String? currentGroup) =>
     group['recycled'] != true &&
     group['recycle_bin'] != true;
 
-bool canMoveGroupTo(
+Set<String> eligibleGroupMoveTargets(
   String id,
-  String? parent,
-  Map<String, dynamic> target,
-  Map<String, dynamic>? Function(String) lookup,
-) {
-  if (!canMoveEntryTo(target, parent)) return false;
-  var ancestor = target;
-  final seen = <String>{};
-  while (true) {
-    final ancestorId = ancestor['id'] as String;
-    if (ancestorId == id || !seen.add(ancestorId)) return false;
-    final next = ancestor['parent'] as String?;
-    if (next == null) return true;
-    final nextGroup = lookup(next);
-    if (nextGroup == null) return false;
-    ancestor = nextGroup;
-  }
-}
+  Iterable<Map<String, dynamic>> groups,
+) => core.groupMoveTargets(
+  id: id,
+  groups: [
+    for (final group in groups)
+      core.BridgeMoveGroup(
+        id: group['id'] as String,
+        parent: group['parent'] as String?,
+        recycled: group['recycled'] == true,
+        recycleBin: group['recycle_bin'] == true,
+      ),
+  ],
+).toSet();
 
 Widget moveMutationDialog({
   required String title,

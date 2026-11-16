@@ -24,6 +24,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_BridgeAttachmentHandoffPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_BridgeMutationCoordinatorPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator;
 
@@ -35,6 +39,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  BridgeAttachmentHandoff
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    dynamic raw,
+  );
+
+  @protected
   BridgeMutationCoordinator
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator(
     dynamic raw,
@@ -43,6 +53,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgePreferencePresentation
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgePreferencePresentation(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeAttachmentHandoff
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
     dynamic raw,
   );
 
@@ -137,6 +153,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeStagedAttachment?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<BigInt?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<bool> Function(BridgeEditingAuthorization)
   dco_decode_DartFn_Inputs_bridge_editing_authorization_Output_bool_AnyhowException(
     dynamic raw,
@@ -182,6 +210,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<bool> Function(List<String>)
+  dco_decode_DartFn_Inputs_list_String_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
   FutureOr<bool> Function(BigInt)
   dco_decode_DartFn_Inputs_u_64_Output_bool_AnyhowException(dynamic raw);
 
@@ -207,6 +239,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Object dco_decode_DartOpaque(dynamic raw);
+
+  @protected
+  BridgeAttachmentHandoff
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    dynamic raw,
+  );
 
   @protected
   BridgeMutationCoordinator
@@ -354,6 +392,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSessionWriteState dco_decode_box_autoadd_bridge_session_write_state(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeStagedAttachment dco_decode_box_autoadd_bridge_staged_attachment(
     dynamic raw,
   );
 
@@ -592,6 +635,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeMetadataScope dco_decode_bridge_metadata_scope(dynamic raw);
 
   @protected
+  BridgeMoveGroup dco_decode_bridge_move_group(dynamic raw);
+
+  @protected
   BridgeMutationExecution dco_decode_bridge_mutation_execution(dynamic raw);
 
   @protected
@@ -709,6 +755,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSourceAdoption dco_decode_bridge_source_adoption(dynamic raw);
+
+  @protected
+  BridgeStagedAttachment dco_decode_bridge_staged_attachment(dynamic raw);
 
   @protected
   BridgeStandalonePassword dco_decode_bridge_standalone_password(dynamic raw);
@@ -856,6 +905,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BridgeHostSession> dco_decode_list_bridge_host_session(dynamic raw);
 
   @protected
+  List<BridgeMoveGroup> dco_decode_list_bridge_move_group(dynamic raw);
+
+  @protected
   List<BridgeReadOnlyReason> dco_decode_list_bridge_read_only_reason(
     dynamic raw,
   );
@@ -992,6 +1044,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_bridge_session_write_state(dynamic raw);
 
   @protected
+  BridgeStagedAttachment? dco_decode_opt_box_autoadd_bridge_staged_attachment(
+    dynamic raw,
+  );
+
+  @protected
   BridgeStructuralActionKind?
   dco_decode_opt_box_autoadd_bridge_structural_action_kind(dynamic raw);
 
@@ -1048,6 +1105,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  BridgeAttachmentHandoff
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeMutationCoordinator
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator(
     SseDeserializer deserializer,
@@ -1056,6 +1119,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgePreferencePresentation
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgePreferencePresentation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeAttachmentHandoff
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
     SseDeserializer deserializer,
   );
 
@@ -1073,6 +1142,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Object sse_decode_DartOpaque(SseDeserializer deserializer);
+
+  @protected
+  BridgeAttachmentHandoff
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeMutationCoordinator
@@ -1258,6 +1333,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSessionWriteState sse_decode_box_autoadd_bridge_session_write_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStagedAttachment sse_decode_box_autoadd_bridge_staged_attachment(
     SseDeserializer deserializer,
   );
 
@@ -1576,6 +1656,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeMoveGroup sse_decode_bridge_move_group(SseDeserializer deserializer);
+
+  @protected
   BridgeMutationExecution sse_decode_bridge_mutation_execution(
     SseDeserializer deserializer,
   );
@@ -1737,6 +1820,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSourceAdoption sse_decode_bridge_source_adoption(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStagedAttachment sse_decode_bridge_staged_attachment(
     SseDeserializer deserializer,
   );
 
@@ -1928,6 +2016,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<BridgeMoveGroup> sse_decode_list_bridge_move_group(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<BridgeReadOnlyReason> sse_decode_list_bridge_read_only_reason(
     SseDeserializer deserializer,
   );
@@ -2092,6 +2185,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeStagedAttachment? sse_decode_opt_box_autoadd_bridge_staged_attachment(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeStructuralActionKind?
   sse_decode_opt_box_autoadd_bridge_structural_action_kind(
     SseDeserializer deserializer,
@@ -2158,6 +2256,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    BridgeAttachmentHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator(
     BridgeMutationCoordinator self,
     SseSerializer serializer,
@@ -2167,6 +2272,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgePreferencePresentation(
     BridgePreferencePresentation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    BridgeAttachmentHandoff self,
     SseSerializer serializer,
   );
 
@@ -2279,6 +2391,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
+    FutureOr<BridgeStagedAttachment?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
+    FutureOr<BigInt?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_bridge_editing_authorization_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgeEditingAuthorization) self,
     SseSerializer serializer,
@@ -2331,6 +2456,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_DartFn_Inputs_list_String_Output_bool_AnyhowException(
+    FutureOr<bool> Function(List<String>) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
     FutureOr<bool> Function(BigInt) self,
     SseSerializer serializer,
@@ -2364,6 +2495,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_DartOpaque(Object self, SseSerializer serializer);
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    BridgeAttachmentHandoff self,
+    SseSerializer serializer,
+  );
 
   @protected
   void
@@ -2577,6 +2715,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_session_write_state(
     BridgeSessionWriteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_staged_attachment(
+    BridgeStagedAttachment self,
     SseSerializer serializer,
   );
 
@@ -2977,6 +3121,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_move_group(
+    BridgeMoveGroup self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_mutation_execution(
     BridgeMutationExecution self,
     SseSerializer serializer,
@@ -3183,6 +3333,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_source_adoption(
     BridgeSourceAdoption self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_staged_attachment(
+    BridgeStagedAttachment self,
     SseSerializer serializer,
   );
 
@@ -3412,6 +3568,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_bridge_move_group(
+    List<BridgeMoveGroup> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_bridge_read_only_reason(
     List<BridgeReadOnlyReason> self,
     SseSerializer serializer,
@@ -3604,6 +3766,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_staged_attachment(
+    BridgeStagedAttachment? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_structural_action_kind(
     BridgeStructuralActionKind? self,
     SseSerializer serializer,
@@ -3676,6 +3844,22 @@ class RustLibWire implements BaseWire {
   RustLibWire.fromExternalLibrary(ExternalLibrary lib);
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator(
     int ptr,
   ) => wasmModule
@@ -3714,6 +3898,16 @@ external RustLibWasmModule get wasmModule;
 @JS()
 @anonymous
 extension type RustLibWasmModule._(JSObject _) implements JSObject {
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
+    int ptr,
+  );
+
   external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeMutationCoordinator(
     int ptr,
