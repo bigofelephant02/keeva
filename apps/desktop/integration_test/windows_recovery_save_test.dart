@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ButtonStyleButton;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,7 +117,10 @@ void main() {
     await tester.pumpAndSettle();
     const title = 'Synthetic Windows workspace group';
     await tester.enterText(find.byKey(const Key('new-name')), title);
-    await tester.tap(find.byKey(const Key('apply-create')));
+    await tester.pump();
+    final createGroup = find.byKey(const Key('apply-create'));
+    expect(tester.widget<ButtonStyleButton>(createGroup).onPressed, isNotNull);
+    await tester.tap(createGroup);
     await tester.pumpAndSettle();
     final editor = find.byKey(const Key('new-name'));
     final failure = find.byKey(const Key('create-error'));
