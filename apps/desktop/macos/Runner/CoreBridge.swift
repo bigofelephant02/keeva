@@ -1469,20 +1469,43 @@ class CoreBridge {
             else { result(failure(NativeCoreFailure(status: status))) }
         case "vaultMetadataDirectory":
             work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path }
-        case "retainFileReference":
+        case "identifyFileReference", "retainFileReference":
             guard Set(args.keys) == Set(["selection"]),
                   let selection = args["selection"] as? String, selection == selectionID,
-                  let sourceID, let url = vaultURL, let binding else {
+                  let sourceID, let url = vaultURL, let binding, let workspace else {
                 result(failure(FileAccessFailure.revoked)); return
             }
-            result([
-                "reference": sourceID.base64EncodedString(),
+            let reference = sourceID.base64EncodedString()
+            if call.method == "identifyFileReference" { result(reference); return }
+            let record: [String: Any] = [
+                "reference": reference,
                 "host": binding.host,
                 "source": binding.source,
                 "filename": url.lastPathComponent,
                 "directory": url.deletingLastPathComponent().path,
                 "readOnly": !selectedFileWritable,
-            ])
+            ]
+            let intent = locationIntent
+            work(result, publish: { _ in
+                guard self.selectionID == selection, self.locationIntent === intent else {
+                    throw FileAccessFailure.revoked
+                }
+                return record
+            }) {
+                try workspace.setRecentAccess(sourceID: sourceID, retained: true, publication: intent.publish)
+                return true
+            }
+        case "releaseFileReference":
+            guard Set(args.keys) == Set(["reference"]),
+                  let value = args["reference"] as? String, value.utf8.count <= 64,
+                  let identity = Data(base64Encoded: value), identity.count == 32 else {
+                result(failure(FileAccessFailure.invalidGrant)); return
+            }
+            work(result) {
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                try workspace.setRecentAccess(sourceID: identity, retained: false)
+                return true
+            }
         case "legacyFileReferences":
             work(result) {
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()

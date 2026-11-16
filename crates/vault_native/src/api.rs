@@ -1551,6 +1551,7 @@ pub async fn remove_recent_vault(
     release: impl Fn(String) -> DartFnFuture<bool>,
 ) -> Result<(), BridgeReadError> {
     let _guard = super::recent_vaults::GRANTS.lock().await;
+    let _process_guard = super::recent_vaults::lock_grants(directory.as_ref())?;
     super::recent_vaults::remove(directory.as_ref(), &reference, releases_grants)?;
     if releases_grants {
         let _ = super::recent_vaults::finish_retirements(directory.as_ref(), release).await;
@@ -1576,6 +1577,7 @@ pub async fn finish_recent_grant_retirements(
     release: impl Fn(String) -> DartFnFuture<bool>,
 ) -> Result<(), BridgeReadError> {
     let _guard = super::recent_vaults::GRANTS.lock().await;
+    let _process_guard = super::recent_vaults::lock_grants(directory.as_ref())?;
     super::recent_vaults::finish_retirements(directory.as_ref(), release).await
 }
 

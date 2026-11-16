@@ -57,6 +57,12 @@ pub(crate) fn require_private_file(file: &File) -> Result<(), Error> {
 }
 
 pub(crate) fn lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
+    let file = open_lock(directory, lock_name)?;
+    file.lock().map_err(|_| Error::Internal)?;
+    Ok(file)
+}
+
+fn open_lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
     if !directory.is_absolute() {
         return Err(Error::InvalidArgument);
     }
@@ -79,8 +85,19 @@ pub(crate) fn lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
         .open(directory.join(lock_name))
         .map_err(|_| Error::Internal)?;
     require_private_file(&file)?;
-    file.lock().map_err(|_| Error::Internal)?;
     Ok(file)
+}
+
+/// Keep a second app process from re-retaining a grant between journal
+/// accounting and the OS retirement. Never block a bridge worker on it.
+pub(crate) fn lock_grants(directory: &Path) -> Result<Option<File>, Error> {
+    if cfg!(target_os = "macos") {
+        let file = open_lock(directory, "recent-file-grants.lock")?;
+        file.try_lock().map_err(|_| Error::StorageUnavailable)?;
+        Ok(Some(file))
+    } else {
+        Ok(None)
+    }
 }
 
 fn valid_reference(reference: &str) -> bool {
@@ -303,6 +320,7 @@ where
     GF: std::future::Future<Output = bool>,
 {
     let _guard = GRANTS.lock().await;
+    let _process_guard = lock_grants(directory)?;
     // Reject a damaged current index before obtaining another system grant.
     read(directory, None)?;
     let expected = if releases_grants {

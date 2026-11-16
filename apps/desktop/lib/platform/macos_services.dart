@@ -92,6 +92,15 @@ class MacosVaultLocations
     );
   }
 
+  Future<String> identifyFileReference(String selection) async {
+    final id = await _call<String>('identifyFileReference', {'selection': selection});
+    if (id == null || id.isEmpty) throw const PlatformFailure.reselectVault();
+    return id;
+  }
+
+  Future<void> releaseFileReference(String reference) async =>
+      confirmSelectionRelease(await _call<Object>('releaseFileReference', {'reference': reference}));
+
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async =>
       decodeLegacyVaultReferences(await _call<Object>('legacyFileReferences'));

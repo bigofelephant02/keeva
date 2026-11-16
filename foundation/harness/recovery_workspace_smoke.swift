@@ -71,6 +71,7 @@ struct RecoveryWorkspaceSmoke {
                 readBookmark: Data("synthetic-read".utf8), writeDirectoryBookmark: nil, lastOpened: Date())
             let selected = try store.rememberSelection(location, replacing: nil)
             try check(selected.location == location && selected.version.count == 32)
+            try store.setRecentAccess(sourceID: identity, retained: true)
             // A broken read bookmark without an independently selected write
             // directory must not manufacture new filesystem authority.
             try refuses { _ = try store.recentReadSelection(sourceID: identity) }
@@ -109,6 +110,15 @@ struct RecoveryWorkspaceSmoke {
             validRecent.append(contentsOf: SHA256.hash(data: validRecent))
             try validRecent.write(to: recentPath)
             try check(chmod(recentPath.path, 0o600) == 0)
+            try check(store.legacyRecentLocations() == [refreshed])
+            try store.setRecentAccess(sourceID: identity, retained: false)
+            try store.setRecentAccess(sourceID: identity, retained: false)
+            try check(store.legacyRecentLocations().isEmpty)
+            try check(store.location(sourceID: identity)?.version == updated.version)
+            // A bookmark refresh updates the recovery locator without restoring recent access.
+            updated = try store.rememberSelection(refreshed, replacing: updated.version)
+            try check(store.legacyRecentLocations().isEmpty)
+            try store.setRecentAccess(sourceID: identity, retained: true)
             try check(store.legacyRecentLocations() == [refreshed])
             var damagedRecent = validRecent
             damagedRecent[8] ^= 1

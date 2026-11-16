@@ -268,6 +268,7 @@ private final class Delegate: NSObject, NSApplicationDelegate {
                 try check(workspace.location(sourceID: identity) == nil)
                 try workspace.rememberSelection(.init(sourceID: identity, filename: "vault.kdbx", readBookmark: read,
                     writeDirectoryBookmark: write.storedData(), lastOpened: Date()), replacing: nil)
+                try workspace.setRecentAccess(sourceID: identity, retained: true)
             }
             let selectedPhase = phase, original = arguments[4], selectedMode = credentialMode
             let crashRequested = arguments.count == 7 && arguments[6] == "--crash-after-draft"

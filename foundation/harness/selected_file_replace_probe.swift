@@ -77,6 +77,7 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
         let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
         try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
             readBookmark: bookmark, writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
+        try workspace.setRecentAccess(sourceID: identity, retained: true)
     }
 
     private func requireCore(_ code: UInt32) throws {

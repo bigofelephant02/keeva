@@ -207,14 +207,47 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
 
     func location(sourceID: Data) throws -> LocationSnapshot? {
         let name = try Self.locationName(sourceID)
-        return try withSources { _, directory in try Self.readLocation(directory: directory, name: name, sourceID: sourceID) }
+        return try withSources { _, directory in
+            try Self.readLocation(directory: directory, name: name, sourceID: sourceID)
+                ?? Self.readLocation(directory: directory, name: name + ".detached", sourceID: sourceID)
+        }
     }
     struct RecentReadSelection: Sendable { let url: URL; let bookmark: Data }
 
     // Read-only reopening. Pending save journals remain for explicit recovery.
     func recentReadSelection(sourceID: Data, publication: LocationPublication? = nil) throws -> RecentReadSelection {
-        guard let snapshot = try location(sourceID: sourceID) else { throw FileAccessFailure.notFound }
+        let name = try Self.locationName(sourceID)
+        guard let snapshot = try withSources({ _, directory in
+            try Self.readLocation(directory: directory, name: name, sourceID: sourceID)
+        }) else { throw FileAccessFailure.notFound }
         return try readSelection(snapshot, publication: publication)
+    }
+
+    /// Rename only the exact recent grant. The detached record is still
+    /// available to an explicit selection or a vault's recovery workflow.
+    func setRecentAccess(sourceID: Data, retained: Bool, publication: LocationPublication? = nil) throws {
+        let recent = try Self.locationName(sourceID)
+        let detached = recent + ".detached"
+        let (from, to) = retained ? (detached, recent) : (recent, detached)
+        try withSourcesForPublication { lease, directory in
+            let source = try Self.readLocation(directory: directory, name: from, sourceID: sourceID)
+            let target = try Self.readLocation(directory: directory, name: to, sourceID: sourceID)
+            if source != nil {
+                guard target == nil else { throw FileAccessFailure.conflict }
+                let rename: () throws -> Void = {
+                    try lease.publish { directory in
+                        guard renameatx_np(directory, from, directory, to, UInt32(RENAME_EXCL)) == 0 else {
+                            throw NativeWriteDirectoryAccess.ioFailure(errno)
+                        }
+                    }
+                }
+                if let publication { try publication(rename) } else { try rename() }
+            } else if retained && target == nil {
+                throw FileAccessFailure.notFound
+            }
+            // A previous attempt may have completed the rename before its fsync.
+            guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        }
     }
 
     private func readSelection(_ snapshot: LocationSnapshot, publication: LocationPublication?) throws -> RecentReadSelection {
@@ -268,14 +301,19 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                            publication: LocationPublication? = nil) throws -> LocationSnapshot {
         try Self.validate(location)
         guard version == nil || version?.count == 32 else { throw FileAccessFailure.invalidGrant }
-        let name = try Self.locationName(location.sourceID)
+        let recent = try Self.locationName(location.sourceID)
         let encoded: Data
         do { encoded = try JSONEncoder().encode(location) } catch { throw FileAccessFailure.invalidGrant }
         var record = Self.locationMagic + encoded
         record.append(contentsOf: SHA256.hash(data: record))
         guard record.count <= Self.maxLocationBytes else { throw FileAccessFailure.resourceLimit }
         return try withSourcesForPublication { lease, directory in
-            let existing = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID)
+            let detached = recent + ".detached"
+            let existingRecent = try Self.readLocation(directory: directory, name: recent, sourceID: location.sourceID)
+            let existingDetached = try Self.readLocation(directory: directory, name: detached, sourceID: location.sourceID)
+            guard existingRecent == nil || existingDetached == nil else { throw FileAccessFailure.conflict }
+            let name = existingRecent == nil ? detached : recent
+            let existing = existingRecent ?? existingDetached
             guard existing?.version == version else { throw FileAccessFailure.conflict }
             let temporary = "location-" + UUID().uuidString + ".pending"
             let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
