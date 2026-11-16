@@ -1491,6 +1491,40 @@ pub(crate) fn clear_source_path(owner: u64, source: u64) {
 /// source remains readable when its file or parent lacks write access.
 #[cfg(all(windows, feature = "windows-local-write"))]
 pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
+    let Ok(paths) = SELECTED_PATHS.lock() else {
+        return false;
+    };
+    let path = paths.get(&(owner, source)).map(|selected| selected.path.clone());
+    drop(paths);
+    let Some(path) = path else {
+        // Synthetic typed-unlock tests also use in-memory document sources.
+        return cfg!(test);
+    };
+    let Some(file) = windows_writable_handle(&path) else {
+        return false;
+    };
+    if check_open_file(owner, source, &path, &file).is_err() {
+        return false;
+    }
+    drop(file);
+    windows_writer_directory_available(&path)
+}
+
+/// A display hint only. Actual authorization still binds the selected file
+/// identity and the live session in windows_source_can_write.
+#[cfg(all(windows, feature = "windows-local-write"))]
+pub(crate) fn windows_path_can_write(path: &std::path::Path) -> bool {
+    windows_writable_handle(path).is_some() && windows_writer_directory_available(path)
+}
+
+#[cfg(all(windows, feature = "windows-local-write"))]
+fn windows_writer_directory_available(path: &std::path::Path) -> bool {
+    let publication = std::sync::Arc::new(windows_save_scope::ActivePublication::default());
+    windows_save_scope::open_save_transaction(path, &publication).is_ok()
+}
+
+#[cfg(all(windows, feature = "windows-local-write"))]
+fn windows_writable_handle(path: &std::path::Path) -> Option<std::fs::File> {
     use std::os::windows::{fs::{MetadataExt, OpenOptionsExt}, io::{AsRawHandle, RawHandle}};
     #[link(name = "kernel32")]
     unsafe extern "system" {
@@ -1509,29 +1543,18 @@ pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
     const FILE_SUPPORTS_TRANSACTIONS: u32 = 0x00200000;
-    let Ok(paths) = SELECTED_PATHS.lock() else {
-        return false;
-    };
-    let path = paths.get(&(owner, source)).map(|selected| selected.path.clone());
-    drop(paths);
-    let Some(path) = path else {
-        // Synthetic typed-unlock tests also use in-memory document sources.
-        return cfg!(test);
-    };
-    let Ok(file) = std::fs::OpenOptions::new()
+    let file = std::fs::OpenOptions::new()
         .write(true)
         .share_mode(7)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(&path)
-    else {
-        return false;
-    };
+        .open(path)
+        .ok()?;
     if !file.metadata().is_ok_and(|info| {
         info.is_file()
             && info.file_attributes() & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT) == 0
-    }) || check_open_file(owner, source, &path, &file).is_err()
+    })
     {
-        return false;
+        return None;
     }
     let mut flags = 0;
     let null = std::ptr::null_mut();
@@ -1540,11 +1563,9 @@ pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
         GetVolumeInformationByHandleW(file.as_raw_handle(), null, 0,
             std::ptr::null_mut(), std::ptr::null_mut(), &mut flags, null, 0)
     } == 0 || flags & FILE_SUPPORTS_TRANSACTIONS == 0 {
-        return false;
+        return None;
     }
-    drop(file);
-    let publication = std::sync::Arc::new(windows_save_scope::ActivePublication::default());
-    windows_save_scope::open_save_transaction(&path, &publication).is_ok()
+    Some(file)
 }
 
 #[cfg(windows)]

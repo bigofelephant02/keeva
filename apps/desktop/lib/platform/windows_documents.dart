@@ -51,13 +51,17 @@ class WindowsDocumentFiles
       throw const PlatformFailure.reselectVault();
     }
     final file = await _resolve(reference);
+    final writable = await channel.invokeMethod<bool>(
+      'documentWriteAvailable',
+      {'id': file.id},
+    );
     return (
       reference: file.id,
       filename: file.name,
       directory: File(file.id).parent.path,
       title: null,
       format: null,
-      readOnly: true,
+      readOnly: writable != true,
     );
   }
 

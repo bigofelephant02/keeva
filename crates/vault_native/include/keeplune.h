@@ -567,6 +567,9 @@ uint32_t kl_windows_backup_location_snapshot(const uint8_t *directory, size_t di
 uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
     const uint8_t *path, size_t path_len, uint64_t *registration);
 uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
+/* Non-mutating capability hint. This call does not grant write access. */
+uint32_t kl_windows_document_write_available(const uint8_t *selection, size_t selection_len,
+    uint8_t *available);
 /* Product runner: grant one adopted document and the native app-data folder.
  * The write-acceptance build exports only the isolated fixture variant. */
 uint32_t kl_windows_prepare_restore(uint64_t host, uint64_t source,

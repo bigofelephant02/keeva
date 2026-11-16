@@ -207,9 +207,26 @@ fn windows_readonly_file_unlocks_without_a_writer() {
         fs::set_permissions(&path, permissions).unwrap();
         super::open(owner, path.to_str().unwrap()).unwrap()
     };
+    let file_write_hint = || {
+        let selected = path.to_str().unwrap().as_bytes();
+        let mut writable = 0;
+        assert_eq!(
+            unsafe {
+                crate::windows_save_bridge::kl_windows_document_write_available(
+                    selected.as_ptr(),
+                    selected.len(),
+                    &mut writable,
+                )
+            },
+            0
+        );
+        writable == 1
+    };
     let writable_source = read(false);
     assert!(super::windows_source_can_write(owner, writable_source));
+    assert!(file_write_hint());
     let source = read(true);
+    assert!(!file_write_hint());
     let attempt = prepare_unlock_attempt(owner, source).unwrap();
     let session = unlock_vault(owner, source, "fixture-only".into(), true, attempt).unwrap();
     assert!(!session.editable);

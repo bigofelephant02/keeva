@@ -748,6 +748,19 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         }
       }
       result->Error("file_access");
+    } else if (call.method_name() == "documentWriteAvailable") {
+      const auto* selection = StringArgument(call.arguments(), "id");
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto check = dll
+          ? reinterpret_cast<decltype(&kl_windows_document_write_available)>(
+              GetProcAddress(dll, "kl_windows_document_write_available"))
+          : nullptr;
+      uint8_t available = 0;
+      if (check && selection) {
+        check(reinterpret_cast<const uint8_t*>(selection->data()),
+              selection->size(), &available);
+      }
+      result->Success(Value(available == 1));
     } else if (call.method_name() == "entryMetadataDirectory") {
       MetadataDirectory(*result);
     } else if (call.method_name() == "prepareDocumentRecoveryReadScope" ||

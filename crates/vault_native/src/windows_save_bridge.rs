@@ -64,6 +64,29 @@ pub extern "C" fn kl_windows_refresh_saved_location(
     })
 }
 
+/// Inspect the write capability for the recent-vault display. No grant is made.
+#[cfg(feature = "windows-local-write")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_document_write_available(
+    selection: *const u8,
+    length: usize,
+    available: *mut u8,
+) -> u32 {
+    guard(|| {
+        if available.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { available.write(0) };
+        let path = canonical_path(unsafe { crate::bytes(selection, length, PATH_BYTES)? })?;
+        unsafe {
+            available.write(u8::from(crate::document_entry::windows_path_can_write(
+                &path,
+            )))
+        };
+        Ok(())
+    })
+}
+
 /// Acceptance host only. The input path must be contained in the isolated fixture root.
 #[cfg(feature = "windows-write-acceptance")]
 #[unsafe(no_mangle)]

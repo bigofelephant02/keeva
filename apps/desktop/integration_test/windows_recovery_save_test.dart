@@ -5,10 +5,15 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:keeplune/application/app_entry.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
+import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune/platform/contracts.dart' show VaultLocation;
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/core_runtime.dart';
 import 'package:keeplune/platform/document_files.dart';
@@ -60,6 +65,53 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   final platform = createPlatformServices(TargetPlatform.windows);
   final runtime = SharedCoreRuntime(platform.requireCoreRuntime());
+  testWidgets('Windows opens the shared workspace with its writer connected', (
+    tester,
+  ) async {
+    const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+    expect(fixture, isNotEmpty);
+    await runtime.initialize();
+    final source = File(fixture);
+    final copy = await source.copy('${source.parent.path}/workspace.kdbx');
+    final history = platform.recentHistory!;
+    await history.remember(
+      VaultLocation(selection: copy.path, name: 'Synthetic workspace'),
+    );
+    addTearDown(() async {
+      await copy.delete();
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [platformServicesProvider.overrideWithValue(platform)],
+        child: const KeepluneApp(home: AppEntry(buildWindow: buildVaultWindow)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final password = find.byKey(const Key('password'));
+    for (
+      var attempt = 0;
+      attempt < 50 && password.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(password, findsOneWidget);
+    await tester.enterText(password, 'fixture-only');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    final create = find.byKey(const Key('new-entry'));
+    for (
+      var attempt = 0;
+      attempt < 50 && create.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(create, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'Windows restores a submitted synthetic save through Flutter and Rust',
     (_) async {
@@ -278,7 +330,7 @@ void main() {
           isA<PlatformException>().having(
             (error) => error.code,
             'code',
-            'attachment_unavailable',
+            'core_9',
           ),
         ),
       );
