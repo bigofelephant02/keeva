@@ -1,0 +1,450 @@
+//! Durable non-secret Windows quick-unlock metadata. Core owns the records and
+//! their publication fences. This adapter supplies bounded, exact NTFS writes.
+use super::{DirectoryIdentity, MAX_WORKSPACES, attach_ports};
+use crate::document_entry::windows_publication::{prepare_replacement, transaction_file_stamp};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs::{self, File, OpenOptions},
+    io::{ErrorKind, Write},
+    os::windows::fs::MetadataExt,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+use vault_application::{
+    CoreHost, SessionToken,
+    quick_unlock::{
+        CONFIGURATION_RECORD_BYTES, EnrollmentConfigurationPublication,
+        EnrollmentConfigurationRecord as Config, EnrollmentConfigurationStore, EnrollmentIntent,
+        EnrollmentJournal, EnrollmentJournalPhase, EnrollmentJournalPublication,
+        EnrollmentJournalRecord as Record, EnrollmentRetirementPublication,
+        EnrollmentSourceIdentity, JOURNAL_RECORD_BYTES, QuickUnlockConfigurationPublication,
+    },
+    storage::StorageError,
+};
+use vault_domain::CoreError;
+use vault_storage::{
+    enrollment_proofs::{journal_transition, non_active_enrollment},
+    windows_transaction::{ReplacementConflict, WindowsMetadataDirectory, WindowsReplacement},
+};
+
+const ROWS: &str = "enrollment.rows";
+const CANDIDATE: &str = ".enrollment.candidate";
+const HEADER: usize = 12;
+const CHECKSUM: usize = 32;
+const JOURNAL: &[u8; 8] = b"KLWJR001";
+const CONFIGURATION: &[u8; 8] = b"KLWCF001";
+
+fn storage(error: StorageError) -> CoreError {
+    match error {
+        StorageError::Conflict => CoreError::Conflict,
+        StorageError::NotFound => CoreError::NotFound,
+        StorageError::ResourceLimit => CoreError::ResourceLimit,
+        StorageError::InvalidLocator => CoreError::InvalidArgument,
+        _ => CoreError::Internal,
+    }
+}
+
+fn recoverable_io(error: std::io::Error) -> CoreError {
+    if error.kind() == ErrorKind::AlreadyExists
+        || error
+            .get_ref()
+            .is_some_and(|source| source.is::<ReplacementConflict>())
+    {
+        CoreError::Conflict
+    } else {
+        CoreError::Internal
+    }
+}
+
+struct Metadata {
+    directory: WindowsMetadataDirectory,
+    gate: Mutex<()>,
+}
+
+impl Metadata {
+    fn open(path: &Path) -> Result<(DirectoryIdentity, Self), CoreError> {
+        let directory = WindowsMetadataDirectory::open(path).map_err(storage)?;
+        let stamp = transaction_file_stamp(directory.handle()).map_err(storage)?;
+        Ok((
+            DirectoryIdentity::new(stamp.volume, stamp.file_id),
+            Self {
+                directory,
+                gate: Mutex::new(()),
+            },
+        ))
+    }
+
+    fn locked<T>(&self, action: impl FnOnce() -> Result<T, CoreError>) -> Result<T, CoreError> {
+        let _process = self.gate.lock().map_err(|_| CoreError::Internal)?;
+        let _file = self.directory.lock().map_err(storage)?;
+        self.directory.sync().map_err(storage)?;
+        action()
+    }
+
+    fn read<const WIDTH: usize>(&self) -> Result<Option<(Vec<u8>, File)>, CoreError> {
+        match self
+            .directory
+            .read(ROWS, HEADER + CHECKSUM + WIDTH * MAX_WORKSPACES)
+        {
+            Ok(row) => Ok(Some(row)),
+            Err(StorageError::NotFound) => Ok(None),
+            Err(error) => Err(storage(error)),
+        }
+    }
+
+    fn discard_candidate(&self) -> Result<(), CoreError> {
+        let path = self.directory.child(CANDIDATE).map_err(storage)?;
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() && metadata.file_attributes() & 0x400 == 0 => {
+                fs::remove_file(path).map_err(recoverable_io)
+            }
+            Ok(_) => Err(CoreError::Conflict),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(recoverable_io(error)),
+        }
+    }
+
+    fn replace<const WIDTH: usize>(
+        &self,
+        old: Option<(Vec<u8>, File)>,
+        next: &[u8],
+        publish: impl FnOnce(&mut dyn FnMut() -> Result<(), CoreError>) -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
+        self.discard_candidate()?;
+        let from = self.directory.child(CANDIDATE).map_err(storage)?;
+        let to = self.directory.child(ROWS).map_err(storage)?;
+        let mut staged = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&from)
+            .map_err(recoverable_io)?;
+        staged
+            .write_all(next)
+            .and_then(|()| staged.sync_all())
+            .map_err(recoverable_io)?;
+        drop(staged);
+
+        if let Some((bytes, file)) = old {
+            let original_identity = transaction_file_stamp(&file).map_err(storage)?;
+            drop(file);
+            let prepared = prepare_replacement(
+                WindowsReplacement {
+                    from: &from,
+                    to: &to,
+                    original_hash: Sha256::digest(bytes).into(),
+                    original_identity,
+                    candidate_hash: Sha256::digest(next).into(),
+                },
+                || Ok(()),
+            )
+            .map_err(recoverable_io)?;
+            publish(&mut || prepared.commit().map_err(recoverable_io))?;
+        } else {
+            // Pin the verified candidate through the create-only link.
+            let (candidate, _file) = self
+                .directory
+                .read(CANDIDATE, next.len())
+                .map_err(storage)?;
+            if candidate != next {
+                return Err(CoreError::Conflict);
+            }
+            publish(&mut || fs::hard_link(&from, &to).map_err(recoverable_io))?;
+        }
+
+        self.directory.sync().map_err(storage)?;
+        let (actual, file) = self.read::<WIDTH>()?.ok_or(CoreError::NotFound)?;
+        if actual != next {
+            return Err(CoreError::Conflict);
+        }
+        drop(file);
+        self.discard_candidate()?;
+        self.directory.sync().map_err(storage)
+    }
+}
+
+type Rows<T> = BTreeMap<[u8; 32], T>;
+
+fn decode<const WIDTH: usize, T>(
+    input: Option<&[u8]>,
+    format: &[u8; 8],
+    row: impl Fn(&[u8]) -> Result<([u8; 32], T), CoreError>,
+) -> Result<Rows<T>, CoreError> {
+    let mut rows = Rows::new();
+    let Some(input) = input else {
+        return Ok(rows);
+    };
+    if input.len() < HEADER + CHECKSUM || &input[..8] != format {
+        return Err(CoreError::InvalidArgument);
+    }
+    let count = u32::from_le_bytes(input[8..HEADER].try_into().unwrap()) as usize;
+    if count > MAX_WORKSPACES {
+        return Err(CoreError::ResourceLimit);
+    }
+    let end = HEADER + count * WIDTH;
+    if input.len() != end + CHECKSUM || input[end..] != Sha256::digest(&input[..end])[..] {
+        return Err(CoreError::Conflict);
+    }
+    for bytes in input[HEADER..end].chunks_exact(WIDTH) {
+        let (id, record) = row(bytes)?;
+        if rows.insert(id, record).is_some() {
+            return Err(CoreError::Conflict);
+        }
+    }
+    Ok(rows)
+}
+
+fn encode<const WIDTH: usize, T>(
+    rows: &Rows<T>,
+    format: &[u8; 8],
+    row: impl Fn(T) -> [u8; WIDTH],
+) -> Result<Vec<u8>, CoreError>
+where
+    T: Copy,
+{
+    if rows.len() > MAX_WORKSPACES {
+        return Err(CoreError::ResourceLimit);
+    }
+    let mut bytes = Vec::with_capacity(HEADER + CHECKSUM + rows.len() * WIDTH);
+    bytes.extend_from_slice(format);
+    bytes.extend_from_slice(&(rows.len() as u32).to_le_bytes());
+    for value in rows.values() {
+        bytes.extend_from_slice(&row(*value));
+    }
+    let checksum = Sha256::digest(&bytes);
+    bytes.extend_from_slice(&checksum);
+    Ok(bytes)
+}
+
+struct Journal(Metadata);
+
+impl Journal {
+    fn decode(input: Option<&[u8]>) -> Result<Rows<Record>, CoreError> {
+        decode::<JOURNAL_RECORD_BYTES, _>(input, JOURNAL, |bytes| {
+            let row = Record::decode(bytes)?;
+            Ok((row.intent().record().identifier(), row))
+        })
+    }
+}
+
+impl EnrollmentJournal for Journal {
+    fn persist(
+        &self,
+        next: Record,
+        publication: &EnrollmentJournalPublication<'_>,
+    ) -> Result<(), CoreError> {
+        self.0.locked(|| {
+            let old = self.0.read::<JOURNAL_RECORD_BYTES>()?;
+            let mut rows = Self::decode(old.as_ref().map(|(data, _)| data.as_slice()))?;
+            let id = next.intent().record().identifier();
+            journal_transition(rows.get(&id).copied(), next)?;
+            if next.phase() == EnrollmentJournalPhase::Retired {
+                rows.remove(&id);
+            } else {
+                rows.insert(id, next);
+            }
+            let next = encode(&rows, JOURNAL, Record::encode)?;
+            self.0
+                .replace::<JOURNAL_RECORD_BYTES>(old, &next, |write| publication.publish(write))
+        })
+    }
+
+    fn load(&self) -> Result<Vec<Record>, CoreError> {
+        self.0.locked(|| {
+            let current = self.0.read::<JOURNAL_RECORD_BYTES>()?;
+            Ok(
+                Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?
+                    .into_values()
+                    .collect(),
+            )
+        })
+    }
+}
+
+struct Configuration(Metadata);
+
+impl Configuration {
+    fn decode(input: Option<&[u8]>) -> Result<Rows<Config>, CoreError> {
+        decode::<CONFIGURATION_RECORD_BYTES, _>(input, CONFIGURATION, |bytes| {
+            let row = Config::decode(bytes)?;
+            Ok((row.source().bytes(), row))
+        })
+    }
+}
+
+impl EnrollmentConfigurationStore for Configuration {
+    fn with_non_active_enrollment(
+        &self,
+        intent: EnrollmentIntent,
+        publication: &EnrollmentRetirementPublication<'_>,
+    ) -> Result<(), CoreError> {
+        self.0.locked(|| {
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let rows = Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?;
+            non_active_enrollment(
+                *rows
+                    .get(&intent.source().bytes())
+                    .ok_or(CoreError::NotFound)?,
+                intent,
+            )?;
+            publication.retire()
+        })
+    }
+
+    fn with_exact_current(
+        &self,
+        expected: Config,
+        publication: &QuickUnlockConfigurationPublication<'_>,
+    ) -> Result<SessionToken, CoreError> {
+        self.0.locked(|| {
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let rows = Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?;
+            if rows.get(&expected.source().bytes()) != Some(&expected) {
+                return Err(CoreError::Conflict);
+            }
+            publication.publish()
+        })
+    }
+
+    fn load(&self) -> Result<Vec<Config>, CoreError> {
+        self.0.locked(|| {
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            Ok(
+                Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?
+                    .into_values()
+                    .collect(),
+            )
+        })
+    }
+
+    fn persist(
+        &self,
+        expected: Option<Config>,
+        next: Config,
+        publication: &EnrollmentConfigurationPublication<'_>,
+    ) -> Result<(), CoreError> {
+        self.0.locked(|| {
+            let old = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let mut rows = Self::decode(old.as_ref().map(|(data, _)| data.as_slice()))?;
+            let id = next.source().bytes();
+            let current = rows.get(&id).copied();
+            if current != expected && current != Some(next) {
+                return Err(CoreError::Conflict);
+            }
+            rows.insert(id, next);
+            let next = encode(&rows, CONFIGURATION, Config::encode)?;
+            self.0
+                .replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |write| {
+                    publication.publish(write)
+                })
+        })
+    }
+}
+
+pub(crate) fn attach(
+    owner: u64,
+    source: u64,
+    host: Arc<CoreHost>,
+    stable: EnrollmentSourceIdentity,
+    journal: &Path,
+    configuration: &Path,
+) -> Result<(), CoreError> {
+    let (journal_identity, journal) = Metadata::open(journal)?;
+    let (configuration_identity, configuration) = Metadata::open(configuration)?;
+    attach_ports(
+        owner,
+        source,
+        host,
+        stable,
+        (journal_identity, Arc::new(Journal(journal))),
+        (
+            configuration_identity,
+            Arc::new(Configuration(configuration)),
+        ),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn windows_quick_metadata_reopens_and_settles_incomplete_publication() {
+        let directory = tempfile::tempdir().unwrap();
+        let (identity, store) = Metadata::open(directory.path()).unwrap();
+        let stable = EnrollmentSourceIdentity::new([1; 32]).unwrap();
+        let first = Config::disabled(stable, 1, 1).unwrap();
+        let second = Config::disabled(stable, 2, 2).unwrap();
+        let bytes = |record| {
+            encode(
+                &Rows::from([(stable.bytes(), record)]),
+                CONFIGURATION,
+                Config::encode,
+            )
+            .unwrap()
+        };
+        let first_bytes = bytes(first);
+        let next = bytes(second);
+
+        store
+            .locked(|| {
+                store.replace::<CONFIGURATION_RECORD_BYTES>(None, &first_bytes, |write| write())
+            })
+            .unwrap();
+        store
+            .locked(|| {
+                let old = store.read::<CONFIGURATION_RECORD_BYTES>()?;
+                assert_eq!(
+                    store.replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |_| Err(
+                        CoreError::StaleEpoch
+                    )),
+                    Err(CoreError::StaleEpoch)
+                );
+                Ok(())
+            })
+            .unwrap();
+        drop(store);
+
+        let (reopened_identity, reopened) = Metadata::open(directory.path()).unwrap();
+        assert!(reopened_identity == identity);
+        assert!(reopened.directory.child(CANDIDATE).unwrap().exists());
+        assert!(Configuration(reopened).load().unwrap() == [first]);
+
+        let (_, reopened) = Metadata::open(directory.path()).unwrap();
+        reopened
+            .locked(|| {
+                let old = reopened.read::<CONFIGURATION_RECORD_BYTES>()?;
+                assert_eq!(
+                    reopened.replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |write| {
+                        write()?;
+                        Err(CoreError::Internal)
+                    }),
+                    Err(CoreError::Internal)
+                );
+                Ok(())
+            })
+            .unwrap();
+        drop(reopened);
+
+        let (_, reopened) = Metadata::open(directory.path()).unwrap();
+        assert!(Configuration(reopened).load().unwrap() == [second]);
+    }
+
+    #[test]
+    fn windows_quick_metadata_lock_excludes_another_handle_and_rejects_corruption() {
+        let directory = tempfile::tempdir().unwrap();
+        let (_, first) = Metadata::open(directory.path()).unwrap();
+        let (_, other) = Metadata::open(directory.path()).unwrap();
+        first
+            .locked(|| {
+                assert_eq!(other.locked(|| Ok(())), Err(CoreError::Conflict));
+                Ok(())
+            })
+            .unwrap();
+        fs::write(first.directory.child(ROWS).unwrap(), b"partial").unwrap();
+        assert!(matches!(
+            Configuration(other).load(),
+            Err(CoreError::InvalidArgument)
+        ));
+    }
+}

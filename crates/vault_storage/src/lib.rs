@@ -24,6 +24,8 @@ pub use windows_file::is_windows_file_component;
 mod fd_directory;
 #[cfg(all(unix, feature = "quick-unlock-store"))]
 pub mod quick_unlock;
+#[cfg(any(all(unix, feature = "quick-unlock-store"), all(windows, feature = "windows-transaction")))]
+pub mod enrollment_proofs;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod recovery;
 #[cfg(any(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")), all(windows, feature = "windows-transaction")))]

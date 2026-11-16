@@ -3,8 +3,8 @@
 mod unix;
 #[cfg(all(unix, feature = "local-product"))]
 pub use unix::kl_quick_source_attach;
-#[cfg(all(test, windows))]
-pub(crate) mod windows_test_metadata;
+#[cfg(all(test, windows, feature = "windows-local-write"))]
+pub(crate) mod windows;
 
 use std::{
     collections::BTreeMap,

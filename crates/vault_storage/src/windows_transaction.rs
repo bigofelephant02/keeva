@@ -14,7 +14,7 @@ use vault_application::storage::{
     ConditionalReplace, EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
 };
 
-pub use crate::transaction::Recovery;
+pub use crate::{transaction::Recovery, windows_file::WindowsMetadataDirectory};
 #[cfg(feature = "windows-transaction-probe")]
 pub use crate::transaction::Stage;
 

@@ -264,14 +264,7 @@ impl EnrollmentConfigurationStore for FileEnrollmentConfiguration<'_> {
         self.io.locked(|| {
             let groups = self.scan()?;
             let current = groups.get(&intent.source().bytes()).and_then(|g| g.final_row.as_ref()).map(|(r, _)| *r).ok_or(CoreError::NotFound)?;
-            let permitted = match current.phase() {
-                vault_application::quick_unlock::EnrollmentConfigurationPhase::Enabled =>
-                    current.record() != Some(intent.record()) || current.ownership() != Some(intent.ownership()) || current.credential_version() != intent.credential_version(),
-                vault_application::quick_unlock::EnrollmentConfigurationPhase::Disabled => current.credential_version() > intent.credential_version(),
-                vault_application::quick_unlock::EnrollmentConfigurationPhase::RevocationPending =>
-                    current.credential_version().max(current.pending_version().unwrap_or(0)) > intent.credential_version(),
-            };
-            if !permitted { return Err(CoreError::Conflict); }
+            crate::enrollment_proofs::non_active_enrollment(current, intent)?;
             self.io.sync()?;
             publication.retire()
         })

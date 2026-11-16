@@ -520,7 +520,7 @@ pub(crate) fn authenticate(
     result.map_err(|e| failure.unwrap_or_else(|| unlock_error(e)))
 }
 
-#[cfg(all(test, any(target_os = "macos", windows)))]
+#[cfg(all(test, any(target_os = "macos", all(windows, feature = "windows-local-write"))))]
 mod tests {
     use super::*;
     use crate::protected_keychain::callbacks::{KlProtectedKeychainCallbacks, Visitor};
@@ -662,9 +662,7 @@ mod tests {
         source: u64,
         host: Arc<CoreHost>,
         token: SessionToken,
-        #[cfg(target_os = "macos")]
         _journal: tempfile::TempDir,
-        #[cfg(target_os = "macos")]
         _config: tempfile::TempDir,
         _fake: Arc<Fake>,
     }
@@ -690,7 +688,15 @@ mod tests {
             #[cfg(target_os = "macos")]
             let (journal, config) = unix_metadata(owner, source, &stable);
             #[cfg(windows)]
-            workspace::windows_test_metadata::attach(owner, source, host.clone(), stable).unwrap();
+            let (journal, config) = {
+                let journal = tempfile::tempdir().unwrap();
+                let config = tempfile::tempdir().unwrap();
+                workspace::windows::attach(
+                    owner, source, host.clone(), EnrollmentSourceIdentity::new(stable).unwrap(),
+                    journal.path(), config.path(),
+                ).unwrap();
+                (journal, config)
+            };
             let fake = Arc::new(Fake::default());
             let callbacks = KlProtectedKeychainCallbacks {
                 version: 1,
@@ -725,9 +731,7 @@ mod tests {
                 source,
                 host,
                 token,
-                #[cfg(target_os = "macos")]
                 _journal: journal,
-                #[cfg(target_os = "macos")]
                 _config: config,
                 _fake: fake,
             }

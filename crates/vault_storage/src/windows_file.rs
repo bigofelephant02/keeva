@@ -218,3 +218,49 @@ pub(crate) fn lock_regular_file(path: &Path) -> Result<File, StorageError> {
     })?;
     Ok(file)
 }
+
+/// Local private metadata namespace pinned against directory replacement.
+/// The caller supplies an app-owned directory and fixed internal file names.
+#[cfg(feature = "windows-transaction")]
+pub struct WindowsMetadataDirectory {
+    path: std::path::PathBuf,
+    directory: File,
+    _ancestors: Vec<File>,
+}
+
+#[cfg(feature = "windows-transaction")]
+impl WindowsMetadataDirectory {
+    pub fn open(path: &Path) -> Result<Self, StorageError> {
+        let path = path.to_owned();
+        let probe = path.join(".enrollment.lock");
+        let (_, ancestors) = (WindowsFile { destination: &probe }).pin_destination()?;
+        let directory = open_directory_for_sync(&path)?;
+        Ok(Self { path, directory, _ancestors: ancestors })
+    }
+
+    pub fn handle(&self) -> &File {
+        &self.directory
+    }
+
+    pub fn lock(&self) -> Result<File, StorageError> {
+        lock_regular_file(&self.path.join(".enrollment.lock"))
+    }
+
+    pub fn sync(&self) -> Result<(), StorageError> {
+        self.directory.sync_all().map_err(|_| StorageError::Unavailable)
+    }
+
+    pub fn read(&self, name: &str, limit: usize) -> Result<(Vec<u8>, File), StorageError> {
+        let path = self.child(name)?;
+        let (snapshot, file) = (WindowsFile { destination: &path }).read_guarded(limit)?;
+        Ok((snapshot.bytes, file))
+    }
+
+    pub fn child(&self, name: &str) -> Result<std::path::PathBuf, StorageError> {
+        let path = Path::new(name);
+        if path.file_name() != Some(path.as_os_str()) || !is_windows_file_component(path.as_os_str()) {
+            return Err(StorageError::InvalidLocator);
+        }
+        Ok(self.path.join(path))
+    }
+}

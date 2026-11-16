@@ -19,10 +19,10 @@ pub(crate) fn transaction_file_stamp(
     })
 }
 
-pub(super) struct PreparedReplacement(OwnedHandle);
+pub(crate) struct PreparedReplacement(OwnedHandle);
 
 impl PreparedReplacement {
-    pub(super) fn commit(&self) -> std::io::Result<()> {
+    pub(crate) fn commit(&self) -> std::io::Result<()> {
         #[link(name = "ktmw32")]
         unsafe extern "system" {
             fn CommitTransaction(transaction: RawHandle) -> i32;
@@ -34,7 +34,7 @@ impl PreparedReplacement {
     }
 }
 
-pub(super) fn prepare_replacement(
+pub(crate) fn prepare_replacement(
     replacement: vault_storage::windows_transaction::WindowsReplacement<'_>,
     after_validation: impl FnOnce() -> std::io::Result<()>,
 ) -> std::io::Result<PreparedReplacement> {

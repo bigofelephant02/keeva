@@ -1,12 +1,12 @@
 //! Raw OS adapter protocol. No material/packet is exported through C or FRB here.
 //! The eventual OS bridge must honor atomic owner-conditioned deletion.
 pub mod callbacks;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, test)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, test, feature = "windows-local-write")))]
 pub mod cold_recovery;
 #[cfg(all(test, target_os = "macos", feature = "local-product"))]
 mod joint_tests;
 pub mod registration;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, test)))]
+#[cfg(any(all(unix, feature = "local-product"), all(windows, test, feature = "windows-local-write")))]
 pub mod workspace;
 use ctutils::CtEq;
 use sha2::{Digest, Sha256};

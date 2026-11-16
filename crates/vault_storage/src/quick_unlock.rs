@@ -494,15 +494,10 @@ impl<'a> FileEnrollmentJournal<'a> {
             let final_row = group.and_then(|group| group.final_row.as_ref());
             let stage = group.and_then(|group| group.stage.as_ref());
             let mut tail = None;
-            if final_row.is_some_and(|(old, _)| {
-                (old.phase() == Phase::Retired && record.phase() != Phase::Retired)
-                    || (old.phase() == Phase::Committed && record.phase() == Phase::Intent)
-            }) {
-                return Err(CoreError::Conflict);
-            }
-            if record.phase() == Phase::Committed && final_row.is_none() {
-                return Err(CoreError::Conflict);
-            }
+            crate::enrollment_proofs::journal_transition(
+                final_row.map(|(row, _)| *row),
+                record,
+            )?;
             if record.phase() != Phase::Retired
                 && group.is_none()
                 && groups
