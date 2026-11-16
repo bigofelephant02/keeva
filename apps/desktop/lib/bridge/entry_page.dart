@@ -9,6 +9,10 @@ String entryPageErrorMessage(frb.BridgeReadError error) => switch (error) {
   frb.BridgeReadError.resourceLimit => '密码库内容超出可处理范围',
   frb.BridgeReadError.conflict => '密码库状态已改变，请重新载入',
   frb.BridgeReadError.notFound => '条目列表已不存在，请重新打开密码库',
+  frb.BridgeReadError.permissionDenied => '没有权限读取密码库。',
+  frb.BridgeReadError.storageUnavailable => '暂时无法读取密码库，请重试。',
+  frb.BridgeReadError.recoveryRequired => '上次保存需要核对，请重新打开密码库。',
+  frb.BridgeReadError.commitUncertain => '无法确认保存结果，请重新打开密码库核对。',
   frb.BridgeReadError.authenticationFailed ||
   frb.BridgeReadError.invalidDatabase ||
   frb.BridgeReadError.invalidKeyFile ||
