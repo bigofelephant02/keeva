@@ -748,6 +748,30 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         }
       }
       result->Error("file_access");
+    } else if (call.method_name() == "documentEditingIdentity") {
+      const auto* selection = StringArgument(call.arguments(), "id");
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto read = dll
+          ? reinterpret_cast<decltype(&kl_windows_document_editing_identity)>(
+              GetProcAddress(dll, "kl_windows_document_editing_identity"))
+          : nullptr;
+      KlWindowsEditingIdentity identity{};
+      const auto status = read && selection
+          ? read(ReadIntegerArgument(call.arguments(), "host"),
+                 ReadIntegerArgument(call.arguments(), "handle"),
+                 ReadIntegerArgument(call.arguments(), "epoch"),
+                 reinterpret_cast<const uint8_t*>(selection->data()), selection->size(),
+                 &identity)
+          : KL_STORAGE_UNAVAILABLE;
+      if (status != KL_OK) {
+        result->Error(status == KL_CONFLICT ? "core_10" : "file_access");
+        return;
+      }
+      result->Success(Value(flutter::EncodableMap{
+          {Value("source"), Value(static_cast<int64_t>(identity.source))},
+          {Value("writer"), Value(static_cast<int64_t>(identity.writer))},
+          {Value("authority"), Value(static_cast<int64_t>(identity.authority))},
+      }));
     } else if (call.method_name() == "documentWriteAvailable") {
       const auto* selection = StringArgument(call.arguments(), "id");
       const auto dll = GetModuleHandleW(L"vault_native.dll");

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/application/app_entry.dart';
+import 'package:keeplune/bridge/editing_authorization.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/platform/composition.dart';
@@ -411,32 +412,16 @@ void main() {
       );
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
       expect(await file.readAsBytes(), original);
-      final platformScope = platform.vaultFiles! as DocumentEditingAccess;
-      final registration = await platformScope.openRestoreScope(
-        file.path,
-        host,
-        source,
+      final authorization = platform.editingAuthorizationAccess!;
+      expect(
+        await authorizeVaultEditing(
+          access: authorization,
+          selection: file.path,
+          session: unlocked.session,
+          isCurrent: () => true,
+        ),
+        isTrue,
       );
-      final reauthorized = await core.runEditingHandoff(
-        host: host,
-        source: source,
-        registration: BigInt.from(registration),
-        session: request.sessionHandle,
-        epoch: request.epoch,
-        expectedRevision: BigInt.one,
-        previousWriter: request.writer,
-        previousAuthority: BigInt.from(unlocked.authority!),
-        adopt: (_) => true,
-        claim: (_) async {
-          await platformScope.closeRestoreScope(host, registration);
-          return true;
-        },
-        isCurrent: () => true,
-      );
-      expect(reauthorized.reusedWriter, isTrue);
-      expect(reauthorized.writer, request.writer);
-      expect(reauthorized.authority, isNot(BigInt.from(unlocked.authority!)));
-      expect(reauthorized.revision, BigInt.one);
       await expectLater(
         core.safeSave(
           request: request,

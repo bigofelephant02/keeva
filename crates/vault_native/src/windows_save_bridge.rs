@@ -87,6 +87,61 @@ pub unsafe extern "C" fn kl_windows_document_write_available(
     })
 }
 
+#[cfg(feature = "windows-local-write")]
+#[repr(C)]
+pub struct WindowsEditingIdentity {
+    source: u64,
+    writer: u64,
+    authority: u64,
+}
+
+/// Borrows no scope. Confirms the selected Windows path and returns the Core
+/// identity needed by the shared editing handoff.
+#[cfg(feature = "windows-local-write")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_windows_document_editing_identity(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    selection: *const u8,
+    length: usize,
+    identity: *mut WindowsEditingIdentity,
+) -> u32 {
+    guard(|| {
+        if identity.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            identity.write(WindowsEditingIdentity {
+                source: 0,
+                writer: 0,
+                authority: 0,
+            })
+        };
+        let path = canonical_path(unsafe { crate::bytes(selection, length, PATH_BYTES)? })?;
+        let (source, previous) = crate::document_entry::windows_save_scope::editing_identity(
+            host,
+            vault_application::SessionToken {
+                handle: session,
+                epoch,
+            },
+            &path,
+        )?;
+        if !crate::document_entry::windows_path_can_write(&path) {
+            return Err(Status::StorageUnavailable);
+        }
+        let (writer, authority) = previous.unwrap_or_default();
+        unsafe {
+            identity.write(WindowsEditingIdentity {
+                source,
+                writer,
+                authority,
+            })
+        };
+        Ok(())
+    })
+}
+
 /// Acceptance host only. The input path must be contained in the isolated fixture root.
 #[cfg(feature = "windows-write-acceptance")]
 #[unsafe(no_mangle)]

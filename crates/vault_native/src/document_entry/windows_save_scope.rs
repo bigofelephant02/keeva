@@ -669,40 +669,53 @@ static REGISTRATIONS: std::sync::Mutex<
     std::collections::BTreeMap<u64, std::sync::Arc<SaveRegistration>>,
 > = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
+#[cfg(test)]
 pub(super) fn register(
     scope: SaveRegistration,
 ) -> Result<crate::api::BridgeSafeSaveRequest, crate::Status> {
+    register_writer(scope, false)
+}
+
+fn register_writer(
+    scope: SaveRegistration,
+    replace: bool,
+) -> Result<crate::api::BridgeSafeSaveRequest, crate::Status> {
     use crate::Status;
     let request = scope.request();
-    let owner = scope.owner;
-    let source = scope.source;
-    let token = scope.token;
-    {
+    let host = crate::hosts().get(scope.owner)?;
+    let revision = host.session_revision(scope.token)?;
+    let flow = crate::safe_save_flow::SaveFlow {
+        host: &host,
+        token: scope.token,
+        binding: scope.binding,
+        authority: scope.authority,
+        revision,
+        initially_clean: false,
+        automatic_backup: false,
+    };
+    let witness = check_save_source(&flow, &host, scope.source)?;
+    let scope = std::sync::Arc::new(scope);
+    // The displaced scope releases OS handles only after the Core fence.
+    let retired = host.publish_live_editing_authorization(witness, || {
         let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
-        if registrations
+        let previous = registrations
             .values()
-            .any(|current| current.owner == owner && current.binding == scope.binding)
-        {
+            .find(|current| current.owner == scope.owner && current.binding == scope.binding);
+        if previous.is_some_and(|current| {
+            !replace
+                || current.token != scope.token
+                || current.source != scope.source
+                || current.path != scope.path
+                || current.authority == scope.authority
+        }) {
             return Err(Status::Conflict);
         }
-        registrations.insert(scope.id, std::sync::Arc::new(scope));
-    }
-    let valid = crate::hosts().get(owner).is_ok_and(|host| {
-        host.session_revision(token).is_ok()
-            && host.host_snapshot().is_ok_and(|state| {
-                state
-                    .sources
-                    .iter()
-                    .any(|selected| selected.handle == source)
-            })
-    });
-    if !valid {
-        REGISTRATIONS
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .remove(&request.registration);
-        return Err(Status::StaleEpoch);
-    }
+        let previous = previous.map(|current| current.id);
+        let retired = previous.and_then(|id| registrations.remove(&id));
+        registrations.insert(scope.id, scope.clone());
+        Ok(retired)
+    })??;
+    drop(retired);
     Ok(request)
 }
 
@@ -735,8 +748,61 @@ pub(crate) fn request_for_session(
         retention_limit: 0,
     };
     let revision = crate::hosts().get(owner)?.session_revision(token)?;
-    scope.with_flow(&request, &policy, revision, |_| Ok(()))?;
+    scope.with_flow(&request, &policy, revision, |flow| {
+        let witness = check_save_source(flow, flow.host, scope.source)?;
+        Ok(flow.host.check_editing_authorization_live(witness)?)
+    })?;
     Ok(request)
+}
+
+/// Identifies an existing native writer scope even after Core has revoked its
+/// write permission. The new authority always comes from Core.
+#[cfg(feature = "windows-local-write")]
+pub(crate) fn editing_identity(
+    owner: u64,
+    token: vault_application::SessionToken,
+    path: &std::path::Path,
+) -> Result<(u64, Option<(u64, u64)>), crate::Status> {
+    use crate::Status;
+    let host = crate::hosts().get(owner)?;
+    let revision = host.session_revision(token)?;
+    let snapshot = host.host_snapshot()?;
+    let source = snapshot
+        .sessions
+        .iter()
+        .find(|session| {
+            session.handle == token.handle && session.epoch == token.epoch && session.unlocked
+        })
+        .and_then(|session| session.source)
+        .ok_or(Status::StaleEpoch)?;
+    open_registered_path(owner, source, path)?;
+    let binding = REGISTRATIONS
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .values()
+        .find(|scope| scope.owner == owner && scope.token == token && scope.source == source)
+        .map(|scope| scope.binding);
+    let previous = binding
+        .map(|writer| {
+            host.save_status(writer)
+                .map(|state| (writer, state.authority))
+        })
+        .transpose()?;
+    let source_epoch = snapshot
+        .sources
+        .iter()
+        .find(|entry| entry.handle == source)
+        .ok_or(Status::StaleEpoch)?
+        .epoch;
+    host.prepare_editing_authorization(
+        token,
+        source,
+        source_epoch,
+        snapshot.generation,
+        revision,
+        previous,
+    )?;
+    Ok((source, previous))
 }
 
 pub(crate) fn refresh_registered(
@@ -984,7 +1050,8 @@ pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<
         .remove(&value.registration)
         .ok_or(Status::StaleEpoch)?;
     drop(restores);
-    let result = register_claimed_writer(&scope, &host, token, value.writer, value.authority);
+    let result =
+        register_claimed_writer(&scope, &host, token, value.writer, value.authority, false);
     if result.is_err() {
         let _ = host.save_detach(value.writer);
         let _ = crate::close_session_token_in(value.host, &host, token);
@@ -1338,6 +1405,7 @@ fn register_claimed_writer(
     token: vault_application::SessionToken,
     binding: u64,
     authority: u64,
+    replace: bool,
 ) -> Result<(), crate::Status> {
     let state = host.save_status(binding)?;
     let flow = crate::safe_save_flow::SaveFlow {
@@ -1359,7 +1427,7 @@ fn register_claimed_writer(
         scope.recovery_root.clone(),
         &flow,
     )?;
-    register(writer).map(|_| ())
+    register_writer(writer, replace).map(|_| ())
 }
 
 pub(crate) fn authorize_editing(
@@ -1444,19 +1512,12 @@ pub(crate) fn authorize_editing(
         };
         host.revoke_editing_authorization(witness)?;
         crate::attachment_stage_store::lifecycle(|| {
-            let mut registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
-            registrations.retain(|_, registered| {
-                let keep = registered.owner != owner
-                    || registered.binding != writer
-                    || registered.authority != authority;
-                if !keep {
-                    crate::attachment_stage_store::clear_registration(
-                        registered.binding,
-                        registered.id,
-                    );
-                }
-                keep
-            });
+            let registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
+            for registered in registrations.values().filter(|scope| {
+                scope.owner == owner && scope.token == token && scope.binding == writer
+            }) {
+                crate::attachment_stage_store::clear_registration(writer, registered.id);
+            }
             Ok::<(), Status>(())
         })?;
         let refreshed =
@@ -1549,7 +1610,7 @@ pub(crate) fn confirm_editing(
     drop(editing);
     restores.remove(&registration);
     drop(restores);
-    let result = register_claimed_writer(&scope, &host, token, writer, authority);
+    let result = register_claimed_writer(&scope, &host, token, writer, authority, reused);
     if result.is_err() {
         let _ = host.abandon_editing_authorization(writer, token, authority, reused);
     }
@@ -1597,8 +1658,40 @@ pub(crate) fn abandon_editing(
     if !registered && !pending {
         return Err(Status::InvalidHandle);
     }
-    clear_session(owner, token);
     host.abandon_editing_authorization(writer, token, authority, reused)?;
+    if reused {
+        // Keep the OS registration's binding identity for another grant. Core
+        // has revoked it, and only an exact new receipt can replace it.
+        crate::attachment_stage_store::lifecycle(|| {
+            let registrations = REGISTRATIONS.lock().map_err(|_| Status::Internal)?;
+            for scope in registrations.values().filter(|scope| {
+                scope.owner == owner
+                    && scope.token == token
+                    && scope.binding == writer
+                    && scope.authority == authority
+            }) {
+                crate::attachment_stage_store::clear_registration(writer, scope.id);
+            }
+            Ok::<(), Status>(())
+        })?;
+        let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
+        restores.retain(|_, scope| {
+            !scope
+                .editing
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .as_ref()
+                .is_some_and(|receipt| {
+                    receipt.host == owner
+                        && receipt.session_handle == token.handle
+                        && receipt.epoch == token.epoch
+                        && receipt.writer == writer
+                        && receipt.authority == authority
+                })
+        });
+    } else {
+        clear_session(owner, token);
+    }
     Ok(())
 }
 

@@ -87,11 +87,96 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
         windows_save_scope::refresh_registered(owner, binding, token.handle, token.epoch, 2)
             .unwrap();
         assert!(query_structural_history(request()).unwrap().can_redo);
+        #[cfg(feature = "windows-local-write")]
+        {
+            let state = mutate_group(
+                request(),
+                2,
+                BridgeGroupMutation {
+                    kind: BridgeGroupMutationKind::Create,
+                    name: Some("Synthetic renewed group".into()),
+                    id: None,
+                    parent: None,
+                    tags: None,
+                },
+                policy(),
+            )
+            .unwrap();
+            assert_eq!(state.phase, BridgeSavePhase::Dirty);
+            let renewed = renew_dirty_writer(owner, token, &path, directory.path(), binding);
+            assert_eq!(safe_save(renewed, policy(), 3).unwrap().saved_revision, 3);
+        }
         if let Some(client) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
             super::run_windows_keepassxc(&client, "db-info", &path, &[]);
         }
         close_document_host(owner).unwrap();
     }
+}
+
+#[cfg(feature = "windows-local-write")]
+fn renew_dirty_writer(
+    owner: u64,
+    token: vault_application::SessionToken,
+    path: &Path,
+    root: &Path,
+    writer: u64,
+) -> BridgeSafeSaveRequest {
+    use super::windows_save_scope::{self, ActivePublication};
+    use std::sync::Arc;
+    let host = crate::hosts().get(owner).unwrap();
+    let old = windows_save_scope::request_for_session(owner, token).unwrap();
+    let before = host.save_status(writer).unwrap();
+    host.save_revoke_authority(writer, before.authority)
+        .unwrap();
+    assert!(windows_save_scope::request_for_session(owner, token).is_err());
+    let prepare = || {
+        let (source, previous) = windows_save_scope::editing_identity(owner, token, path).unwrap();
+        assert_eq!(previous.unwrap().0, writer);
+        let publication = Arc::new(ActivePublication::default());
+        let transaction = windows_save_scope::open_save_transaction(path, &publication).unwrap();
+        let registration = windows_save_scope::register_restore(
+            owner,
+            source,
+            path.to_owned(),
+            root.join("Recovery"),
+            root.to_owned(),
+            publication,
+            transaction,
+        )
+        .unwrap();
+        windows_save_scope::authorize_editing(
+            owner,
+            source,
+            registration,
+            token,
+            before.revision,
+            previous,
+        )
+        .unwrap()
+    };
+    let cancelled = prepare();
+    assert_ne!(cancelled.authority, before.authority);
+    windows_save_scope::abandon_editing(owner, token, writer, cancelled.authority, true).unwrap();
+    assert!(windows_save_scope::request_for_session(owner, token).is_err());
+    let renewed = prepare();
+    assert_ne!(renewed.authority, cancelled.authority);
+    assert_eq!(renewed.revision, before.revision);
+    assert_eq!(renewed.saved_revision, before.saved_revision);
+    windows_save_scope::confirm_editing(
+        owner,
+        renewed.source,
+        renewed.registration,
+        token,
+        writer,
+        renewed.authority,
+        true,
+    )
+    .unwrap();
+    assert!(matches!(
+        query_save_state(old),
+        Err(BridgeSaveError::InvalidHandle)
+    ));
+    windows_save_scope::request_for_session(owner, token).unwrap()
 }
 
 fn writer(

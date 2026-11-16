@@ -93,6 +93,7 @@ PlatformServices _documentServices({
   Future<String?> Function()? legacyPaneWidths,
   VaultCreationAccess? creation,
   DocumentSaveAccessFactory? documentWriter,
+  EditingAuthorizationAccess? editingAuthorization,
   AttachmentExportAccess? attachmentExport,
   BackupLocationAccess? backupLocation,
   WorkspaceWindow? workspaceWindow,
@@ -132,6 +133,7 @@ PlatformServices _documentServices({
         : null,
     vaultCreationAccess: creation,
     documentEditingSaveAccess: documentWriter,
+    editingAuthorizationAccess: editingAuthorization,
     documentRecoverySaveAccess: documentWriter,
     attachmentExportAccess: attachmentExport,
     backupLocationAccess: backupLocation,
@@ -147,8 +149,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
     const window = MethodChannel('dev.keeplune/window');
     // TODO(Windows Hello): Supply a user-verified OS key provider and durable
     // enrollment metadata ports for Rust's shared quick-unlock flow.
-    // TODO(Windows): Bind the existing editing handoff to an exact renewed
-    // file scope when a previously authorized writer loses access.
     return _documentServices(
       platform: platform,
       runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
@@ -159,6 +159,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         files: files,
       ),
       creation: const ChannelVaultCreationAccess(channel),
+      editingAuthorization: WindowsEditingAuthorizationAccess(files),
       documentWriter: (writer, policy) =>
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),

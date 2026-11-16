@@ -570,6 +570,11 @@ uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
 /* Non-mutating capability hint. This call does not grant write access. */
 uint32_t kl_windows_document_write_available(const uint8_t *selection, size_t selection_len,
     uint8_t *available);
+/* Exact live session and selected file. Writer and authority are both zero
+ * before the first writer grant. This call makes no write grant. */
+typedef struct { uint64_t source; uint64_t writer; uint64_t authority; } KlWindowsEditingIdentity;
+uint32_t kl_windows_document_editing_identity(uint64_t host, uint64_t session, uint64_t epoch,
+    const uint8_t *selection, size_t selection_len, KlWindowsEditingIdentity *identity);
 /* Product runner: grant one adopted document and the native app-data folder.
  * The write-acceptance build exports only the isolated fixture variant. */
 uint32_t kl_windows_prepare_restore(uint64_t host, uint64_t source,

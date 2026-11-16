@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../bridge/editing_state.dart';
+import '../src/rust/api.dart' show BridgeEditingAuthorization;
 import 'contracts.dart';
 import 'document_files.dart';
+import 'editing_authorization_access.dart';
 
 class WindowsDocumentFiles
     implements
@@ -87,6 +90,90 @@ class WindowsDocumentFiles
   @override
   Future<void> closeRestoreScope(BigInt host, int registration) =>
       _closeScope('closeDocumentRestoreScope', host, registration);
+}
+
+/// Borrows an exact local file scope for the existing Rust editing handoff.
+class WindowsEditingAuthorizationAccess implements EditingAuthorizationAccess {
+  WindowsEditingAuthorizationAccess(this.files);
+
+  final WindowsDocumentFiles files;
+  final _owners = <int, int>{};
+
+  @override
+  Future<EditingAuthorizationSelection?> select(
+    String selection,
+    BridgeUnlockState? session,
+  ) async {
+    const channel = WindowsDocumentFiles.channel;
+    if (session == null) {
+      final available = await channel.invokeMethod<bool>(
+        'documentWriteAvailable',
+        {'id': selection},
+      );
+      return available == true ? const EditingDirectoryGrant() : null;
+    }
+    final Map<String, int>? identity;
+    try {
+      identity = await channel.invokeMapMethod<String, int>(
+        'documentEditingIdentity',
+        {
+          'id': selection,
+          'host': session.host,
+          'handle': session.handle,
+          'epoch': session.epoch,
+        },
+      );
+    } on PlatformException catch (failure) {
+      throw PlatformException(code: failure.code, message: '无法确认当前密码库的写入权限。');
+    }
+    final source = identity?['source'];
+    final writer = identity?['writer'];
+    final authority = identity?['authority'];
+    if (source == null ||
+        source <= 0 ||
+        writer == null ||
+        writer < 0 ||
+        authority == null ||
+        authority < 0 ||
+        ((writer == 0) != (authority == 0))) {
+      throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。');
+    }
+    final registration = await files.openRestoreScope(
+      selection,
+      BigInt.from(session.host),
+      BigInt.from(source),
+    );
+    _owners[registration] = session.host;
+    return EditingSessionScope(
+      source: source,
+      registration: registration,
+      ticket: registration.toString(),
+      previousWriter: writer == 0 ? null : writer,
+      previousAuthority: authority == 0 ? null : authority,
+    );
+  }
+
+  @override
+  Future<bool> adopt(
+    String selection,
+    String ticket,
+    BridgeEditingAuthorization receipt,
+  ) async {
+    // Windows has no separate filesystem observer for a local file grant.
+    // Rust verifies and claims the receipt after this transport acknowledgement.
+    final registration = receipt.registration.toInt();
+    return ticket == registration.toString() &&
+        _owners[registration] == receipt.host.toInt();
+  }
+
+  @override
+  Future<bool> close(int registration, {required bool complete}) async {
+    final host = _owners[registration];
+    if (host == null) return false;
+    await files.closeRestoreScope(BigInt.from(host), registration);
+    _owners.remove(registration);
+    return true;
+  }
 }
 
 class _WindowsRecoveryCleanup implements DocumentRestoreScopeAccess {
