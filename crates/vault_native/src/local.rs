@@ -1084,7 +1084,10 @@ pub unsafe extern "C" fn kl_local_save(
 ) -> u32 {
     guard(|| {
         let c = context(host_handle, handle)?;
-        save_scoped(&c, vault, recovery, None)
+        save_scoped(&c, vault, recovery, None).map_err(|error| match error {
+            Status::ExternalModification => Status::Conflict,
+            other => other,
+        })
     })
 }
 // Shared transaction body. Scope ownership remains entirely with the synchronous caller.

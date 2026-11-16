@@ -394,3 +394,31 @@ pub(crate) fn clear(owner: Option<u64>) {
         }
     }
 }
+
+pub(crate) async fn complete_handoff<A, AF, C, CF, U, UF, L, LF, S, SF>(
+    adopt: A,
+    close: C,
+    unlock: U,
+    retained: L,
+    selected: S,
+) -> bool
+where
+    A: Fn() -> AF,
+    AF: Future<Output = bool>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+    U: Fn() -> UF,
+    UF: Future<Output = bool>,
+    L: Fn() -> LF,
+    LF: Future<Output = bool>,
+    S: Fn() -> SF,
+    SF: Future<Output = bool>,
+{
+    if !adopt().await || !retained().await {
+        return false;
+    }
+    if !close().await || !retained().await || !unlock().await {
+        return false;
+    }
+    selected().await
+}

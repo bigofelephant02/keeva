@@ -65,7 +65,7 @@ class HistoryMutation {
         onUnconfirmed?.call();
         return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
       }
-      if (staged && error.code == 'core_10') onConflict();
+      if (staged && error.code == 'external_modification') onConflict();
       return failed(
         historyErrorMessage(error, staged: staged, deleting: deleting),
       );

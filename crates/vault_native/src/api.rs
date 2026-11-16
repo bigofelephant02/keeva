@@ -244,6 +244,7 @@ pub enum BridgeSaveError {
     StorageUnavailable,
     RecoveryRequired,
     BackupFailed,
+    ExternalModification,
     CommitUncertain,
     Internal,
 }
@@ -414,6 +415,40 @@ pub fn query_clean_session_write_state(
     }
     Ok(state)
 }
+pub async fn authorize_clean_session_write(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    expected_revision: Option<u64>,
+    can_renew: bool,
+    renew: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<Option<BridgeSessionWriteState>, BridgeReadError> {
+    if !is_current().await {
+        return Ok(None);
+    }
+    let state = query_clean_session_write_state(
+        host_handle, session_handle, epoch, expected_revision, !can_renew,
+    )?;
+    if !is_current().await {
+        return Ok(None);
+    }
+    if state.can_save {
+        return Ok(Some(state));
+    }
+    if !renew().await || !is_current().await {
+        return Ok(None);
+    }
+    query_clean_session_write_state(
+        host_handle, session_handle, epoch, Some(state.revision), true,
+    ).map(Some)
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn can_preview_attachment_text(name: String, size: u64) -> bool {
+    vault_application::attachments::can_preview_text(&name, size)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeUnlockError {
     InvalidArgument,
@@ -938,6 +973,7 @@ fn save_error_from_code(code: u32) -> BridgeSaveError {
         14 => BridgeSaveError::RecoveryRequired,
         15 => BridgeSaveError::CommitUncertain,
         16 => BridgeSaveError::BackupFailed,
+        17 => BridgeSaveError::ExternalModification,
         _ => BridgeSaveError::Internal,
     }
 }
@@ -1169,6 +1205,29 @@ pub fn mutate_entries(
     }
 }
 
+pub enum BridgeGroupOperation {
+    Move,
+    Trash,
+    Restore,
+    Delete,
+    EmptyRecycleBin,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn group_operation_allowed(
+    operation: BridgeGroupOperation,
+    root: bool,
+    recycle_bin: bool,
+    recycled: bool,
+) -> bool {
+    match operation {
+        BridgeGroupOperation::EmptyRecycleBin => recycle_bin,
+        _ if root || recycle_bin => false,
+        BridgeGroupOperation::Move | BridgeGroupOperation::Trash => !recycled,
+        BridgeGroupOperation::Restore | BridgeGroupOperation::Delete => recycled,
+    }
+}
+
 pub fn mutate_group(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,
@@ -1265,6 +1324,40 @@ pub struct BridgeAppPreferencesUpdate {
     pub value: BridgeAppPreferences,
     pub clear_clipboard: bool,
     pub clear_legacy_navigation: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgePreferenceEffect {
+    ClearClipboard,
+    Publish,
+    PublishAndClearLegacyNavigation,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgePreferencePresentation {
+    state: std::sync::Mutex<super::app_preferences::Presentation>,
+}
+
+impl BridgePreferencePresentation {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn create() -> Self {
+        Self { state: Default::default() }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn schedule(&self, update: BridgeAppPreferencesUpdate) {
+        self.state.lock().unwrap_or_else(|error| error.into_inner()).schedule(&update);
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn next(&self) -> Option<BridgePreferenceEffect> {
+        self.state.lock().unwrap_or_else(|error| error.into_inner()).next()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn acknowledge(&self, effect: BridgePreferenceEffect) {
+        self.state.lock().unwrap_or_else(|error| error.into_inner()).acknowledge(effect);
+    }
 }
 
 pub fn app_preferences(
@@ -3611,7 +3704,7 @@ pub fn classify_mutation_failure(accepted: bool, code: String) -> BridgeMutation
             | "core_255"
             | "bridge_unavailable",
         ) => K::SubmissionUnconfirmed,
-        (true, "core_10") => K::SourceConflict,
+        (true, "external_modification") => K::SourceConflict,
         (true, "core_14") => K::RecoveryRequired,
         (true, "core_15" | "save_unconfirmed") => K::AcceptedSaveUnconfirmed,
         (true, _) => K::AcceptedSaveFailed,
@@ -3788,7 +3881,7 @@ pub fn save_failure_action(
     context: BridgeSaveFailureContext,
 ) -> BridgeSaveFailureAction {
     use BridgeSaveFailureAction as A;
-    if code == "core_10" {
+    if code == "external_modification" {
         return A::Conflict;
     }
     if matches!(code.as_str(), "core_2" | "core_3" | "core_4" | "core_14") {
@@ -3894,4 +3987,44 @@ pub async fn run_save_conflict_exit(
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
     super::save_handoff::conflict_exit(host, vault_application::SessionToken { handle: session, epoch }, host_confirms_exit, supports_exit, confirm, retire, exit, is_current).await
+}
+
+pub struct BridgeSourceAdoption {
+    pub committed: bool,
+    pub previous: Option<String>,
+}
+
+pub async fn run_selected_source_handoff(
+    selection: String,
+    prepare: impl Fn() -> DartFnFuture<bool>,
+    adopt: impl Fn() -> DartFnFuture<BridgeSourceAdoption>,
+    release: impl Fn(String) -> DartFnFuture<bool>,
+    remember: impl Fn() -> DartFnFuture<bool>,
+    should_remember: bool,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> bool {
+    let accepted = if is_current().await && prepare().await && is_current().await {
+        let result = adopt().await;
+        if let Some(previous) = result.previous.filter(|previous| previous != &selection) {
+            release(previous).await;
+        }
+        if result.committed && should_remember && is_current().await {
+            remember().await;
+        }
+        result.committed
+    } else {
+        false
+    };
+    release(selection).await;
+    accepted && is_current().await
+}
+
+pub async fn complete_created_source_handoff(
+    adopt: impl Fn() -> DartFnFuture<bool>,
+    close: impl Fn() -> DartFnFuture<bool>,
+    unlock: impl Fn() -> DartFnFuture<bool>,
+    retained: impl Fn() -> DartFnFuture<bool>,
+    selected: impl Fn() -> DartFnFuture<bool>,
+) -> bool {
+    super::creation_flow::complete_handoff(adopt, close, unlock, retained, selected).await
 }

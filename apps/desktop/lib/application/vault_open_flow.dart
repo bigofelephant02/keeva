@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show PlatformException;
 
 import '../bridge/vault_creation.dart' show vaultCreatedNotOpened;
 import '../platform/contracts.dart';
+import '../src/rust/api.dart' as handoff;
 import 'action_registry.dart';
 import 'window_session.dart';
 
@@ -334,34 +335,46 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       );
       return true;
     }
-    try {
-      if (!isCurrent()) return false;
-      if (refreshing && _retainedSelection() != id) {
-        throw StateError('A source refresh must retain the current selection');
-      }
-      if (selected case final PreparedVaultLocation prepared) {
-        await prepared.adopt();
-        if (!isCurrent()) return false;
-      }
+    Object? failure;
+    StackTrace? trace;
+    Future<bool> transport(Future<void> Function() action) async {
       try {
-        final adopt = _adopt;
-        if (adopt == null) {
-          commit();
-        } else {
-          await adopt(selected, isCurrent, commit);
-        }
-      } finally {
-        final previous = replaced;
-        if (previous != null && previous != id) {
-          await releaseUnretainedSelection(previous);
-        }
+        await action();
+        return true;
+      } catch (error, stack) {
+        failure ??= error;
+        trace ??= stack;
+        return false;
       }
-      if (!committed) return false;
-      if (remember) await _rememberAdoptedSelection(selected, isCurrent);
-    } finally {
-      await releaseUnretained(selected);
     }
-    return isCurrent() && _retainedSelection() == id;
+    final adopted = await handoff.runSelectedSourceHandoff(
+      selection: id,
+      shouldRemember: remember,
+      isCurrent: () async => isCurrent(),
+      prepare: () => transport(() async {
+        if (refreshing && _retainedSelection() != id) {
+          throw StateError('A source refresh must retain the current selection');
+        }
+        if (selected case final PreparedVaultLocation prepared) {
+          await prepared.adopt();
+        }
+      }),
+      adopt: () async {
+        await transport(() async {
+          final adopt = _adopt;
+          if (adopt == null) {
+            commit();
+          } else {
+            await adopt(selected, isCurrent, commit);
+          }
+        });
+        return handoff.BridgeSourceAdoption(committed: committed && failure == null, previous: replaced);
+      },
+      release: (selection) => transport(() => releaseUnretainedSelection(selection)),
+      remember: () => transport(() => _rememberAdoptedSelection(selected, isCurrent)),
+    );
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    return adopted && _retainedSelection() == id;
   }
 
   /// Transfers an already created file without retrying its creation.
@@ -379,26 +392,46 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       // The host can retire the previous selection during authorization transfer.
       return selected == null || selected == originalSelection || selected == selection;
     }
-    final bool adopted;
-    try {
-      adopted = await reloadAndAdopt(
-        selection,
-        read: (_) => _resolveCreated(location),
-        isCurrent: current,
-        ownsSelection: true,
-      );
-    } on UnimplementedError {
-      rethrow;
-    } catch (_) {
-      throw vaultCreatedNotOpened();
-    }
     bool retained() => current() && _retainedSelection() == selection;
-    if (!adopted || !retained()) return false;
-    await finishTransfer();
-    if (!retained()) return false;
-    await afterAdoption(retained);
-    // Authentication can advance the operation while retaining this selection.
-    return _retainedSelection() == selection;
+    Object? failure;
+    StackTrace? trace;
+    Future<bool> transport(Future<bool> Function() action) async {
+      try {
+        return await action();
+      } catch (error, stack) {
+        failure ??= error;
+        trace ??= stack;
+        return false;
+      }
+    }
+    final adopted = await handoff.completeCreatedSourceHandoff(
+      retained: () async => retained(),
+      selected: () async => _retainedSelection() == selection,
+      adopt: () => transport(() async {
+        try {
+          return await reloadAndAdopt(
+            selection,
+            read: (_) => _resolveCreated(location),
+            isCurrent: current,
+            ownsSelection: true,
+          );
+        } on UnimplementedError {
+          rethrow;
+        } catch (_) {
+          throw vaultCreatedNotOpened();
+        }
+      }),
+      close: () => transport(() async {
+        await finishTransfer();
+        return true;
+      }),
+      unlock: () => transport(() async {
+        await afterAdoption(retained);
+        return true;
+      }),
+    );
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    return adopted;
   }
 
   Future<void> _rememberAdoptedSelection(

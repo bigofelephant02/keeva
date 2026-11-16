@@ -58,6 +58,15 @@ pub struct AttachmentTextPreview {
 /// Presentation budget only; storage and export retain their existing limits.
 pub const MAX_ATTACHMENT_TEXT_PREVIEW_BYTES: usize = 256 * 1024;
 
+pub fn can_preview_text(name: &str, size: u64) -> bool {
+    size <= MAX_ATTACHMENT_TEXT_PREVIEW_BYTES as u64 && is_text_name(name)
+}
+
+fn is_text_name(name: &str) -> bool {
+    let extension = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    matches!(extension.as_str(), "txt" | "md" | "csv" | "json" | "xml" | "yaml" | "yml" | "ini" | "conf" | "log")
+}
+
 impl CoreHost {
     pub fn attachments(
         &self,
@@ -91,8 +100,7 @@ impl CoreHost {
             || id.contains('\0') || name.contains('\0') {
             return Err(CoreError::InvalidArgument);
         }
-        let extension = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-        if !matches!(extension.as_str(), "txt" | "md" | "csv" | "json" | "xml" | "yaml" | "yml" | "ini" | "conf" | "log") {
+        if !is_text_name(name) {
             return Err(CoreError::UnsupportedFormat);
         }
         self.query_document(token, |model, revision| {

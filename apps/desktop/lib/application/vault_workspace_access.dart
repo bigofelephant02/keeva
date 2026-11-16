@@ -49,6 +49,7 @@ typedef DraftFieldValue = ({String name, bool protected, String value});
 /// Content depends on a session capability, not an OS, channel or file URI.
 abstract interface class VaultWorkspaceAccess {
   bool get active;
+  bool get canCopy;
   bool get canManageEntryMetadata;
   Future<VaultNavigationLocation?> navigationLocation();
   Future<void> rememberNavigation(VaultNavigationLocation location);
@@ -635,7 +636,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             return core.BridgeSubmittedSaveResult.complete;
           } catch (error) {
             failure = error;
-            if (error is PlatformException && error.code == 'core_10') {
+            if (error is PlatformException && error.code == 'external_modification') {
               return core.BridgeSubmittedSaveResult.conflict;
             }
             return core.BridgeSubmittedSaveResult.failed;
@@ -853,6 +854,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   final bool Function() isCurrent;
   @override
   bool get active => isCurrent();
+  @override
+  bool get canCopy => content.clipboard != null;
   @override
   Future<bool?> copyField(
     String id,

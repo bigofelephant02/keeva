@@ -150,7 +150,7 @@ Widget recycleMutationDialog({
                       }
                     } on PlatformException catch (error) {
                       if (!current()) return;
-                      if (isStaged() && error.code == 'core_10') {
+                      if (isStaged() && error.code == 'external_modification') {
                         onConflict();
                         Navigator.pop(dialog, false);
                         return;

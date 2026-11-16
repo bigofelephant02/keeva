@@ -267,7 +267,7 @@ Widget groupEditorMutation({
                   }
                 } on PlatformException catch (failure) {
                   if (!current()) return;
-                  if (failure.code == 'core_10' && isStaged()) {
+                  if (failure.code == 'external_modification' && isStaged()) {
                     onConflict();
                     Navigator.pop(dialog, false);
                     return;

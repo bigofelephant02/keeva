@@ -3064,10 +3064,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onGenerated: (_) {},
           onBusyChanged: (_) {},
           onClose: () => Navigator.of(dialog).pop(),
-          copy: (value, previewIsCurrent) async {
-            if (clipboard is! GuardedSensitiveClipboard) {
-              throw UnimplementedError('Protected clipboard is not configured');
-            }
+          copy: clipboard is GuardedSensitiveClipboard ? (value, previewIsCurrent) async {
             final lifetime = await preferences.readClipboardLifetime();
             if (!current() || !previewIsCurrent()) return false;
             return await clipboard.withCopyAuthority((authorized) async {
@@ -3077,7 +3074,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                       noticeSource: (entry: null, field: '生成的密码'))
                   : clipboard.copy(value, lifetimeSeconds: lifetime);
             }) == true;
-          },
+          } : null,
         ),
       ),
       barrierDismissible: true,
@@ -3858,7 +3855,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               } on PlatformException catch (e) {
                 if (currentDialog() &&
                     staged &&
-                    e.code == 'core_10') {
+                    e.code == 'external_modification') {
                   conflict = true;
                   Navigator.pop(dialog);
                 }
@@ -4018,7 +4015,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 if (valid() &&
                     dialog.mounted &&
                     staged &&
-                    error.code == 'core_10') {
+                    error.code == 'external_modification') {
                   conflict = true;
                   Navigator.pop(dialog, false);
                 }
@@ -4453,7 +4450,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             recordWorkspaceChange(immediate: true);
           },
           generatePassword: generatePassword,
-          copyGeneratedPassword: access != null
+          copyGeneratedPassword: access != null && access.canCopy
               ? (value, previewIsCurrent) => access.copyGenerated(
                   value,
                   isCurrent: () => mounted && workspaceOpen &&

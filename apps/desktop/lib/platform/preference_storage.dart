@@ -76,18 +76,16 @@ class RustPreferenceStorage implements PreferenceStorage {
   RustPreferenceStorage({
     required this.directory,
     required this.legacy,
-    required this.clearClipboard,
+    this.clearClipboard,
     this.publish,
   });
 
   final Future<String> Function() directory;
   final PreferenceReader legacy;
-  final Future<void> Function() clearClipboard;
+  final Future<void> Function()? clearClipboard;
   final Future<void> Function(Map<String, dynamic>, bool)? publish;
   Future<void> _pending = Future.value();
-  bool _presented = false;
-  bool _clearClipboardPending = false;
-  bool _clearLegacyNavigationPending = false;
+  late final _presentation = core.BridgePreferencePresentation.create();
 
   Future<T> _serialize<T>(Future<T> Function() action) {
     final request = _pending.then((_) => action());
@@ -110,14 +108,18 @@ class RustPreferenceStorage implements PreferenceStorage {
   };
 
   Future<void> _apply(Map<String, dynamic> value) async {
-    if (_clearClipboardPending) {
-      await clearClipboard();
-      _clearClipboardPending = false;
-    }
-    if (!_presented) {
-      await publish?.call(value, _clearLegacyNavigationPending);
-      _clearLegacyNavigationPending = false;
-      _presented = true;
+    while (true) {
+      final effect = _presentation.next();
+      if (effect == null) return;
+      switch (effect) {
+        case core.BridgePreferenceEffect.clearClipboard:
+          await clearClipboard?.call();
+        case core.BridgePreferenceEffect.publish:
+          await publish?.call(value, false);
+        case core.BridgePreferenceEffect.publishAndClearLegacyNavigation:
+          await publish?.call(value, true);
+      }
+      _presentation.acknowledge(effect: effect);
     }
   }
 
@@ -153,9 +155,7 @@ class RustPreferenceStorage implements PreferenceStorage {
           ),
         );
         final saved = _transport(updated.value);
-        _clearClipboardPending |= updated.clearClipboard;
-        _clearLegacyNavigationPending |= updated.clearLegacyNavigation;
-        _presented = false;
+        _presentation.schedule(update: updated);
         await _apply(saved);
         return saved;
       });

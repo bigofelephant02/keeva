@@ -34,16 +34,16 @@ where
     if !current().await {
         return Result::Cancelled;
     }
-    let metadata = perform(Step::PrepareQuickMetadata).await;
-    if !current().await {
-        return Result::Cancelled;
+    // Only the OS authentication route requires the quick-unlock provider.
+    if !using_password {
+        let metadata = perform(Step::PrepareQuickMetadata).await;
+        if !current().await {
+            return Result::Cancelled;
+        }
+        if metadata != Reply::Done {
+            return fail(metadata).await;
+        }
     }
-    if metadata != Reply::Done && !(metadata == Reply::MetadataUnavailable && using_password) {
-        return fail(metadata).await;
-    }
-    // An unavailable protected store permits primary authentication without a
-    // writer. A pending save must keep its recovery record until it can resume.
-    let metadata_ready = metadata == Reply::Done;
     let mut rechecking_conflict = false;
     let recovery = loop {
         let disposition = read_recovery().await;
@@ -55,7 +55,7 @@ where
         };
         let action = plan_unlock_recovery(
             disposition,
-            using_password && has_recovery_authentication && metadata_ready,
+            using_password && has_recovery_authentication,
             rechecking_conflict,
         );
         let recovery = match action {
@@ -96,10 +96,10 @@ where
                 return fail(reply).await;
             }
         }
-        let step = match (recovery, metadata_ready) {
-            (true, _) => Step::AuthenticateRecovery,
-            (false, true) => Step::AuthenticateWithWriter,
-            (false, false) => Step::AuthenticateReadOnly,
+        let step = if recovery {
+            Step::AuthenticateRecovery
+        } else {
+            Step::AuthenticateWithWriter
         };
         let reply = perform(step).await;
         if !current().await {
@@ -205,7 +205,7 @@ mod workflow_tests {
     }
 
     #[test]
-    fn failed_protected_metadata_does_not_request_a_writer() {
+    fn password_routes_are_independent_of_quick_unlock_metadata() {
         use BridgeRecoveryDisposition as Disposition;
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
@@ -217,21 +217,18 @@ mod workflow_tests {
         };
         let (result, steps) = advance(true, &[Disposition::None], reply);
         assert!(matches!(result, Result::Published));
-        assert!(matches!(
-            steps.as_slice(),
-            [
-                Step::PrepareQuickMetadata,
-                Step::AuthenticateReadOnly,
-                Step::PublishOrdinary,
-                Step::FinishPresentation
-            ]
-        ));
+        assert!(matches!(steps.as_slice(), [
+            Step::AuthenticateWithWriter, Step::PublishOrdinary, Step::FinishPresentation
+        ]));
         let (result, steps) = advance(true, &[Disposition::Unsaved], reply);
-        assert!(matches!(result, Result::RecoveryUnavailable));
-        assert!(matches!(
-            steps.as_slice(),
-            [Step::PrepareQuickMetadata, Step::CloseFailedSource]
-        ));
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(steps.as_slice(), [
+            Step::AuthorizeRecovery, Step::AuthenticateRecovery, Step::PublishRecovery,
+            Step::ResumeSave, Step::FinishPresentation
+        ]));
+        let (result, steps) = advance(false, &[], reply);
+        assert!(matches!(result, Result::Failed));
+        assert!(matches!(steps.as_slice(), [Step::PrepareQuickMetadata]));
     }
 
     #[test]
@@ -253,7 +250,6 @@ mod workflow_tests {
         assert!(matches!(
             steps.as_slice(),
             [
-                Step::PrepareQuickMetadata,
                 Step::AuthorizeRecovery,
                 Step::AuthenticateRecovery,
                 Step::RetireSavedRecovery,

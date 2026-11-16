@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../src/rust/api.dart' as core;
+
 /// UI commands share dispatch and current availability across native and Flutter
 /// entry points. Business state and mutation validation remain in Rust.
 enum AppCommand {
@@ -125,15 +127,18 @@ class GroupOperationRequest {
     required bool root,
     required bool recycleBin,
     required bool recycled,
-  }) {
-    if (operation == GroupOperation.emptyRecycleBin) return recycleBin;
-    if (root || recycleBin) return false;
-    return switch (operation) {
-      GroupOperation.move || GroupOperation.trash => !recycled,
-      GroupOperation.restore || GroupOperation.delete => recycled,
-      GroupOperation.emptyRecycleBin => false,
-    };
-  }
+  }) => core.groupOperationAllowed(
+    operation: switch (operation) {
+      GroupOperation.move => core.BridgeGroupOperation.move,
+      GroupOperation.trash => core.BridgeGroupOperation.trash,
+      GroupOperation.restore => core.BridgeGroupOperation.restore,
+      GroupOperation.delete => core.BridgeGroupOperation.delete,
+      GroupOperation.emptyRecycleBin => core.BridgeGroupOperation.emptyRecycleBin,
+    },
+    root: root,
+    recycleBin: recycleBin,
+    recycled: recycled,
+  );
 }
 
 const groupOperationCommand = ArgumentCommand<GroupOperationRequest>(

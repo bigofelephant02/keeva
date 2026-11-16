@@ -718,7 +718,7 @@ fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     let mut replacement = Vec::new();
     external.save(&mut replacement, key()).unwrap();
     std::fs::write(&path, &replacement).unwrap();
-    assert!(matches!(save(), Err(BridgeSaveError::Conflict)));
+    assert!(matches!(save(), Err(BridgeSaveError::ExternalModification)));
     assert_eq!(f.bytes(), replacement);
     assert_eq!(f.recovery_blob().unwrap().encoded(), draft);
     assert!(f.backup_ciphers().is_empty());

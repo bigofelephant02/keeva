@@ -55,7 +55,7 @@ class RecoveredSaveOutcome {
 
   final PlatformException? failure;
   bool get saved => failure == null;
-  bool get conflict => failure?.code == 'core_10';
+  bool get conflict => failure?.code == 'external_modification';
 
   String? get message {
     final issue = failure;
@@ -577,7 +577,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             if (current()) requireReopeningAfterConnectionLoss();
             return BridgeUnlockStepResult.interrupted;
           }
-          if (step == BridgeUnlockStep.authenticateRecovery && issue.code == 'core_10') {
+          if (step == BridgeUnlockStep.authenticateRecovery &&
+              (issue.code == 'external_modification' || issue.code == 'core_10')) {
             return BridgeUnlockStepResult.conflict;
           }
           if (step == BridgeUnlockStep.prepareQuickMetadata &&

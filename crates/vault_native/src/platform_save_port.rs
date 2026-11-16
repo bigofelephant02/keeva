@@ -388,7 +388,7 @@ fn read_checked_original(
         .save_check_base(context.binding, &original)
         .map_err(|error| {
             eprintln!("[save-conflict] stage=base-check");
-            Status::from(error)
+            crate::safe_save_flow::base_error(error)
         })?;
     Ok(original)
 }
@@ -1550,7 +1550,7 @@ mod tests {
                 b"external encrypted synthetic",
             )
             .unwrap();
-            assert!(matches!(f.save(true), Err(BridgeSaveError::Conflict)));
+            assert!(matches!(f.save(true), Err(BridgeSaveError::ExternalModification)));
             assert_eq!(f.original(), b"external encrypted synthetic");
             assert!(f.backups().is_empty());
         }

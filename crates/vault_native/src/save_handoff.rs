@@ -105,7 +105,7 @@ where
             failure: None,
         },
         Err(Failure::Save(error)) => {
-            if matches!(error, BridgeSaveError::Conflict)
+            if matches!(error, BridgeSaveError::ExternalModification)
                 && let Ok(owner) = crate::hosts().get(host)
             {
                 let _ = owner.record_save_conflict(vault_application::SessionToken { handle: session, epoch });

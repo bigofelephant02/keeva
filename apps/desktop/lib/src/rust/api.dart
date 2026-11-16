@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `editing_authorization_error`, `project_host_state`, `recovery_unlock_error`, `run_save_state`, `save_error_from_code`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These functions are ignored because they are not marked as `pub`: `project_host_state`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -96,6 +96,30 @@ Future<BridgeSessionWriteState> queryCleanSessionWriteState({
   expectedRevision: expectedRevision,
   requireWriter: requireWriter,
 );
+
+Future<BridgeSessionWriteState?> authorizeCleanSessionWrite({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  BigInt? expectedRevision,
+  required bool canRenew,
+  required FutureOr<bool> Function() renew,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiAuthorizeCleanSessionWrite(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  canRenew: canRenew,
+  renew: renew,
+  isCurrent: isCurrent,
+);
+
+bool canPreviewAttachmentText({required String name, required BigInt size}) =>
+    RustLib.instance.api.crateApiCanPreviewAttachmentText(
+      name: name,
+      size: size,
+    );
 
 Future<BridgeVaultUnlock> unlockVault({
   required BigInt hostHandle,
@@ -358,6 +382,18 @@ Future<BridgeSaveState> mutateEntries({
   expectedRevision: expectedRevision,
   operations: operations,
   policy: policy,
+);
+
+bool groupOperationAllowed({
+  required BridgeGroupOperation operation,
+  required bool root,
+  required bool recycleBin,
+  required bool recycled,
+}) => RustLib.instance.api.crateApiGroupOperationAllowed(
+  operation: operation,
+  root: root,
+  recycleBin: recycleBin,
+  recycled: recycled,
 );
 
 Future<BridgeSaveState> mutateGroup({
@@ -1268,6 +1304,38 @@ Future<bool> runSaveConflictExit({
   isCurrent: isCurrent,
 );
 
+Future<bool> runSelectedSourceHandoff({
+  required String selection,
+  required FutureOr<bool> Function() prepare,
+  required FutureOr<BridgeSourceAdoption> Function() adopt,
+  required FutureOr<bool> Function(String) release,
+  required FutureOr<bool> Function() remember,
+  required bool shouldRemember,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunSelectedSourceHandoff(
+  selection: selection,
+  prepare: prepare,
+  adopt: adopt,
+  release: release,
+  remember: remember,
+  shouldRemember: shouldRemember,
+  isCurrent: isCurrent,
+);
+
+Future<bool> completeCreatedSourceHandoff({
+  required FutureOr<bool> Function() adopt,
+  required FutureOr<bool> Function() close,
+  required FutureOr<bool> Function() unlock,
+  required FutureOr<bool> Function() retained,
+  required FutureOr<bool> Function() selected,
+}) => RustLib.instance.api.crateApiCompleteCreatedSourceHandoff(
+  adopt: adopt,
+  close: close,
+  unlock: unlock,
+  retained: retained,
+  selected: selected,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeMutationCoordinator>>
 abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
   factory BridgeMutationCoordinator() =>
@@ -1290,6 +1358,18 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   });
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>
+abstract class BridgePreferencePresentation implements RustOpaqueInterface {
+  void acknowledge({required BridgePreferenceEffect effect});
+
+  static BridgePreferencePresentation create() =>
+      RustLib.instance.api.crateApiBridgePreferencePresentationCreate();
+
+  BridgePreferenceEffect? next();
+
+  void schedule({required BridgeAppPreferencesUpdate update});
 }
 
 class BridgeAppPreferences {
@@ -2376,6 +2456,8 @@ enum BridgeGroupMutationKind { create, rename, move, trash, restore, delete }
 
 enum BridgeGroupNameCheck { valid, missing, tooLong, invalid }
 
+enum BridgeGroupOperation { move, trash, restore, delete, emptyRecycleBin }
+
 class BridgeGroupPage {
   final BigInt epoch;
   final BigInt revision;
@@ -2779,6 +2861,12 @@ class BridgePasswordOptions {
           classes == other.classes &&
           excludeSimilar == other.excludeSimilar &&
           excluded == other.excluded;
+}
+
+enum BridgePreferenceEffect {
+  clearClipboard,
+  publish,
+  publishAndClearLegacyNavigation,
 }
 
 class BridgePreferenceOptions {
@@ -3204,6 +3292,7 @@ enum BridgeSaveError {
   storageUnavailable,
   recoveryRequired,
   backupFailed,
+  externalModification,
   commitUncertain,
   internal,
 }
@@ -3334,6 +3423,24 @@ class BridgeSessionWriteState {
           canEditGroupTags == other.canEditGroupTags &&
           needsRecovery == other.needsRecovery &&
           readOnlyReasons == other.readOnlyReasons;
+}
+
+class BridgeSourceAdoption {
+  final bool committed;
+  final String? previous;
+
+  const BridgeSourceAdoption({required this.committed, this.previous});
+
+  @override
+  int get hashCode => committed.hashCode ^ previous.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSourceAdoption &&
+          runtimeType == other.runtimeType &&
+          committed == other.committed &&
+          previous == other.previous;
 }
 
 /// Ephemeral success payload. Never Debug/cache/log generated values.

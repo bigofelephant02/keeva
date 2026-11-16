@@ -1,5 +1,6 @@
 //! Shared save decisions. The caller supplies the live platform scopes.
 use crate::Status;
+use vault_domain::CoreError;
 use vault_application::{
     CoreHost, SessionToken,
     save::{CommitOutcome, RecoveryBlob, SavePhase, SaveStatus, SaveTicket},
@@ -16,7 +17,7 @@ pub(crate) fn commit_recovery(
     publish: impl FnOnce(SaveTicket, &[u8], StorageVersion) -> Result<EncryptedSnapshot, StorageError>,
 ) -> Result<SavePhase, Status> {
     host.save_check_base(binding, &observed)
-        .map_err(Status::from)?;
+        .map_err(base_error)?;
     let draft = read_draft()?;
     let plan = match revision {
         Some(revision) => host.save_prepare_recovery_revision(token, binding, &draft, revision),
@@ -66,7 +67,7 @@ impl SaveFlow<'_> {
             .save_check_base(self.binding, &original)
             .map_err(|error| {
                 eprintln!("[save-conflict] stage=base-check");
-                Status::from(error)
+                base_error(error)
             })?;
         if state.is_clean_at(self.revision) {
             check(&scope)?;
@@ -88,5 +89,15 @@ impl SaveFlow<'_> {
         drop(original);
         commit()?;
         Ok(None)
+    }
+}
+
+// This check compares the ciphertext to the bound save base. Other conflicts,
+// including stale revisions and temporary storage contention, keep their codes.
+pub(crate) fn base_error(error: CoreError) -> Status {
+    if error == CoreError::Conflict {
+        Status::ExternalModification
+    } else {
+        Status::from(error)
     }
 }

@@ -13,6 +13,48 @@ const LOCK: &str = "app-preferences.lock";
 pub(crate) const IDLE_MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
 pub(crate) const BACKUP_LIMITS: [u32; 4] = [1, 3, 6, 12];
 
+#[derive(Default)]
+pub(crate) struct Presentation {
+    presented: bool,
+    clear_clipboard: bool,
+    clear_legacy_navigation: bool,
+}
+
+impl Presentation {
+    pub(crate) fn schedule(&mut self, update: &BridgeAppPreferencesUpdate) {
+        self.presented = false;
+        self.clear_clipboard |= update.clear_clipboard;
+        self.clear_legacy_navigation |= update.clear_legacy_navigation;
+    }
+
+    pub(crate) fn next(&self) -> Option<crate::api::BridgePreferenceEffect> {
+        use crate::api::BridgePreferenceEffect::*;
+        if self.clear_clipboard {
+            Some(ClearClipboard)
+        } else if self.presented {
+            None
+        } else if self.clear_legacy_navigation {
+            Some(PublishAndClearLegacyNavigation)
+        } else {
+            Some(Publish)
+        }
+    }
+
+    pub(crate) fn acknowledge(&mut self, effect: crate::api::BridgePreferenceEffect) {
+        use crate::api::BridgePreferenceEffect::*;
+        if self.next() != Some(effect) {
+            return;
+        }
+        match effect {
+            ClearClipboard => self.clear_clipboard = false,
+            Publish | PublishAndClearLegacyNavigation => {
+                self.clear_legacy_navigation = false;
+                self.presented = true;
+            }
+        }
+    }
+}
+
 impl Default for Preferences {
     fn default() -> Self {
         Self {
@@ -90,6 +132,27 @@ pub(crate) fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_effects_are_retried_until_acknowledged() {
+        use crate::api::BridgePreferenceEffect::*;
+        let mut presentation = Presentation::default();
+        assert!(matches!(presentation.next(), Some(Publish)));
+        presentation.schedule(&BridgeAppPreferencesUpdate {
+            value: Preferences::default(),
+            clear_clipboard: true,
+            clear_legacy_navigation: true,
+        });
+        presentation.acknowledge(Publish);
+        assert!(matches!(presentation.next(), Some(ClearClipboard)));
+        presentation.acknowledge(ClearClipboard);
+        assert!(matches!(
+            presentation.next(),
+            Some(PublishAndClearLegacyNavigation)
+        ));
+        presentation.acknowledge(PublishAndClearLegacyNavigation);
+        assert!(presentation.next().is_none());
+    }
 
     #[test]
     fn imports_once_and_only_clears_clipboard_when_its_lifetime_changes() {

@@ -1,5 +1,7 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
+
+import 'src/rust/api.dart' show canPreviewAttachmentText;
 import 'package:flutter/services.dart';
 
 import 'src/rust/api.dart' show BridgeAttachmentPage, BridgeAttachmentSummary;
@@ -41,9 +43,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   }
 
   bool canPreview(BridgeAttachmentSummary item) =>
-      widget.preview != null && item.bytes <= BigInt.from(256 * 1024) &&
-      const {'txt', 'md', 'csv', 'json', 'xml', 'yaml', 'yml', 'ini', 'conf', 'log'}
-          .contains(item.name.split('.').last.toLowerCase());
+      widget.preview != null &&
+      canPreviewAttachmentText(name: item.name, size: item.bytes);
 
   Future<void> openPreview(BridgeAttachmentSummary item) async {
     if (working || loading || previewName != null) return;
@@ -75,7 +76,7 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
   bool current(int id) =>
       mounted && request == id && (ModalRoute.of(context)?.isCurrent ?? false);
   String message(Object e) => e is PlatformException
-      ? (e.code == 'core_10'
+      ? (e.code == 'external_modification'
             ? e.message ?? '条目已改变，请刷新附件列表后重试'
             : e.message ?? '无法完成附件操作，请重试')
       : '无法完成附件操作，请重试';

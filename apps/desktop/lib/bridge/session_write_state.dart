@@ -76,7 +76,7 @@ String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}
   if (saved) {
     return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
   }
-  if (issue.code == 'core_10') {
+  if (issue.code == 'external_modification') {
     return '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。';
   }
   if (issue.code == 'core_15' || issue.code == 'save_unconfirmed') {
@@ -94,21 +94,37 @@ Future<frb.BridgeSessionWriteState?> authorizeCleanSessionWrite(
   Future<bool> Function()? renewAuthorization,
   required String conflictMessage,
 }) async {
-  if (!isCurrent()) return null;
-  final state = await readCleanSessionWriteState(
-    session,
-    isCurrent: isCurrent,
-    expectedRevision: expectedRevision,
-    requireWriter: renewAuthorization == null,
-    conflictMessage: conflictMessage,
-  );
-  if (state.canSave) return state;
-  if (!isCurrent() || !await renewAuthorization!() || !isCurrent()) return null;
-  return readCleanSessionWriteState(
-    session,
-    isCurrent: isCurrent,
-    expectedRevision: state.revision,
-    requireWriter: true,
-    conflictMessage: conflictMessage,
-  );
+  Object? renewalFailure;
+  try {
+    final state = await frb.authorizeCleanSessionWrite(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+      expectedRevision: expectedRevision,
+      canRenew: renewAuthorization != null,
+      renew: () async {
+        try {
+          return await renewAuthorization!();
+        } catch (error) {
+          renewalFailure = error;
+          return false;
+        }
+      },
+      isCurrent: () async => isCurrent(),
+    );
+    if (renewalFailure != null && isCurrent()) throw renewalFailure!;
+    return isCurrent() ? state : null;
+  } on frb.BridgeReadError catch (error) {
+    if (error == frb.BridgeReadError.conflict) {
+      throw PlatformException(code: 'core_10', message: conflictMessage);
+    }
+    if ({
+      frb.BridgeReadError.locked,
+      frb.BridgeReadError.staleEpoch,
+      frb.BridgeReadError.invalidHandle,
+    }.contains(error)) {
+      throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开');
+    }
+    throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
+  }
 }

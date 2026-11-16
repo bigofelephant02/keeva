@@ -719,7 +719,7 @@ fn real_typed_structural_forward_save_undo_save_redo_save_matrix() {
         policy(),
     );
     assert!(
-        matches!(blocked, Err(BridgeSaveError::Conflict)),
+        matches!(blocked, Err(BridgeSaveError::ExternalModification)),
         "external rewrite was not blocked"
     );
     assert!(f.bytes() == bytes, "external cipher was overwritten");
@@ -865,7 +865,7 @@ fn clean_confirmation_rejects_external_cipher_change_and_newer_candidate() {
     fs::write(f.root.path().join("vault/synthetic.kdbx"), &bytes).unwrap();
     assert!(matches!(
         crate::api::safe_save(f.request(), policy(), revision),
-        Err(BridgeSaveError::Conflict)
+        Err(BridgeSaveError::ExternalModification)
     ));
     assert!(
         f.bytes() == bytes,

@@ -102,10 +102,10 @@ enum Status {
     InvalidKeyFile = 12,
     StorageUnavailable = 13,
     RecoveryRequired = 14,
-    
     CommitUncertain = 15,
     #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     BackupFailed = 16,
+    ExternalModification = 17,
     Internal = 255,
 }
 

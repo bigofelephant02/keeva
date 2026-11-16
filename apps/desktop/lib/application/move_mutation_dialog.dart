@@ -148,7 +148,7 @@ Widget moveMutationDialog({
                       }
                     } on PlatformException catch (failure) {
                       if (!current()) return;
-                      if (failure.code == 'core_10') {
+                      if (failure.code == 'external_modification') {
                         onConflict();
                         Navigator.pop(dialog, false);
                         return;

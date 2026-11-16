@@ -245,6 +245,8 @@ fn typed_master_password_backup_failure_external_rewrite_and_stale_revision_neve
         let result = stage(&f, expected);
         if failure == "backup" {
             assert!(matches!(result, Err(BridgeSaveError::BackupFailed)));
+        } else if failure == "external" {
+            assert!(matches!(result, Err(BridgeSaveError::ExternalModification)));
         } else {
             assert!(matches!(result, Err(BridgeSaveError::Conflict)));
         }

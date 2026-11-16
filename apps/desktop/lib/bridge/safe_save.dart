@@ -39,6 +39,10 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
   ),
   frb.BridgeSaveError.conflict => PlatformException(
     code: 'core_10',
+    message: '保存状态已改变，请刷新后重试。',
+  ),
+  frb.BridgeSaveError.externalModification => PlatformException(
+    code: 'external_modification',
     message: '密码库文件已改变，不能覆盖，请处理保存冲突',
   ),
   frb.BridgeSaveError.notFound => PlatformException(

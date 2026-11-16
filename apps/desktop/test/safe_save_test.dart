@@ -567,6 +567,7 @@ void main() {
     (frb.BridgeSaveError.backupFailed, 'backup'),
     (frb.BridgeSaveError.commitUncertain, 'core_15'),
     (frb.BridgeSaveError.conflict, 'core_10'),
+    (frb.BridgeSaveError.externalModification, 'external_modification'),
     (frb.BridgeSaveError.storageUnavailable, 'core_13'),
   ]) {
     test('stable ${pair.$1.name} error without retry', () async {
