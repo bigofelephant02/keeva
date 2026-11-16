@@ -213,15 +213,26 @@ mod workflow_tests {
         };
         let (result, steps) = advance(true, &[Disposition::None], reply);
         assert!(matches!(result, Result::Published));
-        assert!(matches!(steps.as_slice(), [
-            Step::AuthenticateWithWriter, Step::PublishOrdinary, Step::FinishPresentation
-        ]));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthenticateWithWriter,
+                Step::PublishOrdinary,
+                Step::FinishPresentation
+            ]
+        ));
         let (result, steps) = advance(true, &[Disposition::Unsaved], reply);
         assert!(matches!(result, Result::Published));
-        assert!(matches!(steps.as_slice(), [
-            Step::AuthorizeRecovery, Step::AuthenticateRecovery, Step::PublishRecovery,
-            Step::ResumeSave, Step::FinishPresentation
-        ]));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::PublishRecovery,
+                Step::ResumeSave,
+                Step::FinishPresentation
+            ]
+        ));
         let (result, steps) = advance(false, &[], reply);
         assert!(matches!(result, Result::Failed));
         assert!(matches!(steps.as_slice(), [Step::PrepareQuickMetadata]));
@@ -542,6 +553,122 @@ impl Drop for AuthorizationGuard {
     }
 }
 
+fn editing_revision(
+    host: &BridgeEditingSessionIdentity,
+) -> Result<u64, BridgeEditingAuthorizationError> {
+    use BridgeEditingAuthorizationError as Error;
+    let token = vault_application::SessionToken {
+        handle: host.session,
+        epoch: host.epoch,
+    };
+    crate::hosts()
+        .get(host.host)
+        .map_err(|_| Error::InvalidHandle)?
+        .session_revision(token)
+        .map_err(|_| Error::StaleEpoch)
+}
+
+pub(crate) async fn selected_editing(
+    selection: Option<String>,
+    session: Option<BridgeEditingSessionIdentity>,
+    select: impl Fn(String) -> flutter_rust_bridge::DartFnFuture<Option<BridgeSelectedEditingScope>>,
+    adopt: impl Fn(String, BridgeEditingAuthorization) -> flutter_rust_bridge::DartFnFuture<bool>,
+    close: impl Fn(u64, bool) -> flutter_rust_bridge::DartFnFuture<bool>,
+    current: impl Fn() -> flutter_rust_bridge::DartFnFuture<bool>,
+) -> Result<bool, BridgeEditingAuthorizationError> {
+    use BridgeEditingAuthorizationError as Error;
+
+    let selection = selection
+        .filter(|selection| !selection.is_empty())
+        .ok_or(Error::StaleEpoch)?;
+    if !current().await {
+        return Err(Error::StaleEpoch);
+    }
+    let revision = session.as_ref().map(editing_revision).transpose()?;
+    if !current().await {
+        return Err(Error::StaleEpoch);
+    }
+    let Some(scope) = select(selection).await else {
+        return if current().await {
+            Ok(false)
+        } else {
+            Err(Error::StaleEpoch)
+        };
+    };
+    let Some(scope) = scope.session else {
+        return if session.is_none() && current().await {
+            Ok(true)
+        } else {
+            Err(Error::StaleEpoch)
+        };
+    };
+    let registration = scope.registration;
+    let result = match session {
+        Some(session) => editing(
+            session.host,
+            scope.source,
+            registration,
+            session.session,
+            session.epoch,
+            revision,
+            scope.previous_writer,
+            scope.previous_authority,
+            |value| adopt(scope.ticket.clone(), value),
+            |_| close(registration, true),
+            &current,
+        )
+        .await
+        .map(|_| true),
+        None => Err(Error::StaleEpoch),
+    };
+    if result.is_err() && !close(registration, false).await {
+        return Err(Error::CommitUncertain);
+    }
+    result
+}
+
+pub(crate) async fn document_editing(
+    session: BridgeEditingSessionIdentity,
+    source: u64,
+    editable: bool,
+    open: impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<u64>>,
+    close: impl Fn(u64) -> flutter_rust_bridge::DartFnFuture<bool>,
+    current: impl Fn() -> flutter_rust_bridge::DartFnFuture<bool>,
+) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
+    use BridgeEditingAuthorizationError as Error;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    if !editable || source == 0 || !current().await {
+        return Err(Error::StaleEpoch);
+    }
+    let registration = open()
+        .await
+        .filter(|value| *value != 0)
+        .ok_or(Error::StorageUnavailable)?;
+    let closing = AtomicBool::new(false);
+    let result = editing(
+        session.host,
+        source,
+        registration,
+        session.session,
+        session.epoch,
+        None,
+        None,
+        None,
+        |_| std::future::ready(true),
+        |_| {
+            closing.store(true, Ordering::Relaxed);
+            close(registration)
+        },
+        current,
+    )
+    .await;
+    if !closing.load(Ordering::Relaxed) && !close(registration).await {
+        return Err(Error::CommitUncertain);
+    }
+    result
+}
+
 pub(crate) async fn editing<A, AF, C, CF, L, LF>(
     host: u64,
     source: u64,
@@ -605,8 +732,12 @@ where
         if !current().await {
             return Err(Error::StaleEpoch);
         }
-        if !claim(value.clone()).await { return Err(Error::CommitUncertain); }
-        if !current().await { return Err(Error::StaleEpoch); }
+        if !claim(value.clone()).await {
+            return Err(Error::CommitUncertain);
+        }
+        if !current().await {
+            return Err(Error::StaleEpoch);
+        }
         // Recheck after asynchronous platform work; never return a revoked authority.
         live.session_revision(vault_application::SessionToken {
             handle: session,
@@ -649,7 +780,10 @@ pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeR
         crate::document_entry::windows_save_scope::claim_restore(value)
             .map_err(|_| BridgeReadError::StaleEpoch)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = value;
         Err(BridgeReadError::UnsupportedFormat)
@@ -680,12 +814,23 @@ fn claim_editing(
     #[cfg(all(windows, feature = "windows-local-write"))]
     {
         crate::document_entry::windows_save_scope::confirm_editing(
-            value.host, value.source, value.registration,
-            vault_application::SessionToken { handle: value.session_handle, epoch: value.epoch },
-            value.writer, value.authority, true,
-        ).map_err(editing_authorization_error)
+            value.host,
+            value.source,
+            value.registration,
+            vault_application::SessionToken {
+                handle: value.session_handle,
+                epoch: value.epoch,
+            },
+            value.writer,
+            value.authority,
+            true,
+        )
+        .map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = value;
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)

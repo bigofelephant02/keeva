@@ -7,37 +7,41 @@ class RustPaneWidths implements WorkspacePaneWidthStorage {
 
   final Future<String> Function() directory;
   final Future<String?> Function()? legacy;
-  Future<void> _pending = Future.value();
-
-  Future<T> _ordered<T>(Future<T> Function() action) {
-    final result = _pending.then((_) => action());
-    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return result;
+  @override
+  Future<WorkspacePaneWidths?> readPaneWidths() async {
+    Object? failure;
+    StackTrace? trace;
+    try {
+      final state = await core.workspacePaneWidths(
+        directory: await directory(),
+        legacy: () async {
+          try {
+            return await legacy?.call() ?? '{}';
+          } catch (error, stack) {
+            failure = error;
+            trace = stack;
+            return null;
+          }
+        },
+      );
+      final widths = state.widths;
+      return widths == null
+          ? null
+          : (sidebar: widths.sidebar, entries: widths.entries);
+    } on core.BridgeReadError {
+      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+      rethrow;
+    }
   }
 
   @override
-  Future<WorkspacePaneWidths?> readPaneWidths() => _ordered(() async {
-    final path = await directory();
-    var state = await core.workspacePaneWidths(directory: path);
-    state ??= await core.workspacePaneWidths(
-      directory: path,
-      legacy: await legacy?.call() ?? '{}',
+  Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
+    await core.updateWorkspacePaneWidths(
+      directory: await directory(),
+      widths: core.BridgePaneWidths(
+        sidebar: widths.sidebar,
+        entries: widths.entries,
+      ),
     );
-    final widths = state?.widths;
-    return widths == null
-        ? null
-        : (sidebar: widths.sidebar, entries: widths.entries);
-  });
-
-  @override
-  Future<void> writePaneWidths(WorkspacePaneWidths widths) =>
-      _ordered(() async {
-        await core.updateWorkspacePaneWidths(
-          directory: await directory(),
-          widths: core.BridgePaneWidths(
-            sidebar: widths.sidebar,
-            entries: widths.entries,
-          ),
-        );
-      });
+  }
 }

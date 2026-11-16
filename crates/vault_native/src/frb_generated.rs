@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 565119389;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 162405483;
 
 // Section: executor
 
@@ -5767,6 +5767,62 @@ let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_
                     })().await)
                 } })
 }
+fn wire__crate__api__run_document_editing_authorization_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "run_document_editing_authorization",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_session =
+                <crate::api::BridgeEditingSessionIdentity>::sse_decode(&mut deserializer);
+            let api_source = <u64>::sse_decode(&mut deserializer);
+            let api_editable = <bool>::sse_decode(&mut deserializer);
+            let api_open = decode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_close = decode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeEditingAuthorizationError>(
+                    (move || async move {
+                        let output_ok = crate::api::run_document_editing_authorization(
+                            api_session,
+                            api_source,
+                            api_editable,
+                            api_open,
+                            api_close,
+                            api_is_current,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__run_editing_handoff_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5973,6 +6029,26 @@ let api_close = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, ()>((move || async move {
                          let output_ok = Ok::<_, ()>(crate::api::run_save_handoff(api_host, api_session, api_epoch, api_revision, api_scope, api_policy, api_renew, api_refresh, api_close, api_is_current).await)?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+}
+fn wire__crate__api__run_selected_editing_authorization_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "run_selected_editing_authorization", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_selection = <Option<String>>::sse_decode(&mut deserializer);
+let api_session = <Option<crate::api::BridgeEditingSessionIdentity>>::sse_decode(&mut deserializer);
+let api_select = decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_adopt = decode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_close = decode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::BridgeEditingAuthorizationError>((move || async move {
+                         let output_ok = crate::api::run_selected_editing_authorization(api_selection, api_session, api_select, api_adopt, api_close, api_is_current).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -6358,13 +6434,52 @@ fn wire__crate__api__unlock_vault_impl(
         },
     )
 }
-fn wire__crate__api__update_workspace_pane_widths_impl(
+fn wire__crate__api__update_workspace_navigation_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "update_workspace_navigation",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_directory = <String>::sse_decode(&mut deserializer);
+            let api_scope = <crate::api::BridgeMetadataScope>::sse_decode(&mut deserializer);
+            let api_next = <crate::api::BridgeNavigationLocation>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
+                    let output_ok = crate::api::update_workspace_navigation(
+                        api_directory,
+                        api_scope,
+                        api_next,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__update_workspace_pane_widths_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "update_workspace_pane_widths",
             port: Some(port_),
@@ -6383,12 +6498,16 @@ fn wire__crate__api__update_workspace_pane_widths_impl(
             let api_directory = <String>::sse_decode(&mut deserializer);
             let api_widths = <crate::api::BridgePaneWidths>::sse_decode(&mut deserializer);
             deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
-                    let output_ok =
-                        crate::api::update_workspace_pane_widths(api_directory, api_widths)?;
-                    std::result::Result::Ok(output_ok)
-                })())
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeReadError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::update_workspace_pane_widths(api_directory, api_widths)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )
@@ -6467,7 +6586,7 @@ fn wire__crate__api__workspace_favorites_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "workspace_favorites",
             port: Some(port_),
@@ -6485,20 +6604,25 @@ fn wire__crate__api__workspace_favorites_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_directory = <String>::sse_decode(&mut deserializer);
             let api_scope = <crate::api::BridgeMetadataScope>::sse_decode(&mut deserializer);
-            let api_legacy =
-                <Option<crate::api::BridgeFavoriteState>>::sse_decode(&mut deserializer);
+            let api_legacy = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             let api_toggle = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
-                    let output_ok = crate::api::workspace_favorites(
-                        api_directory,
-                        api_scope,
-                        api_legacy,
-                        api_toggle,
-                    )?;
-                    std::result::Result::Ok(output_ok)
-                })())
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeReadError>(
+                    (move || async move {
+                        let output_ok = crate::api::workspace_favorites(
+                            api_directory,
+                            api_scope,
+                            api_legacy,
+                            api_toggle,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )
@@ -6509,7 +6633,7 @@ fn wire__crate__api__workspace_navigation_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "workspace_navigation",
             port: Some(port_),
@@ -6527,21 +6651,20 @@ fn wire__crate__api__workspace_navigation_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_directory = <String>::sse_decode(&mut deserializer);
             let api_scope = <crate::api::BridgeMetadataScope>::sse_decode(&mut deserializer);
-            let api_legacy =
-                <Option<crate::api::BridgeNavigationLocation>>::sse_decode(&mut deserializer);
-            let api_next =
-                <Option<crate::api::BridgeNavigationLocation>>::sse_decode(&mut deserializer);
+            let api_legacy = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
-                    let output_ok = crate::api::workspace_navigation(
-                        api_directory,
-                        api_scope,
-                        api_legacy,
-                        api_next,
-                    )?;
-                    std::result::Result::Ok(output_ok)
-                })())
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeReadError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workspace_navigation(api_directory, api_scope, api_legacy)
+                                .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )
@@ -6552,7 +6675,7 @@ fn wire__crate__api__workspace_pane_widths_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "workspace_pane_widths",
             port: Some(port_),
@@ -6569,13 +6692,19 @@ fn wire__crate__api__workspace_pane_widths_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_directory = <String>::sse_decode(&mut deserializer);
-            let api_legacy = <Option<String>>::sse_decode(&mut deserializer);
+            let api_legacy = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
-                    let output_ok = crate::api::workspace_pane_widths(api_directory, api_legacy)?;
-                    std::result::Result::Ok(output_ok)
-                })())
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeReadError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::workspace_pane_widths(api_directory, api_legacy).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )
@@ -6630,6 +6759,44 @@ fn decode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
             0 => std::result::Result::Ok(<Option<String>>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String) -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgeSelectedEditingScope>>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+    ) -> Option<crate::api::BridgeSelectedEditingScope> {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <Option<crate::api::BridgeSelectedEditingScope>>::sse_decode(&mut deserializer),
+            ),
             1 => std::result::Result::Err(
                 <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
             ),
@@ -6721,6 +6888,47 @@ fn decode_DartFn_Inputs_String_String_Output_bridge_creation_scope_reply_AnyhowE
     }
 
     move |arg0: String, arg1: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String, crate::api::BridgeEditingAuthorization) -> flutter_rust_bridge::DartFnFuture<bool>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+        arg1: crate::api::BridgeEditingAuthorization,
+    ) -> bool {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String, arg1: crate::api::BridgeEditingAuthorization| {
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
             dart_opaque.clone(),
             arg0,
@@ -7863,6 +8071,42 @@ fn decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(
         ))
     }
 }
+fn decode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(u64, bool) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(dart_opaque: flutter_rust_bridge::DartOpaque, arg0: u64, arg1: bool) -> bool {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: u64, arg1: bool| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(u64, u64) -> flutter_rust_bridge::DartFnFuture<bool> {
@@ -8590,6 +8834,38 @@ impl SseDecode for crate::api::BridgeEditingAuthorizationError {
                 "Invalid variant for BridgeEditingAuthorizationError: {}",
                 inner
             ),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeEditingScope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_source = <u64>::sse_decode(deserializer);
+        let mut var_registration = <u64>::sse_decode(deserializer);
+        let mut var_ticket = <String>::sse_decode(deserializer);
+        let mut var_previousWriter = <Option<u64>>::sse_decode(deserializer);
+        let mut var_previousAuthority = <Option<u64>>::sse_decode(deserializer);
+        return crate::api::BridgeEditingScope {
+            source: var_source,
+            registration: var_registration,
+            ticket: var_ticket,
+            previous_writer: var_previousWriter,
+            previous_authority: var_previousAuthority,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeEditingSessionIdentity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_host = <u64>::sse_decode(deserializer);
+        let mut var_session = <u64>::sse_decode(deserializer);
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        return crate::api::BridgeEditingSessionIdentity {
+            host: var_host,
+            session: var_session,
+            epoch: var_epoch,
         };
     }
 }
@@ -9792,6 +10068,16 @@ impl SseDecode for crate::api::BridgeSaveState {
     }
 }
 
+impl SseDecode for crate::api::BridgeSelectedEditingScope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_session = <Option<crate::api::BridgeEditingScope>>::sse_decode(deserializer);
+        return crate::api::BridgeSelectedEditingScope {
+            session: var_session,
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeSessionConnection {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10774,6 +11060,30 @@ impl SseDecode for Option<crate::api::BridgeEditingAuthorization> {
     }
 }
 
+impl SseDecode for Option<crate::api::BridgeEditingScope> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeEditingScope>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::BridgeEditingSessionIdentity> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeEditingSessionIdentity>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::BridgeEntryIcon> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10807,17 +11117,6 @@ impl SseDecode for Option<crate::api::BridgeEntryTotp> {
     }
 }
 
-impl SseDecode for Option<crate::api::BridgeFavoriteState> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        if (<bool>::sse_decode(deserializer)) {
-            return Some(<crate::api::BridgeFavoriteState>::sse_decode(deserializer));
-        } else {
-            return None;
-        }
-    }
-}
-
 impl SseDecode for Option<crate::api::BridgeNavigationLocation> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10825,17 +11124,6 @@ impl SseDecode for Option<crate::api::BridgeNavigationLocation> {
             return Some(<crate::api::BridgeNavigationLocation>::sse_decode(
                 deserializer,
             ));
-        } else {
-            return None;
-        }
-    }
-}
-
-impl SseDecode for Option<crate::api::BridgePaneWidthState> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        if (<bool>::sse_decode(deserializer)) {
-            return Some(<crate::api::BridgePaneWidthState>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -10978,6 +11266,19 @@ impl SseDecode for Option<crate::api::BridgeSaveState> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::BridgeSaveState>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::BridgeSelectedEditingScope> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeSelectedEditingScope>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -11319,27 +11620,42 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__retry_attachment_retirements_impl(port, ptr, rust_vec_len, data_len)
         }
         139 => wire__crate__api__run_attachment_export_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__run_editing_handoff_impl(port, ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__run_recent_startup_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__run_save_conflict_exit_impl(port, ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__run_save_handoff_impl(port, ptr, rust_vec_len, data_len),
-        144 => {
+        140 => wire__crate__api__run_document_editing_authorization_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        141 => wire__crate__api__run_editing_handoff_impl(port, ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__run_recent_startup_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__run_save_conflict_exit_impl(port, ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__run_save_handoff_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__run_selected_editing_authorization_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        146 => {
             wire__crate__api__run_selected_source_handoff_impl(port, ptr, rust_vec_len, data_len)
         }
-        145 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        148 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
-        154 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        155 => {
+        147 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
+        149 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        150 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        157 => {
+            wire__crate__api__update_workspace_navigation_impl(port, ptr, rust_vec_len, data_len)
+        }
+        158 => {
             wire__crate__api__update_workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len)
         }
-        156 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -11430,10 +11746,10 @@ fn pde_ffi_dispatcher_sync_impl(
         105 => wire__crate__api__preference_options_impl(ptr, rust_vec_len, data_len),
         106 => wire__crate__api__prepare_clipboard_window_impl(ptr, rust_vec_len, data_len),
         109 => wire__crate__api__prepare_unlock_attempt_impl(ptr, rust_vec_len, data_len),
-        149 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
-        151 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -12208,6 +12524,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEditingAuthorizationErr
     for crate::api::BridgeEditingAuthorizationError
 {
     fn into_into_dart(self) -> crate::api::BridgeEditingAuthorizationError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeEditingScope {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.source.into_into_dart().into_dart(),
+            self.registration.into_into_dart().into_dart(),
+            self.ticket.into_into_dart().into_dart(),
+            self.previous_writer.into_into_dart().into_dart(),
+            self.previous_authority.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeEditingScope
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEditingScope>
+    for crate::api::BridgeEditingScope
+{
+    fn into_into_dart(self) -> crate::api::BridgeEditingScope {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeEditingSessionIdentity {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.host.into_into_dart().into_dart(),
+            self.session.into_into_dart().into_dart(),
+            self.epoch.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeEditingSessionIdentity
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeEditingSessionIdentity>
+    for crate::api::BridgeEditingSessionIdentity
+{
+    fn into_into_dart(self) -> crate::api::BridgeEditingSessionIdentity {
         self
     }
 }
@@ -13902,6 +14264,23 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSaveState>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeSelectedEditingScope {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.session.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeSelectedEditingScope
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeSelectedEditingScope>
+    for crate::api::BridgeSelectedEditingScope
+{
+    fn into_into_dart(self) -> crate::api::BridgeSelectedEditingScope {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgeSessionConnection {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -15323,6 +15702,26 @@ impl SseEncode for crate::api::BridgeEditingAuthorizationError {
     }
 }
 
+impl SseEncode for crate::api::BridgeEditingScope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.source, serializer);
+        <u64>::sse_encode(self.registration, serializer);
+        <String>::sse_encode(self.ticket, serializer);
+        <Option<u64>>::sse_encode(self.previous_writer, serializer);
+        <Option<u64>>::sse_encode(self.previous_authority, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeEditingSessionIdentity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.host, serializer);
+        <u64>::sse_encode(self.session, serializer);
+        <u64>::sse_encode(self.epoch, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgeEntryContentMutation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -16335,6 +16734,13 @@ impl SseEncode for crate::api::BridgeSaveState {
     }
 }
 
+impl SseEncode for crate::api::BridgeSelectedEditingScope {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::BridgeEditingScope>>::sse_encode(self.session, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgeSessionConnection {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -17214,6 +17620,26 @@ impl SseEncode for Option<crate::api::BridgeEditingAuthorization> {
     }
 }
 
+impl SseEncode for Option<crate::api::BridgeEditingScope> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeEditingScope>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgeEditingSessionIdentity> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeEditingSessionIdentity>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::BridgeEntryIcon> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -17244,32 +17670,12 @@ impl SseEncode for Option<crate::api::BridgeEntryTotp> {
     }
 }
 
-impl SseEncode for Option<crate::api::BridgeFavoriteState> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.is_some(), serializer);
-        if let Some(value) = self {
-            <crate::api::BridgeFavoriteState>::sse_encode(value, serializer);
-        }
-    }
-}
-
 impl SseEncode for Option<crate::api::BridgeNavigationLocation> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::BridgeNavigationLocation>::sse_encode(value, serializer);
-        }
-    }
-}
-
-impl SseEncode for Option<crate::api::BridgePaneWidthState> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.is_some(), serializer);
-        if let Some(value) = self {
-            <crate::api::BridgePaneWidthState>::sse_encode(value, serializer);
         }
     }
 }
@@ -17390,6 +17796,16 @@ impl SseEncode for Option<crate::api::BridgeSaveState> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::BridgeSaveState>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgeSelectedEditingScope> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeSelectedEditingScope>::sse_encode(value, serializer);
         }
     }
 }

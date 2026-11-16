@@ -4,117 +4,139 @@ import '../src/rust/api.dart' as frb;
 import '../platform/document_files.dart';
 import '../platform/editing_authorization_access.dart';
 import 'editing_state.dart';
-import 'session_write_state.dart';
 
-const _maxInteger = 0x7fffffffffffffff;
-bool _positive(Object? value) =>
-    value is int && value > 0 && value <= _maxInteger;
 PlatformException _stale() =>
     PlatformException(code: 'core_4', message: '本次授权已失效，请重新打开密码库核对；保留的修改不会被清空');
 PlatformException _uncertain() => PlatformException(
-  code: 'core_15',
-  message: '无法确认本次授权结果，请重新打开密码库核对；保留的修改不会被清空',
-);
+      code: 'core_15',
+      message: '无法确认本次授权结果，请重新打开密码库核对；保留的修改不会被清空',
+    );
 
-/// Directory selection and observer ownership stay on macOS. The Rust operation
-/// exclusively binds/reconciles the writer, preserving the original revision.
+frb.BridgeEditingSessionIdentity _identity(BridgeUnlockState session) =>
+    frb.BridgeEditingSessionIdentity(
+      host: BigInt.from(session.host),
+      session: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch),
+    );
+
+/// The platform lends directory capabilities. Rust checks the revision and
+/// chooses whether to claim or withdraw the exact registration.
 Future<bool> authorizeVaultEditing({
   required EditingAuthorizationAccess access,
   required String? selection,
   required BridgeUnlockState? session,
   required bool Function() isCurrent,
-}) async {
-  if (!isCurrent() || selection == null) throw _stale();
-  final before = session == null
-      ? null
-      : await readSessionWriteState(session, isCurrent: isCurrent);
-  if (!isCurrent()) throw _stale();
-  final scope = await access.select(selection, session);
-  if (scope == null) {
-    if (!isCurrent()) throw _stale();
-    return false;
-  }
-  if (scope is EditingDirectoryGrant) {
-    if (session != null || !isCurrent()) throw _stale();
-    return true;
-  }
-  final grant = scope as EditingSessionScope;
-  final registration = grant.registration;
+}) =>
+    _withEditingTransport((transport) async {
+      String? selected;
+      final granted = await frb.runSelectedEditingAuthorization(
+        selection: selection,
+        session: session == null ? null : _identity(session),
+        select: (id) => transport<frb.BridgeSelectedEditingScope?>(() async {
+          selected = id;
+          final scope = await access.select(id, session);
+          return switch (scope) {
+            null => null,
+            EditingDirectoryGrant() => const frb.BridgeSelectedEditingScope(),
+            EditingSessionScope() => frb.BridgeSelectedEditingScope(
+                session: frb.BridgeEditingScope(
+                  source: BigInt.from(scope.source),
+                  registration: BigInt.from(scope.registration),
+                  ticket: scope.ticket,
+                  previousWriter: scope.previousWriter == null
+                      ? null
+                      : BigInt.from(scope.previousWriter!),
+                  previousAuthority: scope.previousAuthority == null
+                      ? null
+                      : BigInt.from(scope.previousAuthority!),
+                ),
+              ),
+          };
+        }),
+        adopt: (ticket, receipt) async =>
+            await transport(() => access.adopt(selected!, ticket, receipt)) ??
+            false,
+        close: (registration, complete) async =>
+            await transport(() async {
+              final acknowledged = await access.close(
+                registration.toInt(),
+                complete: complete,
+              );
+              // For withdrawal, both boolean replies confirm the matching native
+              // scope is absent. Claim must be positively acknowledged.
+              return !complete || acknowledged;
+            }) ??
+            false,
+        isCurrent: isCurrent,
+      );
+      return granted;
+    });
+
+typedef _EditingTransport = Future<T?> Function<T>(Future<T> Function());
+
+Future<T> _withEditingTransport<T>(
+  Future<T> Function(_EditingTransport) execute,
+) async {
   Object? callbackFailure;
-  var completed = false;
-  Future<bool> transport(Future<bool> Function() action) async {
+  Future<R?> transport<R>(Future<R> Function() action) async {
     try {
       return await action();
     } catch (error) {
       callbackFailure ??= error;
-      return false;
+      return null;
     }
   }
 
+  T result;
   try {
-    if (session == null || !isCurrent()) throw _stale();
-    await frb.runEditingHandoff(
-      host: BigInt.from(session.host),
-      source: BigInt.from(grant.source),
-      registration: BigInt.from(registration),
-      session: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      expectedRevision: before!.revision,
-      previousWriter: grant.previousWriter == null
-          ? null
-          : BigInt.from(grant.previousWriter!),
-      previousAuthority: grant.previousAuthority == null
-          ? null
-          : BigInt.from(grant.previousAuthority!),
-      adopt: (value) =>
-          transport(() => access.adopt(selection, grant.ticket, value)),
-      claim: (_) => transport(() => access.close(registration, complete: true)),
-      isCurrent: () async => isCurrent(),
-    );
-    completed = true;
-    return true;
+    result = await execute(transport);
   } on frb.BridgeEditingAuthorizationError catch (error) {
-    if (error == frb.BridgeEditingAuthorizationError.commitUncertain)
+    if (error == frb.BridgeEditingAuthorizationError.commitUncertain) {
       throw _uncertain();
+    }
     final failure = callbackFailure;
     if (failure is UnimplementedError || failure is PlatformException)
       throw failure!;
     if (failure != null) throw _uncertain();
     throw _editingError(error);
-  } finally {
-    if (!completed) await access.close(registration, complete: false);
   }
+  final failure = callbackFailure;
+  if (failure is UnimplementedError || failure is PlatformException)
+    throw failure!;
+  if (failure != null) throw _uncertain();
+  return result;
 }
 
 PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
     switch (error) {
       frb.BridgeEditingAuthorizationError.invalidArgument => PlatformException(
-        code: 'core_1',
-        message: '文件授权信息无效，请重新打开密码库',
-      ),
+          code: 'core_1',
+          message: '文件授权信息无效，请重新打开密码库',
+        ),
       frb.BridgeEditingAuthorizationError.invalidHandle ||
       frb.BridgeEditingAuthorizationError.locked ||
-      frb.BridgeEditingAuthorizationError.staleEpoch => _stale(),
+      frb.BridgeEditingAuthorizationError.staleEpoch =>
+        _stale(),
       frb.BridgeEditingAuthorizationError.conflict => PlatformException(
-        code: 'core_10',
-        message: '文件或密码库状态已改变，请重新打开核对；保留的修改不会被清空',
-      ),
+          code: 'core_10',
+          message: '文件或密码库状态已改变，请重新打开核对；保留的修改不会被清空',
+        ),
       frb.BridgeEditingAuthorizationError.unsupportedFormat =>
         PlatformException(code: 'core_7', message: '当前密码库不支持安全编辑，请保留原文件'),
       frb.BridgeEditingAuthorizationError.notFound => PlatformException(
-        code: 'core_11',
-        message: '无法找到密码库原文件。请确认文件或外置磁盘可用，再重新打开密码库。',
-      ),
+          code: 'core_11',
+          message: '无法找到密码库原文件。请确认文件或外置磁盘可用，再重新打开密码库。',
+        ),
       frb.BridgeEditingAuthorizationError.resourceLimit => PlatformException(
-        code: 'core_9',
-        message: '暂时无法处理此次授权，请关闭后重新打开密码库',
-      ),
+          code: 'core_9',
+          message: '暂时无法处理此次授权，请关闭后重新打开密码库',
+        ),
       frb.BridgeEditingAuthorizationError.storageUnavailable =>
         PlatformException(code: 'core_13', message: '无法访问文件，请检查磁盘与文件夹权限后重试'),
       frb.BridgeEditingAuthorizationError.recoveryRequired => PlatformException(
-        code: 'core_14',
-        message: '需要核对上次保存结果，请重新打开密码库；保留的修改不会被清空',
-      ),
+          code: 'core_14',
+          message: '需要核对上次保存结果，请重新打开密码库；保留的修改不会被清空',
+        ),
       _ => _uncertain(),
     };
 
@@ -146,41 +168,34 @@ Future<frb.BridgeEditingAuthorization> authorizeDocumentEditing({
   required BridgeUnlockState session,
   required int source,
   required bool Function() isCurrent,
-}) async {
-  if (!session.editable || !isCurrent() || !_positive(source)) throw _stale();
-  final host = BigInt.from(session.host);
-  final int registration;
-  try {
-    registration = await access.openRestoreScope(
-      session.selection,
-      host,
-      BigInt.from(source),
-    );
-  } on MissingPluginException {
-    // TODO: Register the document writer scope when bringing up a new host.
-    throw UnimplementedError(
-      'Document writer scope is not registered for this host',
-    );
-  }
-  var closing = false;
-  Future<bool> close() async {
-    closing = true;
-    await access.closeRestoreScope(host, registration);
-    return true;
-  }
-
-  try {
-    return await _authorizeFreshEditing(
-      session: session,
-      source: source,
-      registration: registration,
-      isCurrent: isCurrent,
-      claim: (_) => close(),
-    );
-  } finally {
-    if (!closing) await close();
-  }
-}
+}) =>
+    _withEditingTransport((transport) => frb.runDocumentEditingAuthorization(
+          session: _identity(session),
+          source: BigInt.from(source > 0 ? source : 0),
+          editable: session.editable,
+          open: () => transport(() async {
+            try {
+              return BigInt.from(await access.openRestoreScope(
+                session.selection,
+                BigInt.from(session.host),
+                BigInt.from(source),
+              ));
+            } on MissingPluginException {
+              // TODO: Register the document writer scope when bringing up a new host.
+              throw UnimplementedError(
+                'Document writer scope is not registered for this host',
+              );
+            }
+          }),
+          close: (registration) async =>
+              await transport(() async {
+                await access.closeRestoreScope(
+                    BigInt.from(session.host), registration.toInt());
+                return true;
+              }) ??
+              false,
+          isCurrent: isCurrent,
+        ));
 
 Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
   required BridgeUnlockState session,
@@ -228,14 +243,15 @@ Future<void> abandonUnlockVaultEditing({
   required BigInt epoch,
   required BigInt writer,
   required BigInt authority,
-}) => _abandonAuthorization(
-  host: host,
-  handle: handle,
-  epoch: epoch,
-  writer: writer,
-  authority: authority,
-  reusedWriter: false,
-);
+}) =>
+    _abandonAuthorization(
+      host: host,
+      handle: handle,
+      epoch: epoch,
+      writer: writer,
+      authority: authority,
+      reusedWriter: false,
+    );
 
 Future<void> _abandonAuthorization({
   required BigInt host,

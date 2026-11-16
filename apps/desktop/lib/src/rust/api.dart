@@ -494,9 +494,9 @@ Future<BridgeSaveState> emptyRecycleBin({
   policy: policy,
 );
 
-Future<BridgePaneWidthState?> workspacePaneWidths({
+Future<BridgePaneWidthState> workspacePaneWidths({
   required String directory,
-  String? legacy,
+  required FutureOr<String?> Function() legacy,
 }) => RustLib.instance.api.crateApiWorkspacePaneWidths(
   directory: directory,
   legacy: legacy,
@@ -630,10 +630,10 @@ BridgeVaultMetadataCheck checkVaultMetadata({
   historyChanged: historyChanged,
 );
 
-Future<BridgeFavoriteState?> workspaceFavorites({
+Future<BridgeFavoriteState> workspaceFavorites({
   required String directory,
   required BridgeMetadataScope scope,
-  BridgeFavoriteState? legacy,
+  required FutureOr<String?> Function() legacy,
   String? toggle,
 }) => RustLib.instance.api.crateApiWorkspaceFavorites(
   directory: directory,
@@ -645,12 +645,20 @@ Future<BridgeFavoriteState?> workspaceFavorites({
 Future<BridgeNavigationLocation?> workspaceNavigation({
   required String directory,
   required BridgeMetadataScope scope,
-  BridgeNavigationLocation? legacy,
-  BridgeNavigationLocation? next,
+  required FutureOr<String?> Function() legacy,
 }) => RustLib.instance.api.crateApiWorkspaceNavigation(
   directory: directory,
   scope: scope,
   legacy: legacy,
+);
+
+Future<void> updateWorkspaceNavigation({
+  required String directory,
+  required BridgeMetadataScope scope,
+  required BridgeNavigationLocation next,
+}) => RustLib.instance.api.crateApiUpdateWorkspaceNavigation(
+  directory: directory,
+  scope: scope,
   next: next,
 );
 
@@ -1107,6 +1115,38 @@ Future<BridgeUnlockHandoff> runUnlockHandoff({
   authenticate: authenticate,
   authorize: authorize,
   handoff: handoff,
+  close: close,
+  isCurrent: isCurrent,
+);
+
+Future<bool> runSelectedEditingAuthorization({
+  String? selection,
+  BridgeEditingSessionIdentity? session,
+  required FutureOr<BridgeSelectedEditingScope?> Function(String) select,
+  required FutureOr<bool> Function(String, BridgeEditingAuthorization) adopt,
+  required FutureOr<bool> Function(BigInt, bool) close,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunSelectedEditingAuthorization(
+  selection: selection,
+  session: session,
+  select: select,
+  adopt: adopt,
+  close: close,
+  isCurrent: isCurrent,
+);
+
+Future<BridgeEditingAuthorization> runDocumentEditingAuthorization({
+  required BridgeEditingSessionIdentity session,
+  required BigInt source,
+  required bool editable,
+  required FutureOr<BigInt?> Function() open,
+  required FutureOr<bool> Function(BigInt) close,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiRunDocumentEditingAuthorization(
+  session: session,
+  source: source,
+  editable: editable,
+  open: open,
   close: close,
   isCurrent: isCurrent,
 );
@@ -2264,6 +2304,65 @@ enum BridgeEditingAuthorizationError {
   recoveryRequired,
   commitUncertain,
   internal,
+}
+
+class BridgeEditingScope {
+  final BigInt source;
+  final BigInt registration;
+  final String ticket;
+  final BigInt? previousWriter;
+  final BigInt? previousAuthority;
+
+  const BridgeEditingScope({
+    required this.source,
+    required this.registration,
+    required this.ticket,
+    this.previousWriter,
+    this.previousAuthority,
+  });
+
+  @override
+  int get hashCode =>
+      source.hashCode ^
+      registration.hashCode ^
+      ticket.hashCode ^
+      previousWriter.hashCode ^
+      previousAuthority.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEditingScope &&
+          runtimeType == other.runtimeType &&
+          source == other.source &&
+          registration == other.registration &&
+          ticket == other.ticket &&
+          previousWriter == other.previousWriter &&
+          previousAuthority == other.previousAuthority;
+}
+
+class BridgeEditingSessionIdentity {
+  final BigInt host;
+  final BigInt session;
+  final BigInt epoch;
+
+  const BridgeEditingSessionIdentity({
+    required this.host,
+    required this.session,
+    required this.epoch,
+  });
+
+  @override
+  int get hashCode => host.hashCode ^ session.hashCode ^ epoch.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEditingSessionIdentity &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          session == other.session &&
+          epoch == other.epoch;
 }
 
 class BridgeEntryContentMutation {
@@ -3836,6 +3935,22 @@ class BridgeSaveState {
           revision == other.revision &&
           savedRevision == other.savedRevision &&
           phase == other.phase;
+}
+
+class BridgeSelectedEditingScope {
+  final BridgeEditingScope? session;
+
+  const BridgeSelectedEditingScope({this.session});
+
+  @override
+  int get hashCode => session.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSelectedEditingScope &&
+          runtimeType == other.runtimeType &&
+          session == other.session;
 }
 
 enum BridgeSessionConnection { active, retired, interrupted }

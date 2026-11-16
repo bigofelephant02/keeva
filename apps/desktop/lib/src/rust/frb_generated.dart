@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 565119389;
+  int get rustContentHash => 162405483;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -925,6 +925,15 @@ abstract class RustLibApi extends BaseApi {
     required FutureOr<bool> Function() isCurrent,
   });
 
+  Future<BridgeEditingAuthorization> crateApiRunDocumentEditingAuthorization({
+    required BridgeEditingSessionIdentity session,
+    required BigInt source,
+    required bool editable,
+    required FutureOr<BigInt?> Function() open,
+    required FutureOr<bool> Function(BigInt) close,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
   Future<BridgeEditingAuthorization> crateApiRunEditingHandoff({
     required BigInt host,
     required BigInt source,
@@ -968,6 +977,15 @@ abstract class RustLibApi extends BaseApi {
     required FutureOr<bool> Function(BigInt) renew,
     required FutureOr<bool> Function(BigInt, BigInt) refresh,
     required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
+  Future<bool> crateApiRunSelectedEditingAuthorization({
+    String? selection,
+    BridgeEditingSessionIdentity? session,
+    required FutureOr<BridgeSelectedEditingScope?> Function(String) select,
+    required FutureOr<bool> Function(String, BridgeEditingAuthorization) adopt,
+    required FutureOr<bool> Function(BigInt, bool) close,
     required FutureOr<bool> Function() isCurrent,
   });
 
@@ -1064,6 +1082,12 @@ abstract class RustLibApi extends BaseApi {
     required BigInt unlockAttempt,
   });
 
+  Future<void> crateApiUpdateWorkspaceNavigation({
+    required String directory,
+    required BridgeMetadataScope scope,
+    required BridgeNavigationLocation next,
+  });
+
   Future<void> crateApiUpdateWorkspacePaneWidths({
     required String directory,
     required BridgePaneWidths widths,
@@ -1076,23 +1100,22 @@ abstract class RustLibApi extends BaseApi {
     required BigInt sourceHandle,
   });
 
-  Future<BridgeFavoriteState?> crateApiWorkspaceFavorites({
+  Future<BridgeFavoriteState> crateApiWorkspaceFavorites({
     required String directory,
     required BridgeMetadataScope scope,
-    BridgeFavoriteState? legacy,
+    required FutureOr<String?> Function() legacy,
     String? toggle,
   });
 
   Future<BridgeNavigationLocation?> crateApiWorkspaceNavigation({
     required String directory,
     required BridgeMetadataScope scope,
-    BridgeNavigationLocation? legacy,
-    BridgeNavigationLocation? next,
+    required FutureOr<String?> Function() legacy,
   });
 
-  Future<BridgePaneWidthState?> crateApiWorkspacePaneWidths({
+  Future<BridgePaneWidthState> crateApiWorkspacePaneWidths({
     required String directory,
-    String? legacy,
+    required FutureOr<String?> Function() legacy,
   });
 
   RustArcIncrementStrongCountFnType
@@ -6758,6 +6781,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<BridgeEditingAuthorization> crateApiRunDocumentEditingAuthorization({
+    required BridgeEditingSessionIdentity session,
+    required BigInt source,
+    required bool editable,
+    required FutureOr<BigInt?> Function() open,
+    required FutureOr<bool> Function(BigInt) close,
+    required FutureOr<bool> Function() isCurrent,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_bridge_editing_session_identity(
+            session,
+            serializer,
+          );
+          sse_encode_u_64(source, serializer);
+          sse_encode_bool(editable, serializer);
+          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_u_64_AnyhowException(
+            open,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
+            close,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+            isCurrent,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 140,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_editing_authorization,
+          decodeErrorData: sse_decode_bridge_editing_authorization_error,
+        ),
+        constMeta: kCrateApiRunDocumentEditingAuthorizationConstMeta,
+        argValues: [session, source, editable, open, close, isCurrent],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRunDocumentEditingAuthorizationConstMeta =>
+      const TaskConstMeta(
+        debugName: "run_document_editing_authorization",
+        argNames: [
+          "session",
+          "source",
+          "editable",
+          "open",
+          "close",
+          "isCurrent",
+        ],
+      );
+
+  @override
   Future<BridgeEditingAuthorization> crateApiRunEditingHandoff({
     required BigInt host,
     required BigInt source,
@@ -6798,7 +6883,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 140,
+            funcId: 141,
             port: port_,
           );
         },
@@ -6872,7 +6957,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 141,
+            funcId: 142,
             port: port_,
           );
         },
@@ -6932,7 +7017,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 142,
+            funcId: 143,
             port: port_,
           );
         },
@@ -7021,7 +7106,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 143,
+            funcId: 144,
             port: port_,
           );
         },
@@ -7064,6 +7149,71 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<bool> crateApiRunSelectedEditingAuthorization({
+    String? selection,
+    BridgeEditingSessionIdentity? session,
+    required FutureOr<BridgeSelectedEditingScope?> Function(String) select,
+    required FutureOr<bool> Function(String, BridgeEditingAuthorization) adopt,
+    required FutureOr<bool> Function(BigInt, bool) close,
+    required FutureOr<bool> Function() isCurrent,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_String(selection, serializer);
+          sse_encode_opt_box_autoadd_bridge_editing_session_identity(
+            session,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+            select,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+            adopt,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
+            close,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+            isCurrent,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 145,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_bridge_editing_authorization_error,
+        ),
+        constMeta: kCrateApiRunSelectedEditingAuthorizationConstMeta,
+        argValues: [selection, session, select, adopt, close, isCurrent],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRunSelectedEditingAuthorizationConstMeta =>
+      const TaskConstMeta(
+        debugName: "run_selected_editing_authorization",
+        argNames: [
+          "selection",
+          "session",
+          "select",
+          "adopt",
+          "close",
+          "isCurrent",
+        ],
+      );
+
+  @override
   Future<bool> crateApiRunSelectedSourceHandoff({
     required String selection,
     required FutureOr<bool> Function() prepare,
@@ -7102,7 +7252,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 144,
+            funcId: 146,
             port: port_,
           );
         },
@@ -7191,7 +7341,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 145,
+            funcId: 147,
             port: port_,
           );
         },
@@ -7267,7 +7417,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 146,
+            funcId: 148,
             port: port_,
           );
         },
@@ -7319,7 +7469,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 147,
+            funcId: 149,
             port: port_,
           );
         },
@@ -7355,7 +7505,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 148,
+            funcId: 150,
             port: port_,
           );
         },
@@ -7391,7 +7541,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 149,
+            funcId: 151,
           )!;
         },
         codec: SseCodec(
@@ -7426,7 +7576,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 150,
+            funcId: 152,
           )!;
         },
         codec: SseCodec(
@@ -7454,7 +7604,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 151,
+            funcId: 153,
           )!;
         },
         codec: SseCodec(
@@ -7490,7 +7640,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 152,
+            funcId: 154,
           )!;
         },
         codec: SseCodec(
@@ -7556,7 +7706,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 153,
+            funcId: 155,
             port: port_,
           );
         },
@@ -7614,7 +7764,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 154,
+            funcId: 156,
             port: port_,
           );
         },
@@ -7647,6 +7797,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiUpdateWorkspaceNavigation({
+    required String directory,
+    required BridgeMetadataScope scope,
+    required BridgeNavigationLocation next,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(directory, serializer);
+          sse_encode_box_autoadd_bridge_metadata_scope(scope, serializer);
+          sse_encode_box_autoadd_bridge_navigation_location(next, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 157,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_read_error,
+        ),
+        constMeta: kCrateApiUpdateWorkspaceNavigationConstMeta,
+        argValues: [directory, scope, next],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUpdateWorkspaceNavigationConstMeta =>
+      const TaskConstMeta(
+        debugName: "update_workspace_navigation",
+        argNames: ["directory", "scope", "next"],
+      );
+
+  @override
   Future<void> crateApiUpdateWorkspacePaneWidths({
     required String directory,
     required BridgePaneWidths widths,
@@ -7660,7 +7847,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 155,
+            funcId: 158,
             port: port_,
           );
         },
@@ -7691,7 +7878,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 156,
+            funcId: 159,
             port: port_,
           );
         },
@@ -7723,7 +7910,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 157,
+            funcId: 160,
             port: port_,
           );
         },
@@ -7744,10 +7931,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
-  Future<BridgeFavoriteState?> crateApiWorkspaceFavorites({
+  Future<BridgeFavoriteState> crateApiWorkspaceFavorites({
     required String directory,
     required BridgeMetadataScope scope,
-    BridgeFavoriteState? legacy,
+    required FutureOr<String?> Function() legacy,
     String? toggle,
   }) {
     return handler.executeNormal(
@@ -7756,17 +7943,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(directory, serializer);
           sse_encode_box_autoadd_bridge_metadata_scope(scope, serializer);
-          sse_encode_opt_box_autoadd_bridge_favorite_state(legacy, serializer);
+          sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
+            legacy,
+            serializer,
+          );
           sse_encode_opt_String(toggle, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 158,
+            funcId: 161,
             port: port_,
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_bridge_favorite_state,
+          decodeSuccessData: sse_decode_bridge_favorite_state,
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiWorkspaceFavoritesConstMeta,
@@ -7785,8 +7975,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<BridgeNavigationLocation?> crateApiWorkspaceNavigation({
     required String directory,
     required BridgeMetadataScope scope,
-    BridgeNavigationLocation? legacy,
-    BridgeNavigationLocation? next,
+    required FutureOr<String?> Function() legacy,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -7794,18 +7983,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(directory, serializer);
           sse_encode_box_autoadd_bridge_metadata_scope(scope, serializer);
-          sse_encode_opt_box_autoadd_bridge_navigation_location(
+          sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
             legacy,
-            serializer,
-          );
-          sse_encode_opt_box_autoadd_bridge_navigation_location(
-            next,
             serializer,
           );
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 159,
+            funcId: 162,
             port: port_,
           );
         },
@@ -7815,7 +8000,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiWorkspaceNavigationConstMeta,
-        argValues: [directory, scope, legacy, next],
+        argValues: [directory, scope, legacy],
         apiImpl: this,
       ),
     );
@@ -7824,29 +8009,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiWorkspaceNavigationConstMeta =>
       const TaskConstMeta(
         debugName: "workspace_navigation",
-        argNames: ["directory", "scope", "legacy", "next"],
+        argNames: ["directory", "scope", "legacy"],
       );
 
   @override
-  Future<BridgePaneWidthState?> crateApiWorkspacePaneWidths({
+  Future<BridgePaneWidthState> crateApiWorkspacePaneWidths({
     required String directory,
-    String? legacy,
+    required FutureOr<String?> Function() legacy,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(directory, serializer);
-          sse_encode_opt_String(legacy, serializer);
+          sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
+            legacy,
+            serializer,
+          );
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 160,
+            funcId: 163,
             port: port_,
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_box_autoadd_bridge_pane_width_state,
+          decodeSuccessData: sse_decode_bridge_pane_width_state,
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiWorkspacePaneWidthsConstMeta,
@@ -7933,6 +8121,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    FutureOr<BridgeSelectedEditingScope?> Function(String) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_String(rawArg0);
+
+      Box<BridgeSelectedEditingScope?>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_opt_box_autoadd_bridge_selected_editing_scope(
+          rawOutput.value,
+          serializer,
+        );
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
   encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_unlock_preparation_AnyhowException(
     FutureOr<BridgeUnlockPreparation?> Function(String) raw,
   ) {
@@ -7991,6 +8217,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
         sse_encode_bridge_creation_scope_reply(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic, dynamic)
+  encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, BridgeEditingAuthorization) raw,
+  ) {
+    return (callId, rawArg0, rawArg1) async {
+      final arg0 = dco_decode_String(rawArg0);
+      final arg1 = dco_decode_bridge_editing_authorization(rawArg1);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -9155,6 +9417,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int, dynamic, dynamic)
+  encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BigInt, bool) raw,
+  ) {
+    return (callId, rawArg0, rawArg1) async {
+      final arg0 = dco_decode_u_64(rawArg0);
+      final arg1 = dco_decode_bool(rawArg1);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic, dynamic)
   encode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(
     FutureOr<bool> Function(BigInt, BigInt) raw,
   ) {
@@ -9452,6 +9750,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FutureOr<BridgeSelectedEditingScope?> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
   FutureOr<BridgeUnlockPreparation?> Function(String)
   dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_unlock_preparation_AnyhowException(
     dynamic raw,
@@ -9463,6 +9770,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<BridgeCreationScopeReply> Function(String, String)
   dco_decode_DartFn_Inputs_String_String_Output_bridge_creation_scope_reply_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<bool> Function(String, BridgeEditingAuthorization)
+  dco_decode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -9760,6 +10076,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FutureOr<bool> Function(BigInt, bool)
+  dco_decode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
   FutureOr<bool> Function(BigInt, BigInt)
   dco_decode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -9963,6 +10286,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeEditingScope dco_decode_box_autoadd_bridge_editing_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_editing_scope(raw);
+  }
+
+  @protected
+  BridgeEditingSessionIdentity
+  dco_decode_box_autoadd_bridge_editing_session_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_editing_session_identity(raw);
+  }
+
+  @protected
   BridgeEntryContentMutation
   dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -10004,14 +10340,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  BridgeFavoriteState dco_decode_box_autoadd_bridge_favorite_state(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_favorite_state(raw);
-  }
-
-  @protected
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(
     dynamic raw,
   ) {
@@ -10033,14 +10361,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_navigation_location(raw);
-  }
-
-  @protected
-  BridgePaneWidthState dco_decode_box_autoadd_bridge_pane_width_state(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dco_decode_bridge_pane_width_state(raw);
   }
 
   @protected
@@ -10127,6 +10447,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeSaveState dco_decode_box_autoadd_bridge_save_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_save_state(raw);
+  }
+
+  @protected
+  BridgeSelectedEditingScope
+  dco_decode_box_autoadd_bridge_selected_editing_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_selected_editing_scope(raw);
   }
 
   @protected
@@ -10567,6 +10894,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeEditingAuthorizationError.values[raw as int];
+  }
+
+  @protected
+  BridgeEditingScope dco_decode_bridge_editing_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return BridgeEditingScope(
+      source: dco_decode_u_64(arr[0]),
+      registration: dco_decode_u_64(arr[1]),
+      ticket: dco_decode_String(arr[2]),
+      previousWriter: dco_decode_opt_box_autoadd_u_64(arr[3]),
+      previousAuthority: dco_decode_opt_box_autoadd_u_64(arr[4]),
+    );
+  }
+
+  @protected
+  BridgeEditingSessionIdentity dco_decode_bridge_editing_session_identity(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return BridgeEditingSessionIdentity(
+      host: dco_decode_u_64(arr[0]),
+      session: dco_decode_u_64(arr[1]),
+      epoch: dco_decode_u_64(arr[2]),
+    );
   }
 
   @protected
@@ -11412,6 +11769,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeSelectedEditingScope dco_decode_bridge_selected_editing_scope(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return BridgeSelectedEditingScope(
+      session: dco_decode_opt_box_autoadd_bridge_editing_scope(arr[0]),
+    );
+  }
+
+  @protected
   BridgeSessionConnection dco_decode_bridge_session_connection(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeSessionConnection.values[raw as int];
@@ -12058,6 +12428,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeEditingScope? dco_decode_opt_box_autoadd_bridge_editing_scope(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_editing_scope(raw);
+  }
+
+  @protected
+  BridgeEditingSessionIdentity?
+  dco_decode_opt_box_autoadd_bridge_editing_session_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_editing_session_identity(raw);
+  }
+
+  @protected
   BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_bridge_entry_icon(raw);
@@ -12080,32 +12469,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  BridgeFavoriteState? dco_decode_opt_box_autoadd_bridge_favorite_state(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_favorite_state(raw);
-  }
-
-  @protected
   BridgeNavigationLocation?
   dco_decode_opt_box_autoadd_bridge_navigation_location(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null
         ? null
         : dco_decode_box_autoadd_bridge_navigation_location(raw);
-  }
-
-  @protected
-  BridgePaneWidthState? dco_decode_opt_box_autoadd_bridge_pane_width_state(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null
-        ? null
-        : dco_decode_box_autoadd_bridge_pane_width_state(raw);
   }
 
   @protected
@@ -12209,6 +12578,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeSaveState? dco_decode_opt_box_autoadd_bridge_save_state(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_bridge_save_state(raw);
+  }
+
+  @protected
+  BridgeSelectedEditingScope?
+  dco_decode_opt_box_autoadd_bridge_selected_editing_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_selected_editing_scope(raw);
   }
 
   @protected
@@ -12726,6 +13104,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeEditingScope sse_decode_box_autoadd_bridge_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_editing_scope(deserializer));
+  }
+
+  @protected
+  BridgeEditingSessionIdentity
+  sse_decode_box_autoadd_bridge_editing_session_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_editing_session_identity(deserializer));
+  }
+
+  @protected
   BridgeEntryContentMutation
   sse_decode_box_autoadd_bridge_entry_content_mutation(
     SseDeserializer deserializer,
@@ -12775,14 +13170,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  BridgeFavoriteState sse_decode_box_autoadd_bridge_favorite_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_favorite_state(deserializer));
-  }
-
-  @protected
   BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
     SseDeserializer deserializer,
   ) {
@@ -12804,14 +13191,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_navigation_location(deserializer));
-  }
-
-  @protected
-  BridgePaneWidthState sse_decode_box_autoadd_bridge_pane_width_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_bridge_pane_width_state(deserializer));
   }
 
   @protected
@@ -12910,6 +13289,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_save_state(deserializer));
+  }
+
+  @protected
+  BridgeSelectedEditingScope
+  sse_decode_box_autoadd_bridge_selected_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_selected_editing_scope(deserializer));
   }
 
   @protected
@@ -13407,6 +13795,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeEditingAuthorizationError.values[inner];
+  }
+
+  @protected
+  BridgeEditingScope sse_decode_bridge_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_source = sse_decode_u_64(deserializer);
+    var var_registration = sse_decode_u_64(deserializer);
+    var var_ticket = sse_decode_String(deserializer);
+    var var_previousWriter = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_previousAuthority = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return BridgeEditingScope(
+      source: var_source,
+      registration: var_registration,
+      ticket: var_ticket,
+      previousWriter: var_previousWriter,
+      previousAuthority: var_previousAuthority,
+    );
+  }
+
+  @protected
+  BridgeEditingSessionIdentity sse_decode_bridge_editing_session_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_host = sse_decode_u_64(deserializer);
+    var var_session = sse_decode_u_64(deserializer);
+    var var_epoch = sse_decode_u_64(deserializer);
+    return BridgeEditingSessionIdentity(
+      host: var_host,
+      session: var_session,
+      epoch: var_epoch,
+    );
   }
 
   @protected
@@ -14405,6 +14827,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeSelectedEditingScope sse_decode_bridge_selected_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_session = sse_decode_opt_box_autoadd_bridge_editing_scope(
+      deserializer,
+    );
+    return BridgeSelectedEditingScope(session: var_session);
+  }
+
+  @protected
   BridgeSessionConnection sse_decode_bridge_session_connection(
     SseDeserializer deserializer,
   ) {
@@ -15291,6 +15724,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeEditingScope? sse_decode_opt_box_autoadd_bridge_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_editing_scope(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BridgeEditingSessionIdentity?
+  sse_decode_opt_box_autoadd_bridge_editing_session_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_editing_session_identity(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(
     SseDeserializer deserializer,
   ) {
@@ -15330,19 +15792,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  BridgeFavoriteState? sse_decode_opt_box_autoadd_bridge_favorite_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_favorite_state(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
   BridgeNavigationLocation?
   sse_decode_opt_box_autoadd_bridge_navigation_location(
     SseDeserializer deserializer,
@@ -15351,19 +15800,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_bridge_navigation_location(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
-  BridgePaneWidthState? sse_decode_opt_box_autoadd_bridge_pane_width_state(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_bridge_pane_width_state(deserializer));
     } else {
       return null;
     }
@@ -15527,6 +15963,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_bridge_save_state(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BridgeSelectedEditingScope?
+  sse_decode_opt_box_autoadd_bridge_selected_editing_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_selected_editing_scope(
+        deserializer,
+      ));
     } else {
       return null;
     }
@@ -15939,6 +16391,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    FutureOr<BridgeSelectedEditingScope?> Function(String) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_unlock_preparation_AnyhowException(
     FutureOr<BridgeUnlockPreparation?> Function(String) self,
     SseSerializer serializer,
@@ -15961,6 +16428,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs_String_String_Output_bridge_creation_scope_reply_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, BridgeEditingAuthorization) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
         self,
       ),
       serializer,
@@ -16432,6 +16914,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BigInt, bool) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(
     FutureOr<bool> Function(BigInt, BigInt) self,
     SseSerializer serializer,
@@ -16693,6 +17187,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_bridge_editing_scope(
+    BridgeEditingScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_editing_scope(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_editing_session_identity(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_bridge_entry_content_mutation(
     BridgeEntryContentMutation self,
     SseSerializer serializer,
@@ -16747,15 +17259,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_bridge_favorite_state(
-    BridgeFavoriteState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_favorite_state(self, serializer);
-  }
-
-  @protected
   void sse_encode_box_autoadd_bridge_group_mutation(
     BridgeGroupMutation self,
     SseSerializer serializer,
@@ -16780,15 +17283,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_navigation_location(self, serializer);
-  }
-
-  @protected
-  void sse_encode_box_autoadd_bridge_pane_width_state(
-    BridgePaneWidthState self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_bridge_pane_width_state(self, serializer);
   }
 
   @protected
@@ -16897,6 +17391,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_save_state(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_selected_editing_scope(self, serializer);
   }
 
   @protected
@@ -17304,6 +17807,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_editing_scope(
+    BridgeEditingScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.source, serializer);
+    sse_encode_u_64(self.registration, serializer);
+    sse_encode_String(self.ticket, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.previousWriter, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.previousAuthority, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.host, serializer);
+    sse_encode_u_64(self.session, serializer);
+    sse_encode_u_64(self.epoch, serializer);
   }
 
   @protected
@@ -18122,6 +18649,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_bridge_editing_scope(self.session, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_session_connection(
     BridgeSessionConnection self,
     SseSerializer serializer,
@@ -18880,6 +19416,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_editing_scope(
+    BridgeEditingScope? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_editing_scope(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_editing_session_identity(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_entry_icon(
     BridgeEntryIcon? self,
     SseSerializer serializer,
@@ -18919,19 +19481,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_opt_box_autoadd_bridge_favorite_state(
-    BridgeFavoriteState? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_favorite_state(self, serializer);
-    }
-  }
-
-  @protected
   void sse_encode_opt_box_autoadd_bridge_navigation_location(
     BridgeNavigationLocation? self,
     SseSerializer serializer,
@@ -18941,19 +19490,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bridge_navigation_location(self, serializer);
-    }
-  }
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_pane_width_state(
-    BridgePaneWidthState? self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_bridge_pane_width_state(self, serializer);
     }
   }
 
@@ -19110,6 +19646,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bridge_save_state(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_selected_editing_scope(self, serializer);
     }
   }
 

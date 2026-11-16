@@ -7,6 +7,7 @@ use crate::{
     },
     recent_vaults::{lock, private_options, require_private_file},
 };
+use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     collections::{BTreeSet, HashSet},
@@ -166,11 +167,38 @@ fn toggle_favorite(state: &mut Favorites, id: String) -> Result<(), Error> {
     Ok(())
 }
 
-pub(crate) fn favorites(
+static FAVORITE_COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
+
+/// The legacy adapter is consulted only when neither Rust storage nor its
+/// on-disk predecessor has a record. Recheck after the adapter returns.
+pub(crate) async fn favorite_command(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    toggle: Option<String>,
+) -> Result<Favorites, Error> {
+    let _command = FAVORITE_COMMANDS.lock().await;
+    if let Some(state) = favorites(directory, request.clone(), None, toggle.as_deref())? {
+        return Ok(state);
+    }
+    let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
+    if payload.len() as u64 > LIMIT {
+        return Err(Error::ResourceLimit);
+    }
+    let legacy: Option<Favorites> =
+        serde_json::from_str(&payload).map_err(|_| Error::InvalidDatabase)?;
+    let legacy = legacy.unwrap_or(Favorites {
+        version: 0,
+        favorites: Vec::new(),
+    });
+    favorites(directory, request, Some(legacy), toggle.as_deref())?.ok_or(Error::Internal)
+}
+
+fn favorites(
     directory: &Path,
     request: BridgeMetadataScope,
     legacy: Option<Favorites>,
-    toggle: Option<String>,
+    toggle: Option<&str>,
 ) -> Result<Option<Favorites>, Error> {
     let scope = Scope::open(request)?;
     let _lock = lock(directory, LOCK)?;
@@ -190,7 +218,7 @@ pub(crate) fn favorites(
     };
     let mutate = toggle.is_some();
     if let Some(id) = toggle {
-        toggle_favorite(&mut state, id)?
+        toggle_favorite(&mut state, id.to_owned())?
     }
     if needs_import || mutate {
         persist(directory, &name, &state, Some(&scope))?;
@@ -255,17 +283,52 @@ fn resolve_location(scope: &Scope, mut location: Location) -> Result<Location, E
     Ok(location)
 }
 
-pub(crate) fn navigation(
+enum NavigationRead {
+    NeedLegacy,
+    Value(Option<Location>),
+}
+
+pub(crate) async fn read_navigation(
     directory: &Path,
     request: BridgeMetadataScope,
-    legacy: Option<Location>,
-    next: Option<Location>,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
 ) -> Result<Option<Location>, Error> {
+    match navigation(directory, request.clone(), None, None)? {
+        NavigationRead::Value(location) => Ok(location),
+        NavigationRead::NeedLegacy => {
+            let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
+            if payload.len() as u64 > LIMIT {
+                return Err(Error::ResourceLimit);
+            }
+            let legacy = serde_json::from_str::<Option<Location>>(&payload)
+                .map_err(|_| Error::InvalidDatabase)?;
+            match navigation(directory, request, Some(legacy), None)? {
+                NavigationRead::Value(location) => Ok(location),
+                NavigationRead::NeedLegacy => Err(Error::Internal),
+            }
+        }
+    }
+}
+
+pub(crate) fn write_navigation(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    next: Location,
+) -> Result<(), Error> {
+    navigation(directory, request, None, Some(next)).map(|_| ())
+}
+
+fn navigation(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: Option<Option<Location>>,
+    next: Option<Location>,
+) -> Result<NavigationRead, Error> {
     let scope = Scope::open(request)?;
     let _lock = lock(directory, LOCK)?;
     let mut index: Navigation = read(directory, NAVIGATION, false)?.unwrap_or_default();
     if !index.enabled {
-        return Ok(None);
+        return Ok(NavigationRead::Value(None));
     }
     let current = index
         .records
@@ -276,8 +339,13 @@ pub(crate) fn navigation(
         current.is_none() && index.import_legacy && !index.imported.contains(&scope.root);
     let next = if can_import && next.is_none() {
         let old = format!("{}.navigation.json", scope.root);
-        read::<Location>(directory, &old, true)?
-            .or(legacy)
+        let stored = read::<Location>(directory, &old, true)?;
+        if stored.is_none() && legacy.is_none() {
+            scope.check()?;
+            return Ok(NavigationRead::NeedLegacy);
+        }
+        stored
+            .or(legacy.flatten())
             .map(|mut location| {
                 if location.section == "recent" && location.group.is_none() {
                     location.section = "all".into();
@@ -302,12 +370,13 @@ pub(crate) fn navigation(
             index.imported.insert(scope.root.clone());
         }
         persist(directory, NAVIGATION, &index, Some(&scope))?;
-        return Ok(Some(location));
+        return Ok(NavigationRead::Value(Some(location)));
     }
     scope.check()?;
-    current
+    let current = current
         .map(|location| resolve_location(&scope, location))
-        .transpose()
+        .transpose()?;
+    Ok(NavigationRead::Value(current))
 }
 
 pub(crate) fn set_navigation_enabled(

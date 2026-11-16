@@ -1692,18 +1692,18 @@ pub struct BridgePaneWidthState {
     pub widths: Option<BridgePaneWidths>,
 }
 
-pub fn workspace_pane_widths(
+pub async fn workspace_pane_widths(
     directory: String,
-    legacy: Option<String>,
-) -> Result<Option<BridgePaneWidthState>, BridgeReadError> {
-    super::pane_widths::load(directory.as_ref(), legacy.as_deref())
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+) -> Result<BridgePaneWidthState, BridgeReadError> {
+    super::pane_widths::read_widths(directory.as_ref(), legacy).await
 }
 
-pub fn update_workspace_pane_widths(
+pub async fn update_workspace_pane_widths(
     directory: String,
     widths: BridgePaneWidths,
 ) -> Result<(), BridgeReadError> {
-    super::pane_widths::save(directory.as_ref(), widths)
+    super::pane_widths::write_widths(directory.as_ref(), widths).await
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2011,6 +2011,7 @@ pub fn check_vault_metadata(
     }
 }
 
+#[derive(Clone)]
 pub struct BridgeMetadataScope {
     pub host: u64,
     pub session: u64,
@@ -2029,22 +2030,29 @@ pub struct BridgeNavigationLocation {
     pub group: Option<String>,
 }
 
-pub fn workspace_favorites(
+pub async fn workspace_favorites(
     directory: String,
     scope: BridgeMetadataScope,
-    legacy: Option<BridgeFavoriteState>,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
     toggle: Option<String>,
-) -> Result<Option<BridgeFavoriteState>, BridgeReadError> {
-    super::workspace_metadata::favorites(directory.as_ref(), scope, legacy, toggle)
+) -> Result<BridgeFavoriteState, BridgeReadError> {
+    super::workspace_metadata::favorite_command(directory.as_ref(), scope, legacy, toggle).await
 }
 
-pub fn workspace_navigation(
+pub async fn workspace_navigation(
     directory: String,
     scope: BridgeMetadataScope,
-    legacy: Option<BridgeNavigationLocation>,
-    next: Option<BridgeNavigationLocation>,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
 ) -> Result<Option<BridgeNavigationLocation>, BridgeReadError> {
-    super::workspace_metadata::navigation(directory.as_ref(), scope, legacy, next)
+    super::workspace_metadata::read_navigation(directory.as_ref(), scope, legacy).await
+}
+
+pub fn update_workspace_navigation(
+    directory: String,
+    scope: BridgeMetadataScope,
+    next: BridgeNavigationLocation,
+) -> Result<(), BridgeReadError> {
+    super::workspace_metadata::write_navigation(directory.as_ref(), scope, next)
 }
 
 pub fn bridge_abi_version() -> u32 {
@@ -4125,6 +4133,48 @@ pub async fn run_unlock_handoff(
         is_current,
     )
     .await
+}
+
+#[derive(Clone)]
+pub struct BridgeEditingSessionIdentity {
+    pub host: u64,
+    pub session: u64,
+    pub epoch: u64,
+}
+
+pub struct BridgeSelectedEditingScope {
+    pub session: Option<BridgeEditingScope>,
+}
+
+#[derive(Clone)]
+pub struct BridgeEditingScope {
+    pub source: u64,
+    pub registration: u64,
+    pub ticket: String,
+    pub previous_writer: Option<u64>,
+    pub previous_authority: Option<u64>,
+}
+
+pub async fn run_selected_editing_authorization(
+    selection: Option<String>,
+    session: Option<BridgeEditingSessionIdentity>,
+    select: impl Fn(String) -> DartFnFuture<Option<BridgeSelectedEditingScope>>,
+    adopt: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<bool>,
+    close: impl Fn(u64, bool) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<bool, BridgeEditingAuthorizationError> {
+    super::unlock_handoff::selected_editing(selection, session, select, adopt, close, is_current).await
+}
+
+pub async fn run_document_editing_authorization(
+    session: BridgeEditingSessionIdentity,
+    source: u64,
+    editable: bool,
+    open: impl Fn() -> DartFnFuture<Option<u64>>,
+    close: impl Fn(u64) -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
+    super::unlock_handoff::document_editing(session, source, editable, open, close, is_current).await
 }
 
 pub async fn run_editing_handoff(

@@ -605,6 +605,99 @@ class SyntheticRustApi implements RustLibApi {
   int _unlockTicket = 0;
 
   @override
+  Future<bool> crateApiRunSelectedEditingAuthorization({
+    String? selection,
+    frb.BridgeEditingSessionIdentity? session,
+    required FutureOr<frb.BridgeSelectedEditingScope?> Function(String) select,
+    required FutureOr<bool> Function(String, frb.BridgeEditingAuthorization) adopt,
+    required FutureOr<bool> Function(BigInt, bool) close,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (selection == null || selection.isEmpty || !await isCurrent()) {
+      throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    }
+    final revision = session == null ? null : (await crateApiQuerySessionWriteState(
+      hostHandle: session.host,
+      sessionHandle: session.session,
+      epoch: session.epoch,
+    )).revision;
+    if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    final selected = await select(selection);
+    if (selected == null) {
+      if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      return false;
+    }
+    final scope = selected.session;
+    if (scope == null) {
+      if (session != null || !await isCurrent()) {
+        throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      }
+      return true;
+    }
+    var completed = false;
+    try {
+      if (session == null) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      await crateApiRunEditingHandoff(
+        host: session.host,
+        source: scope.source,
+        registration: scope.registration,
+        session: session.session,
+        epoch: session.epoch,
+        expectedRevision: revision,
+        previousWriter: scope.previousWriter,
+        previousAuthority: scope.previousAuthority,
+        adopt: (value) => adopt(scope.ticket, value),
+        claim: (_) => close(scope.registration, true),
+        isCurrent: isCurrent,
+      );
+      completed = true;
+      return true;
+    } finally {
+      if (!completed && !await close(scope.registration, false)) {
+        throw frb.BridgeEditingAuthorizationError.commitUncertain;
+      }
+    }
+  }
+
+  @override
+  Future<frb.BridgeEditingAuthorization> crateApiRunDocumentEditingAuthorization({
+    required frb.BridgeEditingSessionIdentity session,
+    required BigInt source,
+    required bool editable,
+    required FutureOr<BigInt?> Function() open,
+    required FutureOr<bool> Function(BigInt) close,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!editable || source == BigInt.zero || !await isCurrent()) {
+      throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    }
+    final registration = await open();
+    if (registration == null || registration == BigInt.zero) {
+      throw frb.BridgeEditingAuthorizationError.storageUnavailable;
+    }
+    var closing = false;
+    try {
+      return await crateApiRunEditingHandoff(
+        host: session.host,
+        source: source,
+        registration: registration,
+        session: session.session,
+        epoch: session.epoch,
+        adopt: (_) => true,
+        claim: (_) {
+          closing = true;
+          return close(registration);
+        },
+        isCurrent: isCurrent,
+      );
+    } finally {
+      if (!closing && !await close(registration)) {
+        throw frb.BridgeEditingAuthorizationError.commitUncertain;
+      }
+    }
+  }
+
+  @override
   Future<frb.BridgeEditingAuthorization> crateApiRunEditingHandoff({
     required BigInt host,
     required BigInt source,

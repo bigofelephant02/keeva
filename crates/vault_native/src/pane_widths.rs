@@ -4,6 +4,7 @@ use crate::{
     recent_vaults::lock,
     workspace_metadata::{persist, read},
 };
+use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
 use std::path::Path;
 
 const INDEX: &str = "workspace-pane-widths-v1.json";
@@ -16,7 +17,26 @@ fn valid(value: &Widths) -> bool {
         && value.entries > 0.0
 }
 
-pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<State>, Error> {
+static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
+
+pub(crate) async fn read_widths(
+    directory: &Path,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+) -> Result<State, Error> {
+    let _command = COMMANDS.lock().await;
+    if let Some(state) = load(directory, None)? {
+        return Ok(state);
+    }
+    let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
+    load(directory, Some(&payload))?.ok_or(Error::Internal)
+}
+
+pub(crate) async fn write_widths(directory: &Path, widths: Widths) -> Result<(), Error> {
+    let _command = COMMANDS.lock().await;
+    save(directory, widths)
+}
+
+fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<State>, Error> {
     let _lock = lock(directory, LOCK)?;
     if let Some(state) = read::<State>(directory, INDEX, false)? {
         if state.widths.as_ref().is_some_and(|value| !valid(value)) {
@@ -47,7 +67,7 @@ pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Stat
     Ok(Some(state))
 }
 
-pub(crate) fn save(directory: &Path, widths: Widths) -> Result<(), Error> {
+fn save(directory: &Path, widths: Widths) -> Result<(), Error> {
     if !valid(&widths) {
         return Err(Error::InvalidArgument);
     }

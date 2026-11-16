@@ -149,6 +149,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeSelectedEditingScope?> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeUnlockPreparation?> Function(String)
   dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_unlock_preparation_AnyhowException(
     dynamic raw,
@@ -157,6 +163,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<BridgeCreationScopeReply> Function(String, String)
   dco_decode_DartFn_Inputs_String_String_Output_bridge_creation_scope_reply_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<bool> Function(String, BridgeEditingAuthorization)
+  dco_decode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
     dynamic raw,
   );
 
@@ -348,6 +360,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(dynamic raw);
 
   @protected
+  FutureOr<bool> Function(BigInt, bool)
+  dco_decode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
   FutureOr<bool> Function(BigInt, BigInt)
   dco_decode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(dynamic raw);
 
@@ -464,6 +480,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_bridge_editing_authorization(dynamic raw);
 
   @protected
+  BridgeEditingScope dco_decode_box_autoadd_bridge_editing_scope(dynamic raw);
+
+  @protected
+  BridgeEditingSessionIdentity
+  dco_decode_box_autoadd_bridge_editing_session_identity(dynamic raw);
+
+  @protected
   BridgeEntryContentMutation
   dco_decode_box_autoadd_bridge_entry_content_mutation(dynamic raw);
 
@@ -485,9 +508,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeFavoriteState dco_decode_box_autoadd_bridge_favorite_state(dynamic raw);
-
-  @protected
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
 
   @protected
@@ -495,11 +515,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeNavigationLocation dco_decode_box_autoadd_bridge_navigation_location(
-    dynamic raw,
-  );
-
-  @protected
-  BridgePaneWidthState dco_decode_box_autoadd_bridge_pane_width_state(
     dynamic raw,
   );
 
@@ -550,6 +565,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState dco_decode_box_autoadd_bridge_save_state(dynamic raw);
+
+  @protected
+  BridgeSelectedEditingScope
+  dco_decode_box_autoadd_bridge_selected_editing_scope(dynamic raw);
 
   @protected
   BridgeSessionWriteState dco_decode_box_autoadd_bridge_session_write_state(
@@ -699,6 +718,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEditingAuthorizationError dco_decode_bridge_editing_authorization_error(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeEditingScope dco_decode_bridge_editing_scope(dynamic raw);
+
+  @protected
+  BridgeEditingSessionIdentity dco_decode_bridge_editing_session_identity(
     dynamic raw,
   );
 
@@ -944,6 +971,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState dco_decode_bridge_save_state(dynamic raw);
+
+  @protected
+  BridgeSelectedEditingScope dco_decode_bridge_selected_editing_scope(
+    dynamic raw,
+  );
 
   @protected
   BridgeSessionConnection dco_decode_bridge_session_connection(dynamic raw);
@@ -1198,6 +1230,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_bridge_editing_authorization(dynamic raw);
 
   @protected
+  BridgeEditingScope? dco_decode_opt_box_autoadd_bridge_editing_scope(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeEditingSessionIdentity?
+  dco_decode_opt_box_autoadd_bridge_editing_session_identity(dynamic raw);
+
+  @protected
   BridgeEntryIcon? dco_decode_opt_box_autoadd_bridge_entry_icon(dynamic raw);
 
   @protected
@@ -1209,18 +1250,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryTotp? dco_decode_opt_box_autoadd_bridge_entry_totp(dynamic raw);
 
   @protected
-  BridgeFavoriteState? dco_decode_opt_box_autoadd_bridge_favorite_state(
-    dynamic raw,
-  );
-
-  @protected
   BridgeNavigationLocation?
   dco_decode_opt_box_autoadd_bridge_navigation_location(dynamic raw);
-
-  @protected
-  BridgePaneWidthState? dco_decode_opt_box_autoadd_bridge_pane_width_state(
-    dynamic raw,
-  );
 
   @protected
   BridgePaneWidths? dco_decode_opt_box_autoadd_bridge_pane_widths(dynamic raw);
@@ -1272,6 +1303,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState? dco_decode_opt_box_autoadd_bridge_save_state(dynamic raw);
+
+  @protected
+  BridgeSelectedEditingScope?
+  dco_decode_opt_box_autoadd_bridge_selected_editing_scope(dynamic raw);
 
   @protected
   BridgeSessionWriteState?
@@ -1543,6 +1578,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEditingScope sse_decode_box_autoadd_bridge_editing_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEditingSessionIdentity
+  sse_decode_box_autoadd_bridge_editing_session_identity(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryContentMutation
   sse_decode_box_autoadd_bridge_entry_content_mutation(
     SseDeserializer deserializer,
@@ -1574,11 +1620,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeFavoriteState sse_decode_box_autoadd_bridge_favorite_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeGroupMutation sse_decode_box_autoadd_bridge_group_mutation(
     SseDeserializer deserializer,
   );
@@ -1590,11 +1631,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeNavigationLocation sse_decode_box_autoadd_bridge_navigation_location(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgePaneWidthState sse_decode_box_autoadd_bridge_pane_width_state(
     SseDeserializer deserializer,
   );
 
@@ -1657,6 +1693,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState sse_decode_box_autoadd_bridge_save_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSelectedEditingScope
+  sse_decode_box_autoadd_bridge_selected_editing_scope(
     SseDeserializer deserializer,
   );
 
@@ -1844,6 +1886,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeEditingAuthorizationError sse_decode_bridge_editing_authorization_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEditingScope sse_decode_bridge_editing_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEditingSessionIdentity sse_decode_bridge_editing_session_identity(
     SseDeserializer deserializer,
   );
 
@@ -2183,6 +2235,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveState sse_decode_bridge_save_state(SseDeserializer deserializer);
 
   @protected
+  BridgeSelectedEditingScope sse_decode_bridge_selected_editing_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSessionConnection sse_decode_bridge_session_connection(
     SseDeserializer deserializer,
   );
@@ -2509,6 +2566,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEditingScope? sse_decode_opt_box_autoadd_bridge_editing_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeEditingSessionIdentity?
+  sse_decode_opt_box_autoadd_bridge_editing_session_identity(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryIcon? sse_decode_opt_box_autoadd_bridge_entry_icon(
     SseDeserializer deserializer,
   );
@@ -2524,18 +2592,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeFavoriteState? sse_decode_opt_box_autoadd_bridge_favorite_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeNavigationLocation?
   sse_decode_opt_box_autoadd_bridge_navigation_location(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgePaneWidthState? sse_decode_opt_box_autoadd_bridge_pane_width_state(
     SseDeserializer deserializer,
   );
 
@@ -2599,6 +2657,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeSaveState? sse_decode_opt_box_autoadd_bridge_save_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeSelectedEditingScope?
+  sse_decode_opt_box_autoadd_bridge_selected_editing_scope(
     SseDeserializer deserializer,
   );
 
@@ -2790,6 +2854,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
+    FutureOr<BridgeSelectedEditingScope?> Function(String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_unlock_preparation_AnyhowException(
     FutureOr<BridgeUnlockPreparation?> Function(String) self,
     SseSerializer serializer,
@@ -2799,6 +2870,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs_String_String_Output_bridge_creation_scope_reply_AnyhowException(
     FutureOr<BridgeCreationScopeReply> Function(String, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, BridgeEditingAuthorization) self,
     SseSerializer serializer,
   );
 
@@ -3025,6 +3103,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BigInt, bool) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(
     FutureOr<bool> Function(BigInt, BigInt) self,
     SseSerializer serializer,
@@ -3171,6 +3255,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_editing_scope(
+    BridgeEditingScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_entry_content_mutation(
     BridgeEntryContentMutation self,
     SseSerializer serializer,
@@ -3207,12 +3303,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_box_autoadd_bridge_favorite_state(
-    BridgeFavoriteState self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_box_autoadd_bridge_group_mutation(
     BridgeGroupMutation self,
     SseSerializer serializer,
@@ -3227,12 +3317,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_navigation_location(
     BridgeNavigationLocation self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_pane_width_state(
-    BridgePaneWidthState self,
     SseSerializer serializer,
   );
 
@@ -3305,6 +3389,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_save_state(
     BridgeSaveState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope self,
     SseSerializer serializer,
   );
 
@@ -3527,6 +3617,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_editing_authorization_error(
     BridgeEditingAuthorizationError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_editing_scope(
+    BridgeEditingScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity self,
     SseSerializer serializer,
   );
 
@@ -3969,6 +4071,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_session_connection(
     BridgeSessionConnection self,
     SseSerializer serializer,
@@ -4362,6 +4470,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_editing_scope(
+    BridgeEditingScope? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_editing_session_identity(
+    BridgeEditingSessionIdentity? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_entry_icon(
     BridgeEntryIcon? self,
     SseSerializer serializer,
@@ -4380,20 +4500,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_bridge_favorite_state(
-    BridgeFavoriteState? self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_opt_box_autoadd_bridge_navigation_location(
     BridgeNavigationLocation? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_pane_width_state(
-    BridgePaneWidthState? self,
     SseSerializer serializer,
   );
 
@@ -4466,6 +4574,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_save_state(
     BridgeSaveState? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_selected_editing_scope(
+    BridgeSelectedEditingScope? self,
     SseSerializer serializer,
   );
 
