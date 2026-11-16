@@ -118,12 +118,29 @@ void main() {
     await tester.enterText(find.byKey(const Key('new-name')), title);
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
+    final editor = find.byKey(const Key('new-name'));
+    final failure = find.byKey(const Key('create-error'));
+    final deadline = Stopwatch()..start();
+    while (editor.evaluate().isNotEmpty &&
+        failure.evaluate().isEmpty &&
+        deadline.elapsed < const Duration(seconds: 20)) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      failure,
+      findsNothing,
+      reason: tester
+          .widgetList<Text>(failure)
+          .map((widget) => widget.data)
+          .join(' '),
+    );
+    expect(editor, findsNothing);
     final group = find.text(title);
     for (var attempt = 0; attempt < 80 && group.evaluate().isEmpty; attempt++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(group, findsWidgets);
-    expect(await copy.readAsBytes(), isNot(original));
+    expect(listEquals(await copy.readAsBytes(), original), isFalse);
     await _runClient('ls', copy.path, title);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
