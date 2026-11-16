@@ -26,7 +26,7 @@ use vault_domain::CoreError;
 use vault_storage::{
     enrollment_proofs::{journal_transition, non_active_enrollment},
     windows_transaction::{
-        ReplacementConflict, WindowsMetadataDirectory, WindowsReplacement, open_rename_source,
+        ReplacementConflict, WindowsFileStamp, WindowsMetadataDirectory, WindowsReplacement, open_rename_source,
         rename_noreplace, snapshot_matches,
     },
 };
@@ -35,6 +35,7 @@ const ROWS: &str = "enrollment.rows";
 const CANDIDATE: &str = ".enrollment.candidate";
 const PREVIOUS: &str = ".enrollment.previous";
 const DISPLACED: &str = ".enrollment.displaced";
+const DISPLACEMENT_HEADER: usize = 24;
 const HEADER: usize = 12;
 const CHECKSUM: usize = 32;
 const JOURNAL: &[u8; 8] = b"KLWJR001";
@@ -99,11 +100,7 @@ impl Metadata {
             Err(error) => return Err(storage(error)),
         }
 
-        // A staged candidate still present alongside the durable previous
-        // rows distinguishes interrupted publication from a lost current file.
-        // Never promote the candidate. The enrollment journal reconciles the
-        // restored state with the OS credential through its normal protocol.
-        let (previous, previous_file) = match self.directory.read(PREVIOUS, limit) {
+        let (proof, _proof_file) = match self.directory.read(PREVIOUS, limit + DISPLACEMENT_HEADER) {
             Ok(row) => row,
             Err(StorageError::NotFound) => {
                 let displaced = self.directory.child(DISPLACED).map_err(storage)?;
@@ -114,21 +111,26 @@ impl Metadata {
             }
             Err(error) => return Err(storage(error)),
         };
-        let (candidate, _guard) = self.directory.read(CANDIDATE, limit).map_err(storage)?;
-        validate_rows::<WIDTH>(&previous, format)?;
-        validate_rows::<WIDTH>(&candidate, format)?;
-        match self.directory.read(DISPLACED, limit) {
-            Ok((displaced, _)) if displaced != previous => return Err(CoreError::Conflict),
-            Ok(_) | Err(StorageError::NotFound) => {}
-            Err(error) => return Err(storage(error)),
+        let (identity, previous) = proof
+            .split_at_checked(DISPLACEMENT_HEADER)
+            .ok_or(CoreError::Conflict)?;
+        validate_rows::<WIDTH>(previous, format).map_err(|_| CoreError::Conflict)?;
+        let (displaced, displaced_file) = self.directory.read(DISPLACED, limit).map_err(|error| {
+            if error == StorageError::NotFound { CoreError::Conflict } else { storage(error) }
+        })?;
+        let stamp = transaction_file_stamp(&displaced_file).map_err(storage)?;
+        if displaced != previous || identity != displacement_identity(&stamp) {
+            return Err(CoreError::Conflict);
         }
-        let stamp = transaction_file_stamp(&previous_file).map_err(storage)?;
-        drop(previous_file);
-        let backup = self.directory.child(PREVIOUS).map_err(storage)?;
+        let (candidate, _candidate_file) = self.directory.read(CANDIDATE, limit).map_err(storage)?;
+        validate_rows::<WIDTH>(&candidate, format)?;
+        drop(displaced_file);
+
+        let source = self.directory.child(DISPLACED).map_err(storage)?;
         let target = self.directory.child(ROWS).map_err(storage)?;
-        let file = open_rename_source(&backup).map_err(recoverable_io)?;
+        let file = open_rename_source(&source).map_err(recoverable_io)?;
         if transaction_file_stamp(&file).map_err(storage)? != stamp
-            || !snapshot_matches(&file, Sha256::digest(&previous).into()).map_err(recoverable_io)?
+            || !snapshot_matches(&file, Sha256::digest(previous).into()).map_err(recoverable_io)?
         {
             return Err(CoreError::Conflict);
         }
@@ -180,7 +182,7 @@ impl Metadata {
             let original_identity = transaction_file_stamp(&file).map_err(storage)?;
             drop(file);
             let backup = self.directory.child(PREVIOUS).map_err(storage)?;
-            self.stage(&backup, &bytes)?;
+            self.stage(&backup, &displacement_proof(&original_identity, &bytes))?;
             self.directory.sync().map_err(storage)?;
             let prepared = prepare_replacement(
                 WindowsReplacement {
@@ -213,6 +215,20 @@ impl Metadata {
         self.discard(PREVIOUS)?;
         self.directory.sync().map_err(storage)
     }
+}
+
+fn displacement_identity(stamp: &WindowsFileStamp) -> [u8; DISPLACEMENT_HEADER] {
+    let mut identity = [0; DISPLACEMENT_HEADER];
+    identity[..8].copy_from_slice(&stamp.volume.to_le_bytes());
+    identity[8..].copy_from_slice(&stamp.file_id);
+    identity
+}
+
+fn displacement_proof(stamp: &WindowsFileStamp, bytes: &[u8]) -> Vec<u8> {
+    let mut proof = Vec::with_capacity(DISPLACEMENT_HEADER + bytes.len());
+    proof.extend_from_slice(&displacement_identity(stamp));
+    proof.extend_from_slice(bytes);
+    proof
 }
 
 type Rows<T> = BTreeMap<[u8; 32], T>;
@@ -562,17 +578,27 @@ mod tests {
         let backup = store.directory.child(PREVIOUS).unwrap();
         let displaced = store.directory.child(DISPLACED).unwrap();
         store.stage(&rows, &bytes(previous)).unwrap();
-        store.stage(&backup, &bytes(previous)).unwrap();
+        let original = open_rename_source(&rows).unwrap();
+        let stamp = transaction_file_stamp(&original).unwrap();
+        store.stage(&backup, &displacement_proof(&stamp, &bytes(previous))).unwrap();
         store.stage(&candidate, &bytes(next)).unwrap();
         store.directory.sync().unwrap();
-        rename_noreplace(&open_rename_source(&rows).unwrap(), &displaced).unwrap();
+        let external = rows.with_extension("external");
+        rename_noreplace(&original, &external).unwrap();
+        assert!(matches!(
+            store.locked(|| store.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)),
+            Err(CoreError::Conflict),
+        ));
+        assert!(!rows.exists());
+        rename_noreplace(&original, &displaced).unwrap();
+        drop(original);
         drop(store);
 
         let (_, reopened) = Metadata::open(directory.path()).unwrap();
         assert!(Configuration(reopened).load().unwrap() == [previous]);
         assert!(candidate.exists());
-        assert!(displaced.exists());
-        assert!(!backup.exists());
+        assert!(!displaced.exists());
+        assert!(backup.exists());
     }
 
     #[test]

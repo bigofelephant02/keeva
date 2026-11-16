@@ -13,7 +13,7 @@ use vault_application::{
         StorageError, StorageProvider, StorageVersion,
     },
 };
-const JOURNAL_BYTES: usize = 161;
+pub(crate) const JOURNAL_BYTES: usize = 161;
 type Hash = [u8; 32];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -130,6 +130,11 @@ impl Intent {
             },
         })
     }
+}
+
+#[cfg(all(windows, feature = "windows-transaction"))]
+pub(crate) fn windows_intent_matches(bytes: &[u8], scope: Option<Hash>) -> bool {
+    Intent::decode(bytes).is_ok_and(|intent| intent.scope == scope)
 }
 
 pub(crate) type ObservationBook = Mutex<BTreeMap<String, (StorageVersion, Stamp)>>;
@@ -747,6 +752,19 @@ impl Paths<String> {
             restore: format!(".{name}.restore"),
             lock: format!(".{name}.lock"),
         })
+    }
+    #[cfg(all(windows, feature = "windows-transaction"))]
+    pub(crate) fn windows(name: &str) -> Result<Self, StorageError> {
+        let mut paths = Self::authorized(name)?;
+        let key: String = paths.scope.unwrap().iter().map(|byte| format!("{byte:02x}")).collect();
+        let prefix = format!(".keeplune-transaction-{key}");
+        paths.new = format!("{prefix}.new");
+        paths.backup_new = format!("{prefix}.backup-new");
+        paths.intent = format!("{prefix}.intent");
+        paths.intent_new = format!("{prefix}.intent-new");
+        paths.restore = format!("{prefix}.restore");
+        // Keep the same directory lock for legacy/raw file aliases.
+        Ok(paths)
     }
     #[cfg(feature = "authorized-storage")]
     pub(crate) fn authorized(name: &str) -> Result<Self, StorageError> {

@@ -608,6 +608,21 @@ impl CoreHost {
         Ok(ticket)
     }
 
+    /// A source can repair its name only while its original read is pending.
+    pub fn publish_source_repair<T>(
+        &self,
+        ticket: SourceReadTicket,
+        rename: impl FnOnce() -> T,
+    ) -> Result<T, CoreError> {
+        let state = self.state()?;
+        if state.sources.get(&ticket.source).and_then(|source| source.pending) != Some(ticket) {
+            return Err(CoreError::StaleEpoch);
+        }
+        let receipt = rename();
+        drop(state);
+        Ok(receipt)
+    }
+
     pub fn source_read_cancel(&self, ticket: SourceReadTicket) -> Result<(), CoreError> {
         let mut state = self.state()?;
         let source = state

@@ -250,7 +250,7 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     let original = transaction.read_snapshot(name).unwrap();
     let candidate = disk_full_candidate(database);
     assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
-    let staged = directory.path().join(".keeplune-transaction.new");
+    let staged = vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
     let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
     use std::io::Write;
     let error = staged.write_all(&candidate[..16 * MIB as usize]).unwrap_err();
@@ -392,7 +392,7 @@ fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     let backup = directory
         .path()
         .join(format!(".keeplune-backup-{key:x}.kdbx"));
-    let displaced = directory.path().join(".keeplune-transaction.restore");
+    let displaced = vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap();
     assert_eq!(std::fs::read(&backup).unwrap(), b"original");
     assert_eq!(std::fs::read(&displaced).unwrap(), b"original");
     assert_eq!(transaction.recover(name), Err(StorageError::Conflict));
@@ -813,7 +813,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         let reached = receive.recv_timeout(Duration::from_secs(10));
         let replacement = directory.path().join("external-replacement.kdbx");
         let native_files_locked = point == "NativeFilesVerified" && reached == Ok(true);
-        let staged_path = directory.path().join(".keeplune-transaction.new");
+        let staged_path = vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
         let external_open = native_files_locked.then(|| {
             [&path, &staged_path].map(|file| std::fs::OpenOptions::new().write(true).open(file))
         });
@@ -845,9 +845,17 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     &other,
                     windows_publication::transaction_file_stamp,
                 ),
-                Err(StorageError::Conflict)
+                Err(StorageError::NotFound)
             ));
             assert!(!other.exists());
+            std::fs::write(&other, &base.bytes).unwrap();
+            let sibling = open_transaction(&other, publish_transaction_probe).unwrap();
+            assert_eq!(sibling.recover("different.kdbx").unwrap(), Recovery::Clean);
+            let other_base = sibling.read_snapshot("different.kdbx").unwrap();
+            assert_eq!(other_base.bytes, base.bytes);
+            sibling.commit("different.kdbx", staged, Some(other_base.version)).unwrap();
+            assert_eq!(std::fs::read(&other).unwrap().as_slice(), staged.as_slice());
+            assert!(!path.exists());
             let host = crate::api::create_document_host().unwrap();
             let source = crate::api::open_document_source(host, reference).unwrap();
             crate::api::adopt_vault_source(host, source, None).unwrap();
@@ -871,10 +879,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
         assert!(
-            !directory
-                .path()
-                .join(".keeplune-transaction.restore")
-                .exists()
+            !vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap().exists()
         );
         if client.is_some() {
             run_client("db-info", &path, &[]);
@@ -1090,7 +1095,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             Ok(())
         },
     ).is_err());
-    let cold_intent = directory.path().join(".keeplune-transaction.intent");
+    let cold_intent = vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
     let pending_intent = std::fs::read(&cold_intent).unwrap();
     crate::api::close_document_host(owner).unwrap();
     let restart_owner = crate::api::create_document_host().unwrap();
@@ -1444,7 +1449,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         directory.path().to_owned(), publication.clone(), transaction.clone(),
     ).unwrap();
     let interrupted = restored_host.save_status(binding).unwrap();
-    let intent = directory.path().join(".keeplune-transaction.intent");
+    let intent = vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
     let journal = std::fs::read(&intent).unwrap();
     let committed = std::fs::read(&path).unwrap();
     assert_ne!(external, committed);
@@ -1832,49 +1837,49 @@ fn opened_document_path(file: &std::fs::File) -> Result<std::path::PathBuf, Erro
 #[cfg(any(unix, windows))]
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
-    let opened = open_regular_document(path);
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    let opened = match opened {
-        Err(Error::NotFound) => reopen_windows_document(path),
-        result => result,
-    };
-    let mut file = opened?;
-    #[cfg(windows)]
-    let selected = SelectedDocument {
-        path: opened_document_path(&file)?,
-        stamp: document_stamp(&file),
-    };
-    let before = file.metadata().map_err(|_| Error::NotFound)?;
-    let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
-    if before.len() > maximum as u64 {
-        return Err(Error::ResourceLimit);
-    }
-    let mut bytes = Vec::new();
-    file.by_ref()
-        .take(maximum as u64 + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| Error::Internal)?;
-    if bytes.len() > maximum {
-        return Err(Error::ResourceLimit);
-    }
-    let after = file.metadata().map_err(|_| Error::Conflict)?;
-    if bytes.len() as u64 != before.len() || before.len() != after.len() {
-        return Err(Error::Conflict);
-    }
-    #[cfg(windows)]
-    if selected.stamp.is_some() && selected.stamp != document_stamp(&file) {
-        return Err(Error::Conflict);
-    }
-    #[cfg(unix)]
-    {
-        let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
-        if !same_document(&before, &after) || !same_document(&after, &selected) {
-            return Err(Error::Conflict);
-        }
-    }
     let source = host.source_create().map_err(Error::from)?;
     let result = (|| {
         let ticket = host.source_read_begin(source).map_err(Error::from)?;
+        let opened = open_regular_document(path);
+        #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+        let opened = match opened {
+            Err(Error::NotFound) => reopen_windows_document(path, &host, ticket),
+            result => result,
+        };
+        let mut file = opened?;
+        #[cfg(windows)]
+        let selected = SelectedDocument {
+            path: opened_document_path(&file)?,
+            stamp: document_stamp(&file),
+        };
+        let before = file.metadata().map_err(|_| Error::NotFound)?;
+        let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
+        if before.len() > maximum as u64 {
+            return Err(Error::ResourceLimit);
+        }
+        let mut bytes = Vec::new();
+        file.by_ref()
+            .take(maximum as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| Error::Internal)?;
+        if bytes.len() > maximum {
+            return Err(Error::ResourceLimit);
+        }
+        let after = file.metadata().map_err(|_| Error::Conflict)?;
+        if bytes.len() as u64 != before.len() || before.len() != after.len() {
+            return Err(Error::Conflict);
+        }
+        #[cfg(windows)]
+        if selected.stamp.is_some() && selected.stamp != document_stamp(&file) {
+            return Err(Error::Conflict);
+        }
+        #[cfg(unix)]
+        {
+            let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
+            if !same_document(&before, &after) || !same_document(&after, &selected) {
+                return Err(Error::Conflict);
+            }
+        }
         super::publish_kdbx_source(&host, ticket, &bytes).map_err(Error::from)?;
         #[cfg(windows)]
         {
@@ -1902,16 +1907,28 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
 }
 
 #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-fn reopen_windows_document(path: &str) -> Result<std::fs::File, Error> {
+fn reopen_windows_document(
+    path: &str,
+    host: &vault_application::CoreHost,
+    ticket: vault_application::source::SourceReadTicket,
+) -> Result<std::fs::File, Error> {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use vault_application::storage::StorageError;
-    match vault_storage::windows_transaction::restore_displaced_name(
+    let revoked = AtomicBool::new(false);
+    let result = vault_storage::windows_transaction::restore_displaced_name_with(
         std::path::Path::new(path),
         windows_publication::transaction_file_stamp,
-    ) {
-        Ok(()) | Err(StorageError::NotFound | StorageError::InvalidLocator) => {
-            // The name may also have appeared because an outside save finished.
-            open_regular_document(path)
-        }
+        |mutation| host.publish_source_repair(ticket, || mutation.execute()).unwrap_or_else(|_| {
+            revoked.store(true, Ordering::Relaxed);
+            Err(std::io::ErrorKind::PermissionDenied.into())
+        }),
+    );
+    if revoked.load(Ordering::Relaxed) {
+        return Err(Error::StaleEpoch);
+    }
+    match result {
+        Ok(()) | Err(StorageError::NotFound | StorageError::InvalidLocator) => open_regular_document(path),
+        Err(StorageError::ReadOnly) => Err(Error::PermissionDenied),
         Err(StorageError::Conflict) => Err(Error::Conflict),
         Err(StorageError::RecoveryRequired) => Err(Error::RecoveryRequired),
         Err(StorageError::CommitUncertain) => Err(Error::CommitUncertain),

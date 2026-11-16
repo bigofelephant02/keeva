@@ -61,6 +61,7 @@ enum Mutation<'a> {
     Link(&'a Path, &'a Path),
     PublishNew(&'a Path, &'a Path),
     Remove(&'a Path),
+    Restore(&'a File, &'a Path),
 }
 
 impl NamespaceMutation<'_> {
@@ -104,6 +105,7 @@ impl NamespaceMutation<'_> {
             Mutation::Link(from, to) => fs::hard_link(from, to),
             Mutation::PublishNew(from, to) => rename_noreplace(&open_rename_source(from)?, to),
             Mutation::Remove(path) => fs::remove_file(path),
+            Mutation::Restore(file, path) => rename_noreplace(file, path),
         }
     }
 }
@@ -214,12 +216,63 @@ pub fn open_transaction<'scope>(
 
 /// Restore a displaced name with the directory-wide lock and journal proof.
 /// The caller supplies the exact path to reopen, not an alternate destination.
-pub fn restore_displaced_name(
+#[cfg(feature = "windows-transaction-probe")]
+pub fn restore_displaced_name(destination: &Path, identify: IdentifyFile) -> Result<(), StorageError> {
+    restore_displaced_name_with(destination, identify, |mutation| mutation.execute())
+}
+
+pub fn restore_displaced_name_with(
     destination: &Path,
     identify: IdentifyFile,
+    publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 ) -> Result<(), StorageError> {
-    let storage = open(destination, identify, |mutation| mutation.execute())?;
-    storage.restore_displaced_name(&storage.directory.name)
+    let (parent, ancestors) = (WindowsFile { destination }).pin_destination()?;
+    let name = destination.file_name().and_then(|part| part.to_str())
+        .ok_or(StorageError::InvalidLocator)?;
+    let paths = lookup_paths(parent, name)?;
+    fs::symlink_metadata(&paths.intent).map_err(crate::windows_file::read_access_error)?;
+    let directory = WindowsDirectory {
+        parent: parent.to_owned(),
+        name: name.to_owned(),
+        _ancestors: ancestors,
+        directory: open_directory_for_sync(parent)?,
+        identify,
+        publish,
+    };
+    Transaction::with_book(directory, Default::default()).restore_displaced_name(name)
+}
+
+fn lookup_paths(parent: &Path, name: &str) -> Result<Paths<PathBuf>, StorageError> {
+    let scoped = Paths::windows(name)?.map(|part| parent.join(part));
+    if [&scoped.intent, &scoped.intent_new].iter().any(|path| {
+        fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
+    }) {
+        return Ok(scoped);
+    }
+    let legacy = Paths::authorized(name)?.map(|part| parent.join(part));
+    let owns_intent = |path: &Path| {
+        (WindowsFile { destination: path })
+            .read_bounded(crate::transaction::JOURNAL_BYTES)
+            .is_ok_and(|journal| crate::transaction::windows_intent_matches(&journal.bytes, legacy.scope))
+    };
+    if owns_intent(&legacy.intent) || owns_intent(&legacy.intent_new) {
+        return Ok(legacy);
+    }
+    Ok(scoped)
+}
+
+#[cfg(feature = "windows-transaction-probe")]
+pub fn windows_transaction_artifact(destination: &Path, extension: &str) -> Result<PathBuf, StorageError> {
+    let parent = destination.parent().ok_or(StorageError::InvalidLocator)?;
+    let name = destination.file_name().and_then(|part| part.to_str())
+        .ok_or(StorageError::InvalidLocator)?;
+    let paths = Paths::windows(name)?.map(|part| parent.join(part));
+    match extension {
+        "new" => Ok(paths.new),
+        "restore" => Ok(paths.restore),
+        "intent" => Ok(paths.intent),
+        _ => Err(StorageError::InvalidLocator),
+    }
 }
 
 #[cfg(feature = "windows-transaction-probe")]
@@ -273,7 +326,7 @@ where
         if name != self.name {
             return Err(StorageError::InvalidLocator);
         }
-        Ok(Paths::authorized(name)?.map(|part| self.parent.join(part)))
+        lookup_paths(&self.parent, name)
     }
 
     fn exists(&self, path: &PathBuf) -> Result<bool, StorageError> {
@@ -337,11 +390,11 @@ where
         observed: &Stamp,
         candidate: [u8; 32],
     ) -> Result<(), StorageError> {
-        let paths = self.paths(&self.name)?;
+        let displaced = from.with_extension("restore");
         (self.publish)(NamespaceMutation(Mutation::Replace(
             from,
             to,
-            &paths.restore,
+            &displaced,
             observed,
             candidate,
         )))
@@ -381,7 +434,7 @@ where
         {
             return Err(StorageError::Conflict);
         }
-        rename_noreplace(&file, to).map_err(|error| {
+        (self.publish)(NamespaceMutation(Mutation::Restore(&file, to))).map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
                 StorageError::Conflict
             } else {

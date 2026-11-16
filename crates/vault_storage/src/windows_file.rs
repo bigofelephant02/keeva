@@ -107,13 +107,21 @@ pub fn snapshot_matches(file: &File, expected: [u8; 32]) -> std::io::Result<bool
     Ok(reader.limit() != 0 && <[u8; 32]>::from(hasher.finalize()) == expected)
 }
 
+pub(crate) fn read_access_error(error: std::io::Error) -> StorageError {
+    match error.kind() {
+        ErrorKind::NotFound => StorageError::NotFound,
+        ErrorKind::PermissionDenied => StorageError::ReadOnly,
+        _ => StorageError::Unavailable,
+    }
+}
+
 pub(crate) fn open_directory_for_sync(path: &Path) -> Result<File, StorageError> {
     let directory = OpenOptions::new()
         .write(true)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
-        .map_err(|_| StorageError::Unavailable)?;
+        .map_err(read_access_error)?;
     let metadata = directory
         .metadata()
         .map_err(|_| StorageError::Unavailable)?;
@@ -226,7 +234,7 @@ impl<'a> WindowsFile<'a> {
                 .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
                 .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
                 .open(ancestor)
-                .map_err(|_| StorageError::Unavailable)?;
+                .map_err(read_access_error)?;
             let metadata = directory
                 .metadata()
                 .map_err(|_| StorageError::Unavailable)?;
@@ -300,7 +308,7 @@ pub(crate) fn lock_regular_file(path: &Path) -> Result<File, StorageError> {
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
-        .map_err(|_| StorageError::Unavailable)?;
+        .map_err(read_access_error)?;
     if !file.metadata().is_ok_and(|metadata| {
         metadata.is_file() && metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
     }) {
