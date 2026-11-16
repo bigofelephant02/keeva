@@ -8,11 +8,6 @@
 
 namespace {
 
-#ifndef KEELUNE_HEADLESS_INTEGRATION
-constexpr wchar_t kWindowSettings[] = L"Software\\Keelune\\Window";
-constexpr wchar_t kClientSize[] = L"ClientSize";
-#endif
-
 /// Window attribute that enables dark mode window decorations.
 ///
 /// Redefined in case the developer's machine has a Windows SDK older than
@@ -134,21 +129,9 @@ bool Win32Window::Create(const std::wstring& title,
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
 
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
-  ULONGLONG saved_size = 0;
-#ifdef KEELUNE_HEADLESS_INTEGRATION
-  const bool has_saved_size = false;
-#else
-  DWORD saved_size_bytes = sizeof(saved_size);
-  const bool has_saved_size = RegGetValueW(
-      HKEY_CURRENT_USER, kWindowSettings, kClientSize, RRF_RT_REG_QWORD,
-      nullptr, &saved_size, &saved_size_bytes) == ERROR_SUCCESS;
-#endif
-  const unsigned saved_width = static_cast<unsigned>(saved_size >> 32);
-  const unsigned saved_height = static_cast<unsigned>(saved_size);
-  const bool valid_size = has_saved_size && saved_width > 0 &&
-      saved_height > 0 && saved_width <= 32768 && saved_height <= 32768;
-  const int client_width = MulDiv(valid_size ? saved_width : size.width, dpi, 96);
-  const int client_height = MulDiv(valid_size ? saved_height : size.height, dpi, 96);
+  // TODO(Windows): Apply placement supplied by the shared Rust lifecycle.
+  const int client_width = MulDiv(size.width, dpi, 96);
+  const int client_height = MulDiv(size.height, dpi, 96);
   RECT bounds = {0, 0, client_width, client_height};
   AdjustWindowRectExForDpi(&bounds, style, FALSE, 0, dpi);
   int width = bounds.right - bounds.left;
@@ -227,23 +210,6 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
-#ifndef KEELUNE_HEADLESS_INTEGRATION
-    case WM_EXITSIZEMOVE: {
-      RECT client = {};
-      const UINT dpi = GetDpiForWindow(hwnd);
-      if (dpi && !IsZoomed(hwnd) && !IsIconic(hwnd) && GetClientRect(hwnd, &client)) {
-        const int width = MulDiv(client.right - client.left, 96, dpi);
-        const int height = MulDiv(client.bottom - client.top, 96, dpi);
-        if (width > 0 && height > 0) {
-          const ULONGLONG size = (static_cast<ULONGLONG>(width) << 32) |
-                                 static_cast<unsigned>(height);
-          RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettings, kClientSize,
-                          REG_QWORD, &size, sizeof(size));
-        }
-      }
-      break;
-    }
-#endif
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
