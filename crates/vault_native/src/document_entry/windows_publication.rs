@@ -1,7 +1,9 @@
-//! Windows transactional file publication. The caller owns authorization.
-use super::{document_stamp, file_identity, file_write_times};
-use std::io::Read;
-use std::os::windows::io::{AsRawHandle, OwnedHandle, RawHandle};
+//! Win32 conditional publication. The caller owns authorization and recovery.
+use super::document_stamp;
+use std::{fs::File, io, path::PathBuf};
+use vault_storage::windows_transaction::{
+    ReplacementConflict, WindowsReplacement, open_rename_source, rename_noreplace, snapshot_matches,
+};
 
 pub(crate) fn transaction_file_stamp(
     file: &std::fs::File,
@@ -19,165 +21,72 @@ pub(crate) fn transaction_file_stamp(
     })
 }
 
-pub(crate) struct PreparedReplacement(OwnedHandle);
+pub(crate) struct PreparedReplacement {
+    original: File,
+    candidate: File,
+    target: PathBuf,
+    displaced: PathBuf,
+}
 
 impl PreparedReplacement {
-    pub(crate) fn commit(&self) -> std::io::Result<()> {
-        #[link(name = "ktmw32")]
-        unsafe extern "system" {
-            fn CommitTransaction(transaction: RawHandle) -> i32;
-        }
-        if unsafe { CommitTransaction(self.0.as_raw_handle()) } == 0 {
-            return Err(std::io::Error::last_os_error());
+    pub(crate) fn commit(
+        &self,
+        after_displacement: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
+        // Both files deny write and delete sharing. Only these exact handles
+        // can move them. An outside creator in the gap wins the name, while
+        // the previous ciphertext stays available for explicit reconciliation.
+        rename_noreplace(&self.original, &self.displaced)?;
+        let result =
+            after_displacement().and_then(|()| rename_noreplace(&self.candidate, &self.target));
+        if let Err(error) = result {
+            // A failed restoration leaves the durable intent and prior bytes
+            // for the next recovery. Never overwrite a file in either step.
+            let _ = rename_noreplace(&self.original, &self.target);
+            return if error.kind() == io::ErrorKind::AlreadyExists {
+                Err(io::Error::other(ReplacementConflict))
+            } else {
+                Err(error)
+            };
         }
         Ok(())
     }
 }
 
 pub(crate) fn prepare_replacement(
-    replacement: vault_storage::windows_transaction::WindowsReplacement<'_>,
-    after_validation: impl FnOnce() -> std::io::Result<()>,
-) -> std::io::Result<PreparedReplacement> {
-    use sha2::{Digest, Sha256};
-    use std::{
-        fs::File,
-        io,
-        os::windows::{ffi::OsStrExt, io::FromRawHandle},
-    };
-    #[link(name = "ktmw32")]
-    unsafe extern "system" {
-        fn CreateTransaction(
-            attributes: *mut std::ffi::c_void,
-            id: *mut std::ffi::c_void,
-            options: u32,
-            isolation: u32,
-            flags: u32,
-            timeout: u32,
-            description: *const u16,
-        ) -> RawHandle;
-        fn RollbackTransaction(transaction: RawHandle) -> i32;
-    }
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn MoveFileTransactedW(
-            from: *const u16,
-            to: *const u16,
-            progress: *mut std::ffi::c_void,
-            context: *mut std::ffi::c_void,
-            flags: u32,
-            transaction: RawHandle,
-        ) -> i32;
-        fn DeleteFileTransactedW(path: *const u16, transaction: RawHandle) -> i32;
-        fn CreateFileTransactedW(
-            path: *const u16,
-            access: u32,
-            share: u32,
-            security: *mut std::ffi::c_void,
-            disposition: u32,
-            flags: u32,
-            template: RawHandle,
-            transaction: RawHandle,
-            mini_version: *mut u16,
-            extended: *mut std::ffi::c_void,
-        ) -> RawHandle;
-    }
-    let null = std::ptr::null_mut();
-    let encode = |path: &std::path::Path| {
-        path.as_os_str()
-            .encode_wide()
-            .chain([0])
-            .collect::<Vec<_>>()
-    };
-    let displaced = encode(
-        &replacement
-            .to
-            .with_file_name(".keeplune-transaction.displaced"),
-    );
-    let from = encode(replacement.from);
-    let to = encode(replacement.to);
-    let transaction = unsafe { CreateTransaction(null, null, 0, 0, 0, 5000, std::ptr::null()) };
-    if transaction as isize == -1 {
-        return Err(io::Error::last_os_error());
-    }
-    let transaction = unsafe { OwnedHandle::from_raw_handle(transaction) };
-    let tx = transaction.as_raw_handle();
-    let conflict = || {
-        if unsafe { RollbackTransaction(tx) } == 0 {
-            io::Error::last_os_error()
-        } else {
-            io::Error::other(vault_storage::windows_transaction::ReplacementConflict)
-        }
-    };
-    let open_locked = |path: &[u16]| {
-        let handle = unsafe {
-            CreateFileTransactedW(
-                path.as_ptr(),
-                0xc0000000,
-                7,
-                null,
-                3,
-                0x00200000,
-                null,
-                tx,
-                std::ptr::null_mut(),
-                null,
-            )
-        };
-        if handle as isize == -1 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(unsafe { File::from_raw_handle(handle) })
-    };
-    let file = match open_locked(&to) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(conflict()),
-        result => result?,
-    };
-    let expected_identity = replacement.original_identity;
-    let observed = file_identity(&file).ok_or(io::ErrorKind::Unsupported)?;
-    let (last_write, change_time) = file_write_times(&file).ok_or(io::ErrorKind::Unsupported)?;
-    if observed.volume != expected_identity.volume
-        || observed.identifier != expected_identity.file_id
-        || last_write != expected_identity.last_write
-        || change_time != expected_identity.change_time
-    {
-        drop(file);
-        return Err(conflict());
-    }
-    let matches_hash = |file: File, expected: [u8; 32]| {
-        let limit = vault_application::storage::MAX_SNAPSHOT_BYTES as u64;
-        let mut reader = file.take(limit + 1);
-        let mut hasher = Sha256::new();
-        let mut buffer = [0; 64 * 1024];
-        loop {
-            let count = match reader.read(&mut buffer) {
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                result => result?,
-            };
-            if count == 0 {
-                break;
+    replacement: WindowsReplacement<'_>,
+    after_validation: impl FnOnce() -> io::Result<()>,
+) -> io::Result<PreparedReplacement> {
+    let conflict = || io::Error::other(ReplacementConflict);
+    let open = |path| {
+        open_rename_source(path).map_err(|error| {
+            // A removed or substituted target cannot satisfy the observation.
+            // A sharing violation leaves the existing recovery protocol in charge.
+            if error.kind() == io::ErrorKind::NotFound
+                || error.kind() == io::ErrorKind::InvalidInput
+            {
+                conflict()
+            } else {
+                error
             }
-            hasher.update(&buffer[..count]);
-        }
-        Ok::<_, io::Error>(
-            reader.limit() != 0 && <[u8; 32]>::from(hasher.finalize()) == expected,
-        )
+        })
     };
-    if !matches_hash(file, replacement.original_hash)?
-        || !matches_hash(open_locked(&from)?, replacement.candidate_hash)?
+    let original = open(replacement.to)?;
+    let candidate = open(replacement.from)?;
+    let observed = transaction_file_stamp(&original).map_err(io::Error::other)?;
+    if observed != replacement.original_identity
+        || !snapshot_matches(&original, replacement.original_hash)?
+        || !snapshot_matches(&candidate, replacement.candidate_hash)?
     {
         return Err(conflict());
     }
     after_validation()?;
-    if unsafe { MoveFileTransactedW(to.as_ptr(), displaced.as_ptr(), null, null, 0, tx) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    if unsafe { MoveFileTransactedW(from.as_ptr(), to.as_ptr(), null, null, 0, tx) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    if unsafe { DeleteFileTransactedW(displaced.as_ptr(), tx) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(PreparedReplacement(transaction))
+    Ok(PreparedReplacement {
+        original,
+        candidate,
+        target: replacement.to.to_owned(),
+        displaced: replacement.displaced.to_owned(),
+    })
 }
 
 pub(super) type NamespaceAction<'a> = Box<dyn FnOnce() -> std::io::Result<()> + 'a>;
@@ -192,7 +101,9 @@ pub(super) fn publish(
     };
     let prepared = prepare_replacement(replacement, || checkpoint("NativeFilesVerified"))?;
     checkpoint("BeforeNativeCommit")?;
-    fence(Box::new(|| prepared.commit()))?;
+    fence(Box::new(|| {
+        prepared.commit(|| checkpoint("OriginalDisplaced"))
+    }))?;
     checkpoint("AfterNativeCommit")
 }
 

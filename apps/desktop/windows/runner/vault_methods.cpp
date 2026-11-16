@@ -818,6 +818,20 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
           {Value("writer"), Value(static_cast<int64_t>(identity.writer))},
           {Value("authority"), Value(static_cast<int64_t>(identity.authority))},
       }));
+    } else if (call.method_name() == "restoreDisplacedDocument") {
+      const auto* selection = StringArgument(call.arguments(), "id");
+      const auto dll = GetModuleHandleW(L"vault_native.dll");
+      const auto restore = dll
+          ? reinterpret_cast<decltype(&kl_windows_restore_displaced_document)>(
+              GetProcAddress(dll, "kl_windows_restore_displaced_document"))
+          : nullptr;
+      if (!restore || !selection) {
+        result->NotImplemented();
+        return;
+      }
+      const auto status = restore(reinterpret_cast<const uint8_t*>(selection->data()),
+                                  selection->size());
+      result->Success(Value(status == KL_OK));
     } else if (call.method_name() == "documentWriteAvailable") {
       const auto* selection = StringArgument(call.arguments(), "id");
       const auto dll = GetModuleHandleW(L"vault_native.dll");

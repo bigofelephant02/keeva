@@ -570,6 +570,8 @@ uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
 /* Non-mutating capability hint. This call does not grant write access. */
 uint32_t kl_windows_document_write_available(const uint8_t *selection, size_t selection_len,
     uint8_t *available);
+/* Restores only a missing name with exact interrupted-publication evidence. */
+uint32_t kl_windows_restore_displaced_document(const uint8_t *selection, size_t selection_len);
 /* Exact live session and selected file. Writer and authority are both zero
  * before the first writer grant. This call makes no write grant. */
 typedef struct { uint64_t source; uint64_t writer; uint64_t authority; } KlWindowsEditingIdentity;

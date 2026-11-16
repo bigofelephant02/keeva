@@ -14,10 +14,16 @@ use vault_application::storage::{
     ConditionalReplace, EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
 };
 
-pub use crate::{transaction::Recovery, windows_file::WindowsMetadataDirectory};
+pub use crate::{
+    transaction::Recovery,
+    windows_file::{
+        WindowsMetadataDirectory, open_rename_source, rename_noreplace, snapshot_matches,
+    },
+};
 #[cfg(feature = "windows-transaction-probe")]
 pub use crate::transaction::Stage;
 
+#[derive(PartialEq, Eq)]
 pub struct WindowsFileStamp {
     pub volume: u64,
     pub file_id: [u8; 16],
@@ -32,6 +38,7 @@ pub struct NamespaceMutation<'a>(Mutation<'a>);
 pub struct WindowsReplacement<'a> {
     pub from: &'a Path,
     pub to: &'a Path,
+    pub displaced: &'a Path,
     pub original_hash: [u8; 32],
     pub original_identity: WindowsFileStamp,
     pub candidate_hash: [u8; 32],
@@ -50,8 +57,9 @@ impl std::error::Error for ReplacementConflict {}
 
 enum Mutation<'a> {
     Rename(&'a Path, &'a Path),
-    Replace(&'a Path, &'a Path, &'a Stamp, [u8; 32]),
+    Replace(&'a Path, &'a Path, &'a Path, &'a Stamp, [u8; 32]),
     Link(&'a Path, &'a Path),
+    PublishNew(&'a Path, &'a Path),
     Remove(&'a Path),
 }
 
@@ -62,24 +70,28 @@ impl NamespaceMutation<'_> {
 
     pub fn replacement(&self) -> Option<WindowsReplacement<'_>> {
         match self.0 {
-            Mutation::Replace(from, to, stamp, candidate_hash) => Some(WindowsReplacement {
-                from,
-                to,
-                original_hash: stamp.hash,
-                original_identity: WindowsFileStamp {
-                    volume: stamp.dev,
-                    file_id: stamp.file_id,
-                    last_write: stamp.modified.0,
-                    change_time: stamp.changed.0,
-                },
-                candidate_hash,
-            }),
+            Mutation::Replace(from, to, displaced, stamp, candidate_hash) => {
+                Some(WindowsReplacement {
+                    from,
+                    to,
+                    displaced,
+                    original_hash: stamp.hash,
+                    original_identity: WindowsFileStamp {
+                        volume: stamp.dev,
+                        file_id: stamp.file_id,
+                        last_write: stamp.modified.0,
+                        change_time: stamp.changed.0,
+                    },
+                    candidate_hash,
+                })
+            }
             _ => None,
         }
     }
 
     pub fn links_to(&self, target: &Path) -> bool {
-        matches!(self.0, Mutation::Link(_, destination) if destination == target)
+        matches!(self.0, Mutation::Link(_, destination) | Mutation::PublishNew(_, destination)
+            if destination == target)
     }
 
     pub fn execute(self) -> io::Result<()> {
@@ -90,6 +102,7 @@ impl NamespaceMutation<'_> {
                 "conditional replacement requires a native publication provider",
             )),
             Mutation::Link(from, to) => fs::hard_link(from, to),
+            Mutation::PublishNew(from, to) => rename_noreplace(&open_rename_source(from)?, to),
             Mutation::Remove(path) => fs::remove_file(path),
         }
     }
@@ -199,6 +212,16 @@ pub fn open_transaction<'scope>(
     Ok(Box::new(open(destination, identify, publish)?))
 }
 
+/// Restore a displaced name with the directory-wide lock and journal proof.
+/// The caller supplies the exact path to reopen, not an alternate destination.
+pub fn restore_displaced_name(
+    destination: &Path,
+    identify: IdentifyFile,
+) -> Result<(), StorageError> {
+    let storage = open(destination, identify, |mutation| mutation.execute())?;
+    storage.restore_displaced_name(&storage.directory.name)
+}
+
 #[cfg(feature = "windows-transaction-probe")]
 pub fn open_probe<'scope>(
     destination: &Path,
@@ -241,8 +264,8 @@ where
     type Location = PathBuf;
 
     fn conditional_replace(&self) -> ConditionalReplace {
-        // The callback is intentionally exercised by acceptance tests. It does
-        // not confer a supported Windows writer capability on this adapter.
+        // The formal writer supplies the live publication witness. Win32
+        // moves plus a recovery journal do not provide a single atomic CAS.
         ConditionalReplace::Unsupported
     }
 
@@ -314,8 +337,13 @@ where
         observed: &Stamp,
         candidate: [u8; 32],
     ) -> Result<(), StorageError> {
+        let paths = self.paths(&self.name)?;
         (self.publish)(NamespaceMutation(Mutation::Replace(
-            from, to, observed, candidate,
+            from,
+            to,
+            &paths.restore,
+            observed,
+            candidate,
         )))
         .map_err(|error| {
             if error
@@ -331,6 +359,35 @@ where
 
     fn link(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
         (self.publish)(NamespaceMutation(Mutation::Link(from, to)))
+    }
+
+    fn publish_new(&self, from: &PathBuf, to: &PathBuf) -> io::Result<()> {
+        (self.publish)(NamespaceMutation(Mutation::PublishNew(from, to)))
+    }
+
+    fn restore_observed(
+        &self,
+        from: &PathBuf,
+        to: &PathBuf,
+        observed: &Stamp,
+    ) -> Result<(), StorageError> {
+        let file = open_rename_source(from).map_err(|_| StorageError::Conflict)?;
+        let identity = (self.identify)(&file)?;
+        if identity.volume != observed.dev
+            || identity.file_id != observed.file_id
+            || identity.last_write != observed.modified.0
+            || identity.change_time != observed.changed.0
+            || !snapshot_matches(&file, observed.hash).map_err(|_| StorageError::Unavailable)?
+        {
+            return Err(StorageError::Conflict);
+        }
+        rename_noreplace(&file, to).map_err(|error| {
+            if error.kind() == io::ErrorKind::AlreadyExists {
+                StorageError::Conflict
+            } else {
+                StorageError::CommitUncertain
+            }
+        })
     }
 
     fn remove(&self, path: &PathBuf) -> Result<(), StorageError> {

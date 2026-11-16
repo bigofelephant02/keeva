@@ -1,5 +1,5 @@
 //! Durable non-secret Windows quick-unlock metadata. Core owns the records and
-//! their publication fences. This adapter supplies bounded, exact NTFS writes.
+//! their publication fences. This adapter supplies bounded Win32 writes.
 use super::{DirectoryGate, DirectoryIdentity, MAX_WORKSPACES, attach_ports, directory_gate};
 use crate::document_entry::windows_publication::{prepare_replacement, transaction_file_stamp};
 use sha2::{Digest, Sha256};
@@ -25,11 +25,16 @@ use vault_application::{
 use vault_domain::CoreError;
 use vault_storage::{
     enrollment_proofs::{journal_transition, non_active_enrollment},
-    windows_transaction::{ReplacementConflict, WindowsMetadataDirectory, WindowsReplacement},
+    windows_transaction::{
+        ReplacementConflict, WindowsMetadataDirectory, WindowsReplacement, open_rename_source,
+        rename_noreplace, snapshot_matches,
+    },
 };
 
 const ROWS: &str = "enrollment.rows";
 const CANDIDATE: &str = ".enrollment.candidate";
+const PREVIOUS: &str = ".enrollment.previous";
+const DISPLACED: &str = ".enrollment.displaced";
 const HEADER: usize = 12;
 const CHECKSUM: usize = 32;
 const JOURNAL: &[u8; 8] = b"KLWJR001";
@@ -83,19 +88,58 @@ impl Metadata {
         action()
     }
 
-    fn read<const WIDTH: usize>(&self) -> Result<Option<(Vec<u8>, File)>, CoreError> {
-        match self
-            .directory
-            .read(ROWS, HEADER + CHECKSUM + WIDTH * MAX_WORKSPACES)
-        {
-            Ok(row) => Ok(Some(row)),
-            Err(StorageError::NotFound) => Ok(None),
-            Err(error) => Err(storage(error)),
+    fn read<const WIDTH: usize>(
+        &self,
+        format: &[u8; 8],
+    ) -> Result<Option<(Vec<u8>, File)>, CoreError> {
+        let limit = HEADER + CHECKSUM + WIDTH * MAX_WORKSPACES;
+        match self.directory.read(ROWS, limit) {
+            Ok(row) => return Ok(Some(row)),
+            Err(StorageError::NotFound) => {}
+            Err(error) => return Err(storage(error)),
         }
+
+        // A staged candidate still present alongside the durable previous
+        // rows distinguishes interrupted publication from a lost current file.
+        // Never promote the candidate. The enrollment journal reconciles the
+        // restored state with the OS credential through its normal protocol.
+        let (previous, previous_file) = match self.directory.read(PREVIOUS, limit) {
+            Ok(row) => row,
+            Err(StorageError::NotFound) => {
+                let displaced = self.directory.child(DISPLACED).map_err(storage)?;
+                return match fs::symlink_metadata(displaced) {
+                    Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+                    _ => Err(CoreError::Conflict),
+                };
+            }
+            Err(error) => return Err(storage(error)),
+        };
+        let (candidate, _guard) = self.directory.read(CANDIDATE, limit).map_err(storage)?;
+        validate_rows::<WIDTH>(&previous, format)?;
+        validate_rows::<WIDTH>(&candidate, format)?;
+        match self.directory.read(DISPLACED, limit) {
+            Ok((displaced, _)) if displaced != previous => return Err(CoreError::Conflict),
+            Ok(_) | Err(StorageError::NotFound) => {}
+            Err(error) => return Err(storage(error)),
+        }
+        let stamp = transaction_file_stamp(&previous_file).map_err(storage)?;
+        drop(previous_file);
+        let backup = self.directory.child(PREVIOUS).map_err(storage)?;
+        let target = self.directory.child(ROWS).map_err(storage)?;
+        let file = open_rename_source(&backup).map_err(recoverable_io)?;
+        if transaction_file_stamp(&file).map_err(storage)? != stamp
+            || !snapshot_matches(&file, Sha256::digest(&previous).into()).map_err(recoverable_io)?
+        {
+            return Err(CoreError::Conflict);
+        }
+        rename_noreplace(&file, &target).map_err(recoverable_io)?;
+        drop(file);
+        self.directory.sync().map_err(storage)?;
+        self.directory.read(ROWS, limit).map(Some).map_err(storage)
     }
 
-    fn discard_candidate(&self) -> Result<(), CoreError> {
-        let path = self.directory.child(CANDIDATE).map_err(storage)?;
+    fn discard(&self, name: &str) -> Result<(), CoreError> {
+        let path = self.directory.child(name).map_err(storage)?;
         match fs::symlink_metadata(&path) {
             Ok(metadata) if metadata.is_file() && metadata.file_attributes() & 0x400 == 0 => {
                 fs::remove_file(path).map_err(recoverable_io)
@@ -106,75 +150,74 @@ impl Metadata {
         }
     }
 
-    fn replace<const WIDTH: usize>(
+    fn stage(&self, path: &Path, bytes: &[u8]) -> Result<(), CoreError> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(path)
+            .map_err(recoverable_io)?;
+        file.write_all(bytes)
+            .and_then(|()| file.sync_all())
+            .map_err(recoverable_io)
+    }
+
+    fn replace(
         &self,
         old: Option<(Vec<u8>, File)>,
         next: &[u8],
         publish: impl FnOnce(&mut dyn FnMut() -> Result<(), CoreError>) -> Result<(), CoreError>,
     ) -> Result<(), CoreError> {
-        self.discard_candidate()?;
+        for name in [CANDIDATE, DISPLACED, PREVIOUS] {
+            self.discard(name)?;
+        }
         let from = self.directory.child(CANDIDATE).map_err(storage)?;
         let to = self.directory.child(ROWS).map_err(storage)?;
-        let mut staged = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&from)
-            .map_err(recoverable_io)?;
-        staged
-            .write_all(next)
-            .and_then(|()| staged.sync_all())
-            .map_err(recoverable_io)?;
-        drop(staged);
+        let displaced = self.directory.child(DISPLACED).map_err(storage)?;
+        self.stage(&from, next)?;
+        let candidate_hash = Sha256::digest(next).into();
 
         if let Some((bytes, file)) = old {
             let original_identity = transaction_file_stamp(&file).map_err(storage)?;
             drop(file);
+            let backup = self.directory.child(PREVIOUS).map_err(storage)?;
+            self.stage(&backup, &bytes)?;
+            self.directory.sync().map_err(storage)?;
             let prepared = prepare_replacement(
                 WindowsReplacement {
                     from: &from,
                     to: &to,
+                    displaced: &displaced,
                     original_hash: Sha256::digest(bytes).into(),
                     original_identity,
-                    candidate_hash: Sha256::digest(next).into(),
+                    candidate_hash,
                 },
                 || Ok(()),
             )
             .map_err(recoverable_io)?;
-            publish(&mut || prepared.commit().map_err(recoverable_io))?;
+            publish(&mut || prepared.commit(|| Ok(())).map_err(recoverable_io))?;
         } else {
-            // Pin the verified candidate through the create-only link.
-            let (candidate, _file) = self
-                .directory
-                .read(CANDIDATE, next.len())
-                .map_err(storage)?;
-            if candidate != next {
+            let file = open_rename_source(&from).map_err(recoverable_io)?;
+            if !snapshot_matches(&file, candidate_hash).map_err(recoverable_io)? {
                 return Err(CoreError::Conflict);
             }
-            publish(&mut || fs::hard_link(&from, &to).map_err(recoverable_io))?;
+            publish(&mut || rename_noreplace(&file, &to).map_err(recoverable_io))?;
         }
 
         self.directory.sync().map_err(storage)?;
-        let (actual, file) = self.read::<WIDTH>()?.ok_or(CoreError::NotFound)?;
+        let (actual, file) = self.directory.read(ROWS, next.len()).map_err(storage)?;
         if actual != next {
             return Err(CoreError::Conflict);
         }
         drop(file);
-        self.discard_candidate()?;
+        self.discard(DISPLACED)?;
+        self.discard(PREVIOUS)?;
         self.directory.sync().map_err(storage)
     }
 }
 
 type Rows<T> = BTreeMap<[u8; 32], T>;
 
-fn decode<const WIDTH: usize, T>(
-    input: Option<&[u8]>,
-    format: &[u8; 8],
-    row: impl Fn(&[u8]) -> Result<([u8; 32], T), CoreError>,
-) -> Result<Rows<T>, CoreError> {
-    let mut rows = Rows::new();
-    let Some(input) = input else {
-        return Ok(rows);
-    };
+fn validate_rows<const WIDTH: usize>(input: &[u8], format: &[u8; 8]) -> Result<usize, CoreError> {
     if input.len() < HEADER + CHECKSUM || &input[..8] != format {
         return Err(CoreError::InvalidArgument);
     }
@@ -186,6 +229,19 @@ fn decode<const WIDTH: usize, T>(
     if input.len() != end + CHECKSUM || input[end..] != Sha256::digest(&input[..end])[..] {
         return Err(CoreError::Conflict);
     }
+    Ok(end)
+}
+
+fn decode<const WIDTH: usize, T>(
+    input: Option<&[u8]>,
+    format: &[u8; 8],
+    row: impl Fn(&[u8]) -> Result<([u8; 32], T), CoreError>,
+) -> Result<Rows<T>, CoreError> {
+    let mut rows = Rows::new();
+    let Some(input) = input else {
+        return Ok(rows);
+    };
+    let end = validate_rows::<WIDTH>(input, format)?;
     for bytes in input[HEADER..end].chunks_exact(WIDTH) {
         let (id, record) = row(bytes)?;
         if rows.insert(id, record).is_some() {
@@ -235,7 +291,7 @@ impl EnrollmentJournal for Journal {
         publication: &EnrollmentJournalPublication<'_>,
     ) -> Result<(), CoreError> {
         self.0.locked(|| {
-            let old = self.0.read::<JOURNAL_RECORD_BYTES>()?;
+            let old = self.0.read::<JOURNAL_RECORD_BYTES>(JOURNAL)?;
             let mut rows = Self::decode(old.as_ref().map(|(data, _)| data.as_slice()))?;
             let id = next.intent().record().identifier();
             journal_transition(rows.get(&id).copied(), next)?;
@@ -246,13 +302,13 @@ impl EnrollmentJournal for Journal {
             }
             let next = encode(&rows, JOURNAL, Record::encode)?;
             self.0
-                .replace::<JOURNAL_RECORD_BYTES>(old, &next, |write| publication.publish(write))
+                .replace(old, &next, |write| publication.publish(write))
         })
     }
 
     fn load(&self) -> Result<Vec<Record>, CoreError> {
         self.0.locked(|| {
-            let current = self.0.read::<JOURNAL_RECORD_BYTES>()?;
+            let current = self.0.read::<JOURNAL_RECORD_BYTES>(JOURNAL)?;
             Ok(
                 Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?
                     .into_values()
@@ -280,7 +336,7 @@ impl EnrollmentConfigurationStore for Configuration {
         publication: &EnrollmentRetirementPublication<'_>,
     ) -> Result<(), CoreError> {
         self.0.locked(|| {
-            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
             let rows = Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?;
             non_active_enrollment(
                 *rows
@@ -298,7 +354,7 @@ impl EnrollmentConfigurationStore for Configuration {
         publication: &QuickUnlockConfigurationPublication<'_>,
     ) -> Result<SessionToken, CoreError> {
         self.0.locked(|| {
-            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
             let rows = Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?;
             if rows.get(&expected.source().bytes()) != Some(&expected) {
                 return Err(CoreError::Conflict);
@@ -309,7 +365,7 @@ impl EnrollmentConfigurationStore for Configuration {
 
     fn load(&self) -> Result<Vec<Config>, CoreError> {
         self.0.locked(|| {
-            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let current = self.0.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
             Ok(
                 Self::decode(current.as_ref().map(|(data, _)| data.as_slice()))?
                     .into_values()
@@ -325,7 +381,7 @@ impl EnrollmentConfigurationStore for Configuration {
         publication: &EnrollmentConfigurationPublication<'_>,
     ) -> Result<(), CoreError> {
         self.0.locked(|| {
-            let old = self.0.read::<CONFIGURATION_RECORD_BYTES>()?;
+            let old = self.0.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
             let mut rows = Self::decode(old.as_ref().map(|(data, _)| data.as_slice()))?;
             let id = next.source().bytes();
             let current = rows.get(&id).copied();
@@ -335,9 +391,7 @@ impl EnrollmentConfigurationStore for Configuration {
             rows.insert(id, next);
             let next = encode(&rows, CONFIGURATION, Config::encode)?;
             self.0
-                .replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |write| {
-                    publication.publish(write)
-                })
+                .replace(old, &next, |write| publication.publish(write))
         })
     }
 }
@@ -449,17 +503,13 @@ mod tests {
         let next = bytes(second);
 
         store
-            .locked(|| {
-                store.replace::<CONFIGURATION_RECORD_BYTES>(None, &first_bytes, |write| write())
-            })
+            .locked(|| store.replace(None, &first_bytes, |write| write()))
             .unwrap();
         store
             .locked(|| {
-                let old = store.read::<CONFIGURATION_RECORD_BYTES>()?;
+                let old = store.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
                 assert_eq!(
-                    store.replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |_| Err(
-                        CoreError::StaleEpoch
-                    )),
+                    store.replace(old, &next, |_| Err(CoreError::StaleEpoch)),
                     Err(CoreError::StaleEpoch)
                 );
                 Ok(())
@@ -475,9 +525,9 @@ mod tests {
         let (_, reopened) = Metadata::open(directory.path()).unwrap();
         reopened
             .locked(|| {
-                let old = reopened.read::<CONFIGURATION_RECORD_BYTES>()?;
+                let old = reopened.read::<CONFIGURATION_RECORD_BYTES>(CONFIGURATION)?;
                 assert_eq!(
-                    reopened.replace::<CONFIGURATION_RECORD_BYTES>(old, &next, |write| {
+                    reopened.replace(old, &next, |write| {
                         write()?;
                         Err(CoreError::Internal)
                     }),
@@ -490,6 +540,39 @@ mod tests {
 
         let (_, reopened) = Metadata::open(directory.path()).unwrap();
         assert!(Configuration(reopened).load().unwrap() == [second]);
+    }
+
+    #[test]
+    fn windows_quick_metadata_restores_previous_rows_after_displacement() {
+        let directory = tempfile::tempdir().unwrap();
+        let (_, store) = Metadata::open(directory.path()).unwrap();
+        let stable = EnrollmentSourceIdentity::new([1; 32]).unwrap();
+        let previous = Config::disabled(stable, 1, 1).unwrap();
+        let next = Config::disabled(stable, 2, 2).unwrap();
+        let bytes = |record| {
+            encode(
+                &Rows::from([(stable.bytes(), record)]),
+                CONFIGURATION,
+                Config::encode,
+            )
+            .unwrap()
+        };
+        let rows = store.directory.child(ROWS).unwrap();
+        let candidate = store.directory.child(CANDIDATE).unwrap();
+        let backup = store.directory.child(PREVIOUS).unwrap();
+        let displaced = store.directory.child(DISPLACED).unwrap();
+        store.stage(&rows, &bytes(previous)).unwrap();
+        store.stage(&backup, &bytes(previous)).unwrap();
+        store.stage(&candidate, &bytes(next)).unwrap();
+        store.directory.sync().unwrap();
+        rename_noreplace(&open_rename_source(&rows).unwrap(), &displaced).unwrap();
+        drop(store);
+
+        let (_, reopened) = Metadata::open(directory.path()).unwrap();
+        assert!(Configuration(reopened).load().unwrap() == [previous]);
+        assert!(candidate.exists());
+        assert!(displaced.exists());
+        assert!(!backup.exists());
     }
 
     #[test]

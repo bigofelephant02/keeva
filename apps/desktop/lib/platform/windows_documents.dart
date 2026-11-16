@@ -21,7 +21,15 @@ class WindowsDocumentFiles
   static const channel = MethodChannel('dev.keeplune/windows');
 
   Future<SelectedDocument> _resolve(String path) async {
-    if (await FileSystemEntity.type(path) != FileSystemEntityType.file) {
+    var type = await FileSystemEntity.type(path);
+    if (type == FileSystemEntityType.notFound) {
+      final restored = await channel.invokeMethod<bool>(
+        'restoreDisplacedDocument',
+        {'id': path},
+      );
+      if (restored == true) type = await FileSystemEntity.type(path);
+    }
+    if (type != FileSystemEntityType.file) {
       throw const PlatformFailure.reselectVault();
     }
     final file = File(path);

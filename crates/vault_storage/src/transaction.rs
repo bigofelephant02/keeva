@@ -134,6 +134,15 @@ pub(crate) trait Directory: Send + Sync {
     fn publish_new(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()> {
         self.link(from, to)
     }
+    #[cfg(all(windows, feature = "windows-transaction"))]
+    fn restore_observed(
+        &self,
+        _from: &Self::Location,
+        _to: &Self::Location,
+        _observed: &Stamp,
+    ) -> Result<(), StorageError> {
+        Err(StorageError::Unavailable)
+    }
     fn remove(&self, path: &Self::Location) -> Result<(), StorageError>;
     fn sync(&self) -> Result<(), StorageError>;
     #[cfg(feature = "recovery-store")]
@@ -392,6 +401,69 @@ impl<D: Directory> Transaction<D> {
     /// Explicit reconciliation. Unknown external content is never overwritten automatically.
     pub fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         self.recover_inner(name, None)
+    }
+
+    /// Repair just the name displaced by an interrupted Win32 publication.
+    /// Keep the intent for the ordinary authenticated recovery to reconcile.
+    #[cfg(all(windows, feature = "windows-transaction"))]
+    pub(crate) fn restore_displaced_name(&self, name: &str) -> Result<(), StorageError> {
+        let paths = self.directory.paths(name)?;
+        if !self.directory.exists(&paths.intent)? {
+            return Err(StorageError::NotFound);
+        }
+        let _lock = self.directory.lock(&paths.lock)?;
+        if self.directory.exists(&paths.target)? {
+            return Ok(());
+        }
+        let journal = self
+            .directory
+            .load(&paths.intent, JOURNAL_BYTES)?
+            .ok_or(StorageError::RecoveryRequired)?;
+        let intent = Intent::decode(&journal.bytes)?;
+        if intent.scope != paths.scope {
+            return Err(StorageError::Conflict);
+        }
+        let old = intent.old.ok_or(StorageError::NotFound)?;
+        let candidate = self
+            .directory
+            .load(&paths.new, MAX_SNAPSHOT_BYTES)?
+            .map(|file| file.stamp)
+            .ok_or(StorageError::RecoveryRequired)?;
+        if candidate.hash != intent.new {
+            return Err(StorageError::Conflict);
+        }
+        let displaced = self
+            .directory
+            .load(&paths.restore, MAX_SNAPSHOT_BYTES)?
+            .map(|file| file.stamp);
+        let backup = self
+            .directory
+            .load(&paths.backup, MAX_SNAPSHOT_BYTES)?
+            .ok_or(StorageError::RecoveryRequired)?;
+        if backup.stamp.hash != old {
+            return Err(StorageError::Conflict);
+        }
+        let restored = if let Some(displaced) = displaced.filter(|stamp| stamp.hash == old) {
+            displaced
+        } else {
+            // The intent and backup were synced before the first rename.
+            // They also cover a lost displacement or partial restore stage.
+            self.directory.remove(&paths.restore)?;
+            self.directory.write_synced(&paths.restore, &backup.bytes)?;
+            drop(backup);
+            let staged = self
+                .directory
+                .load(&paths.restore, MAX_SNAPSHOT_BYTES)?
+                .map(|file| file.stamp)
+                .ok_or(StorageError::RecoveryRequired)?;
+            if staged.hash != old {
+                return Err(StorageError::Conflict);
+            }
+            staged
+        };
+        self.directory
+            .restore_observed(&paths.restore, &paths.target, &restored)?;
+        self.directory.sync().map_err(uncertain)
     }
     /// Reconcile only this create-only candidate. Validate before cleanup or
     /// namespace recovery; a foreign replace transaction must remain untouched.

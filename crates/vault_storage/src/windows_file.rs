@@ -13,6 +13,100 @@ const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
 const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x02000000;
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
+#[cfg(feature = "windows-transaction")]
+pub fn open_rename_source(path: &Path) -> std::io::Result<File> {
+    const DELETE: u32 = 0x0001_0000;
+    const GENERIC_READ: u32 = 0x8000_0000;
+    let file = OpenOptions::new()
+        .access_mode(GENERIC_READ | DELETE)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    Ok(file)
+}
+
+#[cfg(feature = "windows-transaction")]
+pub fn rename_noreplace(file: &File, destination: &Path) -> std::io::Result<()> {
+    use std::{
+        mem::{offset_of, size_of},
+        os::windows::{
+            ffi::OsStrExt,
+            io::{AsRawHandle, RawHandle},
+        },
+        ptr,
+    };
+
+    // FILE_RENAME_INFO. A zero-initialized buffer requests no replacement and
+    // uses the full destination path with a null RootDirectory.
+    #[repr(C)]
+    struct RenameInfo {
+        flags: u32,
+        directory: RawHandle,
+        name_bytes: u32,
+        name: u16,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetFileInformationByHandle(
+            file: RawHandle,
+            class: i32,
+            data: *const std::ffi::c_void,
+            size: u32,
+        ) -> i32;
+    }
+    const FILE_RENAME_INFO_CLASS: i32 = 3;
+    let name: Vec<_> = destination.as_os_str().encode_wide().collect();
+    if !destination.is_absolute() || name.contains(&0) || name.len() > 32_767 {
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let name_bytes = name.len() * size_of::<u16>();
+    let size =
+        (offset_of!(RenameInfo, name) + name_bytes + size_of::<u16>()).max(size_of::<RenameInfo>());
+    let mut buffer = vec![0usize; size.div_ceil(size_of::<usize>())];
+    let data = buffer.as_mut_ptr().cast::<RenameInfo>();
+    // SAFETY: the buffer is aligned, large enough for the header, name and
+    // terminator, and stays alive through the synchronous system call.
+    let result = unsafe {
+        ptr::addr_of_mut!((*data).name_bytes).write(name_bytes as u32);
+        ptr::copy_nonoverlapping(name.as_ptr(), ptr::addr_of_mut!((*data).name), name.len());
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FILE_RENAME_INFO_CLASS,
+            data.cast(),
+            size as u32,
+        )
+    };
+    if result == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(feature = "windows-transaction")]
+pub fn snapshot_matches(file: &File, expected: [u8; 32]) -> std::io::Result<bool> {
+    use sha2::{Digest, Sha256};
+
+    let mut reader = file.take(MAX_SNAPSHOT_BYTES as u64 + 1);
+    let mut hasher = Sha256::new();
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let count = match reader.read(&mut buffer) {
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if count == 0 {
+            break;
+        }
+        hasher.update(&buffer[..count]);
+    }
+    Ok(reader.limit() != 0 && <[u8; 32]>::from(hasher.finalize()) == expected)
+}
+
 pub(crate) fn open_directory_for_sync(path: &Path) -> Result<File, StorageError> {
     let directory = OpenOptions::new()
         .write(true)

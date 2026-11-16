@@ -168,7 +168,9 @@ fn transactional_replace_probe(
         park_transaction_probe_at("NativeFilesVerified")
     })?;
     park_transaction_probe_at("BeforeNativeCommit")?;
-    fence(Box::new(|| prepared.commit()))?;
+    fence(Box::new(|| {
+        prepared.commit(|| park_transaction_probe_at("OriginalDisplaced"))
+    }))?;
     park_transaction_probe_at("AfterNativeCommit")
 }
 
@@ -326,6 +328,58 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
     for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime, LateChange::Candidate, LateChange::MoveAway] {
         assert_transaction_preserves_late_change(change);
     }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
+    use vault_application::storage::StorageError;
+    let directory = tempfile::tempdir().unwrap();
+    let name = "synthetic.kdbx";
+    let path = directory.path().join(name);
+    std::fs::write(&path, b"original").unwrap();
+    let transaction = open_transaction(&path, |mutation| {
+        publish(
+            mutation,
+            |action| action(),
+            |point| {
+                if point == "OriginalDisplaced" {
+                    use std::io::Write;
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .open(&path)?
+                        .write_all(b"external")?;
+                }
+                Ok(())
+            },
+        )
+    })
+    .unwrap();
+    let base = transaction.read_snapshot(name).unwrap();
+    assert_eq!(
+        transaction.commit(name, b"candidate", Some(base.version)),
+        Err(StorageError::Conflict)
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"external");
+    use sha2::{Digest, Sha256};
+    let key = Sha256::digest(name.as_bytes());
+    let backup = directory
+        .path()
+        .join(format!(".keeplune-backup-{key:x}.kdbx"));
+    let displaced = directory.path().join(".keeplune-transaction.restore");
+    assert_eq!(std::fs::read(&backup).unwrap(), b"original");
+    assert_eq!(std::fs::read(&displaced).unwrap(), b"original");
+    assert_eq!(transaction.recover(name), Err(StorageError::Conflict));
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(&displaced).unwrap();
+    vault_storage::windows_transaction::restore_displaced_name(
+        &path,
+        windows_publication::transaction_file_stamp,
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    assert_eq!(std::fs::read(&backup).unwrap(), b"original");
 }
 
 #[cfg(all(test, windows))]
@@ -667,6 +721,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         ("BeforePublish", Recovery::Aborted, false),
         ("NativeFilesVerified", Recovery::Aborted, false),
         ("BeforeNativeCommit", Recovery::Aborted, false),
+        ("OriginalDisplaced", Recovery::Aborted, false),
         ("AfterNativeCommit", Recovery::Published, true),
         ("Published", Recovery::Published, true),
         ("DirectorySynced", Recovery::Published, true),
@@ -737,6 +792,24 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
         terminated.unwrap();
         assert!(!status.success(), "checkpoint {point:?}");
+        if point == "OriginalDisplaced" {
+            assert!(!path.exists());
+            let other = directory.path().join("different.kdbx");
+            assert!(matches!(
+                vault_storage::windows_transaction::restore_displaced_name(
+                    &other,
+                    windows_publication::transaction_file_stamp,
+                ),
+                Err(StorageError::Conflict)
+            ));
+            assert!(!other.exists());
+            vault_storage::windows_transaction::restore_displaced_name(
+                &path,
+                windows_publication::transaction_file_stamp,
+            )
+            .unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
+        }
         assert_eq!(
             transaction.recover(name).unwrap(),
             outcome,
@@ -749,7 +822,12 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             "checkpoint {point:?}"
         );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
-        assert!(!directory.path().join(".keeplune-transaction.displaced").exists());
+        assert!(
+            !directory
+                .path()
+                .join(".keeplune-transaction.restore")
+                .exists()
+        );
         if client.is_some() {
             run_client("db-info", &path, &[]);
         }
@@ -1546,26 +1624,14 @@ fn windows_writer_directory_available(path: &std::path::Path) -> bool {
 
 #[cfg(all(windows, feature = "windows-local-write"))]
 fn windows_writable_handle(path: &std::path::Path) -> Option<std::fs::File> {
-    use std::os::windows::{fs::{MetadataExt, OpenOptionsExt}, io::{AsRawHandle, RawHandle}};
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn GetVolumeInformationByHandleW(
-            file: RawHandle,
-            volume_name: *mut u16,
-            volume_name_len: u32,
-            serial: *mut u32,
-            max_component: *mut u32,
-            flags: *mut u32,
-            filesystem_name: *mut u16,
-            filesystem_name_len: u32,
-        ) -> i32;
-    }
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
     const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
     const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
-    const FILE_SUPPORTS_TRANSACTIONS: u32 = 0x00200000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const DELETE: u32 = 0x0001_0000;
     let file = std::fs::OpenOptions::new()
-        .write(true)
+        .access_mode(GENERIC_WRITE | DELETE)
         .share_mode(7)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
@@ -1573,17 +1639,7 @@ fn windows_writable_handle(path: &std::path::Path) -> Option<std::fs::File> {
     if !file.metadata().is_ok_and(|info| {
         info.is_file()
             && info.file_attributes() & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT) == 0
-    })
-    {
-        return None;
-    }
-    let mut flags = 0;
-    let null = std::ptr::null_mut();
-    // SAFETY: file is live and only the writable flags output is requested.
-    if unsafe {
-        GetVolumeInformationByHandleW(file.as_raw_handle(), null, 0,
-            std::ptr::null_mut(), std::ptr::null_mut(), &mut flags, null, 0)
-    } == 0 || flags & FILE_SUPPORTS_TRANSACTIONS == 0 {
+    }) {
         return None;
     }
     Some(file)
