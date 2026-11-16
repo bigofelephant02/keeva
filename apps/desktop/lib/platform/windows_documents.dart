@@ -20,18 +20,9 @@ class WindowsDocumentFiles
   const WindowsDocumentFiles();
   static const channel = MethodChannel('dev.keeplune/windows');
 
-  Future<SelectedDocument> _resolve(String path) async {
-    var type = await FileSystemEntity.type(path);
-    if (type == FileSystemEntityType.notFound) {
-      final restored = await channel.invokeMethod<bool>(
-        'restoreDisplacedDocument',
-        {'id': path},
-      );
-      if (restored == true) type = await FileSystemEntity.type(path);
-    }
-    if (type != FileSystemEntityType.file) {
-      throw const PlatformFailure.reselectVault();
-    }
+  // Windows paths carry the platform reference. The shared Rust open
+  // operation validates access and reconciles interrupted publications.
+  SelectedDocument _reference(String path) {
     final file = File(path);
     return SelectedDocument(path, file.uri.pathSegments.last, path);
   }
@@ -39,17 +30,17 @@ class WindowsDocumentFiles
   @override
   Future<SelectedDocument?> choose({String? currentSelection}) async {
     final path = await channel.invokeMethod<String>('chooseVault');
-    return path == null ? null : _resolve(path);
+    return path == null ? null : _reference(path);
   }
 
   @override
   Future<SelectedDocument> reopen(
     String reference, {
     String? currentSelection,
-  }) => _resolve(reference);
+  }) async => _reference(reference);
 
   @override
-  Future<SelectedDocument> refresh(String selectionId) => _resolve(selectionId);
+  Future<SelectedDocument> refresh(String selectionId) async => _reference(selectionId);
 
   @override
   Future<void> release(String selection) async {}
@@ -62,7 +53,7 @@ class WindowsDocumentFiles
     } on FileSystemException {
       throw const PlatformFailure.reselectVault();
     }
-    final file = await _resolve(reference);
+    final file = _reference(reference);
     final writable = await channel.invokeMethod<bool>(
       'documentWriteAvailable',
       {'id': file.id},

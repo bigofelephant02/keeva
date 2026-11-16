@@ -331,6 +331,31 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
 }
 
 #[cfg(all(test, windows))]
+fn persisted_windows_recent(path: &std::path::Path) -> String {
+    use crate::api;
+    let store = tempfile::tempdir().unwrap();
+    let store = store.path().to_str().unwrap().to_owned();
+    api::remember_recent_vault(
+        store.clone(),
+        api::BridgeRecentVault {
+            reference: path.canonicalize().unwrap().to_str().unwrap().to_owned(),
+            filename: path.file_name().unwrap().to_str().unwrap().to_owned(),
+            directory: None,
+            title: None,
+            format: None,
+            read_only: false,
+        },
+    )
+    .unwrap();
+    let records = api::recent_vaults(store, None).unwrap().unwrap();
+    api::startup_recent_vault(
+        true,
+        records.into_iter().map(|record| record.reference).collect(),
+    )
+    .unwrap()
+}
+
+#[cfg(all(test, windows))]
 #[test]
 fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     use vault_application::storage::StorageError;
@@ -373,12 +398,24 @@ fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     assert_eq!(transaction.recover(name), Err(StorageError::Conflict));
     std::fs::remove_file(&path).unwrap();
     std::fs::remove_file(&displaced).unwrap();
-    vault_storage::windows_transaction::restore_displaced_name(
-        &path,
-        windows_publication::transaction_file_stamp,
-    )
-    .unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), b"original");
+    assert_eq!(
+        vault_storage::windows_transaction::restore_displaced_name(
+            &path,
+            windows_publication::transaction_file_stamp,
+        ),
+        Err(StorageError::RecoveryRequired)
+    );
+    assert!(!path.exists());
+    // A byte-identical copy does not prove the original file was displaced.
+    std::fs::copy(&backup, &displaced).unwrap();
+    assert_eq!(
+        vault_storage::windows_transaction::restore_displaced_name(
+            &path,
+            windows_publication::transaction_file_stamp,
+        ),
+        Err(StorageError::Conflict)
+    );
+    assert!(!path.exists());
     assert_eq!(std::fs::read(&backup).unwrap(), b"original");
 }
 
@@ -397,6 +434,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     std::fs::write(&path, b"original").unwrap();
+    let recent = matches!(change, LateChange::MoveAway).then(|| persisted_windows_recent(&path));
     let moved = directory.path().join("externally-moved.kdbx");
     let external: &[u8] = match change {
         LateChange::Rewrite => b"external",
@@ -436,8 +474,14 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
-    if matches!(change, LateChange::MoveAway) {
+    if let Some(reference) = recent {
         assert!(!path.exists(), "publication recreated the moved target");
+        assert_eq!(std::fs::read(&moved).unwrap(), external);
+        let host = crate::api::create_document_host().unwrap();
+        let opened = crate::api::open_document_source(host, reference);
+        crate::api::close_document_host(host).unwrap();
+        assert_eq!(opened, Err(Error::RecoveryRequired));
+        assert!(!path.exists(), "recent reopen recreated the moved target");
         assert_eq!(std::fs::read(&moved).unwrap(), external);
     } else {
         assert_eq!(std::fs::read(&path).unwrap(), external, "late external write was lost");
@@ -728,6 +772,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         ("Cleaned", Recovery::Clean, true),
     ] {
         let base = transaction.read_snapshot(name).unwrap();
+        let recent = (point == "OriginalDisplaced").then(|| persisted_windows_recent(&path));
         let staged = if base.bytes == candidate {
             &next
         } else {
@@ -792,7 +837,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
         terminated.unwrap();
         assert!(!status.success(), "checkpoint {point:?}");
-        if point == "OriginalDisplaced" {
+        if let Some(reference) = recent {
             assert!(!path.exists());
             let other = directory.path().join("different.kdbx");
             assert!(matches!(
@@ -803,11 +848,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 Err(StorageError::Conflict)
             ));
             assert!(!other.exists());
-            vault_storage::windows_transaction::restore_displaced_name(
-                &path,
-                windows_publication::transaction_file_stamp,
-            )
-            .unwrap();
+            let host = crate::api::create_document_host().unwrap();
+            let source = crate::api::open_document_source(host, reference).unwrap();
+            crate::api::adopt_vault_source(host, source, None).unwrap();
+            let attempt = crate::api::prepare_unlock_attempt(host, source).unwrap();
+            let result =
+                crate::api::unlock_vault(host, source, "fixture-only".to_owned(), false, attempt);
+            crate::api::close_document_host(host).unwrap();
+            assert!(result.unwrap().session_handle != 0);
             assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
         }
         assert_eq!(
@@ -1711,7 +1759,19 @@ pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> 
         options.share_mode(FILE_SHARE_READ);
         options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
     }
-    let file = options.open(path).map_err(|_| Error::NotFound)?;
+    let file = options.open(path).map_err(|error| {
+        #[cfg(windows)]
+        match error.kind() {
+            std::io::ErrorKind::NotFound => Error::NotFound,
+            std::io::ErrorKind::PermissionDenied => Error::PermissionDenied,
+            _ => Error::StorageUnavailable,
+        }
+        #[cfg(unix)]
+        {
+            let _ = error;
+            Error::NotFound
+        }
+    })?;
     let metadata = file.metadata().map_err(|_| Error::NotFound)?;
     if !metadata.is_file() {
         return Err(Error::InvalidDatabase);
@@ -1772,7 +1832,13 @@ fn opened_document_path(file: &std::fs::File) -> Result<std::path::PathBuf, Erro
 #[cfg(any(unix, windows))]
 pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
-    let mut file = open_regular_document(path)?;
+    let opened = open_regular_document(path);
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+    let opened = match opened {
+        Err(Error::NotFound) => reopen_windows_document(path),
+        result => result,
+    };
+    let mut file = opened?;
     #[cfg(windows)]
     let selected = SelectedDocument {
         path: opened_document_path(&file)?,
@@ -1833,6 +1899,25 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
         let _ = host.source_revoke(source);
     }
     result
+}
+
+#[cfg(all(windows, any(test, feature = "windows-local-write")))]
+fn reopen_windows_document(path: &str) -> Result<std::fs::File, Error> {
+    use vault_application::storage::StorageError;
+    match vault_storage::windows_transaction::restore_displaced_name(
+        std::path::Path::new(path),
+        windows_publication::transaction_file_stamp,
+    ) {
+        Ok(()) | Err(StorageError::NotFound | StorageError::InvalidLocator) => {
+            // The name may also have appeared because an outside save finished.
+            open_regular_document(path)
+        }
+        Err(StorageError::Conflict) => Err(Error::Conflict),
+        Err(StorageError::RecoveryRequired) => Err(Error::RecoveryRequired),
+        Err(StorageError::CommitUncertain) => Err(Error::CommitUncertain),
+        Err(StorageError::ResourceLimit) => Err(Error::ResourceLimit),
+        Err(_) => Err(Error::StorageUnavailable),
+    }
 }
 
 #[cfg(not(any(unix, windows)))]

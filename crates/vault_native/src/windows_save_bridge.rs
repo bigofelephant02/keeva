@@ -87,32 +87,6 @@ pub unsafe extern "C" fn kl_windows_document_write_available(
     })
 }
 
-/// Reopen-time reconciliation of an interrupted no-clobber rename.
-/// Leaves the saved intent for authenticated recovery or cleanup.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_windows_restore_displaced_document(
-    selection: *const u8,
-    length: usize,
-) -> u32 {
-    guard(|| {
-        #[cfg(feature = "windows-local-write")]
-        {
-            let selection = unsafe { crate::bytes(selection, length, PATH_BYTES)? };
-            let path = std::str::from_utf8(selection).map_err(|_| Status::InvalidArgument)?;
-            vault_storage::windows_transaction::restore_displaced_name(
-                std::path::Path::new(path),
-                crate::document_entry::windows_publication::transaction_file_stamp,
-            )
-            .map_err(crate::recovery_inspection::storage_status)
-        }
-        #[cfg(not(feature = "windows-local-write"))]
-        {
-            let _ = (selection, length);
-            Err(Status::UnsupportedFormat)
-        }
-    })
-}
-
 #[cfg(feature = "windows-local-write")]
 #[repr(C)]
 pub struct WindowsEditingIdentity {

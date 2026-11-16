@@ -2802,6 +2802,10 @@ enum BridgeReadError {
   resourceLimit,
   internal,
   retirementUnconfirmed,
+  permissionDenied,
+  storageUnavailable,
+  recoveryRequired,
+  commitUncertain,
 }
 
 /// Non-sensitive restrictions from the authoritative Core session.

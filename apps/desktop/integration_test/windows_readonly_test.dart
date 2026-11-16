@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/application/app_entry.dart';
+import 'package:keeplune/application/document_vaults.dart';
+import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/document_files.dart';
@@ -143,6 +145,63 @@ void main() {
     expect(password, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Windows recent reopen preserves an externally moved vault', (_) async {
+    const fixture = String.fromEnvironment('KEELUNE_SYNTHETIC_FIXTURE');
+    expect(fixture, isNotEmpty);
+    await runtime.initialize();
+    final directory = await Directory.systemTemp.createTemp('keelune-recent-moved-');
+    addTearDown(() => directory.delete(recursive: true));
+
+    const name = 'synthetic.kdbx';
+    final original = await File(fixture).copy('${directory.path}/$name');
+    final previous = await original.readAsBytes();
+    final scope = sha256.convert(utf8.encode(name));
+    final digest = sha256.convert(previous);
+    final journal = [
+      ...ascii.encode('KLSTORE2'),
+      ...scope.bytes,
+      1,
+      ...digest.bytes,
+      ...digest.bytes,
+    ];
+    final intent = await File('${directory.path}/.keeplune-transaction.intent')
+        .writeAsBytes([...journal, ...sha256.convert(journal).bytes], flush: true);
+    final staged = await File('${directory.path}/.keeplune-transaction.new')
+        .writeAsBytes(previous, flush: true);
+    final backup = await File('${directory.path}/.keeplune-backup-$scope.kdbx')
+        .writeAsBytes(previous, flush: true);
+
+    final files = production.vaultFiles! as DocumentFiles;
+    final history = RustRecentVaults(
+      directory: () async => directory.path,
+      files: files as VaultFileReferenceAccess,
+    );
+    await history.remember(VaultLocation(selection: original.path, name: name));
+    final moved = await original.rename('${directory.path}/externally-moved.kdbx');
+    final window = WindowSessionController();
+    final model = DocumentVaults(
+      files,
+      windowSession: window,
+      recentHistory: history,
+      resolveConflict: (_) async => fail('unexpected save conflict dialog'),
+      prepareReplacement: (_) async => true,
+    );
+    addTearDown(() {
+      model.dispose();
+      window.dispose();
+    });
+    await model.vaultOpenFlow.refreshRecent();
+    final recent = model.vaultOpenFlow.recentVaults.single;
+    expect(await model.vaultOpenFlow.requestRecent(recent.id), isFalse);
+    expect(model.error, contains('备份和恢复记录已保留'));
+    expect(model.canReselect, isFalse);
+    expect(await original.exists(), isFalse);
+    expect(await moved.readAsBytes(), previous);
+    expect(await backup.readAsBytes(), previous);
+    expect(await staged.exists(), isTrue);
+    expect(await intent.exists(), isTrue);
   });
 
   testWidgets('Windows host opens a synthetic read-only vault', (_) async {

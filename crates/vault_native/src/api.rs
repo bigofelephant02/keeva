@@ -167,6 +167,10 @@ pub enum BridgeReadError {
     ResourceLimit,
     Internal,
     RetirementUnconfirmed,
+    PermissionDenied,
+    StorageUnavailable,
+    RecoveryRequired,
+    CommitUncertain,
 }
 
 impl From<vault_domain::CoreError> for BridgeReadError {

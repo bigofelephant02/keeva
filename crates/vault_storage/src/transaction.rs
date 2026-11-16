@@ -13,7 +13,7 @@ use vault_application::{
         StorageError, StorageProvider, StorageVersion,
     },
 };
-const JOURNAL_BYTES: usize = 137;
+const JOURNAL_BYTES: usize = 161;
 type Hash = [u8; 32];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -47,6 +47,16 @@ pub(crate) struct Stamp {
     pub(crate) changed: (i64, i64),
 }
 
+#[cfg(all(windows, feature = "windows-transaction"))]
+impl Stamp {
+    fn file_identity(&self) -> [u8; 24] {
+        let mut bytes = [0; 24];
+        bytes[..8].copy_from_slice(&self.dev.to_le_bytes());
+        bytes[8..].copy_from_slice(&self.file_id);
+        bytes
+    }
+}
+
 pub(crate) struct Loaded {
     pub(crate) bytes: Vec<u8>,
     pub(crate) stamp: Stamp,
@@ -56,11 +66,14 @@ struct Intent {
     scope: Option<Hash>,
     old: Option<Hash>,
     new: Hash,
+    old_file_identity: Option<[u8; 24]>,
 }
 
 impl Intent {
     fn encode(&self) -> Vec<u8> {
-        let mut bytes = if self.scope.is_some() {
+        let mut bytes = if self.old_file_identity.is_some() {
+            b"KLSTORE3".to_vec()
+        } else if self.scope.is_some() {
             b"KLSTORE2".to_vec()
         } else {
             b"KLSTORE1".to_vec()
@@ -71,6 +84,9 @@ impl Intent {
         bytes.push(u8::from(self.old.is_some()));
         bytes.extend_from_slice(&self.old.unwrap_or([0; 32]));
         bytes.extend_from_slice(&self.new);
+        if let Some(identity) = self.old_file_identity {
+            bytes.extend_from_slice(&identity);
+        }
         let hash = Sha256::digest(&bytes);
         bytes.extend_from_slice(&hash);
         bytes
@@ -78,7 +94,7 @@ impl Intent {
     fn decode(bytes: &[u8]) -> Result<Self, StorageError> {
         let scope = match (bytes.len(), bytes.get(..8)) {
             (105, Some(b"KLSTORE1")) => None,
-            (137, Some(b"KLSTORE2")) => Some(
+            (137, Some(b"KLSTORE2")) | (161, Some(b"KLSTORE3")) => Some(
                 bytes[8..40]
                     .try_into()
                     .map_err(|_| StorageError::RecoveryRequired)?,
@@ -94,7 +110,7 @@ impl Intent {
         let old: Hash = bytes[offset + 1..offset + 33]
             .try_into()
             .map_err(|_| StorageError::RecoveryRequired)?;
-        if bytes[offset] == 0 && old != [0; 32] {
+        if bytes[offset] == 0 && (old != [0; 32] || bytes.len() == 161) {
             return Err(StorageError::RecoveryRequired);
         }
         Ok(Self {
@@ -103,6 +119,15 @@ impl Intent {
             new: bytes[offset + 33..offset + 65]
                 .try_into()
                 .map_err(|_| StorageError::RecoveryRequired)?,
+            old_file_identity: if bytes.len() == 161 {
+                Some(
+                    bytes[105..129]
+                        .try_into()
+                        .map_err(|_| StorageError::RecoveryRequired)?,
+                )
+            } else {
+                None
+            },
         })
     }
 }
@@ -334,6 +359,10 @@ impl<D: Directory> Transaction<D> {
             scope: paths.scope,
             old: current.as_ref().map(|file| file.stamp.hash),
             new: Sha256::digest(bytes).into(),
+            #[cfg(all(windows, feature = "windows-transaction"))]
+            old_file_identity: expected_stamp.as_ref().map(Stamp::file_identity),
+            #[cfg(not(all(windows, feature = "windows-transaction")))]
+            old_file_identity: None,
         };
         self.directory
             .write_synced(&paths.intent_new, &intent.encode())?;
@@ -424,6 +453,9 @@ impl<D: Directory> Transaction<D> {
             return Err(StorageError::Conflict);
         }
         let old = intent.old.ok_or(StorageError::NotFound)?;
+        let identity = intent
+            .old_file_identity
+            .ok_or(StorageError::RecoveryRequired)?;
         let candidate = self
             .directory
             .load(&paths.new, MAX_SNAPSHOT_BYTES)?
@@ -435,7 +467,13 @@ impl<D: Directory> Transaction<D> {
         let displaced = self
             .directory
             .load(&paths.restore, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp);
+            .map(|file| file.stamp)
+            .ok_or(StorageError::RecoveryRequired)?;
+        // The intent is durable before the first rename. Only the exact old
+        // file at the displacement name proves that publication passed it.
+        if displaced.file_identity() != identity || displaced.hash != old {
+            return Err(StorageError::Conflict);
+        }
         let backup = self
             .directory
             .load(&paths.backup, MAX_SNAPSHOT_BYTES)?
@@ -443,26 +481,8 @@ impl<D: Directory> Transaction<D> {
         if backup.stamp.hash != old {
             return Err(StorageError::Conflict);
         }
-        let restored = if let Some(displaced) = displaced.filter(|stamp| stamp.hash == old) {
-            displaced
-        } else {
-            // The intent and backup were synced before the first rename.
-            // They also cover a lost displacement or partial restore stage.
-            self.directory.remove(&paths.restore)?;
-            self.directory.write_synced(&paths.restore, &backup.bytes)?;
-            drop(backup);
-            let staged = self
-                .directory
-                .load(&paths.restore, MAX_SNAPSHOT_BYTES)?
-                .map(|file| file.stamp)
-                .ok_or(StorageError::RecoveryRequired)?;
-            if staged.hash != old {
-                return Err(StorageError::Conflict);
-            }
-            staged
-        };
         self.directory
-            .restore_observed(&paths.restore, &paths.target, &restored)?;
+            .restore_observed(&paths.restore, &paths.target, &displaced)?;
         self.directory.sync().map_err(uncertain)
     }
     /// Reconcile only this create-only candidate. Validate before cleanup or
@@ -817,6 +837,7 @@ mod create_only_recovery_tests {
                 scope: paths.scope,
                 old: None,
                 new: Sha256::digest(NEW).into(),
+                old_file_identity: None,
             };
             if kind == "replace" {
                 intent.old = Some(Sha256::digest(b"old protected bytes").into());
@@ -866,6 +887,7 @@ mod create_only_recovery_tests {
             scope: paths.scope,
             old: None,
             new: Sha256::digest(NEW).into(),
+            old_file_identity: None,
         };
         fs::write(dir.path().join(&paths.intent), intent.encode()).unwrap();
         fs::write(dir.path().join(&paths.new), NEW).unwrap();
@@ -888,6 +910,7 @@ mod create_only_recovery_tests {
             scope: paths.scope,
             old: None,
             new: Sha256::digest(NEW).into(),
+            old_file_identity: None,
         };
         fs::write(dir.path().join(&paths.intent_new), intent.encode()).unwrap();
         fs::write(dir.path().join(&paths.new), NEW).unwrap();
@@ -910,6 +933,7 @@ mod create_only_recovery_tests {
             scope: paths.scope,
             old: None,
             new: Sha256::digest(NEW).into(),
+            old_file_identity: None,
         };
         fs::write(dir.path().join(&paths.intent), intent.encode()).unwrap();
         fs::write(dir.path().join(NAME), NEW).unwrap();

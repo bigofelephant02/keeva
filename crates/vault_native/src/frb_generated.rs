@@ -6488,6 +6488,10 @@ impl SseDecode for crate::api::BridgeReadError {
             10 => crate::api::BridgeReadError::ResourceLimit,
             11 => crate::api::BridgeReadError::Internal,
             12 => crate::api::BridgeReadError::RetirementUnconfirmed,
+            13 => crate::api::BridgeReadError::PermissionDenied,
+            14 => crate::api::BridgeReadError::StorageUnavailable,
+            15 => crate::api::BridgeReadError::RecoveryRequired,
+            16 => crate::api::BridgeReadError::CommitUncertain,
             _ => unreachable!("Invalid variant for BridgeReadError: {}", inner),
         };
     }
@@ -9732,6 +9736,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeReadError {
             Self::ResourceLimit => 10.into_dart(),
             Self::Internal => 11.into_dart(),
             Self::RetirementUnconfirmed => 12.into_dart(),
+            Self::PermissionDenied => 13.into_dart(),
+            Self::StorageUnavailable => 14.into_dart(),
+            Self::RecoveryRequired => 15.into_dart(),
+            Self::CommitUncertain => 16.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -11805,6 +11813,10 @@ impl SseEncode for crate::api::BridgeReadError {
                 crate::api::BridgeReadError::ResourceLimit => 10,
                 crate::api::BridgeReadError::Internal => 11,
                 crate::api::BridgeReadError::RetirementUnconfirmed => 12,
+                crate::api::BridgeReadError::PermissionDenied => 13,
+                crate::api::BridgeReadError::StorageUnavailable => 14,
+                crate::api::BridgeReadError::RecoveryRequired => 15,
+                crate::api::BridgeReadError::CommitUncertain => 16,
                 _ => {
                     unimplemented!("");
                 }
