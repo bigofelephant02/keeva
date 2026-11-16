@@ -70,12 +70,14 @@ HistoryDialog entryHistoryDialog({
     refreshRevision: () => read(() async => (await access.detail(id)).revision.toInt()),
     restore: restore,
     remove: remove,
-    copyField: (index, revision, name, fieldIsCurrent) => access.copyHistoryField(
-      id,
-      revision,
-      index,
-      name,
-      isSelected: () => isCurrent() && fieldIsCurrent(),
-    ),
+    copyField: access.canCopy
+        ? (index, revision, name, fieldIsCurrent) => access.copyHistoryField(
+              id,
+              revision,
+              index,
+              name,
+              isSelected: () => isCurrent() && fieldIsCurrent(),
+            )
+        : null,
   );
 }

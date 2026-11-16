@@ -574,14 +574,6 @@ uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
  const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
 #ifdef _WIN32
-/* Selects a UTF-8 backup directory (empty: default) and returns its snapshot.
- * The caller must supply a 128 KiB output buffer before changing the selection. */
-uint32_t kl_windows_backup_location_select(const uint8_t *directory, size_t directory_len,
-    const uint8_t *reference, size_t reference_len,
-    uint8_t *buffer, size_t capacity, size_t *out_len, uint8_t *flags);
-/* Writes a UTF-8 display path and flags (bit 0: default, bit 1: available). */
-uint32_t kl_windows_backup_location_snapshot(const uint8_t *directory, size_t directory_len,
-    uint8_t *buffer, size_t capacity, size_t *out_len, uint8_t *flags);
 /* One-shot create-only attachment output for an active Windows session. */
 uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
     const uint8_t *path, size_t path_len, uint64_t *registration);

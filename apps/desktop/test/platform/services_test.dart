@@ -158,10 +158,18 @@ void main() {
     }
   });
 
+  test('Windows and Android omit retired platform capabilities', () {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+      final services = createPlatformServices(platform);
+      expect(services.clipboard, isNull);
+      expect(services.systemLockEvents, isNull);
+      expect(services.backupLocationAccess, isNull);
+    }
+  });
+
   for (final platform in [
     TargetPlatform.macOS,
     TargetPlatform.linux,
-    TargetPlatform.android,
   ]) {
     test(
       '${platform.name} composes a clipboard that revokes pending reads',
@@ -185,6 +193,7 @@ void main() {
             'clipboardContext' => 'synthetic-generation',
             'copyText' || 'copySensitiveText' => true,
             'clearSensitiveClipboard' => true,
+            'clipboardNoticeSeconds' => null,
             _ => fail('Unexpected clipboard operation'),
           };
         });
@@ -210,6 +219,7 @@ void main() {
           'clearSensitiveClipboard',
           if (native) 'clipboardContext',
           native ? 'copyText' : 'copySensitiveText',
+          'clipboardNoticeSeconds',
         ]);
       },
     );

@@ -6,42 +6,16 @@ import android.graphics.Color
 import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 
 class MainActivity : FlutterActivity() {
-    private var contentActions: ContentActions? = null
     private var documents: VaultDocuments? = null
-    private var sessionLockEvents: SessionLockEvents? = null
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        engine.platformViewsController.registry.registerViewFactory(
-            "dev.keeplune/android-secure-input",
-            SecureInputFactory(engine.dartExecutor.binaryMessenger),
-        )
-        contentActions = ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
+        // TODO: Bind native secure input and direct Rust system-lock retirement.
+        ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
         documents = VaultDocuments(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/documents"))
-        sessionLockEvents = SessionLockEvents(
-            applicationContext,
-            EventChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/session-lock"),
-        )
     }
 
-    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
-        sessionLockEvents?.dispose()
-        sessionLockEvents = null
-        super.cleanUpFlutterEngine(engine)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        contentActions?.clearExpired()
-        sessionLockEvents?.reportIfLocked()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) contentActions?.clearExpired()
-    }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         if (documents?.onResult(requestCode, resultCode, data) != true) super.onActivityResult(requestCode, resultCode, data)
     }

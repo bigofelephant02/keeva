@@ -1,15 +1,7 @@
 package dev.keeplune.keeplune
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.PersistableBundle
 import io.flutter.plugin.common.MethodChannel
-import java.util.UUID
 
 /** Narrow OS adapter. Never stores vault state, field history or copied text. */
 class ContentActions(private val activity: Activity, channel: MethodChannel) {
@@ -21,13 +13,7 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
         if (!activity.hasWindowFocus() || uri.scheme?.lowercase() !in listOf("https", "http") || uri.host.isNullOrBlank() || uri.userInfo != null) false
         else { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addCategory(android.content.Intent.CATEGORY_BROWSABLE)); true }
     } catch (_: Exception) { false }
-    private val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    private val handler = Handler(Looper.getMainLooper())
-    private var owned: String? = null
-    private var expires = 0L
-    private var cleared = false
     private val preferences = activity.getSharedPreferences("app-preferences", Activity.MODE_PRIVATE)
-    private val ownerKey = "dev.keeplune.clipboard.owner"
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -59,81 +45,9 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
                 "readPreferences" -> try {
                     result.success(preferences.getString("value", null))
                 } catch (_: Exception) { result.error("preferences", "无法读取设置。", null) }
-                "clearSensitiveClipboard" -> {
-                    result.success(clearOwned())
-                }
-                "clipboardNoticeSeconds" -> {
-                    val nonce = owned
-                    val remaining = expires - android.os.SystemClock.elapsedRealtime()
-                    val seconds = try {
-                        if (nonce == null) { if (cleared) 0L else null }
-                        else if (remaining <= 0 || !activity.hasWindowFocus() ||
-                            clipboard.primaryClipDescription?.extras?.getString(ownerKey) != nonce) null
-                        else (remaining + 999) / 1000
-                    } catch (_: Exception) { null }
-                    result.success(seconds)
-                }
-                "copySensitiveText" -> try {
-                    val text = call.argument<String>("text") ?: throw IllegalArgumentException()
-                    require(activity.hasWindowFocus())
-                    val nonce = UUID.randomUUID().toString()
-                    val clip = ClipData.newPlainText("Keelune", text)
-                    clip.description.extras = PersistableBundle().apply {
-                        putBoolean("android.content.extra.IS_SENSITIVE", true)
-                        putString(ownerKey, nonce)
-                    }
-                    val rawStart = call.argument<Any>("notBeforeUnixSeconds")
-                    val rawEnd = call.argument<Any>("notAfterUnixSeconds")
-                    require(rawStart == null || rawStart is Int || rawStart is Long)
-                    require(rawEnd == null || rawEnd is Int || rawEnd is Long)
-                    val start = (rawStart as? Number)?.toLong() ?: throw IllegalArgumentException()
-                    val end = (rawEnd as? Number)?.toLong() ?: throw IllegalArgumentException()
-                    val now = System.currentTimeMillis()
-                    val unixSeconds = now / 1000L
-                    require(start in 0..unixSeconds && end > unixSeconds)
-                    val remaining = Math.subtractExact(Math.multiplyExact(end, 1000L), now)
-                    val deadline = Math.addExact(android.os.SystemClock.elapsedRealtime(), remaining)
-                    clipboard.setPrimaryClip(clip)
-                    cleared = false
-                    owned = nonce
-                    expires = deadline
-                    handler.postDelayed(
-                        { clearExpired() },
-                        maxOf(0L, deadline - android.os.SystemClock.elapsedRealtime())
-                    )
-                    result.success(true)
-                } catch (_: Exception) { result.error("clipboard", "未能复制，请重试。", null) }
+                // TODO: Bind a clipboard with native write-time revocation.
                 else -> result.notImplemented()
             }
-        }
-    }
-    private fun clearOwned(): Boolean {
-        cleared = false
-        if (owned == null) return true
-        expires = 0L
-        return clearExpired(report = false)
-    }
-
-    // Background restrictions can prevent observation; retry on resume. Never
-    // clear a clip that was replaced by another app or a newer copy gesture.
-    fun clearExpired(report: Boolean = true): Boolean {
-        val nonce = owned ?: return true
-        if (android.os.SystemClock.elapsedRealtime() < expires) return false
-        return try {
-            if (!activity.hasWindowFocus()) return false
-            val description = clipboard.primaryClipDescription
-            if (description?.extras?.getString(ownerKey) != nonce) {
-                if (description == null && clipboard.hasPrimaryClip()) return false
-                owned = null
-                return true
-            }
-            if (Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
-            else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-            owned = null
-            cleared = report
-            true
-        } catch (_: Exception) {
-            false
         }
     }
 }

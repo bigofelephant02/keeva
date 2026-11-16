@@ -32,8 +32,6 @@ mod recovery_inspection;
 mod windows_recovery;
 #[cfg(windows)]
 mod windows_save_bridge;
-#[cfg(windows)]
-mod windows_backup_location;
 #[cfg(all(windows, feature = "windows-write-acceptance", not(debug_assertions)))]
 compile_error!("Windows write acceptance must not be included in Release builds");
 mod frb_generated;

@@ -13,7 +13,6 @@ class WindowsDocumentFiles
         DocumentFiles,
         VaultFileReferenceAccess,
         DocumentRecoveryAccess,
-        DocumentQuickUnlockAccess,
         DocumentRecoveryCleanupAccess,
         DocumentRestoreAccess,
         DocumentEditingAccess {
@@ -68,24 +67,8 @@ class WindowsDocumentFiles
     );
   }
 
-  @override
-  Future<QuickUnlockContext> readQuickUnlockContext(
-    String selection,
-    BigInt host,
-    BigInt source,
-  ) async {
-    final available = await channel.invokeMethod<bool>(
-      'prepareQuickUnlockContext',
-      {'id': selection, 'host': host.toInt(), 'source': source.toInt()},
-    );
-    if (available == null) throw PlatformException(code: 'quick_unlock');
-    return (
-      host: host.toInt(),
-      source: source.toInt(),
-      selection: selection,
-      available: available,
-    );
-  }
+  // TODO(Windows): Supply a PIN-only quick-unlock capability that is
+  // independent of password authentication, writing and recovery.
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async => [];

@@ -376,7 +376,7 @@ class _VaultUnlockControlsState extends State<_VaultUnlockControls> {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    final available = widget.onUnlock != null;
+    final available = widget.onUnlock != null && protectedInputAvailable(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

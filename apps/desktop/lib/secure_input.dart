@@ -7,41 +7,44 @@ bool protectedInputHasFocus(BuildContext? context) =>
     context != null &&
     (SecureInputScope.read(context)?.hasFocus(context) ?? false);
 
+bool protectedInputAvailable(BuildContext context) {
+  final access = SecureInputScope.watch(context);
+  return access != null && access is! UnsupportedSecureInput;
+}
+
 Widget protectedTextField(
   TextField field, {
   Widget? visibilityControl,
   String? semanticLabel,
 }) {
   final label = semanticLabel ?? _inputLabel(field);
-  final input = Builder(
-    builder: (context) {
-      if (!field.obscureText) return field;
-      final access = SecureInputScope.watch(context);
-      if (access == null) {
-        // TODO: Bind concealed input in every host that presents this form.
-        throw UnimplementedError('SecureInputAccess is not configured for this host');
-      }
-      return access.concealedField(field, label: label);
-    },
-  );
-  if (visibilityControl == null) return input;
-  // Keep this action outside the text-input semantics proxy. On macOS that
-  // proxy hides decoration children when the ordinary editor is active.
-  return Semantics(
-    container: true,
-    explicitChildNodes: true,
-    child: Stack(
-      children: [
-        Semantics(label: label, child: input),
-        PositionedDirectional(
-          top: 0,
-          bottom: 0,
-          end: 0,
-          child: Center(child: visibilityControl),
-        ),
-      ],
-    ),
-  );
+  return Builder(builder: (context) {
+    final access = SecureInputScope.watch(context);
+    if (access == null || access is UnsupportedSecureInput) {
+      return Semantics(
+        label: label,
+        child: const Text('当前平台暂不支持安全输入'),
+      );
+    }
+    final input = field.obscureText ? access.concealedField(field, label: label) : field;
+    if (visibilityControl == null) return input;
+    // Keep this action outside the platform text-input semantics proxy.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Stack(
+        children: [
+          Semantics(label: label, child: input),
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: 0,
+            child: Center(child: visibilityControl),
+          ),
+        ],
+      ),
+    );
+  });
 }
 
 String _inputLabel(TextField field) {

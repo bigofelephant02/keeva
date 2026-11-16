@@ -83,6 +83,7 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
   retirement: (
     retire: entry.retire,
     confirmHost: null,
+    // TODO(Windows): Bind scoped recovery inspection after session retirement.
     readLockedRecovery: null,
   ),
   listen: entry.addListener,

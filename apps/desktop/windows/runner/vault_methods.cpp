@@ -9,7 +9,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <wtsapi32.h>
 #include <ctime>
 #include <cstring>
 #include <cwchar>
@@ -17,7 +16,6 @@
 #include <map>
 
 #include "utils.h"
-#include "windows_hello.h"
 #include "../../../../crates/vault_native/include/keeplune.h"
 
 namespace {
@@ -192,60 +190,6 @@ void PasteQrImage(HWND owner, Result& result) {
   }
   DecodeQrImage(bytes.data(), bytes.size(), result);
   SecureZeroMemory(bytes.data(), bytes.size());
-}
-
-void BackupLocation(HWND owner, const std::string& method, Result& result,
-                    const std::filesystem::path& root, const std::string* synthetic) {
-  const auto dll = GetModuleHandleW(L"vault_native.dll");
-  const auto read = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_snapshot)>(
-      GetProcAddress(dll, "kl_windows_backup_location_snapshot")) : nullptr;
-  const auto select = dll ? reinterpret_cast<decltype(&kl_windows_backup_location_select)>(
-      GetProcAddress(dll, "kl_windows_backup_location_select")) : nullptr;
-  std::error_code error;
-  if (root.empty() || !read || !select) {
-    result.Error("file_access");
-    return;
-  }
-  std::filesystem::create_directories(root, error);
-  const auto directory = Utf8FromUtf16(root.c_str());
-  if (error || directory.empty()) {
-    result.Error("file_access");
-    return;
-  }
-  const auto* directory_bytes = reinterpret_cast<const uint8_t*>(directory.data());
-  std::string selected;
-  if (method == "chooseBackupLocation") {
-#ifdef KEELUNE_HEADLESS_INTEGRATION
-    if (synthetic == nullptr || synthetic->empty()) {
-      result.Success();
-      return;
-    }
-    selected = *synthetic;
-#else
-    ChooseFile(owner, result, nullptr, &selected, false, true);
-#endif
-    if (selected.empty()) return;
-  }
-
-  std::string display_path(128 * 1024, '\0');
-  size_t size = 0;
-  uint8_t flags = 0;
-  auto* output = reinterpret_cast<uint8_t*>(display_path.data());
-  const auto status = method == "readBackupLocation"
-      ? read(directory_bytes, directory.size(), output, display_path.size(), &size, &flags)
-      : select(directory_bytes, directory.size(),
-               reinterpret_cast<const uint8_t*>(selected.data()), selected.size(),
-               output, display_path.size(), &size, &flags);
-  if (status != KL_OK) {
-    result.Error("file_access");
-    return;
-  }
-  display_path.resize(size);
-  result.Success(Value(flutter::EncodableMap{
-      {Value("isDefault"), Value((flags & 1) != 0)},
-      {Value("path"), Value(display_path)},
-      {Value("available"), Value((flags & 2) != 0)},
-      {Value("canChange"), Value(true)}}));
 }
 
 void MetadataDirectory(Result& result) {
@@ -504,125 +448,17 @@ bool OpenWebsite(HWND owner, const Value* arguments) {
       consume(host, token, ticket, LaunchWebsite, &request) == KL_OK;
 }
 
-struct Clipboard {
-  static constexpr UINT_PTR kTimer = 0x4b4c;
-  DWORD sequence = 0;
-  uint64_t copied_at = 0;
-  uint64_t lifetime = 0;
-
-  uint64_t Remaining() const {
-    const auto elapsed = (GetTickCount64() - copied_at) / 1000;
-    return lifetime > elapsed ? lifetime - elapsed : 0;
-  }
-
-  Value Notice() const {
-    if (!sequence || GetClipboardSequenceNumber() != sequence) return Value();
-    return Value(static_cast<int64_t>(Remaining()));
-  }
-
-  bool Clear(HWND owner) {
-    if (sequence && GetClipboardSequenceNumber() == sequence) {
-      // Once withdrawn, a busy clipboard must be retried at the next tick.
-      lifetime = 0;
-      if (!OpenClipboard(owner)) return false;
-      const bool cleared = GetClipboardSequenceNumber() != sequence || EmptyClipboard();
-      CloseClipboard();
-      if (!cleared) return false;
-    }
-    sequence = 0;
-    KillTimer(owner, kTimer);
-    return true;
-  }
-
-  bool HandleWindowEvent(HWND owner, UINT message, WPARAM event) {
-    if (message == WM_TIMER && event == kTimer) {
-      if (!Remaining() || GetClipboardSequenceNumber() != sequence) Clear(owner);
-      return true;
-    }
-    if ((message == WM_WTSSESSION_CHANGE &&
-         (event == WTS_SESSION_LOCK || event == WTS_CONSOLE_DISCONNECT ||
-          event == WTS_REMOTE_DISCONNECT || event == WTS_SESSION_LOGOFF)) ||
-        (message == WM_POWERBROADCAST && event == PBT_APMSUSPEND) ||
-        (message == WM_ENDSESSION && event != FALSE) || message == WM_DESTROY) {
-      Clear(owner);
-    }
-    return false;
-  }
-
-  static bool Publish(UINT format, const void* data, size_t size) {
-    if (!format) return false;
-    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
-    if (!memory) return false;
-    void* target = GlobalLock(memory);
-    if (target) {
-      std::memcpy(target, data, size);
-      GlobalUnlock(memory);
-      if (SetClipboardData(format, memory)) return true;
-      if (void* wipe = GlobalLock(memory)) {
-        SecureZeroMemory(wipe, size);
-        GlobalUnlock(memory);
-      }
-    }
-    GlobalFree(memory);
-    return false;
-  }
-
-  bool Copy(HWND owner, const Value* arguments) {
-    const auto* value = Argument(arguments, "text");
-    const auto* text = value ? std::get_if<std::string>(value) : nullptr;
-    if (!text || text->empty() || text->size() > INT_MAX ||
-        text->find('\0') != std::string::npos) return false;
-    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        text->data(), static_cast<int>(text->size()), nullptr, 0);
-    if (!count) return false;
-    std::wstring wide(static_cast<size_t>(count), L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text->data(),
-        static_cast<int>(text->size()), wide.data(), count);
-    bool copied = false;
-    if (OpenClipboard(owner)) {
-      const auto now = static_cast<uint64_t>(std::time(nullptr));
-      const auto start = ReadIntegerArgument(arguments, "notBeforeUnixSeconds");
-      const auto end = ReadIntegerArgument(arguments, "notAfterUnixSeconds");
-      if ((!start || now >= start) && now < end &&
-          SetTimer(owner, kTimer, 250, nullptr)) {
-        if (EmptyClipboard()) {
-          const DWORD disabled = 0;
-          copied = Publish(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"),
-                           &disabled, sizeof(disabled)) &&
-              Publish(RegisterClipboardFormatW(L"CanUploadToCloudClipboard"),
-                      &disabled, sizeof(disabled)) &&
-              Publish(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
-          if (!copied) EmptyClipboard();
-          sequence = copied ? GetClipboardSequenceNumber() : 0;
-          copied_at = GetTickCount64();
-          lifetime = end - now;
-        }
-        if (!sequence) KillTimer(owner, kTimer);
-      }
-      CloseClipboard();
-    }
-    SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
-    return copied;
-  }
-};
 }  // namespace
 
-std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
+void RegisterWindowsVaultMethods(
     flutter::BinaryMessenger* messenger, HWND owner) {
   flutter::MethodChannel<Value> channel(
       messenger, "dev.keeplune/windows", &flutter::StandardMethodCodec::GetInstance());
   flutter::MethodChannel<Value> content(
       messenger, "dev.keeplune/content", &flutter::StandardMethodCodec::GetInstance());
-  auto clipboard = std::make_shared<Clipboard>();
   content.SetMethodCallHandler(
-      [owner, clipboard](const auto& call, auto result) {
-        if (call.method_name() == "copySensitiveText") {
-          result->Success(Value(clipboard->Copy(owner, call.arguments())));
-        } else if (call.method_name() == "clearSensitiveClipboard") {
-          result->Success(Value(clipboard->Clear(owner)));
-        } else if (call.method_name() == "clipboardNoticeSeconds") {
-          result->Success(clipboard->Notice());
-        } else if (call.method_name() == "selectTotpQrImage") {
+      [owner](const auto& call, auto result) {
+        if (call.method_name() == "selectTotpQrImage") {
           SelectQrImage(owner, *result);
         } else if (call.method_name() == "pasteTotpQrImage") {
 #ifdef KEELUNE_HEADLESS_INTEGRATION
@@ -639,20 +475,6 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
   channel.SetMethodCallHandler([owner, targets = std::make_shared<std::map<std::string, CreationTarget>>()](const auto& call, auto result) {
     if (call.method_name() == "chooseVault") {
       ChooseFile(owner, *result);
-    } else if (call.method_name() == "readBackupLocation" ||
-               call.method_name() == "chooseBackupLocation" ||
-               call.method_name() == "useDefaultBackupLocation") {
-#ifdef KEELUNE_HEADLESS_INTEGRATION
-      const auto* test_root = StringArgument(call.arguments(), "syntheticRoot");
-      if (!test_root || test_root->empty()) {
-        result->Error("file_access");
-        return;
-      }
-      BackupLocation(owner, call.method_name(), *result, std::filesystem::u8path(*test_root),
-                     StringArgument(call.arguments(), "syntheticTarget"));
-#else
-      BackupLocation(owner, call.method_name(), *result, AppDirectory(), nullptr);
-#endif
     } else if (call.method_name() == "prepareAttachmentExportScope" ||
                call.method_name() == "closeAttachmentExportScope") {
       AttachmentScope(owner, call.arguments(),
@@ -749,51 +571,6 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         }
       }
       result->Error("file_access");
-    } else if (call.method_name() == "prepareQuickUnlockContext") {
-#ifdef KEELUNE_HEADLESS_INTEGRATION
-      result->Success(Value(false));
-#else
-      const auto host = ReadIntegerArgument(call.arguments(), "host");
-      const auto source = ReadIntegerArgument(call.arguments(), "source");
-      const auto* selection = StringArgument(call.arguments(), "id");
-      const auto root = AppDirectory();
-      const auto dll = GetModuleHandleW(L"vault_native.dll");
-      if (!host || !source || !selection || selection->empty() || root.empty() || !dll) {
-        result->Error("file_access");
-        return;
-      }
-      const auto attach = reinterpret_cast<decltype(&kl_windows_quick_source_attach)>(
-          GetProcAddress(dll, "kl_windows_quick_source_attach"));
-      KlProtectedKeychainCallbacks callbacks{};
-      if (!attach || !CreateWindowsHelloCallbacks(owner, &callbacks)) {
-        result->Error("quick_unlock");
-        return;
-      }
-      const auto directory = root / L"QuickUnlock";
-      const auto private_directory = [](const std::filesystem::path& path) {
-        std::error_code error;
-        std::filesystem::create_directory(path, error);
-        if (error) return false;
-        const auto flags = GetFileAttributesW(path.c_str());
-        return flags != INVALID_FILE_ATTRIBUTES && (flags & FILE_ATTRIBUTE_DIRECTORY) &&
-            !(flags & FILE_ATTRIBUTE_REPARSE_POINT);
-      };
-      const bool prepared = private_directory(root) &&
-          private_directory(directory) &&
-          private_directory(directory / L"Journal") &&
-          private_directory(directory / L"Configuration");
-      const auto path = Utf8FromUtf16(directory.c_str());
-      const auto status = !prepared || path.empty() ? KL_STORAGE_UNAVAILABLE
-          : attach(host, source, reinterpret_cast<const uint8_t*>(selection->data()),
-                   selection->size(), reinterpret_cast<const uint8_t*>(path.data()),
-                   path.size(), &callbacks);
-      callbacks.release(callbacks.context);
-      if (status == KL_OK) {
-        result->Success(Value(WindowsHelloAvailable()));
-      } else {
-        result->Error(status == KL_STALE_EPOCH ? "core_4" : "quick_unlock");
-      }
-#endif
     } else if (call.method_name() == "documentEditingIdentity") {
       const auto* selection = StringArgument(call.arguments(), "id");
       const auto dll = GetModuleHandleW(L"vault_native.dll");
@@ -937,7 +714,5 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
       result->NotImplemented();
     }
   });
-  return [owner, clipboard](UINT message, WPARAM event) {
-    return clipboard->HandleWindowEvent(owner, message, event);
-  };
+
 }

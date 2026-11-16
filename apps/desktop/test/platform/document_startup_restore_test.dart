@@ -247,7 +247,7 @@ class _ResumeCore extends _RecoveryCore {
   }) async => BridgeSessionWriteState(
     epoch: epoch,
     revision: BigInt.one,
-    dirty: true,
+    dirty: saves == 0,
     canSave: true,
     canEditGroupTags: true,
     needsRecovery: false,
@@ -1536,11 +1536,13 @@ void main() {
       ));
       await tester.pumpAndSettle();
       if (platform == TargetPlatform.windows) {
-        final editor = find.descendant(
-          of: find.byKey(const Key('password')),
-          matching: find.byType(EditableText),
+        expect(find.byKey(const Key('password')), findsNothing);
+        expect(
+          find.text('当前平台暂不支持安全输入'),
+          findsOneWidget,
         );
-        expect(tester.widget<EditableText>(editor).obscureText, isTrue);
+        expect(handoffs, isEmpty);
+        return;
       }
       await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
       await tester.tap(find.byKey(const Key('unlock')));
@@ -1555,16 +1557,25 @@ void main() {
         matching: find.byType(EntryAvatar),
       ), findsOneWidget);
       final username = find.byWidgetPredicate((widget) => widget is VaultDetailField && widget.name == 'UserName');
-      await tester.tap(find.descendant(of: username, matching: find.byTooltip('复制')));
-      await tester.pumpAndSettle();
+      final copy = find.descendant(of: username, matching: find.byTooltip('复制'));
+      if (platform == TargetPlatform.linux) {
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+      } else {
+        expect(copy, findsNothing);
+      }
       await tester.tap(find.byKey(const Key('open-entry-url')));
       await tester.pumpAndSettle();
       expect(handoffs.map((call) => call.method), [
-        'copySensitiveText',
-        'clipboardNoticeSeconds',
+        if (platform == TargetPlatform.linux) ...[
+          'copySensitiveText',
+          'clipboardNoticeSeconds',
+        ],
         'openPreparedWebsite',
       ]);
-      expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
+      if (platform == TargetPlatform.linux) {
+        expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
+      }
       expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});
 
       final previousChecks = core.hostChecks;

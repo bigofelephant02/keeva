@@ -321,43 +321,6 @@ pub(crate) fn open_save_transaction(
     .map(Into::into)
 }
 
-fn publish_backup(
-    flow: &crate::safe_save_flow::SaveFlow<'_>,
-    directory: &std::path::Path,
-    source_key: &str,
-    retention: usize,
-    kind: vault_application::backup::BackupKind,
-    encrypted: &[u8],
-) -> Result<vault_application::backup::BackupDescriptor, crate::Status> {
-    use vault_application::storage::StorageError;
-
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| crate::Status::Internal)?
-        .as_secs();
-    vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
-        directory,
-        source_key,
-        retention,
-        now,
-        kind,
-        encrypted,
-        || Ok(()),
-        |action| {
-            flow.host
-                .save_scope_publication(
-                    flow.token,
-                    flow.binding,
-                    flow.authority,
-                    flow.revision,
-                    action,
-                )
-                .map_err(|_| StorageError::Unavailable)?
-        },
-    )
-    .map_err(crate::recovery_inspection::storage_status)
-}
-
 pub(super) fn save_recovered_revision(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     owner: u64,
@@ -589,22 +552,14 @@ impl SaveRegistration {
 
     fn backup(
         &self,
-        flow: &crate::safe_save_flow::SaveFlow<'_>,
-        policy: &crate::api::BridgeSafeSavePolicy,
-        kind: vault_application::backup::BackupKind,
-        id: vault_application::save::RecoveryId,
-        encrypted: &[u8],
+        _flow: &crate::safe_save_flow::SaveFlow<'_>,
+        _policy: &crate::api::BridgeSafeSavePolicy,
+        _kind: vault_application::backup::BackupKind,
+        _id: vault_application::save::RecoveryId,
+        _encrypted: &[u8],
     ) -> Result<(), crate::Status> {
-        use crate::Status;
-        let backup = crate::backup_location::windows_location(&self.app_data)
-            .map_err(|_| Status::BackupFailed)?;
-        if !backup.available {
-            return Err(Status::BackupFailed);
-        }
-        let source_key: String = id.bytes()[..8].iter().map(|byte| format!("{byte:02x}")).collect();
-        publish_backup(flow, &backup.path, &source_key, policy.retention_limit as usize, kind, encrypted)
-            .map(|_| ())
-            .map_err(|_| Status::BackupFailed)
+        // TODO(Windows): Borrow the destination through the shared Rust lease.
+        Err(crate::Status::BackupFailed)
     }
 
     pub(super) fn refresh(

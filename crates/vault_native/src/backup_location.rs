@@ -71,14 +71,14 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
     Ok(())
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, test))]
 pub(crate) struct WindowsLocation {
     pub path: std::path::PathBuf,
     pub is_default: bool,
     pub available: bool,
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, test))]
 pub(crate) fn windows_location(directory: &Path) -> Result<WindowsLocation, Status> {
     let reference = match load(directory) {
         Ok(reference) => reference,

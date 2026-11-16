@@ -3,12 +3,9 @@ import 'dart:convert';
 
 import 'rust_pane_widths.dart';
 
-import 'android_secure_input.dart';
-
 import 'protected_clipboard.dart';
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
-import 'backup_location_access.dart';
 import 'preference_storage.dart';
 import 'safe_write_access.dart';
 import 'content_actions.dart';
@@ -28,10 +25,10 @@ import 'windows_documents.dart';
 import 'macos_services.dart';
 import 'macos_secure_input.dart';
 import 'secure_input_access.dart';
+import 'session_lock_events.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
-import 'session_lock_events.dart';
 
 const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
 const _contentChannel = MethodChannel('dev.keeplune/content');
@@ -95,23 +92,24 @@ PlatformServices _documentServices({
   DocumentSaveAccessFactory? documentWriter,
   EditingAuthorizationAccess? editingAuthorization,
   AttachmentExportAccess? attachmentExport,
-  BackupLocationAccess? backupLocation,
   WorkspaceWindow? workspaceWindow,
   Future<void> Function()? applicationExit,
-  SecureInputAccess Function(InputPrivacyContext)? secureInput,
+  bool protectedClipboardAvailable = false,
+  bool systemLockEventsAvailable = false,
 }) {
   final metadata = RustWorkspaceMetadata(
     () => _entryMetadataDirectory(metadataChannel),
   );
-  final clipboard = ClipboardRelay.forTransport(
-    const ChannelSensitiveClipboard(_contentChannel),
-  );
+  final clipboard = protectedClipboardAvailable
+      ? ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel))
+      : null;
   return PlatformServices(
     settingsPresentation: const SettingsPresentation.inline(),
-    systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
     runtime: runtime,
-    secureInput:
-        secureInput?.call(clipboard) ?? UnsupportedSecureInput(platform.name),
+    secureInput: UnsupportedSecureInput(platform.name),
+    systemLockEvents: systemLockEventsAvailable
+        ? receiveSessionLockEvents(_sessionLockChannel)
+        : null,
     vaultFiles: files,
     recentHistory: recentHistory,
     websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
@@ -121,7 +119,7 @@ PlatformServices _documentServices({
     preferences: RustPreferenceStorage(
       directory: () => _entryMetadataDirectory(metadataChannel),
       legacy: preferences,
-      clearClipboard: clipboard.clearOwned,
+      clearClipboard: clipboard?.clearOwned,
       publish: publishPreferences,
     ),
     paneWidthStorage: RustPaneWidths(
@@ -136,7 +134,6 @@ PlatformServices _documentServices({
     editingAuthorizationAccess: editingAuthorization,
     documentRecoverySaveAccess: documentWriter,
     attachmentExportAccess: attachmentExport,
-    backupLocationAccess: backupLocation,
     workspaceWindow: workspaceWindow,
     applicationExit: applicationExit,
   );
@@ -161,10 +158,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       documentWriter: (writer, policy) =>
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
-      backupLocation: const ChannelBackupLocationAccess(channel),
-      // The existing shared masked editor has no Windows native input attachment.
-      // TODO: Implement the native secure input capability when available.
-      secureInput: (_) => const WindowsSecureInputAccess(),
+      // TODO(Windows): Bind native secure input, revocable clipboard writes,
+      // direct system lock retirement and a leased backup destination.
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,
@@ -191,7 +186,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         identifyFileReference: files.identifyFileReference,
         releaseFileReference: files.releaseFileReference,
       ),
-      secureInput: AndroidSecureInputAccess.new,
+      // TODO(Android): Rebind native secure input when its revocable clipboard
+      // context and direct system lock retirement are available.
       metadataChannel: _contentChannel,
       preferences: const JsonPreferenceReader(_contentChannel),
     );
@@ -215,6 +211,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         files: files,
       ),
       metadataChannel: _linuxDocumentChannel,
+      protectedClipboardAvailable: true,
+      systemLockEventsAvailable: true,
       preferences: const JsonPreferenceReader(_linuxDocumentChannel),
       legacyPaneWidths: () =>
           _linuxDocumentChannel.invokeMethod<String>('readPaneWidths'),
