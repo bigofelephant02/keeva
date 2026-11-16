@@ -1487,6 +1487,38 @@ pub(crate) fn clear_source_path(owner: u64, source: u64) {
         .remove(&(owner, source));
 }
 
+/// Probe OS permissions without creating or changing any file. A readable
+/// source remains readable when its file or parent lacks write access.
+#[cfg(all(windows, feature = "windows-write-acceptance"))]
+pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
+    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+    let Ok(paths) = SELECTED_PATHS.lock() else {
+        return false;
+    };
+    let path = paths.get(&(owner, source)).map(|selected| selected.path.clone());
+    drop(paths);
+    let Some(path) = path else {
+        // Synthetic typed-unlock tests also use in-memory document sources.
+        return cfg!(test);
+    };
+    let Ok(file) = std::fs::OpenOptions::new()
+        .write(true)
+        .share_mode(7)
+        .custom_flags(0x00200000) // FILE_FLAG_OPEN_REPARSE_POINT
+        .open(&path)
+    else {
+        return false;
+    };
+    if !file.metadata().is_ok_and(|info| info.is_file() && info.file_attributes() & 0x401 == 0)
+        || check_open_file(owner, source, &path, &file).is_err()
+    {
+        return false;
+    }
+    drop(file);
+    let publication = std::sync::Arc::new(windows_save_scope::ActivePublication::default());
+    windows_save_scope::open_save_transaction(&path, &publication).is_ok()
+}
+
 #[cfg(windows)]
 pub(crate) fn open_checked_path(
     owner: u64,

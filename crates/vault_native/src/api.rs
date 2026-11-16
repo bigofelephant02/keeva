@@ -426,6 +426,9 @@ pub fn unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
+    #[cfg(all(windows, feature = "windows-write-acceptance"))]
+    let request_editable = request_editable
+        && super::document_entry::windows_source_can_write(host_handle, source_handle);
     let password = zeroize::Zeroizing::new(password);
     super::typed_unlock::attempts::unlock(
         host_handle,

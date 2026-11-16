@@ -123,3 +123,42 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
         close_document_host(owner).unwrap();
     }
 }
+
+#[cfg(feature = "windows-write-acceptance")]
+#[test]
+fn windows_readonly_file_unlocks_without_a_writer() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("synthetic.kdbx");
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    database
+        .save(
+            &mut fs::File::create_new(&path).unwrap(),
+            DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+    let owner = create_document_host().unwrap();
+    let read = |readonly| {
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(readonly);
+        fs::set_permissions(&path, permissions).unwrap();
+        super::open(owner, path.to_str().unwrap()).unwrap()
+    };
+    let writable_source = read(false);
+    assert!(super::windows_source_can_write(owner, writable_source));
+    let source = read(true);
+    let attempt = prepare_unlock_attempt(owner, source).unwrap();
+    let session = unlock_vault(owner, source, "fixture-only".into(), true, attempt).unwrap();
+    assert!(!session.editable);
+    close_unlock_attempt(owner, source, attempt).unwrap();
+    close_document_host(owner).unwrap();
+    read_permissions_for_cleanup(&path);
+}
+
+#[cfg(feature = "windows-write-acceptance")]
+fn read_permissions_for_cleanup(path: &std::path::Path) {
+    let mut permissions = fs::metadata(path).unwrap().permissions();
+    permissions.set_readonly(false);
+    fs::set_permissions(path, permissions).unwrap();
+}
