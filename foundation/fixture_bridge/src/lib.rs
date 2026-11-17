@@ -172,7 +172,7 @@ fn code(error: StorageError) -> u32 {
     match error {
         StorageError::InvalidLocator => 3,
         StorageError::NotFound => 4,
-        StorageError::Conflict => 5,
+        StorageError::Conflict | StorageError::ExternalModification => 5,
         StorageError::ResourceLimit => 6,
         StorageError::Unavailable | StorageError::ReadOnly => 7,
         StorageError::RecoveryRequired => 8,

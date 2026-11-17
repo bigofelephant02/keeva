@@ -52,12 +52,14 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(board.string(forType:.string)==nil)
   do { try clipboard.write("synthetic-queued-expired",window:short); throw Failed.invariant(#line) }
   catch is NativeClipboardWindowFailure {}
-  try clipboard.write("synthetic-first",window:window(15))
+  let firstWindow = window(15)
+  try clipboard.write("synthetic-first",window:firstWindow)
   RunLoop.main.run(until:Date().addingTimeInterval(1))
-  try clipboard.write("synthetic-second",window:window(15))
-  RunLoop.main.run(until:Date().addingTimeInterval(14.2))
+  let secondWindow = window(15)
+  try clipboard.write("synthetic-second",window:secondWindow)
+  RunLoop.main.run(until:Date(timeIntervalSince1970:Double(firstWindow.notAfterUnixSeconds)+0.2))
   try check(board.string(forType:.string)=="synthetic-second")
-  RunLoop.main.run(until:Date().addingTimeInterval(1.2))
+  RunLoop.main.run(until:Date(timeIntervalSince1970:Double(secondWindow.notAfterUnixSeconds)+0.2))
   try check(board.string(forType:.string)==nil)
   var temporary: NativeProtectedClipboard? = NativeProtectedClipboard(board:board)
   weak let released = temporary
@@ -67,10 +69,11 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   var finished = false, expiredInModal = false
   DispatchQueue.main.async {
    do {
-    try clipboard.write("synthetic-modal",window:window(15))
+    let modalWindow = window(15)
+    try clipboard.write("synthetic-modal",window:modalWindow)
     let mode = RunLoop.Mode("KeepluneSyntheticModal")
     CFRunLoopAddCommonMode(CFRunLoopGetMain(), CFRunLoopMode(rawValue: mode.rawValue as CFString))
-    let deadline = Date().addingTimeInterval(15.8)
+    let deadline = Date(timeIntervalSince1970:Double(modalWindow.notAfterUnixSeconds)+0.2)
     while Date() < deadline {
      if !RunLoop.main.run(mode:mode,before:deadline) { Thread.sleep(forTimeInterval:0.005) }
     }

@@ -38,19 +38,22 @@ private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line)
         ]
         defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "KeepluneNavigation.v1")
         try check(try navigation.load(source: source)?.group == groupID)
-        try check(try navigation.load(source: other)?.section == .all)
+        try check(try navigation.load(source: other)?.section == "recent")
         try check(try navigation.load(source: Data(repeating: 3, count: 32)) == nil)
-        guard let disabled = NativeAppPreferences(transport: ["restoreRecentVault": false]) else { throw Check.failed(#line) }
-        try store.save(disabled); defaults.synchronize()
+        navigation.clearLegacy()
+        try check(try navigation.load(source: source) == nil)
+        defaults.set(Data(#"{"restoreRecentVault":false}"#.utf8), forKey: "KeeplunePreferences.v1")
+        defaults.synchronize()
         let disabledChild = Process(); disabledChild.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); disabledChild.arguments = ["--cold-disabled", suite]
         try disabledChild.run(); disabledChild.waitUntilExit(); try check(disabledChild.terminationStatus == 0)
-        guard let chosen = NativeAppPreferences(transport: [
+        let chosen: [String: Any] = [
             "appearance": "dark", "listDensity": "compact", "idleMinutes": 2, "clipboardSeconds": 15,
-            "backupEnabled": false, "backupLimit": 3, "restoreRecentVault": true, "restoreNavigation": true
-        ]) else { throw Check.failed(#line) }
-        try store.save(chosen); defaults.synchronize()
+            "backupEnabled": false, "backupLimit": 3, "restoreRecentVault": true, "restoreNavigation": true,
+        ]
+        defaults.set(try JSONSerialization.data(withJSONObject: chosen), forKey: "KeeplunePreferences.v1")
+        defaults.synchronize()
         let child = Process(); child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]); child.arguments = ["--cold",suite]
         try child.run(); child.waitUntilExit(); try check(child.terminationStatus == 0)
-        print("PASS: bounded app preference storage and cold process")
+        print("PASS: read-only legacy preferences and navigation migration input")
     }
 }

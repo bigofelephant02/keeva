@@ -547,10 +547,28 @@ private func callbackRefusal(_ original: Data) throws {
 private final class Gate: @unchecked Sendable {
     let reached = DispatchSemaphore(value: 0), resume = DispatchSemaphore(value: 0)
     private let lock = NSLock()
-    private var count = 0
-    let target: Int
-    init(_ target: Int) { self.target = target }
-    func check() { lock.lock(); count += 1; let pause = count == target; lock.unlock(); if pause { reached.signal(); _ = resume.wait(timeout: .now() + 10) } }
+    private var paused = false
+    private let host: UInt64
+    private let context: UInt64
+    private let phase: UInt32
+
+    init(host: UInt64, context: UInt64, phase: UInt32) {
+        self.host = host
+        self.context = context
+        self.phase = phase
+    }
+
+    func check() {
+        lock.lock()
+        var state = KlLocalState()
+        let pause = !paused && kl_local_state(host, context, &state) == KL_OK && state.phase == phase
+        if pause { paused = true }
+        lock.unlock()
+        if pause {
+            reached.signal()
+            _ = resume.wait(timeout: .now() + 10)
+        }
+    }
 }
 private final class GateOwner {
     let lease: NativeWriteDirectoryLease
@@ -604,7 +622,7 @@ private func concurrentCancellation(_ original: Data) throws {
         }
         // Gate outside Core/Native publication locks. Assert actual Rust phase
         // before cancellation, so the test does not merely cancel initial IO.
-        let gate = Gate(saving ? 6 : 3), done = DispatchSemaphore(value: 0), result = CodeBox()
+        let gate = Gate(host: host, context: handle, phase: saving ? 4 : 2), done = DispatchSemaphore(value: 0), result = CodeBox()
         DispatchQueue.global().async {
             defer { done.signal() }
             do {
@@ -625,7 +643,10 @@ private func concurrentCancellation(_ original: Data) throws {
         if !reached { gate.resume.signal(); _ = done.wait(timeout: .now() + 10); throw Failed.invariant(#line) }
         var state = KlLocalState()
         let code = kl_local_state(host,handle,&state)
-        if code != KL_OK || state.phase != (saving ? 4 : 2) { gate.resume.signal(); _ = done.wait(timeout: .now() + 10); throw Failed.invariant(#line) }
+        if code != KL_OK || state.phase != (saving ? 4 : 2) {
+            fputs("Cancellation gate phase \(state.phase), status \(code), saving \(saving)\n", stderr)
+            gate.resume.signal(); _ = done.wait(timeout: .now() + 10); throw Failed.invariant(#line)
+        }
         let cancelled = DispatchSemaphore(value: 0), cancelCode = CodeBox()
         DispatchQueue.global().async {
             switch action { case 0: cancelCode.set(kl_host_lock_all(host)); case 1: cancelCode.set(kl_local_close(host,handle)); default: cancelCode.set(kl_host_destroy(host)) }
@@ -692,7 +713,7 @@ struct LocalProductSmoke {
             try saveScopePorts(inputs[0])
             try callbackRefusal(inputs[0])
             try concurrentCancellation(inputs[0])
-            print("PASS: formal local ABI1, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen")
+            print("PASS: formal local ABI2, four credential disk-recovery/save cycles, readonly refusal, Native permissions/regrant, scoped callbacks and ordinary bounded reopen")
         } catch {
             if case Failed.invariant(let line) = error { fputs("Formal local product invariant failed at line \(line)\n", stderr) }
             else if let code = error as? NativeCoreFailure { fputs("Formal local product status \(code.status)\n", stderr) }
