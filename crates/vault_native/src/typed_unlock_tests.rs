@@ -698,6 +698,40 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
 }
 
 #[test]
+fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
+    use crate::api::{BridgeSaveScopeReply, run_save_handoff};
+
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", false).unwrap();
+    let previous_closes = Arc::new(AtomicUsize::new(0));
+    for previous in [true, false] {
+        let closes = Arc::clone(&previous_closes);
+        let result = ready_future(run_save_handoff(
+            f.owner, session.session_handle, session.epoch, 0,
+            || {
+                assert_eq!(previous_closes.load(Ordering::SeqCst), if previous { 0 } else { 2 });
+                Box::pin(async { BridgeSaveScopeReply {
+                    request: None,
+                    failure: Some("unavailable".into()),
+                } })
+            },
+            || panic!("no writer arrived"),
+            |_| panic!("an unsupported capability must not renew"),
+            |_, _| panic!("no write was accepted"),
+            move || {
+                let confirmed = !previous || closes.fetch_add(1, Ordering::SeqCst) != 0;
+                Box::pin(async move { confirmed })
+            },
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result.failure.as_deref(), Some("save_scope_unavailable"));
+        assert!(result.saved.is_none());
+    }
+    assert_eq!(previous_closes.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use crate::api::BridgeWindowLockOutcome;
     use std::cell::Cell;

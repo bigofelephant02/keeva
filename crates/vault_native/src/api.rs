@@ -4481,11 +4481,45 @@ pub async fn run_save_handoff(
     policy: impl Fn() -> DartFnFuture<Option<BridgeSafeSavePolicy>>,
     renew: impl Fn(u64) -> DartFnFuture<bool>,
     refresh: impl Fn(u64, u64) -> DartFnFuture<bool>,
-    close: impl Fn() -> DartFnFuture<bool>,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeSaveHandoffResult {
+    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let blocked = if !is_current().await {
+        Some("core_4")
+    } else if super::attachment_handoff::retry(retirement).await.is_err() {
+        Some("save_scope_unavailable")
+    } else {
+        None
+    };
+    if let Some(failure) = blocked {
+        return BridgeSaveHandoffResult {
+            saved: None,
+            error: None,
+            failure: Some(failure.into()),
+        };
+    }
+    let close = std::sync::Arc::new(close);
     crate::save_handoff::run(
-        host, session, epoch, revision, scope, policy, renew, refresh, close, is_current,
+        host,
+        session,
+        epoch,
+        revision,
+        scope,
+        policy,
+        renew,
+        refresh,
+        || {
+            let close = close.clone();
+            async move {
+                if close().await {
+                    return true;
+                }
+                let _ = super::attachment_handoff::defer_close(retirement, Box::new(move || close()));
+                false
+            }
+        },
+        is_current,
     )
     .await
 }

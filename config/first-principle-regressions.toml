@@ -88,7 +88,7 @@ label = "安全保存、冲突和故障重开"
 failure = "U:local::platform_save_port::tests::typed_save::backup_failure_and_external_conflict_never_replace_original"
 cancel = "R:save_handoff::tests::cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply"
 late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_and_saved_results"
-retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_document_recovery_reopens_after_save_acknowledgement_is_lost"
+retirement_retry = "R:typed_unlock::tests::next_save_retries_only_the_previous_scope_before_borrowing_another_writer"
 windows = [
     "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
     "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
