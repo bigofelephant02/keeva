@@ -252,13 +252,19 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
 }
 
 fn matches_snapshot(mut file: &std::fs::File, observed: &[u8]) -> Result<bool, Error> {
-    if file.metadata().map_err(|_| Error::StorageUnavailable)?.len() != observed.len() as u64 {
+    if file
+        .metadata()
+        .map_err(|_| Error::StorageUnavailable)?
+        .len()
+        != observed.len() as u64
+    {
         return Ok(false);
     }
     let mut buffer = [0; 64 * 1024];
     for expected in observed.chunks(buffer.len()) {
         let actual = &mut buffer[..expected.len()];
-        file.read_exact(actual).map_err(|_| Error::StorageUnavailable)?;
+        file.read_exact(actual)
+            .map_err(|_| Error::StorageUnavailable)?;
         if actual != expected {
             return Ok(false);
         }

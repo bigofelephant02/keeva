@@ -17,17 +17,17 @@ use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_
 mod acceptance_probe;
 mod api;
 mod app_preferences;
-#[cfg(any(windows, all(unix, feature = "local-product")))]
-mod creation_receipt;
-#[cfg(windows)]
-mod windows_creation;
-#[cfg(windows)]
-mod windows_attachment;
 mod backup_location;
 mod clipboard_policy;
+#[cfg(any(windows, all(unix, feature = "local-product")))]
+mod creation_receipt;
 mod document_entry;
 #[cfg(any(windows, all(unix, feature = "local-product")))]
 mod recovery_inspection;
+#[cfg(windows)]
+mod windows_attachment;
+#[cfg(windows)]
+mod windows_creation;
 #[cfg(windows)]
 mod windows_recovery;
 #[cfg(windows)]
@@ -39,13 +39,22 @@ mod frb_handler;
 mod interaction_policy;
 mod pane_widths;
 
-mod attachments;
 mod attachment_handoff;
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+mod attachment_stage_store;
+mod attachments;
 mod document_source_handoff;
 #[cfg(all(unix, feature = "local-product"))]
-mod scoped_source_handoff;
-#[cfg(all(unix, feature = "local-product"))]
 pub mod enrollment_namespace;
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+mod entry_workspace_flow;
+mod group_projection;
 mod history;
 #[cfg(all(unix, feature = "local-product"))]
 mod local;
@@ -53,17 +62,24 @@ mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
 mod safe_save_flow;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
-mod entry_workspace_flow;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
-mod typed_mutations;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
-mod attachment_stage_store;
+#[cfg(all(unix, feature = "local-product"))]
+mod scoped_source_handoff;
 mod typed_generator;
 mod typed_history_reads;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+mod typed_mutations;
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, feature = "windows-local-write")
+))]
 mod typed_quick;
 mod typed_totp;
 mod typed_unlock;
@@ -71,7 +87,6 @@ mod typed_website;
 mod typed_write_state;
 mod unlock_handoff;
 mod unlock_retirement;
-mod group_projection;
 mod workspace_metadata;
 
 #[unsafe(no_mangle)]
@@ -106,7 +121,10 @@ enum Status {
     StorageUnavailable = 13,
     RecoveryRequired = 14,
     CommitUncertain = 15,
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     BackupFailed = 16,
     ExternalModification = 17,
     Internal = 255,
@@ -310,7 +328,9 @@ pub unsafe extern "C" fn kl_backup_selection_create(out: *mut *mut std::ffi::c_v
         if out.is_null() {
             return Err(Status::InvalidArgument);
         }
-        unsafe { out.write(Box::into_raw(Box::new(backup_location::SelectionState::new())).cast()) };
+        unsafe {
+            out.write(Box::into_raw(Box::new(backup_location::SelectionState::new())).cast())
+        };
         Ok(())
     })
 }
@@ -371,7 +391,11 @@ pub unsafe extern "C" fn kl_backup_selection_transition(
     available: *mut u32,
 ) -> u32 {
     guard(|| {
-        if state.is_null() || generation.is_null() || available.is_null() || (1..=3).contains(&action) {
+        if state.is_null()
+            || generation.is_null()
+            || available.is_null()
+            || (1..=3).contains(&action)
+        {
             return Err(Status::InvalidArgument);
         }
         let state = unsafe { &*state.cast::<backup_location::SelectionState>() };
@@ -431,9 +455,15 @@ fn retire_host_capabilities(handle: u64) {
     #[cfg(windows)]
     windows_attachment::clear(handle);
     protected_keychain::registration::clear(Some(handle), None, true);
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     typed_quick::clear(Some(handle), None);
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     protected_keychain::workspace::clear(Some(handle), None);
     typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
@@ -476,9 +506,15 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(handle), None, true);
-        #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+        #[cfg(any(
+            all(unix, feature = "local-product"),
+            all(windows, feature = "windows-local-write")
+        ))]
         typed_quick::clear(Some(handle), None);
-        #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+        #[cfg(any(
+            all(unix, feature = "local-product"),
+            all(windows, feature = "windows-local-write")
+        ))]
         protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
@@ -508,7 +544,10 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 /// Revoke session capabilities while retaining the selected ciphertext source.
 fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
     protected_keychain::registration::clear(Some(handle), None, false);
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     typed_quick::clear(Some(handle), None);
     typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
@@ -602,7 +641,10 @@ pub unsafe extern "C" fn kl_source_read_begin(
             .source_read_begin(source)
             .map_err(Status::from)?;
         protected_keychain::registration::clear(Some(host_handle), Some(source), false);
-        #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+        #[cfg(any(
+            all(unix, feature = "local-product"),
+            all(windows, feature = "windows-local-write")
+        ))]
         typed_quick::clear(Some(host_handle), Some(source));
         typed_unlock::attempts::clear_source(host_handle, source);
         unsafe {
@@ -664,9 +706,15 @@ pub unsafe extern "C" fn kl_source_read_publish(
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(host_handle), Some(source), true);
-        #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+        #[cfg(any(
+            all(unix, feature = "local-product"),
+            all(windows, feature = "windows-local-write")
+        ))]
         typed_quick::clear(Some(host_handle), Some(source));
-        #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+        #[cfg(any(
+            all(unix, feature = "local-product"),
+            all(windows, feature = "windows-local-write")
+        ))]
         protected_keychain::workspace::clear(Some(host_handle), Some(source));
         typed_website::clear_host(Some(host_handle));
         typed_unlock::attempts::clear_source(host_handle, source);

@@ -58,8 +58,7 @@ fn backup_preserves_existing_snapshot_when_windows_write_permission_is_revoked()
 
     check_directory(root.path()).unwrap();
     let id = "0123456789abcdef";
-    let initial =
-        ensure_snapshot(root.path(), id, 1, 1, BackupKind::Automatic, b"first").unwrap();
+    let initial = ensure_snapshot(root.path(), id, 1, 1, BackupKind::Automatic, b"first").unwrap();
     let initial_path = root.path().join(initial.file_name().unwrap());
     let retry = || ensure_snapshot(root.path(), id, 1, 86_401, BackupKind::Automatic, b"next");
     assert!(change_acl("/deny", &format!("{identity}:(W)")).success());
@@ -239,10 +238,12 @@ pub fn ensure_scoped_snapshot_with_publication(
             .map_err(|_| StorageError::ResourceLimit)?;
         (point, None)
     };
-    let removed = index.plan_snapshot(&point, true).map_err(|error| match error {
-        BackupPlanError::Capacity => StorageError::ResourceLimit,
-        BackupPlanError::InvalidDescriptor => StorageError::InvalidLocator,
-    })?;
+    let removed = index
+        .plan_snapshot(&point, true)
+        .map_err(|error| match error {
+            BackupPlanError::Capacity => StorageError::ResourceLimit,
+            BackupPlanError::InvalidDescriptor => StorageError::InvalidLocator,
+        })?;
     if let Some(original) = original_retirements {
         if original.vault_id() != vault_id || original.entries() != removed {
             return Err(StorageError::RecoveryRequired);
@@ -378,7 +379,9 @@ fn persist_staged(
     publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<(), StorageError> {
     let mut staged = Some(staged);
-    publish(Box::new(|| publish_staged_file(&mut staged, destination, replace)))
+    publish(Box::new(|| {
+        publish_staged_file(&mut staged, destination, replace)
+    }))
 }
 
 fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {

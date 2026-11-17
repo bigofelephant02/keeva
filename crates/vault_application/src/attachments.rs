@@ -64,7 +64,10 @@ pub fn can_preview_text(name: &str, size: u64) -> bool {
 
 fn is_text_name(name: &str) -> bool {
     let extension = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    matches!(extension.as_str(), "txt" | "md" | "csv" | "json" | "xml" | "yaml" | "yml" | "ini" | "conf" | "log")
+    matches!(
+        extension.as_str(),
+        "txt" | "md" | "csv" | "json" | "xml" | "yaml" | "yml" | "ini" | "conf" | "log"
+    )
 }
 
 impl CoreHost {
@@ -96,21 +99,30 @@ impl CoreHost {
         name: &str,
         expected_revision: u64,
     ) -> Result<AttachmentTextPreview, CoreError> {
-        if id.is_empty() || id.len() > 256 || name.is_empty() || name.len() > 4096
-            || id.contains('\0') || name.contains('\0') {
+        if id.is_empty()
+            || id.len() > 256
+            || name.is_empty()
+            || name.len() > 4096
+            || id.contains('\0')
+            || name.contains('\0')
+        {
             return Err(CoreError::InvalidArgument);
         }
         if !is_text_name(name) {
             return Err(CoreError::UnsupportedFormat);
         }
         self.query_document(token, |model, revision| {
-            if revision != expected_revision { return Err(CoreError::Conflict); }
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
             let bytes = model.attachment_bytes(id, name)?;
             if bytes.len() > MAX_ATTACHMENT_TEXT_PREVIEW_BYTES {
                 return Err(CoreError::ResourceLimit);
             }
             let text = std::str::from_utf8(bytes).map_err(|_| CoreError::UnsupportedFormat)?;
-            if text.contains('\0') { return Err(CoreError::UnsupportedFormat); }
+            if text.contains('\0') {
+                return Err(CoreError::UnsupportedFormat);
+            }
             Ok(AttachmentTextPreview {
                 epoch: token.epoch,
                 revision,

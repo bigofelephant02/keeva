@@ -14,14 +14,14 @@ use vault_application::storage::{
     ConditionalReplace, EncryptedSnapshot, StorageError, StorageProvider, StorageVersion,
 };
 
+#[cfg(feature = "windows-transaction-probe")]
+pub use crate::transaction::Stage;
 pub use crate::{
     transaction::Recovery,
     windows_file::{
         WindowsMetadataDirectory, open_rename_source, rename_noreplace, snapshot_matches,
     },
 };
-#[cfg(feature = "windows-transaction-probe")]
-pub use crate::transaction::Stage;
 
 #[derive(PartialEq, Eq)]
 pub struct WindowsFileStamp {
@@ -217,7 +217,10 @@ pub fn open_transaction<'scope>(
 /// Restore a displaced name with the directory-wide lock and journal proof.
 /// The caller supplies the exact path to reopen, not an alternate destination.
 #[cfg(feature = "windows-transaction-probe")]
-pub fn restore_displaced_name(destination: &Path, identify: IdentifyFile) -> Result<(), StorageError> {
+pub fn restore_displaced_name(
+    destination: &Path,
+    identify: IdentifyFile,
+) -> Result<(), StorageError> {
     restore_displaced_name_with(destination, identify, |mutation| mutation.execute())
 }
 
@@ -228,7 +231,9 @@ pub fn restore_displaced_name_with(
 ) -> Result<(), StorageError> {
     let destination_file = WindowsFile { destination };
     let (parent, ancestors) = destination_file.pin_destination()?;
-    let name = destination.file_name().and_then(|part| part.to_str())
+    let name = destination
+        .file_name()
+        .and_then(|part| part.to_str())
         .ok_or(StorageError::InvalidLocator)?;
     let paths = lookup_paths(parent, name)?;
     fs::symlink_metadata(&paths.intent).map_err(crate::windows_file::read_access_error)?;
@@ -245,16 +250,19 @@ pub fn restore_displaced_name_with(
 
 fn lookup_paths(parent: &Path, name: &str) -> Result<Paths<PathBuf>, StorageError> {
     let scoped = Paths::windows(name)?.map(|part| parent.join(part));
-    if [&scoped.intent, &scoped.intent_new].iter().any(|path| {
-        fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file())
-    }) {
+    if [&scoped.intent, &scoped.intent_new]
+        .iter()
+        .any(|path| fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file()))
+    {
         return Ok(scoped);
     }
     let legacy = Paths::authorized(name)?.map(|part| parent.join(part));
     let owns_intent = |path: &Path| {
         (WindowsFile { destination: path })
             .read_bounded(crate::transaction::JOURNAL_BYTES)
-            .is_ok_and(|journal| crate::transaction::windows_intent_matches(&journal.bytes, legacy.scope))
+            .is_ok_and(|journal| {
+                crate::transaction::windows_intent_matches(&journal.bytes, legacy.scope)
+            })
     };
     if owns_intent(&legacy.intent) || owns_intent(&legacy.intent_new) {
         return Ok(legacy);
@@ -263,9 +271,14 @@ fn lookup_paths(parent: &Path, name: &str) -> Result<Paths<PathBuf>, StorageErro
 }
 
 #[cfg(feature = "windows-transaction-probe")]
-pub fn windows_transaction_artifact(destination: &Path, extension: &str) -> Result<PathBuf, StorageError> {
+pub fn windows_transaction_artifact(
+    destination: &Path,
+    extension: &str,
+) -> Result<PathBuf, StorageError> {
     let parent = destination.parent().ok_or(StorageError::InvalidLocator)?;
-    let name = destination.file_name().and_then(|part| part.to_str())
+    let name = destination
+        .file_name()
+        .and_then(|part| part.to_str())
         .ok_or(StorageError::InvalidLocator)?;
     let paths = Paths::windows(name)?.map(|part| parent.join(part));
     match extension {
@@ -393,11 +406,7 @@ where
     ) -> Result<(), StorageError> {
         let displaced = from.with_extension("restore");
         (self.publish)(NamespaceMutation(Mutation::Replace(
-            from,
-            to,
-            &displaced,
-            observed,
-            candidate,
+            from, to, &displaced, observed, candidate,
         )))
         .map_err(|error| {
             if error

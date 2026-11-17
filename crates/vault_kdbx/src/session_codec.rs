@@ -154,7 +154,10 @@ fn decode_editable(
     Ok(document)
 }
 
-fn validate_write_document(document: &KdbxDocument, version: WriteVersion) -> Result<(), CoreError> {
+fn validate_write_document(
+    document: &KdbxDocument,
+    version: WriteVersion,
+) -> Result<(), CoreError> {
     if WriteVersion::from_header(&document.database.config.version)? != version
         || document.restrictions != [ReadOnlyReason::FormatNotFullyValidated]
         || document.database.validate_kdbx4_write_version().is_err()
@@ -322,11 +325,15 @@ mod tests {
             } else {
                 assert!(with_tags.is_ok());
             }
-            assert!(model.stage_mutation(vault_domain::VaultMutation::RenameGroup {
-                id,
-                name: "Renamed group",
-                tags: None,
-            }).is_ok());
+            assert!(
+                model
+                    .stage_mutation(vault_domain::VaultMutation::RenameGroup {
+                        id,
+                        name: "Renamed group",
+                        tags: None,
+                    })
+                    .is_ok()
+            );
         }
     }
     fn setup_edit(

@@ -62,7 +62,8 @@ pub(crate) fn execute_structural_history_typed(
         true,
         |vault, recovery, backup| {
             let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
-            let original = read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
+            let original =
+                read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
             if high_risk {
                 unsafe {
                     ensure_scoped_backup(

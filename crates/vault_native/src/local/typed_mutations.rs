@@ -14,9 +14,7 @@ pub(crate) fn perform_mutation(
     let r = exact_registration(request)?;
     let c = validate(&r)?;
     let state = c.host.save_status(c.binding).map_err(Status::from)?;
-    if state.revision != expected_revision
-        || (high_risk && !state.is_clean_at(expected_revision))
-    {
+    if state.revision != expected_revision || (high_risk && !state.is_clean_at(expected_revision)) {
         return Err(Status::Conflict);
     }
     let mask = if high_risk { 7 } else { 3 };
@@ -31,7 +29,8 @@ pub(crate) fn perform_mutation(
     let mut accepted = None;
     invoke(&r, mask, true, |vault, recovery, backup| {
         let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
-        let original = read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
+        let original =
+            read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
         if high_risk {
             unsafe {
                 ensure_scoped_backup(

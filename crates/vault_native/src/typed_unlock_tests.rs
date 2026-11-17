@@ -87,10 +87,11 @@ fn real_password_and_explicit_empty_password_share_host_and_readonly_boundary() 
             assert_eq!(result.epoch, 1);
             assert_eq!(
                 result.editable,
-                editable && cfg!(any(
-                    all(unix, feature = "local-product"),
-                    all(windows, feature = "windows-local-write")
-                ))
+                editable
+                    && cfg!(any(
+                        all(unix, feature = "local-product"),
+                        all(windows, feature = "windows-local-write")
+                    ))
             );
             assert!(
                 f.host
@@ -334,10 +335,11 @@ fn unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim
                 .unwrap();
         assert_eq!(
             value.editable,
-            editable && cfg!(any(
-                all(unix, feature = "local-product"),
-                all(windows, feature = "windows-local-write")
-            ))
+            editable
+                && cfg!(any(
+                    all(unix, feature = "local-product"),
+                    all(windows, feature = "windows-local-write")
+                ))
         );
         assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);
         assert_eq!(
@@ -663,11 +665,17 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
     let session = f.unlock("fixture-only", false).unwrap();
     let attempts = Arc::new(AtomicUsize::new(0));
     let first = ready_future(crate::api::run_attachment_export(
-        f.owner, session.session_handle, session.epoch,
-        "synthetic-entry".into(), "synthetic.bin".into(), 0,
+        f.owner,
+        session.session_handle,
+        session.epoch,
+        "synthetic-entry".into(),
+        "synthetic.bin".into(),
+        0,
         || {
             let scope = BridgeAttachmentExportScope {
-                host: f.owner, session: session.session_handle, epoch: session.epoch,
+                host: f.owner,
+                session: session.session_handle,
+                epoch: session.epoch,
                 registration: 0,
             };
             Box::pin(async move { Some(scope) })
@@ -681,12 +689,19 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
         },
         || Box::pin(async { true }),
     ));
-    assert!(matches!(first, Err(BridgeAttachmentExportError::StaleEpoch)));
+    assert!(matches!(
+        first,
+        Err(BridgeAttachmentExportError::StaleEpoch)
+    ));
     assert_eq!(attempts.load(Ordering::SeqCst), 1);
 
     let second = ready_future(crate::api::run_attachment_export(
-        f.owner, session.session_handle, session.epoch,
-        "synthetic-entry".into(), "synthetic.bin".into(), 0,
+        f.owner,
+        session.session_handle,
+        session.epoch,
+        "synthetic-entry".into(),
+        "synthetic.bin".into(),
+        0,
         || {
             assert_eq!(attempts.load(Ordering::SeqCst), 2);
             Box::pin(async { None })
@@ -708,13 +723,21 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
     for previous in [true, false] {
         let closes = Arc::clone(&previous_closes);
         let result = ready_future(run_save_handoff(
-            f.owner, session.session_handle, session.epoch, 0,
+            f.owner,
+            session.session_handle,
+            session.epoch,
+            0,
             || {
-                assert_eq!(previous_closes.load(Ordering::SeqCst), if previous { 0 } else { 2 });
-                Box::pin(async { BridgeSaveScopeReply {
-                    request: None,
-                    failure: Some("unavailable".into()),
-                } })
+                assert_eq!(
+                    previous_closes.load(Ordering::SeqCst),
+                    if previous { 0 } else { 2 }
+                );
+                Box::pin(async {
+                    BridgeSaveScopeReply {
+                        request: None,
+                        failure: Some("unavailable".into()),
+                    }
+                })
             },
             || panic!("no writer arrived"),
             |_| panic!("an unsupported capability must not renew"),
@@ -739,7 +762,8 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     let current = Cell::new(true);
     let status = |acknowledged| {
         ready_future(crate::api::finish_window_lock(
-            true, true,
+            true,
+            true,
             || Box::pin(async move { acknowledged }),
             || {
                 let live = current.get();
@@ -747,10 +771,14 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
             },
         ))
     };
-    assert!(matches!(status(false), BridgeWindowLockOutcome::Unconfirmed));
+    assert!(matches!(
+        status(false),
+        BridgeWindowLockOutcome::Unconfirmed
+    ));
     assert!(matches!(status(true), BridgeWindowLockOutcome::Locked));
     let late = ready_future(crate::api::finish_window_lock(
-        true, true,
+        true,
+        true,
         || {
             current.set(false);
             Box::pin(async { true })

@@ -26,8 +26,8 @@ use vault_domain::CoreError;
 use vault_storage::{
     enrollment_proofs::{journal_transition, non_active_enrollment},
     windows_transaction::{
-        ReplacementConflict, WindowsFileStamp, WindowsMetadataDirectory, WindowsReplacement, open_rename_source,
-        rename_noreplace, snapshot_matches,
+        ReplacementConflict, WindowsFileStamp, WindowsMetadataDirectory, WindowsReplacement,
+        open_rename_source, rename_noreplace, snapshot_matches,
     },
 };
 
@@ -100,7 +100,8 @@ impl Metadata {
             Err(error) => return Err(storage(error)),
         }
 
-        let (proof, _proof_file) = match self.directory.read(PREVIOUS, limit + DISPLACEMENT_HEADER) {
+        let (proof, _proof_file) = match self.directory.read(PREVIOUS, limit + DISPLACEMENT_HEADER)
+        {
             Ok(row) => row,
             Err(StorageError::NotFound) => {
                 let displaced = self.directory.child(DISPLACED).map_err(storage)?;
@@ -115,14 +116,20 @@ impl Metadata {
             .split_at_checked(DISPLACEMENT_HEADER)
             .ok_or(CoreError::Conflict)?;
         validate_rows::<WIDTH>(previous, format).map_err(|_| CoreError::Conflict)?;
-        let (displaced, displaced_file) = self.directory.read(DISPLACED, limit).map_err(|error| {
-            if error == StorageError::NotFound { CoreError::Conflict } else { storage(error) }
-        })?;
+        let (displaced, displaced_file) =
+            self.directory.read(DISPLACED, limit).map_err(|error| {
+                if error == StorageError::NotFound {
+                    CoreError::Conflict
+                } else {
+                    storage(error)
+                }
+            })?;
         let stamp = transaction_file_stamp(&displaced_file).map_err(storage)?;
         if displaced != previous || identity != displacement_identity(&stamp) {
             return Err(CoreError::Conflict);
         }
-        let (candidate, _candidate_file) = self.directory.read(CANDIDATE, limit).map_err(storage)?;
+        let (candidate, _candidate_file) =
+            self.directory.read(CANDIDATE, limit).map_err(storage)?;
         validate_rows::<WIDTH>(&candidate, format)?;
         drop(displaced_file);
 
@@ -492,7 +499,9 @@ pub unsafe extern "C" fn kl_windows_quick_source_attach(
         }
         // Admit the persisted journal before the document workflow prepares
         // its unlock attempt and decides whether it can lend a writable scope.
-        super::ensure_cold_ready(owner, source).map(|_| ()).map_err(Status::from)
+        super::ensure_cold_ready(owner, source)
+            .map(|_| ())
+            .map_err(Status::from)
     })
 }
 
@@ -580,7 +589,9 @@ mod tests {
         store.stage(&rows, &bytes(previous)).unwrap();
         let original = open_rename_source(&rows).unwrap();
         let stamp = transaction_file_stamp(&original).unwrap();
-        store.stage(&backup, &displacement_proof(&stamp, &bytes(previous))).unwrap();
+        store
+            .stage(&backup, &displacement_proof(&stamp, &bytes(previous)))
+            .unwrap();
         store.stage(&candidate, &bytes(next)).unwrap();
         store.directory.sync().unwrap();
         let external = rows.with_extension("external");
@@ -608,7 +619,10 @@ mod tests {
         let (_, other) = Metadata::open(directory.path()).unwrap();
         assert!(Arc::ptr_eq(&first.gate, &other.gate));
         let lock = first.directory.lock().unwrap();
-        assert!(matches!(other.directory.lock(), Err(StorageError::Conflict)));
+        assert!(matches!(
+            other.directory.lock(),
+            Err(StorageError::Conflict)
+        ));
         drop(lock);
         fs::write(first.directory.child(ROWS).unwrap(), b"partial").unwrap();
         assert!(matches!(

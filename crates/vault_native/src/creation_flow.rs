@@ -609,7 +609,10 @@ mod tests {
         assert!(get(id).is_ok());
         block_on(drain_retired(&release)).unwrap();
         assert!(matches!(get(id), Err(Error::InvalidHandle)));
-        assert_eq!(calls.into_inner(), [flow.ticket.clone(), flow.ticket.clone()]);
+        assert_eq!(
+            calls.into_inner(),
+            [flow.ticket.clone(), flow.ticket.clone()]
+        );
     }
 }
 

@@ -1,6 +1,8 @@
 //! Owned platform leases for password-only encrypted draft recovery.
 use super::*;
-use crate::api::{BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge};
+use crate::api::{
+    BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge,
+};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]

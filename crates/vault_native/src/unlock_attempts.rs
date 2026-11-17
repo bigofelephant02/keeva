@@ -141,7 +141,12 @@ pub extern "C" fn kl_unlock_attempt_claim(
         .map_err(crate::Status::from)
     })
 }
-pub(crate) fn claim(owner: u64, source: u64, attempt: u64, expected: SessionToken) -> Result<(), CoreError> {
+pub(crate) fn claim(
+    owner: u64,
+    source: u64,
+    attempt: u64,
+    expected: SessionToken,
+) -> Result<(), CoreError> {
     let a = get(owner, source, attempt)?;
     let mut state = a.state.lock().map_err(|_| CoreError::Internal)?;
     if !matches!(&*state,State::Receipt(owned) if *owned==expected) {

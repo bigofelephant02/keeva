@@ -764,7 +764,12 @@ impl Paths<String> {
     #[cfg(all(windows, feature = "windows-transaction"))]
     pub(crate) fn windows(name: &str) -> Result<Self, StorageError> {
         let mut paths = Self::authorized(name)?;
-        let key: String = paths.scope.unwrap().iter().map(|byte| format!("{byte:02x}")).collect();
+        let key: String = paths
+            .scope
+            .unwrap()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
         let prefix = format!(".keeplune-transaction-{key}");
         paths.new = format!("{prefix}.new");
         paths.backup_new = format!("{prefix}.backup-new");

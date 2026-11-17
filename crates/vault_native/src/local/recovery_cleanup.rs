@@ -129,10 +129,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
         Err(e) => return Err(rfence.error(storage(e))),
     };
     original.recover(&file, &call.reg.name).map_err(storage)?;
-    if original.read(&file, &call.reg.name).map_err(storage)?
-        .bytes
-        != before.bytes
-    {
+    if original.read(&file, &call.reg.name).map_err(storage)?.bytes != before.bytes {
         return Err(Status::Conflict);
     }
     if fingerprint.is_none() && !matches!(store.read(), Err(StorageError::NotFound)) {
@@ -143,10 +140,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
             .retire(fingerprint)
             .map_err(|e| rfence.error(storage(e)))?;
     }
-    if original.read(&file, &call.reg.name).map_err(storage)?
-        .bytes
-        != before.bytes
-    {
+    if original.read(&file, &call.reg.name).map_err(storage)?.bytes != before.bytes {
         return Err(Status::Conflict);
     }
     check(call)

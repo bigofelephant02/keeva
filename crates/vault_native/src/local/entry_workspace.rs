@@ -48,8 +48,8 @@ pub(crate) fn commit_entry_workspace_typed(
             error: AtomicU32::new(0),
         };
         let result = crate::entry_workspace_flow::prepare_workspace(
-            &c.host, c.token, c.binding, expected, &input, &fields,
-            &removals, &additions, c.id, &tracked,
+            &c.host, c.token, c.binding, expected, &input, &fields, &removals, &additions, c.id,
+            &tracked,
         );
         let (plan, id) = result.map_err(|error| match tracked.error.load(Ordering::Relaxed) {
             0 => fence.error(Status::from(error)),

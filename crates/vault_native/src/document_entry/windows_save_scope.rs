@@ -1160,11 +1160,22 @@ pub(crate) fn perform_mutation(
     mutation: vault_domain::VaultMutation<'_>,
     high_risk: bool,
 ) -> Result<vault_application::save::SaveStatus, crate::Status> {
-    prepare_mutation(request, revision, policy, |_| Ok(high_risk), |flow, id, store| {
-        flow.host.mutate_recoverable_revision(
-            flow.token, flow.binding, mutation, id, store, revision,
-        )
-    })
+    prepare_mutation(
+        request,
+        revision,
+        policy,
+        |_| Ok(high_risk),
+        |flow, id, store| {
+            flow.host.mutate_recoverable_revision(
+                flow.token,
+                flow.binding,
+                mutation,
+                id,
+                store,
+                revision,
+            )
+        },
+    )
 }
 
 pub(crate) fn change_master_password(
@@ -1180,13 +1191,25 @@ pub(crate) fn change_master_password(
     if password.len() > vault_kdbx::MAX_PASSWORD_BYTES {
         return Err(Status::ResourceLimit);
     }
-    prepare_mutation(request, revision, policy, |_| Ok(true), |flow, id, store| {
-        flow.host.change_credentials_recoverable(
-            flow.token, flow.binding,
-            vault_application::UnlockCredentials { password: Some(password), keyfile: None },
-            revision, id, store,
-        )
-    })
+    prepare_mutation(
+        request,
+        revision,
+        policy,
+        |_| Ok(true),
+        |flow, id, store| {
+            flow.host.change_credentials_recoverable(
+                flow.token,
+                flow.binding,
+                vault_application::UnlockCredentials {
+                    password: Some(password),
+                    keyfile: None,
+                },
+                revision,
+                id,
+                store,
+            )
+        },
+    )
 }
 
 pub(crate) fn execute_structural_history(
@@ -1203,13 +1226,29 @@ pub(crate) fn execute_structural_history(
         BridgeStructuralHistoryDirection::Redo => StructuralDirection::Redo,
     };
     prepare_mutation(
-        request, revision, policy,
-        |flow| Ok(flow.host.structural_history_requires_snapshot(
-            flow.token, flow.binding, revision, direction, cursor,
-        )?),
-        |flow, id, store| flow.host.structural_inverse_recoverable(
-            flow.token, flow.binding, revision, direction, cursor, id, store,
-        ),
+        request,
+        revision,
+        policy,
+        |flow| {
+            Ok(flow.host.structural_history_requires_snapshot(
+                flow.token,
+                flow.binding,
+                revision,
+                direction,
+                cursor,
+            )?)
+        },
+        |flow, id, store| {
+            flow.host.structural_inverse_recoverable(
+                flow.token,
+                flow.binding,
+                revision,
+                direction,
+                cursor,
+                id,
+                store,
+            )
+        },
     )
 }
 
@@ -1220,7 +1259,10 @@ fn query_writer<T>(
     let scope = registered(request)?;
     let host = crate::hosts().get(request.host_handle)?;
     let revision = host.session_revision(scope.token)?;
-    let policy = crate::api::BridgeSafeSavePolicy { automatic_enabled: false, retention_limit: 0 };
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
     scope.with_flow(request, &policy, revision, |flow| {
         let value = read(flow)?;
         let witness = check_save_source(flow, &host, scope.source)?;
@@ -1238,7 +1280,11 @@ pub(crate) fn query_save_state(
 pub(crate) fn query_structural_history(
     request: &crate::api::BridgeSafeSaveRequest,
 ) -> Result<vault_application::save::StructuralHistoryState, crate::Status> {
-    query_writer(request, |flow| Ok(flow.host.structural_history_state(flow.token, flow.binding)?))
+    query_writer(request, |flow| {
+        Ok(flow
+            .host
+            .structural_history_state(flow.token, flow.binding)?)
+    })
 }
 
 fn prepare_mutation(
@@ -1262,19 +1308,39 @@ fn prepare_mutation(
     let state = scope.with_flow(request, policy, revision, |flow| {
         let high_risk = requires_backup(flow)?;
         let observed = observe_selected_transaction(
-            scope.owner, scope.source, &scope.path, scope.transaction.as_ref(),
+            scope.owner,
+            scope.source,
+            &scope.path,
+            scope.transaction.as_ref(),
         )
         .map_err(crate::recovery_inspection::storage_status)?;
         let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
         if high_risk {
-            flow.host.save_confirm_clean(flow.token, flow.binding, flow.authority, revision, &observed)?;
-            scope.backup(flow, policy, vault_application::backup::BackupKind::HighRisk, id, &observed.bytes)?;
+            flow.host.save_confirm_clean(
+                flow.token,
+                flow.binding,
+                flow.authority,
+                revision,
+                &observed,
+            )?;
+            scope.backup(
+                flow,
+                policy,
+                vault_application::backup::BackupKind::HighRisk,
+                id,
+                &observed.bytes,
+            )?;
         } else {
             flow.host.save_check_base(flow.binding, &observed)?;
         }
         drop(observed);
-        let store = vault_storage::windows_recovery::WindowsRecoveryStore { directory: &scope.recovery_root };
-        let store = MutationRecoveryStore { inner: &store, error: Default::default() };
+        let store = vault_storage::windows_recovery::WindowsRecoveryStore {
+            directory: &scope.recovery_root,
+        };
+        let store = MutationRecoveryStore {
+            inner: &store,
+            error: Default::default(),
+        };
         let plan = prepare(flow, id, &store).map_err(|failure| {
             use vault_application::storage::StorageError;
             match store.error.lock().ok().and_then(|error| *error) {
@@ -1284,12 +1350,16 @@ fn prepare_mutation(
                 None => Status::from(failure),
             }
         })?;
-        flow.host.save_cancel_prepared_status(plan.ticket).map_err(|_| Status::CommitUncertain)
+        flow.host
+            .save_cancel_prepared_status(plan.ticket)
+            .map_err(|_| Status::CommitUncertain)
     })?;
     if state.revision != next || state.phase != SavePhase::Dirty {
         return Err(Status::CommitUncertain);
     }
-    scope.with_flow(request, policy, next, |_| Ok(state)).map_err(|_| Status::CommitUncertain)
+    scope
+        .with_flow(request, policy, next, |_| Ok(state))
+        .map_err(|_| Status::CommitUncertain)
 }
 
 struct MutationRecoveryStore<'a> {
@@ -1303,9 +1373,11 @@ impl vault_application::save::RecoveryStore for MutationRecoveryStore<'_> {
         draft: vault_application::save::RecoveryDraft<'_>,
         publication: &vault_application::save::RecoveryPublication<'_>,
     ) -> Result<(), vault_application::storage::StorageError> {
-        self.inner.persist(draft, publication).inspect_err(|failure| {
-            *self.error.lock().unwrap_or_else(|error| error.into_inner()) = Some(*failure);
-        })
+        self.inner
+            .persist(draft, publication)
+            .inspect_err(|failure| {
+                *self.error.lock().unwrap_or_else(|error| error.into_inner()) = Some(*failure);
+            })
     }
 }
 

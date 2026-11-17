@@ -190,7 +190,8 @@ impl<'a> BackupWorkspace<'a> {
             }
             Err(_) => return Err(BackupError::Io),
         };
-        BackupIndex::reopen(&bytes, &self.vault_id, self.limit, legacy).map_err(|_| BackupError::Corrupt)
+        BackupIndex::reopen(&bytes, &self.vault_id, self.limit, legacy)
+            .map_err(|_| BackupError::Corrupt)
     }
 
     fn validate_name(&self, name: &str) -> Result<(), BackupError> {
@@ -259,12 +260,16 @@ impl<'a> BackupWorkspace<'a> {
         bytes: &[u8],
         require_retained: bool,
     ) -> Result<BackupDescriptor, BackupError> {
-        let descriptor = index.next_descriptor(kind, now).map_err(|_| BackupError::ResourceLimit)?;
+        let descriptor = index
+            .next_descriptor(kind, now)
+            .map_err(|_| BackupError::ResourceLimit)?;
         let name = descriptor.file_name().map_err(|_| BackupError::Invalid)?;
-        let removed = index.plan_snapshot(&descriptor, require_retained).map_err(|error| match error {
-            BackupPlanError::Capacity => BackupError::ResourceLimit,
-            BackupPlanError::InvalidDescriptor => BackupError::Invalid,
-        })?;
+        let removed = index
+            .plan_snapshot(&descriptor, require_retained)
+            .map_err(|error| match error {
+                BackupPlanError::Capacity => BackupError::ResourceLimit,
+                BackupPlanError::InvalidDescriptor => BackupError::Invalid,
+            })?;
         self.write_file(&name, bytes)?;
         self.save_index(&index)?;
         for entry in removed {
@@ -284,7 +289,9 @@ impl<'a> BackupWorkspace<'a> {
     #[cfg(test)]
     fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
         let index = self.load_index()?;
-        Ok(index.reusable_snapshot(BackupKind::Automatic, now).is_none())
+        Ok(index
+            .reusable_snapshot(BackupKind::Automatic, now)
+            .is_none())
     }
 
     fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {

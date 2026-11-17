@@ -33,7 +33,10 @@ pub(super) fn check(state: &HostState, w: &EditingAuthorizationWitness) -> Resul
     if session.document.is_none() {
         return Err(CoreError::Locked);
     }
-    if session.save_conflict.is_some() || session.source != Some(w.source) || session.revision != w.revision {
+    if session.save_conflict.is_some()
+        || session.source != Some(w.source)
+        || session.revision != w.revision
+    {
         return Err(CoreError::Conflict);
     }
     if let Some((id, authority)) = w.binding {

@@ -408,7 +408,9 @@ pub fn query_clean_session_write_state(
     require_writer: bool,
 ) -> Result<BridgeSessionWriteState, BridgeReadError> {
     let state = query_session_write_state(host_handle, session_handle, epoch)?;
-    if state.dirty || state.needs_recovery || require_writer && !state.can_save
+    if state.dirty
+        || state.needs_recovery
+        || require_writer && !state.can_save
         || expected_revision.is_some_and(|revision| revision != state.revision)
     {
         return Err(BridgeReadError::Conflict);
@@ -428,7 +430,11 @@ pub async fn authorize_clean_session_write(
         return Ok(None);
     }
     let state = query_clean_session_write_state(
-        host_handle, session_handle, epoch, expected_revision, !can_renew,
+        host_handle,
+        session_handle,
+        epoch,
+        expected_revision,
+        !can_renew,
     )?;
     if !is_current().await {
         return Ok(None);
@@ -440,8 +446,13 @@ pub async fn authorize_clean_session_write(
         return Ok(None);
     }
     query_clean_session_write_state(
-        host_handle, session_handle, epoch, Some(state.revision), true,
-    ).map(Some)
+        host_handle,
+        session_handle,
+        epoch,
+        Some(state.revision),
+        true,
+    )
+    .map(Some)
 }
 
 pub struct BridgeWorkspaceWriteGrant {
@@ -464,14 +475,29 @@ pub async fn prepare_workspace_mutation(
     }
     if require_clean || can_renew {
         return authorize_clean_session_write(
-            host_handle, session_handle, epoch, expected_revision, can_renew, renew, is_current,
-        ).await.map(|state| state.map(|state| BridgeWorkspaceWriteGrant {
-            revision: state.revision,
-            newly_observed_writable: can_renew.then_some(state.can_save),
-        }));
+            host_handle,
+            session_handle,
+            epoch,
+            expected_revision,
+            can_renew,
+            renew,
+            is_current,
+        )
+        .await
+        .map(|state| {
+            state.map(|state| BridgeWorkspaceWriteGrant {
+                revision: state.revision,
+                newly_observed_writable: can_renew.then_some(state.can_save),
+            })
+        });
     }
-    let revision = super::hosts().get(host_handle)?
-        .session_revision(vault_application::SessionToken { handle: session_handle, epoch })?;
+    let revision =
+        super::hosts()
+            .get(host_handle)?
+            .session_revision(vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            })?;
     if expected_revision.is_some_and(|expected| expected != revision) {
         return Err(BridgeReadError::Conflict);
     }
@@ -839,15 +865,27 @@ pub async fn copy_entry_totp(
 ) -> Result<BridgeTotpCopyResult, BridgeReadError> {
     use BridgeTotpCopyResult as Outcome;
     use vault_application::SessionToken;
-    let token = SessionToken { handle: session_handle, epoch };
+    let token = SessionToken {
+        handle: session_handle,
+        epoch,
+    };
     let owner = crate::hosts().get(host_handle)?;
-    let live = || owner.session_revision(token).is_ok_and(|revision| revision == expected_revision);
+    let live = || {
+        owner
+            .session_revision(token)
+            .is_ok_and(|revision| revision == expected_revision)
+    };
     if !is_current().await || !live() {
         return Ok(Outcome::Revoked);
     }
     let sampled = now().await;
     let mut code = zeroize::Zeroizing::new(super::typed_totp::query(
-        host_handle, session_handle, epoch, &entry_id, expected_revision, Some(sampled),
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
+        Some(sampled),
     )?);
     if !is_current().await || !live() {
         return Ok(Outcome::Revoked);
@@ -873,7 +911,11 @@ pub async fn copy_entry_totp(
     if !(start..end).contains(&after_copy) {
         return Ok(Outcome::Expired);
     }
-    Ok(if copied { Outcome::Copied } else { Outcome::Unavailable })
+    Ok(if copied {
+        Outcome::Copied
+    } else {
+        Outcome::Unavailable
+    })
 }
 
 /// A field delta. None protection retains the existing protection setting.
@@ -920,13 +962,24 @@ pub fn commit_workspace_draft(
     expected_revision: u64,
     draft: BridgeDraftWorkspaceSubmission,
 ) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
-    commit_entry_workspace(request, expected_revision, prepare_workspace_submission(draft))
+    commit_entry_workspace(
+        request,
+        expected_revision,
+        prepare_workspace_submission(draft),
+    )
 }
 
 fn prepare_workspace_submission(draft: BridgeDraftWorkspaceSubmission) -> BridgeEntryWorkspace {
     let BridgeDraftWorkspaceSubmission {
-        id, group, root_group, tags, fields, group_changed, tags_changed,
-        attachment_tokens, removed_attachments,
+        id,
+        group,
+        root_group,
+        tags,
+        fields,
+        group_changed,
+        tags_changed,
+        attachment_tokens,
+        removed_attachments,
     } = draft;
     let creating = id.is_none();
     let mut input = zeroize::Zeroizing::new(fields);
@@ -940,7 +993,12 @@ fn prepare_workspace_submission(draft: BridgeDraftWorkspaceSubmission) -> Bridge
         let is_new = original.is_none();
         let named_new = is_new || renamed;
         if renamed && let Some(name) = original {
-            fields.push(BridgeEntryFieldInput { name, value: String::new(), protected: None, remove: true });
+            fields.push(BridgeEntryFieldInput {
+                name,
+                value: String::new(),
+                protected: None,
+                remove: true,
+            });
         }
         if field.remove && renamed {
             continue;
@@ -954,12 +1012,22 @@ fn prepare_workspace_submission(draft: BridgeDraftWorkspaceSubmission) -> Bridge
         };
         fields.push(BridgeEntryFieldInput {
             name: std::mem::take(&mut field.name),
-            value: if field.remove { String::new() } else { std::mem::take(&mut field.value) },
+            value: if field.remove {
+                String::new()
+            } else {
+                std::mem::take(&mut field.value)
+            },
             protected,
             remove: field.remove,
         });
     }
-    let group = if creating { group } else if group_changed { group.or(root_group) } else { None };
+    let group = if creating {
+        group
+    } else if group_changed {
+        group.or(root_group)
+    } else {
+        None
+    };
     BridgeEntryWorkspace {
         id,
         group,
@@ -995,7 +1063,10 @@ pub fn commit_entry_workspace(
     workspace: BridgeEntryWorkspace,
 ) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
     let workspace = zeroize::Zeroizing::new(workspace);
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         let mut entry_id = None;
         let state = run_save_state(request.epoch, || {
@@ -1003,9 +1074,12 @@ pub fn commit_entry_workspace(
             let (state, id) =
                 super::local::commit_entry_workspace_typed(&request, expected_revision, workspace)?;
             #[cfg(windows)]
-            let (state, id) = super::document_entry::windows_save_scope::commit_workspace_from_request(
-                &request, expected_revision, workspace,
-            )?;
+            let (state, id) =
+                super::document_entry::windows_save_scope::commit_workspace_from_request(
+                    &request,
+                    expected_revision,
+                    workspace,
+                )?;
             entry_id = Some(id);
             Ok(state)
         })?;
@@ -1014,7 +1088,10 @@ pub fn commit_entry_workspace(
             entry_id: entry_id.ok_or(BridgeSaveError::Internal)?,
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, workspace);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1039,19 +1116,27 @@ pub fn discard_staged_attachments(
         });
         attachment_discard_receipt(status)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (request, tokens);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, feature = "windows-local-write")
+))]
 fn attachment_discard_receipt(code: u32) -> Result<(), BridgeSaveError> {
     match code {
         0 => Ok(()),
         _ => match save_error_from_code(code) {
-            BridgeSaveError::InvalidHandle | BridgeSaveError::Locked | BridgeSaveError::StaleEpoch => Ok(()),
+            BridgeSaveError::InvalidHandle
+            | BridgeSaveError::Locked
+            | BridgeSaveError::StaleEpoch => Ok(()),
             error => Err(error),
         },
     }
@@ -1078,13 +1163,16 @@ pub async fn retry_attachment_retirements(
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
-    owner: flutter_rust_bridge::for_generated::futures::lock::Mutex<super::attachment_handoff::Owner>,
+    owner:
+        flutter_rust_bridge::for_generated::futures::lock::Mutex<super::attachment_handoff::Owner>,
 }
 
 impl BridgeAttachmentHandoff {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { owner: Default::default() }
+        Self {
+            owner: Default::default(),
+        }
     }
 
     pub async fn pick(
@@ -1094,14 +1182,22 @@ impl BridgeAttachmentHandoff {
         discard: impl Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync + 'static,
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<Option<BridgeStagedAttachment>, BridgeReadError> {
-        if !current().await || !super::attachment_handoff::live(&scope) { return Ok(None) }
+        if !current().await || !super::attachment_handoff::live(&scope) {
+            return Ok(None);
+        }
         {
             let mut owner = self.owner.lock().await;
             owner.bind_scope(scope)?;
-            if owner.is_retired() { return Ok(None) }
+            if owner.is_retired() {
+                return Ok(None);
+            }
         }
-        if !current().await || !super::attachment_handoff::live(&scope) { return Ok(None) }
-        let Some(item) = select().await else { return Ok(None) };
+        if !current().await || !super::attachment_handoff::live(&scope) {
+            return Ok(None);
+        }
+        let Some(item) = select().await else {
+            return Ok(None);
+        };
         let (admission, live) = {
             let mut owner = self.owner.lock().await;
             let live = current().await && super::attachment_handoff::live(&scope);
@@ -1112,9 +1208,14 @@ impl BridgeAttachmentHandoff {
             super::attachment_handoff::Admission::Duplicate => Ok(None),
             super::attachment_handoff::Admission::Rejected => {
                 if let Some(token) = item.token.filter(|token| !token.is_empty()) {
-                    super::attachment_handoff::enqueue(scope, vec![token], Box::new(discard), None).await?;
+                    super::attachment_handoff::enqueue(scope, vec![token], Box::new(discard), None)
+                        .await?;
                 }
-                if live { Err(BridgeReadError::InvalidArgument) } else { Ok(None) }
+                if live {
+                    Err(BridgeReadError::InvalidArgument)
+                } else {
+                    Ok(None)
+                }
             }
         }
     }
@@ -1128,7 +1229,9 @@ impl BridgeAttachmentHandoff {
         if !owner.owns(&token) {
             return Ok(false);
         }
-        if !discard(vec![token.clone()]).await { return Err(BridgeReadError::StorageUnavailable) }
+        if !discard(vec![token.clone()]).await {
+            return Err(BridgeReadError::StorageUnavailable);
+        }
         Ok(owner.transfer(&token))
     }
 
@@ -1161,7 +1264,13 @@ impl BridgeAttachmentHandoff {
             owner.retire(consumed)
         };
         if let Some(tokens) = tokens {
-            super::attachment_handoff::enqueue(scope, tokens, Box::new(discard), Some(Box::new(close))).await?;
+            super::attachment_handoff::enqueue(
+                scope,
+                tokens,
+                Box::new(discard),
+                Some(Box::new(close)),
+            )
+            .await?;
         }
         Ok(())
     }
@@ -1182,7 +1291,10 @@ pub fn query_save_state(
             super::document_entry::windows_save_scope::query_save_state(&request)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1226,10 +1338,18 @@ pub fn change_master_password(
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::change_master_password(&request, expected_revision, new_password.as_str(), &policy)
+            super::document_entry::windows_save_scope::change_master_password(
+                &request,
+                expected_revision,
+                new_password.as_str(),
+                &policy,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, new_password, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1252,17 +1372,27 @@ pub fn safe_save(
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::save_from_request(&request, &policy, expected_revision)
+            super::document_entry::windows_save_scope::save_from_request(
+                &request,
+                &policy,
+                expected_revision,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, policy, expected_revision);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
 pub(crate) fn run_save_state(
     epoch: u64,
     action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
@@ -1296,7 +1426,10 @@ pub(crate) fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
 fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
@@ -1358,14 +1491,18 @@ pub struct BridgeStructuralHistory {
 pub fn query_structural_history(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeStructuralHistory, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         let mut output = None;
         let code = super::guard(|| {
             #[cfg(unix)]
             let state = super::local::query_structural_history_typed(&request)?;
             #[cfg(windows)]
-            let state = super::document_entry::windows_save_scope::query_structural_history(&request)?;
+            let state =
+                super::document_entry::windows_save_scope::query_structural_history(&request)?;
             use vault_domain::structural_undo::StructuralActionKind as Kind;
             let project = |kind| match kind {
                 Kind::EntryMove => BridgeStructuralActionKind::EntryMove,
@@ -1412,7 +1549,10 @@ pub fn query_structural_history(
             Err(save_error_from_code(code))
         }
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1440,10 +1580,19 @@ pub fn execute_structural_history(
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::execute_structural_history(&request, expected_revision, cursor, direction, &policy)
+            super::document_entry::windows_save_scope::execute_structural_history(
+                &request,
+                expected_revision,
+                cursor,
+                direction,
+                &policy,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, cursor, direction, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1530,13 +1679,24 @@ pub fn mutate_entries(
     operations: Vec<BridgeEntryMutation>,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::typed_mutations::mutate_entries_typed(&request, expected_revision, &operations, &policy)
+            super::typed_mutations::mutate_entries_typed(
+                &request,
+                expected_revision,
+                &operations,
+                &policy,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, operations, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1574,7 +1734,10 @@ pub struct BridgeMoveGroup {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn entry_move_targets(current_group: Option<String>, groups: Vec<BridgeMoveGroup>) -> Vec<String> {
+pub fn entry_move_targets(
+    current_group: Option<String>,
+    groups: Vec<BridgeMoveGroup>,
+) -> Vec<String> {
     groups
         .into_iter()
         .filter(|group| {
@@ -1587,8 +1750,13 @@ pub fn entry_move_targets(current_group: Option<String>, groups: Vec<BridgeMoveG
 #[flutter_rust_bridge::frb(sync)]
 pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<String> {
     use std::collections::{HashMap, HashSet};
-    let groups: HashMap<_, _> = groups.iter().map(|group| (group.id.as_str(), group)).collect();
-    let Some(source) = groups.get(id.as_str()) else { return Vec::new() };
+    let groups: HashMap<_, _> = groups
+        .iter()
+        .map(|group| (group.id.as_str(), group))
+        .collect();
+    let Some(source) = groups.get(id.as_str()) else {
+        return Vec::new();
+    };
     let mut valid = HashMap::new();
     let mut targets = Vec::new();
     for target in groups.values() {
@@ -1598,16 +1766,24 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
         let mut path = HashSet::new();
         let mut next = target.id.as_str();
         let allowed = loop {
-            if next == id || !path.insert(next) { break false }
-            if let Some(&allowed) = valid.get(next) { break allowed }
-            let Some(group) = groups.get(next) else { break false };
+            if next == id || !path.insert(next) {
+                break false;
+            }
+            if let Some(&allowed) = valid.get(next) {
+                break allowed;
+            }
+            let Some(group) = groups.get(next) else {
+                break false;
+            };
             match group.parent.as_deref() {
                 Some(parent) => next = parent,
                 None => break true,
             }
         };
         valid.extend(path.into_iter().map(|node| (node, allowed)));
-        if allowed { targets.push(target.id.clone()) }
+        if allowed {
+            targets.push(target.id.clone())
+        }
     }
     targets
 }
@@ -1618,13 +1794,24 @@ pub fn mutate_group(
     mutation: BridgeGroupMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::typed_mutations::mutate_group_typed(&request, expected_revision, &mutation, &policy)
+            super::typed_mutations::mutate_group_typed(
+                &request,
+                expected_revision,
+                &mutation,
+                &policy,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1637,13 +1824,24 @@ pub fn mutate_metadata(
     mutation: BridgeVaultMetadataMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::typed_mutations::mutate_metadata_typed(&request, expected_revision, &mutation, &policy)
+            super::typed_mutations::mutate_metadata_typed(
+                &request,
+                expected_revision,
+                &mutation,
+                &policy,
+            )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1656,7 +1854,10 @@ pub fn mutate_entry_content(
     mutation: BridgeEntryContentMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_entry_content_typed(
@@ -1667,7 +1868,10 @@ pub fn mutate_entry_content(
             )
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1679,13 +1883,19 @@ pub fn empty_recycle_bin(
     expected_revision: u64,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::empty_recycle_bin_typed(&request, expected_revision, &policy)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (request, expected_revision, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1719,13 +1929,17 @@ pub enum BridgePreferenceEffect {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgePreferencePresentation {
-    state: flutter_rust_bridge::for_generated::futures::lock::Mutex<super::app_preferences::Presentation>,
+    state: flutter_rust_bridge::for_generated::futures::lock::Mutex<
+        super::app_preferences::Presentation,
+    >,
 }
 
 impl BridgePreferencePresentation {
     #[flutter_rust_bridge::frb(sync)]
     pub fn create() -> Self {
-        Self { state: Default::default() }
+        Self {
+            state: Default::default(),
+        }
     }
 
     pub async fn read(
@@ -1747,7 +1961,15 @@ impl BridgePreferencePresentation {
                     .ok_or(BridgeReadError::StorageUnavailable)?
             }
         };
-        presentation.flush(&value, apply, manages_clipboard, presents_preferences, has_legacy_navigation).await?;
+        presentation
+            .flush(
+                &value,
+                apply,
+                manages_clipboard,
+                presents_preferences,
+                has_legacy_navigation,
+            )
+            .await?;
         Ok(value)
     }
 
@@ -1763,7 +1985,15 @@ impl BridgePreferencePresentation {
         let mut presentation = self.state.lock().await;
         let update = super::app_preferences::save(directory.as_ref(), value)?;
         presentation.schedule(&update);
-        presentation.flush(&update.value, apply, manages_clipboard, presents_preferences, has_legacy_navigation).await?;
+        presentation
+            .flush(
+                &update.value,
+                apply,
+                manages_clipboard,
+                presents_preferences,
+                has_legacy_navigation,
+            )
+            .await?;
         Ok(update.value)
     }
 }
@@ -1853,7 +2083,9 @@ pub struct BridgeRecentOpenState {
 impl BridgeRecentOpenState {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { unavailable: Default::default() }
+        Self {
+            unavailable: Default::default(),
+        }
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -1865,12 +2097,20 @@ impl BridgeRecentOpenState {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn unavailable(&self) -> Vec<String> {
-        self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect()
+        self.unavailable
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect()
     }
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn opened(&self, id: String) {
-        self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
+        self.unavailable
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id);
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -1903,7 +2143,10 @@ impl BridgeRecentOpenState {
         if let Some(id) = id
             && (matches!(feedback, InvalidFormat | UnsupportedFormat) || access_expired)
         {
-            self.unavailable.lock().unwrap_or_else(|e| e.into_inner()).insert(id);
+            self.unavailable
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(id);
         }
         if startup { OperationFailure } else { feedback }
     }
@@ -1974,8 +2217,14 @@ pub async fn remember_recent_vault_with_grant(
         }
     }
     super::recent_vaults::remember_with_grant(
-        directory.as_ref(), identify, retain, release, releases_grants, format,
-    ).await
+        directory.as_ref(),
+        identify,
+        retain,
+        release,
+        releases_grants,
+        format,
+    )
+    .await
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -2167,8 +2416,14 @@ pub fn probe_vault_session_connection(
 ) -> BridgeSessionConnection {
     use BridgeSessionConnection::*;
     use vault_domain::CoreError;
-    let token = vault_application::SessionToken { handle: session_handle, epoch };
-    match super::hosts().get(host_handle).and_then(|host| host.session_revision(token)) {
+    let token = vault_application::SessionToken {
+        handle: session_handle,
+        epoch,
+    };
+    match super::hosts()
+        .get(host_handle)
+        .and_then(|host| host.session_revision(token))
+    {
         Ok(_) => Active,
         Err(CoreError::InvalidHandle | CoreError::Locked | CoreError::StaleEpoch) => Retired,
         Err(_) => Interrupted,
@@ -2368,14 +2623,20 @@ pub fn plan_recycle_trash(
     trash_only: bool,
 ) -> Result<BridgeTrashPlan, BridgeReadError> {
     use BridgeTrashDisposition::*;
-    let token = vault_application::SessionToken { handle: session_handle, epoch };
+    let token = vault_application::SessionToken {
+        handle: session_handle,
+        epoch,
+    };
     let snapshot = super::hosts().get(host_handle)?.vault_settings(token)?;
     let disposition = match (snapshot.settings.recycle_bin_enabled, trash_only) {
         (Some(false), true) => RecycleDisabled,
         (Some(false), false) => ConfirmPermanentDeletion,
         _ => Recycle,
     };
-    Ok(BridgeTrashPlan { revision: snapshot.revision, disposition })
+    Ok(BridgeTrashPlan {
+        revision: snapshot.revision,
+        disposition,
+    })
 }
 
 pub struct BridgeRecycleRestoreChoice {
@@ -2405,7 +2666,10 @@ pub fn plan_recycle_restore(
         Some(Some(id)) => RestoreChoice::Group(id),
     };
     let host = super::hosts().get(host_handle)?;
-    let token = vault_application::SessionToken { handle: session_handle, epoch };
+    let token = vault_application::SessionToken {
+        handle: session_handle,
+        epoch,
+    };
     let plan = host.plan_recycle_restore(token, expected_revision, &id, group, choice)?;
     let (choose_destination, target_group, path, root) = match plan {
         RestorePlan::Original(path) => (false, None, path, false),
@@ -2415,7 +2679,12 @@ pub fn plan_recycle_restore(
             (false, Some(group), path, root)
         }
     };
-    Ok(BridgeRecycleRestorePlan { choose_destination, target_group, path, root })
+    Ok(BridgeRecycleRestorePlan {
+        choose_destination,
+        target_group,
+        path,
+        root,
+    })
 }
 
 pub struct BridgeGroupSliceRequest {
@@ -2439,7 +2708,9 @@ pub fn query_workspace_groups(
     request: BridgeGroupSliceRequest,
 ) -> Result<BridgeGroupSlice, BridgeReadError> {
     let epoch = request.epoch;
-    crate::group_projection::read(request, |offset| query_group_page(host_handle, session_handle, epoch, offset))
+    crate::group_projection::read(request, |offset| {
+        query_group_page(host_handle, session_handle, epoch, offset)
+    })
 }
 
 pub fn query_group_page(
@@ -2514,7 +2785,14 @@ mod tests {
         let unavailable = Some("file_access".to_string());
         let missing = Some("notFound".to_string());
         assert_eq!(
-            state.failed(id.clone(), false, false, unavailable.clone(), missing.clone(), true),
+            state.failed(
+                id.clone(),
+                false,
+                false,
+                unavailable.clone(),
+                missing.clone(),
+                true
+            ),
             BridgeVaultOpenFeedback::OperationFailure
         );
         assert!(state.unavailable().is_empty());
@@ -3134,12 +3412,26 @@ mod tests {
         let owner = super::super::hosts().create().unwrap();
         let other = super::super::hosts().create().unwrap();
         let host = super::super::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
-        assert!(matches!(probe(owner, token.handle, token.epoch), State::Active));
-        assert!(matches!(probe(owner, token.handle, token.epoch + 1), State::Retired));
-        assert!(matches!(probe(other, token.handle, token.epoch), State::Retired));
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
+        assert!(matches!(
+            probe(owner, token.handle, token.epoch),
+            State::Active
+        ));
+        assert!(matches!(
+            probe(owner, token.handle, token.epoch + 1),
+            State::Retired
+        ));
+        assert!(matches!(
+            probe(other, token.handle, token.epoch),
+            State::Retired
+        ));
         host.lock(token.handle).unwrap();
-        assert!(matches!(probe(owner, token.handle, token.epoch), State::Retired));
+        assert!(matches!(
+            probe(owner, token.handle, token.epoch),
+            State::Retired
+        ));
         super::close_document_host(owner).unwrap();
         super::close_document_host(other).unwrap();
     }
@@ -3294,7 +3586,10 @@ pub enum BridgeRecoveryUnlockError {
     CommitUncertain,
     Internal,
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
 pub(crate) fn recovery_unlock_error(s: super::Status) -> BridgeRecoveryUnlockError {
     use super::Status;
     match s {
@@ -3340,10 +3635,17 @@ pub fn restore_vault(
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
         super::document_entry::windows_save_scope::restore_from_request(
-            host_handle, source_handle, registration, &password,
-        ).map_err(recovery_unlock_error)
+            host_handle,
+            source_handle,
+            registration,
+            &password,
+        )
+        .map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (host_handle, source_handle, registration, password);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -3362,10 +3664,18 @@ pub fn abandon_recovery_unlock(
     }
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
     {
-        super::document_entry::windows_save_scope::abandon_restore(host_handle, session_handle, epoch, writer)
-            .map_err(recovery_unlock_error)
+        super::document_entry::windows_save_scope::abandon_restore(
+            host_handle,
+            session_handle,
+            epoch,
+            writer,
+        )
+        .map_err(recovery_unlock_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
     {
         let _ = (host_handle, session_handle, epoch, writer);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -3443,7 +3753,15 @@ pub fn export_entry_attachment(
 ) -> Result<BridgeAttachmentExportResult, BridgeAttachmentExportError> {
     #[cfg(windows)]
     {
-        super::windows_attachment::export(host_handle, session_handle, epoch, registration, &entry_id, &attachment_name, expected_revision)
+        super::windows_attachment::export(
+            host_handle,
+            session_handle,
+            epoch,
+            registration,
+            &entry_id,
+            &attachment_name,
+            expected_revision,
+        )
     }
     #[cfg(all(unix, feature = "local-product"))]
     {
@@ -3501,7 +3819,10 @@ pub struct BridgeEditingAuthorization {
     pub source_epoch: u64,
     pub reused_writer: bool,
 }
-#[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, feature = "windows-local-write")
+))]
 pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuthorizationError {
     use super::Status;
     match e {
@@ -3553,12 +3874,22 @@ pub fn authorize_vault_editing(
             _ => return Err(BridgeEditingAuthorizationError::InvalidArgument),
         };
         super::document_entry::windows_save_scope::authorize_editing(
-            host_handle, source_handle, registration,
-            vault_application::SessionToken { handle: session_handle, epoch },
-            expected_revision, previous,
-        ).map_err(editing_authorization_error)
+            host_handle,
+            source_handle,
+            registration,
+            vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            expected_revision,
+            previous,
+        )
+        .map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (
             host_handle,
@@ -3600,12 +3931,23 @@ pub fn confirm_editing_authorization(
     #[cfg(all(windows, feature = "windows-local-write"))]
     {
         super::document_entry::windows_save_scope::confirm_editing(
-            host_handle, source_handle, registration,
-            vault_application::SessionToken { handle: session_handle, epoch },
-            writer, authority, false,
-        ).map_err(editing_authorization_error)
+            host_handle,
+            source_handle,
+            registration,
+            vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            writer,
+            authority,
+            false,
+        )
+        .map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (
             host_handle,
@@ -3641,11 +3983,21 @@ pub fn abandon_editing_authorization(
     #[cfg(all(windows, feature = "windows-local-write"))]
     {
         super::document_entry::windows_save_scope::abandon_editing(
-            host_handle, vault_application::SessionToken { handle: session_handle, epoch },
-            writer, authority, reused_writer,
-        ).map_err(editing_authorization_error)
+            host_handle,
+            vault_application::SessionToken {
+                handle: session_handle,
+                epoch,
+            },
+            writer,
+            authority,
+            reused_writer,
+        )
+        .map_err(editing_authorization_error)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (
             host_handle,
@@ -3983,11 +4335,17 @@ pub fn query_vault_quick_unlock(
     session_handle: Option<u64>,
     epoch: Option<u64>,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     {
         super::typed_quick::query(host_handle, source_handle, session_handle, epoch)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (host_handle, source_handle, session_handle, epoch);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -4002,20 +4360,39 @@ pub fn configure_vault_quick_unlock(
     enabled: bool,
     authenticator_available: bool,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     {
         use BridgeQuickUnlockError as Error;
-        let query = || super::typed_quick::query(host_handle, source_handle, Some(session_handle), Some(epoch));
+        let query = || {
+            super::typed_quick::query(
+                host_handle,
+                source_handle,
+                Some(session_handle),
+                Some(epoch),
+            )
+        };
         let available = query()?;
         if enabled && (!available.can_enable || !authenticator_available)
             || !enabled && !available.can_disable
         {
             return Err(Error::Conflict);
         }
-        let action = if enabled { super::typed_quick::enable } else { super::typed_quick::disable };
+        let action = if enabled {
+            super::typed_quick::enable
+        } else {
+            super::typed_quick::disable
+        };
         let failure = match action(host_handle, source_handle, session_handle, epoch, operation) {
             Ok(state) if state.enabled == enabled => return Ok(state),
-            Err(error @ (Error::Cancelled | Error::InvalidHandle | Error::Locked | Error::StaleEpoch)) => return Err(error),
+            Err(
+                error @ (Error::Cancelled
+                | Error::InvalidHandle
+                | Error::Locked
+                | Error::StaleEpoch),
+            ) => return Err(error),
             Ok(_) => Error::Uncertain,
             Err(error) => error,
         };
@@ -4025,9 +4402,20 @@ pub fn configure_vault_quick_unlock(
             _ => Err(failure),
         }
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
-        let _ = (host_handle, source_handle, session_handle, epoch, operation, enabled, authenticator_available);
+        let _ = (
+            host_handle,
+            source_handle,
+            session_handle,
+            epoch,
+            operation,
+            enabled,
+            authenticator_available,
+        );
         Err(BridgeQuickUnlockError::Unavailable)
     }
 }
@@ -4037,11 +4425,17 @@ pub fn cancel_vault_quick_unlock(
     source_handle: u64,
     operation: u64,
 ) -> Result<(), BridgeQuickUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     {
         super::typed_quick::cancel(host_handle, source_handle, operation)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (host_handle, source_handle, operation);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -4053,7 +4447,10 @@ pub fn quick_unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeQuickUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     {
         super::typed_quick::authenticate(
             host_handle,
@@ -4062,7 +4459,10 @@ pub fn quick_unlock_vault(
             unlock_attempt,
         )
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     {
         let _ = (host_handle, source_handle, request_editable, unlock_attempt);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -4084,7 +4484,9 @@ pub struct BridgeDocumentSourceOwner {
 impl BridgeDocumentSourceOwner {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { owner: Default::default() }
+        Self {
+            owner: Default::default(),
+        }
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -4274,7 +4676,8 @@ pub async fn run_selected_editing_authorization(
     close: impl Fn(u64, bool) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeEditingAuthorizationError> {
-    super::unlock_handoff::selected_editing(selection, session, select, adopt, close, is_current).await
+    super::unlock_handoff::selected_editing(selection, session, select, adopt, close, is_current)
+        .await
 }
 
 pub async fn run_document_editing_authorization(
@@ -4285,7 +4688,8 @@ pub async fn run_document_editing_authorization(
     close: impl Fn(u64) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
-    super::unlock_handoff::document_editing(session, source, editable, open, close, is_current).await
+    super::unlock_handoff::document_editing(session, source, editable, open, close, is_current)
+        .await
 }
 
 pub async fn run_editing_handoff(
@@ -4437,7 +4841,9 @@ pub struct BridgeCreationForm {
 impl BridgeCreationForm {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { owner: Default::default() }
+        Self {
+            owner: Default::default(),
+        }
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -4446,7 +4852,8 @@ impl BridgeCreationForm {
     }
 
     pub async fn finish(
-        &self, release: impl Fn(String) -> DartFnFuture<bool>,
+        &self,
+        release: impl Fn(String) -> DartFnFuture<bool>,
     ) -> Result<(), BridgeVaultCreationError> {
         self.owner.finish(release).await
     }
@@ -4459,7 +4866,9 @@ impl BridgeCreationForm {
         release: impl Fn(String) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<Option<BridgeCreationOutcome>, BridgeVaultCreationError> {
-        self.owner.run(can_resume, prepare, submit, release, is_current).await
+        self.owner
+            .run(can_resume, prepare, submit, release, is_current)
+            .await
     }
 }
 
@@ -4484,7 +4893,11 @@ pub async fn run_save_handoff(
     close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeSaveHandoffResult {
-    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let retirement = BridgeAttachmentRetirementScope {
+        host,
+        session,
+        epoch,
+    };
     let blocked = if !is_current().await {
         Some("core_4")
     } else if super::attachment_handoff::retry(retirement).await.is_err() {
@@ -4515,7 +4928,8 @@ pub async fn run_save_handoff(
                 if close().await {
                     return true;
                 }
-                let _ = super::attachment_handoff::defer_close(retirement, Box::new(move || close()));
+                let _ =
+                    super::attachment_handoff::defer_close(retirement, Box::new(move || close()));
                 false
             }
         },
@@ -4585,7 +4999,9 @@ impl BridgeMutationCoordinator {
         confirm_retry: impl Fn(BridgeMutationRetryNotice) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> BridgeConfirmedMutationOutcome {
-        self.receipt.retry_confirmed(context, attempt, confirm_retry, is_current).await
+        self.receipt
+            .retry_confirmed(context, attempt, confirm_retry, is_current)
+            .await
     }
     pub async fn run(
         &self,
@@ -4657,7 +5073,11 @@ pub async fn run_attachment_export(
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeAttachmentExportError> {
     use BridgeAttachmentExportError as E;
-    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let retirement = BridgeAttachmentRetirementScope {
+        host,
+        session,
+        epoch,
+    };
     let mut acquired = false;
     let result = async {
         if !is_current().await {
@@ -4670,7 +5090,11 @@ pub async fn run_attachment_export(
             return Err(E::StaleEpoch);
         }
         let Some(scope) = open().await else {
-            return if is_current().await { Ok(false) } else { Err(E::StaleEpoch) };
+            return if is_current().await {
+                Ok(false)
+            } else {
+                Err(E::StaleEpoch)
+            };
         };
         acquired = true;
         if scope.host != host
@@ -4927,17 +5351,44 @@ pub async fn finish_submitted_save(
     save: impl Fn(u64) -> DartFnFuture<BridgeSubmittedSaveResult>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeSubmittedSaveResult, BridgeReadError> {
-    super::save_handoff::finish_submitted(host, session, epoch, expected_revision, observe, save, is_current).await
+    super::save_handoff::finish_submitted(
+        host,
+        session,
+        epoch,
+        expected_revision,
+        observe,
+        save,
+        is_current,
+    )
+    .await
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn session_save_conflicted(host: u64, session: u64, epoch: u64) -> Result<bool, BridgeReadError> {
-    Ok(crate::hosts().get(host)?.session_save_conflicted(vault_application::SessionToken { handle: session, epoch })?)
+pub fn session_save_conflicted(
+    host: u64,
+    session: u64,
+    epoch: u64,
+) -> Result<bool, BridgeReadError> {
+    Ok(crate::hosts()
+        .get(host)?
+        .session_save_conflicted(vault_application::SessionToken {
+            handle: session,
+            epoch,
+        })?)
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn consume_save_conflict_exit(host: u64, session: u64, epoch: u64) -> Result<bool, BridgeReadError> {
-    Ok(crate::hosts().get(host)?.consume_save_conflict_exit(vault_application::SessionToken { handle: session, epoch })?)
+pub fn consume_save_conflict_exit(
+    host: u64,
+    session: u64,
+    epoch: u64,
+) -> Result<bool, BridgeReadError> {
+    Ok(crate::hosts()
+        .get(host)?
+        .consume_save_conflict_exit(vault_application::SessionToken {
+            handle: session,
+            epoch,
+        })?)
 }
 
 pub async fn run_save_conflict_exit(
@@ -4951,7 +5402,20 @@ pub async fn run_save_conflict_exit(
     exit: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
-    super::save_handoff::conflict_exit(host, vault_application::SessionToken { handle: session, epoch }, host_confirms_exit, supports_exit, confirm, retire, exit, is_current).await
+    super::save_handoff::conflict_exit(
+        host,
+        vault_application::SessionToken {
+            handle: session,
+            epoch,
+        },
+        host_confirms_exit,
+        supports_exit,
+        confirm,
+        retire,
+        exit,
+        is_current,
+    )
+    .await
 }
 
 pub struct BridgeSourceAdoption {
@@ -4968,7 +5432,10 @@ pub struct BridgeSelectionRetirements {
 impl BridgeSelectionRetirements {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
-        Self { pending: Default::default(), serial: Default::default() }
+        Self {
+            pending: Default::default(),
+            serial: Default::default(),
+        }
     }
 
     pub async fn release(
@@ -4981,7 +5448,10 @@ impl BridgeSelectionRetirements {
         if retained(selection.clone()).await {
             return None;
         }
-        self.pending.lock().unwrap_or_else(|error| error.into_inner()).insert(selection.clone());
+        self.pending
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .insert(selection.clone());
         self.release_one(selection, &retained, &release).await
     }
 
@@ -4992,9 +5462,15 @@ impl BridgeSelectionRetirements {
         release: impl Fn(String) -> DartFnFuture<bool>,
     ) -> Option<bool> {
         let _guard = self.serial.lock().await;
-        let pending = self.pending.lock().unwrap_or_else(|error| error.into_inner()).clone();
+        let pending = self
+            .pending
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .clone();
         for selection in pending {
-            if !current().await { return None }
+            if !current().await {
+                return None;
+            }
             if self.release_one(selection, &retained, &release).await == Some(false) {
                 return Some(false);
             }
@@ -5008,13 +5484,20 @@ impl BridgeSelectionRetirements {
         retained: &impl Fn(String) -> DartFnFuture<bool>,
         release: &impl Fn(String) -> DartFnFuture<bool>,
     ) -> Option<bool> {
-        let queued = self.pending.lock().unwrap_or_else(|error| error.into_inner()).contains(&selection);
+        let queued = self
+            .pending
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .contains(&selection);
         if !queued || retained(selection.clone()).await {
             return None;
         }
         let released = release(selection.clone()).await;
         if released {
-            self.pending.lock().unwrap_or_else(|error| error.into_inner()).remove(&selection);
+            self.pending
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .remove(&selection);
         }
         if !released && retained(selection).await {
             return None;
@@ -5043,7 +5526,11 @@ pub async fn reload_selected_source(
 
     let current = is_current().await;
     let Some(selection) = selection.filter(|selection| !selection.is_empty()) else {
-        return if current { MissingSelection } else { NotAdopted };
+        return if current {
+            MissingSelection
+        } else {
+            NotAdopted
+        };
     };
     let outcome = if current {
         match read(selection.clone()).await {
@@ -5054,7 +5541,11 @@ pub async fn reload_selected_source(
             }
             Some(actual) => {
                 release(actual).await;
-                if is_current().await { DifferentSelection } else { NotAdopted }
+                if is_current().await {
+                    DifferentSelection
+                } else {
+                    NotAdopted
+                }
             }
             None => NotAdopted,
         }

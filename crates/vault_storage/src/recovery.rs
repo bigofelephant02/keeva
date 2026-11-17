@@ -7,9 +7,7 @@ use crate::{
 };
 use std::{io, os::fd::BorrowedFd};
 use vault_application::{
-    save::{
-        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryStore,
-    },
+    save::{RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryStore},
     storage::{StorageError, StorageProvider},
 };
 

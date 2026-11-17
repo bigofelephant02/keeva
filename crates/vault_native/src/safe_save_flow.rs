@@ -1,11 +1,11 @@
 //! Shared save decisions. The caller supplies the live platform scopes.
 use crate::Status;
-use vault_domain::CoreError;
 use vault_application::{
     CoreHost, SessionToken,
     save::{CommitOutcome, RecoveryBlob, SavePhase, SaveStatus, SaveTicket},
     storage::{EncryptedSnapshot, StorageError, StorageVersion},
 };
+use vault_domain::CoreError;
 
 pub(crate) fn commit_recovery(
     host: &CoreHost,

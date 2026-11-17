@@ -10,9 +10,9 @@ pub(super) mod windows_publication;
 #[cfg(all(windows, any(test, feature = "windows-local-write")))]
 pub(super) mod windows_save_scope;
 #[cfg(all(test, windows))]
-use windows_save_scope::{observe_selected_transaction, open_transaction};
-#[cfg(all(test, windows))]
 use windows_publication::{NamespaceAction, publish};
+#[cfg(all(test, windows))]
+use windows_save_scope::{observe_selected_transaction, open_transaction};
 
 #[cfg(windows)]
 pub(crate) fn same_recent_file_reference(left: &str, right: &str) -> bool {
@@ -134,8 +134,7 @@ fn windows_shared_transaction_child() {
     let point = std::env::var("KEELUNE_TRANSACTION_TEST_POINT").unwrap();
     let name = "synthetic.kdbx";
     let destination = directory.join(name);
-    let transaction = open_transaction(&destination, publish_transaction_probe)
-    .unwrap();
+    let transaction = open_transaction(&destination, publish_transaction_probe).unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let candidate = std::fs::read(directory.join("candidate.kdbx")).unwrap();
     let result = transaction.commit_with_hook(name, &candidate, Some(base.version), &mut |stage| {
@@ -190,8 +189,12 @@ fn publish_transaction_probe_with_fence(
 }
 
 #[cfg(all(test, windows))]
-fn run_windows_keepassxc(client: &std::ffi::OsStr, command: &str, target: &std::path::Path, tail: &[&str]) {
-
+fn run_windows_keepassxc(
+    client: &std::ffi::OsStr,
+    command: &str,
+    target: &std::path::Path,
+    tail: &[&str],
+) {
     use std::{
         io::Write,
         os::windows::process::CommandExt,
@@ -226,41 +229,81 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     use vault_storage::windows_transaction::Recovery;
     #[link(name = "kernel32")]
     unsafe extern "system" {
-        fn GetDiskFreeSpaceExW(path: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
+        fn GetDiskFreeSpaceExW(
+            path: *const u16,
+            available: *mut u64,
+            total: *mut u64,
+            free: *mut u64,
+        ) -> i32;
     }
-    let parent = std::path::PathBuf::from(std::env::var_os("KEELUNE_DISK_FULL_TEST_VOLUME")
-        .expect("set KEELUNE_DISK_FULL_TEST_VOLUME to a dedicated small volume"));
+    let parent = std::path::PathBuf::from(
+        std::env::var_os("KEELUNE_DISK_FULL_TEST_VOLUME")
+            .expect("set KEELUNE_DISK_FULL_TEST_VOLUME to a dedicated small volume"),
+    );
     assert!(parent.is_absolute() && parent.is_dir());
     let encoded: Vec<_> = parent.as_os_str().encode_wide().chain([0]).collect();
     let mut available = 0;
     let mut total = 0;
-    assert_ne!(unsafe { GetDiskFreeSpaceExW(encoded.as_ptr(), &mut available, &mut total, std::ptr::null_mut()) }, 0);
+    assert_ne!(
+        unsafe {
+            GetDiskFreeSpaceExW(
+                encoded.as_ptr(),
+                &mut available,
+                &mut total,
+                std::ptr::null_mut(),
+            )
+        },
+        0
+    );
     const MIB: u64 = 1024 * 1024;
-    assert!((MIB..=12 * MIB).contains(&available) && total <= 128 * MIB,
-        "requires a small dedicated volume with 1–12 MiB available");
+    assert!(
+        (MIB..=12 * MIB).contains(&available) && total <= 128 * MIB,
+        "requires a small dedicated volume with 1–12 MiB available"
+    );
 
     let directory = tempfile::tempdir_in(&parent).unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     let mut database = keepass::db::Database::new();
     database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
-    database.save(&mut std::fs::File::create(&path).unwrap(),
-        keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+    database
+        .save(
+            &mut std::fs::File::create(&path).unwrap(),
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
     let transaction = open_transaction(&path, publish_transaction_probe).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let candidate = disk_full_candidate(database);
-    assert_eq!(transaction.commit(name, &candidate, Some(original.version)), Err(StorageError::Unavailable));
-    let staged = vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
-    let mut staged = std::fs::OpenOptions::new().append(true).open(staged).unwrap();
+    assert_eq!(
+        transaction.commit(name, &candidate, Some(original.version)),
+        Err(StorageError::Unavailable)
+    );
+    let staged =
+        vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
+    let mut staged = std::fs::OpenOptions::new()
+        .append(true)
+        .open(staged)
+        .unwrap();
     use std::io::Write;
-    let error = staged.write_all(&candidate[..16 * MIB as usize]).unwrap_err();
-    assert!(matches!(error.raw_os_error(), Some(39 | 112)), "expected a native disk-full error, got {error}");
+    let error = staged
+        .write_all(&candidate[..16 * MIB as usize])
+        .unwrap_err();
+    assert!(
+        matches!(error.raw_os_error(), Some(39 | 112)),
+        "expected a native disk-full error, got {error}"
+    );
     drop(staged);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
     let recovered = transaction.read_snapshot(name).unwrap();
     assert_eq!(recovered.bytes, original.bytes);
-    vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
-        &recovered.bytes, "fixture-only").unwrap();
+    vault_application::CoreHost::default()
+        .unlock(
+            &vault_kdbx::EditableKdbxCodec,
+            &recovered.bytes,
+            "fixture-only",
+        )
+        .unwrap();
     if let Some(client) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
         run_windows_keepassxc(&client, "db-info", &path, &[]);
     }
@@ -277,15 +320,21 @@ fn disk_full_candidate(mut database: keepass::db::Database) -> Vec<u8> {
         pattern ^= pattern << 5;
         chunk.copy_from_slice(&pattern.to_le_bytes());
     }
-    database.root_mut().add_entry().add_attachment(
-        "synthetic.bin",
-        keepass::db::Value::Unprotected(attachment),
-    );
+    database
+        .root_mut()
+        .add_entry()
+        .add_attachment("synthetic.bin", keepass::db::Value::Unprotected(attachment));
     let mut candidate = Vec::new();
     database
-        .save(&mut candidate, keepass::DatabaseKey::new().with_password("fixture-only"))
+        .save(
+            &mut candidate,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
         .unwrap();
-    assert!(candidate.len() > 16 * MIB && candidate.len() <= vault_application::storage::MAX_SNAPSHOT_BYTES);
+    assert!(
+        candidate.len() > 16 * MIB
+            && candidate.len() <= vault_application::storage::MAX_SNAPSHOT_BYTES
+    );
     candidate
 }
 
@@ -295,8 +344,9 @@ fn windows_disk_full_candidate_is_a_valid_vault() {
     let mut database = keepass::db::Database::new();
     database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
     let candidate = disk_full_candidate(database);
-    vault_application::CoreHost::default().unlock(&vault_kdbx::EditableKdbxCodec,
-        &candidate, "fixture-only").unwrap();
+    vault_application::CoreHost::default()
+        .unlock(&vault_kdbx::EditableKdbxCodec, &candidate, "fixture-only")
+        .unwrap();
 }
 
 #[cfg(all(test, windows))]
@@ -325,7 +375,13 @@ fn windows_transaction_requires_a_conditional_publisher() {
 #[cfg(all(test, windows))]
 #[test]
 fn windows_transaction_preserves_an_external_write_after_the_final_read() {
-    for change in [LateChange::Rewrite, LateChange::Replace, LateChange::RestoreModifiedTime, LateChange::Candidate, LateChange::MoveAway] {
+    for change in [
+        LateChange::Rewrite,
+        LateChange::Replace,
+        LateChange::RestoreModifiedTime,
+        LateChange::Candidate,
+        LateChange::MoveAway,
+    ] {
         assert_transaction_preserves_late_change(change);
     }
 }
@@ -350,12 +406,17 @@ fn persisted_windows_recent(path: &std::path::Path) -> String {
         },
     )
     .unwrap();
-    let records = crate::recent_vaults::read(store.as_ref(), None).unwrap().unwrap();
+    let records = crate::recent_vaults::read(store.as_ref(), None)
+        .unwrap()
+        .unwrap();
     let selected = RefCell::new(None);
     let outcome = block_on(api::run_recent_startup(
         || Box::pin(async { Some(true) }),
         || {
-            let references = records.iter().map(|record| record.reference.clone()).collect();
+            let references = records
+                .iter()
+                .map(|record| record.reference.clone())
+                .collect();
             Box::pin(async move { Some(references) })
         },
         |reference| {
@@ -408,7 +469,8 @@ fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     let backup = directory
         .path()
         .join(format!(".keeplune-backup-{key}.kdbx"));
-    let displaced = vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap();
+    let displaced =
+        vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap();
     assert_eq!(std::fs::read(&backup).unwrap(), b"original");
     assert_eq!(std::fs::read(&displaced).unwrap(), b"original");
     assert_eq!(transaction.recover(name), Err(StorageError::Conflict));
@@ -456,37 +518,39 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
         LateChange::Rewrite => b"external",
         _ => b"original",
     };
-    let transaction = open_transaction(
-        &path,
-        |mutation| {
-            let Some(replacement) = mutation.replacement() else {
-                return mutation.execute();
-            };
-            {
-                use sha2::{Digest, Sha256};
-                assert_eq!(replacement.original_hash, <[u8; 32]>::from(Sha256::digest(b"original")));
-                match change {
-                    LateChange::Replace => {
-                        let copy = directory.path().join("external-copy.kdbx");
-                        std::fs::write(&copy, external)?;
-                        std::fs::rename(&copy, &path)?;
-                    }
-                    LateChange::Rewrite => std::fs::write(&path, external)?,
-                    LateChange::MoveAway => std::fs::rename(&path, &moved)?,
-                    LateChange::Candidate => std::fs::write(replacement.from, b"foreign candidate")?,
-                    LateChange::RestoreModifiedTime => {
-                        let modified = std::fs::metadata(&path)?.modified()?;
-                        std::thread::sleep(std::time::Duration::from_millis(25));
-                        std::fs::write(&path, external)?;
-                        std::fs::OpenOptions::new().write(true).open(&path)?
-                            .set_times(std::fs::FileTimes::new().set_modified(modified))?;
-                        assert_eq!(std::fs::metadata(&path)?.modified()?, modified);
-                    }
+    let transaction = open_transaction(&path, |mutation| {
+        let Some(replacement) = mutation.replacement() else {
+            return mutation.execute();
+        };
+        {
+            use sha2::{Digest, Sha256};
+            assert_eq!(
+                replacement.original_hash,
+                <[u8; 32]>::from(Sha256::digest(b"original"))
+            );
+            match change {
+                LateChange::Replace => {
+                    let copy = directory.path().join("external-copy.kdbx");
+                    std::fs::write(&copy, external)?;
+                    std::fs::rename(&copy, &path)?;
+                }
+                LateChange::Rewrite => std::fs::write(&path, external)?,
+                LateChange::MoveAway => std::fs::rename(&path, &moved)?,
+                LateChange::Candidate => std::fs::write(replacement.from, b"foreign candidate")?,
+                LateChange::RestoreModifiedTime => {
+                    let modified = std::fs::metadata(&path)?.modified()?;
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                    std::fs::write(&path, external)?;
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .open(&path)?
+                        .set_times(std::fs::FileTimes::new().set_modified(modified))?;
+                    assert_eq!(std::fs::metadata(&path)?.modified()?, modified);
                 }
             }
-            transactional_replace_probe(replacement, |action| action())
-        },
-    )
+        }
+        transactional_replace_probe(replacement, |action| action())
+    })
     .unwrap();
     let base = transaction.read_snapshot(name).unwrap();
     let result = transaction.commit(name, b"candidate", Some(base.version));
@@ -500,9 +564,16 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
         assert!(!path.exists(), "recent reopen recreated the moved target");
         assert_eq!(std::fs::read(&moved).unwrap(), external);
     } else {
-        assert_eq!(std::fs::read(&path).unwrap(), external, "late external write was lost");
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            external,
+            "late external write was lost"
+        );
     }
-    assert_eq!(result, Err(vault_application::storage::StorageError::Conflict));
+    assert_eq!(
+        result,
+        Err(vault_application::storage::StorageError::Conflict)
+    );
 }
 
 #[cfg(all(test, windows))]
@@ -517,21 +588,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     {
         use std::os::windows::process::CommandExt;
         use std::process::{Command, Stdio};
-        assert!(Command::new("cmd.exe")
-            .args(["/D", "/C", "mklink", "/J"])
-            .arg(&junction)
-            .arg(other.path())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(0x08000000)
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("cmd.exe")
+                .args(["/D", "/C", "mklink", "/J"])
+                .arg(&junction)
+                .arg(other.path())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(0x08000000)
+                .status()
+                .unwrap()
+                .success()
+        );
     }
-    let redirected = open_transaction(
-        &junction.join(name),
-        |mutation| mutation.execute(),
-    );
+    let redirected = open_transaction(&junction.join(name), |mutation| mutation.execute());
     assert!(matches!(redirected, Err(StorageError::Conflict)));
     assert_eq!(other.path().read_dir().unwrap().count(), 0);
     const ENTRY: &str = "Synthetic existing entry";
@@ -634,11 +704,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let alias_name = "SYNTHETIC.KDBX";
     let alias_path = directory.path().join(alias_name);
     if alias_path.exists() {
-        let alias = open_transaction(
-            &alias_path,
-            |mutation| mutation.execute(),
-        )
-        .unwrap();
+        let alias = open_transaction(&alias_path, |mutation| mutation.execute()).unwrap();
         assert_eq!(
             alias.read_snapshot(alias_name).map(|_| ()),
             Err(StorageError::Conflict)
@@ -694,57 +760,69 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
         directory: directory.path(),
     };
-    let prepare_edit = |base: &vault_application::storage::EncryptedSnapshot, recovery_id, update_existing| {
-        let source = open(owner, path.to_str().unwrap()).unwrap();
-        let canonical = path.canonicalize().unwrap();
-        let token = editor
-            .unlock_source(
-                &vault_kdbx::EditableKdbxCodec,
+    let prepare_edit =
+        |base: &vault_application::storage::EncryptedSnapshot, recovery_id, update_existing| {
+            let source = open(owner, path.to_str().unwrap()).unwrap();
+            let canonical = path.canonicalize().unwrap();
+            let token = editor
+                .unlock_source(
+                    &vault_kdbx::EditableKdbxCodec,
+                    source,
+                    vault_application::UnlockCredentials {
+                        password: Some("fixture-only"),
+                        keyfile: None,
+                    },
+                )
+                .unwrap();
+            let (binding, authorized) = windows_save_scope::bind_selected_editing(
+                owner,
+                token,
                 source,
-                vault_application::UnlockCredentials {
-                    password: Some("fixture-only"),
-                    keyfile: None,
-                },
+                &canonical,
+                &*transaction,
+                None,
             )
             .unwrap();
-        let (binding, authorized) = windows_save_scope::bind_selected_editing(
-            owner, token, source, &canonical, &*transaction, None,
-        ).unwrap();
-        assert_eq!(authorized.version, base.version);
-        assert_eq!(authorized.bytes, base.bytes);
-        let fields = [vault_domain::FieldEdit {
-            name: "Title".into(),
-            value: EDITED.into(),
-            protected: None,
-            remove: false,
-        }];
-        let plan = if update_existing {
-            let results = editor.search(token, ENTRY, 0, 10).unwrap();
-            editor
-                .edit_prepare_recoverable(
-                    token, binding, &results.entries[0].id, &fields, recovery_id, &recovery,
-                )
-                .unwrap()
-        } else {
-            editor
-            .create_entry_recoverable_revision(
-                token,
-                binding,
-                vault_domain::VaultMutation::CreateEntry {
-                    group: None,
-                    fields: &fields,
-                    tags: &[],
-                    attachments: &[],
-                },
-                recovery_id,
-                &recovery,
-                0,
-            )
-            .unwrap()
-            .0
+            assert_eq!(authorized.version, base.version);
+            assert_eq!(authorized.bytes, base.bytes);
+            let fields = [vault_domain::FieldEdit {
+                name: "Title".into(),
+                value: EDITED.into(),
+                protected: None,
+                remove: false,
+            }];
+            let plan = if update_existing {
+                let results = editor.search(token, ENTRY, 0, 10).unwrap();
+                editor
+                    .edit_prepare_recoverable(
+                        token,
+                        binding,
+                        &results.entries[0].id,
+                        &fields,
+                        recovery_id,
+                        &recovery,
+                    )
+                    .unwrap()
+            } else {
+                editor
+                    .create_entry_recoverable_revision(
+                        token,
+                        binding,
+                        vault_domain::VaultMutation::CreateEntry {
+                            group: None,
+                            fields: &fields,
+                            tags: &[],
+                            attachments: &[],
+                        },
+                        recovery_id,
+                        &recovery,
+                        0,
+                    )
+                    .unwrap()
+                    .0
+            };
+            (plan, token, binding, source)
         };
-        (plan, token, binding, source)
-    };
     let base = transaction.read_snapshot(name).unwrap();
     use vault_application::save::RecoveryId;
     let (plan, _, _, _) = prepare_edit(&base, RecoveryId::new([41; 32]).unwrap(), false);
@@ -755,12 +833,15 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 editor.save_begin(plan.ticket).unwrap();
                 active = Some(publication.begin(&editor, plan.ticket).unwrap());
                 std::thread::scope(|scope| {
-                    scope.spawn(|| {
-                        assert_eq!(
-                            publication.current().err().unwrap().kind(),
-                            std::io::ErrorKind::PermissionDenied,
-                        );
-                    }).join().unwrap();
+                    scope
+                        .spawn(|| {
+                            assert_eq!(
+                                publication.current().err().unwrap().kind(),
+                                std::io::ErrorKind::PermissionDenied,
+                            );
+                        })
+                        .join()
+                        .unwrap();
                 });
                 revoke_before_commit.store(true, Ordering::SeqCst);
             }
@@ -829,25 +910,33 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         let reached = receive.recv_timeout(Duration::from_secs(10));
         let replacement = directory.path().join("external-replacement.kdbx");
         let native_files_locked = point == "NativeFilesVerified" && reached == Ok(true);
-        let staged_path = vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
+        let staged_path =
+            vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
         let external_open = native_files_locked.then(|| {
             [&path, &staged_path].map(|file| std::fs::OpenOptions::new().write(true).open(file))
         });
-        let external_rename = native_files_locked
-            .then(|| {
-                std::fs::write(&replacement, &external)
-                    .map(|()| std::fs::rename(&replacement, &path))
-            });
+        let external_rename = native_files_locked.then(|| {
+            std::fs::write(&replacement, &external).map(|()| std::fs::rename(&replacement, &path))
+        });
         let terminated = child.kill();
         let status = child.wait().unwrap();
         reader.join().unwrap();
         assert_eq!(reached, Ok(true), "checkpoint {point:?}");
         if let Some([original, candidate]) = external_open {
-            assert!(original.is_err(), "native transaction did not isolate the verified original");
-            assert!(candidate.is_err(), "native transaction did not isolate the verified candidate");
+            assert!(
+                original.is_err(),
+                "native transaction did not isolate the verified original"
+            );
+            assert!(
+                candidate.is_err(),
+                "native transaction did not isolate the verified candidate"
+            );
         }
         if let Some(result) = external_rename {
-            assert!(result.unwrap().is_err(), "external rename replaced the verified original");
+            assert!(
+                result.unwrap().is_err(),
+                "external rename replaced the verified original"
+            );
             assert_eq!(std::fs::read(&replacement).unwrap(), external);
             std::fs::remove_file(&replacement).unwrap();
         }
@@ -869,7 +958,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             assert_eq!(sibling.recover("different.kdbx").unwrap(), Recovery::Clean);
             let other_base = sibling.read_snapshot("different.kdbx").unwrap();
             assert_eq!(other_base.bytes, base.bytes);
-            sibling.commit("different.kdbx", staged, Some(other_base.version)).unwrap();
+            sibling
+                .commit("different.kdbx", staged, Some(other_base.version))
+                .unwrap();
             assert_eq!(std::fs::read(&other).unwrap().as_slice(), staged.as_slice());
             assert!(!path.exists());
             let host = crate::api::create_document_host().unwrap();
@@ -895,7 +986,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         );
         assert_eq!(transaction.recover(name).unwrap(), Recovery::Clean);
         assert!(
-            !vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap().exists()
+            !vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore")
+                .unwrap()
+                .exists()
         );
         if client.is_some() {
             run_client("db-info", &path, &[]);
@@ -949,17 +1042,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), external_bytes);
     std::fs::remove_file(&path).unwrap();
-    let restore_race = open_transaction(
-        &path,
-        |mutation| {
-            if mutation.links_to(&path) {
-                std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
-            }
-            mutation.execute()
-        },
-    )
+    let restore_race = open_transaction(&path, |mutation| {
+        if mutation.links_to(&path) {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)?;
+        }
+        mutation.execute()
+    })
     .unwrap();
-    assert!(matches!(restore_race.recover(name), Err(StorageError::Conflict)));
+    assert!(matches!(
+        restore_race.recover(name),
+        Err(StorageError::Conflict)
+    ));
     assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
     std::fs::remove_file(&path).unwrap();
     assert_eq!(transaction.recover(name).unwrap(), Recovery::RestoredBackup);
@@ -1060,15 +1156,26 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     }
     let transaction = windows_save_scope::open_save_transaction(&path, &publication).unwrap();
     let registration = windows_save_scope::register_restore(
-        owner, source, canonical.clone(), directory.path().to_owned(),
-        directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
+        owner,
+        source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
     let interrupted = editor.save_status(binding).unwrap();
     assert!(interrupted.attempt.is_some());
     let renewed = windows_save_scope::authorize_editing(
-        owner, source, registration, token, interrupted.revision,
+        owner,
+        source,
+        registration,
+        token,
+        interrupted.revision,
         Some((binding, interrupted.authority)),
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(renewed.writer, binding);
     assert_ne!(renewed.authority, interrupted.authority);
     assert_eq!(renewed.revision, interrupted.revision);
@@ -1088,13 +1195,24 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
 
         let registration = windows_save_scope::register_restore(
-            owner, source, canonical.clone(), directory.path().to_owned(),
-            directory.path().to_owned(), publication.clone(), transaction.clone(),
-        ).unwrap();
+            owner,
+            source,
+            canonical.clone(),
+            directory.path().to_owned(),
+            directory.path().to_owned(),
+            publication.clone(),
+            transaction.clone(),
+        )
+        .unwrap();
         let retry = windows_save_scope::authorize_editing(
-            owner, source, registration, token, dirty.revision,
+            owner,
+            source,
+            registration,
+            token,
+            dirty.revision,
             Some((binding, dirty.authority)),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(retry.writer, binding);
         assert_eq!(retry.revision, dirty.revision);
         assert_eq!(retry.saved_revision, dirty.saved_revision);
@@ -1102,16 +1220,25 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         windows_save_scope::close_restore_registration(owner, registration).unwrap();
     }
     let probe = open_transaction(&path, publish_transaction_probe).unwrap();
-    assert!(probe.commit_with_hook(
-        name, plan.encrypted(), Some(probe.read_snapshot(name).unwrap().version),
-        &mut |stage| {
-            if stage == Stage::BeforePublish {
-                return Err(std::io::Error::other("synthetic interruption with durable intent"));
-            }
-            Ok(())
-        },
-    ).is_err());
-    let cold_intent = vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
+    assert!(
+        probe
+            .commit_with_hook(
+                name,
+                plan.encrypted(),
+                Some(probe.read_snapshot(name).unwrap().version),
+                &mut |stage| {
+                    if stage == Stage::BeforePublish {
+                        return Err(std::io::Error::other(
+                            "synthetic interruption with durable intent",
+                        ));
+                    }
+                    Ok(())
+                },
+            )
+            .is_err()
+    );
+    let cold_intent =
+        vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
     let pending_intent = std::fs::read(&cold_intent).unwrap();
     crate::api::close_document_host(owner).unwrap();
     let restart_owner = crate::api::create_document_host().unwrap();
@@ -1126,25 +1253,42 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let original_path = path.to_str().unwrap().as_bytes();
     let register_recovery_read = |source| {
         let mut registration = 0;
-        assert_eq!(unsafe {
-            crate::windows_recovery::kl_windows_recovery_read_scope_register(
-                restart_owner, source, root.as_ptr(), root.len(), original_path.as_ptr(),
-                original_path.len(), &mut registration,
-            )
-        }, 0);
+        assert_eq!(
+            unsafe {
+                crate::windows_recovery::kl_windows_recovery_read_scope_register(
+                    restart_owner,
+                    source,
+                    root.as_ptr(),
+                    root.len(),
+                    original_path.as_ptr(),
+                    original_path.len(),
+                    &mut registration,
+                )
+            },
+            0
+        );
         registration
     };
     let mismatched_source = open(restart_owner, path.to_str().unwrap()).unwrap();
     let stale_restore = windows_save_scope::register_restore(
-        restart_owner, mismatched_source, canonical.clone(), directory.path().to_owned(),
-        directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
+        restart_owner,
+        mismatched_source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
     let mismatched_read = restored_host.source_read_begin(mismatched_source).unwrap();
     assert_ne!(base.bytes, next);
     super::publish_kdbx_source(&restored_host, mismatched_read, &next).unwrap();
     assert!(matches!(
         crate::api::restore_vault(
-            restart_owner, mismatched_source, stale_restore, "fixture-only".into(),
+            restart_owner,
+            mismatched_source,
+            stale_restore,
+            "fixture-only".into(),
         ),
         Err(crate::api::BridgeRecoveryUnlockError::StaleEpoch)
     ));
@@ -1156,15 +1300,23 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(crate::kl_source_revoke(restart_owner, mismatched_source), 0);
     let registration = register_recovery_read(source);
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
-    assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::Unsaved));
-    assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
+    assert!(matches!(
+        inspected.disposition,
+        crate::api::BridgeRecoveryDisposition::Unsaved
+    ));
+    assert_eq!(
+        crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration),
+        0
+    );
     #[cfg(feature = "windows-local-write")]
     {
         let registration = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let close_before_removal = registration.clone();
         let active_publication = publication.clone();
         let closing_transaction = vault_storage::windows_transaction::open_transaction(
-            &path, windows_publication::transaction_file_stamp, move |mutation| {
+            &path,
+            windows_publication::transaction_file_stamp,
+            move |mutation| {
                 if mutation.is_removal() {
                     let id = close_before_removal.swap(0, Ordering::SeqCst);
                     if id != 0 {
@@ -1173,11 +1325,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 }
                 windows_save_scope::publish_active_save(mutation, &active_publication, |_| Ok(()))
             },
-        ).unwrap();
+        )
+        .unwrap();
         let id = windows_save_scope::register_restore(
-            restart_owner, source, canonical.clone(), directory.path().to_owned(),
-            directory.path().to_owned(), publication.clone(), closing_transaction.into(),
-        ).unwrap();
+            restart_owner,
+            source,
+            canonical.clone(),
+            directory.path().to_owned(),
+            directory.path().to_owned(),
+            publication.clone(),
+            closing_transaction.into(),
+        )
+        .unwrap();
         registration.store(id, Ordering::SeqCst);
         assert!(matches!(
             crate::api::restore_vault(restart_owner, source, id, "fixture-only".into()),
@@ -1190,10 +1349,22 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     }
     let restore_registration = windows_save_scope::register_restore(
-        restart_owner, source, canonical.clone(), directory.path().to_owned(), directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
+        restart_owner,
+        source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
     let restore = |password: &str| {
-        crate::api::restore_vault(restart_owner, source, restore_registration, password.to_owned())
+        crate::api::restore_vault(
+            restart_owner,
+            source,
+            restore_registration,
+            password.to_owned(),
+        )
     };
     assert!(matches!(
         restore("wrong-synthetic"),
@@ -1206,22 +1377,45 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert!(!cold_intent.exists());
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     crate::api::abandon_recovery_unlock(
-        restart_owner, abandoned.session_handle, abandoned.epoch, abandoned.writer,
-    ).unwrap();
-    assert!(restored_host.session_revision(vault_application::SessionToken {
-        handle: abandoned.session_handle, epoch: abandoned.epoch,
-    }).is_err());
+        restart_owner,
+        abandoned.session_handle,
+        abandoned.epoch,
+        abandoned.writer,
+    )
+    .unwrap();
+    assert!(
+        restored_host
+            .session_revision(vault_application::SessionToken {
+                handle: abandoned.session_handle,
+                epoch: abandoned.epoch,
+            })
+            .is_err()
+    );
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     let restore_registration = windows_save_scope::register_restore(
-        restart_owner, source, canonical.clone(), directory.path().to_owned(), directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
+        restart_owner,
+        source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
     let restored = crate::api::restore_vault(
-        restart_owner, source, restore_registration, "fixture-only".into(),
-    ).unwrap();
+        restart_owner,
+        source,
+        restore_registration,
+        "fixture-only".into(),
+    )
+    .unwrap();
     assert_eq!(restored.registration, restore_registration);
     let mut forged = restored.clone();
     forged.epoch = 0;
-    assert!(matches!(crate::unlock_handoff::claim_recovery(&forged), Err(Error::StaleEpoch)));
+    assert!(matches!(
+        crate::unlock_handoff::claim_recovery(&forged),
+        Err(Error::StaleEpoch)
+    ));
     let mut handoff = std::pin::pin!(crate::unlock_handoff::run(
         restart_owner,
         source,
@@ -1240,7 +1434,9 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             }),
             recovery: Some(restored.clone()),
         }),
-        |_| -> std::future::Ready<Option<crate::api::BridgeEditingAuthorization>> { panic!("recovery handoff requested ordinary editing authorization") },
+        |_| -> std::future::Ready<Option<crate::api::BridgeEditingAuthorization>> {
+            panic!("recovery handoff requested ordinary editing authorization")
+        },
         |accepted, recovery| {
             assert_eq!(accepted.writer, Some(restored.writer));
             assert_eq!(recovery.unwrap().registration, restore_registration);
@@ -1250,11 +1446,15 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         || std::future::ready(true),
     ));
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    let std::task::Poll::Ready(result) = std::future::Future::poll(handoff.as_mut(), &mut context) else {
+    let std::task::Poll::Ready(result) = std::future::Future::poll(handoff.as_mut(), &mut context)
+    else {
         panic!("synthetic handoff callbacks should resolve synchronously");
     };
     assert_eq!(result.unwrap().writer, Some(restored.writer));
-    assert!(matches!(crate::unlock_handoff::claim_recovery(&restored), Err(Error::StaleEpoch)));
+    assert!(matches!(
+        crate::unlock_handoff::claim_recovery(&restored),
+        Err(Error::StaleEpoch)
+    ));
     let token = vault_application::SessionToken {
         handle: restored.session_handle,
         epoch: restored.epoch,
@@ -1282,17 +1482,27 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                     .save_scope_publication(token, binding, 0, flow.revision, action)
                     .map_err(|_| StorageError::Unavailable)?
             },
-        ).map(|_| ()),
+        )
+        .map(|_| ()),
         Err(StorageError::Unavailable)
     );
     assert!(backup_root.read_dir().unwrap().all(|entry| {
-        entry.unwrap().path().extension().is_some_and(|extension| extension == "lock")
+        entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|extension| extension == "lock")
     }));
     let alternate_source = open(restart_owner, path.to_str().unwrap()).unwrap();
     assert_ne!(alternate_source, source);
     assert!(matches!(
         windows_save_scope::save_recovered_revision(
-            &flow, restart_owner, alternate_source, &canonical, &*transaction, &publication,
+            &flow,
+            restart_owner,
+            alternate_source,
+            &canonical,
+            &*transaction,
+            &publication,
             |_| panic!("mismatched source must not reach backup"),
             || panic!("mismatched source must not reach draft replay"),
         ),
@@ -1303,12 +1513,22 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
     let scope = windows_save_scope::registered(&request).unwrap();
     let (mut writer, mut registration) = (0, 0);
-    assert_eq!(unsafe {
-        crate::windows_save_bridge::kl_windows_save_scope_identity(
-            restart_owner, token.handle, token.epoch, &mut writer, &mut registration,
-        )
-    }, 0);
-    assert_eq!((writer, registration), (request.writer, request.registration));
+    assert_eq!(
+        unsafe {
+            crate::windows_save_bridge::kl_windows_save_scope_identity(
+                restart_owner,
+                token.handle,
+                token.epoch,
+                &mut writer,
+                &mut registration,
+            )
+        },
+        0
+    );
+    assert_eq!(
+        (writer, registration),
+        (request.writer, request.registration)
+    );
     let mut request = request;
     let policy = crate::api::BridgeSafeSavePolicy {
         automatic_enabled: true,
@@ -1316,17 +1536,23 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     };
     request.registration = 0;
     assert!(matches!(
-        scope.with_flow::<()>(&request, &policy, 1, |_| panic!("invalid registration reached save")),
+        scope.with_flow::<()>(&request, &policy, 1, |_| panic!(
+            "invalid registration reached save"
+        )),
         Err(crate::Status::InvalidHandle)
     ));
     let request = scope.request();
     let offline_backup = directory.path().join("offline-backup");
     std::fs::rename(&backup_root, &offline_backup).unwrap();
     assert!(matches!(
-        crate::api::safe_save(scope.request(), crate::api::BridgeSafeSavePolicy {
-            automatic_enabled: true,
-            retention_limit: 4,
-        }, 1),
+        crate::api::safe_save(
+            scope.request(),
+            crate::api::BridgeSafeSavePolicy {
+                automatic_enabled: true,
+                retention_limit: 4,
+            },
+            1
+        ),
         Err(crate::api::BridgeSaveError::BackupFailed)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
@@ -1340,11 +1566,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             retention_limit: policy.retention_limit,
         },
         1,
-    ).unwrap();
+    )
+    .unwrap();
     assert!(matches!(saved.phase, crate::api::BridgeSavePhase::Clean));
     assert_eq!(saved.saved_revision, 1);
-    let mut backups = backup_root.read_dir().unwrap().map(|entry| entry.unwrap().path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "kdbx"));
+    let mut backups = backup_root
+        .read_dir()
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "kdbx")
+        });
     let backup_path = backups.next().unwrap();
     assert!(backups.next().is_none());
     let published = transaction.read_snapshot(name).unwrap();
@@ -1354,34 +1587,74 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         windows_save_scope::refresh_registered(restart_owner, binding, token.handle, 0, 1),
         Err(crate::Status::StaleEpoch)
     ));
-    assert_eq!(crate::windows_save_bridge::kl_windows_refresh_saved_location(restart_owner, binding, token.handle, token.epoch, 1), 0);
+    assert_eq!(
+        crate::windows_save_bridge::kl_windows_refresh_saved_location(
+            restart_owner,
+            binding,
+            token.handle,
+            token.epoch,
+            1
+        ),
+        0
+    );
     let confirmed = crate::api::run_save_state(request.epoch, || {
         let (state, repeated_publication) = scope.save(
-            &request, &policy, 1,
+            &request,
+            &policy,
+            1,
             |_, _| panic!("clean retry wrote a backup"),
             || panic!("clean retry replayed the draft"),
         )?;
         assert!(repeated_publication.is_none());
         Ok(state)
-    }).unwrap();
-    assert!(matches!(confirmed.phase, crate::api::BridgeSavePhase::Clean));
+    })
+    .unwrap();
+    assert!(matches!(
+        confirmed.phase,
+        crate::api::BridgeSavePhase::Clean
+    ));
     assert_eq!(confirmed.epoch, token.epoch);
     assert_eq!(confirmed.revision, 1);
     assert_eq!(confirmed.saved_revision, 1);
     let registration = register_recovery_read(source);
     let inspected = crate::api::query_recovery_state(restart_owner, source, registration).unwrap();
-    assert!(matches!(inspected.disposition, crate::api::BridgeRecoveryDisposition::AlreadySaved));
-    assert_eq!(crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration), 0);
+    assert!(matches!(
+        inspected.disposition,
+        crate::api::BridgeRecoveryDisposition::AlreadySaved
+    ));
+    assert_eq!(
+        crate::windows_recovery::kl_recovery_read_scope_unregister(restart_owner, registration),
+        0
+    );
     let backup_bytes = std::fs::read(&backup_path).unwrap();
     assert_eq!(backup_bytes, base.bytes);
     let backup_host = vault_application::CoreHost::default();
     let backup_token = backup_host
-        .unlock(&vault_kdbx::EditableKdbxCodec, &backup_bytes, "fixture-only")
+        .unlock(
+            &vault_kdbx::EditableKdbxCodec,
+            &backup_bytes,
+            "fixture-only",
+        )
         .unwrap();
-    assert_eq!(backup_host.search(backup_token, ENTRY, 0, 10).unwrap().total, 1);
-    assert_eq!(backup_host.search(backup_token, EDITED, 0, 10).unwrap().total, 0);
+    assert_eq!(
+        backup_host
+            .search(backup_token, ENTRY, 0, 10)
+            .unwrap()
+            .total,
+        1
+    );
+    assert_eq!(
+        backup_host
+            .search(backup_token, EDITED, 0, 10)
+            .unwrap()
+            .total,
+        0
+    );
     if client.is_some() {
-        for (index, (target, title)) in [(&path, EDITED), (&backup_path, ENTRY)].into_iter().enumerate() {
+        for (index, (target, title)) in [(&path, EDITED), (&backup_path, ENTRY)]
+            .into_iter()
+            .enumerate()
+        {
             run_client("db-info", target, &[]);
             let exported = directory.path().join(format!("attachment-{index}.bin"));
             run_client(
@@ -1405,27 +1678,42 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
         assert_eq!(reopened.search(token, ENTRY, 0, 10).unwrap().total, 0);
         let edited = reopened.search(token, EDITED, 0, 10).unwrap();
-        assert_eq!(reopened.history_page(token, &edited.entries[0].id, 0, 10).unwrap().total, 1);
+        assert_eq!(
+            reopened
+                .history_page(token, &edited.entries[0].id, 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
         assert_eq!(std::fs::read(&path).unwrap(), published.bytes);
     }
-    let entry = restored_host.search(token, EDITED, 0, 10).unwrap().entries.remove(0);
+    let entry = restored_host
+        .search(token, EDITED, 0, 10)
+        .unwrap()
+        .entries
+        .remove(0);
     let fields = [vault_domain::FieldEdit {
         name: "Title".into(),
         value: "Synthetic second revision".into(),
         protected: None,
         remove: false,
     }];
-    let second_plan = restored_host.edit_prepare_recoverable(
-        token, binding, &entry.id, &fields, recovery_id, &recovery,
-    ).unwrap();
-    restored_host.save_cancel_prepared(second_plan.ticket).unwrap();
+    let second_plan = restored_host
+        .edit_prepare_recoverable(token, binding, &entry.id, &fields, recovery_id, &recovery)
+        .unwrap();
+    restored_host
+        .save_cancel_prepared(second_plan.ticket)
+        .unwrap();
     let no_backup = || crate::api::BridgeSafeSavePolicy {
         automatic_enabled: false,
         retention_limit: policy.retention_limit,
     };
     let second_save = crate::api::safe_save(scope.request(), no_backup(), 2).unwrap();
     let published = transaction.read_snapshot(name).unwrap();
-    assert!(matches!(second_save.phase, crate::api::BridgeSavePhase::Clean));
+    assert!(matches!(
+        second_save.phase,
+        crate::api::BridgeSavePhase::Clean
+    ));
     assert_eq!(second_save.saved_revision, 2);
     assert_eq!(published.bytes, second_plan.encrypted());
     if client.is_some() {
@@ -1437,83 +1725,132 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         protected: None,
         remove: false,
     }];
-    let interrupted_plan = restored_host.edit_prepare_recoverable(
-        token, binding, &entry.id, &interrupted_fields, recovery_id, &recovery,
-    ).unwrap();
-    restored_host.save_cancel_prepared(interrupted_plan.ticket).unwrap();
+    let interrupted_plan = restored_host
+        .edit_prepare_recoverable(
+            token,
+            binding,
+            &entry.id,
+            &interrupted_fields,
+            recovery_id,
+            &recovery,
+        )
+        .unwrap();
+    restored_host
+        .save_cancel_prepared(interrupted_plan.ticket)
+        .unwrap();
     let probe = open_transaction(&path, |mutation| {
         windows_save_scope::publish_active_save(mutation, &publication, |_| Ok(()))
-    }).unwrap();
+    })
+    .unwrap();
     let phase = crate::safe_save_flow::commit_recovery(
-        &restored_host, token, binding, Some(3), published,
+        &restored_host,
+        token,
+        binding,
+        Some(3),
+        published,
         read_draft,
         |ticket, bytes, _| {
             let version = probe.read_snapshot(name)?.version;
             let _active = publication.begin(&restored_host, ticket)?;
-            probe.commit_with_hook(name, bytes, Some(version), &mut |stage| {
-                if stage == Stage::Published {
-                    return Err(std::io::Error::other("synthetic lost publication receipt"));
-                }
-                Ok(())
-            }).map(|_| unreachable!("injected failure must stop the commit"))
+            probe
+                .commit_with_hook(name, bytes, Some(version), &mut |stage| {
+                    if stage == Stage::Published {
+                        return Err(std::io::Error::other("synthetic lost publication receipt"));
+                    }
+                    Ok(())
+                })
+                .map(|_| unreachable!("injected failure must stop the commit"))
         },
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(phase, vault_application::save::SavePhase::Uncertain);
     assert!(open_checked_path(restart_owner, source, &canonical).is_err());
     let registration = windows_save_scope::register_restore(
-        restart_owner, source, canonical.clone(), directory.path().to_owned(),
-        directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
+        restart_owner,
+        source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
     let interrupted = restored_host.save_status(binding).unwrap();
-    let intent = vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
+    let intent =
+        vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
     let journal = std::fs::read(&intent).unwrap();
     let committed = std::fs::read(&path).unwrap();
     assert_ne!(external, committed);
     std::fs::write(&path, &external).unwrap();
     assert!(matches!(
         windows_save_scope::authorize_editing(
-            restart_owner, source, registration, token, interrupted.revision,
+            restart_owner,
+            source,
+            registration,
+            token,
+            interrupted.revision,
             Some((binding, interrupted.authority)),
         ),
         Err(crate::Status::Conflict)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), external);
     assert_eq!(std::fs::read(&intent).unwrap(), journal);
-    assert_eq!(restored_host.save_status(binding).unwrap().attempt, interrupted.attempt);
+    assert_eq!(
+        restored_host.save_status(binding).unwrap().attempt,
+        interrupted.attempt
+    );
     std::fs::write(&path, &committed).unwrap();
     let renewed = windows_save_scope::authorize_editing(
-        restart_owner, source, registration, token, interrupted.revision,
+        restart_owner,
+        source,
+        registration,
+        token,
+        interrupted.revision,
         Some((binding, interrupted.authority)),
-    ).unwrap();
+    )
+    .unwrap();
     assert_eq!(renewed.saved_revision, 3);
     assert!(!intent.exists());
     assert_eq!(renewed.revision, 3);
-    let published = observe_selected_transaction(
-        restart_owner, source, &canonical, transaction.as_ref(),
-    ).unwrap();
+    let published =
+        observe_selected_transaction(restart_owner, source, &canonical, transaction.as_ref())
+            .unwrap();
     assert_eq!(published.bytes, interrupted_plan.encrypted());
     if client.is_some() {
         run_client("show", &path, &["Synthetic confirmed publication"]);
     }
     windows_save_scope::confirm_editing(
-        restart_owner, source, registration, token, renewed.writer, renewed.authority, true,
-    ).unwrap();
+        restart_owner,
+        source,
+        registration,
+        token,
+        renewed.writer,
+        renewed.authority,
+        true,
+    )
+    .unwrap();
     let renewed_request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
-    let next_plan = restored_host.edit_prepare_recoverable(
-        token, binding, &entry.id, &fields, recovery_id, &recovery,
-    ).unwrap();
-    restored_host.save_cancel_prepared(next_plan.ticket).unwrap();
+    let next_plan = restored_host
+        .edit_prepare_recoverable(token, binding, &entry.id, &fields, recovery_id, &recovery)
+        .unwrap();
+    restored_host
+        .save_cancel_prepared(next_plan.ticket)
+        .unwrap();
     let saved_again = crate::api::safe_save(renewed_request, no_backup(), 4).unwrap();
     assert_eq!(saved_again.saved_revision, 4);
     assert_eq!(
         crate::windows_save_bridge::kl_windows_refresh_saved_location(
-            restart_owner, binding, token.handle, token.epoch, 4,
+            restart_owner,
+            binding,
+            token.handle,
+            token.epoch,
+            4,
         ),
         0,
     );
-    let published = observe_selected_transaction(
-        restart_owner, source, &canonical, transaction.as_ref(),
-    ).unwrap();
+    let published =
+        observe_selected_transaction(restart_owner, source, &canonical, transaction.as_ref())
+            .unwrap();
     assert_eq!(published.bytes, next_plan.encrypted());
     if client.is_some() {
         run_client("show", &path, &["Synthetic second revision"]);
@@ -1562,48 +1899,79 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let probe = open_transaction(&path, publish_transaction_probe).unwrap();
     let version = probe.read_snapshot(name).unwrap().version;
     assert!(matches!(
-        probe.commit_with_hook(name, interrupted_plan.encrypted(), Some(version), &mut |stage| {
-            if stage == Stage::Published {
-                return Err(std::io::Error::other("synthetic crash after publication"));
+        probe.commit_with_hook(
+            name,
+            interrupted_plan.encrypted(),
+            Some(version),
+            &mut |stage| {
+                if stage == Stage::Published {
+                    return Err(std::io::Error::other("synthetic crash after publication"));
+                }
+                Ok(())
             }
-            Ok(())
-        }),
+        ),
         Err(StorageError::CommitUncertain)
     ));
     assert!(intent.exists());
     let owner = crate::api::create_document_host().unwrap();
     let source = open(owner, path.to_str().unwrap()).unwrap();
     let host = crate::hosts().get(owner).unwrap();
-    let token = host.unlock_source(
-        &vault_kdbx::EditableKdbxCodec,
-        source,
-        vault_application::UnlockCredentials { password: Some("fixture-only"), keyfile: None },
-    ).unwrap();
+    let token = host
+        .unlock_source(
+            &vault_kdbx::EditableKdbxCodec,
+            source,
+            vault_application::UnlockCredentials {
+                password: Some("fixture-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
     assert!(intent.exists());
     #[cfg(feature = "windows-local-write")]
     {
         let registration = windows_save_scope::register_restore(
-            owner, source, canonical.clone(), directory.path().to_owned(),
-            directory.path().to_owned(), publication.clone(), transaction.clone(),
-        ).unwrap();
-        let unclaimed = windows_save_scope::authorize_editing(
-            owner, source, registration, token, 0, None,
-        ).unwrap();
+            owner,
+            source,
+            canonical.clone(),
+            directory.path().to_owned(),
+            directory.path().to_owned(),
+            publication.clone(),
+            transaction.clone(),
+        )
+        .unwrap();
+        let unclaimed =
+            windows_save_scope::authorize_editing(owner, source, registration, token, 0, None)
+                .unwrap();
         windows_save_scope::close_restore_registration(owner, registration).unwrap();
-        assert!(matches!(host.save_status(unclaimed.writer), Err(vault_domain::CoreError::InvalidHandle)));
+        assert!(matches!(
+            host.save_status(unclaimed.writer),
+            Err(vault_domain::CoreError::InvalidHandle)
+        ));
         assert_eq!(host.session_revision(token).unwrap(), 0);
         assert_eq!(std::fs::read(&path).unwrap(), interrupted_plan.encrypted());
     }
     let registration = windows_save_scope::register_restore(
-        owner, source, canonical.clone(), directory.path().to_owned(),
-        directory.path().to_owned(), publication.clone(), transaction.clone(),
-    ).unwrap();
-    let authorization = windows_save_scope::authorize_editing(
-        owner, source, registration, token, 0, None,
-    ).unwrap();
+        owner,
+        source,
+        canonical.clone(),
+        directory.path().to_owned(),
+        directory.path().to_owned(),
+        publication.clone(),
+        transaction.clone(),
+    )
+    .unwrap();
+    let authorization =
+        windows_save_scope::authorize_editing(owner, source, registration, token, 0, None).unwrap();
     windows_save_scope::confirm_editing(
-        owner, source, registration, token, authorization.writer, authorization.authority, true,
-    ).unwrap();
+        owner,
+        source,
+        registration,
+        token,
+        authorization.writer,
+        authorization.authority,
+        true,
+    )
+    .unwrap();
     assert!(!intent.exists());
     assert_eq!(std::fs::read(&path).unwrap(), interrupted_plan.encrypted());
     crate::api::close_document_host(owner).unwrap();
@@ -1662,7 +2030,9 @@ pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
     let Ok(paths) = SELECTED_PATHS.lock() else {
         return false;
     };
-    let path = paths.get(&(owner, source)).map(|selected| selected.path.clone());
+    let path = paths
+        .get(&(owner, source))
+        .map(|selected| selected.path.clone());
     drop(paths);
     let Some(path) = path else {
         // Synthetic typed-unlock tests also use in-memory document sources.
@@ -1707,7 +2077,8 @@ fn windows_writable_handle(path: &std::path::Path) -> Option<std::fs::File> {
         .ok()?;
     if !file.metadata().is_ok_and(|info| {
         info.is_file()
-            && info.file_attributes() & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT) == 0
+            && info.file_attributes() & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_REPARSE_POINT)
+                == 0
     }) {
         return None;
     }
@@ -1739,9 +2110,10 @@ pub(crate) fn check_open_file(
     }
     let stamp = document_stamp(file).ok_or(crate::Status::Conflict)?;
     let selected = SELECTED_PATHS.lock().map_err(|_| crate::Status::Internal)?;
-    if selected.get(&(owner, source)).is_some_and(|stored| {
-        stored.path == path && stored.stamp.as_ref() == Some(&stamp)
-    }) {
+    if selected
+        .get(&(owner, source))
+        .is_some_and(|stored| stored.path == path && stored.stamp.as_ref() == Some(&stamp))
+    {
         Ok(())
     } else {
         Err(crate::Status::Conflict)
@@ -1771,8 +2143,10 @@ pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> 
                 if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)
                     | Prefix::UNC(..) | Prefix::VerbatimUNC(..))
         ) || components.next() != Some(Component::RootDir)
-            || components.any(|part| matches!(part, Component::Normal(name)
-                if !vault_storage::is_windows_file_component(name)))
+            || components.any(|part| {
+                matches!(part, Component::Normal(name)
+                if !vault_storage::is_windows_file_component(name))
+            })
         {
             return Err(Error::InvalidDatabase);
         }
@@ -1934,16 +2308,21 @@ fn reopen_windows_document(
     let result = vault_storage::windows_transaction::restore_displaced_name_with(
         std::path::Path::new(path),
         windows_publication::transaction_file_stamp,
-        |mutation| host.publish_source_repair(ticket, || mutation.execute()).unwrap_or_else(|_| {
-            revoked.store(true, Ordering::Relaxed);
-            Err(std::io::ErrorKind::PermissionDenied.into())
-        }),
+        |mutation| {
+            host.publish_source_repair(ticket, || mutation.execute())
+                .unwrap_or_else(|_| {
+                    revoked.store(true, Ordering::Relaxed);
+                    Err(std::io::ErrorKind::PermissionDenied.into())
+                })
+        },
     );
     if revoked.load(Ordering::Relaxed) {
         return Err(Error::StaleEpoch);
     }
     match result {
-        Ok(()) | Err(StorageError::NotFound | StorageError::InvalidLocator) => open_regular_document(path),
+        Ok(()) | Err(StorageError::NotFound | StorageError::InvalidLocator) => {
+            open_regular_document(path)
+        }
         Err(StorageError::ReadOnly) => Err(Error::PermissionDenied),
         Err(StorageError::Conflict) => Err(Error::Conflict),
         Err(StorageError::RecoveryRequired) => Err(Error::RecoveryRequired),
@@ -1971,13 +2350,19 @@ fn windows_snapshot_handle_blocks_writes_until_released() {
     let handle = open_regular_document(path.to_str().unwrap()).unwrap();
     assert!(std::fs::OpenOptions::new().write(true).open(&path).is_err());
     assert!(std::fs::remove_file(&path).is_err());
-    assert!(transaction.commit("snapshot.kdbx", b"replacement", Some(base.version)).is_err());
+    assert!(
+        transaction
+            .commit("snapshot.kdbx", b"replacement", Some(base.version))
+            .is_err()
+    );
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     drop(handle);
 
     transaction.recover("snapshot.kdbx").unwrap();
     let base = transaction.read_snapshot("snapshot.kdbx").unwrap();
-    transaction.commit("snapshot.kdbx", b"replacement", Some(base.version)).unwrap();
+    transaction
+        .commit("snapshot.kdbx", b"replacement", Some(base.version))
+        .unwrap();
     std::fs::remove_file(&path).unwrap();
 }
 
@@ -2056,11 +2441,14 @@ mod tests {
         let other_directory = tempfile::tempdir().unwrap();
         let copy = other_directory.path().join(path.file_name().unwrap());
         std::fs::copy(&path, &copy).unwrap();
-        let other_transaction = open_transaction(
-            &copy, publish_transaction_probe,
-        ).unwrap();
+        let other_transaction = open_transaction(&copy, publish_transaction_probe).unwrap();
         assert!(matches!(
-            observe_selected_transaction(owner, source, &path.canonicalize().unwrap(), &*other_transaction),
+            observe_selected_transaction(
+                owner,
+                source,
+                &path.canonicalize().unwrap(),
+                &*other_transaction
+            ),
             Err(StorageError::Conflict)
         ));
         let root = directory.path().to_str().unwrap().as_bytes();
@@ -2068,7 +2456,12 @@ mod tests {
         let mut registration = 0;
         let status = unsafe {
             crate::windows_recovery::kl_windows_recovery_read_scope_register(
-                owner, source, root.as_ptr(), root.len(), selected.as_ptr(), selected.len(),
+                owner,
+                source,
+                root.as_ptr(),
+                root.len(),
+                selected.as_ptr(),
+                selected.len(),
                 &mut registration,
             )
         };
@@ -2112,9 +2505,7 @@ mod tests {
             check_open_file(owner, source, &canonical, &alternate),
             Err(crate::Status::Conflict)
         ));
-        let transaction = open_transaction(
-            &alias, publish_transaction_probe,
-        ).unwrap();
+        let transaction = open_transaction(&alias, publish_transaction_probe).unwrap();
         assert!(matches!(
             observe_selected_transaction(owner, source, &canonical, &*transaction),
             Err(vault_application::storage::StorageError::Conflict)

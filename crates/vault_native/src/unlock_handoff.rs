@@ -302,13 +302,15 @@ mod workflow_tests {
     fn cancelling_recovery_conflict_withdraws_the_published_receipt() {
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
-        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::Unsaved], |step| {
-            match step {
+        let (result, steps) = advance(
+            true,
+            &[BridgeRecoveryDisposition::Unsaved],
+            |step| match step {
                 Step::ResumeSave => Reply::Conflict,
                 Step::ReportSaveConflict => Reply::Cancelled,
                 _ => Reply::Done,
-            }
-        });
+            },
+        );
         assert!(matches!(result, BridgeUnlockWorkflowResult::Cancelled));
         assert!(matches!(
             steps.as_slice(),
@@ -325,9 +327,9 @@ mod workflow_tests {
 
     #[test]
     fn presentation_completion_cannot_publish_after_its_operation_is_revoked() {
-        use std::cell::Cell;
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
+        use std::cell::Cell;
         let live = Cell::new(true);
         let rejected = Cell::new(false);
         let result = pin!(run_workflow(
@@ -345,7 +347,10 @@ mod workflow_tests {
             || ready(live.get()),
         ))
         .poll(&mut Context::from_waker(Waker::noop()));
-        assert!(matches!(result, Poll::Ready(BridgeUnlockWorkflowResult::Cancelled)));
+        assert!(matches!(
+            result,
+            Poll::Ready(BridgeUnlockWorkflowResult::Cancelled)
+        ));
         assert!(rejected.get());
     }
 }

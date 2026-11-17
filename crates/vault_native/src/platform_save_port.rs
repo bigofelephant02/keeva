@@ -382,7 +382,9 @@ fn read_checked_original(
         authority,
         revision,
     ));
-    let original = original.read(&context.file, &context.name).map_err(storage)?;
+    let original = original
+        .read(&context.file, &context.name)
+        .map_err(storage)?;
     context
         .host
         .save_check_base(context.binding, &original)
@@ -414,10 +416,9 @@ unsafe fn ensure_scoped_backup(
     let (fd, mut fence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
     fence.preliminary = original_fence.preliminary.clone();
     let vault_id = backup_vault_id(id);
-    let workspace = vault_storage::backup::BackupWorkspace::bind(
-        fd, &fence, &vault_id, retention_limit,
-    )
-    .map_err(|_| Status::BackupFailed)?;
+    let workspace =
+        vault_storage::backup::BackupWorkspace::bind(fd, &fence, &vault_id, retention_limit)
+            .map_err(|_| Status::BackupFailed)?;
     workspace
         .ensure_snapshot(now, kind, encrypted)
         .map_err(|_| Status::BackupFailed)?;
@@ -575,7 +576,10 @@ pub unsafe extern "C" fn kl_local_save_port_register(
             let (rfd, rfence) = unsafe { scope(recovery)? };
             original_scope.verify(&c.file).map_err(storage)?;
             let _recovery = c.recovery.bind(rfd, &rfence).map_err(storage)?;
-            original_scope.fence.check().map_err(|_| Status::StaleEpoch)?;
+            original_scope
+                .fence
+                .check()
+                .map_err(|_| Status::StaleEpoch)?;
             rfence.check().map_err(|_| Status::StaleEpoch)?;
             Ok(())
         });
@@ -1550,7 +1554,10 @@ mod tests {
                 b"external encrypted synthetic",
             )
             .unwrap();
-            assert!(matches!(f.save(true), Err(BridgeSaveError::ExternalModification)));
+            assert!(matches!(
+                f.save(true),
+                Err(BridgeSaveError::ExternalModification)
+            ));
             assert_eq!(f.original(), b"external encrypted synthetic");
             assert!(f.backups().is_empty());
         }

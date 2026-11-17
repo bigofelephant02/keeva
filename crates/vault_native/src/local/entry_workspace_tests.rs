@@ -299,7 +299,15 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    for action in ["lock", "sessions", "all", "revoke", "close", "destroy", "typed-close"] {
+    for action in [
+        "lock",
+        "sessions",
+        "all",
+        "revoke",
+        "close",
+        "destroy",
+        "typed-close",
+    ] {
         let f = fixture();
         let r = f.request();
         let n = revision(&f);
@@ -345,7 +353,9 @@ fn staged_attachment_tokens_are_cleared_on_native_lifecycle_and_late_candidate_i
 
 #[test]
 fn attachment_discard_continues_when_the_inflight_borrow_is_dropped() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = fixture();
     let token = stage(&fixture, "pending.bin", b"synthetic");
     let tokens = std::slice::from_ref(&token);

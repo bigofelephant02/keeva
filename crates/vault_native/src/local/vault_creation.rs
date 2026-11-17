@@ -1,12 +1,9 @@
 //! Typed new-vault candidates and sealed create-only output capabilities.
 use super::output_scope::{KlOutputScopePort, OutputInvocation, OutputRevocation, OwnedOutputPort};
 use super::*;
-use crate::api::{
-    BridgeVaultCreationError as Error,
-    BridgeVaultCreationReceipt as Receipt,
-};
-use vault_application::creation::NewVaultPhase;
+use crate::api::{BridgeVaultCreationError as Error, BridgeVaultCreationReceipt as Receipt};
 use crate::creation_receipt::{creation_error, error, receipt};
+use vault_application::creation::NewVaultPhase;
 struct Request {
     owner: u64,
     creation: crate::creation_receipt::CreationAuthority,
@@ -33,7 +30,8 @@ fn validate(r: &Registration) -> Result<(), Status> {
         return Err(Status::InvalidHandle);
     }
     r.request
-        .creation.host
+        .creation
+        .host
         .check_new_vault_ticket(&r.request.creation.ticket)
         .map_err(Status::from)
 }
@@ -140,7 +138,8 @@ pub unsafe extern "C" fn kl_creation_scope_register(
                 return Err(Status::InvalidHandle);
             }
             request
-                .creation.host
+                .creation
+                .host
                 .check_new_vault_ticket(&request.creation.ticket)
                 .map_err(Status::from)?;
             (request_id, request)
@@ -200,7 +199,8 @@ pub extern "C" fn kl_creation_scope_unregister(owner: u64, registration: u64) ->
                 .map_err(|_| Status::Internal)?
                 .remove(&r.request_id);
             r.request
-                .creation.host
+                .creation
+                .host
                 .cancel_new_vault(&r.request.creation.ticket)
                 .map_err(Status::from)?;
         }
@@ -210,7 +210,12 @@ pub extern "C" fn kl_creation_scope_unregister(owner: u64, registration: u64) ->
 pub(crate) fn query(owner: u64, registration: u64) -> Result<Receipt, Error> {
     (|| {
         let r = get(owner, registration)?;
-        let p = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
+        let p = r
+            .request
+            .creation
+            .plan
+            .try_lock()
+            .map_err(|_| Status::Conflict)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
         p.check(&r.request.creation.host).map_err(Status::from)?;
         validate(&r)?;
@@ -247,8 +252,15 @@ fn prepare_with_codec(
             .operation
             .try_lock()
             .map_err(|_| Status::Conflict)?;
-        r.request.creation.prepare(codec, title, password, || validate(&r))?;
-        let slot = r.request.creation.plan.lock().map_err(|_| Status::Internal)?;
+        r.request
+            .creation
+            .prepare(codec, title, password, || validate(&r))?;
+        let slot = r
+            .request
+            .creation
+            .plan
+            .lock()
+            .map_err(|_| Status::Internal)?;
         let plan = slot.as_ref().ok_or(Status::NotFound)?;
         Ok(receipt(r.owner, r.request_id, registration, plan))
     })()
@@ -322,7 +334,13 @@ unsafe extern "C" fn action(raw: *mut c_void, value: KlLocalScope) -> u32 {
                 name: &c.reg.request.name,
                 fence: &fence,
             };
-            let mut plan = c.reg.request.creation.plan.lock().map_err(|_| Status::Internal)?;
+            let mut plan = c
+                .reg
+                .request
+                .creation
+                .plan
+                .lock()
+                .map_err(|_| Status::Internal)?;
             let plan = plan.as_mut().ok_or(Status::NotFound)?;
             plan.execute(&c.reg.request.creation.host, &store, c.reconcile)
                 .map_err(creation_error)?;
@@ -367,7 +385,12 @@ pub(crate) fn run(
             .take()
             .ok_or(Status::InvalidArgument)??;
         validate(&r)?;
-        let p = r.request.creation.plan.lock().map_err(|_| Status::Internal)?;
+        let p = r
+            .request
+            .creation
+            .plan
+            .lock()
+            .map_err(|_| Status::Internal)?;
         let p = p.as_ref().ok_or(Status::NotFound)?;
         let result = receipt(r.owner, r.request_id, registration, p);
         r.verified
@@ -387,7 +410,10 @@ pub(crate) fn cancel(owner: u64, request: u64) -> Result<(), Error> {
         if r.owner != owner {
             return Err(Status::InvalidHandle);
         }
-        r.creation.host.cancel_new_vault(&r.creation.ticket).map_err(Status::from)
+        r.creation
+            .host
+            .cancel_new_vault(&r.creation.ticket)
+            .map_err(Status::from)
     })()
     .map_err(error)
 }
@@ -411,7 +437,11 @@ pub unsafe extern "C" fn kl_creation_scope_created(
         Ok(())
     })
 }
-pub(crate) fn verify_created_receipt(owner: u64, request: u64, registration: u64) -> Result<(), Status> {
+pub(crate) fn verify_created_receipt(
+    owner: u64,
+    request: u64,
+    registration: u64,
+) -> Result<(), Status> {
     let r = get(owner, registration)?;
     if r.request_id != request {
         return Err(Status::InvalidHandle);
@@ -424,7 +454,12 @@ pub(crate) fn verify_created_receipt(owner: u64, request: u64, registration: u64
     if !r.verified.load(Ordering::SeqCst) {
         return Err(Status::Conflict);
     }
-    let plan = r.request.creation.plan.try_lock().map_err(|_| Status::Conflict)?;
+    let plan = r
+        .request
+        .creation
+        .plan
+        .try_lock()
+        .map_err(|_| Status::Conflict)?;
     let plan = plan.as_ref().ok_or(Status::NotFound)?;
     plan.check(&r.request.creation.host).map_err(Status::from)?;
     if plan.phase() != NewVaultPhase::Created {

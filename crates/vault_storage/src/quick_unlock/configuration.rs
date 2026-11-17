@@ -263,7 +263,11 @@ impl EnrollmentConfigurationStore for FileEnrollmentConfiguration<'_> {
     ) -> Result<(), CoreError> {
         self.io.locked(|| {
             let groups = self.scan()?;
-            let current = groups.get(&intent.source().bytes()).and_then(|g| g.final_row.as_ref()).map(|(r, _)| *r).ok_or(CoreError::NotFound)?;
+            let current = groups
+                .get(&intent.source().bytes())
+                .and_then(|g| g.final_row.as_ref())
+                .map(|(r, _)| *r)
+                .ok_or(CoreError::NotFound)?;
             crate::enrollment_proofs::non_active_enrollment(current, intent)?;
             self.io.sync()?;
             publication.retire()

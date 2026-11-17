@@ -150,7 +150,8 @@ impl CoreHost {
                     .take(MAX_PAGE_SIZE as usize)
                     .map(|(mut entry, _)| {
                         if query.group.is_some() {
-                            entry.recycle_origin = model.entry_location(&entry.id)?
+                            entry.recycle_origin = model
+                                .entry_location(&entry.id)?
                                 .and_then(|location| location.recycle_origin);
                         }
                         Ok(entry)

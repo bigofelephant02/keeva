@@ -336,9 +336,16 @@ impl WindowsMetadataDirectory {
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let path = path.to_owned();
         let probe = path.join(".enrollment.lock");
-        let (_, ancestors) = (WindowsFile { destination: &probe }).pin_destination()?;
+        let (_, ancestors) = (WindowsFile {
+            destination: &probe,
+        })
+        .pin_destination()?;
         let directory = open_directory_for_sync(&path)?;
-        Ok(Self { path, directory, _ancestors: ancestors })
+        Ok(Self {
+            path,
+            directory,
+            _ancestors: ancestors,
+        })
     }
 
     pub fn handle(&self) -> &File {
@@ -350,7 +357,9 @@ impl WindowsMetadataDirectory {
     }
 
     pub fn sync(&self) -> Result<(), StorageError> {
-        self.directory.sync_all().map_err(|_| StorageError::Unavailable)
+        self.directory
+            .sync_all()
+            .map_err(|_| StorageError::Unavailable)
     }
 
     pub fn read(&self, name: &str, limit: usize) -> Result<(Vec<u8>, File), StorageError> {
@@ -361,7 +370,9 @@ impl WindowsMetadataDirectory {
 
     pub fn child(&self, name: &str) -> Result<std::path::PathBuf, StorageError> {
         let path = Path::new(name);
-        if path.file_name() != Some(path.as_os_str()) || !is_windows_file_component(path.as_os_str()) {
+        if path.file_name() != Some(path.as_os_str())
+            || !is_windows_file_component(path.as_os_str())
+        {
             return Err(StorageError::InvalidLocator);
         }
         Ok(self.path.join(path))

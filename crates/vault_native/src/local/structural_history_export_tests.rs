@@ -1,7 +1,6 @@
 //! Real KDBX -> typed forward/save/inverse/save/redo/save acceptance artifacts.
 //! Compiled only into Rust tests. Never an application fixture or debug endpoint.
 use super::*;
-use vault_application::save::CommitOutcome;
 use crate::api::*;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -10,6 +9,7 @@ use std::{
     os::{fd::AsRawFd, unix::fs::PermissionsExt},
     path::{Path, PathBuf},
 };
+use vault_application::save::CommitOutcome;
 
 const PASSWORD: &str = "fixture-only";
 const MARKER: &str = "KEEPLUNE_SYNTHETIC_STRUCTURAL_UNDO_V1\n";
@@ -388,9 +388,7 @@ impl Fixture {
     pub(super) fn original_snapshot(&self) -> vault_application::storage::EncryptedSnapshot {
         let c = self.owner();
         let original = unsafe { OriginalScope::borrow(lease(&self.provider.vault)) }.unwrap();
-        original
-            .read(&c.file, &c.name)
-            .unwrap()
+        original.read(&c.file, &c.name).unwrap()
     }
     pub(super) fn backup_ciphers(&self) -> Vec<Vec<u8>> {
         fs::read_dir(self.root.path().join("backup"))
@@ -969,9 +967,7 @@ fn genuinely_uncertain_save_cannot_use_clean_confirmation_or_advance_history() {
     let before = f.query();
     assert!(before.pending && !before.can_undo && !before.can_redo);
     let original = unsafe { OriginalScope::borrow(lease(&f.provider.vault)) }.unwrap();
-    let observed = original
-        .read(&c.file, &c.name)
-        .unwrap();
+    let observed = original.read(&c.file, &c.name).unwrap();
     assert!(matches!(
         c.host.save_confirm_clean(
             c.token,

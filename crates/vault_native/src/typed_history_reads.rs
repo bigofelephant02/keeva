@@ -233,7 +233,9 @@ pub(crate) fn attachment_text_preview(
     name: &str,
 ) -> Result<BridgeAttachmentTextPreview, BridgeReadError> {
     let read = Read::new(owner, session, epoch, id, expected)?;
-    let mut preview = read.host.preview_attachment_text(read.token, id, name, expected)
+    let mut preview = read
+        .host
+        .preview_attachment_text(read.token, id, name, expected)
         .map_err(BridgeReadError::from)?;
     read.finish(preview.revision)?;
     Ok(BridgeAttachmentTextPreview {

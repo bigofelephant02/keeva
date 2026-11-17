@@ -1,6 +1,6 @@
 //! Fresh-grant binding/reauthorization; pending results owned by the scope.
-use crate::api::editing_authorization_error as bridge;
 use super::*;
+use crate::api::editing_authorization_error as bridge;
 use crate::api::{BridgeEditingAuthorization, BridgeEditingAuthorizationError};
 use vault_application::editing_authorization::EditingAuthorizationWitness;
 pub(super) struct PendingAuthorization {
@@ -469,7 +469,6 @@ pub(crate) fn abandon(
     })()
     .map_err(bridge)
 }
-
 
 fn platform_adoption(
     owner: u64,

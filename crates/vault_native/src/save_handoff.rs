@@ -191,7 +191,10 @@ mod tests {
             let live = Cell::new(live_at_start);
             let closed = Cell::new(false);
             let result = block_on(run(
-                1, 2, 3, 4,
+                1,
+                2,
+                3,
+                4,
                 || {
                     assert!(live.get());
                     live.set(false);

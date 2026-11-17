@@ -54,11 +54,17 @@ pub(super) fn origin(
     bin: GroupId,
 ) -> Result<RecycleOrigin, CoreError> {
     let available = original.is_some_and(|id| !under(database, id, bin));
-    let path = original.map(|id| group_path(database, id, Some(bin))).transpose()?;
+    let path = original
+        .map(|id| group_path(database, id, Some(bin)))
+        .transpose()?;
     Ok(RecycleOrigin { path, available })
 }
 
-pub(super) fn group_path(database: &Database, mut id: GroupId, bin: Option<GroupId>) -> Result<String, CoreError> {
+pub(super) fn group_path(
+    database: &Database,
+    mut id: GroupId,
+    bin: Option<GroupId>,
+) -> Result<String, CoreError> {
     let mut names = Vec::new();
     let mut bytes = 0;
     while Some(id) != bin {
@@ -86,7 +92,11 @@ fn restore_target(
     match (available, destination) {
         (Some(id), None) => Ok(id),
         (None, Some(destination)) => {
-            let id = GroupId::from_uuid(destination.parse().map_err(|_| CoreError::InvalidArgument)?);
+            let id = GroupId::from_uuid(
+                destination
+                    .parse()
+                    .map_err(|_| CoreError::InvalidArgument)?,
+            );
             if database.group(id).is_none() || under(database, id, bin) {
                 return Err(CoreError::InvalidArgument);
             }
@@ -145,8 +155,15 @@ pub(super) fn apply(
                     ensure_bin(database)?
                 }
                 M::RestoreEntry { destination, .. } => {
-                    let bin = bin(database).filter(|_| recycled).ok_or(CoreError::InvalidArgument)?;
-                    restore_target(database, bin, entry_original_parent(&selected, bin), destination)?
+                    let bin = bin(database)
+                        .filter(|_| recycled)
+                        .ok_or(CoreError::InvalidArgument)?;
+                    restore_target(
+                        database,
+                        bin,
+                        entry_original_parent(&selected, bin),
+                        destination,
+                    )?
                 }
                 M::DeleteEntry { .. } => {
                     if (!recycled && database.meta.recyclebin_enabled != Some(false))
@@ -179,8 +196,15 @@ pub(super) fn apply(
                     ensure_bin(database)?
                 }
                 M::RestoreGroup { destination, .. } => {
-                    let bin = bin(database).filter(|_| recycled).ok_or(CoreError::InvalidArgument)?;
-                    restore_target(database, bin, group_original_parent(&selected, bin), destination)?
+                    let bin = bin(database)
+                        .filter(|_| recycled)
+                        .ok_or(CoreError::InvalidArgument)?;
+                    restore_target(
+                        database,
+                        bin,
+                        group_original_parent(&selected, bin),
+                        destination,
+                    )?
                 }
                 M::DeleteGroup { .. } => {
                     if bin(database).is_some_and(|b| under(database, b, id)) {
@@ -315,7 +339,10 @@ mod tests {
         assert!(matches!(
             structure::stage(
                 &document,
-                M::RestoreEntry { id: &entry, destination: None }
+                M::RestoreEntry {
+                    id: &entry,
+                    destination: None
+                }
             ),
             Err(CoreError::InvalidArgument)
         ));
@@ -351,7 +378,13 @@ mod tests {
         assert!(!document.entry_location(&entry).unwrap().unwrap().recycled);
         let mut trashed = changed(&document, M::TrashEntry { id: &entry });
         assert!(trashed.entry_location(&entry).unwrap().unwrap().recycled);
-        let restored = changed(&trashed, M::RestoreEntry { id: &entry, destination: None });
+        let restored = changed(
+            &trashed,
+            M::RestoreEntry {
+                id: &entry,
+                destination: None,
+            },
+        );
         assert_eq!(
             restored.entry_location(&entry).unwrap().unwrap().group,
             deep.uuid().to_string()
@@ -399,7 +432,13 @@ mod tests {
                 .0,
             1
         );
-        let restored = changed(&trashed, M::RestoreEntry { id: &id, destination: None });
+        let restored = changed(
+            &trashed,
+            M::RestoreEntry {
+                id: &id,
+                destination: None,
+            },
+        );
         assert!(!restored.entry_location(&id).unwrap().unwrap().recycled);
         assert!(restored.entry_location(&id).unwrap().unwrap().group == parent);
         let entry = restored.selected_entry(&id).unwrap();
@@ -430,11 +469,20 @@ mod tests {
             M::DeleteGroup { id: &root },
             M::TrashGroup { id: &recycle },
             M::DeleteGroup { id: &recycle },
-            M::RestoreGroup { id: &recycle, destination: None },
+            M::RestoreGroup {
+                id: &recycle,
+                destination: None,
+            },
         ] {
             assert!(structure::stage(&trashed, command).is_err());
         }
-        let restored = changed(&trashed, M::RestoreGroup { id: &parent, destination: None });
+        let restored = changed(
+            &trashed,
+            M::RestoreGroup {
+                id: &parent,
+                destination: None,
+            },
+        );
         assert!(!restored.entry_location(&id).unwrap().unwrap().recycled);
         assert_eq!(restored.database.iter_all_groups().count(), 4);
     }
@@ -455,9 +503,24 @@ mod tests {
         let location = deleted.entry_location(&id).unwrap().unwrap();
         let origin = location.recycle_origin.unwrap();
         assert!(!origin.available && origin.path.is_none());
-        assert!(structure::stage(&deleted, M::RestoreEntry { id: &id, destination: None }).is_err());
+        assert!(
+            structure::stage(
+                &deleted,
+                M::RestoreEntry {
+                    id: &id,
+                    destination: None
+                }
+            )
+            .is_err()
+        );
         let root = original.database.root().id().uuid().to_string();
-        let restored = changed(&deleted, M::RestoreEntry { id: &id, destination: Some(&root) });
+        let restored = changed(
+            &deleted,
+            M::RestoreEntry {
+                id: &id,
+                destination: Some(&root),
+            },
+        );
         assert!(
             restored.entry_location(&id).unwrap().unwrap().group
                 == original.database.root().id().uuid().to_string()
@@ -471,7 +534,16 @@ mod tests {
     fn permanent_entry_deletion_removes_history_binary_owner_and_records_tombstone() {
         let (original, _, _, id) = fixture();
         assert!(structure::stage(&original, M::DeleteEntry { id: &id }).is_err());
-        assert!(structure::stage(&original, M::RestoreEntry { id: &id, destination: None }).is_err());
+        assert!(
+            structure::stage(
+                &original,
+                M::RestoreEntry {
+                    id: &id,
+                    destination: None
+                }
+            )
+            .is_err()
+        );
         let trashed = changed(&original, M::TrashEntry { id: &id });
         let deleted = changed(&trashed, M::DeleteEntry { id: &id });
         assert!(deleted.selected_entry(&id).is_err());
@@ -570,22 +642,57 @@ mod tests {
         let mut trashed = changed(&original, M::TrashEntry { id: &id });
         let recycle = bin(&trashed.database);
         let trashed_parent = changed(&trashed, M::TrashGroup { id: &parent });
-        let origin = trashed_parent.entry_location(&id).unwrap().unwrap().recycle_origin.unwrap();
+        let origin = trashed_parent
+            .entry_location(&id)
+            .unwrap()
+            .unwrap()
+            .recycle_origin
+            .unwrap();
         assert!(!origin.available);
         assert_eq!(origin.path.as_deref(), Some("synthetic parent"));
         for destination in [None, Some(parent.as_str()), Some(child.as_str())] {
-            assert!(structure::stage(&trashed_parent, M::RestoreEntry { id: &id, destination }).is_err());
+            assert!(
+                structure::stage(
+                    &trashed_parent,
+                    M::RestoreEntry {
+                        id: &id,
+                        destination
+                    }
+                )
+                .is_err()
+            );
         }
         let root = original.database.root().id().uuid().to_string();
-        let restored = changed(&trashed_parent, M::RestoreEntry { id: &id, destination: Some(&root) });
+        let restored = changed(
+            &trashed_parent,
+            M::RestoreEntry {
+                id: &id,
+                destination: Some(&root),
+            },
+        );
         assert!(!restored.entry_location(&id).unwrap().unwrap().recycled);
         assert!(
             restored.entry_location(&id).unwrap().unwrap().group
                 == original.database.root().id().uuid().to_string()
         );
         trashed.database.meta.recyclebin_enabled = Some(false);
-        assert!(structure::stage(&trashed, M::RestoreEntry { id: &id, destination: Some(&root) }).is_err());
-        let restored = changed(&trashed, M::RestoreEntry { id: &id, destination: None });
+        assert!(
+            structure::stage(
+                &trashed,
+                M::RestoreEntry {
+                    id: &id,
+                    destination: Some(&root)
+                }
+            )
+            .is_err()
+        );
+        let restored = changed(
+            &trashed,
+            M::RestoreEntry {
+                id: &id,
+                destination: None,
+            },
+        );
         assert!(matches!(
             structure::stage(&restored, M::TrashEntry { id: &id }),
             Err(CoreError::InvalidArgument)
@@ -599,14 +706,46 @@ mod tests {
         let (original, parent, child, _) = fixture();
         let trashed = changed(&original, M::TrashGroup { id: &parent });
         let (_, groups) = structure::groups(&trashed, 0, 100).unwrap();
-        let origin = groups.iter().find(|item| item.id == child).unwrap().recycle_origin.as_ref().unwrap();
+        let origin = groups
+            .iter()
+            .find(|item| item.id == child)
+            .unwrap()
+            .recycle_origin
+            .as_ref()
+            .unwrap();
         assert!(!origin.available);
         assert_eq!(origin.path.as_deref(), Some("synthetic parent"));
-        assert!(structure::stage(&trashed, M::RestoreGroup { id: &child, destination: None }).is_err());
-        assert!(structure::stage(&trashed, M::RestoreGroup { id: &child, destination: Some(&child) }).is_err());
+        assert!(
+            structure::stage(
+                &trashed,
+                M::RestoreGroup {
+                    id: &child,
+                    destination: None
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            structure::stage(
+                &trashed,
+                M::RestoreGroup {
+                    id: &child,
+                    destination: Some(&child)
+                }
+            )
+            .is_err()
+        );
         let root = original.database.root().id().uuid().to_string();
-        let restored = changed(&trashed, M::RestoreGroup { id: &child, destination: Some(&root) });
+        let restored = changed(
+            &trashed,
+            M::RestoreGroup {
+                id: &child,
+                destination: Some(&root),
+            },
+        );
         let (_, groups) = structure::groups(&restored, 0, 100).unwrap();
-        assert!(groups.iter().any(|item| item.id == child && !item.recycled && item.parent.as_deref() == Some(root.as_str())));
+        assert!(groups.iter().any(|item| item.id == child
+            && !item.recycled
+            && item.parent.as_deref() == Some(root.as_str())));
     }
 }

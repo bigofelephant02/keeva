@@ -195,7 +195,8 @@ unsafe extern "C" fn action(raw: *mut c_void, recovery: KlLocalScope) -> u32 {
                         let state =
                             RecoveryFileState::new(fd, call.reg.id, &fence).map_err(storage)?;
                         let store = state.bind(fd, &fence).map_err(storage)?;
-                        let (disposition, _) = inspect_recovery_record(&store, call.reg.id, cipher)?;
+                        let (disposition, _) =
+                            inspect_recovery_record(&store, call.reg.id, cipher)?;
                         fence.check().map_err(|_| Status::StaleEpoch)?;
                         validate(call.reg)?;
                         Ok(disposition)

@@ -125,7 +125,13 @@ pub(crate) fn query(
         .map_err(error)?;
     #[cfg(windows)]
     if matches!(workspace::get(owner, source), Err(CoreError::NotFound)) {
-        if !host.host_snapshot().map_err(error)?.sources.iter().any(|entry| entry.handle == source) {
+        if !host
+            .host_snapshot()
+            .map_err(error)?
+            .sources
+            .iter()
+            .any(|entry| entry.handle == source)
+        {
             return Err(Error::StaleEpoch);
         }
         return Ok(View {
@@ -536,13 +542,22 @@ pub(crate) fn authenticate(
     result.map_err(|e| failure.unwrap_or_else(|| unlock_error(e)))
 }
 
-#[cfg(all(test, any(target_os = "macos", all(windows, feature = "windows-local-write"))))]
+#[cfg(all(
+    test,
+    any(target_os = "macos", all(windows, feature = "windows-local-write"))
+))]
 mod tests {
     use super::*;
     use crate::protected_keychain::callbacks::{KlProtectedKeychainCallbacks, Visitor};
-    use std::{ffi::c_void, sync::atomic::{AtomicBool, Ordering}};
+    use std::{
+        ffi::c_void,
+        sync::atomic::{AtomicBool, Ordering},
+    };
     #[cfg(target_os = "macos")]
-    use std::{fs::File, os::{fd::AsRawFd, unix::fs::PermissionsExt}};
+    use std::{
+        fs::File,
+        os::{fd::AsRawFd, unix::fs::PermissionsExt},
+    };
     type Item = ([u8; 32], zeroize::Zeroizing<Vec<u8>>);
     #[derive(Default)]
     struct Fake(Mutex<BTreeMap<[u8; 64], Item>>);
@@ -654,7 +669,11 @@ mod tests {
         }
     }
     #[cfg(target_os = "macos")]
-    fn unix_metadata(owner: u64, source: u64, stable: &[u8; 32]) -> (tempfile::TempDir, tempfile::TempDir) {
+    fn unix_metadata(
+        owner: u64,
+        source: u64,
+        stable: &[u8; 32],
+    ) -> (tempfile::TempDir, tempfile::TempDir) {
         let journal = tempfile::tempdir().unwrap();
         let config = tempfile::tempdir().unwrap();
         for path in [journal.path(), config.path()] {
@@ -665,7 +684,11 @@ mod tests {
         assert_eq!(
             unsafe {
                 workspace::kl_quick_source_attach(
-                    owner, source, stable.as_ptr(), journal_fd.as_raw_fd(), config_fd.as_raw_fd(),
+                    owner,
+                    source,
+                    stable.as_ptr(),
+                    journal_fd.as_raw_fd(),
+                    config_fd.as_raw_fd(),
                 )
             },
             0
@@ -708,9 +731,14 @@ mod tests {
                 let journal = tempfile::tempdir().unwrap();
                 let config = tempfile::tempdir().unwrap();
                 workspace::windows::attach(
-                    owner, source, host.clone(), EnrollmentSourceIdentity::new(stable).unwrap(),
-                    journal.path(), config.path(),
-                ).unwrap();
+                    owner,
+                    source,
+                    host.clone(),
+                    EnrollmentSourceIdentity::new(stable).unwrap(),
+                    journal.path(),
+                    config.path(),
+                )
+                .unwrap();
                 (journal, config)
             };
             let fake = Arc::new(Fake::default());

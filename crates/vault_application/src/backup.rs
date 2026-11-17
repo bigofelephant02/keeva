@@ -140,11 +140,7 @@ impl BackupIndex {
             .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
     }
 
-    pub fn reusable_snapshot(
-        &self,
-        kind: BackupKind,
-        now: u64,
-    ) -> Option<&BackupDescriptor> {
+    pub fn reusable_snapshot(&self, kind: BackupKind, now: u64) -> Option<&BackupDescriptor> {
         if kind == BackupKind::Automatic {
             self.latest_snapshot_on_utc_day(now)
         } else {
@@ -167,9 +163,11 @@ impl BackupIndex {
         {
             return Err(Capacity);
         }
-        self.add(descriptor.clone()).map_err(|_| InvalidDescriptor)?;
+        self.add(descriptor.clone())
+            .map_err(|_| InvalidDescriptor)?;
         if descriptor.kind == BackupKind::HighRisk {
-            self.prune_with_new_high_risk(descriptor, now).map_err(|_| InvalidDescriptor)
+            self.prune_with_new_high_risk(descriptor, now)
+                .map_err(|_| InvalidDescriptor)
         } else {
             Ok(self.prune(now))
         }
@@ -536,7 +534,10 @@ mod tests {
         let mut index = BackupIndex::new("0123456789abcdef", 1).unwrap();
         let automatic = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
         assert!(index.plan_snapshot(&automatic, true).unwrap().is_empty());
-        assert_eq!(index.reusable_snapshot(BackupKind::Automatic, 2), Some(&automatic));
+        assert_eq!(
+            index.reusable_snapshot(BackupKind::Automatic, 2),
+            Some(&automatic)
+        );
         assert_eq!(index.reusable_snapshot(BackupKind::HighRisk, 2), None);
         let risky = index.next_descriptor(BackupKind::HighRisk, 2).unwrap();
         assert_eq!(index.plan_snapshot(&risky, true).unwrap(), [automatic]);
@@ -544,7 +545,10 @@ mod tests {
 
         let mut disabled = BackupIndex::new("0123456789abcdef", 0).unwrap();
         let point = disabled.next_descriptor(BackupKind::Automatic, 1).unwrap();
-        assert_eq!(disabled.plan_snapshot(&point, true), Err(BackupPlanError::Capacity));
+        assert_eq!(
+            disabled.plan_snapshot(&point, true),
+            Err(BackupPlanError::Capacity)
+        );
         assert!(disabled.entries().is_empty());
     }
 

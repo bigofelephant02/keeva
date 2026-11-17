@@ -327,12 +327,27 @@ pub(super) fn stage_entry(
         entry.history = history;
         for change in changes {
             if change.name == "Keeplune.Icon" && !change.remove {
-                let index = change.value.parse::<usize>().map_err(|_| CoreError::InvalidArgument)?;
-                if index > 68 || change.protected == Some(true) { return Err(CoreError::InvalidArgument); }
+                let index = change
+                    .value
+                    .parse::<usize>()
+                    .map_err(|_| CoreError::InvalidArgument)?;
+                if index > 68 || change.protected == Some(true) {
+                    return Err(CoreError::InvalidArgument);
+                }
                 entry.set_icon_builtin(index);
             }
             if change.name == "Keeplune.Type" && !change.remove {
-                if !["generic", "login", "secureNote", "bankCard", "identity", "server"].contains(&change.value.as_str()) || change.protected == Some(true) {
+                if ![
+                    "generic",
+                    "login",
+                    "secureNote",
+                    "bankCard",
+                    "identity",
+                    "server",
+                ]
+                .contains(&change.value.as_str())
+                    || change.protected == Some(true)
+                {
                     return Err(CoreError::InvalidArgument);
                 }
             }

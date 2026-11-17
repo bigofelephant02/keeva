@@ -107,20 +107,29 @@ fn unlock_codecs(
     password: &str,
     request_editable: bool,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     if crate::protected_keychain::workspace::get(fence.owner, fence.source).is_ok() {
         // Optional quick capability admission precedes password authentication,
         // so its own cold generation fence cannot stale this primary attempt.
         // Failure of optional platform metadata must not block primary fallback.
         let _ = crate::protected_keychain::workspace::ensure_cold_ready(fence.owner, fence.source);
     }
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
     let editable: Option<&dyn VaultCodec> = if request_editable {
         Some(&vault_kdbx::EditableKdbxCodec)
     } else {
         None
     };
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
     let editable: Option<&dyn VaultCodec> = {
         let _ = request_editable;
         None

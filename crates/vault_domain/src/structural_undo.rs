@@ -118,7 +118,12 @@ impl StructuralReceipt {
         fn placement(total: &mut usize, p: &StructuralPlacement) -> Result<(), CoreError> {
             add(total, p.id.capacity())?;
             add(total, p.parent.capacity())?;
-            add(total, p.recycle_previous_parent.as_ref().map_or(0, String::capacity))
+            add(
+                total,
+                p.recycle_previous_parent
+                    .as_ref()
+                    .map_or(0, String::capacity),
+            )
         }
         fn strings(total: &mut usize, values: &Vec<String>) -> Result<(), CoreError> {
             add(

@@ -113,7 +113,10 @@ fn disallowed_address_never_issues_a_launch_ticket() {
         "https://synthetic.invalid/\n",
     ] {
         let fixture = Fixture::new(address);
-        assert!(matches!(fixture.prepare(), Err(BridgeReadError::InvalidArgument)));
+        assert!(matches!(
+            fixture.prepare(),
+            Err(BridgeReadError::InvalidArgument)
+        ));
         let mut probe = Probe::default();
         assert_eq!(fixture.consume(1, &mut probe), Status::NotFound as u32);
         assert_eq!(probe.calls, 0);

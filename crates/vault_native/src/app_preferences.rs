@@ -57,8 +57,10 @@ impl Presentation {
     pub(crate) async fn flush(
         &mut self,
         value: &Preferences,
-        apply: impl Fn(crate::api::BridgePreferenceEffect, Preferences)
-            -> flutter_rust_bridge::DartFnFuture<bool>,
+        apply: impl Fn(
+            crate::api::BridgePreferenceEffect,
+            Preferences,
+        ) -> flutter_rust_bridge::DartFnFuture<bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -72,7 +74,9 @@ impl Presentation {
                 PublishAndClearLegacyNavigation if presents_preferences => Some(Publish),
                 _ => None,
             };
-            if let Some(requested) = requested && !apply(requested, value.clone()).await {
+            if let Some(requested) = requested
+                && !apply(requested, value.clone()).await
+            {
                 return Err(Error::StorageUnavailable);
             }
             self.acknowledge(effect);
@@ -197,7 +201,10 @@ mod tests {
             observed.fetch_add(1, Ordering::SeqCst);
             Box::pin(std::future::ready(matches!(effect, ClearClipboard)))
         };
-        assert_eq!(block_on(presentation.flush(&value, first, true, true, true)), Err(Error::StorageUnavailable));
+        assert_eq!(
+            block_on(presentation.flush(&value, first, true, true, true)),
+            Err(Error::StorageUnavailable)
+        );
         assert_eq!(observed.load(Ordering::SeqCst), 2);
         let next = |effect, _| -> flutter_rust_bridge::DartFnFuture<bool> {
             assert!(matches!(effect, PublishAndClearLegacyNavigation));

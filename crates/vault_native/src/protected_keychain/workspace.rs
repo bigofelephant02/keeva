@@ -37,7 +37,8 @@ impl DirectoryIdentity {
 // Queue same-process metadata operations before attempting the OS lock. Each
 // source can own a separate handle to the same physical metadata directory.
 type DirectoryGate = Mutex<()>;
-static DIRECTORY_GATES: OnceLock<Mutex<BTreeMap<DirectoryIdentity, Weak<DirectoryGate>>>> = OnceLock::new();
+static DIRECTORY_GATES: OnceLock<Mutex<BTreeMap<DirectoryIdentity, Weak<DirectoryGate>>>> =
+    OnceLock::new();
 fn directory_gate(identity: DirectoryIdentity) -> Result<Arc<DirectoryGate>, CoreError> {
     let mut gates = DIRECTORY_GATES
         .get_or_init(Mutex::default)

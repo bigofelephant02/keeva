@@ -53,8 +53,9 @@ pub(super) mod vault_creation;
 pub(crate) use platform_save_port::perform_mutation;
 pub(super) use platform_save_port::{
     attachment_lifecycle, change_master_password_typed, clear_staged_host, clear_staged_session,
-    commit_entry_workspace_typed, discard_staged_attachments_typed, execute_structural_history_typed,
-    query_save_state_typed, query_structural_history_typed, safe_save_typed,
+    commit_entry_workspace_typed, discard_staged_attachments_typed,
+    execute_structural_history_typed, query_save_state_typed, query_structural_history_typed,
+    safe_save_typed,
 };
 mod saved_location;
 
@@ -67,8 +68,8 @@ use std::{
 };
 use vault_application::{
     save::{
-        RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId,
-        RecoveryPublication, RecoveryStore, SavePhase, SaveStatus, SaveTicket,
+        RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId, RecoveryPublication,
+        RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
 };
@@ -1103,8 +1104,18 @@ fn save_scoped(
     let (rfd, rfence) = unsafe { scope(recovery)? };
     let observed = original.read(&c.file, &c.name).map_err(storage)?;
     let phase = crate::safe_save_flow::commit_recovery(
-        &c.host, c.token, c.binding, expected_revision, observed,
-        || c.recovery.bind(rfd, &rfence).map_err(storage)?.read().map_err(storage),
+        &c.host,
+        c.token,
+        c.binding,
+        expected_revision,
+        observed,
+        || {
+            c.recovery
+                .bind(rfd, &rfence)
+                .map_err(storage)?
+                .read()
+                .map_err(storage)
+        },
         |ticket, encrypted, version| {
             original.fence.core = Some((c.host.clone(), ticket));
             original.commit(&c.file, &c.name, encrypted, version)

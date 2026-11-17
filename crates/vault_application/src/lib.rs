@@ -4,7 +4,6 @@
 #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
 pub mod save;
 
-
 #[cfg(feature = "local-write")]
 pub mod creation;
 #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
@@ -22,9 +21,9 @@ pub mod recovery_retirement;
 pub mod recycle_restore;
 pub mod source;
 mod source_snapshot;
-pub mod workspace_entries;
 pub mod storage;
 pub mod totp;
+pub mod workspace_entries;
 
 use source::{ReadOnlySource, SourceReadTicket};
 use std::{
@@ -631,7 +630,12 @@ impl CoreHost {
         rename: impl FnOnce() -> T,
     ) -> Result<T, CoreError> {
         let state = self.state()?;
-        if state.sources.get(&ticket.source).and_then(|source| source.pending) != Some(ticket) {
+        if state
+            .sources
+            .get(&ticket.source)
+            .and_then(|source| source.pending)
+            != Some(ticket)
+        {
             return Err(CoreError::StaleEpoch);
         }
         let receipt = rename();
@@ -955,7 +959,10 @@ impl CoreHost {
         publish: impl FnOnce() -> Result<T, E>,
     ) -> Result<T, E> {
         let state = self.state()?;
-        let session = state.sessions.get(&token.handle).ok_or(CoreError::InvalidHandle)?;
+        let session = state
+            .sessions
+            .get(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
         if session.epoch != token.epoch {
             return Err(CoreError::StaleEpoch.into());
         }
@@ -983,7 +990,9 @@ impl CoreHost {
     }
     pub fn session_save_conflicted(&self, token: SessionToken) -> Result<bool, CoreError> {
         let mut state = self.state()?;
-        Ok(Self::conflict_session(&mut state, token)?.save_conflict.is_some())
+        Ok(Self::conflict_session(&mut state, token)?
+            .save_conflict
+            .is_some())
     }
 
     pub fn record_save_conflict(&self, token: SessionToken) -> Result<(), CoreError> {
@@ -999,7 +1008,8 @@ impl CoreHost {
     pub fn begin_save_conflict_exit(&self, token: SessionToken) -> Result<Option<u64>, CoreError> {
         let mut state = self.state()?;
         let conflict = Self::conflict_session(&mut state, token)?
-            .save_conflict.get_or_insert_with(SaveConflict::default);
+            .save_conflict
+            .get_or_insert_with(SaveConflict::default);
         if conflict.exit_request.is_some() {
             return Ok(None);
         }
@@ -1008,9 +1018,15 @@ impl CoreHost {
         Ok(Some(request))
     }
 
-    pub fn approve_save_conflict_exit(&self, token: SessionToken, request: u64) -> Result<(), CoreError> {
+    pub fn approve_save_conflict_exit(
+        &self,
+        token: SessionToken,
+        request: u64,
+    ) -> Result<(), CoreError> {
         let mut state = self.state()?;
-        let conflict = Self::conflict_session(&mut state, token)?.save_conflict.as_mut()
+        let conflict = Self::conflict_session(&mut state, token)?
+            .save_conflict
+            .as_mut()
             .filter(|conflict| conflict.exit_request == Some(request))
             .ok_or(CoreError::StaleEpoch)?;
         conflict.exit_approved = true;
@@ -1019,7 +1035,9 @@ impl CoreHost {
 
     pub fn consume_save_conflict_exit(&self, token: SessionToken) -> Result<bool, CoreError> {
         let mut state = self.state()?;
-        Ok(Self::conflict_session(&mut state, token)?.save_conflict.as_mut()
+        Ok(Self::conflict_session(&mut state, token)?
+            .save_conflict
+            .as_mut()
             .is_some_and(|conflict| std::mem::take(&mut conflict.exit_approved)))
     }
 
@@ -1033,8 +1051,14 @@ impl CoreHost {
         }
     }
 
-    fn conflict_session(state: &mut HostState, token: SessionToken) -> Result<&mut Session, CoreError> {
-        let session = state.sessions.get_mut(&token.handle).ok_or(CoreError::InvalidHandle)?;
+    fn conflict_session(
+        state: &mut HostState,
+        token: SessionToken,
+    ) -> Result<&mut Session, CoreError> {
+        let session = state
+            .sessions
+            .get_mut(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
         if session.epoch != token.epoch {
             return Err(CoreError::StaleEpoch);
         }
@@ -1059,7 +1083,11 @@ impl CoreHost {
             let writer = model.supports_recovery_save();
             #[cfg(not(feature = "local-write"))]
             let writer = false;
-            (model.format_restrictions(), writer, model.supports_group_tags())
+            (
+                model.format_restrictions(),
+                writer,
+                model.supports_group_tags(),
+            )
         };
         let state = self.state()?;
         let session = state
@@ -1574,12 +1602,17 @@ impl CoreHost {
             return Err(CoreError::InvalidArgument);
         }
         let mut candidate = self.state()?;
-        if candidate.adopted || candidate.sources.len() != 1
-            || !candidate.sessions.is_empty() || candidate.unlocks_in_flight != 0
+        if candidate.adopted
+            || candidate.sources.len() != 1
+            || !candidate.sessions.is_empty()
+            || candidate.unlocks_in_flight != 0
         {
             return Err(CoreError::Conflict);
         }
-        let source = candidate.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
+        let source = candidate
+            .sources
+            .get(&source)
+            .ok_or(CoreError::InvalidHandle)?;
         if !source.has_snapshot || source.pending.is_some() {
             return Err(CoreError::Conflict);
         }

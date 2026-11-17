@@ -222,9 +222,13 @@ mod tests {
         ));
         assert!(path.is_file());
         let original = std::fs::read(&path).unwrap();
-        assert_eq!(kl_windows_creation_release(owner, handle), Status::Ok as u32);
+        assert_eq!(
+            kl_windows_creation_release(owner, handle),
+            Status::Ok as u32
+        );
         let occupied = register(owner, path.clone()).unwrap();
-        let prepared = prepare(owner, occupied, "Synthetic different vault", "fixture-only").unwrap();
+        let prepared =
+            prepare(owner, occupied, "Synthetic different vault", "fixture-only").unwrap();
         assert!(matches!(
             run(owner, prepared.request, prepared.registration, false),
             Err(Error::Conflict)

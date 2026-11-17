@@ -66,7 +66,9 @@ fn open_lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
     if !directory.is_absolute() {
         return Err(Error::InvalidArgument);
     }
-    let metadata = directory.symlink_metadata().map_err(|_| Error::InvalidArgument)?;
+    let metadata = directory
+        .symlink_metadata()
+        .map_err(|_| Error::InvalidArgument)?;
     if !metadata.is_dir() {
         return Err(Error::InvalidArgument);
     }
@@ -113,8 +115,14 @@ fn valid(entry: &Entry) -> bool {
             .directory
             .as_ref()
             .is_none_or(|value| valid_text(value, 16 * 1024))
-        && entry.title.as_ref().is_none_or(|value| valid_text(value, 4096))
-        && entry.format.as_deref().is_none_or(|value| matches!(value, "4.0" | "4.1"))
+        && entry
+            .title
+            .as_ref()
+            .is_none_or(|value| valid_text(value, 4096))
+        && entry
+            .format
+            .as_deref()
+            .is_none_or(|value| matches!(value, "4.0" | "4.1"))
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -146,14 +154,21 @@ fn load(directory: &Path) -> Result<Option<Index>, Error> {
     }
     let index = match serde_json::from_slice(&bytes).map_err(|_| Error::InvalidDatabase)? {
         StoredIndex::Current(index) => index,
-        StoredIndex::Legacy(entries) => Index { entries, retired: Vec::new() },
+        StoredIndex::Legacy(entries) => Index {
+            entries,
+            retired: Vec::new(),
+        },
     };
     let mut seen = HashSet::new();
     if index.entries.len() > LIMIT
-        || index.entries.iter().any(|entry| !valid(entry) || !seen.insert(entry.reference.as_str()))
-        || index.retired.iter().any(|reference| {
-            !valid_reference(reference) || !seen.insert(reference.as_str())
-        })
+        || index
+            .entries
+            .iter()
+            .any(|entry| !valid(entry) || !seen.insert(entry.reference.as_str()))
+        || index
+            .retired
+            .iter()
+            .any(|reference| !valid_reference(reference) || !seen.insert(reference.as_str()))
     {
         return Err(Error::InvalidDatabase);
     }
@@ -192,7 +207,10 @@ pub(crate) fn read(
     let mut seen = HashSet::new();
     legacy.retain(|entry| valid(entry) && seen.insert(entry.reference.clone()));
     legacy.truncate(LIMIT);
-    let index = Index { entries: legacy, retired: Vec::new() };
+    let index = Index {
+        entries: legacy,
+        retired: Vec::new(),
+    };
     persist(directory, &index)?;
     Ok(Some(index.entries))
 }
@@ -202,7 +220,11 @@ pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>,
     remember_with_cleanup(directory, entry, false)
 }
 
-fn remember_with_cleanup(directory: &Path, mut entry: Entry, releases_grants: bool) -> Result<Option<String>, Error> {
+fn remember_with_cleanup(
+    directory: &Path,
+    mut entry: Entry,
+    releases_grants: bool,
+) -> Result<Option<String>, Error> {
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
@@ -218,7 +240,9 @@ fn remember_with_cleanup(directory: &Path, mut entry: Entry, releases_grants: bo
         }
         !same
     });
-    index.retired.retain(|reference| reference != &entry.reference);
+    index
+        .retired
+        .retain(|reference| reference != &entry.reference);
     index.entries.insert(0, entry);
     let retired = (index.entries.len() > LIMIT).then(|| index.entries.pop().unwrap().reference);
     if let Some(reference) = retired.as_ref().filter(|_| releases_grants) {
@@ -228,10 +252,18 @@ fn remember_with_cleanup(directory: &Path, mut entry: Entry, releases_grants: bo
     Ok(retired)
 }
 
-pub(crate) fn remove(directory: &Path, reference: &str, releases_grants: bool) -> Result<(), Error> {
+pub(crate) fn remove(
+    directory: &Path,
+    reference: &str,
+    releases_grants: bool,
+) -> Result<(), Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
-    if let Some(position) = index.entries.iter().position(|entry| entry.reference == reference) {
+    if let Some(position) = index
+        .entries
+        .iter()
+        .position(|entry| entry.reference == reference)
+    {
         let removed = index.entries.remove(position);
         if releases_grants {
             index.retired.push(removed.reference);
@@ -244,7 +276,11 @@ pub(crate) fn remove(directory: &Path, reference: &str, releases_grants: bool) -
 pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(), Error> {
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
-    let Some(entry) = index.entries.iter_mut().find(|item| item.reference == reference) else {
+    let Some(entry) = index
+        .entries
+        .iter_mut()
+        .find(|item| item.reference == reference)
+    else {
         return Ok(());
     };
     if entry.title.as_deref() == Some(title.as_str()) {
@@ -282,7 +318,9 @@ where
     }
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
-    index.retired.retain(|reference| !confirmed.contains(reference));
+    index
+        .retired
+        .retain(|reference| !confirmed.contains(reference));
     persist(directory, &index)
 }
 
@@ -294,7 +332,10 @@ fn stage_grant(directory: &Path, reference: &str) -> Result<(), Error> {
     let mut index = load(directory)?.unwrap_or_default();
     // Persist potential cleanup first. A crash after OS retention but
     // before index publication must still leave a reference to retire.
-    if !index.entries.iter().any(|entry| entry.reference == reference)
+    if !index
+        .entries
+        .iter()
+        .any(|entry| entry.reference == reference)
         && !index.retired.iter().any(|retired| retired == reference)
     {
         index.retired.push(reference.to_owned());
@@ -333,7 +374,10 @@ where
 
     let result = async {
         let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
-        if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
+        if expected
+            .as_deref()
+            .is_some_and(|reference| reference != entry.reference)
+        {
             return Err(Error::Conflict);
         }
         if format.is_some() {
@@ -341,7 +385,8 @@ where
         }
         remember_with_cleanup(directory, entry.clone(), releases_grants)?;
         Ok(entry)
-    }.await;
+    }
+    .await;
 
     if releases_grants {
         let _ = finish_retirements(directory, release).await;
@@ -457,14 +502,18 @@ mod tests {
             remove(path, reference, true).unwrap();
         }
         remember_with_cleanup(path, entry("active", "Synthetic.kdbx"), true).unwrap();
-        block_on(finish_retirements(path, |reference| ready(reference == "acknowledged"))).unwrap();
+        block_on(finish_retirements(path, |reference| {
+            ready(reference == "acknowledged")
+        }))
+        .unwrap();
         assert_eq!(load(path).unwrap().unwrap().retired, ["pending"]);
 
         let released = RefCell::new(Vec::new());
         block_on(finish_retirements(path, |reference| {
             released.borrow_mut().push(reference);
             ready(true)
-        })).unwrap();
+        }))
+        .unwrap();
         let index = load(path).unwrap().unwrap();
         assert_eq!(released.into_inner(), ["pending"]);
         assert!(index.retired.is_empty());
@@ -499,8 +548,11 @@ mod tests {
     fn reads_old_index_and_updates_name_without_reordering() {
         let root = tempfile::tempdir().unwrap();
         let root = root.path();
-        let mut file = private_options().write(true).create_new(true)
-            .open(root.join(INDEX)).unwrap();
+        let mut file = private_options()
+            .write(true)
+            .create_new(true)
+            .open(root.join(INDEX))
+            .unwrap();
         file.write_all(br#"[{"reference":"a","filename":"a.kdbx","directory":null},{"reference":"b","filename":"b.kdbx","directory":null}]"#).unwrap();
         drop(file);
         name(root, "b", "Shared vault".into()).unwrap();
@@ -509,7 +561,10 @@ mod tests {
         assert_eq!(entries[1].title.as_deref(), Some("Shared vault"));
         assert_eq!(entries[1].format, None);
         remember(root, entry("b", "b.kdbx")).unwrap();
-        assert_eq!(read(root, None).unwrap().unwrap()[0].title.as_deref(), Some("Shared vault"));
+        assert_eq!(
+            read(root, None).unwrap().unwrap()[0].title.as_deref(),
+            Some("Shared vault")
+        );
     }
 
     #[test]
