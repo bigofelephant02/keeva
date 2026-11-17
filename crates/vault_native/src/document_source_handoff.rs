@@ -3,7 +3,7 @@ use crate::api::{
     BridgeDocumentSource, BridgeReadError, adopt_vault_source, close_document_host,
     create_document_host, lock_vault_sessions, open_document_source,
 };
-use std::{collections::BTreeSet, sync::Mutex};
+use std::{collections::BTreeSet, future::Future, sync::Mutex};
 
 #[derive(Default)]
 pub(crate) struct Owner {
@@ -83,12 +83,16 @@ impl Owner {
         adopted.and(opening).and(retry)
     }
 
-    pub(crate) async fn adopt(
+    pub(crate) async fn adopt<F, Fut>(
         &self,
         path: String,
         selection: String,
-        current: impl AsyncFn() -> bool,
-    ) -> Result<Option<BridgeDocumentSource>, BridgeReadError> {
+        current: F,
+    ) -> Result<Option<BridgeDocumentSource>, BridgeReadError>
+    where
+        F: Fn() -> Fut,
+        Fut: Future<Output = bool>,
+    {
         if !current().await {
             return Ok(None);
         }

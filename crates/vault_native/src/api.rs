@@ -4113,7 +4113,7 @@ impl BridgeDocumentSourceOwner {
         selection: String,
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<Option<BridgeDocumentSource>, BridgeReadError> {
-        self.owner.adopt(path, selection, async || current().await).await
+        self.owner.adopt(path, selection, current).await
     }
 }
 
