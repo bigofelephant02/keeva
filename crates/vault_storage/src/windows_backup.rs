@@ -4,7 +4,7 @@ use crate::windows_file::{
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
-    backup::{BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES},
+    backup::{BackupDescriptor, BackupIndex, BackupKind, BackupPlanError, MAX_INDEX_BYTES},
     storage::{MAX_SNAPSHOT_BYTES, StorageError},
 };
 
@@ -214,8 +214,8 @@ pub fn ensure_scoped_snapshot_with_publication(
         Err(StorageError::NotFound) => None,
         Err(error) => return Err(error),
     };
-    if recovered.is_none() && kind == BackupKind::Automatic {
-        if let Some(previous) = index.latest_snapshot_on_utc_day(now) {
+    if recovered.is_none() {
+        if let Some(previous) = index.reusable_snapshot(kind, now) {
             let path = root.join(
                 previous
                     .file_name()
@@ -239,20 +239,10 @@ pub fn ensure_scoped_snapshot_with_publication(
             .map_err(|_| StorageError::ResourceLimit)?;
         (point, None)
     };
-    let now = point.unix_seconds;
-    if kind == BackupKind::Automatic && !index.retains_candidate(&point, now) {
-        return Err(StorageError::ResourceLimit);
-    }
-    index
-        .add(point.clone())
-        .map_err(|_| StorageError::InvalidLocator)?;
-    let removed = if kind == BackupKind::HighRisk {
-        index
-            .prune_with_new_high_risk(&point, now)
-            .map_err(|_| StorageError::InvalidLocator)?
-    } else {
-        index.prune(now)
-    };
+    let removed = index.plan_snapshot(&point, true).map_err(|error| match error {
+        BackupPlanError::Capacity => StorageError::ResourceLimit,
+        BackupPlanError::InvalidDescriptor => StorageError::InvalidLocator,
+    })?;
     if let Some(original) = original_retirements {
         if original.vault_id() != vault_id || original.entries() != removed {
             return Err(StorageError::RecoveryRequired);

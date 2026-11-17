@@ -88,6 +88,12 @@ pub struct BackupIndex {
     entries: Vec<BackupDescriptor>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BackupPlanError {
+    Capacity,
+    InvalidDescriptor,
+}
+
 impl BackupIndex {
     pub fn reopen(
         bytes: &[u8],
@@ -127,11 +133,46 @@ impl BackupIndex {
             sequence,
         })
     }
-    pub fn latest_snapshot_on_utc_day(&self, now: u64) -> Option<&BackupDescriptor> {
+    fn latest_snapshot_on_utc_day(&self, now: u64) -> Option<&BackupDescriptor> {
         self.entries()
             .iter()
             .filter(|entry| entry.unix_seconds / 86_400 == now / 86_400)
             .max_by_key(|entry| (entry.unix_seconds, entry.sequence))
+    }
+
+    pub fn reusable_snapshot(
+        &self,
+        kind: BackupKind,
+        now: u64,
+    ) -> Option<&BackupDescriptor> {
+        if kind == BackupKind::Automatic {
+            self.latest_snapshot_on_utc_day(now)
+        } else {
+            None
+        }
+    }
+
+    /// Updates the proposed index and returns the old points that may be
+    /// retired only after the caller publishes that index.
+    pub fn plan_snapshot(
+        &mut self,
+        descriptor: &BackupDescriptor,
+        require_retained: bool,
+    ) -> Result<Vec<BackupDescriptor>, BackupPlanError> {
+        use BackupPlanError::*;
+        let now = descriptor.unix_seconds;
+        if require_retained
+            && descriptor.kind == BackupKind::Automatic
+            && !self.retains_candidate(descriptor, now)
+        {
+            return Err(Capacity);
+        }
+        self.add(descriptor.clone()).map_err(|_| InvalidDescriptor)?;
+        if descriptor.kind == BackupKind::HighRisk {
+            self.prune_with_new_high_risk(descriptor, now).map_err(|_| InvalidDescriptor)
+        } else {
+            Ok(self.prune(now))
+        }
     }
 
     pub fn new(vault_id: &str, limit: usize) -> Result<Self, CoreError> {
@@ -166,7 +207,7 @@ impl BackupIndex {
         Ok(())
     }
 
-    pub fn retains_candidate(&self, candidate: &BackupDescriptor, now: u64) -> bool {
+    fn retains_candidate(&self, candidate: &BackupDescriptor, now: u64) -> bool {
         let points: Vec<_> = self
             .entries
             .iter()
@@ -180,7 +221,7 @@ impl BackupIndex {
         rotation_keep(&points, self.limit, now).contains(&candidate.sequence)
     }
 
-    pub fn prune_with_new_high_risk(
+    fn prune_with_new_high_risk(
         &mut self,
         required: &BackupDescriptor,
         now: u64,
@@ -214,7 +255,7 @@ impl BackupIndex {
         Ok(removed)
     }
 
-    pub fn prune(&mut self, now: u64) -> Vec<BackupDescriptor> {
+    fn prune(&mut self, now: u64) -> Vec<BackupDescriptor> {
         let points: Vec<_> = self
             .entries
             .iter()
@@ -488,6 +529,23 @@ mod tests {
         assert!(!removed.is_empty());
         assert!(decoded.entries().iter().any(|entry| entry.sequence == 99));
         assert!(decoded.entries().len() <= 4);
+    }
+
+    #[test]
+    fn common_plan_controls_daily_reuse_and_preserves_a_new_high_risk_point() {
+        let mut index = BackupIndex::new("0123456789abcdef", 1).unwrap();
+        let automatic = index.next_descriptor(BackupKind::Automatic, 1).unwrap();
+        assert!(index.plan_snapshot(&automatic, true).unwrap().is_empty());
+        assert_eq!(index.reusable_snapshot(BackupKind::Automatic, 2), Some(&automatic));
+        assert_eq!(index.reusable_snapshot(BackupKind::HighRisk, 2), None);
+        let risky = index.next_descriptor(BackupKind::HighRisk, 2).unwrap();
+        assert_eq!(index.plan_snapshot(&risky, true).unwrap(), [automatic]);
+        assert_eq!(index.entries(), &[risky]);
+
+        let mut disabled = BackupIndex::new("0123456789abcdef", 0).unwrap();
+        let point = disabled.next_descriptor(BackupKind::Automatic, 1).unwrap();
+        assert_eq!(disabled.plan_snapshot(&point, true), Err(BackupPlanError::Capacity));
+        assert!(disabled.entries().is_empty());
     }
 
     #[test]

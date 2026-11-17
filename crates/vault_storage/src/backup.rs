@@ -18,7 +18,7 @@ use std::{
     path::Path,
 };
 use vault_application::backup::{
-    BackupDescriptor, BackupIndex, BackupKind, MAX_INDEX_BYTES,
+    BackupDescriptor, BackupIndex, BackupKind, BackupPlanError, MAX_INDEX_BYTES,
 };
 
 use crate::fd_directory::{
@@ -214,7 +214,7 @@ impl<'a> BackupWorkspace<'a> {
     ) -> Result<BackupDescriptor, BackupError> {
         self.validate_snapshot_input(bytes)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
-        self.create_snapshot_locked(now, kind, bytes, false)
+        self.create_snapshot_locked(self.load_index()?, now, kind, bytes, false)
     }
     /// Ensure a daily point, or always create an explicit high-risk point.
     /// A same-UTC-day Automatic/HighRisk descriptor is reusable only while its
@@ -231,18 +231,16 @@ impl<'a> BackupWorkspace<'a> {
     ) -> Result<BackupDescriptor, BackupError> {
         self.validate_snapshot_input(bytes)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
-        if kind == BackupKind::Automatic {
-            let index = self.load_index()?;
-            if let Some(descriptor) = index.latest_snapshot_on_utc_day(now) {
-                let name = descriptor.file_name().map_err(|_| BackupError::Corrupt)?;
-                if self.snapshot_size(&name)? == 0 {
-                    return Err(BackupError::Corrupt);
-                }
-                self.root.check().map_err(|_| BackupError::Io)?;
-                return Ok(descriptor.clone());
+        let index = self.load_index()?;
+        if let Some(descriptor) = index.reusable_snapshot(kind, now) {
+            let name = descriptor.file_name().map_err(|_| BackupError::Corrupt)?;
+            if self.snapshot_size(&name)? == 0 {
+                return Err(BackupError::Corrupt);
             }
+            self.root.check().map_err(|_| BackupError::Io)?;
+            return Ok(descriptor.clone());
         }
-        self.create_snapshot_locked(now, kind, bytes, true)
+        self.create_snapshot_locked(index, now, kind, bytes, true)
     }
 
     fn validate_snapshot_input(&self, bytes: &[u8]) -> Result<(), BackupError> {
@@ -255,29 +253,19 @@ impl<'a> BackupWorkspace<'a> {
     // Caller holds operation_lock across the complete index RMW and rotation.
     fn create_snapshot_locked(
         &self,
+        mut index: BackupIndex,
         now: u64,
         kind: BackupKind,
         bytes: &[u8],
         require_retained: bool,
     ) -> Result<BackupDescriptor, BackupError> {
-        let mut index = self.load_index()?;
         let descriptor = index.next_descriptor(kind, now).map_err(|_| BackupError::ResourceLimit)?;
         let name = descriptor.file_name().map_err(|_| BackupError::Invalid)?;
-        if require_retained && kind == BackupKind::Automatic
-            && !index.retains_candidate(&descriptor, now)
-        {
-            // Clock rollback can leave protected future snapshots occupying the limit.
-            return Err(BackupError::ResourceLimit);
-        }
+        let removed = index.plan_snapshot(&descriptor, require_retained).map_err(|error| match error {
+            BackupPlanError::Capacity => BackupError::ResourceLimit,
+            BackupPlanError::InvalidDescriptor => BackupError::Invalid,
+        })?;
         self.write_file(&name, bytes)?;
-        index
-            .add(descriptor.clone())
-            .map_err(|_| BackupError::Invalid)?;
-        let removed = if kind == BackupKind::HighRisk {
-            index.prune_with_new_high_risk(&descriptor, now).map_err(|_| BackupError::Invalid)?
-        } else {
-            index.prune(now)
-        };
         self.save_index(&index)?;
         for entry in removed {
             if let Ok(name) = entry.file_name() {
@@ -296,7 +284,7 @@ impl<'a> BackupWorkspace<'a> {
     #[cfg(test)]
     fn automatic_due(&self, now: u64) -> Result<bool, BackupError> {
         let index = self.load_index()?;
-        Ok(index.latest_snapshot_on_utc_day(now).is_none())
+        Ok(index.reusable_snapshot(BackupKind::Automatic, now).is_none())
     }
 
     fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
