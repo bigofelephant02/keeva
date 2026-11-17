@@ -596,33 +596,20 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool Function() current, {
     bool requireCleanRevision = false,
   }) async {
-    final authorize = authorizeWrite;
-    // Scoped writers obtained during unlock already carry their file grant.
-    if (authorize == null) {
-      if (requireCleanRevision) {
-        final state = await readCleanSessionWriteState(
-          session,
-          isCurrent: current,
-          expectedRevision: revision == null ? null : BigInt.from(revision),
-          requireWriter: true,
-          conflictMessage: '密码库状态已改变，请重新打开后重试。',
-        );
-        return state.revision.toInt();
-      }
-      if (revision != null) return revision;
-      return (await readVaultSettings(session)).revision;
-    }
-    final state = await authorizeCleanSessionWrite(
+    final grant = await prepareWorkspaceMutation(
       session,
       isCurrent: current,
       expectedRevision: revision == null ? null : BigInt.from(revision),
-      renewAuthorization: authorize,
+      requireClean: requireCleanRevision,
+      renewAuthorization: authorizeWrite,
       conflictMessage: '密码库状态已改变，请重新打开后重试。',
     );
     if (!current()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    if (state == null) throw _documentWriteUnavailable();
-    onWriteAuthorizationChanged?.call(state.canSave);
-    return state.revision.toInt();
+    if (grant == null) throw _documentWriteUnavailable();
+    if (grant.newlyObservedWritable case final writable?) {
+      onWriteAuthorizationChanged?.call(writable);
+    }
+    return grant.revision.toInt();
   }
 
   Future<core.BridgeSessionWriteState> writeState({

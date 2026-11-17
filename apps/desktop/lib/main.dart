@@ -65,6 +65,7 @@ import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
+import 'bridge/entry_workspace.dart' show requireEditorBaseRevision;
 import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
@@ -72,7 +73,6 @@ import 'bridge/editing_state.dart';
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
-import 'bridge/safe_save.dart' show ConfirmedSaveState;
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
 import 'src/rust/api.dart'
     hide
@@ -1854,42 +1854,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         setState(() => dirty = true);
       }
     }
-    while (isCurrent()) {
-      String? problem;
-      try {
-        final result = await coordinator.run(
-          staged: staged,
-          isCurrent: isCurrent,
-          submit: () => submit((result) {
-            coordinator.recordAccepted(result, onStaged);
-          }),
-          save: (revision) => saveBoundSession(
-            current,
-            expectedRevision: revision,
-            isCommandCurrent: isCurrent,
-          ),
-          onStaged: onStaged,
-        );
-        if (!isCurrent() || result == MutationSaveResult.revoked) return null;
-        if (result == MutationSaveResult.saved) return true;
-        throw PlatformException(
-          code: 'save_unconfirmed',
-          message: '无法确认保存结果，请重新打开密码库核对',
-        );
-      } on PlatformException catch (error) {
-        if (!isCurrent()) return null;
-        final action = saveFailureAction(accepted: staged, code: error.code, context: BridgeSaveFailureContext.mutation);
-        if (action == BridgeSaveFailureAction.conflict) {
-          await resolveSaveConflict(operation);
-          return null;
-        }
-        if (action == BridgeSaveFailureAction.stop) {
-          rethrow;
-        }
-        if (!staged) rethrow;
-        problem = '修改已保留，尚未写入密码库。请检查空间与权限后重试保存。';
-      }
-      if (!isCurrent()) return null;
+    (Object, StackTrace)? failure;
+    Future<bool> confirmRetry() async {
       final previousEditor = editorContext;
       BuildContext? retryContext;
       final retry = await showDialog<bool>(
@@ -1900,7 +1866,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           editorContext = dialog;
           return KAlertDialog(
             title: const Text('尚未保存'),
-            content: Text(problem!),
+            content: const Text('修改已保留，尚未写入密码库。请检查空间与权限后重试保存。'),
             actions: [
               KTextAction(
                 onPressed: () => Navigator.pop(dialog, false),
@@ -1922,9 +1888,59 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (ModalRoute.of(previousEditor)?.isCurrent ?? false)) {
         Navigator.of(previousEditor).pop();
       }
-      if (!isCurrent() || retry != true) return null;
+      return retry == true;
     }
-    return null;
+
+    final outcome = await coordinator.receipt.retryConfirmed(
+      isCurrent: isCurrent,
+      confirmRetry: confirmRetry,
+      attempt: () async {
+        failure = null;
+        try {
+          final result = await coordinator.run(
+            staged: staged,
+            isCurrent: isCurrent,
+            submit: () => submit((result) {
+              coordinator.recordAccepted(result, onStaged);
+            }),
+            save: (revision) => saveBoundSession(
+              current,
+              expectedRevision: revision,
+              isCommandCurrent: isCurrent,
+            ),
+            onStaged: onStaged,
+          );
+          return BridgeConfirmedMutationAttempt(
+            saved: result == MutationSaveResult.saved,
+            revoked: result == MutationSaveResult.revoked,
+          );
+        } catch (error, trace) {
+          failure = (error, trace);
+          return BridgeConfirmedMutationAttempt(
+            saved: false,
+            revoked: false,
+            failure: error is PlatformException ? error.code : 'save_unconfirmed',
+          );
+        }
+      },
+    );
+    switch (outcome) {
+      case BridgeConfirmedMutationOutcome.saved:
+        return true;
+      case BridgeConfirmedMutationOutcome.revoked:
+        return null;
+      case BridgeConfirmedMutationOutcome.conflict:
+        await resolveSaveConflict(operation);
+        return null;
+      case BridgeConfirmedMutationOutcome.failed:
+        if (failure case (final error, final trace)) {
+          Error.throwWithStackTrace(error, trace);
+        }
+        throw PlatformException(
+          code: 'save_unconfirmed',
+          message: '无法确认保存结果，请重新打开密码库核对',
+        );
+    }
   }
 
   Future<void> stageWorkspaceAttachment() async {
@@ -2228,11 +2244,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (access == null) return false;
       final state = await access.credentialState(isCommandCurrent: valid);
       if (!valid()) return false;
-      if (!state.isClean)
-        throw PlatformException(code: 'dirty', message: '密码库状态已改变，请重试打开编辑器');
-      if (observed != null && state.revision != BigInt.from(observed))
-        throw PlatformException(code: 'core_10', message: '条目已改变，请重新选择条目后编辑');
-      workspaceBaseRevision = state.revision.toInt();
+      workspaceBaseRevision = requireEditorBaseRevision(
+        current,
+        state,
+        observed: observed,
+        dirtyMessage: '密码库状态已改变，请重试打开编辑器',
+        changedMessage: '条目已改变，请重新选择条目后编辑',
+      );
       workspaceAttachmentTotal = 0;
       loadingMoreWorkspaceAttachments = false;
       workspaceReceipt = AcceptedMutationSaveCoordinator();
@@ -4037,10 +4055,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final receipt = AcceptedMutationSaveCoordinator();
     final state = await workspace.credentialState(isCommandCurrent: isCurrent);
     if (!isCurrent()) return null;
-    if (!state.isClean)
-      throw PlatformException(code: 'dirty', message: '密码库状态已改变，请刷新附件列表后重试');
-    if (state.revision != BigInt.from(revision))
-      throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表后重试');
+    requireEditorBaseRevision(
+      current,
+      state,
+      observed: revision,
+      dirtyMessage: '密码库状态已改变，请刷新附件列表后重试',
+      changedMessage: '条目已改变，请刷新附件列表后重试',
+    );
     void onAccepted(int _) {
       if (publishMutationReceipt(receipt, current)) {
         setState(() => dirty = true);

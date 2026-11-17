@@ -2994,6 +2994,50 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  BigInt crateApiEditorBaseRevision({
+    required frb.BridgeSaveState state,
+    required BigInt epoch,
+    BigInt? observed,
+  }) {
+    if (state.epoch != epoch) throw frb.BridgeEditorBaseError.stale;
+    if (state.phase != frb.BridgeSavePhase.clean || state.savedRevision != state.revision) {
+      throw frb.BridgeEditorBaseError.dirty;
+    }
+    if (observed != null && observed != state.revision) {
+      throw frb.BridgeEditorBaseError.revisionChanged;
+    }
+    return state.revision;
+  }
+
+  @override
+  Future<frb.BridgeWorkspaceWriteGrant?> crateApiPrepareWorkspaceMutation({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    BigInt? expectedRevision,
+    required bool requireClean,
+    required bool canRenew,
+    required FutureOr<bool> Function() renew,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return null;
+    if (!requireClean && !canRenew) {
+      final revision = expectedRevision ?? (await crateApiQueryVaultSettings(
+        hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+      )).revision;
+      return await isCurrent() ? frb.BridgeWorkspaceWriteGrant(revision: revision) : null;
+    }
+    final state = await crateApiAuthorizeCleanSessionWrite(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+      expectedRevision: expectedRevision, canRenew: canRenew, renew: renew,
+      isCurrent: isCurrent,
+    );
+    return state == null ? null : frb.BridgeWorkspaceWriteGrant(
+      revision: state.revision, newlyObservedWritable: canRenew ? state.canSave : null,
+    );
+  }
+
+  @override
   Future<frb.BridgeSessionWriteState?> crateApiAuthorizeCleanSessionWrite({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -3303,6 +3347,32 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
           'unknown',
         ].contains(code))
       blocked = true;
+  }
+
+  @override
+  Future<frb.BridgeConfirmedMutationOutcome> retryConfirmed({
+    required FutureOr<frb.BridgeConfirmedMutationAttempt> Function() attempt,
+    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    while (await isCurrent()) {
+      final reply = await attempt();
+      if (reply.revoked || !await isCurrent()) break;
+      if (reply.saved) return frb.BridgeConfirmedMutationOutcome.saved;
+      final action = frb.saveFailureAction(
+        accepted: revision != null,
+        code: reply.failure ?? 'save_unconfirmed',
+        context: frb.BridgeSaveFailureContext.mutation,
+      );
+      if (action == frb.BridgeSaveFailureAction.conflict) {
+        return frb.BridgeConfirmedMutationOutcome.conflict;
+      }
+      if (action != frb.BridgeSaveFailureAction.retry || revision == null || blocked) {
+        return frb.BridgeConfirmedMutationOutcome.failed;
+      }
+      if (!await confirmRetry()) break;
+    }
+    return frb.BridgeConfirmedMutationOutcome.revoked;
   }
 
   @override

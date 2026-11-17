@@ -15,6 +15,14 @@ class AcceptedMutationSaveCoordinator {
       onAccepted?.call(revision);
   }
 
+  Future<BridgeConfirmedMutationOutcome> retryConfirmed({
+    required Future<BridgeConfirmedMutationAttempt> Function() attempt,
+    required Future<bool> Function() confirmRetry,
+    required bool Function() isCurrent,
+  }) => _core.retryConfirmed(
+    attempt: attempt, confirmRetry: confirmRetry, isCurrent: isCurrent,
+  );
+
   Future<bool> run({
     required bool Function() isCurrent,
     required Future<int> Function() execute,

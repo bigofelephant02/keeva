@@ -69,6 +69,51 @@ impl Receipt {
             state.blocked = true;
         }
     }
+    pub(crate) async fn retry_confirmed<A, AF, R, RF, L, LF>(
+        &self,
+        attempt: A,
+        confirm_retry: R,
+        current: L,
+    ) -> crate::api::BridgeConfirmedMutationOutcome
+    where
+        A: Fn() -> AF,
+        AF: Future<Output = crate::api::BridgeConfirmedMutationAttempt>,
+        R: Fn() -> RF,
+        RF: Future<Output = bool>,
+        L: Fn() -> LF,
+        LF: Future<Output = bool>,
+    {
+        use crate::api::{
+            BridgeConfirmedMutationOutcome as Outcome, BridgeSaveFailureAction as Save,
+            BridgeSaveFailureContext, save_failure_action,
+        };
+        while current().await {
+            let result = attempt().await;
+            if result.revoked || !current().await {
+                return Outcome::Revoked;
+            }
+            if result.saved {
+                return Outcome::Saved;
+            }
+            let accepted = self.revision().is_some();
+            let action = save_failure_action(
+                accepted,
+                result.failure.unwrap_or_else(|| "save_unconfirmed".into()),
+                BridgeSaveFailureContext::Mutation,
+            );
+            match action {
+                Save::Conflict => return Outcome::Conflict,
+                Save::Retry if accepted && !self.blocked() => {
+                    if !confirm_retry().await {
+                        return Outcome::Revoked;
+                    }
+                }
+                _ => return Outcome::Failed,
+            }
+        }
+        Outcome::Revoked
+    }
+
     pub(crate) async fn run<E, EF, S, SF, A, AF, L, LF>(
         &self,
         staged: bool,
@@ -134,6 +179,26 @@ impl Receipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failure_before_acceptance_cannot_request_a_save_retry() {
+        use crate::api::{BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome};
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::future::{Ready, ready};
+        let receipt = Receipt::default();
+        let result = block_on(receipt.retry_confirmed(
+            || {
+                ready(BridgeConfirmedMutationAttempt {
+                    saved: false,
+                    revoked: false,
+                    failure: Some("core_13".into()),
+                })
+            },
+            || -> Ready<bool> { panic!("a retry requires an accepted revision") },
+            || ready(true),
+        ));
+        assert!(matches!(result, BridgeConfirmedMutationOutcome::Failed));
+    }
+
     #[test]
     fn accepted_revision_is_stable_and_unknown_unaccepted_mutation_blocks_retry() {
         let receipt = Receipt::default();

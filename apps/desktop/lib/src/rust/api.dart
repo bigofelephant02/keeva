@@ -116,6 +116,36 @@ Future<BridgeSessionWriteState?> authorizeCleanSessionWrite({
   isCurrent: isCurrent,
 );
 
+Future<BridgeWorkspaceWriteGrant?> prepareWorkspaceMutation({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  BigInt? expectedRevision,
+  required bool requireClean,
+  required bool canRenew,
+  required FutureOr<bool> Function() renew,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiPrepareWorkspaceMutation(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  expectedRevision: expectedRevision,
+  requireClean: requireClean,
+  canRenew: canRenew,
+  renew: renew,
+  isCurrent: isCurrent,
+);
+
+BigInt editorBaseRevision({
+  required BridgeSaveState state,
+  required BigInt epoch,
+  BigInt? observed,
+}) => RustLib.instance.api.crateApiEditorBaseRevision(
+  state: state,
+  epoch: epoch,
+  observed: observed,
+);
+
 bool canPreviewAttachmentText({required String name, required BigInt size}) =>
     RustLib.instance.api.crateApiCanPreviewAttachmentText(
       name: name,
@@ -1571,6 +1601,12 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
 
   bool retryBlocked();
 
+  Future<BridgeConfirmedMutationOutcome> retryConfirmed({
+    required FutureOr<BridgeConfirmedMutationAttempt> Function() attempt,
+    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
   Future<bool> run({
     required bool staged,
     required FutureOr<BridgeMutationExecution> Function() execute,
@@ -1975,6 +2011,32 @@ class BridgeClipboardWindow {
           notBefore == other.notBefore &&
           notAfter == other.notAfter;
 }
+
+class BridgeConfirmedMutationAttempt {
+  final bool saved;
+  final bool revoked;
+  final String? failure;
+
+  const BridgeConfirmedMutationAttempt({
+    required this.saved,
+    required this.revoked,
+    this.failure,
+  });
+
+  @override
+  int get hashCode => saved.hashCode ^ revoked.hashCode ^ failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeConfirmedMutationAttempt &&
+          runtimeType == other.runtimeType &&
+          saved == other.saved &&
+          revoked == other.revoked &&
+          failure == other.failure;
+}
+
+enum BridgeConfirmedMutationOutcome { saved, revoked, conflict, failed }
 
 class BridgeCreatedLocation {
   final String selection;
@@ -2386,6 +2448,8 @@ class BridgeEditingSessionIdentity {
           session == other.session &&
           epoch == other.epoch;
 }
+
+enum BridgeEditorBaseError { stale, dirty, revisionChanged }
 
 class BridgeEntryContentMutation {
   final BridgeEntryContentMutationKind kind;
@@ -4710,4 +4774,25 @@ class BridgeWorkspaceEntryOptions {
           favorites == other.favorites &&
           order == other.order &&
           descending == other.descending;
+}
+
+class BridgeWorkspaceWriteGrant {
+  final BigInt revision;
+  final bool? newlyObservedWritable;
+
+  const BridgeWorkspaceWriteGrant({
+    required this.revision,
+    this.newlyObservedWritable,
+  });
+
+  @override
+  int get hashCode => revision.hashCode ^ newlyObservedWritable.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeWorkspaceWriteGrant &&
+          runtimeType == other.runtimeType &&
+          revision == other.revision &&
+          newlyObservedWritable == other.newlyObservedWritable;
 }

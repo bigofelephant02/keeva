@@ -85,22 +85,23 @@ String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}
   return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
 }
 
-/// Acquires write authority for the exact clean revision observed before the
-/// system prompt. A revoked command or a refused grant never reaches a write.
-Future<frb.BridgeSessionWriteState?> authorizeCleanSessionWrite(
+/// Passes the current writer capability to the shared mutation preflight.
+Future<frb.BridgeWorkspaceWriteGrant?> prepareWorkspaceMutation(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
   BigInt? expectedRevision,
+  required bool requireClean,
   Future<bool> Function()? renewAuthorization,
   required String conflictMessage,
 }) async {
   Object? renewalFailure;
   try {
-    final state = await frb.authorizeCleanSessionWrite(
+    final state = await frb.prepareWorkspaceMutation(
       hostHandle: BigInt.from(session.host),
       sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch),
       expectedRevision: expectedRevision,
+      requireClean: requireClean,
       canRenew: renewAuthorization != null,
       renew: () async {
         try {

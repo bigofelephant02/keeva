@@ -444,6 +444,68 @@ pub async fn authorize_clean_session_write(
     ).map(Some)
 }
 
+pub struct BridgeWorkspaceWriteGrant {
+    pub revision: u64,
+    pub newly_observed_writable: Option<bool>,
+}
+
+pub async fn prepare_workspace_mutation(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    expected_revision: Option<u64>,
+    require_clean: bool,
+    can_renew: bool,
+    renew: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<Option<BridgeWorkspaceWriteGrant>, BridgeReadError> {
+    if !is_current().await {
+        return Ok(None);
+    }
+    if require_clean || can_renew {
+        return authorize_clean_session_write(
+            host_handle, session_handle, epoch, expected_revision, can_renew, renew, is_current,
+        ).await.map(|state| state.map(|state| BridgeWorkspaceWriteGrant {
+            revision: state.revision,
+            newly_observed_writable: can_renew.then_some(state.can_save),
+        }));
+    }
+    let revision = super::hosts().get(host_handle)?
+        .session_revision(vault_application::SessionToken { handle: session_handle, epoch })?;
+    if expected_revision.is_some_and(|expected| expected != revision) {
+        return Err(BridgeReadError::Conflict);
+    }
+    Ok(is_current().await.then_some(BridgeWorkspaceWriteGrant {
+        revision,
+        newly_observed_writable: None,
+    }))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeEditorBaseError {
+    Stale,
+    Dirty,
+    RevisionChanged,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn editor_base_revision(
+    state: BridgeSaveState,
+    epoch: u64,
+    observed: Option<u64>,
+) -> Result<u64, BridgeEditorBaseError> {
+    if state.epoch != epoch {
+        return Err(BridgeEditorBaseError::Stale);
+    }
+    if state.phase != BridgeSavePhase::Clean || state.saved_revision != state.revision {
+        return Err(BridgeEditorBaseError::Dirty);
+    }
+    if observed.is_some_and(|observed| observed != state.revision) {
+        return Err(BridgeEditorBaseError::RevisionChanged);
+    }
+    Ok(state.revision)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn can_preview_attachment_text(name: String, size: u64) -> bool {
     vault_application::attachments::can_preview_text(&name, size)
@@ -4422,6 +4484,19 @@ pub struct BridgeMutationExecution {
     pub revision: Option<u64>,
     pub failure: Option<String>,
 }
+pub struct BridgeConfirmedMutationAttempt {
+    pub saved: bool,
+    pub revoked: bool,
+    pub failure: Option<String>,
+}
+
+pub enum BridgeConfirmedMutationOutcome {
+    Saved,
+    Revoked,
+    Conflict,
+    Failed,
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeMutationCoordinator {
     receipt: crate::mutation_flow::Receipt,
@@ -4453,6 +4528,15 @@ impl BridgeMutationCoordinator {
     pub fn record_failure(&self, code: String) {
         self.receipt.failure(&code)
     }
+    pub async fn retry_confirmed(
+        &self,
+        attempt: impl Fn() -> DartFnFuture<BridgeConfirmedMutationAttempt>,
+        confirm_retry: impl Fn() -> DartFnFuture<bool>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> BridgeConfirmedMutationOutcome {
+        self.receipt.retry_confirmed(attempt, confirm_retry, is_current).await
+    }
+
     pub async fn run(
         &self,
         staged: bool,
