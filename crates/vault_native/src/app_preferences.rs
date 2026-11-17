@@ -159,6 +159,17 @@ pub(crate) fn save(
     })
 }
 
+pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
+    if raw.len() > 4096 {
+        return Err(Error::ResourceLimit);
+    }
+    let value: Preferences = serde_json::from_str(raw).map_err(|_| Error::InvalidArgument)?;
+    if !valid(&value) {
+        return Err(Error::InvalidArgument);
+    }
+    Ok(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,15 +272,4 @@ mod tests {
             Err(Error::InvalidArgument)
         ));
     }
-}
-
-pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
-    if raw.len() > 4096 {
-        return Err(Error::ResourceLimit);
-    }
-    let value: Preferences = serde_json::from_str(raw).map_err(|_| Error::InvalidArgument)?;
-    if !valid(&value) {
-        return Err(Error::InvalidArgument);
-    }
-    Ok(value)
 }

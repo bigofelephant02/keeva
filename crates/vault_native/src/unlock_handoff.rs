@@ -184,177 +184,6 @@ where
     }
 }
 
-#[cfg(test)]
-mod workflow_tests {
-    use super::*;
-    use std::{
-        cell::RefCell,
-        future::ready,
-        pin::pin,
-        task::{Context, Poll, Waker},
-    };
-
-    fn advance(
-        using_password: bool,
-        dispositions: &[BridgeRecoveryDisposition],
-        reply: impl Fn(&BridgeUnlockStep) -> BridgeUnlockStepResult,
-    ) -> (BridgeUnlockWorkflowResult, Vec<BridgeUnlockStep>) {
-        let steps = RefCell::new(Vec::new());
-        let dispositions = RefCell::new(dispositions.iter().copied());
-        let result = pin!(run_workflow(
-            using_password,
-            true,
-            || ready(dispositions.borrow_mut().next()),
-            |step| {
-                let result = reply(&step);
-                steps.borrow_mut().push(step);
-                ready(result)
-            },
-            || ready(true),
-        ))
-        .poll(&mut Context::from_waker(Waker::noop()));
-        let Poll::Ready(result) = result else {
-            panic!("synthetic callbacks resolve immediately");
-        };
-        (result, steps.into_inner())
-    }
-
-    #[test]
-    fn password_routes_are_independent_of_quick_unlock_metadata() {
-        use BridgeRecoveryDisposition as Disposition;
-        use BridgeUnlockStep as Step;
-        use BridgeUnlockStepResult as Reply;
-        use BridgeUnlockWorkflowResult as Result;
-
-        let reply = |step: &Step| match step {
-            Step::PrepareQuickMetadata => Reply::MetadataUnavailable,
-            _ => Reply::Done,
-        };
-        let (result, steps) = advance(true, &[Disposition::None], reply);
-        assert!(matches!(result, Result::Published));
-        assert!(matches!(
-            steps.as_slice(),
-            [
-                Step::AuthenticateWithWriter,
-                Step::PublishOrdinary,
-                Step::FinishPresentation
-            ]
-        ));
-        let (result, steps) = advance(true, &[Disposition::Unsaved], reply);
-        assert!(matches!(result, Result::Published));
-        assert!(matches!(
-            steps.as_slice(),
-            [
-                Step::AuthorizeRecovery,
-                Step::AuthenticateRecovery,
-                Step::PublishRecovery,
-                Step::ResumeSave,
-                Step::FinishPresentation
-            ]
-        ));
-        let (result, steps) = advance(false, &[], reply);
-        assert!(matches!(result, Result::Failed));
-        assert!(matches!(steps.as_slice(), [Step::PrepareQuickMetadata]));
-    }
-
-    #[test]
-    fn external_conflict_leaves_the_locked_source_and_recovery_untouched() {
-        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::Conflict], |_| {
-            panic!("no authentication or platform cleanup may run")
-        });
-        assert!(matches!(
-            result,
-            BridgeUnlockWorkflowResult::ExternalModification
-        ));
-        assert!(steps.is_empty());
-    }
-
-    #[test]
-    fn recovery_conflict_is_rechecked_before_ordinary_authentication() {
-        use BridgeRecoveryDisposition as Disposition;
-        use BridgeUnlockStep as Step;
-        use BridgeUnlockStepResult as Reply;
-        use BridgeUnlockWorkflowResult as Result;
-
-        let (result, steps) = advance(
-            true,
-            &[Disposition::Unsaved, Disposition::AlreadySaved],
-            |step| match step {
-                Step::AuthenticateRecovery => Reply::Conflict,
-                _ => Reply::Done,
-            },
-        );
-        assert!(matches!(result, Result::Published));
-        assert!(matches!(
-            steps.as_slice(),
-            [
-                Step::AuthorizeRecovery,
-                Step::AuthenticateRecovery,
-                Step::RetireSavedRecovery,
-                Step::AuthenticateWithWriter,
-                Step::PublishOrdinary,
-                Step::FinishPresentation
-            ]
-        ));
-    }
-
-    #[test]
-    fn cancelling_recovery_conflict_withdraws_the_published_receipt() {
-        use BridgeUnlockStep as Step;
-        use BridgeUnlockStepResult as Reply;
-        let (result, steps) = advance(
-            true,
-            &[BridgeRecoveryDisposition::Unsaved],
-            |step| match step {
-                Step::ResumeSave => Reply::Conflict,
-                Step::ReportSaveConflict => Reply::Cancelled,
-                _ => Reply::Done,
-            },
-        );
-        assert!(matches!(result, BridgeUnlockWorkflowResult::Cancelled));
-        assert!(matches!(
-            steps.as_slice(),
-            [
-                Step::AuthorizeRecovery,
-                Step::AuthenticateRecovery,
-                Step::PublishRecovery,
-                Step::ResumeSave,
-                Step::ReportSaveConflict,
-                Step::RejectReceipt
-            ]
-        ));
-    }
-
-    #[test]
-    fn presentation_completion_cannot_publish_after_its_operation_is_revoked() {
-        use BridgeUnlockStep as Step;
-        use BridgeUnlockStepResult as Reply;
-        use std::cell::Cell;
-        let live = Cell::new(true);
-        let rejected = Cell::new(false);
-        let result = pin!(run_workflow(
-            true,
-            true,
-            || ready(Some(BridgeRecoveryDisposition::None)),
-            |step| {
-                match step {
-                    Step::FinishPresentation => live.set(false),
-                    Step::RejectReceipt => rejected.set(true),
-                    _ => {}
-                }
-                ready(Reply::Done)
-            },
-            || ready(live.get()),
-        ))
-        .poll(&mut Context::from_waker(Waker::noop()));
-        assert!(matches!(
-            result,
-            Poll::Ready(BridgeUnlockWorkflowResult::Cancelled)
-        ));
-        assert!(rejected.get());
-    }
-}
-
 struct Provisional {
     unlock: BridgeVaultUnlock,
     writer: Option<u64>,
@@ -391,6 +220,7 @@ impl Drop for Provisional {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn prepare_and_run<P, PF, X, XF, A, AF, W, WF, H, HF, C, CF, L, LF>(
     selection: String,
     prepare: P,
@@ -454,6 +284,7 @@ where
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn run<A, AF, W, WF, H, HF, C, CF, L, LF>(
     host: u64,
     source: u64,
@@ -744,6 +575,7 @@ pub(crate) async fn document_editing(
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn editing<A, AF, C, CF, L, LF>(
     host: u64,
     source: u64,
@@ -909,5 +741,176 @@ fn claim_editing(
     {
         let _ = value;
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+    }
+}
+
+#[cfg(test)]
+mod workflow_tests {
+    use super::*;
+    use std::{
+        cell::RefCell,
+        future::ready,
+        pin::pin,
+        task::{Context, Poll, Waker},
+    };
+
+    fn advance(
+        using_password: bool,
+        dispositions: &[BridgeRecoveryDisposition],
+        reply: impl Fn(&BridgeUnlockStep) -> BridgeUnlockStepResult,
+    ) -> (BridgeUnlockWorkflowResult, Vec<BridgeUnlockStep>) {
+        let steps = RefCell::new(Vec::new());
+        let dispositions = RefCell::new(dispositions.iter().copied());
+        let result = pin!(run_workflow(
+            using_password,
+            true,
+            || ready(dispositions.borrow_mut().next()),
+            |step| {
+                let result = reply(&step);
+                steps.borrow_mut().push(step);
+                ready(result)
+            },
+            || ready(true),
+        ))
+        .poll(&mut Context::from_waker(Waker::noop()));
+        let Poll::Ready(result) = result else {
+            panic!("synthetic callbacks resolve immediately");
+        };
+        (result, steps.into_inner())
+    }
+
+    #[test]
+    fn password_routes_are_independent_of_quick_unlock_metadata() {
+        use BridgeRecoveryDisposition as Disposition;
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use BridgeUnlockWorkflowResult as Result;
+
+        let reply = |step: &Step| match step {
+            Step::PrepareQuickMetadata => Reply::MetadataUnavailable,
+            _ => Reply::Done,
+        };
+        let (result, steps) = advance(true, &[Disposition::None], reply);
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthenticateWithWriter,
+                Step::PublishOrdinary,
+                Step::FinishPresentation
+            ]
+        ));
+        let (result, steps) = advance(true, &[Disposition::Unsaved], reply);
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::PublishRecovery,
+                Step::ResumeSave,
+                Step::FinishPresentation
+            ]
+        ));
+        let (result, steps) = advance(false, &[], reply);
+        assert!(matches!(result, Result::Failed));
+        assert!(matches!(steps.as_slice(), [Step::PrepareQuickMetadata]));
+    }
+
+    #[test]
+    fn external_conflict_leaves_the_locked_source_and_recovery_untouched() {
+        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::Conflict], |_| {
+            panic!("no authentication or platform cleanup may run")
+        });
+        assert!(matches!(
+            result,
+            BridgeUnlockWorkflowResult::ExternalModification
+        ));
+        assert!(steps.is_empty());
+    }
+
+    #[test]
+    fn recovery_conflict_is_rechecked_before_ordinary_authentication() {
+        use BridgeRecoveryDisposition as Disposition;
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use BridgeUnlockWorkflowResult as Result;
+
+        let (result, steps) = advance(
+            true,
+            &[Disposition::Unsaved, Disposition::AlreadySaved],
+            |step| match step {
+                Step::AuthenticateRecovery => Reply::Conflict,
+                _ => Reply::Done,
+            },
+        );
+        assert!(matches!(result, Result::Published));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::RetireSavedRecovery,
+                Step::AuthenticateWithWriter,
+                Step::PublishOrdinary,
+                Step::FinishPresentation
+            ]
+        ));
+    }
+
+    #[test]
+    fn cancelling_recovery_conflict_withdraws_the_published_receipt() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        let (result, steps) = advance(
+            true,
+            &[BridgeRecoveryDisposition::Unsaved],
+            |step| match step {
+                Step::ResumeSave => Reply::Conflict,
+                Step::ReportSaveConflict => Reply::Cancelled,
+                _ => Reply::Done,
+            },
+        );
+        assert!(matches!(result, BridgeUnlockWorkflowResult::Cancelled));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::PublishRecovery,
+                Step::ResumeSave,
+                Step::ReportSaveConflict,
+                Step::RejectReceipt
+            ]
+        ));
+    }
+
+    #[test]
+    fn presentation_completion_cannot_publish_after_its_operation_is_revoked() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use std::cell::Cell;
+        let live = Cell::new(true);
+        let rejected = Cell::new(false);
+        let result = pin!(run_workflow(
+            true,
+            true,
+            || ready(Some(BridgeRecoveryDisposition::None)),
+            |step| {
+                match step {
+                    Step::FinishPresentation => live.set(false),
+                    Step::RejectReceipt => rejected.set(true),
+                    _ => {}
+                }
+                ready(Reply::Done)
+            },
+            || ready(live.get()),
+        ))
+        .poll(&mut Context::from_waker(Waker::noop()));
+        assert!(matches!(
+            result,
+            Poll::Ready(BridgeUnlockWorkflowResult::Cancelled)
+        ));
+        assert!(rejected.get());
     }
 }

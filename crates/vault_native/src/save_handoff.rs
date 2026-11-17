@@ -1,6 +1,7 @@
 //! Save orchestration shared by every UI and platform adapter.
 use crate::api::*;
 use std::future::Future;
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn run<S, SF, P, PF, R, RF, F, FF, C, CF, L, LF>(
     host: u64,
     session: u64,
@@ -39,13 +40,14 @@ where
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
-        if let Some(error) = reply.failure.as_deref() {
-            if renewable(error) && current().await {
+        if let Some(error) = reply.failure.as_deref()
+            && renewable(error)
+            && current().await
+        {
+            verify_revision(host, session, epoch, revision)?;
+            if renew(revision).await && current().await {
                 verify_revision(host, session, epoch, revision)?;
-                if renew(revision).await && current().await {
-                    verify_revision(host, session, epoch, revision)?;
-                    reply = scope().await;
-                }
+                reply = scope().await;
             }
         }
         if !current().await {
@@ -266,6 +268,7 @@ where
     Ok(outcome)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn conflict_exit<C, CF, R, RF, E, EF, L, LF>(
     host_id: u64,
     token: vault_application::SessionToken,

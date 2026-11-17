@@ -753,21 +753,17 @@ fn apply_step(db: &mut Database, step: &StructuralInverse) -> Result<StructuralI
     // multi-target order), not a replay of stale caller-provided indexes.
     let bin = recycle::bin(db);
     for atom in &step.atoms {
-        if let Atom::Place { target, .. } = atom {
-            if Some(group_id(&target.parent)?) == bin {
-                let previous = target
-                    .recycle_previous_parent
-                    .as_deref()
-                    .map(group_id)
-                    .transpose()?;
-                match target.kind {
-                    Kind::Entry => {
-                        db.restore_entry_previous_parent(entry_id(&target.id)?, previous)
-                    }
-                    Kind::Group => {
-                        db.restore_group_previous_parent(group_id(&target.id)?, previous)
-                    }
-                }
+        if let Atom::Place { target, .. } = atom
+            && Some(group_id(&target.parent)?) == bin
+        {
+            let previous = target
+                .recycle_previous_parent
+                .as_deref()
+                .map(group_id)
+                .transpose()?;
+            match target.kind {
+                Kind::Entry => db.restore_entry_previous_parent(entry_id(&target.id)?, previous),
+                Kind::Group => db.restore_group_previous_parent(group_id(&target.id)?, previous),
             }
         }
     }

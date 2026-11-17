@@ -82,7 +82,7 @@ fn two_providers_and_external_replacements_cannot_use_stale_observations() {
     second.commit(NAME, b"new", Some(b.version)).unwrap();
     assert_eq!(
         first.commit(NAME, b"stale", Some(a.version)),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     let current = first.read_snapshot(NAME).unwrap();
     let outside = workspace.path().join("external.kdbx");
@@ -90,7 +90,7 @@ fn two_providers_and_external_replacements_cannot_use_stale_observations() {
     fs::rename(&outside, workspace.path().join(NAME)).unwrap();
     assert_eq!(
         first.commit(NAME, b"stale", Some(current.version)),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     let current = first.read_snapshot(NAME).unwrap();
     let result = first.commit_with_hook(NAME, b"candidate", Some(current.version), |stage| {
@@ -99,7 +99,7 @@ fn two_providers_and_external_replacements_cannot_use_stale_observations() {
         }
         Ok(())
     });
-    assert_eq!(result, Err(StorageError::Conflict));
+    assert_eq!(result, Err(StorageError::ExternalModification));
     assert_eq!(first.recover(NAME), Err(StorageError::Conflict));
     assert_eq!(
         fs::read(workspace.path().join(NAME)).unwrap(),

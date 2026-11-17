@@ -336,8 +336,9 @@ pub(super) fn stage_entry(
                 }
                 entry.set_icon_builtin(index);
             }
-            if change.name == "Keeplune.Type" && !change.remove {
-                if ![
+            if change.name == "Keeplune.Type"
+                && !change.remove
+                && (![
                     "generic",
                     "login",
                     "secureNote",
@@ -346,10 +347,9 @@ pub(super) fn stage_entry(
                     "server",
                 ]
                 .contains(&change.value.as_str())
-                    || change.protected == Some(true)
-                {
-                    return Err(CoreError::InvalidArgument);
-                }
+                    || change.protected == Some(true))
+            {
+                return Err(CoreError::InvalidArgument);
             }
             if change.remove {
                 if entry.fields.remove(&change.name).is_none() {

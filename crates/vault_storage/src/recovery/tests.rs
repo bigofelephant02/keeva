@@ -12,7 +12,7 @@ use std::{
 use vault_application::{
     CoreHost, UnlockCredentials,
     save::{CommitOutcome, RecoveryDisposition, SavePhase},
-    storage::{MemoryStorage, StorageVersion},
+    storage::{MemoryStorage, StorageProvider, StorageVersion},
 };
 use vault_domain::{CoreError, FieldEdit};
 use vault_kdbx::{EditableKdbxCodec, KdbxCodec};

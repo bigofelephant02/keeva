@@ -363,9 +363,8 @@ impl BackupRoot<'_> {
         }
     }
     fn observed<T>(&self, result: io::Result<T>) -> io::Result<T> {
-        match (&result, self) {
-            (Err(error), Self::Authorized { fence, .. }) => fence.observe_io_error(error),
-            _ => {}
+        if let (Err(error), Self::Authorized { fence, .. }) = (&result, self) {
+            fence.observe_io_error(error)
         }
         result
     }

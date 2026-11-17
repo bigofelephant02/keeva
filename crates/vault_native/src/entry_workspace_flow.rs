@@ -98,6 +98,7 @@ pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<F
     Ok(fields)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_workspace(
     host: &CoreHost,
     token: SessionToken,
@@ -135,7 +136,7 @@ pub(crate) fn prepare_workspace(
             expected,
             EntryEdit {
                 id,
-                fields: fields,
+                fields,
                 group: input.group.as_deref(),
                 tags: input.tags.as_deref(),
                 remove_attachments: removals,
@@ -151,7 +152,7 @@ pub(crate) fn prepare_workspace(
             binding,
             VaultMutation::CreateEntry {
                 group: input.group.as_deref(),
-                fields: fields,
+                fields,
                 tags: input.tags.as_deref().unwrap_or(&[]),
                 attachments: additions,
             },

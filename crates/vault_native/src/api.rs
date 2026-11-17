@@ -460,6 +460,7 @@ pub struct BridgeWorkspaceWriteGrant {
     pub newly_observed_writable: Option<bool>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn prepare_workspace_mutation(
     host_handle: u64,
     session_handle: u64,
@@ -853,6 +854,7 @@ pub enum BridgeTotpCopyResult {
     Revoked,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn copy_entry_totp(
     host_handle: u64,
     session_handle: u64,
@@ -4625,6 +4627,7 @@ pub struct BridgeUnlockPreparation {
     pub recovery_registration: Option<u64>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn run_unlock_handoff(
     selection: String,
     prepare: impl Fn(String) -> DartFnFuture<Option<BridgeUnlockPreparation>>,
@@ -4692,6 +4695,7 @@ pub async fn run_document_editing_authorization(
         .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn run_editing_handoff(
     host: u64,
     source: u64,
@@ -4809,6 +4813,7 @@ pub struct BridgeCreationSubmission {
 pub fn creation_flow_outcome(flow: Option<u64>, failure: Option<String>) -> BridgeCreationOutcome {
     crate::creation_flow::outcome(flow, failure)
 }
+#[allow(clippy::too_many_arguments)]
 pub async fn submit_creation_flow(
     flow: u64,
     title: String,
@@ -4881,6 +4886,7 @@ pub struct BridgeSaveHandoffResult {
     pub error: Option<BridgeSaveError>,
     pub failure: Option<String>,
 }
+#[allow(clippy::too_many_arguments)]
 pub async fn run_save_handoff(
     host: u64,
     session: u64,
@@ -5061,6 +5067,7 @@ pub struct BridgeAttachmentExportScope {
     pub epoch: u64,
     pub registration: u64,
 }
+#[allow(clippy::too_many_arguments)]
 pub async fn run_attachment_export(
     host: u64,
     session: u64,
@@ -5180,12 +5187,11 @@ pub async fn confirm_preferences_save(
         if !is_current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
-        if let Some(raw) = raw {
-            if let Ok(saved) = crate::app_preferences::decode(&raw) {
-                if saved == expected {
-                    return Ok(saved);
-                }
-            }
+        if let Some(raw) = raw
+            && let Ok(saved) = crate::app_preferences::decode(&raw)
+            && saved == expected
+        {
+            return Ok(saved);
         }
     }
     Err(BridgeReadError::Internal)
@@ -5391,6 +5397,7 @@ pub fn consume_save_conflict_exit(
         })?)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn run_save_conflict_exit(
     host: u64,
     session: u64,

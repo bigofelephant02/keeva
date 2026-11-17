@@ -120,18 +120,18 @@ fn status(flow: Option<&Flow>, failure: Option<&str>) -> Outcome {
     ) {
         return Outcome::CheckDestination;
     }
-    if let Some(flow) = flow {
-        if let Ok(state) = flow.state.lock() {
-            if let Some(receipt) = &state.receipt {
-                return if receipt.phase == BridgeVaultCreationPhase::Created {
-                    Outcome::OpenCreated
-                } else {
-                    Outcome::RetrySameDestination
-                };
-            }
-            if state.select_another {
-                return Outcome::SelectAnother;
-            }
+    if let Some(flow) = flow
+        && let Ok(state) = flow.state.lock()
+    {
+        if let Some(receipt) = &state.receipt {
+            return if receipt.phase == BridgeVaultCreationPhase::Created {
+                Outcome::OpenCreated
+            } else {
+                Outcome::RetrySameDestination
+            };
+        }
+        if state.select_another {
+            return Outcome::SelectAnother;
         }
     }
     Outcome::Retry
@@ -185,6 +185,7 @@ pub(crate) fn filename(title: &str) -> String {
     value.push_str(".kdbx");
     value
 }
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn submit<O, OF, R, RF, A, AF, C, CF, L, LF>(
     id: u64,
     title: String,
@@ -546,6 +547,42 @@ impl FormOwner {
 pub(crate) fn seed_fixture(id: u64, receipt: BridgeVaultCreationReceipt) {
     get(id).unwrap().accept(receipt).unwrap();
 }
+
+pub(crate) fn clear(owner: Option<u64>) {
+    let flows = FLOWS.lock().unwrap_or_else(|e| e.into_inner());
+    for flow in flows.values() {
+        if owner.is_none() || flow.host == owner {
+            flow.closed.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+pub(crate) async fn complete_handoff<A, AF, C, CF, U, UF, L, LF, S, SF>(
+    adopt: A,
+    close: C,
+    unlock: U,
+    retained: L,
+    selected: S,
+) -> bool
+where
+    A: Fn() -> AF,
+    AF: Future<Output = bool>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+    U: Fn() -> UF,
+    UF: Future<Output = bool>,
+    L: Fn() -> LF,
+    LF: Future<Output = bool>,
+    S: Fn() -> SF,
+    SF: Future<Output = bool>,
+{
+    let adopted = adopt().await && retained().await;
+    let retired = close().await;
+    if !adopted || !retired || !retained().await || !unlock().await {
+        return false;
+    }
+    selected().await
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -614,40 +651,4 @@ mod tests {
             [flow.ticket.clone(), flow.ticket.clone()]
         );
     }
-}
-
-pub(crate) fn clear(owner: Option<u64>) {
-    let flows = FLOWS.lock().unwrap_or_else(|e| e.into_inner());
-    for flow in flows.values() {
-        if owner.is_none() || flow.host == owner {
-            flow.closed.store(true, Ordering::SeqCst);
-        }
-    }
-}
-
-pub(crate) async fn complete_handoff<A, AF, C, CF, U, UF, L, LF, S, SF>(
-    adopt: A,
-    close: C,
-    unlock: U,
-    retained: L,
-    selected: S,
-) -> bool
-where
-    A: Fn() -> AF,
-    AF: Future<Output = bool>,
-    C: Fn() -> CF,
-    CF: Future<Output = bool>,
-    U: Fn() -> UF,
-    UF: Future<Output = bool>,
-    L: Fn() -> LF,
-    LF: Future<Output = bool>,
-    S: Fn() -> SF,
-    SF: Future<Output = bool>,
-{
-    let adopted = adopt().await && retained().await;
-    let retired = close().await;
-    if !adopted || !retired || !retained().await || !unlock().await {
-        return false;
-    }
-    selected().await
 }

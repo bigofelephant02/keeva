@@ -897,8 +897,9 @@ fn stage_model_capturing_creation(
                     }
                     entry.set_icon_builtin(index);
                 }
-                if change.name == "Keeplune.Type" && !change.remove {
-                    if ![
+                if change.name == "Keeplune.Type"
+                    && !change.remove
+                    && (![
                         "generic",
                         "login",
                         "secureNote",
@@ -907,10 +908,9 @@ fn stage_model_capturing_creation(
                         "server",
                     ]
                     .contains(&change.value.as_str())
-                        || change.protected == Some(true)
-                    {
-                        return Err(CoreError::InvalidArgument);
-                    }
+                        || change.protected == Some(true))
+                {
+                    return Err(CoreError::InvalidArgument);
                 }
                 let protected = change.name == fields::PASSWORD
                     || change.protected.unwrap_or(match change.name.as_str() {

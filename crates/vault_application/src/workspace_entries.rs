@@ -85,14 +85,14 @@ impl CoreHost {
             if let Some(favorites) = &favorites {
                 entries.retain(|entry| favorites.contains(entry.id.as_str()));
             }
-            if query.group.is_some() {
-                if let Some(tag) = query.tag {
-                    let tagged: HashSet<_> = bounded(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
-                        .into_iter()
-                        .map(|entry| entry.id)
-                        .collect();
-                    entries.retain(|entry| tagged.contains(&entry.id));
-                }
+            if query.group.is_some()
+                && let Some(tag) = query.tag
+            {
+                let tagged: HashSet<_> = bounded(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
+                    .into_iter()
+                    .map(|entry| entry.id)
+                    .collect();
+                entries.retain(|entry| tagged.contains(&entry.id));
             }
             if (query.group.is_some() || query.tag.is_some()) && !query.search.is_empty() {
                 let matching: HashSet<_> = bounded(model.search(query.search, 0, MAX_RESULTS)?)?

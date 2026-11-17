@@ -100,7 +100,7 @@ fn identical_replacement_and_in_place_changes_conflict() {
         let external = stdfs::read(&path).unwrap();
         assert_eq!(
             provider.commit("vault.kdbx", b"ours", Some(version)),
-            Err(StorageError::Conflict)
+            Err(StorageError::ExternalModification)
         );
         assert_eq!(stdfs::read(path).unwrap(), external);
     }
@@ -199,7 +199,7 @@ fn last_recheck_preserves_external_bytes_and_recovery_evidence() {
             }
             Ok(())
         }),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     assert!(reached);
     assert_eq!(provider.recover("vault.kdbx"), Err(StorageError::Conflict));

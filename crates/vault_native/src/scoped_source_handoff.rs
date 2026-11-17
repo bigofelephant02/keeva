@@ -211,10 +211,10 @@ pub unsafe extern "C" fn kl_scoped_selection_effect(
         with_intent(ticket, |intent| {
             if candidate_host != 0
                 && (intent.finished
-                    || !intent
+                    || intent
                         .candidate
                         .as_ref()
-                        .is_some_and(|candidate| candidate.host == candidate_host))
+                        .is_none_or(|candidate| candidate.host != candidate_host))
             {
                 return Err(Status::StaleEpoch);
             }

@@ -71,82 +71,6 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
     Ok(())
 }
 
-#[cfg(all(windows, test))]
-pub(crate) struct WindowsLocation {
-    pub path: std::path::PathBuf,
-    pub is_default: bool,
-    pub available: bool,
-}
-
-#[cfg(all(windows, test))]
-pub(crate) fn windows_location(directory: &Path) -> Result<WindowsLocation, Status> {
-    let reference = match load(directory) {
-        Ok(reference) => reference,
-        Err(Status::NotFound) => Vec::new(),
-        Err(error) => return Err(error),
-    };
-    let is_default = reference.is_empty();
-    let path = if is_default {
-        directory.join("Backups")
-    } else {
-        let path = std::str::from_utf8(&reference).map_err(|_| Status::InvalidArgument)?;
-        if path.contains('\0') || !Path::new(path).is_absolute() {
-            return Err(Status::InvalidArgument);
-        }
-        path.into()
-    };
-    let available = (!is_default || std::fs::create_dir_all(&path).is_ok())
-        && vault_storage::windows_backup::check_directory(&path).is_ok();
-    Ok(WindowsLocation {
-        path,
-        is_default,
-        available,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backup_change_waits_for_leases_and_commits_only_after_preparation() {
-        let state = SelectionState::new();
-        assert!(state.can_change());
-        let (original, _) = state.transition(4, 0, 0).unwrap();
-        assert!(!state.can_change());
-        assert_eq!(
-            state.change(|| panic!("a leased selection cannot change")),
-            Err(Status::Conflict)
-        );
-        state.transition(7, original, 2).unwrap();
-
-        assert!(state.can_change());
-        assert_eq!(
-            state.change(|| {
-                assert!(!state.can_change());
-                Err(Status::StorageUnavailable)
-            }),
-            Err(Status::StorageUnavailable)
-        );
-        assert!(state.can_change());
-        assert_eq!(state.transition(0, 0, 0), Ok((original, true)));
-        state.change(|| Ok(())).unwrap();
-        assert_eq!(state.transition(4, original, 0), Err(Status::StaleEpoch));
-    }
-
-    #[test]
-    fn explicit_default_cannot_be_replaced_by_a_late_legacy_reference() {
-        let root = tempfile::tempdir().unwrap();
-        let directory = root.path();
-        assert!(matches!(load(directory), Err(Status::NotFound)));
-        save(directory, b"synthetic-platform-reference", true).unwrap();
-        assert_eq!(load(directory).unwrap(), b"synthetic-platform-reference");
-        save(directory, b"", false).unwrap();
-        save(directory, b"late-legacy", true).unwrap();
-        assert!(load(directory).unwrap().is_empty());
-    }
-}
-
 /// The selected directory cannot change while a save holds a lease. Hosts
 /// carry their own OS references and report availability for that generation.
 pub(crate) struct SelectionState(std::sync::Mutex<Selection>);
@@ -268,5 +192,81 @@ pub(crate) fn select(
         Ok(actual) if actual == reference => Ok(()),
         Ok(_) | Err(Status::NotFound) => write.and(Err(Status::CommitUncertain)),
         Err(_) => Err(Status::CommitUncertain),
+    }
+}
+
+#[cfg(all(windows, test))]
+pub(crate) struct WindowsLocation {
+    pub path: std::path::PathBuf,
+    pub is_default: bool,
+    pub available: bool,
+}
+
+#[cfg(all(windows, test))]
+pub(crate) fn windows_location(directory: &Path) -> Result<WindowsLocation, Status> {
+    let reference = match load(directory) {
+        Ok(reference) => reference,
+        Err(Status::NotFound) => Vec::new(),
+        Err(error) => return Err(error),
+    };
+    let is_default = reference.is_empty();
+    let path = if is_default {
+        directory.join("Backups")
+    } else {
+        let path = std::str::from_utf8(&reference).map_err(|_| Status::InvalidArgument)?;
+        if path.contains('\0') || !Path::new(path).is_absolute() {
+            return Err(Status::InvalidArgument);
+        }
+        path.into()
+    };
+    let available = (!is_default || std::fs::create_dir_all(&path).is_ok())
+        && vault_storage::windows_backup::check_directory(&path).is_ok();
+    Ok(WindowsLocation {
+        path,
+        is_default,
+        available,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_change_waits_for_leases_and_commits_only_after_preparation() {
+        let state = SelectionState::new();
+        assert!(state.can_change());
+        let (original, _) = state.transition(4, 0, 0).unwrap();
+        assert!(!state.can_change());
+        assert_eq!(
+            state.change(|| panic!("a leased selection cannot change")),
+            Err(Status::Conflict)
+        );
+        state.transition(7, original, 2).unwrap();
+
+        assert!(state.can_change());
+        assert_eq!(
+            state.change(|| {
+                assert!(!state.can_change());
+                Err(Status::StorageUnavailable)
+            }),
+            Err(Status::StorageUnavailable)
+        );
+        assert!(state.can_change());
+        assert_eq!(state.transition(0, 0, 0), Ok((original, true)));
+        state.change(|| Ok(())).unwrap();
+        assert_eq!(state.transition(4, original, 0), Err(Status::StaleEpoch));
+    }
+
+    #[test]
+    fn explicit_default_cannot_be_replaced_by_a_late_legacy_reference() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        assert!(matches!(load(directory), Err(Status::NotFound)));
+        save(directory, b"synthetic-platform-reference", true).unwrap();
+        assert_eq!(load(directory).unwrap(), b"synthetic-platform-reference");
+        save(directory, b"", false).unwrap();
+        save(directory, b"late-legacy", true).unwrap();
+        assert!(load(directory).unwrap().is_empty());
     }
 }
