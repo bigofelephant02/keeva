@@ -20,7 +20,7 @@ class BridgeBootstrap extends StatefulWidget {
 }
 
 class _BridgeBootstrapState extends State<BridgeBootstrap> {
-  bool ready = false, failed = false;
+  bool ready = false, failed = false, unsupported = false;
   int attempt = 0;
   void Function()? _detachWindowEvents;
 
@@ -47,7 +47,7 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
       await widget.initialize();
       if (mounted && current == attempt) setState(() => ready = true);
     } on UnimplementedError {
-      if (mounted && current == attempt) rethrow;
+      if (mounted && current == attempt) setState(() => unsupported = true);
     } catch (_) {
       if (mounted && current == attempt) setState(() => failed = true);
     }
@@ -65,7 +65,12 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!failed) ...[
+                if (unsupported)
+                  Semantics(
+                    liveRegion: true,
+                    child: const Text('当前平台暂时无法打开 Keelune'),
+                  )
+                else if (!failed) ...[
                   const CircularProgressIndicator(),
                   const SizedBox(height: 16),
                   const Text('正在启动…'),

@@ -16,7 +16,16 @@ class AppEntry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(platformServicesProvider);
-    services.requireVaultFiles();
+    try {
+      services.requireVaultFiles();
+      services.requireCoreRuntime();
+    } on UnimplementedError catch (error) {
+      return BridgeBootstrap(
+        key: ObjectKey(services),
+        initialize: () async => throw error,
+        child: const SizedBox.shrink(),
+      );
+    }
     final runtime = ref.watch(sharedCoreRuntimeProvider);
     return BridgeBootstrap(
       key: ObjectKey(runtime),

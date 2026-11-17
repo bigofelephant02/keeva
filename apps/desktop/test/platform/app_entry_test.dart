@@ -117,7 +117,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isA<UnimplementedError>());
+      expect(tester.takeException(), isNull);
+      expect(find.text('当前平台暂时无法打开 Keelune'), findsOneWidget);
       expect(runtime.starts, 0);
     });
   }

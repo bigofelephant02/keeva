@@ -74,7 +74,8 @@ void main() {
     pending.completeError(UnimplementedError('synthetic runtime capability'));
     await tester.pump();
 
-    expect(tester.takeException(), isA<UnimplementedError>());
+    expect(tester.takeException(), isNull);
+    expect(find.text('当前平台暂时无法打开 Keelune'), findsOneWidget);
     expect(find.text('synthetic vault workspace'), findsNothing);
     expect(find.text('重试'), findsNothing);
   });
