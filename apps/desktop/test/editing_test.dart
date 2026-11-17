@@ -180,7 +180,9 @@ class SyntheticCore {
         historyRevision++;
         return {'dirty': true, 'authorized': true, 'revision': historyRevision};
       case 'stageAttachment':
-        expectSync(args, {'handle': 1, 'epoch': 1});
+        expectSync(args, {
+          'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17, 'registration': 23,
+        });
         if (cancelAttachment) return null;
         if (stageAttachmentCompletion != null) {
           await stageAttachmentCompletion!.future;
@@ -258,6 +260,7 @@ class SyntheticCore {
         expectSync(args.containsKey('data'), isFalse);
         if (attachmentCompletion != null) return attachmentCompletion!.future;
         expectSync(stagedAttachmentTokens.remove(args['token']), true);
+        appliedAttachmentTokens.add(args['token'] as String);
         attachmentItems.add({'name': 'added.bin', 'bytes': 4});
         historyRevision++;
         historyTotal++;
@@ -565,16 +568,13 @@ class SyntheticCore {
           attachmentItems.removeWhere(
             (item) => item['name'] == mutation['name'],
           );
-          historyRevision++;
           historyTotal++;
         }
         if (mutation['kind'] == 'delete_history') {
           historyTotal--;
-          historyRevision++;
         }
         if (mutation['kind'] == 'restore_history') {
           historyTotal++;
-          historyRevision++;
         }
         if (mutation['kind'] == 'trash_entry') {
           entryRecycled = true;
@@ -615,6 +615,7 @@ class SyntheticCore {
             'username': 'Synthetic user',
           });
         }
+        historyRevision++;
         dirty = true;
         return {'dirty': true, 'authorized': true};
       case 'groupPage':
@@ -989,12 +990,13 @@ Future<void> openCredentials(WidgetTester tester) async {
 
 class ConflictExitCore extends SyntheticCore {
   int quitRequests = 0;
+  final quitReply = Completer<bool>();
 
   @override
   Future<Object?> handle(MethodCall call) async {
     if (call.method == 'requestQuit') {
       quitRequests++;
-      return true;
+      return quitReply.future;
     }
     return super.handle(call);
   }
@@ -1143,6 +1145,7 @@ Future<void> openGenerator(WidgetTester tester, {bool settle = true}) async {
 }
 
 Future<void> apply(WidgetTester tester) async {
+  await tester.pump();
   await tester.tap(find.byKey(const Key('workspace-save')));
   await tester.pumpAndSettle();
 }
@@ -1155,6 +1158,7 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
     find.byKey(const Key('new-name')),
     'Synthetic pending group',
   );
+  await tester.pump();
   await tester.tap(find.byKey(const Key('apply-create')));
   await tester.pumpAndSettle();
   expect(find.textContaining('尚未写入密码库'), findsOneWidget);
@@ -1705,8 +1709,7 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('unlock')));
     if (settle) {
-      if (core.recoveryDisposition == 3 ||
-          (core.conflictOnRestore && core.restoreConflictDisposition == 3)) {
+      if (core.conflictSave) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
       } else {
@@ -1715,7 +1718,9 @@ void main() {
     } else {
       await tester.pump();
     }
-    if (expectPrompt) expect(find.text('密码库文件已改变'), findsOneWidget);
+    if (expectPrompt) {
+      expect(find.textContaining('上次修改仍保留在恢复记录中'), findsOneWidget);
+    }
   }
 
   testWidgets(
@@ -1855,10 +1860,10 @@ void main() {
       await lockedRecovery(tester, core, expectPrompt: false);
       expect(core.restoreUnlocks, 1);
       expect(core.ordinaryUnlocks + core.saves + core.savedPublications, 0);
-      expect(find.text('密码库文件已改变'), findsOneWidget);
+      expect(find.textContaining('上次修改仍保留在恢复记录中'), findsOneWidget);
       expect(find.text('发现未保存的修改'), findsNothing);
       expect(find.text('恢复修改'), findsNothing);
-      expect(find.text('退出应用'), findsOneWidget);
+      expect(find.text('退出应用'), findsNothing);
       expect(find.text('重新载入'), findsNothing);
       expect(core.discards, 0);
     },
@@ -1893,8 +1898,8 @@ void main() {
       expect(find.byType(SaveConflictDialog), findsOneWidget);
       expect(find.text('退出应用'), findsOneWidget);
       expect(core.dirty, true);
-      expect(find.byKey(const Key('entry-0')), findsOneWidget);
-      expect(find.textContaining('未覆盖原文件'), findsOneWidget);
+      expect(find.byKey(const Key('entry-0')), findsNothing);
+      expect(find.textContaining('原文件未被覆盖'), findsOneWidget);
     },
   );
   testWidgets(
@@ -1988,7 +1993,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(core.saves, 1);
       expect(core.savedPublications, 0);
-      expect(core.abandonedUnlocks + core.revokedUnlocks, 0);
+      expect(core.opens, 1);
       expect(find.byKey(const Key('entry-0')), findsNothing);
       expect(find.textContaining('已找回上次修改'), findsNothing);
     },
@@ -2134,12 +2139,12 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('locked conflict preserves the original until exit', (
+  testWidgets('locked conflict reports the preserved recovery without authenticating', (
     tester,
   ) async {
     final core = SyntheticCore()..recoveryDisposition = 3;
     await lockedRecovery(tester, core);
-    expect(find.text('退出应用'), findsOneWidget);
+    expect(find.text('退出应用'), findsNothing);
     expect(
       core.unlocks + core.discards,
       0,
@@ -2153,7 +2158,7 @@ void main() {
     );
   });
   testWidgets(
-    'lock dismisses the initial recovery choice without discarding or authenticating',
+    'lock clears the initial recovery conflict without discarding or authenticating',
     (tester) async {
       final core = SyntheticCore()..recoveryDisposition = 3;
       await lockedRecovery(tester, core);
@@ -2291,6 +2296,8 @@ void main() {
     final repeated = requestWindowCloseFromNative(conflictExit: true);
     await tester.pumpAndSettle();
     expect(await repeated, isFalse);
+    core.quitReply.complete(true);
+    await tester.pumpAndSettle();
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
     expect(core.discards + core.reloads, 0);
@@ -2608,35 +2615,29 @@ void main() {
       expect(core.saves, 1);
     },
   );
-  testWidgets('failed recycle action retains confirmation and allows retry', (
+  testWidgets('failed recycle action keeps the entry and allows retry', (
     tester,
   ) async {
     final core = SyntheticCore()..failMutation = true;
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('entry-more-actions')));
+    await openEntryAction(tester, '移入回收站');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('移入回收站'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('confirm-recycle')));
-    await tester.pumpAndSettle();
-    expect(find.text('无法保留修改，请检查空间与权限后重试'), findsOneWidget);
+    expect(core.entryRecycled, isFalse);
+    expect(core.saves, 0);
+    expect(find.text('Synthetic title'), findsWidgets);
     core.failMutation = false;
-    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await openEntryAction(tester, '移入回收站');
     await tester.pumpAndSettle();
     expect(core.mutations, 2);
     expect(core.entryRecycled, isTrue);
   });
-  testWidgets('lock dismisses recycle confirmation and rejects a late result', (
+  testWidgets('lock rejects a late recycle result', (
     tester,
   ) async {
     final core = SyntheticCore()..mutationCompletion = Completer<Object?>();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('entry-more-actions')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('移入回收站'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('confirm-recycle')));
-    await tester.pump();
+    await openEntryAction(tester, '移入回收站');
+    expect(core.mutations, 1);
     await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
@@ -2718,6 +2719,7 @@ void main() {
       expect(field.obscureText, isTrue);
       expect(core.mutations, 0);
       expect(core.saves, 0);
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       final fields = core.lastMutation!['fields'] as List;
@@ -2755,6 +2757,7 @@ void main() {
         isTrue,
       );
       await tester.ensureVisible(find.byKey(const Key('workspace-save')));
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       final edits = jsonDecode(core.editedFields!) as List;
@@ -3740,6 +3743,7 @@ void main() {
     );
     expect(core.editedFields, isNull);
     expect(core.saves, 0);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final edits = jsonDecode(core.editedFields!) as List;
@@ -3771,6 +3775,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic moved title',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.fieldEdits, 1);
@@ -3802,6 +3807,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-group-apply')));
     await tester.pumpAndSettle();
     expect(core.fieldEdits, 0);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.editedGroup, 'work');
@@ -3833,6 +3839,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic pending move',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.fieldEdits, 1);
@@ -3902,6 +3909,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic conflicting move',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(find.byType(SaveConflictDialog), findsOneWidget);
@@ -3933,6 +3941,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic late move',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.fieldEdits, 1);
@@ -3999,6 +4008,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(groupLabel('Work'), findsOneWidget);
     expect(title(), 'Synthetic first revision');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.editedGroup, 'work');
@@ -4021,6 +4031,7 @@ void main() {
       'Synthetic TOTP entry',
     );
     await submitTotpSetup(tester, syntheticTotpUri);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final fields = core.lastMutation!['fields'] as List;
@@ -4030,7 +4041,7 @@ void main() {
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
-  testWidgets('save submits the snapshot captured before TOTP validation', (
+  testWidgets('save submits the snapshot captured before asynchronous write completion', (
     tester,
   ) async {
     final core = SyntheticCore();
@@ -4045,12 +4056,14 @@ void main() {
         .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
     await submitTotpSetup(tester, syntheticTotpUri);
-    core.totpValidationCompletion = Completer<Object?>();
+    core.saveCompletion = Completer<Object?>();
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
-    // Simulate a late platform input update while validation is in flight.
+    expect(core.saves, 1);
+    // Simulate a late input update while the submitted write is pending.
     title.text = 'Late title';
-    core.totpValidationCompletion!.complete(jsonEncode({'valid': true}));
+    core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
     final fields = core.lastMutation!['fields'] as List;
     expect(
@@ -4129,6 +4142,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-tags-apply')));
     await tester.pumpAndSettle();
     expect(core.saves, 0);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(jsonDecode(core.editedTags!) as List, ['Shared work']);
@@ -4146,6 +4160,7 @@ void main() {
     await tester.tap(find.text('网址'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('workspace-URL')), 'https://example.invalid');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final edits = jsonDecode(core.editedFields!) as List;
@@ -4162,6 +4177,7 @@ void main() {
     expect(find.byKey(const Key('workspace-持卡人')), findsOneWidget);
     expect(find.byKey(const Key('workspace-UserName')), findsNothing);
     await tester.enterText(find.byKey(const Key('workspace-Title')), 'Synthetic card');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect((core.lastMutation!['fields'] as List).any((field) =>
@@ -4193,12 +4209,13 @@ void main() {
     await tester.tap(find.descendant(of: picker, matching: find.text('更换')));
     await tester.pumpAndSettle();
     expect(core.saves, 0);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final edits = jsonDecode(core.editedFields!) as List;
     expect(edits.single['name'], 'otp');
     expect(edits.single['value'], replacement);
-    expect(edits.single['protected'], isTrue);
+    expect(edits.single['protected'], isNull); // Preserve the existing protected flag.
     expect(core.saves, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -4331,6 +4348,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised with custom',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final edits = jsonDecode(core.editedFields!) as List;
@@ -4352,7 +4370,7 @@ void main() {
         {'id': 'untitled', 'title': null, 'username': null},
       ];
     await prepare(tester, core, selectEntry: false);
-    expect(find.text('条目'), findsWidgets);
+    expect(find.text('未命名条目'), findsWidgets);
     expect(find.text('受保护的标题'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -4379,6 +4397,7 @@ void main() {
     await tester.pumpAndSettle();
     await revealWorkspaceControl(tester, const Key('workspace-restore-Password'));
     expect(find.byKey(const Key('workspace-restore-Password')), findsOneWidget);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect((jsonDecode(core.editedFields!) as List).single, {
@@ -4392,21 +4411,25 @@ void main() {
   });
 
   testWidgets(
-    'new template permits removing every standard field before creation',
+    'new template keeps its title while allowing optional fields to be removed before creation',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       await chooseNewEntryTemplate(tester);
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
-      for (final name in ['UserName', 'Password', 'URL', 'Notes', 'Title']) {
+      expect(find.byKey(const Key('workspace-remove-Title')), findsNothing);
+      await tester.enterText(find.byKey(const Key('workspace-Title')), 'Required title');
+      for (final name in ['UserName', 'Password', 'URL', 'Notes']) {
         await revealWorkspaceControl(tester, Key('workspace-remove-$name'));
         await tester.tap(find.byKey(Key('workspace-remove-$name')));
         await tester.pumpAndSettle();
       }
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.lastMutation!['fields'], [
+        {'name': 'Title', 'value': 'Required title', 'protected': null},
         {'name': 'Keeplune.Type', 'value': 'login', 'protected': null},
       ]);
       expect(core.saves, 1);
@@ -4475,6 +4498,7 @@ void main() {
       'Synthetic resized draft',
     );
     expect(tester.takeException(), isNull);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.saves, 1);
@@ -4516,12 +4540,14 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic pending workspace',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.saves, 1);
     expect(core.dirty, isTrue);
     expect(find.textContaining('尚未写入密码库'), findsOneWidget);
     core.failSave = false;
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.saves, 2);
@@ -4542,6 +4568,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic conflicting workspace',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(find.byType(SaveConflictDialog), findsOneWidget);
@@ -4558,6 +4585,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic late workspace',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
@@ -4596,6 +4624,7 @@ void main() {
     final core = SyntheticCore()..saveCompletion = Completer<Object?>();
     await prepare(tester, core);
     await startEdit(tester);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
@@ -4796,6 +4825,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Unmounted synthetic draft',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pump();
       expect(core.fieldEdits, 1);
@@ -4816,6 +4846,7 @@ void main() {
     final controller = tester
         .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     final messenger =
@@ -4848,6 +4879,7 @@ void main() {
       find.byKey(const Key('workspace-Password')),
       'synthetic-new-secret',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
@@ -4881,6 +4913,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Grouped synthetic',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'create_entry');
@@ -4943,6 +4976,7 @@ void main() {
         findsOneWidget,
       );
       core.failSave = false;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
@@ -4989,6 +5023,7 @@ void main() {
         findsOneWidget,
       );
       core.failMutation = false;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.created.length, 1);
@@ -5022,6 +5057,7 @@ void main() {
       find.byKey(const Key('workspace-Synthetic token')),
       'synthetic-only-token',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final fields = core.lastMutation!['fields'] as List;
@@ -5066,6 +5102,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic pending',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
@@ -5075,6 +5112,7 @@ void main() {
       expect(find.byKey(const Key('workspace-Title')), findsOneWidget);
       expect(core.reportedInterface!['documentEdited'], isTrue);
       core.failSave = false;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
@@ -5094,6 +5132,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic retained entry',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('保留修改并关闭'));
@@ -5118,6 +5157,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic conflicting entry',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
@@ -5156,6 +5196,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic delayed',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.mutations, 1);
@@ -5181,6 +5222,7 @@ void main() {
     final controller = tester
         .widget<TextField>(find.byKey(const Key('workspace-Title')))
         .controller!;
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
@@ -5204,25 +5246,23 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('分组操作').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('新建子分组…'));
+    await tester.tap(find.byKey(const Key('new-group')));
     await tester.pumpAndSettle();
     final create = find.byKey(const Key('apply-create'));
-    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    expect(tester.widget<KPrimaryAction>(create).onPressed, isNull);
     await tester.enterText(
       find.byKey(const Key('new-name')),
       'Synthetic group',
     );
     await tester.pump();
-    expect(tester.widget<FilledButton>(create).onPressed, isNotNull);
+    expect(tester.widget<KPrimaryAction>(create).onPressed, isNotNull);
     await tester.tap(create);
     await tester.pumpAndSettle();
-    expect(core.lastMutation?['parent'], 'root');
+    expect(core.lastMutation?['parent'], isNull);
     await tester.tap(find.byKey(const Key('group-created-group')));
     await tester.pumpAndSettle();
     expect(core.lastGroup, 'created-group');
-    expect(find.text('没有匹配的条目'), findsOneWidget);
+    expect(find.text('暂无条目'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets(
@@ -5230,14 +5270,13 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..failMutation = true;
       await prepare(tester, core);
-      await tester.tap(find.byTooltip('分组操作').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('新建子分组…'));
+      await tester.tap(find.byKey(const Key('new-group')));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('new-name')),
         'Synthetic group',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       expect(find.text('无法保留修改，请检查空间与权限后重试'), findsOneWidget);
@@ -5265,6 +5304,7 @@ void main() {
       find.byKey(const Key('new-name')),
       'Synthetic group',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pump();
     core.mutationCompletion!.complete(null);
@@ -5301,14 +5341,13 @@ void main() {
   ) async {
     final core = SyntheticCore()..failSave = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('分组操作').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('新建子分组…'));
+    await tester.tap(find.byKey(const Key('new-group')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('new-name')),
       'Synthetic pending group',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
@@ -5320,6 +5359,7 @@ void main() {
       isFalse,
     );
     core.failSave = false;
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(core.mutations, 1);
@@ -5332,14 +5372,13 @@ void main() {
   ) async {
     final core = SyntheticCore()..conflictSave = true;
     await prepare(tester, core);
-    await tester.tap(find.byTooltip('分组操作').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('新建子分组…'));
+    await tester.tap(find.byKey(const Key('new-group')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('new-name')),
       'Synthetic conflicting group',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(find.byType(SaveConflictDialog), findsOneWidget);
@@ -5366,6 +5405,7 @@ void main() {
       final controller = tester
           .widget<TextField>(find.byKey(const Key('workspace-Password')))
           .controller!;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pump();
       final messenger =
@@ -5387,7 +5427,13 @@ void main() {
     },
   );
   testWidgets('group action menu renames the selected group', (tester) async {
-    final core = SyntheticCore();
+    final core = SyntheticCore()..groupItems.add({
+      'id': 'synthetic-child',
+      'parent': 'root',
+      'name': 'Synthetic child',
+      'depth': 1,
+      'entries': 0,
+    });
     await prepare(tester, core);
     await tester.tap(find.byTooltip('分组操作').first);
     await tester.pumpAndSettle();
@@ -5397,9 +5443,13 @@ void main() {
       find.byKey(const Key('new-name')),
       'Synthetic renamed',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
-    expect(core.groupItems.first['name'], 'Synthetic renamed');
+    expect(
+      core.groupItems.singleWhere((group) => group['id'] == 'synthetic-child')['name'],
+      'Synthetic renamed',
+    );
     expect(find.text('Synthetic renamed'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -5660,8 +5710,10 @@ void main() {
       final controller = tester
           .widget<TextField>(find.byKey(const Key('vault-password')))
           .controller!;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('create-vault')));
       await tester.pump();
+      expect(core.creates, 1);
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
             coreChannel.name,
@@ -5671,15 +5723,15 @@ void main() {
             (_) {},
           );
       await tester.pump();
+      final scopeClosesAtLock = core.creationScopeCloses;
       expect(controller.text.isEmpty, isTrue);
-      core.creationCompletion!.complete({
-        'name': 'late.kdbx',
-        'selection': 'late-source',
-      });
+      core.creationCompletion!.complete({'created': true});
       await tester.pumpAndSettle();
       expect(core.unlocks, 1);
       expect(find.text('late.kdbx'), findsNothing);
-      expect(core.releasedSelections, ['late-source']);
+      expect(core.creationActivations, 0);
+      expect(scopeClosesAtLock, greaterThanOrEqualTo(1));
+      expect(core.creationScopeCloses, greaterThanOrEqualTo(scopeClosesAtLock));
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -5895,17 +5947,17 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    await tester.tap(find.byKey(const Key('edit-entry-workspace')));
+    await chooseNewEntryTemplate(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workspace-Title')));
+    await tester.tap(find.byKey(const Key('workspace-UserName')));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.text('移除字段'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    final remove = find.descendant(
+      of: find.byKey(const Key('workspace-remove-UserName')),
+      matching: find.byType(Icon),
+    );
+    expect(Focus.of(tester.element(remove)).hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
     final password = tester.widget<EditableText>(
@@ -5972,6 +6024,7 @@ void main() {
     await tapWorkspaceAttachmentAction(tester, '撤销移除 remove-me.bin');
     expect(find.byTooltip('移除 remove-me.bin'), findsOneWidget);
     await tapWorkspaceAttachmentAction(tester, '移除 remove-me.bin');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(core.removedAttachments, ['remove-me.bin']);
@@ -6006,6 +6059,7 @@ void main() {
           await tester.tap(find.byKey(const Key('workspace-add-attachment')));
           await tester.pumpAndSettle();
         }
+        await tester.pump();
         await tester.tap(find.byKey(const Key('workspace-save')));
         await tester.pumpAndSettle();
         expect(core.fieldEdits, 1);
@@ -6033,6 +6087,7 @@ void main() {
         );
         core.failEdit = false;
         core.failSave = false;
+        await tester.pump();
         await tester.tap(find.byKey(const Key('workspace-save')));
         await tester.pumpAndSettle();
         expect(core.fieldEdits, rejectCandidate ? 2 : 1);
@@ -6065,10 +6120,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.stagedAttachmentTokens, ['staged-token']);
     expect(find.byKey(const Key('workspace-added-draft.bin')), findsOneWidget);
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(core.appliedAttachments, 0);
-    expect(core.fieldEdits, 1);
+    expect(core.attachmentAdds, 1);
+    expect(core.fieldEdits, 0);
     expect(core.appliedAttachmentTokens, ['staged-token']);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -6146,10 +6202,11 @@ void main() {
       findsOneWidget,
     );
 
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
-    expect(core.appliedAttachments, 0);
-    expect(core.fieldEdits, 1);
+    expect(core.attachmentAdds, 1);
+    expect(core.fieldEdits, 0);
     expect(core.appliedAttachmentTokens, ['staged-token-2']);
     expect(core.stagedAttachmentTokens, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -6223,6 +6280,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic revised',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic title'), findsWidgets);
@@ -6291,7 +6349,13 @@ void main() {
   });
 
   testWidgets('group rename can update group tags', (tester) async {
-    final core = SyntheticCore();
+    final core = SyntheticCore()..groupItems.add({
+      'id': 'synthetic-child',
+      'parent': 'root',
+      'name': 'Synthetic child',
+      'depth': 1,
+      'entries': 0,
+    });
     await prepare(tester, core);
     await tester.tap(find.byTooltip('分组操作').first);
     await tester.pumpAndSettle();
@@ -6301,6 +6365,7 @@ void main() {
       find.byKey(const Key('group-tags')),
       'GroupTag, Other',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'rename_group');
@@ -6395,6 +6460,7 @@ void main() {
     await tester.tap(find.byKey(const Key('edit-entry-workspace')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('workspace-Title')), '');
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
     final node = tester.getSemantics(find.text('请输入标题'));

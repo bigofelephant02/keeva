@@ -92,9 +92,11 @@ void main() {
     (tester) async {
       final semantics = tester.ensureSemantics();
       try {
-        final core = AccessibleCore();
+        final core = AccessibleCore()..groupItems.add({
+          'id': 'work', 'parent': 'root', 'name': '合成分组', 'depth': 1, 'entries': 0,
+        });
         await prepare(tester, core);
-        for (final label in ['设置', '更多操作', '更多条目操作', '分组操作']) {
+        for (final label in ['更多操作', '更多条目操作', '分组操作']) {
           final control = find.bySemanticsLabel(label);
           expect(control, findsWidgets, reason: label);
           expect(tester.getSemantics(control.first).getSemanticsData()

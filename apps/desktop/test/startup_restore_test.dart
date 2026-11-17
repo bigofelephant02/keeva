@@ -201,7 +201,7 @@ void main() {
       }
       if (mode == 'replacement-unavailable') {
         expect(find.text('synthetic'), findsOneWidget);
-        await tester.tap(find.byTooltip('切换密码库'));
+        await tester.tap(find.byKey(const Key('vault-switch-trigger')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('打开其他密码库…'));
         await tester.pumpAndSettle();
@@ -217,22 +217,22 @@ void main() {
         final initialPosition = tester.getTopLeft(unlock);
         final writesBeforeReopen = remembered;
         Future<void> showRecent() async {
-          await tester.tap(find.byTooltip('切换密码库'));
+          await tester.tap(find.byKey(const Key('vault-switch-trigger')));
           await tester.pumpAndSettle();
         }
         await showRecent();
-        expect(find.text('synthetic.kdbx'), findsNWidgets(2));
-        expect(find.text('readonly.kdbx'), findsOneWidget);
-        await tester.tap(find.text('missing.kdbx'));
+        expect(find.text('synthetic'), findsNWidgets(2));
+        expect(find.text('readonly'), findsOneWidget);
+        await tester.tap(find.text('missing'));
         await tester.pumpAndSettle();
         expect(find.text('找不到所选密码库文件。'), findsOneWidget);
         expect(tester.getTopLeft(unlock), initialPosition);
         expect(remembered, writesBeforeReopen);
         await showRecent();
         expect(find.text('不可用'), findsOneWidget);
-        await tester.tap(find.text('readonly.kdbx'));
+        await tester.tap(find.text('readonly'));
         await tester.pumpAndSettle();
-        expect(find.text('readonly.kdbx'), findsOneWidget);
+        expect(find.text('readonly'), findsOneWidget);
         expect(remembered, writesBeforeReopen + 1);
         expect(tester.widget<EditableText>(find.byType(EditableText)).readOnly, isFalse);
       }

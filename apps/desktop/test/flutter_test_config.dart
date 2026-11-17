@@ -108,6 +108,19 @@ class SyntheticRustApi implements RustLibApi {
     return confirmed ? frb.BridgeWindowLockOutcome.locked : frb.BridgeWindowLockOutcome.unconfirmed;
   }
 
+  (BigInt, BigInt, BigInt)? _approvedConflictExit;
+
+  @override
+  bool crateApiConsumeSaveConflictExit({
+    required BigInt host,
+    required BigInt session,
+    required BigInt epoch,
+  }) {
+    if (_approvedConflictExit != (host, session, epoch)) return false;
+    _approvedConflictExit = null;
+    return true;
+  }
+
   @override
   Future<bool> crateApiRunSaveConflictExit({
     required BigInt host,
@@ -125,7 +138,12 @@ class SyntheticRustApi implements RustLibApi {
     if (!hostConfirmsExit && !await retire()) {
       throw frb.BridgeReadError.retirementUnconfirmed;
     }
-    return exit();
+    if (hostConfirmsExit) _approvedConflictExit = (host, session, epoch);
+    try {
+      return await exit();
+    } finally {
+      _approvedConflictExit = null;
+    }
   }
 
   @override
@@ -1714,10 +1732,18 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt sessionHandle,
     required BigInt epoch,
   }) async {
-    final state = await crateApiHostStateTyped(hostHandle: hostHandle);
-    final active = state.sessions.any((session) =>
-        session.handle == sessionHandle && session.epoch == epoch && session.unlocked);
-    return active ? frb.BridgeSessionConnection.active : frb.BridgeSessionConnection.retired;
+    try {
+      final state = await crateApiHostStateTyped(hostHandle: hostHandle);
+      final active = state.sessions.any((session) =>
+          session.handle == sessionHandle && session.epoch == epoch && session.unlocked);
+      return active ? frb.BridgeSessionConnection.active : frb.BridgeSessionConnection.retired;
+    } on frb.BridgeReadError catch (error) {
+      return switch (error) {
+        frb.BridgeReadError.invalidHandle || frb.BridgeReadError.locked || frb.BridgeReadError.staleEpoch =>
+          frb.BridgeSessionConnection.retired,
+        _ => frb.BridgeSessionConnection.interrupted,
+      };
+    }
   }
 
   @override

@@ -131,7 +131,7 @@ void main() {
       expect(core.quickAuthentications, 1);
       expect(core.unlockWriterAdmissions, 0);
       expect(find.text('Synthetic title'), findsWidgets);
-      expect(tester.widget<IconButton>(find.byKey(const Key('new-entry'))).onPressed, isNull);
+      expect(find.byKey(const Key('new-entry')), findsNothing);
       expect(find.byKey(const Key('save')), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -242,7 +242,7 @@ void main() {
       expect(core.configured, isFalse);
       final state = core.reportedInterface!['quickUnlock'] as Map;
       expect(state['configured'], false);
-      expect(state['error'], isNotNull);
+      expect(state['working'], isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

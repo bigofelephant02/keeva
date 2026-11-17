@@ -360,10 +360,14 @@ void main() {
     const linux = MethodChannel('test/linux-document-scope-race');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final pending = Completer<int>();
+    final started = Completer<void>();
     final calls = <String>[];
     messenger.setMockMethodCallHandler(linux, (call) async {
       calls.add(call.method);
-      if (call.method == 'prepareDocumentSaveScope') return pending.future;
+      if (call.method == 'prepareDocumentSaveScope') {
+        started.complete();
+        return pending.future;
+      }
       expect(call.arguments, {
         'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17, 'registration': 23,
       });
@@ -376,6 +380,7 @@ void main() {
     );
     final first = expectLater(access.scope(session), stale);
     final second = expectLater(access.scope(session), stale);
+    await started.future;
     final close = access.close(session);
     pending.complete(23);
     await Future.wait([first, second, close]);

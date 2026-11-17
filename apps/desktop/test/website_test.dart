@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/entry_website_action.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
-import 'package:keeplune/application/vault_workspace_layout.dart';
 import 'package:keeplune/main.dart';
-import 'package:keeplune_ui/keeplune_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keeplune/platform/composition.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'secure_input_test.dart' show InputHost;
@@ -152,7 +152,10 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(coreChannel, core.handle);
-        await tester.pumpWidget(KeepluneApp(home: buildVaultWindow()));
+        await tester.pumpWidget(ProviderScope(
+          overrides: [platformServicesProvider.overrideWithValue(syntheticMacosHost(nativeInputs: true))],
+          child: KeepluneApp(home: buildVaultWindow()),
+        ));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('open')));
         await tester.pumpAndSettle();
@@ -165,24 +168,22 @@ void main() {
         });
         await host.event(passwordSlot, 'submitted');
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Synthetic title'));
+        expect(find.byKey(const Key('error')), findsNothing);
+        await tester.tap(find.byKey(const Key('entry-0')));
         await tester.pumpAndSettle();
-        expect(find.byType(VaultWorkspaceToolbar), findsOneWidget);
-        expect(find.byTooltip('显示或隐藏侧边栏'), findsOneWidget);
-        expect(find.byTooltip('新建条目'), findsOneWidget);
+        expect(find.byKey(const Key('workspace-sidebar')), findsOneWidget);
+        expect(find.byKey(const Key('new-entry')), readOnly ? findsNothing : findsOneWidget);
         expect(core.geometryCalls, isEmpty);
         final favorite = find.descendant(
           of: find.byKey(const Key('favorite-entry')),
           matching: find.byType(Icon),
         );
-        final edit = find.descendant(
-          of: find.byKey(const Key('edit-entry-workspace')),
-          matching: find.byType(Icon),
-        );
-        expect(
-          tester.getCenter(edit).dy,
-          closeTo(tester.getCenter(favorite).dy, 0.5),
-        );
+        final edit = find.byKey(const Key('edit-entry-workspace'));
+        if (readOnly) {
+          expect(edit, findsNothing);
+        } else {
+          expect(tester.getCenter(edit).dy, closeTo(tester.getCenter(favorite).dy, 0.5));
+        }
         final more = find.descendant(
           of: find.byKey(const Key('entry-more-actions')),
           matching: find.byType(Icon),
@@ -247,15 +248,14 @@ void main() {
     },
   );
 
-  testWidgets('read-only entry retains a discoverable disabled edit action', (
+  testWidgets('read-only entry omits the edit action and still shows detail', (
     tester,
   ) async {
     final core = WebsiteCore()..readOnly = true;
     await prepare(tester, core);
     final edit = find.byKey(const Key('edit-entry-workspace'));
-    expect(edit, findsOneWidget);
-    expect(tester.widget<KButton>(edit).onPressed, isNull);
-    expect(find.byTooltip('当前密码库为只读，无法编辑条目'), findsOneWidget);
+    expect(edit, findsNothing);
+    expect(find.byKey(const Key('entry-more-actions')), findsOneWidget);
   });
 
   testWidgets('website action sends identity only and reads no value into UI', (

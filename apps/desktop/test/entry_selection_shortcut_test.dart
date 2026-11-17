@@ -63,9 +63,8 @@ class DeferredRecycleSelectionCore extends SyntheticCore {
   Future<Object?> handle(MethodCall call) async {
     if (call.method == 'syntheticVaultSettings' && settingsPending != null) {
       heldSettingsReads++;
-      final result = await super.handle(call);
       await settingsPending!.future;
-      return result;
+      return super.handle(call);
     }
     return super.handle(call);
   }
@@ -83,7 +82,7 @@ void main() {
       });
       await prepare(tester, core);
       final oldSelection = stamp(core);
-      await tester.tap(find.byKey(const Key('entry-1')));
+      await tester.tap(find.text('Synthetic second entry'));
       await tester.pumpAndSettle();
       expect(stamp(core)['entryActionStamp'], isNot(oldSelection['entryActionStamp']));
       core.settingsPending = Completer<void>();
@@ -199,10 +198,12 @@ void main() {
   testWidgets(
     'native edit menu uses the same selection command and rejects stale stamps',
     (tester) async {
-      final core = SyntheticCore();
+      final core = SyntheticCore()..created.add({
+        'id': 'second', 'title': 'Synthetic second entry', 'username': 'synthetic',
+      });
       await prepare(tester, core);
       final old = stamp(core);
-      await tester.tap(find.byKey(const Key('entry-0')));
+      await tester.tap(find.text('Synthetic second entry'));
       await tester.pumpAndSettle();
       await menu(tester, core, 'entryEditRequested', captured: old);
       expect(find.byKey(const Key('workspace-save')), findsNothing);
@@ -211,15 +212,13 @@ void main() {
     },
   );
   testWidgets(
-    'CmdBackspace confirms trash and persists one selected entry once',
+    'CmdBackspace trashes and persists one selected entry once',
     (tester) async {
       final core = SyntheticCore();
       await prepare(tester, core);
       await recycleKey(tester);
-      expect(find.byKey(const Key('confirm-recycle')), findsOneWidget);
-      expect(core.mutations, 0);
-      await tester.tap(find.byKey(const Key('confirm-recycle')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      expect(core.mutations, 1);
       expect(core.lastMutation, {'kind': 'trash_entry', 'id': 'synthetic-id'});
       expect(core.entryDeleted, false);
       expect(core.saves, 1);
@@ -239,13 +238,15 @@ void main() {
     },
   );
   testWidgets(
-    'disabling recycling while confirmation is open blocks the trash-only commit',
+    'disabling recycling during planning blocks the trash-only commit',
     (tester) async {
-      final core = SyntheticCore();
+      final core = DeferredRecycleSelectionCore();
       await prepare(tester, core);
+      core.settingsPending = Completer<void>();
       await recycleKey(tester);
+      expect(core.heldSettingsReads, 1);
       core.recycleBinEnabled = false;
-      await tester.tap(find.byKey(const Key('confirm-recycle')));
+      core.settingsPending!.complete();
       await tester.pumpAndSettle();
       expect(find.textContaining('回收站已关闭'), findsOneWidget);
       expect(core.mutations, 0);

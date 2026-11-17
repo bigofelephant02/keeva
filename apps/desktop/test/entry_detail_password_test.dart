@@ -18,6 +18,7 @@ import 'package:keeplune/totp_setup_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/entry_presentation.dart';
+import 'package:keeplune/vault_detail_field.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/application/workspace_entry_detail.dart';
 import 'package:keeplune/src/rust/api.dart';
@@ -35,7 +36,18 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
     () => true,
   );
 
+  @override
+  bool get canCopy => true;
+
   String get entryId => recycled ? 'recycled-entry' : website ? 'entry' : 'synthetic-entry';
+
+  @override
+  Future<BridgeSessionWriteState> writeState({
+    required bool Function() isCommandCurrent,
+  }) async => BridgeSessionWriteState(
+    epoch: BigInt.one, revision: BigInt.one, dirty: false, canSave: false,
+    canEditGroupTags: false, needsRecovery: false, readOnlyReasons: const [],
+  );
 
   @override
   Future<page.BridgeEntryPage> entries(
@@ -54,6 +66,20 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
     epoch: BigInt.one, revision: BigInt.one, offset: BigInt.zero,
     total: BigInt.zero, groups: const [],
   );
+
+  @override
+  Future<BridgeGroupSlice> workspaceGroups({
+    required int count,
+    List<String> previousIDs = const [],
+    BigInt? previousRevision,
+    int? previousTotal,
+  }) async {
+    final page = await groups(previousIDs.length);
+    return BridgeGroupSlice(
+      groups: page.groups, revision: page.revision, total: page.total,
+      append: previousIDs.isNotEmpty,
+    );
+  }
 
   final bool recycled, website;
   bool failDetail = false;
@@ -206,7 +232,7 @@ class _PublishedEntry extends ChangeNotifier implements VaultEntryUseCase, Vault
 class _WorkspacePreferences implements PreferenceReader {
   const _WorkspacePreferences();
   @override
-  Future<Map<String, dynamic>> read() async => {};
+  Future<Map<String, dynamic>> read() async => {'restoreNavigation': false};
 }
 
 Widget productionWorkspace(RustVaultWorkspaceAccess access) {
@@ -433,12 +459,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(access.launches, [('entry', 1)]);
 
-    await tester.tap(find.bySemanticsLabel('复制网址'));
+    final urlRow = find.ancestor(
+      of: find.byKey(const Key('open-entry-url')),
+      matching: find.byType(VaultDetailField),
+    );
+    await tester.tap(find.descendant(of: urlRow, matching: find.byWidgetPredicate((widget) => widget is KIconButton && widget.tooltip == '复制')));
     await tester.pump();
     expect(access.copies, [('entry', 'URL', 1)]);
   });
 
-  testWidgets('shows an unfilled password without reading or offering actions', (
+  testWidgets('omits an unfilled password without reading or offering actions', (
     tester,
   ) async {
     final access = _UsernameOnlyAccess();
@@ -454,27 +484,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('entry-0')));
     await tester.pumpAndSettle();
-    final edit = tester.widget<KButton>(find.byKey(const Key('edit-entry-workspace')));
-    expect(edit.onPressed, isNull);
+    expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
 
     expect(find.text('synthetic-user'), findsOneWidget);
     expect(find.text(entryTypeField), findsNothing);
-    final passwordRow = find.ancestor(
-      of: find.text('未填写'),
-      matching: find.byType(KDetailField),
-    );
-    expect(passwordRow, findsOneWidget);
-    expect(
-      find.descendant(of: passwordRow, matching: find.text('密码')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: passwordRow, matching: find.byType(KIconButton)),
-      findsNothing,
-    );
+    expect(find.text('密码'), findsNothing);
     expect(access.reads, ['UserName']);
 
-    await tester.tap(find.bySemanticsLabel('复制用户名'));
+    await tester.tap(find.byWidgetPredicate((widget) => widget is KIconButton && widget.tooltip == '复制'));
     await tester.pumpAndSettle();
     expect(access.copies, [('synthetic-entry', 'UserName', 1)]);
   });

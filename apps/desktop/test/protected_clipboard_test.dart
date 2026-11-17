@@ -167,8 +167,12 @@ void main() {
         codec,
         Transport((_, data) async {
           final call = codec.decodeMethodCall(data!);
+          if (call.method == 'clipboardNoticeSeconds') {
+            return codec.encodeSuccessEnvelope(null);
+          }
           if (call.method == 'clipboardContext')
             return codec.encodeSuccessEnvelope('context');
+          expect(call.method, 'copyText');
           writes.add(Map.from(call.arguments as Map));
           return codec.encodeSuccessEnvelope(true);
         }),
@@ -276,10 +280,14 @@ void main() {
               codec,
               Transport((_, data) async {
                 final call = codec.decodeMethodCall(data!);
+                if (call.method == 'clipboardNoticeSeconds') {
+                  return codec.encodeSuccessEnvelope(null);
+                }
                 if (call.method == 'clipboardContext')
                   return delay
                       ? pending.future
                       : codec.encodeSuccessEnvelope('new-context');
+                expect(call.method, 'copyText');
                 writes++;
                 expect((call.arguments as Map)['context'], 'new-context');
                 return codec.encodeSuccessEnvelope(true);
@@ -394,6 +402,8 @@ void main() {
       await startEdit(tester, field: 'Password');
       await tester.tap(find.byTooltip('显示密码'));
       await tester.pump();
+      await tester.tap(find.byKey(const Key('workspace-Password')));
+      await tester.pump();
       String? copied;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -427,6 +437,10 @@ void main() {
       await tester.pump();
       expect(copied, isNull);
       await tester.tap(find.byTooltip('显示密码'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('workspace-Password')));
+      await tester.pump();
+      await editingCommand('selectAll', 'synthetic-context');
       await tester.pump();
       await editingCommand('cut', 'synthetic-context');
       await tester.pump();

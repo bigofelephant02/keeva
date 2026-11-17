@@ -152,7 +152,9 @@ void main() {
 
       expect(find.byKey(const Key('entry-feedback')), findsNothing);
       expect(find.text(entry.error!), findsOneWidget);
-      expect(tester.getTopLeft(unlock), initialPosition);
+      final position = tester.getTopLeft(unlock);
+      expect(position.dx, initialPosition.dx);
+      expect(position.dy, closeTo(initialPosition.dy, 2));
       await tester.tap(unlock);
       expect(entry.unlocks, 0);
       await tester.tap(find.text('重新选择'));

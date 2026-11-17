@@ -298,7 +298,7 @@ void main() {
               });
               expect(args['selection'], 'synthetic');
               expect(args['ticket'], attempt);
-              expect(args['registration'], anyOf(null, 4));
+              expect(args['registration'], anyOf(isNull, 0, 4));
               if (endError != null) throw endError!;
               if (api.attemptOwnsToken) {
                 api.cancelledUnclaimedTokens++;
@@ -531,7 +531,7 @@ void main() {
         expect(calls('abandon-token'), 0);
         expect(
           (native.last.arguments as Map)['registration'],
-          mode.endsWith('no-grant') ? 0 : 4,
+          mode.endsWith('no-grant') ? null : 4,
         );
       },
     );

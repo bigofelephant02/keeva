@@ -86,6 +86,10 @@ Widget preferencesFixtureApp() {
           entryMetadataStore: host.entryMetadataStore,
           preferences: const SyntheticPreferenceStorage(coreChannel),
           safeWriteAccess: host.safeWriteAccess,
+          recoveryReadAccess: host.recoveryReadAccess,
+          systemLockEvents: host.systemLockEvents,
+          revokeVaultSessions: host.revokeVaultSessions,
+          secureInput: host.secureInput,
           workspaceWindow: host.workspaceWindow,
         ),
       ),
@@ -292,7 +296,7 @@ void main() {
     await setup(tester, backend);
     await openPreferences(tester);
     await choose(tester, 'appearance-preference', '浅色');
-    expect(find.text('无法保存设置，请重试'), findsOneWidget);
+    expect(find.text(AppPreferences.saveUnconfirmedMessage), findsOneWidget);
     backend.fail = false;
     await tester.ensureVisible(find.text('重试保存'));
     await tester.tap(find.text('重试保存'));

@@ -60,16 +60,16 @@ Future<void> finish(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'recycle automatically saves submitted changes before confirmation',
+    'recycle saves submitted changes before directly moving the selected entry',
     (tester) async {
       final core = SettingsCore();
       await prepare(tester, core);
       core.dirty = true;
       await openEntryAction(tester, '移入回收站');
-      expect(find.byKey(const Key('confirm-recycle')), findsOneWidget);
-      expect(core.settingsReads, 2);
-      expect(core.mutations, 0);
-      expect(core.saves, 1);
+      expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+      expect(core.mutations, 1);
+      expect(core.saves, 2);
+      expect(core.entryRecycled, isTrue);
       await finish(tester);
     },
   );
@@ -453,9 +453,7 @@ void main() {
     await nativeSettings(tester, core);
     expect(core.saves, 1);
     expect(core.dirty, isFalse);
-    // Safe-save reads the verified title, then settings takes its own
-    // snapshot after the write completes.
-    expect(core.settingsReads, 2);
+    expect(core.settingsReads, 1);
     expect(find.byType(VaultSettingsDialog), findsOneWidget);
     expect(
       tester
@@ -484,7 +482,7 @@ void main() {
       core.failSave = false;
       await nativeSettings(tester, core);
       expect(core.saves, 2);
-      expect(core.settingsReads, 2);
+      expect(core.settingsReads, 1);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       await finish(tester);
     },
@@ -506,7 +504,7 @@ void main() {
       expect(core.saves, 1);
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();
-      expect(core.settingsReads, 2);
+      expect(core.settingsReads, 1);
       expect(find.byType(VaultSettingsDialog), findsOneWidget);
       await finish(tester);
     },

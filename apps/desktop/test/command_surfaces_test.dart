@@ -90,6 +90,7 @@ void main() {
         find.byKey(const Key('new-name')),
         'Synthetic group',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pump();
       core.mutationCompletion!.complete(null);

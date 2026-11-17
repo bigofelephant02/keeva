@@ -26,6 +26,7 @@ void main() {
     expect(page!.entries.single, {
       'id': 'synthetic-id',
       'title': 'Synthetic title',
+      'titleGroup': null,
       'username': 'synthetic-user',
       'iconIndex': 1,
       'entryType': 'login',

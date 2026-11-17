@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/save_conflict_dialog.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, switchVault;
 import 'flutter_test_config.dart' show syntheticRustApi;
@@ -18,12 +17,14 @@ void main() {
         find.byKey(const Key('new-name')),
         'Synthetic receipt group',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       final accepted = syntheticRustApi.safeSaveExpectedRevisions.last;
       expect(core.mutations, 1);
       core.historyRevision = accepted.toInt() + 20;
       core.failSave = false;
+      await tester.pump();
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
@@ -35,7 +36,7 @@ void main() {
     },
   );
   testWidgets(
-    'switching vaults retries the retained group save receipt',
+    'switching vaults cannot save a newer revision through a retained group receipt',
     (tester) async {
       final core = SyntheticCore()..failSave = true;
       await prepare(tester, core);
@@ -46,6 +47,7 @@ void main() {
         find.byKey(const Key('new-name')),
         'Synthetic retained receipt',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('apply-create')));
       await tester.pumpAndSettle();
       final accepted = syntheticRustApi.safeSaveExpectedRevisions.last;
@@ -53,16 +55,14 @@ void main() {
       await tester.pumpAndSettle();
       core.historyRevision = accepted.toInt() + 20;
       core.failSave = false;
-      core.conflictSave = true;
       final opens = core.opens;
       await switchVault(tester);
       await tester.pumpAndSettle();
       expect(core.mutations, 1);
       expect(core.opens, opens);
       expect(core.dirty, isTrue);
-      expect(find.byType(SaveConflictDialog), findsOneWidget);
+      expect(find.text('修改版本已更新，请刷新后重试'), findsOneWidget);
       expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(firstSave), [
-        accepted,
         accepted,
       ]);
       await tester.pumpWidget(const SizedBox.shrink());

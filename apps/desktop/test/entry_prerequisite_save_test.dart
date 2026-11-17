@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show openEntryAction, prepare;
 import 'history_restore_save_test.dart'
@@ -106,6 +107,15 @@ void main() {
           );
           await tester.pumpAndSettle();
         } else {
+          if (task == 'create') {
+            await tester.tap(find.descendant(
+              of: find.byKey(const Key('error')),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is KIconButton && widget.tooltip == '关闭',
+              ),
+            ));
+            await tester.pumpAndSettle();
+          }
           await trigger(tester, task);
         }
         expect(core.saves, workspace(task) ? 2 : 3);

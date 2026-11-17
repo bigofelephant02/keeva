@@ -8,6 +8,7 @@ import 'package:keeplune/main.dart';
 import 'package:keeplune/platform/composition.dart';
 
 import 'history_restore_save_test.dart' show nativeEvent;
+import 'editing_test.dart' show SyntheticCore, prepare;
 import 'synthetic_macos_host.dart';
 
 Widget macosVault() => ProviderScope(
@@ -21,24 +22,16 @@ Widget macosVault() => ProviderScope(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('a failed system lock requests explicit session revocation', (tester) async {
-    var revocations = 0;
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(coreChannel, (call) async {
-      if (call.method == 'lock') {
-        revocations++;
-        return true;
-      }
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
-    await tester.pumpWidget(macosVault());
-    await tester.pumpAndSettle();
-
+  testWidgets('an unconfirmed system lock retires the workspace and requires reopening', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    final reads = core.pageReads;
     await nativeEvent(tester, const MethodCall('lockRevocationFailed'));
     await tester.pumpAndSettle();
 
-    expect(revocations, 1);
+    expect(find.byKey(const Key('entry-0')), findsNothing);
+    expect(find.text('无法确认密码库已锁定，请重新打开密码库。'), findsOneWidget);
+    expect(core.pageReads, reads);
   });
 
   testWidgets('lock releases a late native file selection', (tester) async {
@@ -121,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Original'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('切换密码库'));
+    await tester.tap(find.byKey(const Key('vault-switch-trigger')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('打开其他密码库…'));
     await tester.pump();
@@ -237,6 +230,14 @@ void main() {
                 'recovery': 0,
                 'read_only': true,
               };
+            case 'prepareRecoveryReadScope':
+              return {'host': 2, 'source': 1, 'registration': 31, 'selection': 'synthetic'};
+            case 'syntheticRecoveryState':
+              return 0;
+            case 'closeRecoveryReadScope':
+            case 'endUnlockEditingScope':
+            case 'lock':
+              return true;
             case 'prepareUnlock':
               return {
                 'host': 2,

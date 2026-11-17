@@ -29,14 +29,17 @@ void main() {
       core.dirty = true;
       await invokeCommand(tester, task);
       await tester.pumpAndSettle();
-      expect(core.saves, 1);
-      expect(core.mutations, 0);
       if (task == 'move') {
+        expect(core.saves, 1);
+        expect(core.mutations, 0);
         await tester.tap(find.byKey(const ValueKey('move-target-root')));
         await tester.pumpAndSettle();
+        await tester.tap(confirmation(task));
+        await tester.pumpAndSettle();
+      } else {
+        expect(confirmation(task), findsNothing);
+        expect(core.entryRecycled, isTrue);
       }
-      await tester.tap(confirmation(task));
-      await tester.pumpAndSettle();
       expect(core.saves, 2);
       expect(core.mutations, 1);
       expect(core.dirty, isFalse);
@@ -60,9 +63,16 @@ void main() {
         core.failSave = false;
         await invokeCommand(tester, task);
         await tester.pumpAndSettle();
-        expect(core.saves, 2);
-        expect(core.mutations, 0);
-        expect(confirmation(task), findsOneWidget);
+        if (task == 'move') {
+          expect(core.saves, 2);
+          expect(core.mutations, 0);
+          expect(confirmation(task), findsOneWidget);
+        } else {
+          expect(core.saves, 3);
+          expect(core.mutations, 1);
+          expect(core.entryRecycled, isTrue);
+          expect(confirmation(task), findsNothing);
+        }
         await finish(tester);
       },
     );

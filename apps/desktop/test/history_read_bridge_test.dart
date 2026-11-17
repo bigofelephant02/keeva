@@ -207,6 +207,7 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final copies = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'clipboardNoticeSeconds') return null;
       copies.add(call);
       return true;
     });
@@ -245,6 +246,7 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final copies = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'clipboardNoticeSeconds') return null;
       copies.add(call);
       return true;
     });
@@ -253,7 +255,7 @@ void main() {
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,
-      content: VaultWorkspaceContent(clipboard: relay),
+      content: VaultWorkspaceContent(clipboard: relay, clipboardSeconds: () => 30),
     );
     api.completing = () {
       relay.invalidate();

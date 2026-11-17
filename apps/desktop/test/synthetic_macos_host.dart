@@ -71,7 +71,21 @@ class SyntheticSecureInput implements SecureInputAccess {
   const SyntheticSecureInput();
 
   @override
-  Widget concealedField(TextField field, {required String label}) => field;
+  Widget concealedField(TextField field, {required String label}) =>
+      Builder(builder: (context) {
+        var hasLabel = field.decoration?.label != null || field.decoration?.labelText != null;
+        if (!hasLabel) {
+          context.visitAncestorElements((element) {
+            final ancestor = element.widget;
+            if (ancestor is Semantics && ancestor.properties.label == label) {
+              hasLabel = true;
+              return false;
+            }
+            return true;
+          });
+        }
+        return hasLabel ? field : Semantics(label: label, child: field);
+      });
 
   @override
   bool hasFocus(BuildContext context) => false;

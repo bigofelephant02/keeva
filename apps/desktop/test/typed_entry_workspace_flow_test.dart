@@ -94,6 +94,7 @@ void main() {
       find.byKey(const Key('workspace-Title')),
       'Synthetic recovery candidate',
     );
+    await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pumpAndSettle();
 
@@ -117,6 +118,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic committed workspace',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(core.saves, 1);
@@ -202,6 +204,7 @@ void main() {
             find.byKey(const Key('workspace-Title')),
             'Synthetic lost acknowledgement',
           );
+          await tester.pump();
           await tester.tap(find.byKey(const Key('workspace-save')));
           await tester.pumpAndSettle();
           expect(find.text('修改已保留，但无法确认是否完成保存，请重试保存'), findsOneWidget);
@@ -211,6 +214,7 @@ void main() {
                 .onPressed,
             isNotNull,
           );
+          await tester.pump();
           await tester.tap(find.byKey(const Key('workspace-save')));
           await tester.pumpAndSettle();
           expect(core.fieldEdits, 1);
@@ -236,6 +240,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Synthetic uncertain draft',
       );
+      await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pumpAndSettle();
       expect(find.text('无法确认提交结果，请关闭后重新打开密码库核对'), findsOneWidget);

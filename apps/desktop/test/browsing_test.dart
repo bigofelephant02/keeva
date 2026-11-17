@@ -48,8 +48,16 @@ void main() {
     'syntheticLastOpened' => null,
     'preferences' => {'restoreRecentVault': false},
     'clipboardContext' => 'synthetic-context',
-    'adoptSelection' || 'syntheticRemember' => true,
+    'adoptSelection' || 'syntheticRemember' || 'interfaceState' => true,
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
+    'prepareRecoveryReadScope' => {
+      'host': 2,
+      'source': 1,
+      'registration': 67,
+      'selection': 'synthetic',
+    },
+    'closeRecoveryReadScope' || 'endUnlockEditingScope' || 'lock' => true,
+    'syntheticRecoveryState' => 0,
     'prepareUnlock' => {
       'host': 2,
       'source': 1,
@@ -96,7 +104,7 @@ void main() {
     (tester) async {
       await prepare(tester, (method, args) async => base(method, args));
       expect(find.byKey(const Key('filter')), findsOneWidget);
-      expect(find.text('密码库'), findsWidgets);
+      expect(find.byKey(const Key('workspace-vault-actions')), findsOneWidget);
       final sidebar = find.byKey(const Key('sidebar-pane'));
       final originalWidth = tester.getSize(sidebar).width;
       await tester.drag(
@@ -116,16 +124,16 @@ void main() {
       expect(find.text('打开密码库…'), findsOneWidget);
       await tester.tapAt(const Offset(200, 400));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('workspace-sidebar')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('workspace-sidebar')));
+      await tester.tap(find.text('分组'));
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.text('全部条目'), findsOneWidget);
       expect(find.byKey(const Key('filter')), findsNothing);
-      await tester.tap(find.byTooltip('返回'));
+      await tester.tap(find.text('密码库').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('entry-0')));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('返回'), findsOneWidget);
+      expect(find.byKey(const Key('workspace-sidebar')), findsOneWidget);
       expect(find.byKey(const Key('filter')), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -234,10 +242,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('复制'));
       await tester.pumpAndSettle();
-      expect(copy, {
-        'context': 'synthetic-context',
-        'text': 'synthetic copied field',
-      });
+      expect(copy, containsPair('context', 'synthetic-context'));
+      expect(copy, containsPair('text', 'synthetic copied field'));
+      expect(
+        (copy!['notAfterUnixSeconds'] as int) -
+            (copy!['notBeforeUnixSeconds'] as int),
+        30,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

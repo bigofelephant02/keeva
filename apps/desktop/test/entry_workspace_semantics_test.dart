@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/platform/composition.dart';
+import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,22 +27,16 @@ List<SemanticsNode> allNodes(SemanticsNode anchor) {
 }
 
 SemanticsNode action(WidgetTester tester, String label) {
-  final anchor = tester.getSemantics(
-    find.byKey(const Key('open-password-generator')),
-  );
-  final nodes = allNodes(anchor)
-      .where(
-        (node) =>
-            node.getSemanticsData().label == label &&
-            node.getSemanticsData().flagsCollection.isButton,
-      )
-      .toList();
-  expect(
-    nodes.length,
-    1,
-    reason: 'each field action must own exactly one named button node: $label',
-  );
-  return nodes.single;
+  final finder = switch (label) {
+    '生成密码' => find.byKey(const Key('open-password-generator')),
+    '移除密码' => find.byKey(const Key('workspace-remove-Password')),
+    _ => find.byWidgetPredicate((widget) => widget is KIconButton && widget.tooltip == label),
+  };
+  expect(finder, findsOneWidget);
+  final node = tester.getSemantics(find.descendant(of: finder, matching: find.byType(TextButton)));
+  expect(node.getSemanticsData().label, label);
+  expect(node.getSemanticsData().flagsCollection.isButton, isTrue);
+  return node;
 }
 
 Future<void> activate(WidgetTester tester, SemanticsNode node) async {
@@ -103,7 +98,7 @@ void main() {
         await workspace(tester, (core, host) async {
           final generate = action(tester, '生成密码'),
               show = action(tester, '显示密码'),
-              more = action(tester, '密码操作');
+              more = action(tester, '移除密码');
           expect({generate.id, show.id, more.id}.length, 3);
           expect(
             allNodes(generate).any(
@@ -135,13 +130,8 @@ void main() {
             ),
             false,
           );
-          await activate(tester, action(tester, '密码操作'));
-          expect(
-            find.byKey(const Key('workspace-remove-Password')),
-            findsOneWidget,
-          );
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-          await tester.pumpAndSettle();
+          await activate(tester, action(tester, '移除密码'));
+          expect(find.byKey(const Key('workspace-Password')), findsNothing);
           expect(core.fieldEdits, 0);
           expect(core.saves, 0);
         }, width: width);
@@ -182,9 +172,10 @@ void main() {
           'Synthetic semantics state',
         );
         await tester.ensureVisible(find.byKey(const Key('workspace-save')));
+        await tester.pump();
         await tester.tap(find.byKey(const Key('workspace-save')));
         await tester.pumpAndSettle();
-        final generate = action(tester, '生成密码'), more = action(tester, '密码操作');
+        final generate = action(tester, '生成密码'), more = action(tester, '移除密码');
         expect(
           generate.getSemanticsData().hasAction(SemanticsAction.tap),
           false,

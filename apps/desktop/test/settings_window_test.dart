@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:keeplune/preferences_dialog.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/settings_window_access.dart';
+import 'synthetic_preference_storage.dart';
 import 'package:keeplune/settings_window.dart';
 import 'synthetic_macos_host.dart';
 
@@ -193,10 +195,19 @@ void main() {
     tester,
   ) async {
     var open = false;
+    const channel = MethodChannel('test/inline-preferences');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'readPreferences');
+      return jsonEncode(const AppPreferences().toMap());
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(ProviderScope(
       overrides: [
         platformServicesProvider.overrideWithValue(
-          createPlatformServices(TargetPlatform.windows),
+          PlatformServices(
+            preferences: const SyntheticPreferenceStorage(channel),
+          ),
         ),
       ],
       child: KeeluneAppShell(
@@ -217,7 +228,7 @@ void main() {
     await tester.tap(find.text('打开设置'));
     await tester.pumpAndSettle();
     expect(find.byType(PreferencesAutosaveDialog), findsOneWidget);
-    expect(find.byKey(const Key('backup-enabled')), findsNothing);
+    expect(find.byKey(const Key('backup-enabled')), findsOneWidget);
     expect(find.byKey(const Key('settings-browse-backups')), findsNothing);
     expect(open, isTrue);
     await tap(tester, find.text('关闭'));
@@ -247,7 +258,7 @@ void main() {
     expect(find.byKey(const Key('save-preferences')), findsNothing);
     await tap(tester, find.byKey(const Key('restore-navigation-preference')));
     expect(attempts.single.restoreNavigation, isTrue);
-    expect(find.text('无法保存设置，请重试'), findsOneWidget);
+    expect(find.text(AppPreferences.saveUnconfirmedMessage), findsOneWidget);
     await tap(tester, find.text('重试保存'));
     expect(attempts.length, 2);
     expect(attempts.last.restoreNavigation, isTrue);

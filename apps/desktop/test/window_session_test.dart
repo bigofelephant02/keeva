@@ -127,17 +127,22 @@ void main() {
       name: 'Original.kdbx',
     ));
     final revocation = Completer<void>();
+    final started = Completer<void>();
     final lock = controller.finishLock(
       retire: () {
         controller.retireSession(retainSelection: true);
         return null;
       },
       isWindowActive: () => true,
-      revoke: () => revocation.future,
+      revoke: () {
+        started.complete();
+        return revocation.future;
+      },
       onRevoking: (_) {},
       onFailure: (_) => fail('The retired selection cannot report a failure'),
       inspectRecovery: null,
     );
+    await started.future;
     final operation = controller.value.operation;
     controller.publishSelection(const VaultLocation(
       selection: 'new-selection',
