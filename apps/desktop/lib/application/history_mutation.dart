@@ -1,13 +1,14 @@
 import 'package:flutter/services.dart';
 
 import '../history_dialog.dart';
+import '../src/rust/api.dart' show BridgeMutationFailureKind, classifyMutationFailure;
 import 'accepted_mutation_save.dart';
 
 /// Keeps the exact history target and accepted revision through save retries.
 class HistoryMutation {
   final receipt = AcceptedMutationSaveCoordinator();
   (bool, int, int)? _target;
-  bool get staged => _target != null;
+  bool get staged => receipt.pendingRevision != null;
 
   Future<HistoryRestoreSaveResult> apply({
     required int index,
@@ -65,7 +66,10 @@ class HistoryMutation {
         onUnconfirmed?.call();
         return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
       }
-      if (staged && error.code == 'external_modification') onConflict();
+      if (classifyMutationFailure(accepted: staged, code: error.code) ==
+          BridgeMutationFailureKind.sourceConflict) {
+        onConflict();
+      }
       return failed(
         historyErrorMessage(error, staged: staged, deleting: deleting),
       );
