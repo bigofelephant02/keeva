@@ -47,6 +47,10 @@ impl Owner {
         !self.retired && self.tokens.contains(token)
     }
 
+    pub(crate) fn is_retired(&self) -> bool {
+        self.retired
+    }
+
     pub(crate) fn transfer(&mut self, token: &str) -> bool {
         self.tokens.remove(token)
     }
@@ -131,12 +135,12 @@ async fn finish(
     Ok(true)
 }
 
-pub(crate) async fn enqueue(
+fn queue_retirement(
     scope: Scope,
     tokens: Vec<String>,
     discard: Discard,
     close: Option<Close>,
-) -> Result<(), BridgeReadError> {
+) -> Result<Option<Arc<Retirement>>, BridgeReadError> {
     let pending = Arc::new(Retirement {
         scope,
         effects: AsyncMutex::new(Effects {
@@ -145,16 +149,35 @@ pub(crate) async fn enqueue(
             close,
         }),
     });
-    {
-        let mut queue = PENDING.lock().map_err(|_| BridgeReadError::Internal)?;
-        if !live(&pending.scope) {
-            return Ok(());
-        }
-        queue.push(pending.clone());
+    let mut queue = PENDING.lock().map_err(|_| BridgeReadError::Internal)?;
+    if !live(&pending.scope) {
+        return Ok(None);
     }
+    queue.push(pending.clone());
+    Ok(Some(pending))
+}
+
+pub(crate) fn defer_close(scope: Scope, close: Close) -> Result<(), BridgeReadError> {
+    queue_retirement(
+        scope,
+        Vec::new(),
+        Box::new(|_| Box::pin(std::future::ready(true))),
+        Some(close),
+    )?;
+    Ok(())
+}
+
+pub(crate) async fn enqueue(
+    scope: Scope,
+    tokens: Vec<String>,
+    discard: Discard,
+    close: Option<Close>,
+) -> Result<(), BridgeReadError> {
     // Failure leaves the exact job in Rust. The next scope acquisition
     // retries it before borrowing any new writer for this session.
-    let _ = finish(&pending, live).await?;
+    if let Some(pending) = queue_retirement(scope, tokens, discard, close)? {
+        finish(&pending, live).await?;
+    }
     Ok(())
 }
 

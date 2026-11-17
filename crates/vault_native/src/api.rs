@@ -1078,7 +1078,7 @@ pub async fn retry_attachment_retirements(
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
-    owner: std::sync::Mutex<super::attachment_handoff::Owner>,
+    owner: flutter_rust_bridge::for_generated::futures::lock::Mutex<super::attachment_handoff::Owner>,
 }
 
 impl BridgeAttachmentHandoff {
@@ -1095,10 +1095,18 @@ impl BridgeAttachmentHandoff {
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<Option<BridgeStagedAttachment>, BridgeReadError> {
         if !current().await || !super::attachment_handoff::live(&scope) { return Ok(None) }
-        self.owner.lock().map_err(|_| BridgeReadError::Internal)?.bind_scope(scope)?;
+        {
+            let mut owner = self.owner.lock().await;
+            owner.bind_scope(scope)?;
+            if owner.is_retired() { return Ok(None) }
+        }
+        if !current().await || !super::attachment_handoff::live(&scope) { return Ok(None) }
         let Some(item) = select().await else { return Ok(None) };
-        let live = current().await && super::attachment_handoff::live(&scope);
-        let admission = self.owner.lock().map_err(|_| BridgeReadError::Internal)?.admit(&item, live);
+        let (admission, live) = {
+            let mut owner = self.owner.lock().await;
+            let live = current().await && super::attachment_handoff::live(&scope);
+            (owner.admit(&item, live), live && !owner.is_retired())
+        };
         match admission {
             super::attachment_handoff::Admission::Accepted => Ok(Some(item)),
             super::attachment_handoff::Admission::Duplicate => Ok(None),
@@ -1116,11 +1124,12 @@ impl BridgeAttachmentHandoff {
         token: String,
         discard: impl Fn(Vec<String>) -> DartFnFuture<bool>,
     ) -> Result<bool, BridgeReadError> {
-        if !self.owner.lock().map_err(|_| BridgeReadError::Internal)?.owns(&token) {
+        let mut owner = self.owner.lock().await;
+        if !owner.owns(&token) {
             return Ok(false);
         }
         if !discard(vec![token.clone()]).await { return Err(BridgeReadError::StorageUnavailable) }
-        Ok(self.owner.lock().map_err(|_| BridgeReadError::Internal)?.transfer(&token))
+        Ok(owner.transfer(&token))
     }
 
     pub async fn accept(
@@ -1128,12 +1137,13 @@ impl BridgeAttachmentHandoff {
         token: String,
         apply: impl Fn() -> DartFnFuture<Option<u64>>,
     ) -> Result<Option<u64>, BridgeReadError> {
-        if !self.owner.lock().map_err(|_| BridgeReadError::Internal)?.owns(&token) {
+        let mut owner = self.owner.lock().await;
+        if !owner.owns(&token) {
             return Ok(None);
         }
         let revision = apply().await;
         if revision.is_some() {
-            self.owner.lock().map_err(|_| BridgeReadError::Internal)?.transfer(&token);
+            owner.transfer(&token);
         }
         Ok(revision)
     }
@@ -1146,7 +1156,7 @@ impl BridgeAttachmentHandoff {
         close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     ) -> Result<(), BridgeReadError> {
         let tokens = {
-            let mut owner = self.owner.lock().map_err(|_| BridgeReadError::Internal)?;
+            let mut owner = self.owner.lock().await;
             owner.bind_scope(scope)?;
             owner.retire(consumed)
         };
@@ -4609,17 +4619,26 @@ pub async fn run_attachment_export(
     attachment_name: String,
     revision: u64,
     open: impl Fn() -> DartFnFuture<Option<BridgeAttachmentExportScope>>,
-    close: impl Fn() -> DartFnFuture<bool>,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeAttachmentExportError> {
     use BridgeAttachmentExportError as E;
+    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let mut acquired = false;
     let result = async {
+        if !is_current().await {
+            return Err(E::StaleEpoch);
+        }
+        super::attachment_handoff::retry(retirement)
+            .await
+            .map_err(|_| E::StorageUnavailable)?;
         if !is_current().await {
             return Err(E::StaleEpoch);
         }
         let Some(scope) = open().await else {
             return if is_current().await { Ok(false) } else { Err(E::StaleEpoch) };
         };
+        acquired = true;
         if scope.host != host
             || scope.session != session
             || scope.epoch != epoch
@@ -4651,8 +4670,16 @@ pub async fn run_attachment_export(
         Ok(true)
     }
     .await;
-    let closed = close().await;
-    if !closed && result.is_ok() {
+    let closed = if !acquired || close().await {
+        true
+    } else {
+        // Keep this exact destination grant for the next cleanup attempt.
+        // Never replay the export itself.
+        super::attachment_handoff::defer_close(retirement, Box::new(close))
+            .map_err(|_| E::CommitUncertain)?;
+        false
+    };
+    if matches!(result, Ok(true)) && (!closed || !is_current().await) {
         Err(E::CommitUncertain)
     } else {
         result
