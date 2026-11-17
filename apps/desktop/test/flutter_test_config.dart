@@ -1889,6 +1889,49 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeGroupSlice> crateApiQueryWorkspaceGroups({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required frb.BridgeGroupSliceRequest request,
+  }) async {
+    final target = request.count.toInt() + request.previousIds.length;
+    for (final retry in [false, true]) {
+      final ids = retry ? <String>{} : request.previousIds.toSet();
+      BigInt? revision = retry ? null : request.previousRevision;
+      BigInt? total = retry ? null : request.previousTotal;
+      final groups = <frb.BridgeGroupSummary>[];
+      try {
+        while (true) {
+          final page = await crateApiQueryGroupPage(
+            hostHandle: hostHandle,
+            sessionHandle: sessionHandle,
+            epoch: request.epoch,
+            offset: BigInt.from(ids.length),
+          );
+          if (page.epoch != request.epoch) throw frb.BridgeReadError.staleEpoch;
+          revision ??= page.revision;
+          total ??= page.total;
+          if (page.revision != revision || page.total != total ||
+              (page.groups.isEmpty && ids.length < total.toInt()) ||
+              page.groups.any((group) => !ids.add(group.id))) {
+            throw frb.BridgeReadError.conflict;
+          }
+          groups.addAll(page.groups);
+          if (ids.length >= target || ids.length >= total.toInt()) {
+            return frb.BridgeGroupSlice(
+              groups: groups, revision: revision, total: total,
+              append: !retry && request.previousIds.isNotEmpty,
+            );
+          }
+        }
+      } on frb.BridgeReadError catch (error) {
+        if (retry || error != frb.BridgeReadError.conflict) rethrow;
+      }
+    }
+    throw StateError('Unreachable synthetic group retry');
+  }
+
+  @override
   Future<frb.BridgeGroupPage> crateApiQueryGroupPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,

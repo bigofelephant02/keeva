@@ -1,3 +1,4 @@
+import '../bridge/editing_state.dart';
 import '../bridge/group_queries.dart';
 import '../group_labels.dart';
 import '../src/rust/api.dart';
@@ -13,21 +14,21 @@ class WorkspaceGroupList {
   Map<String, Map<String, dynamic>>? _pickerIndex;
   List<Map<String, dynamic>>? _pickerGroups;
   Map<String, Map<String, dynamic>> get pickerIndex => _pickerIndex ??= {
-    for (final group in groups)
-      group.id: Map.unmodifiable({
-        'id': group.id,
-        'parent': group.parent,
-        'name': group.name,
-        'path': group.path,
-        'tags': group.tags,
-        'depth': group.depth,
-        'has_children': group.hasChildren,
-        'entries': group.entries.toInt(),
-        'recycle_bin': group.recycleBin,
-        'canReceiveEntries': group.canReceiveEntries,
-        'recycled': group.recycled,
-      }),
-  };
+        for (final group in groups)
+          group.id: Map.unmodifiable({
+            'id': group.id,
+            'parent': group.parent,
+            'name': group.name,
+            'path': group.path,
+            'tags': group.tags,
+            'depth': group.depth,
+            'has_children': group.hasChildren,
+            'entries': group.entries.toInt(),
+            'recycle_bin': group.recycleBin,
+            'canReceiveEntries': group.canReceiveEntries,
+            'recycled': group.recycled,
+          }),
+      };
 
   List<Map<String, dynamic>> get pickerGroups =>
       _pickerGroups ??= List.unmodifiable(pickerIndex.values);
@@ -35,7 +36,12 @@ class WorkspaceGroupList {
   GroupLocationNode? locationNode(String id) {
     final group = index[id];
     if (group == null) return null;
-    return (parent: group.parent, name: group.name, path: group.path, depth: group.depth);
+    return (
+      parent: group.parent,
+      name: group.name,
+      path: group.path,
+      depth: group.depth
+    );
   }
 
   bool get hasMore => groups.length < total;
@@ -55,9 +61,8 @@ class WorkspaceGroupList {
     return groups.length > previous;
   }
 
-
   Future<void> load({
-    required Future<BridgeGroupPage> Function(int) read,
+    required BridgeUnlockState session,
     required bool Function() sessionIsCurrent,
     required void Function(void Function()) update,
     required void Function(Object) onFailure,
@@ -71,20 +76,19 @@ class WorkspaceGroupList {
         : groups.length;
     try {
       final page = await readWorkspaceGroups(
-        read: read,
-        isCurrent: current,
+        session,
         count: count,
-        previousIDs: more ? index.keys.toSet() : const {},
+        previousIDs: more ? index.keys.toList(growable: false) : const [],
         previousRevision: more ? _revision : null,
         previousTotal: more ? total : null,
       );
-      if (page == null || !current()) return;
+      if (!current()) return;
       update(() {
         groups = page.append ? [...groups, ...page.groups] : page.groups;
         index = {for (final group in groups) group.id: group};
         _pickerIndex = null;
         _pickerGroups = null;
-        total = page.total;
+        total = page.total.toInt();
         _revision = page.revision;
       });
     } on UnimplementedError {

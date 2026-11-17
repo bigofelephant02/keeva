@@ -71,6 +71,7 @@ mod typed_website;
 mod typed_write_state;
 mod unlock_handoff;
 mod unlock_retirement;
+mod group_projection;
 mod workspace_metadata;
 
 #[unsafe(no_mangle)]

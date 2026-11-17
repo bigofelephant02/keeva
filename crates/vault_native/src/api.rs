@@ -2346,6 +2346,30 @@ pub fn plan_recycle_restore(
     Ok(BridgeRecycleRestorePlan { choose_destination, target_group, path, root })
 }
 
+pub struct BridgeGroupSliceRequest {
+    pub epoch: u64,
+    pub count: u64,
+    pub previous_ids: Vec<String>,
+    pub previous_revision: Option<u64>,
+    pub previous_total: Option<u64>,
+}
+
+pub struct BridgeGroupSlice {
+    pub groups: Vec<BridgeGroupSummary>,
+    pub revision: u64,
+    pub total: u64,
+    pub append: bool,
+}
+
+pub fn query_workspace_groups(
+    host_handle: u64,
+    session_handle: u64,
+    request: BridgeGroupSliceRequest,
+) -> Result<BridgeGroupSlice, BridgeReadError> {
+    let epoch = request.epoch;
+    crate::group_projection::read(request, |offset| query_group_page(host_handle, session_handle, epoch, offset))
+}
+
 pub fn query_group_page(
     host_handle: u64,
     session_handle: u64,

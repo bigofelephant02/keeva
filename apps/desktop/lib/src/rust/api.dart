@@ -762,6 +762,16 @@ Future<BridgeRecycleRestorePlan> planRecycleRestore({
   choice: choice,
 );
 
+Future<BridgeGroupSlice> queryWorkspaceGroups({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BridgeGroupSliceRequest request,
+}) => RustLib.instance.api.crateApiQueryWorkspaceGroups(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  request: request,
+);
+
 Future<BridgeGroupPage> queryGroupPage({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -2976,6 +2986,69 @@ class BridgeGroupPage {
           offset == other.offset &&
           total == other.total &&
           groups == other.groups;
+}
+
+class BridgeGroupSlice {
+  final List<BridgeGroupSummary> groups;
+  final BigInt revision;
+  final BigInt total;
+  final bool append;
+
+  const BridgeGroupSlice({
+    required this.groups,
+    required this.revision,
+    required this.total,
+    required this.append,
+  });
+
+  @override
+  int get hashCode =>
+      groups.hashCode ^ revision.hashCode ^ total.hashCode ^ append.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGroupSlice &&
+          runtimeType == other.runtimeType &&
+          groups == other.groups &&
+          revision == other.revision &&
+          total == other.total &&
+          append == other.append;
+}
+
+class BridgeGroupSliceRequest {
+  final BigInt epoch;
+  final BigInt count;
+  final List<String> previousIds;
+  final BigInt? previousRevision;
+  final BigInt? previousTotal;
+
+  const BridgeGroupSliceRequest({
+    required this.epoch,
+    required this.count,
+    required this.previousIds,
+    this.previousRevision,
+    this.previousTotal,
+  });
+
+  @override
+  int get hashCode =>
+      epoch.hashCode ^
+      count.hashCode ^
+      previousIds.hashCode ^
+      previousRevision.hashCode ^
+      previousTotal.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeGroupSliceRequest &&
+          runtimeType == other.runtimeType &&
+          epoch == other.epoch &&
+          count == other.count &&
+          previousIds == other.previousIds &&
+          previousRevision == other.previousRevision &&
+          previousTotal == other.previousTotal;
 }
 
 class BridgeGroupSummary {

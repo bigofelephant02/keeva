@@ -3113,7 +3113,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     if (access == null) return;
     await groupList.load(
-      read: access.groups,
+      session: access.session,
       more: more,
       sessionIsCurrent: () => mounted && started == operation && access.active,
       update: setState,

@@ -515,6 +515,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeGroupMutation dco_decode_box_autoadd_bridge_group_mutation(dynamic raw);
 
   @protected
+  BridgeGroupSliceRequest dco_decode_box_autoadd_bridge_group_slice_request(
+    dynamic raw,
+  );
+
+  @protected
   BridgeMetadataScope dco_decode_box_autoadd_bridge_metadata_scope(dynamic raw);
 
   @protected
@@ -823,6 +828,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeGroupPage dco_decode_bridge_group_page(dynamic raw);
+
+  @protected
+  BridgeGroupSlice dco_decode_bridge_group_slice(dynamic raw);
+
+  @protected
+  BridgeGroupSliceRequest dco_decode_bridge_group_slice_request(dynamic raw);
 
   @protected
   BridgeGroupSummary dco_decode_bridge_group_summary(dynamic raw);
@@ -1633,6 +1644,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeGroupSliceRequest sse_decode_box_autoadd_bridge_group_slice_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeMetadataScope sse_decode_box_autoadd_bridge_metadata_scope(
     SseDeserializer deserializer,
   );
@@ -2031,6 +2047,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer);
+
+  @protected
+  BridgeGroupSlice sse_decode_bridge_group_slice(SseDeserializer deserializer);
+
+  @protected
+  BridgeGroupSliceRequest sse_decode_bridge_group_slice_request(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeGroupSummary sse_decode_bridge_group_summary(
@@ -3328,6 +3352,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_group_slice_request(
+    BridgeGroupSliceRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_metadata_scope(
     BridgeMetadataScope self,
     SseSerializer serializer,
@@ -3816,6 +3846,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_group_page(
     BridgeGroupPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_group_slice(
+    BridgeGroupSlice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_group_slice_request(
+    BridgeGroupSliceRequest self,
     SseSerializer serializer,
   );
 
