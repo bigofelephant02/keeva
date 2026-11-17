@@ -65,7 +65,8 @@ void main() {
       'platform-clipboard',
       codec,
       Transport((_, data) async {
-        calls.add(codec.decodeMethodCall(data!).method);
+        final method = codec.decodeMethodCall(data!).method;
+        calls.add(method);
         return codec.encodeSuccessEnvelope(true);
       }),
     );
@@ -84,7 +85,12 @@ void main() {
     expect(calls, ['clearSensitiveClipboard']);
 
     expect(await relay.copy('new'), isTrue);
-    expect(calls, ['clearSensitiveClipboard', 'copySensitiveText']);
+    expect(calls, [
+      'clearSensitiveClipboard',
+      'copySensitiveText',
+      'clipboardNoticeSeconds',
+    ]);
+    expect(relay.notice.value, isNull);
   });
 
   test('a missing revocation method fails explicitly for both transports', () async {
@@ -101,6 +107,34 @@ void main() {
       await expectLater(relay.clearOwned(), throwsA(isA<UnimplementedError>()));
       expect(relay.revision, previous + 1);
     }
+  });
+
+  test('failed clipboard withdrawal revokes the pending copy and can be retried', () async {
+    const codec = StandardMethodCodec();
+    var clears = 0;
+    final transport = Transport((_, data) async {
+      expect(codec.decodeMethodCall(data!).method, 'clearSensitiveClipboard');
+      if (++clears == 1) {
+        return codec.encodeErrorEnvelope(code: 'clipboard_unavailable');
+      }
+      return codec.encodeSuccessEnvelope(true);
+    });
+    final relay = ClipboardRelay.forTransport(
+      ChannelSensitiveClipboard(MethodChannel('clipboard-retry', codec, transport)),
+    );
+    final readStarted = Completer<void>();
+    final fieldReady = Completer<void>();
+    final pending = relay.withCopyAuthority((current) async {
+      readStarted.complete();
+      await fieldReady.future;
+      return current() && await relay.copy('synthetic');
+    });
+    await readStarted.future;
+    await expectLater(relay.clearOwned(), throwsA(isA<PlatformException>()));
+    fieldReady.complete();
+    expect(await pending, isNull);
+    await relay.clearOwned();
+    expect(clears, 2);
   });
 
   test('the document clipboard distinguishes refusal from invalid or missing replies', () async {

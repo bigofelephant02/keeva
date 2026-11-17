@@ -32,7 +32,10 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
     }
   }
 
-  Future<int?> noticeSeconds() => _invoke<int>('clipboardNoticeSeconds');
+  Future<int?> noticeSeconds() async {
+    final value = await _invoke<Object>('clipboardNoticeSeconds');
+    return decodeClipboardNoticeSeconds(value);
+  }
 
   @override
   Future<void> clearOwned() async {
@@ -55,6 +58,9 @@ class ChannelSensitiveClipboard implements SensitiveClipboard {
     return copied;
   }
 }
+
+int? decodeClipboardNoticeSeconds(Object? value) =>
+    value is int && value >= 0 ? value : null;
 
 void requireClipboardWithdrawal(Object? reply) {
   if (reply != true) {

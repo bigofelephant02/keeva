@@ -916,7 +916,7 @@ class SyntheticCore {
         if (forcedSaveError != null)
           throw PlatformException(code: forcedSaveError!);
         if (conflictSave)
-          throw PlatformException(code: 'core_10', message: '文件状态已改变');
+          throw PlatformException(code: 'external_modification', message: '文件状态已改变');
         if (failSave)
           throw PlatformException(code: 'storage', message: '保存失败，请重试');
         dirty = false;

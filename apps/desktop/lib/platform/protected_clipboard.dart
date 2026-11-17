@@ -40,7 +40,9 @@ class _NativeClipboardTransport implements _ClipboardTransport {
   final MethodChannel channel;
 
   @override
-  Future<int?> noticeSeconds() => channel.invokeMethod<int>('clipboardNoticeSeconds');
+  Future<int?> noticeSeconds() async => decodeClipboardNoticeSeconds(
+    await channel.invokeMethod<Object>('clipboardNoticeSeconds'),
+  );
 
   @override
   bool get refreshAfterClear => false;

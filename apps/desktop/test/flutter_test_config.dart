@@ -109,6 +109,26 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<bool> crateApiRunSaveConflictExit({
+    required BigInt host,
+    required BigInt session,
+    required BigInt epoch,
+    required bool hostConfirmsExit,
+    required bool supportsExit,
+    required FutureOr<bool> Function() confirm,
+    required FutureOr<bool> Function() retire,
+    required FutureOr<bool> Function() exit,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent() || !await confirm() || !await isCurrent()) return false;
+    if (!supportsExit) throw frb.BridgeReadError.storageUnavailable;
+    if (!hostConfirmsExit && !await retire()) {
+      throw frb.BridgeReadError.retirementUnconfirmed;
+    }
+    return exit();
+  }
+
+  @override
   frb.BridgeAttachmentHandoff crateApiBridgeAttachmentHandoffNew() =>
       _SyntheticAttachmentHandoff(this);
 
@@ -257,7 +277,7 @@ class SyntheticRustApi implements RustLibApi {
     required String code,
     required frb.BridgeSaveFailureContext context,
   }) {
-    if (code == 'core_10') return frb.BridgeSaveFailureAction.conflict;
+    if (code == 'external_modification') return frb.BridgeSaveFailureAction.conflict;
     if (['core_2', 'core_3', 'core_4', 'core_14'].contains(code))
       return frb.BridgeSaveFailureAction.stop;
     if (accepted && ['core_15', 'save_unconfirmed'].contains(code))
@@ -419,7 +439,7 @@ class SyntheticRustApi implements RustLibApi {
           'bridge_unavailable',
     ) =>
       frb.BridgeMutationFailureKind.submissionUnconfirmed,
-    (true, 'core_10') => frb.BridgeMutationFailureKind.sourceConflict,
+    (true, 'external_modification') => frb.BridgeMutationFailureKind.sourceConflict,
     (true, 'core_14') => frb.BridgeMutationFailureKind.recoveryRequired,
     (true, 'core_15' || 'save_unconfirmed') =>
       frb.BridgeMutationFailureKind.acceptedSaveUnconfirmed,
@@ -442,9 +462,12 @@ class SyntheticRustApi implements RustLibApi {
     frb.BridgeSaveState? saved;
     frb.BridgeSaveError? error;
     String? failure;
+    if (!await isCurrent()) {
+      return const frb.BridgeSaveHandoffResult(failure: 'core_4');
+    }
     try {
-      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
       var reply = await scope();
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
       if (reply.failure != null &&
           !const [
             'stale',
@@ -466,6 +489,7 @@ class SyntheticRustApi implements RustLibApi {
           reply = await scope();
         }
       }
+      if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
       if (reply.failure != null) throw PlatformExceptionFixture(reply.failure!);
       final request = reply.request!;
       if (request.hostHandle != host ||
