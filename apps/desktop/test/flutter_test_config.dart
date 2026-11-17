@@ -1069,6 +1069,10 @@ class SyntheticRustApi implements RustLibApi {
     const cancelled = frb.BridgeUnlockWorkflowResult.cancelled;
     const failed = frb.BridgeUnlockWorkflowResult.failed;
     const conflict = frb.BridgeUnlockStepResult.conflict;
+    const interrupted = frb.BridgeUnlockStepResult.interrupted;
+    const cancelledReply = frb.BridgeUnlockStepResult.cancelled;
+    Future<frb.BridgeUnlockWorkflowResult> reject(frb.BridgeUnlockWorkflowResult outcome) async =>
+        await perform(frb.BridgeUnlockStep.rejectReceipt) == done ? outcome : failed;
     Future<frb.BridgeUnlockWorkflowResult> fail(frb.BridgeUnlockStepResult reply) async {
       if (usingPassword && reply != frb.BridgeUnlockStepResult.interrupted) {
         await perform(frb.BridgeUnlockStep.closeFailedSource);
@@ -1144,22 +1148,26 @@ class SyntheticRustApi implements RustLibApi {
     }
     if (restoring) {
       final save = await perform(frb.BridgeUnlockStep.resumeSave);
-      if (save == frb.BridgeUnlockStepResult.cancelled) {
-        return await perform(frb.BridgeUnlockStep.rejectReceipt) == done ? cancelled : failed;
+      if (save == cancelledReply || !await isCurrent()) {
+        return reject(save == interrupted ? failed : cancelled);
       }
-      if (save == conflict && await perform(frb.BridgeUnlockStep.reportSaveConflict) != done) {
-        return cancelled;
+      if (save == conflict) {
+        final decision = await perform(frb.BridgeUnlockStep.reportSaveConflict);
+        if (decision != done || !await isCurrent()) {
+          return reject(decision == cancelledReply || decision == done ? cancelled : failed);
+        }
+      } else if (save != done && save != frb.BridgeUnlockStepResult.failed) {
+        return reject(failed);
       }
     }
     final result = await perform(frb.BridgeUnlockStep.finishPresentation);
-    if (result == frb.BridgeUnlockStepResult.cancelled || (result == frb.BridgeUnlockStepResult.failed && !restoring)) {
-      if (await perform(frb.BridgeUnlockStep.rejectReceipt) != done) return failed;
+    if (result == cancelledReply || !await isCurrent()) {
+      return reject(result == interrupted ? failed : cancelled);
     }
-    return switch (result) {
-      frb.BridgeUnlockStepResult.done => frb.BridgeUnlockWorkflowResult.published,
-      frb.BridgeUnlockStepResult.cancelled => cancelled,
-      _ => failed,
-    };
+    if (result != done && (result != frb.BridgeUnlockStepResult.failed || !restoring)) {
+      return reject(failed);
+    }
+    return result == done ? frb.BridgeUnlockWorkflowResult.published : failed;
   }
 
   @override

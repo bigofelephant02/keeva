@@ -30,6 +30,13 @@ where
         }
         Result::Failed
     };
+    let reject_publication = |outcome| async move {
+        if perform(Step::RejectReceipt).await == Reply::Done {
+            outcome
+        } else {
+            Result::Failed
+        }
+    };
 
     if !current().await {
         return Result::Cancelled;
@@ -134,33 +141,45 @@ where
     }
 
     if recovery {
-        match perform(Step::ResumeSave).await {
-            Reply::Cancelled => {
-                return if perform(Step::RejectReceipt).await == Reply::Done {
-                    Result::Cancelled
-                } else {
-                    Result::Failed
-                };
+        let reply = perform(Step::ResumeSave).await;
+        if reply == Reply::Cancelled || !current().await {
+            let outcome = if reply == Reply::Interrupted {
+                Result::Failed
+            } else {
+                Result::Cancelled
+            };
+            return reject_publication(outcome).await;
+        }
+        match reply {
+            Reply::Conflict => {
+                let reply = perform(Step::ReportSaveConflict).await;
+                if reply != Reply::Done || !current().await {
+                    let outcome = match reply {
+                        Reply::Cancelled | Reply::Done => Result::Cancelled,
+                        _ => Result::Failed,
+                    };
+                    return reject_publication(outcome).await;
+                }
             }
-            Reply::Conflict => match perform(Step::ReportSaveConflict).await {
-                Reply::Done => {}
-                Reply::Cancelled => return Result::Cancelled,
-                reply => return fail(reply).await,
-            },
             Reply::Done | Reply::Failed => {}
-            Reply::Interrupted | Reply::MetadataUnavailable => return Result::Failed,
+            _ => return reject_publication(Result::Failed).await,
         }
     }
 
     let reply = perform(Step::FinishPresentation).await;
-    if reply == Reply::Cancelled || (reply == Reply::Failed && !recovery) {
-        if perform(Step::RejectReceipt).await != Reply::Done {
-            return Result::Failed;
-        }
+    if reply == Reply::Cancelled || !current().await {
+        let outcome = if reply == Reply::Interrupted {
+            Result::Failed
+        } else {
+            Result::Cancelled
+        };
+        return reject_publication(outcome).await;
+    }
+    if reply != Reply::Done && (reply != Reply::Failed || !recovery) {
+        return reject_publication(Result::Failed).await;
     }
     match reply {
         Reply::Done => Result::Published,
-        Reply::Cancelled => Result::Cancelled,
         _ => Result::Failed,
     }
 }
@@ -277,6 +296,57 @@ mod workflow_tests {
                 Step::FinishPresentation
             ]
         ));
+    }
+
+    #[test]
+    fn cancelling_recovery_conflict_withdraws_the_published_receipt() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::Unsaved], |step| {
+            match step {
+                Step::ResumeSave => Reply::Conflict,
+                Step::ReportSaveConflict => Reply::Cancelled,
+                _ => Reply::Done,
+            }
+        });
+        assert!(matches!(result, BridgeUnlockWorkflowResult::Cancelled));
+        assert!(matches!(
+            steps.as_slice(),
+            [
+                Step::AuthorizeRecovery,
+                Step::AuthenticateRecovery,
+                Step::PublishRecovery,
+                Step::ResumeSave,
+                Step::ReportSaveConflict,
+                Step::RejectReceipt
+            ]
+        ));
+    }
+
+    #[test]
+    fn presentation_completion_cannot_publish_after_its_operation_is_revoked() {
+        use std::cell::Cell;
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        let live = Cell::new(true);
+        let rejected = Cell::new(false);
+        let result = pin!(run_workflow(
+            true,
+            true,
+            || ready(Some(BridgeRecoveryDisposition::None)),
+            |step| {
+                match step {
+                    Step::FinishPresentation => live.set(false),
+                    Step::RejectReceipt => rejected.set(true),
+                    _ => {}
+                }
+                ready(Reply::Done)
+            },
+            || ready(live.get()),
+        ))
+        .poll(&mut Context::from_waker(Waker::noop()));
+        assert!(matches!(result, Poll::Ready(BridgeUnlockWorkflowResult::Cancelled)));
+        assert!(rejected.get());
     }
 }
 
