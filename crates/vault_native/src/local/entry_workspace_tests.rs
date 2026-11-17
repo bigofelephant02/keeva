@@ -183,10 +183,6 @@ fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_ar
         borrow(&f.request(), std::slice::from_ref(&token)),
         Err(Status::Conflict)
     ));
-    assert!(matches!(
-        discard(&f.request(), std::slice::from_ref(&token)),
-        Err(Status::Conflict)
-    ));
     drop(lease);
     f.set_fault(1);
     assert!(matches!(

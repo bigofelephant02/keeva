@@ -586,6 +586,31 @@ mod tests {
         assert_eq!(filename("  a/b\\c  "), "a-b-c.kdbx");
         assert!(filename(&"密".repeat(200)).len() <= 245);
     }
+
+    #[test]
+    fn failed_destination_withdrawal_retries_the_same_ticket() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::{cell::RefCell, future::ready};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let id = start_with_host(None, None, true).unwrap();
+        let flow = get(id).unwrap();
+        let calls = RefCell::new(Vec::new());
+        let release = |ticket| {
+            let mut calls = calls.borrow_mut();
+            calls.push(ticket);
+            ready(calls.len() > 1)
+        };
+        assert!(matches!(
+            block_on(close(id, &release)),
+            Err(Error::CommitUncertain)
+        ));
+        assert!(!flow.live());
+        assert!(get(id).is_ok());
+        block_on(drain_retired(&release)).unwrap();
+        assert!(matches!(get(id), Err(Error::InvalidHandle)));
+        assert_eq!(calls.into_inner(), [flow.ticket.clone(), flow.ticket.clone()]);
+    }
 }
 
 pub(crate) fn clear(owner: Option<u64>) {

@@ -228,4 +228,36 @@ mod tests {
         assert!(!receipt.blocked());
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
     }
+
+    #[test]
+    fn failed_save_retries_only_the_accepted_draft_revision() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::{cell::Cell, future::ready};
+
+        let receipt = Receipt::default();
+        let submits = Cell::new(0);
+        let writes = Cell::new(0);
+        for expected in [false, true] {
+            let saved = block_on(receipt.run(
+                receipt.revision().is_some(),
+                || {
+                    submits.set(submits.get() + 1);
+                    ready(BridgeMutationExecution {
+                        revision: Some(4),
+                        failure: None,
+                    })
+                },
+                |revision| {
+                    assert_eq!(revision, 4);
+                    writes.set(writes.get() + 1);
+                    ready(writes.get() == 2)
+                },
+                |_| ready(()),
+                || ready(true),
+            ));
+            assert_eq!(saved, expected);
+        }
+        assert_eq!(submits.get(), 1);
+        assert_eq!(writes.get(), 2);
+    }
 }

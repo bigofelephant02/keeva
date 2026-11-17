@@ -27,11 +27,18 @@ where
     L: Fn() -> LF,
     LF: Future<Output = bool>,
 {
+    if !current().await {
+        return BridgeSaveHandoffResult {
+            saved: None,
+            error: None,
+            failure: Some("core_4".into()),
+        };
+    }
     let result: Result<BridgeSaveState, Failure> = async {
+        let mut reply = scope().await;
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
-        let mut reply = scope().await;
         if let Some(error) = reply.failure.as_deref() {
             if renewable(error) && current().await {
                 verify_revision(host, session, epoch, revision)?;
@@ -40,6 +47,9 @@ where
                     reply = scope().await;
                 }
             }
+        }
+        if !current().await {
+            return Err(Failure::Code("core_4"));
         }
         if let Some(error) = reply.failure.as_deref() {
             return Err(Failure::Code(if revoked(error) {
@@ -170,6 +180,38 @@ mod tests {
             assert!(!renewable(code));
         }
         assert!(renewable("file_access"));
+    }
+
+    #[test]
+    fn cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::{cell::Cell, future::ready};
+
+        for live_at_start in [false, true] {
+            let live = Cell::new(live_at_start);
+            let closed = Cell::new(false);
+            let result = block_on(run(
+                1, 2, 3, 4,
+                || {
+                    assert!(live.get());
+                    live.set(false);
+                    ready(BridgeSaveScopeReply {
+                        request: None,
+                        failure: Some("save_scope_invalid".into()),
+                    })
+                },
+                || ready(None),
+                |_| async { panic!("revoked save must not renew") },
+                |_, _| async { panic!("revoked save must not refresh") },
+                || {
+                    closed.set(true);
+                    ready(true)
+                },
+                || ready(live.get()),
+            ));
+            assert_eq!(result.failure.as_deref(), Some("core_4"));
+            assert_eq!(closed.get(), live_at_start);
+        }
     }
 }
 

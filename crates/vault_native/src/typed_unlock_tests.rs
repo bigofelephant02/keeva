@@ -631,7 +631,6 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
 fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
     use crate::api::BridgeAttachmentExportError;
     let live = std::sync::atomic::AtomicBool::new(true);
-    let closed = AtomicUsize::new(0);
     let result = ready_future(crate::api::run_attachment_export(
         1,
         2,
@@ -643,10 +642,7 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
             live.store(false, Ordering::SeqCst);
             Box::pin(async { None })
         },
-        || {
-            closed.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { true })
-        },
+        || panic!("a cancelled picker did not acquire a scope to release"),
         || {
             let current = live.load(Ordering::SeqCst);
             Box::pin(async move { current })
@@ -656,8 +652,83 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
         result,
         Err(BridgeAttachmentExportError::StaleEpoch)
     ));
-    assert_eq!(closed.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
+    use crate::api::{BridgeAttachmentExportError, BridgeAttachmentExportScope};
+
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", false).unwrap();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let first = ready_future(crate::api::run_attachment_export(
+        f.owner, session.session_handle, session.epoch,
+        "synthetic-entry".into(), "synthetic.bin".into(), 0,
+        || {
+            let scope = BridgeAttachmentExportScope {
+                host: f.owner, session: session.session_handle, epoch: session.epoch,
+                registration: 0,
+            };
+            Box::pin(async move { Some(scope) })
+        },
+        {
+            let attempts = Arc::clone(&attempts);
+            move || {
+                let confirmed = attempts.fetch_add(1, Ordering::SeqCst) != 0;
+                Box::pin(async move { confirmed })
+            }
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(first, Err(BridgeAttachmentExportError::StaleEpoch)));
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+
+    let second = ready_future(crate::api::run_attachment_export(
+        f.owner, session.session_handle, session.epoch,
+        "synthetic-entry".into(), "synthetic.bin".into(), 0,
+        || {
+            assert_eq!(attempts.load(Ordering::SeqCst), 2);
+            Box::pin(async { None })
+        },
+        || panic!("the second operation cancelled before obtaining its own grant"),
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(second, Ok(false)));
+}
+
+#[test]
+fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
+    use crate::api::BridgeWindowLockOutcome;
+    use std::cell::Cell;
+
+    let current = Cell::new(true);
+    let status = |acknowledged| {
+        ready_future(crate::api::finish_window_lock(
+            true, true,
+            || Box::pin(async move { acknowledged }),
+            || {
+                let live = current.get();
+                Box::pin(async move { live })
+            },
+        ))
+    };
+    assert!(matches!(status(false), BridgeWindowLockOutcome::Unconfirmed));
+    assert!(matches!(status(true), BridgeWindowLockOutcome::Locked));
+    let late = ready_future(crate::api::finish_window_lock(
+        true, true,
+        || {
+            current.set(false);
+            Box::pin(async { true })
+        },
+        || {
+            let live = current.get();
+            Box::pin(async move { live })
+        },
+    ));
+    assert!(matches!(late, BridgeWindowLockOutcome::Revoked));
+}
+
 #[test]
 fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     let _gate = gate();

@@ -446,6 +446,32 @@ mod tests {
     }
 
     #[test]
+    fn failed_grant_release_retries_only_the_unconfirmed_reference() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::{cell::RefCell, future::ready};
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        for reference in ["acknowledged", "pending"] {
+            remember_with_cleanup(path, entry(reference, "Synthetic.kdbx"), true).unwrap();
+            remove(path, reference, true).unwrap();
+        }
+        remember_with_cleanup(path, entry("active", "Synthetic.kdbx"), true).unwrap();
+        block_on(finish_retirements(path, |reference| ready(reference == "acknowledged"))).unwrap();
+        assert_eq!(load(path).unwrap().unwrap().retired, ["pending"]);
+
+        let released = RefCell::new(Vec::new());
+        block_on(finish_retirements(path, |reference| {
+            released.borrow_mut().push(reference);
+            ready(true)
+        })).unwrap();
+        let index = load(path).unwrap().unwrap();
+        assert_eq!(released.into_inner(), ["pending"]);
+        assert!(index.retired.is_empty());
+        assert_eq!(index.entries[0].reference, "active");
+    }
+
+    #[test]
     fn imports_once_and_reopens_newest_distinct_references() {
         let root = tempfile::tempdir().unwrap();
         let root = root.path();
