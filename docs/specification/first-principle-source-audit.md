@@ -1,6 +1,6 @@
 # 第一原则源码审计证据
 
-审计基线为 `ecb43332702dd8650c463e11b7574498833cc3bc`。结构撤销、附件提交重试、跨平台备份策略和原生入口清单在本次审计提交中复核。边界判据见 [第一原则](architecture-boundaries.md)，功能范围见 [V1 规格](Keelune_V1_SPEC.md)。这里记录正式代码的可复核调用点和没有接通的平台能力。
+复核基线为 `e0e285a804e712a8ce2ce4e239d630e7a109a14b`。逐项对照以下 17 组正式功能与原生入口，沿 Flutter、Rust 和平台能力追踪成功、失败、取消与迟到回执。边界判据见 [第一原则](architecture-boundaries.md)，功能范围见 [V1 规格](Keelune_V1_SPEC.md)。这里记录正式代码的可复核调用点和没有接通的平台能力。
 
 ## 按用户任务正向追踪
 
@@ -8,13 +8,13 @@
 | --- | --- | --- |
 | 启动、打开、最近打开、移除记录 | [界面接线](../../apps/desktop/lib/application/vault_open_flow.dart) 调用 `run_recent_startup`、`run_selected_source_handoff`、`reload_selected_source`。 [最近库索引](../../crates/vault_native/src/recent_vaults.rs) 持有去重、排序、上限、迁移及文件引用退役。 [文档来源](../../crates/vault_native/src/document_source_handoff.rs) 持有候选主机。 [macOS 选库票据](../../crates/vault_native/src/scoped_source_handoff.rs) 绑定候选、所选文件和原主机。 | 取消返回空候选。失效候选及不同身份的重开结果按精确引用撤销。持久化失败后重试原引用的清理。Windows 断点重开进入 [Rust 恢复入口](../../crates/vault_native/src/document_entry.rs)，只有完成第一步改名的证据才能恢复缺失文件。 |
 | 新建密码库 | [表单接线](../../apps/desktop/lib/application/vault_creation_form_session.dart) 进入 [Rust FormOwner](../../crates/vault_native/src/creation_flow.rs)。Rust 分配目标主机、检查申请回执、选择新建或核对，并交接打开结果。 | 关闭表单同步撤销所属主机。原生授权结果迟到时按原票据释放。冲突、发布不确定和已创建未打开有各自结果。Android 新建目标能力缺失。 |
-| 普通解锁、恢复解锁及写入授权 | [WindowSessionController](../../apps/desktop/lib/application/window_session.dart) 提供视图及能力回调。[认证协调器](../../crates/vault_native/src/unlock_handoff.rs) 按源版本刷新和准备认证、决定恢复路线、核验回执和接管写入授权。 | 正常认证、恢复认证冲突复查、授权拒绝、回执发布失败分别走共享协调器。失败或过期的回执由 [撤销入口](../../crates/vault_native/src/unlock_retirement.rs) 收回。Windows 已接线的文件作用域及 Android 的只读恢复查询分别由能力装配提供。 |
+| 普通解锁、恢复解锁及写入授权 | [WindowSessionController](../../apps/desktop/lib/application/window_session.dart) 提供视图及能力回调。[认证协调器](../../crates/vault_native/src/unlock_handoff.rs) 按源版本刷新和准备认证、决定恢复路线、核验回执和接管写入授权。 | 恢复保存、冲突提示和界面初始化完成后，Rust 再核对当前操作。取消、迟到或撤销失败都经原回执的 [撤销入口](../../crates/vault_native/src/unlock_retirement.rs) 处理。恢复后的普通初始化错误保留仍有效的工作区。Windows 已接线的文件作用域及 Android 的只读恢复查询分别由能力装配提供。 |
 | 快速解锁配置、验证、撤销 | [快速解锁桥接](../../apps/desktop/lib/bridge/quick_unlock.dart)、[Rust 认证路由和票据](../../crates/vault_native/src/typed_quick.rs)、[Rust 登记日志](../../crates/vault_application/src/quick_unlock/journal.rs)。macOS 借用 [系统认证及钥匙串](../../native/apple/BiometricKeyStore.swift)。 | 生物识别取消、登记失效或文件变更进入 Rust 取消和清理，旧票据无效。Windows PIN、Android 指纹能力缺失。 |
 | 锁定、空闲、关闭窗口、退出 | [窗口会话](../../apps/desktop/lib/application/window_session.dart) 转发活动和窗口事件，Rust 管空闲时限、同一会话探测、保存冲突退出及锁定结果。系统锁定由已装配的平台能力调用 [CoreHost](../../crates/vault_application/src/lib.rs) 的锁定入口。 | 锁定和退役撤销在途 epoch。拒绝退出时保留窗口。macOS 的完整文件撤销失败由 Rust 保留原主机与引用，后续精确重试。Windows、Android 的系统锁定事件直达 Rust 能力缺失。 |
 | 列表、搜索、排序、分页与分组树 | [列表控制器](../../apps/desktop/lib/application/workspace_entry_query.dart)、[分组控制器](../../apps/desktop/lib/application/workspace_group_list.dart) 进入 Rust 的 `query_entry_page`、`query_workspace_groups`。[条目查询](../../crates/vault_application/src/workspace_entries.rs) 过滤、排序和分组，[分组投影](../../crates/vault_native/src/group_projection.rs) 验证页版本。 | 检索改变后的旧投影由 UI 操作代次丢弃。分组页在冲突时由 Rust 从起点读一次，重复冲突或无效页终止。 |
 | 条目详情、字段查看和复制、打开网址 | [工作区接口](../../apps/desktop/lib/application/vault_workspace_access.dart) 调用 Rust 的精确详情与字段读。网址由 [Rust 单次启动票据](../../crates/vault_native/src/typed_website.rs) 限定到条目及版本。系统只执行剪贴板写入及打开网址。 | 切换详情或锁定后丢弃显示结果，Rust 撤销旧会话读和网址票据。剪贴板所有权与条件清理由平台核对，时限由 Rust 生成。Windows、Android 的受保护剪贴板写能力缺失。 |
 | 草稿、新建、模板、自定义字段 | [草稿提交](../../apps/desktop/lib/bridge/entry_workspace.dart) 和 [工作区准入](../../apps/desktop/lib/application/vault_workspace_access.dart) 进入 Rust 的 `editor_base_revision`、`prepare_workspace_mutation`、`commit_workspace_draft`。[模板和字段规则](../../crates/vault_native/src/interaction_policy.rs) 在 Rust。 | 取消丢弃未提交的界面输入。旧会话、脏版本和附件暂存失效会阻断；已接收版本存于 Rust 回执，保存失败时沿原回执接续。 |
-| 附件暂存、删除、导出 | [附件草稿](../../apps/desktop/lib/application/draft_attachments.dart)、[附件导出](../../apps/desktop/lib/bridge/attachment_export.dart) 委托 Rust 的 [暂存和清理](../../crates/vault_native/src/attachment_handoff.rs)、导出事务及 [已接收回执](../../crates/vault_native/src/mutation_flow.rs)。 | 用户取消或会话失效时关闭精确作用域。迟到的暂存标记排队清理。只有 Rust 通知可重试才展示对应添加或保存确认，已接收附件不会再提交一次。 |
+| 附件暂存、删除、导出 | [附件草稿](../../apps/desktop/lib/application/draft_attachments.dart)、[附件导出](../../apps/desktop/lib/bridge/attachment_export.dart) 委托 Rust 的 [暂存和清理](../../crates/vault_native/src/attachment_handoff.rs)、导出事务及 [已接收回执](../../crates/vault_native/src/mutation_flow.rs)。 | 同一所有者的附件接收、删除与关闭由 Rust 排队。迟到的暂存标记按原作用域清理。导出目标授权撤销失败时，Rust 记住原授权，下一次打开写入或导出作用域前重试撤销。导出成功后迟到的回执按不确定处理，已接收附件沿原保存回执接续。 |
 | 历史浏览、恢复、删除和结构撤销 | [历史命令](../../apps/desktop/lib/application/history_mutation.dart)、[结构撤销接线](../../apps/desktop/lib/bridge/structural_undo.dart) 指向 Rust 的历史及结构命令。[结构记录](../../crates/vault_application/src/save/structural_history.rs) 持有游标和事务，重试由 [回执协调器](../../crates/vault_native/src/mutation_flow.rs) 决定。 | 恢复和删除按所见版本。结构撤销准备阶段复用写入准入，用户拒绝授权时停止。已修改但保存失败只重试原版本，保存成功后界面刷新若失败只恢复显示。 |
 | 分组、标签、批量操作、回收站 | [工作区命令](../../apps/desktop/lib/application/vault_workspace_access.dart) 通过 Rust 检查版本、可用目标和移动规则，以整批变更提交。[回收站恢复](../../crates/vault_application/src/recycle_restore.rs) 决定原位置是否可用和显式恢复目标。 | 取消选择没有提交。无效祖先或目标、版本变化会拒绝。原位置失效由 UI 收集 Rust 要求的替代位置，提交前再核对。危险操作进入共享保存和备份入口。 |
 | 安全保存、外部冲突、故障重开 | [保存适配器](../../apps/desktop/lib/bridge/safe_save.dart)、[Rust 保存协调](../../crates/vault_native/src/save_handoff.rs)、[Unix 存储](../../crates/vault_native/src/platform_save_port.rs) 与 [Windows 文件事务原语](../../crates/vault_storage/src/windows_transaction.rs)。 | Rust 对照已读版本、文件身份和发布证明。失败保留原文件或可恢复证据。外部移走的文件保持缺失，只有事务完成第一步改名的证据才能进入恢复。确认保存后的书签更新失败不会把已完成的写盘变回可直接重试。 |
@@ -33,6 +33,8 @@
 
 原生字面通道及 JNI 入口共 151 个，按能力归到 [仓库清单](../../config/first-principle-platform-ports.toml)。新增或退役入口会被现有 [源码门禁](../../scripts/check_first_principle.py) 检出。动态事件依代码及其消费者核对。C 与 FRB 使用 `--rust-inventory` 反查，包含产品入口、低层能力及独立验证入口。审计使用 Git 跟踪的正式源文件，生成绑定、历史设计工作台、第三方依赖、临时工作区与构建缓存有各自用途。
 
+macOS 的动态事件补查包括 [12 个菜单命令](../../apps/desktop/macos/Runner/CommandAvailability.swift)、[3 个快捷解锁请求和系统锁定事件](../../apps/desktop/macos/Runner/CoreBridge.swift)。菜单命令用原窗口的来源、会话和条目操作标记在 [Flutter 命令入口](../../apps/desktop/lib/application/workspace_native_commands.dart) 核对，快捷解锁和锁定通过 [同一通道接收器](../../apps/desktop/lib/platform/macos_services.dart) 接入共享流程。Linux 的系统锁定通过 [D-Bus 信号](../../apps/desktop/linux/runner/session_events.cc) 直达 Rust。Windows 和 Android 当前没有对应的原生锁定接线。
+
 ## 证据等级
 
-本文件记录源码边界与入口归属。已运行桌面包 Dart 静态分析、源码门禁与 diff 检查。Rust 和原生编译、自动化测试、实机、故障注入及独立 KeePassXC 互操作验证留待授权后执行。平台 TODO 是能力缺口，未计为运行通过。
+本轮仅有源码复核证据。回归用例覆盖取消恢复冲突流程与界面初始化回执迟到，尚未执行。Rust 和原生编译、自动化测试、实机、故障注入及独立 KeePassXC 互操作均无本轮运行证据。平台 TODO 仍按能力缺口记录。
