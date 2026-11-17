@@ -117,6 +117,7 @@ void main() {
       const channel = MethodChannel('test/draft-attachment-grant');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final registration = Completer<int>();
+      final requested = Completer<void>();
       final closed = Completer<void>();
       final calls = <String>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -126,7 +127,10 @@ void main() {
         expect(args['handle'], session.handle);
         expect(args['epoch'], session.epoch);
         expect(args['writer'], 17);
-        if (call.method == 'prepareDocumentSaveScope') return registration.future;
+        if (call.method == 'prepareDocumentSaveScope') {
+          requested.complete();
+          return registration.future;
+        }
         expect(call.method, 'closeDocumentSaveScope');
         expect(args['registration'], 29);
         closed.complete();
@@ -144,6 +148,7 @@ void main() {
         channel: channel,
       );
       final staging = attachments.staging(instance, session, () => writer);
+      await requested.future;
       if (retire) {
         lifecycle.close();
         attachments.clear();

@@ -264,7 +264,8 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
       if (!_current(instance, editing: true) || _grant != grant) return null;
       return _staging ??= staging;
     } catch (_) {
-      if (_grant == grant && _staging == null) _release();
+      if (!_current(instance, editing: true) || _grant != grant) return null;
+      if (_staging == null) _release();
       rethrow;
     }
   }
