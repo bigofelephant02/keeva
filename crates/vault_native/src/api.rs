@@ -4490,6 +4490,12 @@ pub struct BridgeConfirmedMutationAttempt {
     pub failure: Option<String>,
 }
 
+pub struct BridgeMutationRetryNotice {
+    pub accepted: bool,
+    pub unconfirmed: bool,
+    pub backup_failed: bool,
+}
+
 pub enum BridgeConfirmedMutationOutcome {
     Saved,
     Revoked,
@@ -4530,13 +4536,13 @@ impl BridgeMutationCoordinator {
     }
     pub async fn retry_confirmed(
         &self,
+        context: BridgeSaveFailureContext,
         attempt: impl Fn() -> DartFnFuture<BridgeConfirmedMutationAttempt>,
-        confirm_retry: impl Fn() -> DartFnFuture<bool>,
+        confirm_retry: impl Fn(BridgeMutationRetryNotice) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> BridgeConfirmedMutationOutcome {
-        self.receipt.retry_confirmed(attempt, confirm_retry, is_current).await
+        self.receipt.retry_confirmed(context, attempt, confirm_retry, is_current).await
     }
-
     pub async fn run(
         &self,
         staged: bool,
@@ -4742,6 +4748,7 @@ pub enum BridgeSaveFailureAction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BridgeSaveFailureContext {
     Mutation,
+    StructuralUndo,
     Attachment,
 }
 #[flutter_rust_bridge::frb(sync)]

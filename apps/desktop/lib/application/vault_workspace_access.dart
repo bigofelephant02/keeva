@@ -338,14 +338,18 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required AcceptedMutationSaveCoordinator coordinator,
     required bool Function() isCommandCurrent,
     required Future<void> Function(int revision) saveRevision,
-    Future<void> Function()? beforeExecute,
     void Function(int revision)? onAccepted,
   }) {
     bool current() => active && isCommandCurrent();
     return coordinator.run(
       isCurrent: current,
       execute: () async {
-        if (beforeExecute != null) await beforeExecute();
+        await _authorizeMutation(
+          expected.revision.toInt(),
+          current,
+          requireCleanRevision: true,
+          cancelledCode: 'undo_cancelled',
+        );
         final access = _requireWriteAccess()();
         return withWriteAccess(session, access, () async {
           final revision = await executeStructuralHistory(
@@ -595,6 +599,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int? revision,
     bool Function() current, {
     bool requireCleanRevision = false,
+    String? cancelledCode,
   }) async {
     final grant = await prepareWorkspaceMutation(
       session,
@@ -605,7 +610,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       conflictMessage: '密码库状态已改变，请重新打开后重试。',
     );
     if (!current()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    if (grant == null) throw _documentWriteUnavailable();
+    if (grant == null) {
+      throw cancelledCode == null
+          ? _documentWriteUnavailable()
+          : PlatformException(code: cancelledCode);
+    }
     if (grant.newlyObservedWritable case final writable?) {
       onWriteAuthorizationChanged?.call(writable);
     }

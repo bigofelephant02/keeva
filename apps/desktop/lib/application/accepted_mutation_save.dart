@@ -17,11 +17,31 @@ class AcceptedMutationSaveCoordinator {
 
   Future<BridgeConfirmedMutationOutcome> retryConfirmed({
     required Future<BridgeConfirmedMutationAttempt> Function() attempt,
-    required Future<bool> Function() confirmRetry,
+    required Future<bool> Function(BridgeMutationRetryNotice) confirmRetry,
+    BridgeSaveFailureContext context = BridgeSaveFailureContext.mutation,
     required bool Function() isCurrent,
-  }) => _core.retryConfirmed(
-    attempt: attempt, confirmRetry: confirmRetry, isCurrent: isCurrent,
-  );
+  }) async {
+    (Object, StackTrace)? failure;
+    final result = await _core.retryConfirmed(
+      context: context,
+      attempt: attempt,
+      confirmRetry: (notice) async {
+        if (!isCurrent()) return false;
+        try {
+          return await confirmRetry(notice);
+        } catch (issue, trace) {
+          failure = (issue, trace);
+          return false;
+        }
+      },
+      isCurrent: isCurrent,
+    );
+    if (isCurrent() && failure != null) {
+      final (issue, trace) = failure!;
+      Error.throwWithStackTrace(issue, trace);
+    }
+    return result;
+  }
 
   Future<bool> run({
     required bool Function() isCurrent,
@@ -46,8 +66,8 @@ class AcceptedMutationSaveCoordinator {
             failure: error is PlatformException
                 ? error.code
                 : error is UnimplementedError
-                ? 'unavailable'
-                : 'unknown',
+                    ? 'unavailable'
+                    : 'unknown',
           );
         }
       },

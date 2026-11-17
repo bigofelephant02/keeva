@@ -3351,26 +3351,34 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
 
   @override
   Future<frb.BridgeConfirmedMutationOutcome> retryConfirmed({
+    required frb.BridgeSaveFailureContext context,
     required FutureOr<frb.BridgeConfirmedMutationAttempt> Function() attempt,
-    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function(frb.BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     while (await isCurrent()) {
       final reply = await attempt();
       if (reply.revoked || !await isCurrent()) break;
       if (reply.saved) return frb.BridgeConfirmedMutationOutcome.saved;
+      if (context == frb.BridgeSaveFailureContext.structuralUndo && revision == null) {
+        return frb.BridgeConfirmedMutationOutcome.failed;
+      }
+      final code = reply.failure ?? 'save_unconfirmed';
       final action = frb.saveFailureAction(
-        accepted: revision != null,
-        code: reply.failure ?? 'save_unconfirmed',
-        context: frb.BridgeSaveFailureContext.mutation,
+        accepted: revision != null, code: code, context: context,
       );
       if (action == frb.BridgeSaveFailureAction.conflict) {
         return frb.BridgeConfirmedMutationOutcome.conflict;
       }
-      if (action != frb.BridgeSaveFailureAction.retry || revision == null || blocked) {
-        return frb.BridgeConfirmedMutationOutcome.failed;
-      }
-      if (!await confirmRetry()) break;
+      if ((action != frb.BridgeSaveFailureAction.retry &&
+              action != frb.BridgeSaveFailureAction.retryUnconfirmed) ||
+          (context != frb.BridgeSaveFailureContext.attachment && revision == null) ||
+          blocked) return frb.BridgeConfirmedMutationOutcome.failed;
+      if (!await confirmRetry(frb.BridgeMutationRetryNotice(
+        accepted: revision != null,
+        unconfirmed: action == frb.BridgeSaveFailureAction.retryUnconfirmed,
+        backupFailed: frb.isBackupFailure(code: code),
+      ))) break;
     }
     return frb.BridgeConfirmedMutationOutcome.revoked;
   }

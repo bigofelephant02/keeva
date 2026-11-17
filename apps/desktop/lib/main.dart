@@ -901,83 +901,40 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       busy = true;
       error = null;
     });
-    var committed = false;
+    (Object, StackTrace)? attemptFailure;
     try {
-      while (valid()) {
-        try {
-          final saved = await workspace.applyStructuralHistory(
-            expected: state,
-            redo: redo,
-            coordinator: coordinator,
-            isCommandCurrent: valid,
-            saveRevision: (revision) => saveBoundSession(
-              current,
-              expectedRevision: revision,
+      final outcome = await coordinator.retryConfirmed(
+        context: BridgeSaveFailureContext.structuralUndo,
+        isCurrent: valid,
+        attempt: () async {
+          attemptFailure = null;
+          try {
+            final saved = await workspace.applyStructuralHistory(
+              expected: state,
+              redo: redo,
+              coordinator: coordinator,
               isCommandCurrent: valid,
-              refreshHistory: false,
-            ),
-            beforeExecute: () async {
-              if (!authorized) {
-                final granted = await authorizeWorkspaceEditing(current);
-                if (!valid() || granted != true)
-                  throw PlatformException(code: 'undo_cancelled');
-                await refreshEditingState();
-                if (!valid() || !authorized)
-                  throw PlatformException(code: 'undo_cancelled');
-              }
-            },
-            onAccepted: (_) => setState(() {
-              if (publishMutationReceipt(coordinator, current)) dirty = true;
-            }),
-          );
-          if (!valid() || !saved) return;
-          committed = true;
-          final refreshGeneration = presentationFailureGeneration;
-          Future<bool> refreshSucceeded() async {
-            if (!valid()) return false;
-            if (presentationFailureGeneration != refreshGeneration) {
-              await reloadSavedContent(allowBusy: true);
-              return false;
-            }
-            return true;
+              saveRevision: (revision) => saveBoundSession(
+                current,
+                expectedRevision: revision,
+                isCommandCurrent: valid,
+                refreshHistory: false,
+              ),
+              onAccepted: (_) => setState(() {
+                if (publishMutationReceipt(coordinator, current)) dirty = true;
+              }),
+            );
+            return BridgeConfirmedMutationAttempt(saved: saved, revoked: !saved);
+          } catch (issue, trace) {
+            attemptFailure = (issue, trace);
+            return BridgeConfirmedMutationAttempt(
+              saved: false,
+              revoked: false,
+              failure: issue is PlatformException ? issue.code : 'workspace_unconfirmed',
+            );
           }
-
-          await loadGroups();
-          if (!await refreshSucceeded()) return;
-          if (selectedGroup != null &&
-              groups.length == groupTotal &&
-              !groups.any((group) => group['id'] == selectedGroup)) {
-            navigationController.clearGroup();
-          }
-          await page(0);
-          if (!await refreshSucceeded()) return;
-          if (entries.any((entry) => entry['id'] == retainedSelection)) {
-            await selectRefreshedEntry(retainedSelection);
-            if (!await refreshSucceeded()) return;
-          }
-          await refreshStructuralHistory();
-          return;
-        } on PlatformException catch (failure) {
-          if (!valid()) return;
-          if (committed) {
-            await reloadSavedContent(allowBusy: true);
-            return;
-          }
-          if (coordinator.pendingRevision == null) {
-            if (failure.code != 'undo_cancelled')
-              setState(() => this.failure(failure));
-            await refreshStructuralHistory();
-            return;
-          }
-          final action = saveFailureAction(accepted: true, code: failure.code, context: BridgeSaveFailureContext.mutation);
-          if (action == BridgeSaveFailureAction.conflict) {
-            await resolveSaveConflict(started);
-            return;
-          }
-          if (action == BridgeSaveFailureAction.stop) {
-            setState(() => this.failure(failure));
-            return;
-          }
+        },
+        confirmRetry: (notice) async {
           final previous = editorContext;
           final retry = await showDialog<bool>(
             context: context,
@@ -987,13 +944,54 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               return structuralHistoryRetryDialog(
                 dialog,
                 redo: redo,
-                backupFailed: isBackupFailure(code: failure.code),
+                backupFailed: notice.backupFailed,
               );
             },
           );
           if (valid()) editorContext = previous;
-          if (!valid() || retry != true) return;
+          return retry == true;
+        },
+      );
+      if (!valid() || outcome == BridgeConfirmedMutationOutcome.revoked) return;
+      if (outcome == BridgeConfirmedMutationOutcome.conflict) {
+        await resolveSaveConflict(started);
+        return;
+      }
+      if (outcome == BridgeConfirmedMutationOutcome.failed) {
+        if (attemptFailure case (final issue, final trace)) {
+          if (issue is! PlatformException) Error.throwWithStackTrace(issue, trace);
+          if (issue.code != 'undo_cancelled') setState(() => failure(issue));
         }
+        if (coordinator.pendingRevision == null) await refreshStructuralHistory();
+        return;
+      }
+      try {
+        final refreshGeneration = presentationFailureGeneration;
+        Future<bool> refreshSucceeded() async {
+          if (!valid()) return false;
+          if (presentationFailureGeneration != refreshGeneration) {
+            await reloadSavedContent(allowBusy: true);
+            return false;
+          }
+          return true;
+        }
+
+        await loadGroups();
+        if (!await refreshSucceeded()) return;
+        if (selectedGroup != null &&
+            groups.length == groupTotal &&
+            !groups.any((group) => group['id'] == selectedGroup)) {
+          navigationController.clearGroup();
+        }
+        await page(0);
+        if (!await refreshSucceeded()) return;
+        if (entries.any((entry) => entry['id'] == retainedSelection)) {
+          await selectRefreshedEntry(retainedSelection);
+          if (!await refreshSucceeded()) return;
+        }
+        await refreshStructuralHistory();
+      } on PlatformException {
+        if (valid()) await reloadSavedContent(allowBusy: true);
       }
     } finally {
       if (valid()) {
@@ -1893,7 +1891,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
     final outcome = await coordinator.receipt.retryConfirmed(
       isCurrent: isCurrent,
-      confirmRetry: confirmRetry,
+      confirmRetry: (_) => confirmRetry(),
       attempt: () async {
         failure = null;
         try {
@@ -4073,26 +4071,35 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       isSelected: isCurrent,
       onAccepted: (revision) => receipt.recordAccepted(revision, onAccepted: onAccepted),
       use: (accept) async {
-        while (isCurrent()) {
-          try {
-            final saved = await receipt.run(
-              isCurrent: isCurrent,
-              execute: accept,
-              onAccepted: onAccepted,
-              save: (accepted) => saveBoundSession(
-                current,
-                expectedRevision: accepted,
-                isCommandCurrent: isCurrent,
-              ),
-            );
-            if (!saved || !isCurrent()) return null;
-            return true;
-          } on PlatformException catch (error) {
-            if (!isCurrent()) return null;
-            final staged = receipt.pendingRevision != null;
-            final action = saveFailureAction(accepted: staged, code: error.code, context: BridgeSaveFailureContext.attachment);
-            if (action == BridgeSaveFailureAction.stop || action == BridgeSaveFailureAction.conflict) rethrow;
-            final uncertain = action == BridgeSaveFailureAction.retryUnconfirmed;
+        (Object, StackTrace)? failure;
+        final result = await receipt.retryConfirmed(
+          context: BridgeSaveFailureContext.attachment,
+          isCurrent: isCurrent,
+          attempt: () async {
+            failure = null;
+            try {
+              final saved = await receipt.run(
+                isCurrent: isCurrent,
+                execute: accept,
+                onAccepted: onAccepted,
+                save: (accepted) => saveBoundSession(
+                  current,
+                  expectedRevision: accepted,
+                  isCommandCurrent: isCurrent,
+                ),
+              );
+              return BridgeConfirmedMutationAttempt(saved: saved, revoked: !saved);
+            } catch (error, trace) {
+              failure = (error, trace);
+              return BridgeConfirmedMutationAttempt(
+                saved: false,
+                revoked: false,
+                failure: error is PlatformException ? error.code : 'workspace_unconfirmed',
+              );
+            }
+          },
+          confirmRetry: (notice) async {
+            final uncertain = notice.unconfirmed, staged = notice.accepted;
             final previous = editorContext;
             BuildContext? retryContext;
             final retry = await showDialog<bool>(
@@ -4135,8 +4142,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 previous.mounted &&
                 (ModalRoute.of(previous)?.isCurrent ?? false))
               Navigator.of(previous).pop();
-            if (!isCurrent() || retry != true) return null;
-          }
+            return retry == true;
+          },
+        );
+        if (result == BridgeConfirmedMutationOutcome.saved) return true;
+        if (result == BridgeConfirmedMutationOutcome.revoked) return null;
+        if (failure case (final error, final trace)) {
+          Error.throwWithStackTrace(error, trace);
         }
         return null;
       },

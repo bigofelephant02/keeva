@@ -309,6 +309,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<bool> Function(BridgeMutationRetryNotice)
+  dco_decode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences)
   dco_decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     dynamic raw,
@@ -901,6 +907,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeMutationRetryAction dco_decode_bridge_mutation_retry_action(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeMutationRetryNotice dco_decode_bridge_mutation_retry_notice(
     dynamic raw,
   );
 
@@ -2171,6 +2182,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeMutationRetryNotice sse_decode_bridge_mutation_retry_notice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeNavigationLocation sse_decode_bridge_navigation_location(
     SseDeserializer deserializer,
   );
@@ -3142,6 +3158,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeMutationRetryNotice) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences) self,
     SseSerializer serializer,
@@ -4033,6 +4056,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_mutation_retry_action(
     BridgeMutationRetryAction self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_mutation_retry_notice(
+    BridgeMutationRetryNotice self,
     SseSerializer serializer,
   );
 

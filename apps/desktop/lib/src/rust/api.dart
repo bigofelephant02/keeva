@@ -1602,8 +1602,9 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
   bool retryBlocked();
 
   Future<BridgeConfirmedMutationOutcome> retryConfirmed({
+    required BridgeSaveFailureContext context,
     required FutureOr<BridgeConfirmedMutationAttempt> Function() attempt,
-    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function(BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() isCurrent,
   });
 
@@ -3430,6 +3431,31 @@ enum BridgeMutationFailureKind {
 
 enum BridgeMutationRetryAction { submit, persistAccepted, requireConfirmation }
 
+class BridgeMutationRetryNotice {
+  final bool accepted;
+  final bool unconfirmed;
+  final bool backupFailed;
+
+  const BridgeMutationRetryNotice({
+    required this.accepted,
+    required this.unconfirmed,
+    required this.backupFailed,
+  });
+
+  @override
+  int get hashCode =>
+      accepted.hashCode ^ unconfirmed.hashCode ^ backupFailed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeMutationRetryNotice &&
+          runtimeType == other.runtimeType &&
+          accepted == other.accepted &&
+          unconfirmed == other.unconfirmed &&
+          backupFailed == other.backupFailed;
+}
+
 class BridgeNavigationLocation {
   final String section;
   final String? group;
@@ -4003,7 +4029,7 @@ enum BridgeSaveError {
 
 enum BridgeSaveFailureAction { conflict, stop, retry, retryUnconfirmed }
 
-enum BridgeSaveFailureContext { mutation, attachment }
+enum BridgeSaveFailureContext { mutation, structuralUndo, attachment }
 
 class BridgeSaveHandoffResult {
   final BridgeSaveState? saved;

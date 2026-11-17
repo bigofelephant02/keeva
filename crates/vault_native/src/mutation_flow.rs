@@ -71,6 +71,7 @@ impl Receipt {
     }
     pub(crate) async fn retry_confirmed<A, AF, R, RF, L, LF>(
         &self,
+        context: crate::api::BridgeSaveFailureContext,
         attempt: A,
         confirm_retry: R,
         current: L,
@@ -78,14 +79,15 @@ impl Receipt {
     where
         A: Fn() -> AF,
         AF: Future<Output = crate::api::BridgeConfirmedMutationAttempt>,
-        R: Fn() -> RF,
+        R: Fn(crate::api::BridgeMutationRetryNotice) -> RF,
         RF: Future<Output = bool>,
         L: Fn() -> LF,
         LF: Future<Output = bool>,
     {
         use crate::api::{
-            BridgeConfirmedMutationOutcome as Outcome, BridgeSaveFailureAction as Save,
-            BridgeSaveFailureContext, save_failure_action,
+            BridgeConfirmedMutationOutcome as Outcome, BridgeMutationRetryNotice,
+            BridgeSaveFailureAction as Save, BridgeSaveFailureContext as Context,
+            is_backup_failure, save_failure_action,
         };
         while current().await {
             let result = attempt().await;
@@ -96,15 +98,24 @@ impl Receipt {
                 return Outcome::Saved;
             }
             let accepted = self.revision().is_some();
-            let action = save_failure_action(
-                accepted,
-                result.failure.unwrap_or_else(|| "save_unconfirmed".into()),
-                BridgeSaveFailureContext::Mutation,
-            );
+            if context == Context::StructuralUndo && !accepted {
+                return Outcome::Failed;
+            }
+            let code = result.failure.unwrap_or_else(|| "save_unconfirmed".into());
+            let backup_failed = is_backup_failure(code.clone());
+            let action = save_failure_action(accepted, code, context);
             match action {
                 Save::Conflict => return Outcome::Conflict,
-                Save::Retry if accepted && !self.blocked() => {
-                    if !confirm_retry().await {
+                Save::Retry | Save::RetryUnconfirmed
+                    if (accepted || context == Context::Attachment) && !self.blocked() =>
+                {
+                    if !confirm_retry(BridgeMutationRetryNotice {
+                        accepted,
+                        unconfirmed: action == Save::RetryUnconfirmed,
+                        backup_failed,
+                    })
+                    .await
+                    {
                         return Outcome::Revoked;
                     }
                 }
@@ -186,6 +197,7 @@ mod tests {
         use std::future::{Ready, ready};
         let receipt = Receipt::default();
         let result = block_on(receipt.retry_confirmed(
+            crate::api::BridgeSaveFailureContext::Mutation,
             || {
                 ready(BridgeConfirmedMutationAttempt {
                     saved: false,
@@ -193,7 +205,7 @@ mod tests {
                     failure: Some("core_13".into()),
                 })
             },
-            || -> Ready<bool> { panic!("a retry requires an accepted revision") },
+            |_| -> Ready<bool> { panic!("a retry requires an accepted revision") },
             || ready(true),
         ));
         assert!(matches!(result, BridgeConfirmedMutationOutcome::Failed));

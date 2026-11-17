@@ -186,8 +186,9 @@ abstract class RustLibApi extends BaseApi {
   Future<BridgeConfirmedMutationOutcome>
   crateApiBridgeMutationCoordinatorRetryConfirmed({
     required BridgeMutationCoordinator that,
+    required BridgeSaveFailureContext context,
     required FutureOr<BridgeConfirmedMutationAttempt> Function() attempt,
-    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function(BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() isCurrent,
   });
 
@@ -2003,8 +2004,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<BridgeConfirmedMutationOutcome>
   crateApiBridgeMutationCoordinatorRetryConfirmed({
     required BridgeMutationCoordinator that,
+    required BridgeSaveFailureContext context,
     required FutureOr<BridgeConfirmedMutationAttempt> Function() attempt,
-    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function(BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() isCurrent,
   }) {
     return handler.executeNormal(
@@ -2015,11 +2017,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
+          sse_encode_bridge_save_failure_context(context, serializer);
           sse_encode_DartFn_Inputs__Output_bridge_confirmed_mutation_attempt_AnyhowException(
             attempt,
             serializer,
           );
-          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+          sse_encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
             confirmRetry,
             serializer,
           );
@@ -2039,7 +2042,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiBridgeMutationCoordinatorRetryConfirmedConstMeta,
-        argValues: [that, attempt, confirmRetry, isCurrent],
+        argValues: [that, context, attempt, confirmRetry, isCurrent],
         apiImpl: this,
       ),
     );
@@ -2048,7 +2051,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiBridgeMutationCoordinatorRetryConfirmedConstMeta =>
       const TaskConstMeta(
         debugName: "BridgeMutationCoordinator_retry_confirmed",
-        argNames: ["that", "attempt", "confirmRetry", "isCurrent"],
+        argNames: ["that", "context", "attempt", "confirmRetry", "isCurrent"],
       );
 
   @override
@@ -9375,6 +9378,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     };
   }
 
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeMutationRetryNotice) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_bridge_mutation_retry_notice(rawArg0);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
   Future<void> Function(int, dynamic, dynamic)
   encode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences) raw,
@@ -10343,6 +10381,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<bool> Function(BridgeEntryTotp)
   dco_decode_DartFn_Inputs_bridge_entry_totp_Output_bool_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<bool> Function(BridgeMutationRetryNotice)
+  dco_decode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -11865,6 +11912,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeMutationRetryAction.values[raw as int];
+  }
+
+  @protected
+  BridgeMutationRetryNotice dco_decode_bridge_mutation_retry_notice(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return BridgeMutationRetryNotice(
+      accepted: dco_decode_bool(arr[0]),
+      unconfirmed: dco_decode_bool(arr[1]),
+      backupFailed: dco_decode_bool(arr[2]),
+    );
   }
 
   @protected
@@ -14987,6 +15049,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeMutationRetryNotice sse_decode_bridge_mutation_retry_notice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_accepted = sse_decode_bool(deserializer);
+    var var_unconfirmed = sse_decode_bool(deserializer);
+    var var_backupFailed = sse_decode_bool(deserializer);
+    return BridgeMutationRetryNotice(
+      accepted: var_accepted,
+      unconfirmed: var_unconfirmed,
+      backupFailed: var_backupFailed,
+    );
+  }
+
+  @protected
   BridgeNavigationLocation sse_decode_bridge_navigation_location(
     SseDeserializer deserializer,
   ) {
@@ -17383,6 +17460,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeMutationRetryNotice) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences) self,
     SseSerializer serializer,
@@ -19008,6 +19100,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_mutation_retry_notice(
+    BridgeMutationRetryNotice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.accepted, serializer);
+    sse_encode_bool(self.unconfirmed, serializer);
+    sse_encode_bool(self.backupFailed, serializer);
   }
 
   @protected
@@ -20800,11 +20903,13 @@ class BridgeMutationCoordinatorImpl extends RustOpaque
       .crateApiBridgeMutationCoordinatorRetryBlocked(that: this);
 
   Future<BridgeConfirmedMutationOutcome> retryConfirmed({
+    required BridgeSaveFailureContext context,
     required FutureOr<BridgeConfirmedMutationAttempt> Function() attempt,
-    required FutureOr<bool> Function() confirmRetry,
+    required FutureOr<bool> Function(BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() isCurrent,
   }) => RustLib.instance.api.crateApiBridgeMutationCoordinatorRetryConfirmed(
     that: this,
+    context: context,
     attempt: attempt,
     confirmRetry: confirmRetry,
     isCurrent: isCurrent,

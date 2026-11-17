@@ -1056,13 +1056,15 @@ fn wire__crate__api__BridgeMutationCoordinator_retry_confirmed_impl(
             let api_that = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeMutationCoordinator>,
             >>::sse_decode(&mut deserializer);
+            let api_context = <crate::api::BridgeSaveFailureContext>::sse_decode(&mut deserializer);
             let api_attempt =
                 decode_DartFn_Inputs__Output_bridge_confirmed_mutation_attempt_AnyhowException(
                     <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
                 );
-            let api_confirm_retry = decode_DartFn_Inputs__Output_bool_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
+            let api_confirm_retry =
+                decode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
             let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
                 <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
             );
@@ -1090,6 +1092,7 @@ fn wire__crate__api__BridgeMutationCoordinator_retry_confirmed_impl(
                         let output_ok = Ok::<_, ()>(
                             crate::api::BridgeMutationCoordinator::retry_confirmed(
                                 &*api_that_guard,
+                                api_context,
                                 api_attempt,
                                 api_confirm_retry,
                                 api_is_current,
@@ -7973,6 +7976,41 @@ fn decode_DartFn_Inputs_bridge_entry_totp_Output_bool_AnyhowException(
         ))
     }
 }
+fn decode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(crate::api::BridgeMutationRetryNotice) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: crate::api::BridgeMutationRetryNotice,
+    ) -> bool {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: crate::api::BridgeMutationRetryNotice| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(
@@ -9937,6 +9975,20 @@ impl SseDecode for crate::api::BridgeMutationRetryAction {
     }
 }
 
+impl SseDecode for crate::api::BridgeMutationRetryNotice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_accepted = <bool>::sse_decode(deserializer);
+        let mut var_unconfirmed = <bool>::sse_decode(deserializer);
+        let mut var_backupFailed = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeMutationRetryNotice {
+            accepted: var_accepted,
+            unconfirmed: var_unconfirmed,
+            backup_failed: var_backupFailed,
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeNavigationLocation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10413,7 +10465,8 @@ impl SseDecode for crate::api::BridgeSaveFailureContext {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
             0 => crate::api::BridgeSaveFailureContext::Mutation,
-            1 => crate::api::BridgeSaveFailureContext::Attachment,
+            1 => crate::api::BridgeSaveFailureContext::StructuralUndo,
+            2 => crate::api::BridgeSaveFailureContext::Attachment,
             _ => unreachable!("Invalid variant for BridgeSaveFailureContext: {}", inner),
         };
     }
@@ -14055,6 +14108,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeMutationRetryAction>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeMutationRetryNotice {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.accepted.into_into_dart().into_dart(),
+            self.unconfirmed.into_into_dart().into_dart(),
+            self.backup_failed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeMutationRetryNotice
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeMutationRetryNotice>
+    for crate::api::BridgeMutationRetryNotice
+{
+    fn into_into_dart(self) -> crate::api::BridgeMutationRetryNotice {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgeNavigationLocation {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -14739,7 +14814,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeSaveFailureContext {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
             Self::Mutation => 0.into_dart(),
-            Self::Attachment => 1.into_dart(),
+            Self::StructuralUndo => 1.into_dart(),
+            Self::Attachment => 2.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -16921,6 +16997,15 @@ impl SseEncode for crate::api::BridgeMutationRetryAction {
     }
 }
 
+impl SseEncode for crate::api::BridgeMutationRetryNotice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.accepted, serializer);
+        <bool>::sse_encode(self.unconfirmed, serializer);
+        <bool>::sse_encode(self.backup_failed, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgeNavigationLocation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -17357,7 +17442,8 @@ impl SseEncode for crate::api::BridgeSaveFailureContext {
         <i32>::sse_encode(
             match self {
                 crate::api::BridgeSaveFailureContext::Mutation => 0,
-                crate::api::BridgeSaveFailureContext::Attachment => 1,
+                crate::api::BridgeSaveFailureContext::StructuralUndo => 1,
+                crate::api::BridgeSaveFailureContext::Attachment => 2,
                 _ => {
                     unimplemented!("");
                 }
