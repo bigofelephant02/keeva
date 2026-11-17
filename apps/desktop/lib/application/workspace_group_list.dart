@@ -1,7 +1,7 @@
-import '../bridge/editing_state.dart';
-import '../bridge/group_queries.dart';
+import '../bridge/group_queries.dart' show workspaceGroupPageSize;
 import '../group_labels.dart';
 import '../src/rust/api.dart';
+import 'vault_workspace_access.dart';
 
 /// Session-scoped group projection shared by the sidebar and destination pickers.
 class WorkspaceGroupList {
@@ -62,7 +62,7 @@ class WorkspaceGroupList {
   }
 
   Future<void> load({
-    required BridgeUnlockState session,
+    required RustVaultWorkspaceAccess access,
     required bool Function() sessionIsCurrent,
     required void Function(void Function()) update,
     required void Function(Object) onFailure,
@@ -75,8 +75,7 @@ class WorkspaceGroupList {
         ? workspaceGroupPageSize
         : groups.length;
     try {
-      final page = await readWorkspaceGroups(
-        session,
+      final page = await access.workspaceGroups(
         count: count,
         previousIDs: more ? index.keys.toList(growable: false) : const [],
         previousRevision: more ? _revision : null,

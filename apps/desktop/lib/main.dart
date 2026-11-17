@@ -34,6 +34,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_state.dart';
+import 'bridge/session_write_state.dart' show readCleanSessionWriteState;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/action_registry.dart';
 import 'application/app_preferences.dart';
@@ -1394,7 +1395,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           }
           if (workspaceOpen) await closeEntryWorkspace();
           if (!current() || workspaceOpen) return false;
-          return mayLeave(selectionIsCurrent: current);
+          return mayLeave(selectionIsCurrent: current, reportFailure: true);
         },
       );
 
@@ -2720,7 +2721,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null) return;
     bool isCurrent() => identical(workspaceAccess, access);
     final state = await access.writeState(isCommandCurrent: isCurrent);
-    if (isCurrent()) observeWriteState(state);
+    if (!isCurrent()) return;
+    observeWriteState(state);
+    final receipt = pendingWorkspaceSave;
+    final revision = receipt?.pendingRevision;
+    if (revision == null || state.dirty || state.needsRecovery) return;
+    // A lost reply can leave a receipt visible after Rust has saved it.
+    bool receiptIsCurrent() => isCurrent() && identical(receipt, pendingWorkspaceSave);
+    try {
+      final confirmed = await readCleanSessionWriteState(
+        access.session,
+        isCurrent: receiptIsCurrent,
+        expectedRevision: BigInt.from(revision),
+        conflictMessage: '修改版本已更新，请刷新后重试',
+      );
+      if (!receiptIsCurrent()) return;
+      clearSavedMutation(receipt);
+      observeWriteState(confirmed);
+      await refreshStructuralHistory();
+    } on PlatformException {
+      // A failed read cannot retire an unconfirmed receipt.
+    }
   }
 
   Future<BridgeSaveState> submitEntryMutation(
@@ -2906,7 +2927,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<bool> prepareVaultReplacement(bool Function() isCurrent) =>
       mayLeave(selectionIsCurrent: isCurrent);
 
-  Future<bool> mayLeave({bool Function()? selectionIsCurrent}) async {
+  Future<bool> mayLeave({
+    bool Function()? selectionIsCurrent,
+    bool reportFailure = false,
+  }) async {
     if (busy || editing || leaving || selectionIsCurrent?.call() == false) return false;
     final started = operation, selection = sourceSelection, current = token;
     bool isCurrent() =>
@@ -2943,7 +2967,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     } on PlatformException catch (e) {
       if (isCurrent()) {
         // The active open or creation flow owns its operation feedback.
-        if (selectionIsCurrent != null) rethrow;
+        if (selectionIsCurrent != null && !reportFailure) rethrow;
         setState(() => failure(e));
       }
       return false;
@@ -3129,7 +3153,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final started = operation;
     if (access == null) return;
     await groupList.load(
-      session: access.session,
+      access: access,
       more: more,
       sessionIsCurrent: () => mounted && started == operation && access.active,
       update: setState,

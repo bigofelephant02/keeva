@@ -35,7 +35,8 @@ String historyErrorMessage(
         ? '无法读取或删除历史记录，请重试'
         : '无法读取或恢复历史记录，请重试';
   return switch (error.code) {
-    'external_modification' => staged ? '密码库文件已改变，不能覆盖。请关闭后处理当前修改' : '条目已改变，请刷新历史记录后重试',
+    'core_10' => '条目已改变，请刷新历史记录后重试',
+    'external_modification' => '密码库文件已改变，不能覆盖。请关闭后处理当前修改',
     'stale' ||
     'closed' ||
     'core_2' ||

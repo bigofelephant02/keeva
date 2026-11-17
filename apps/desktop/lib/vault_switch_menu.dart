@@ -153,6 +153,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
           child: Semantics(
             expanded: open,
             child: KTextAction(
+              key: const Key('vault-switch-trigger'),
               focusNode: triggerFocus,
               focusIndicator: KActionFocus.underline,
               onPressed: widget.enabled ? toggle : null,

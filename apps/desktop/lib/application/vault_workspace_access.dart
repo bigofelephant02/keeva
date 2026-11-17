@@ -1084,6 +1084,19 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   @override
   Future<core.BridgeGroupPage> groups(int offset) =>
       _read(() => readGroupPage(session, offset));
+
+  Future<core.BridgeGroupSlice> workspaceGroups({
+    required int count,
+    List<String> previousIDs = const [],
+    BigInt? previousRevision,
+    int? previousTotal,
+  }) => _read(() => readWorkspaceGroups(
+    session,
+    count: count,
+    previousIDs: previousIDs,
+    previousRevision: previousRevision,
+    previousTotal: previousTotal,
+  ));
   @override
   Future<core.BridgeEntryDetail> detail(String id) =>
       _read(() => readEntryDetail(session, id));
