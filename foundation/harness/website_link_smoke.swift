@@ -51,7 +51,11 @@ struct WebsiteLinkSmoke {
             print("PASS: bounded website schemes, current-session guard and launch failure")
         } catch {
             // Invariant locations only; never output addresses or field values.
-            fputs("Website link invariant failed\n", stderr)
+            if case Failed.invariant(let line) = error {
+                fputs("Website link invariant failed at line \(line)\n", stderr)
+            } else {
+                fputs("Website link probe failed\n", stderr)
+            }
             exit(1)
         }
     }

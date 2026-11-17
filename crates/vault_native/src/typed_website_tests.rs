@@ -110,6 +110,8 @@ fn disallowed_address_never_issues_a_launch_ticket() {
         "file:///synthetic",
         "https://synthetic@synthetic.invalid/",
         "https:///synthetic",
+        "https://%00.synthetic.invalid",
+        "https://%20.synthetic.invalid",
         "https://synthetic.invalid/\n",
     ] {
         let fixture = Fixture::new(address);

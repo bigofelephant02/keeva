@@ -17,7 +17,8 @@ enum NativeWebsiteLink {
         guard scheme == "https" || scheme == "http" else { throw NativeWebsiteFailure.unsupportedScheme }
         guard parts.user == nil, parts.password == nil else { throw NativeWebsiteFailure.credentials }
         guard let host = parts.host, !host.isEmpty,
-              !host.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }),
+              let decodedHost = host.removingPercentEncoding,
+              !decodedHost.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }),
               parts.port.map({ (1...65535).contains($0) }) ?? true,
               let url = parts.url else { throw NativeWebsiteFailure.invalidAddress }
         return url

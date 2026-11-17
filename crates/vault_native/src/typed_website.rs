@@ -71,6 +71,13 @@ fn validate_address(value: &str) -> Result<(), CoreError> {
         || authority.contains('@')
         || authority.contains('\\')
         || authority.chars().any(char::is_whitespace)
+        || authority.as_bytes().windows(3).any(|escape| {
+            escape[0] == b'%'
+                && std::str::from_utf8(&escape[1..])
+                    .ok()
+                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+                    .is_some_and(|byte| byte.is_ascii_control() || byte.is_ascii_whitespace())
+        })
     {
         return Err(CoreError::InvalidArgument);
     }
