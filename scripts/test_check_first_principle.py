@@ -79,5 +79,21 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("bridge/edit.dart:2", failures[0])
 
 
+    def test_workflow_boundary_blocks_raw_dispatch_and_os_dependencies(self):
+        self.write(
+            "crates/vault_domain/Cargo.toml",
+            '[dependencies]\nos_api = { package = "windows-sys", version = "0.60" }',
+        )
+        self.write(
+            "apps/desktop/lib/bridge/workspace.dart",
+            "frb.authorizeCleanSessionWrite();\nRustLib.instance.api.crateApiQuerySaveState();",
+        )
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 3)
+        self.assertIn("vault_domain depends on windows-sys", failures[0])
+        self.assertIn("bridge/workspace.dart:1", failures[1])
+        self.assertIn("bridge/workspace.dart:2", failures[2])
+
+
 if __name__ == "__main__":
     unittest.main()

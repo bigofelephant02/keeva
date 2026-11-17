@@ -7,6 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE_EDGES = {"vault_domain": set(), "vault_application": {"vault_domain"}}
+ADAPTER_DEPENDENCIES = {
+    "flutter_rust_bridge", "flutter_rust_bridge_codegen", "keepass", "keepass-ng",
+    "jni", "libc", "nix", "objc", "objc2", "security-framework", "winapi",
+    "windows", "windows-sys", "tempfile",
+}
 CHANNEL_TYPES = re.compile(
     r"\b(?:MethodChannel|EventChannel|BasicMessageChannel)(?:\s*<[^;]+?>)?\s*\("
     r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler)\s*(?:<|\()"
@@ -24,7 +29,8 @@ CORE_PLATFORM = re.compile(
 FLUTTER_WORKFLOW_BYPASS = re.compile(
     r"\b(?:createDocumentHost|closeDocumentHost|adoptVaultSource|"
     r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
-    r"runVaultCreation|cancelVaultCreation)\s*\("
+    r"runVaultCreation|cancelVaultCreation|authorizeCleanSessionWrite)\s*\("
+    r"|\bRustLib\s*\.\s*instance\s*\.\s*api\b"
 )
 FLUTTER_RAW_AUTHORIZATION = re.compile(
     r"\b(?:frb|core|rust)\s*\.\s*(?:authorizeVaultEditing|confirmEditingAuthorization|abandonEditingAuthorization)\s*\("
@@ -66,9 +72,7 @@ def check(root: Path):
                 package = dependency.get("package", alias)
                 if package in allowed:
                     continue
-                if package.startswith("vault_") or package in {
-                    "flutter_rust_bridge", "flutter_rust_bridge_codegen", "keepass", "keepass-ng",
-                } or "path" in dependency:
+                if package.startswith("vault_") or package in ADAPTER_DEPENDENCIES or "path" in dependency:
                     yield f"{file.relative_to(root)}: {name} depends on {package}"
 
         for source in (file.parent / "src").rglob("*.rs"):
