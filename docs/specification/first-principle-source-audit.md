@@ -37,4 +37,4 @@ macOS 的动态事件补查包括 [12 个菜单命令](../../apps/desktop/macos/
 
 ## 证据等级
 
-本轮仅有源码复核证据。回归用例覆盖取消恢复冲突流程与界面初始化回执迟到，尚未执行。Rust 和原生编译、自动化测试、实机、故障注入及独立 KeePassXC 互操作均无本轮运行证据。平台 TODO 仍按能力缺口记录。
+17 组的失败、取消、迟到回执和撤销失败重试见 [可执行回归清单](../../config/first-principle-regressions.toml)。每个用例的通过结果由 [本地门禁](../../scripts/verify_first_principle_regressions.py) 从测试进程核对。动态 macOS 菜单与锁定事件登记及其 Flutter 消费者由 [源码门禁](../../scripts/check_first_principle.py) 核对。平台 TODO、Windows 真机事务、独立 KeePassXC 互操作与共享自动化各需对应证据。

@@ -1,7 +1,13 @@
-# Literal host entry points audited against the first principle. Entries are
-# grouped by the system capability they transport. Dynamic event names and
-# their callers are recorded in docs/specification/first-principle-source-audit.md.
+# Audited host entry points grouped by the system capability they transport.
+# See docs/specification/first-principle-source-audit.md for the call chains.
 [macos]
+dynamic_window_events = [
+  "undoRequested", "redoRequested", "findRequested", "newEntryRequested",
+  "openRequested", "newRequested", "entryEditRequested", "recycleSelectionRequested",
+  "settingsRequested", "vaultSettingsRequested", "toggleSidebarRequested",
+  "lockRequested", "quickUnlockRequested", "quickUnlockRefreshRequested",
+  "quickUnlockCancelRequested", "locked",
+]
 file_reference = [
   "initializeVaultHost", "open", "adoptSelection", "closeSelection", "sourceInvalidated",
   "identifyFileReference", "retainFileReference", "releaseFileReference",

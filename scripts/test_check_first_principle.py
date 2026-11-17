@@ -114,6 +114,32 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("windows/runner/vault.cpp:1", failures[1])
         self.assertIn("macos.file_reference.retired", failures[2])
 
+    def test_export_and_save_cannot_call_the_raw_rust_writer(self):
+        self.write(
+            "apps/desktop/lib/bridge/file.dart",
+            "bindings.safeSave();\ncore.exportEntryAttachment();\nexportEntryAttachment();",
+        )
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertIn("bridge/file.dart:1", failures[0])
+        self.assertIn("bridge/file.dart:2", failures[1])
+
+    def test_dynamic_macos_event_requires_registration_and_a_dart_consumer(self):
+        self.write(
+            "apps/desktop/macos/Runner/CoreBridge.swift",
+            'case change = "quickUnlockRequested"',
+        )
+        manifest = {"macos": {"dynamic_window_events": ["quickUnlockRequested"]}}
+        failures = list(check_platform_ports(self.root, manifest))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("missing consumer", failures[0])
+        self.write(
+            "apps/desktop/lib/platform/macos_services.dart",
+            "if (call.method == 'quickUnlockRequested') {}",
+        )
+        self.assertEqual(list(check_platform_ports(self.root, manifest)), [])
+        self.assertIn("native entry quickUnlockRequested", list(check_platform_ports(self.root, {}))[0])
+
 
 if __name__ == "__main__":
     unittest.main()

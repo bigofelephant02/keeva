@@ -30,6 +30,7 @@ FLUTTER_WORKFLOW_BYPASS = re.compile(
     r"\b(?:createDocumentHost|closeDocumentHost|adoptVaultSource|"
     r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
     r"runVaultCreation|cancelVaultCreation|authorizeCleanSessionWrite)\s*\("
+    r"|\b\w+\s*\.\s*(?:safeSave|exportEntryAttachment)\s*\("
     r"|\bRustLib\s*\.\s*instance\s*\.\s*api\b"
 )
 FLUTTER_RAW_AUTHORIZATION = re.compile(
@@ -41,8 +42,8 @@ NATIVE_CHANNELS = re.compile(
     r'\bcase\s+"[a-zA-Z]\w*"|\.method_name\(\)\s*==\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
     r'|(?:\.method|\bmethod)\s*(?:==|!=)\s*"[^"]+"'
-    r'|\.invokeMethod\s*\(\s*"[^"]+"'
-    r'|setMethodCallHandler|fl_method_channel_set_method_call_handler'
+    r'|\.invokeMethod\s*\('
+    r'|[sS]etMethodCallHandler|fl_method_channel_set_method_call_handler'
     r'|\bJNIEXPORT\b|\b(?:external\s+fun|RegisterNatives)\b'
 )
 RUST_BRIDGE_ENTRY = re.compile(r"^pub (?:async )?fn \w+\s*(?:<|\()")
@@ -132,9 +133,27 @@ NATIVE_METHOD = re.compile(
 )
 SWIFT_CASE = re.compile(r'\bcase\s+((?:"[a-zA-Z][a-zA-Z0-9_:]*"\s*,\s*)*"[a-zA-Z][a-zA-Z0-9_:]*")\s*:')
 SWIFT_CASE_NAME = re.compile(r'"([a-zA-Z][a-zA-Z0-9_:]*)"')
+SWIFT_DYNAMIC_EVENT = re.compile(r'"(\w+Requested|locked|lockRevocationFailed)"')
+
+
+def macos_event_ports(root):
+    runner = root / "apps/desktop/macos/Runner"
+    for name in ("CommandAvailability.swift", "CoreBridge.swift", "AppDelegate.swift", "MainFlutterWindow.swift"):
+        file = runner / name
+        if not file.is_file():
+            continue
+        for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+            if file.name != "CommandAvailability.swift" and not (
+                "invokeMethod(" in line or "requestAction(" in line
+                or "#selector(" in line or re.search(r"\bcase \w+ = ", line)
+            ):
+                continue
+            for name in SWIFT_DYNAMIC_EVENT.findall(line):
+                yield "macos", name, file.relative_to(root), number
 
 
 def platform_ports(root: Path):
+    yield from macos_event_ports(root)
     for platform, directories in PLATFORM_SOURCE_ROOTS.items():
         for directory in directories:
             for file in sorted((root / directory).rglob("*")):
@@ -162,6 +181,13 @@ def check_platform_ports(root: Path, manifest):
             for name in ports:
                 if (platform, name) not in seen:
                     yield f"config/first-principle-platform-ports.toml: retired native entry {platform}.{purpose}.{name}"
+    events = manifest.get("macos", {}).get("dynamic_window_events", [])
+    if events:
+        receiver = root / "apps/desktop/lib/platform/macos_services.dart"
+        source = receiver.read_text(encoding="utf-8") if receiver.is_file() else ""
+        for event in events:
+            if f"'{event}'" not in source:
+                yield f"{receiver.relative_to(root)}: missing consumer for macOS event {event}"
 
 
 def rust_inventory(root: Path):

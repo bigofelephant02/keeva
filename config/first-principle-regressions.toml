@@ -1,0 +1,131 @@
+# V1 functional baseline. R = shared Rust, U = Unix Rust, W = Windows Rust, F = Flutter.
+# Use an explicit reason for an inapplicable cleanup branch.
+
+[open_recent]
+label = "启动、打开、最近库"
+failure = "R:recent_vaults::tests::retires_only_the_oldest_and_preserves_a_damaged_index"
+cancel = "F:platform/vault_open_flow_test.dart#a cancelled manual selection supersedes startup lookup"
+late = "F:platform/vault_open_flow_test.dart#a newer open intent prevents an older picker result from being adopted"
+retirement_retry = "R:recent_vaults::tests::failed_grant_release_retries_only_the_unconfirmed_reference"
+windows = [
+    "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
+    "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
+    "W:document_entry::windows_publication_never_overwrites_a_file_created_in_the_rename_gap",
+]
+
+[create]
+label = "新建密码库"
+failure = "R:creation_flow::tests::creation_outcomes_never_offer_blind_retry_for_uncertain_publication"
+cancel = "R:creation::tests::ticket_is_one_use_and_cannot_cross_hosts_or_survive_queued_lock_or_cancel"
+late = "R:creation::tests::in_flight_bulk_io_never_blocks_cancel_lock_or_shutdown_and_cannot_publish_late"
+retirement_retry = "R:creation_flow::tests::failed_destination_withdrawal_retries_the_same_ticket"
+
+[unlock_editing]
+label = "解锁、恢复认证和编辑授权"
+failure = "R:unlock_handoff::workflow_tests::external_conflict_leaves_the_locked_source_and_recovery_untouched"
+cancel = "R:unlock_handoff::workflow_tests::cancelling_recovery_conflict_withdraws_the_published_receipt"
+late = "R:unlock_handoff::workflow_tests::presentation_completion_cannot_publish_after_its_operation_is_revoked"
+retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_exact_archive_source_epoch_and_retry"
+
+[quick_unlock]
+label = "快捷解锁"
+failure = "R:quick_unlock::tests::quick_read_cancel_unavailable_foreign_and_callback_violations_preserve_configuration"
+cancel = "R:quick_unlock::tests::canceled_and_notstored_outcomes_do_not_produce_receipts"
+late = "R:quick_unlock::tests::quick_read_and_kdf_late_results_cannot_publish_after_lock_or_config_change"
+retirement_retry = "R:quick_unlock::tests::cleanup_failure_survives_shutdown_and_is_explicitly_retryable"
+
+[lock_exit]
+label = "空闲锁定、关闭窗口和退出"
+failure = "F:platform/services_test.dart#scoped vault revocation reports missing methods and actual lock errors"
+cancel = "F:platform/vault_entry_page_test.dart#the standard lock shortcut cancels a pending document unlock"
+late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_and_saved_results"
+retirement_retry = "R:typed_unlock::tests::window_lock_requires_platform_acknowledgement_and_rechecks_after_retry"
+
+[workspace_queries]
+label = "列表、搜索、分页和分组树"
+failure = "R:group_projection::tests::another_revision_change_during_retry_exposes_no_partial_result"
+cancel = "F:workspace_entry_query_test.dart#search coalesces input and retires pending work on reset"
+late = "R:api::tests::typed_entry_page_rejects_result_completed_after_lock_and_shutdown"
+retirement_retry = "-查询没有平台授权待撤销，版本冲突重查由 failure 用例覆盖。"
+
+[detail_actions]
+label = "条目详情、字段、复制和网址"
+failure = "R:typed_website::tests::bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot"
+cancel = "F:protected_clipboard_test.dart#clearing the platform clipboard revokes a pending field copy"
+late = "R:typed_website::tests::lifecycle_before_and_after_read_never_invokes_callback"
+retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal revokes the pending copy and can be retried"
+
+[entry_draft]
+label = "条目草稿、模板和自定义字段"
+failure = "R:mutation_flow::tests::failure_before_acceptance_cannot_request_a_save_retry"
+cancel = "F:editing_test.dart#canceling workspace draft never writes"
+late = "R:save::tests::encoding_does_not_hold_lifecycle_lock_and_late_plan_is_revoked"
+retirement_retry = "R:mutation_flow::tests::failed_save_retries_only_the_accepted_draft_revision"
+
+[attachments]
+label = "附件暂存、移除和导出"
+failure = "U:local::output_scope::tests::typed_output_provider_zero_wrongthread_prewrite_outer_and_postpublish_outcomes"
+cancel = "R:typed_unlock::tests::cancelled_export_after_revocation_is_not_reported_as_current_cancellation"
+late = "R:attachment_handoff::tests::retirement_rejects_late_results_and_only_releases_unconsumed_tokens"
+retirement_retry = "R:typed_unlock::tests::next_export_retries_failed_destination_withdrawal_before_opening_a_picker"
+
+[history_undo]
+label = "历史恢复、删除和结构撤销"
+failure = "R:save::structural_history::tests::failed_mutation_preserves_redo_cursor_and_pending_inverse_rejects_new_commands"
+cancel = "F:structural_undo_save_test.dart#revocation before inverse does not execute or save"
+late = "U:local::platform_save_port::structural_history_export_tests::structural_history_query_rejects_lock_revoke_and_close_after_metadata_read"
+retirement_retry = "U:local::platform_save_port::structural_history_export_tests::verified_structural_commits_survive_transport_failure_and_same_revision_retry_without_replay"
+
+[recycle_organization]
+label = "分组、标签、批量操作和回收站"
+failure = "R:metadata::tests::disabled_recycle_policy_rejects_trash_without_creating_bin_or_partial_batch"
+cancel = "F:editing_test.dart#canceling a group-only move discards the draft"
+late = "R:save::structural_history::tests::stale_cursor_and_revision_do_not_stage_any_inverse_candidate"
+retirement_retry = "R:save::structural_history::tests::uncertain_candidate_reconciliation_advances_pending_history_exactly_once"
+
+[save_reopen]
+label = "安全保存、冲突和故障重开"
+failure = "U:local::platform_save_port::tests::typed_save::backup_failure_and_external_conflict_never_replace_original"
+cancel = "R:save_handoff::tests::cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply"
+late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_and_saved_results"
+retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_document_recovery_reopens_after_save_acknowledgement_is_lost"
+windows = [
+    "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
+    "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
+    "W:document_entry::windows_publication_never_overwrites_a_file_created_in_the_rename_gap",
+]
+
+[backup_recovery]
+label = "备份、备份位置和保存接续"
+failure = "U:local::platform_save_port::tests::typed_save::mandatory_backup_failure_never_accepts_mutation"
+cancel = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::recovery_retirement_core_gate_blocks_inflight_unlock_even_after_cancel"
+late = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_outer_failure_and_late_revoke_are_uncertain"
+retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_exact_archive_source_epoch_and_retry"
+
+[generator_totp]
+label = "生成密码与一次性验证码"
+failure = "R:password::tests::invalid_policy_never_reads_entropy_and_rejection_and_entropy_failure_are_bounded"
+cancel = "R:password::tests::generation_cannot_block_lock_shutdown_or_deliver_a_revoked_secret"
+late = "R:typed_totp::tests::typed_totp_late_lock_close_shutdown_and_removed_host_never_publish_codes_or_absence"
+retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal revokes the pending copy and can be retried"
+
+[preferences_metadata]
+label = "收藏、导航、分栏与应用设置"
+failure = "F:platform/services_test.dart#preference storage distinguishes no record from a missing provider"
+cancel = "R:workspace_metadata::tests::disabling_navigation_clears_current_and_legacy_locations"
+late = "F:settings_window_test.dart#disposed settings ignore a late platform acknowledgment"
+retirement_retry = "R:app_preferences::tests::failed_platform_effect_is_retried_without_replaying_completed_effects"
+
+[vault_credentials]
+label = "当前库设置与主密码"
+failure = "R:metadata::tests::failed_durable_stage_and_stale_revision_do_not_publish_metadata"
+cancel = "R:credentials::tests::locking_during_new_key_recovery_io_is_nonblocking_and_prevents_late_acceptance"
+late = "R:metadata::tests::lock_and_shutdown_revoke_in_flight_metadata_recovery_publication"
+retirement_retry = "U:local::platform_save_port::master_password_tests::accepted_master_password_outer_failure_is_recoverable_and_truly_uncertain_blocks_restage"
+
+[native_window]
+label = "原生窗口、菜单和布局"
+failure = "F:platform/services_test.dart#macOS exit and window presentation require acknowledgement"
+cancel = "F:platform/vault_entry_page_test.dart#the standard lock shortcut cancels a pending document unlock"
+late = "F:settings_window_test.dart#disposed settings ignore a late platform acknowledgment"
+retirement_retry = "R:typed_unlock::tests::window_lock_requires_platform_acknowledgement_and_rechecks_after_retry"

@@ -69,3 +69,5 @@
 - 工作区通过 Rust 修改准备入口获取版本和授权结果。正式 Dart 源码不直接调生成的 FRB 对象，也不把底层授权接口接成另一条流程。Domain 和 Application 的 Cargo 依赖不能直接接入操作系统 SDK。
 - 原生字面入口按平台在 [能力清单](../../config/first-principle-platform-ports.toml) 登记。源码门禁检查新增入口和孤立登记。接入新能力时，把入口归入相应系统能力，沿正式调用者确认 Rust 的业务决定点。动态事件和编译条件继续按 [源码审计证据](first-principle-source-audit.md) 的入口逆查。
 - 全量复查时可用 `python3 scripts/check_first_principle.py --inventory` 枚举原生通道、事件和 JNI 候选，用 `--rust-inventory` 反查 FRB 和 C 入口。动态注册、生命周期事件和失败分支继续从源码追踪。清单用于缩小漏查范围，不能证明业务链覆盖。
+- [V1 回归清单](../../config/first-principle-regressions.toml) 固定 17 组基线。每组登记失败、取消、迟到回执和撤销失败后重试的用例。没有待撤销副作用时，写明重试不适用的原因。独立的新产品入口可以新增分组，原基线照常验证。
+- `python3 scripts/verify_first_principle_regressions.py` 运行其中精确指定的 Rust 和 Flutter 回归，并逐组报告。缺失或跳过的适用用例会使门禁失败。Windows 文件事务用例在其他主机显示待运行，发布证据必须来自 Windows。先按项目常规方式准备 Flutter 依赖。Foundation 入口会先做清单一致性检查，行为门禁可独立运行。
