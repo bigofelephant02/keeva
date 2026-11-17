@@ -30,6 +30,7 @@ pub fn open_rename_source(path: &Path) -> std::io::Result<File> {
 }
 
 #[cfg(feature = "windows-transaction")]
+#[allow(unsafe_code)]
 pub fn rename_noreplace(file: &File, destination: &Path) -> std::io::Result<()> {
     use std::{
         mem::{offset_of, size_of},

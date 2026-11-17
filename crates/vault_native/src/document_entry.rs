@@ -333,6 +333,9 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
 #[cfg(all(test, windows))]
 fn persisted_windows_recent(path: &std::path::Path) -> String {
     use crate::api;
+    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use std::cell::RefCell;
+
     let store = tempfile::tempdir().unwrap();
     let store = store.path().to_str().unwrap().to_owned();
     crate::recent_vaults::remember(
@@ -347,12 +350,22 @@ fn persisted_windows_recent(path: &std::path::Path) -> String {
         },
     )
     .unwrap();
-    let records = api::recent_vaults(store, None).unwrap().unwrap();
-    api::startup_recent_vault(
-        true,
-        records.into_iter().map(|record| record.reference).collect(),
-    )
-    .unwrap()
+    let records = crate::recent_vaults::read(store.as_ref(), None).unwrap().unwrap();
+    let selected = RefCell::new(None);
+    let outcome = block_on(api::run_recent_startup(
+        || Box::pin(async { Some(true) }),
+        || {
+            let references = records.iter().map(|record| record.reference.clone()).collect();
+            Box::pin(async move { Some(references) })
+        },
+        |reference| {
+            selected.replace(Some(reference));
+            Box::pin(async { true })
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(outcome, api::BridgeRecentStartupOutcome::Complete));
+    selected.into_inner().unwrap()
 }
 
 #[cfg(all(test, windows))]
@@ -388,10 +401,13 @@ fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     );
     assert_eq!(std::fs::read(&path).unwrap(), b"external");
     use sha2::{Digest, Sha256};
-    let key = Sha256::digest(name.as_bytes());
+    let key: String = Sha256::digest(name.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     let backup = directory
         .path()
-        .join(format!(".keeplune-backup-{key:x}.kdbx"));
+        .join(format!(".keeplune-backup-{key}.kdbx"));
     let displaced = vault_storage::windows_transaction::windows_transaction_artifact(&path, "restore").unwrap();
     assert_eq!(std::fs::read(&backup).unwrap(), b"original");
     assert_eq!(std::fs::read(&displaced).unwrap(), b"original");

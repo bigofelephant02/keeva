@@ -1,5 +1,5 @@
 //! Storage adapters. Default Native has no local writer; callers own IO authority.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 #[cfg(all(unix, feature = "dev-fixtures"))]
 pub mod fixture;

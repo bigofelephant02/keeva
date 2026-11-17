@@ -226,7 +226,8 @@ pub fn restore_displaced_name_with(
     identify: IdentifyFile,
     publish: impl Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
 ) -> Result<(), StorageError> {
-    let (parent, ancestors) = (WindowsFile { destination }).pin_destination()?;
+    let destination_file = WindowsFile { destination };
+    let (parent, ancestors) = destination_file.pin_destination()?;
     let name = destination.file_name().and_then(|part| part.to_str())
         .ok_or(StorageError::InvalidLocator)?;
     let paths = lookup_paths(parent, name)?;
