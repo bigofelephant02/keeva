@@ -1,0 +1,83 @@
+# Literal host entry points audited against the first principle. Entries are
+# grouped by the system capability they transport. Dynamic event names and
+# their callers are recorded in docs/specification/first-principle-source-audit.md.
+[macos]
+file_reference = [
+  "initializeVaultHost", "open", "adoptSelection", "closeSelection", "sourceInvalidated",
+  "identifyFileReference", "retainFileReference", "releaseFileReference",
+  "legacyFileReferences", "reopenFileReference",
+]
+destination = [
+  "prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope",
+  "chooseBackupLocation", "useDefaultBackupLocation",
+]
+scoped_file_access = [
+  "prepareRecoveryReadScope", "closeRecoveryReadScope", "prepareCleanupRecoveryScope",
+  "closeCleanupRecoveryScope", "prepareRestoreUnlock", "endRestoreUnlockScope",
+  "prepareUnlock", "adoptUnlockEditing", "endUnlockEditingScope", "activateUnlocked",
+  "revokeUnlocked", "selectVaultWriteScope", "adoptEditingAuthorization",
+  "closeEditingAuthorizationScope", "saveScopeIdentity", "refreshSavedLocation",
+  "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
+]
+system_authentication = ["quickUnlockContext", "quickUnlockAction"]
+window_presentation = [
+  "windowActivity", "lock", "lockRevocationFailed", "requestClose", "requestQuit",
+  "showSettingsWindow", "snapshot", "interfaceState", "stateChanged", "flush",
+  "f", "l", "light", "dark", "saveApplicationPreferences", "savePreferences",
+  "applyPreferencesPresentation",
+]
+clipboard = [
+  "clipboardContext", "clipboardContextChanged", "clipboardNoticeSeconds",
+  "copyText", "clearSensitiveClipboard",
+]
+secure_input = [
+  "editingCommand", "blur", "focus", "dispose", "replace", "settings", "changed",
+  "revoked", "submitted", "traverse", "escape", "insertNewline:", "insertTab:",
+  "insertBacktab:", "cancelOperation:",
+]
+os_content = [
+  "openPreparedWebsite", "pasteTotpQrImage", "selectTotpQrImage",
+  "started", "cancelled", "image", "invalidImage",
+]
+private_storage_and_legacy_reads = [
+  "vaultMetadataDirectory", "preferences", "windowPaneWidths", "navigationLocation", "entryMetadata",
+]
+
+[windows]
+file_reference = ["chooseVault"]
+destination = ["prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
+scoped_file_access = [
+  "documentEditingIdentity", "documentWriteAvailable", "saveScopeIdentity", "refreshSavedLocation",
+  "prepareDocumentRecoveryReadScope", "prepareDocumentRecoveryCleanupScope",
+  "closeDocumentRecoveryReadScope", "prepareDocumentRestoreScope", "closeDocumentRestoreScope",
+  "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
+]
+window_presentation = ["applyAppearance", "interfaceState", "requestApplicationExit"]
+debug_only = ["inspectSyntheticWindow"]
+os_content = ["openPreparedWebsite", "pasteTotpQrImage", "selectTotpQrImage"]
+private_storage_and_legacy_reads = ["entryMetadataDirectory", "readPreferences"]
+
+[linux]
+file_reference = ["choose"]
+destination = ["prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
+scoped_file_access = [
+  "prepareDocumentSaveScope", "closeDocumentSaveScope", "prepareDocumentRestoreScope",
+  "closeDocumentRestoreScope", "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
+  "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
+]
+clipboard = ["copySensitiveText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
+os_content = ["openPreparedWebsite"]
+private_storage_and_legacy_reads = ["entryMetadataDirectory", "readLastOpened", "readPreferences", "readPaneWidths"]
+
+[android]
+file_reference = [
+  "choose", "identifyFileReference", "retainFileReference", "releaseFileReference",
+  "reopenFileReference", "legacyFileReferences", "refresh", "release",
+]
+scoped_file_access = [
+  "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
+  "Java_dev_keeplune_keeplune_VaultDocuments_registerRecoveryRead",
+  "Java_dev_keeplune_keeplune_VaultDocuments_unregisterRecoveryRead",
+]
+os_content = ["openPreparedWebsite", "Java_dev_keeplune_keeplune_ContentActions_consumeWebsite"]
+private_storage_and_legacy_reads = ["entryMetadataDirectory", "vaultMetadataDirectory", "readPreferences"]

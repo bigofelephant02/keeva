@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from check_first_principle import check, inventory, rust_inventory
+from check_first_principle import check, check_platform_ports, inventory, rust_inventory
 
 
 class ArchitectureBoundariesTest(unittest.TestCase):
@@ -93,6 +93,26 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("vault_domain depends on windows-sys", failures[0])
         self.assertIn("bridge/workspace.dart:1", failures[1])
         self.assertIn("bridge/workspace.dart:2", failures[2])
+
+
+    def test_native_port_review_catches_new_and_retired_entries(self):
+        self.write(
+            "apps/desktop/macos/Runner/Bridge.swift",
+            'case "recognized", "added": return nil\nchannel.invokeMethod("event", arguments: nil)',
+        )
+        self.write(
+            "apps/desktop/windows/runner/vault.cpp",
+            'if (call.method_name() == "recognized") {}',
+        )
+        manifest = {
+            "macos": {"file_reference": ["recognized", "retired"],
+                      "window_presentation": ["event"]},
+        }
+        failures = list(check_platform_ports(self.root, manifest))
+        self.assertEqual(len(failures), 3)
+        self.assertIn("native entry added", failures[0])
+        self.assertIn("windows/runner/vault.cpp:1", failures[1])
+        self.assertIn("macos.file_reference.retired", failures[2])
 
 
 if __name__ == "__main__":

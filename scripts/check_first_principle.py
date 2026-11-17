@@ -108,16 +108,60 @@ def check(root: Path):
 
 
 def inventory(root: Path):
-    for directory in (
-        "apps/desktop/macos/Runner", "apps/desktop/windows/runner",
-        "apps/desktop/linux/runner", "apps/desktop/android/app/src/main", "native/apple",
-    ):
+    for directory in (directory for roots in PLATFORM_SOURCE_ROOTS.values() for directory in roots):
         for file in sorted((root / directory).rglob("*")):
             if file.suffix not in {".swift", ".cpp", ".cc", ".kt"}:
                 continue
             for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                 if NATIVE_CHANNELS.search(line):
                     yield f"{file.relative_to(root)}:{number}: {line.strip()}"
+
+
+PLATFORM_SOURCE_ROOTS = {
+    "macos": ("apps/desktop/macos/Runner", "native/apple"),
+    "windows": ("apps/desktop/windows/runner",),
+    "linux": ("apps/desktop/linux/runner",),
+    "android": ("apps/desktop/android/app/src/main",),
+}
+NATIVE_METHOD = re.compile(
+    r'(?:(?:call\.method|\.method_name\(\))\s*(?:==|!=)\s*'
+    r'|g_strcmp0\(method,\s*|\.invokeMethod\(\s*)'
+    r'"([a-zA-Z][a-zA-Z0-9_:]*)"'
+    r'|^\s*"([a-zA-Z][a-zA-Z0-9_]*)"\s*->'
+    r'|\b(Java_[a-zA-Z0-9_]+)\s*\('
+)
+SWIFT_CASE = re.compile(r'\bcase\s+((?:"[a-zA-Z][a-zA-Z0-9_:]*"\s*,\s*)*"[a-zA-Z][a-zA-Z0-9_:]*")\s*:')
+SWIFT_CASE_NAME = re.compile(r'"([a-zA-Z][a-zA-Z0-9_:]*)"')
+
+
+def platform_ports(root: Path):
+    for platform, directories in PLATFORM_SOURCE_ROOTS.items():
+        for directory in directories:
+            for file in sorted((root / directory).rglob("*")):
+                if file.suffix not in {".swift", ".cpp", ".cc", ".kt"}:
+                    continue
+                for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+                    names = [next(value for value in match.groups() if value)
+                             for match in NATIVE_METHOD.finditer(line)]
+                    if file.suffix == ".swift":
+                        for match in SWIFT_CASE.finditer(line):
+                            names.extend(SWIFT_CASE_NAME.findall(match.group(1)))
+                    for name in names:
+                        yield platform, name, file.relative_to(root), number
+
+
+def check_platform_ports(root: Path, manifest):
+    seen = set()
+    for platform, name, file, line in platform_ports(root):
+        key = (platform, name)
+        seen.add(key)
+        if not any(name in ports for ports in manifest.get(platform, {}).values()):
+            yield f"{file}:{line}: native entry {name} has no reviewed capability in config/first-principle-platform-ports.toml"
+    for platform, groups in manifest.items():
+        for purpose, ports in groups.items():
+            for name in ports:
+                if (platform, name) not in seen:
+                    yield f"config/first-principle-platform-ports.toml: retired native entry {platform}.{purpose}.{name}"
 
 
 def rust_inventory(root: Path):
@@ -145,7 +189,9 @@ def main():
         if args.rust_inventory:
             print("\n".join(rust_inventory(ROOT)))
         return
-    failures = list(check(ROOT))
+    ports = ROOT / "config/first-principle-platform-ports.toml"
+    manifest = tomllib.loads(ports.read_text(encoding="utf-8"))
+    failures = [*check(ROOT), *check_platform_ports(ROOT, manifest)]
     if failures:
         raise SystemExit("\n".join(failures))
     print("First-principle dependency boundaries passed")
