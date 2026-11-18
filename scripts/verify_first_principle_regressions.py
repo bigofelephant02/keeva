@@ -86,10 +86,15 @@ def collect(matrix):
 
 
 def flutter_passes(output, cases, root):
+    def suite_key(path):
+        # Dart's machine reporter can use forward slashes on Windows while
+        # pathlib renders the same absolute suite path with backslashes.
+        return os.path.normcase(os.path.abspath(path))
+
     selected = {}
     for case in cases:
         file, name = case[2:].split("#", 1)
-        selected[(str(root / "test" / file), name)] = case
+        selected[(suite_key(root / "test" / file), name)] = case
     suites = {}
     tests = {}
     passed = set()
@@ -100,7 +105,7 @@ def flutter_passes(output, cases, root):
         match event.get("type"):
             case "suite":
                 suite = event["suite"]
-                suites[suite["id"]] = suite["path"]
+                suites[suite["id"]] = suite_key(suite["path"])
             case "testStart":
                 test = event["test"]
                 tests[test["id"]] = selected.get((suites.get(test["suiteID"]), test["name"]))
@@ -119,6 +124,10 @@ def run_cases(cases):
     failures = []
     if rust:
         env = os.environ.copy()
+        if os.name == "nt":
+            # The large synthetic transaction/recovery fixture needs more
+            # stack in debug test threads; this does not configure the app.
+            env.setdefault("RUST_MIN_STACK", str(16 * 1024 * 1024))
         extra = shlex.split(env.get("KEEPLUNE_CARGO_ARGS", ""))
         features = "vault_native/local-product"
         if os.name == "nt":

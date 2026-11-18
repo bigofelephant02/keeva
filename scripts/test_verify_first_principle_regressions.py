@@ -34,7 +34,7 @@ class RegressionGateTest(unittest.TestCase):
         root = ROOT / "apps/desktop"
         case = "F:synthetic_test.dart#exact test"
         events = [
-            {"type": "suite", "suite": {"id": 0, "path": str(root / "test/synthetic_test.dart")}},
+            {"type": "suite", "suite": {"id": 0, "path": (root / "test/synthetic_test.dart").as_posix()}},
             {"type": "testStart", "test": {"id": 1, "suiteID": 0, "name": "exact test"}},
             {"type": "testDone", "testID": 1, "result": "success", "skipped": True, "hidden": False},
         ]
