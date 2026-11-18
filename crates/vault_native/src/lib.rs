@@ -592,6 +592,21 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| lock_host_sessions(handle).map_err(Status::from))
 }
 
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_windows_lock_sessions() -> u32 {
+    guard(|| {
+        let mut result = Ok(());
+        for handle in hosts().handles().map_err(Status::from)? {
+            match lock_host_sessions(handle) {
+                Ok(()) | Err(CoreError::InvalidHandle) => {}
+                Err(error) => result = Err(Status::from(error)),
+            }
+        }
+        result
+    })
+}
+
 #[repr(C)]
 #[derive(Default, Debug, Clone, Copy)]
 pub struct KlSourceReadTicket {

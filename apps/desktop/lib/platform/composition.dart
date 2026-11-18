@@ -169,8 +169,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       documentWriter: (writer, policy) =>
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
-      // TODO(Windows): Bind revocable clipboard writes and
-      // direct system lock retirement.
+      // TODO(Windows): Bind revocable clipboard writes.
+      systemLockEventsAvailable: true,
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,

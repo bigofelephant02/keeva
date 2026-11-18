@@ -12,6 +12,11 @@ pub struct HostRegistry {
 }
 
 impl HostRegistry {
+    pub fn handles(&self) -> Result<Vec<u64>, CoreError> {
+        let hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
+        Ok(hosts.keys().copied().collect())
+    }
+
     pub fn create(&self) -> Result<u64, CoreError> {
         let mut hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
         if hosts.len() >= 16 {

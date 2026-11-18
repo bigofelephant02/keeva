@@ -1,11 +1,23 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <wtsapi32.h>
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "../../../../crates/vault_native/include/keeplune.h"
+
+namespace {
+bool RetireWindowsSessions() {
+  const auto dll = GetModuleHandleW(L"vault_native.dll");
+  if (!dll) return true;
+  const auto retire = reinterpret_cast<decltype(&kl_windows_lock_sessions)>(
+      GetProcAddress(dll, "kl_windows_lock_sessions"));
+  return retire && retire() == KL_OK;
+}
+}  // namespace
 
 void RegisterWindowsVaultMethods(
     flutter::BinaryMessenger* messenger, HWND owner);
@@ -63,6 +75,9 @@ bool FlutterWindow::OnCreate() {
         result->Error("window_close_unavailable");
       }
 #ifdef KEELUNE_HEADLESS_INTEGRATION
+    } else if (call.method_name() == "postSyntheticSystemLock") {
+      SendMessageW(GetHandle(), WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, 0);
+      result->Success();
     } else if (call.method_name() == "inspectSyntheticWindow") {
       const RECT client = GetClientArea();
       using Value = flutter::EncodableValue;
@@ -76,7 +91,28 @@ bool FlutterWindow::OnCreate() {
       result->NotImplemented();
     }
   });
-  // TODO: Route Windows system-lock events directly to Rust session retirement.
+  session_notifications_ =
+      WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION) != FALSE;
+  flutter::MethodChannel<flutter::EncodableValue> lock_channel(
+      flutter_controller_->engine()->messenger(), "dev.keeplune/session-lock",
+      &flutter::StandardMethodCodec::GetInstance());
+  lock_channel.SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() == "listen") {
+#ifndef KEELUNE_HEADLESS_INTEGRATION
+      if (!session_notifications_) {
+        result->Error("system_lock_unavailable");
+        return;
+      }
+#endif
+      listening_for_lock_ = true;
+      result->Success();
+    } else if (call.method_name() == "cancel") {
+      listening_for_lock_ = false;
+      result->Success();
+    } else {
+      result->NotImplemented();
+    }
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -94,6 +130,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  listening_for_lock_ = false;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -131,6 +168,25 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DESTROY && session_notifications_) {
+    WTSUnRegisterSessionNotification(hwnd);
+    session_notifications_ = false;
+  }
+  if ((message == WM_WTSSESSION_CHANGE &&
+       (wparam == WTS_SESSION_LOCK || wparam == WTS_CONSOLE_DISCONNECT ||
+        wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
+      (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND) ||
+      (message == WM_ENDSESSION && wparam != FALSE)) {
+    const bool retired = RetireWindowsSessions();
+    if (flutter_controller_ && listening_for_lock_) {
+      const auto& codec = flutter::StandardMethodCodec::GetInstance();
+      const auto envelope = retired
+          ? codec.EncodeSuccessEnvelope()
+          : codec.EncodeErrorEnvelope("vault_revocation_unconfirmed", "", nullptr);
+      flutter_controller_->engine()->messenger()->Send(
+          "dev.keeplune/session-lock", envelope->data(), envelope->size());
+    }
+  }
   if (message == WM_CLOSE && flutter_controller_ && workspace_ready_ &&
       !close_approved_) {
     RequestClose();

@@ -147,6 +147,13 @@ void main() {
     expect(group, findsWidgets);
     expect(listEquals(await copy.readAsBytes(), original), isFalse);
     await _runClient('ls', copy.path, title);
+    await const MethodChannel('dev.keeplune/window')
+        .invokeMethod<void>('postSyntheticSystemLock');
+    for (var attempt = 0; attempt < 50 && password.evaluate().isEmpty; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(password, findsOneWidget);
+    expect(group, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
@@ -500,6 +507,20 @@ void main() {
       expect(await file.readAsBytes(), external);
       expect(await record.readAsBytes(), candidate);
       await _runClient('show', file.path, externalTitle);
+      await const MethodChannel('dev.keeplune/window')
+          .invokeMethod<void>('postSyntheticSystemLock');
+      await expectLater(
+        core.safeSave(
+          request: refreshedRequest,
+          policy: policy,
+          expectedRevision: BigInt.from(2),
+        ),
+        throwsA(anyOf(
+          core.BridgeSaveError.invalidHandle,
+          core.BridgeSaveError.locked,
+          core.BridgeSaveError.staleEpoch,
+        )),
+      );
     } finally {
       core.closeDocumentHost(hostHandle: host);
     }

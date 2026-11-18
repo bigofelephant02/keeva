@@ -219,6 +219,9 @@ uint32_t kl_vault_check_header(const uint8_t *encrypted, size_t len);
 uint32_t kl_host_create(uint64_t *out_host);
 uint32_t kl_host_destroy(uint64_t host);
 uint32_t kl_host_lock_all(uint64_t host);
+#ifdef _WIN32
+uint32_t kl_windows_lock_sessions(void);
+#endif
 /* Lock every session but retain source handles and bounded ciphertext so the
  * same selected file can be unlocked again. Read bindings/bookmarks stay valid.
  * Use kl_host_lock_all for a full close that also removes sources. */

@@ -23,6 +23,8 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  bool session_notifications_ = false;
+  bool listening_for_lock_ = false;
   void RequestClose();
   bool PostApprovedClose();
   // The project to run.
