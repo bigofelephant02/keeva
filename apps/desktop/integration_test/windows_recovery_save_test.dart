@@ -223,11 +223,12 @@ void main() {
         final backupRoot = await Directory(
           '${appData.parent.path}/external-backups',
         ).create();
-        final chosen = await _channel.invokeMapMethod<String, Object?>(
-          'chooseBackupLocation',
-          {'syntheticRoot': appData.path, 'syntheticTarget': backupRoot.path},
+        final chosen = await core.changeWindowsBackupLocation(
+          directory: appData.path,
+          useDefault: false,
+          choose: () => backupRoot.path,
         );
-        expect(chosen?['available'], isTrue);
+        expect(chosen?.available, isTrue);
         final offline = await backupRoot.rename('${backupRoot.path}.offline');
         final defaultBackupRoot = Directory('${appData.path}/Backups');
         Future<List<String>> defaultBackups() async {

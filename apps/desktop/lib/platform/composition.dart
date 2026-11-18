@@ -100,6 +100,7 @@ PlatformServices _documentServices({
   Future<void> Function()? applicationExit,
   bool protectedClipboardAvailable = false,
   bool systemLockEventsAvailable = false,
+  SecureInputAccess? secureInput,
 }) {
   final metadata = RustWorkspaceMetadata(
     () => _entryMetadataDirectory(metadataChannel),
@@ -111,7 +112,7 @@ PlatformServices _documentServices({
     settingsPresentation: const SettingsPresentation.inline(),
     backupLocationAccess: backupLocation,
     runtime: runtime,
-    secureInput: UnsupportedSecureInput(platform.name),
+    secureInput: secureInput ?? UnsupportedSecureInput(platform.name),
     systemLockEvents: systemLockEventsAvailable
         ? receiveSessionLockEvents(_sessionLockChannel)
         : null,
@@ -155,6 +156,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
           .parent.uri.resolve('vault_native.dll').toFilePath()),
       files: files,
+      secureInput: const WindowsSecureInputAccess(),
       recentHistory: RustRecentVaults(
         directory: () => _privateMetadataDirectory(channel, 'entryMetadataDirectory'),
         files: files,
@@ -167,7 +169,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       documentWriter: (writer, policy) =>
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
-      // TODO(Windows): Bind native secure input, revocable clipboard writes,
+      // TODO(Windows): Bind revocable clipboard writes and
       // direct system lock retirement.
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
