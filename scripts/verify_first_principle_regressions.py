@@ -39,6 +39,14 @@ def validate(matrix, root):
             yield f"{group}: missing label"
             continue
         phases = {phase: row.get(phase) for phase in PHASES}
+        shared = row.get("shared", [])
+        if not isinstance(shared, list):
+            yield f"{group}.shared: expected a list of shared regressions"
+            shared = []
+        for index, case in enumerate(shared):
+            if not isinstance(case, str) or not case.startswith("R:"):
+                yield f"{group}.shared: expected a shared Rust case"
+            phases[f"shared[{index}]"] = case
         windows = row.get("windows", [])
         if not isinstance(windows, list):
             yield f"{group}.windows: expected a list of regressions"
@@ -75,7 +83,7 @@ def validate(matrix, root):
 def collect(matrix):
     runnable = set()
     for row in matrix.values():
-        for case in [*(row[phase] for phase in PHASES), *row.get("windows", [])]:
+        for case in [*(row[phase] for phase in PHASES), *row.get("windows", []), *row.get("shared", [])]:
             if case.startswith(("R:", "F:")):
                 runnable.add(case)
             elif case.startswith("U:") and os.name == "posix":
@@ -164,6 +172,7 @@ def report(matrix, runnable, passed):
     for group, row in matrix.items():
         cases = {phase: row[phase] for phase in PHASES}
         cases.update({f"windows[{i}]": case for i, case in enumerate(row.get("windows", ()))})
+        cases.update({f"shared[{i}]": case for i, case in enumerate(row.get("shared", ()))})
         print(f"{group} {row['label']}")
         for phase, case in cases.items():
             if case.startswith("-"):

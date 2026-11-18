@@ -101,6 +101,18 @@ failure = "U:local::platform_save_port::tests::typed_save::mandatory_backup_fail
 cancel = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::recovery_retirement_core_gate_blocks_inflight_unlock_even_after_cancel"
 late = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_outer_failure_and_late_revoke_are_uncertain"
 retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_exact_archive_source_epoch_and_retry"
+shared = [
+    "R:backup::workflow::tests::shared_daily_and_high_risk_decisions_use_the_same_port",
+    "R:backup::workflow::tests::shared_index_failure_retries_exact_ciphertext_without_another_point",
+    "R:backup::workflow::tests::shared_revocation_never_publishes_a_late_index",
+    "R:backup::workflow::tests::shared_retirement_retry_preserves_the_committed_protection_point",
+    "R:backup_location::lease_tests::cancelled_location_change_retires_only_its_reservation",
+    "R:backup_location::lease_tests::active_backup_lease_blocks_destination_change_until_exact_release",
+]
+windows = [
+    "W:windows_backup_port::tests::selected_destination_is_shared_by_settings_and_active_save_leases",
+    "W:windows_backup_port::tests::cancelled_or_failed_selection_keeps_the_exact_previous_reference",
+]
 
 [generator_totp]
 label = "生成密码与一次性验证码"

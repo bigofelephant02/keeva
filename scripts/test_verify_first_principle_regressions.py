@@ -29,6 +29,14 @@ class RegressionGateTest(unittest.TestCase):
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
         self.assertEqual(list(validate(matrix, ROOT)), [])
 
+    def test_shared_backup_regressions_are_validated_and_collected(self):
+        from verify_first_principle_regressions import collect
+        matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
+        cases = matrix["backup_recovery"]["shared"]
+        self.assertTrue(set(cases).issubset(collect(matrix)))
+        matrix["backup_recovery"]["shared"] = ["R:tests::missing_backup_case"]
+        self.assertTrue(any("backup_recovery.shared[0]" in error for error in validate(matrix, ROOT)))
+
     def test_dropped_group_or_case_or_windows_gate_is_rejected(self):
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
         del matrix["attachments"]
