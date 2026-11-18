@@ -1,11 +1,20 @@
 import json
 import tomllib
 import unittest
+from unittest import mock
 
-from verify_first_principle_regressions import MANIFEST, ROOT, flutter_passes, validate
+from verify_first_principle_regressions import MANIFEST, ROOT, flutter_passes, run_cases, validate
 
 
 class RegressionGateTest(unittest.TestCase):
+    def test_flutter_runner_uses_resolved_windows_batch_entry(self):
+        case = "F:synthetic_test.dart#exact test"
+        with mock.patch("verify_first_principle_regressions.shutil.which", return_value=r"C:\Pub Cache\bin\fvm.bat"), mock.patch("verify_first_principle_regressions.subprocess.run", return_value=mock.Mock(returncode=0, stdout="")) as run:
+            passed, failures = run_cases({case})
+        self.assertEqual(run.call_args.args[0][0], r"C:\Pub Cache\bin\fvm.bat")
+        self.assertEqual(passed, set())
+        self.assertEqual(failures, [])
+
     def test_repository_matrix_is_complete(self):
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
         self.assertEqual(list(validate(matrix, ROOT)), [])

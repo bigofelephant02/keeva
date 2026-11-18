@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -138,7 +139,7 @@ def run_cases(cases):
         selection = r"^(?:" + "|".join(re.escape(name) for name in sorted(names)) + ")$"
         root = ROOT / "apps/desktop"
         result = subprocess.run([
-            "fvm", "flutter", "test", "--no-pub", "--reporter", "json", "--name", selection,
+            shutil.which("fvm") or "fvm", "flutter", "test", "--no-pub", "--reporter", "json", "--name", selection,
             *("test/" + path for path in sorted(paths)),
         ], cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode:
