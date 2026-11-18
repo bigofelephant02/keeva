@@ -158,26 +158,32 @@ void main() {
     }
   });
 
-  test('Windows and Android omit retired platform capabilities', () {
-    for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
-      final services = createPlatformServices(platform);
-      expect(services.clipboard, isNull);
-      expect(services.systemLockEvents, isNull);
-      expect(services.backupLocationAccess, isNull);
-    }
+  test('Windows supplies clipboard, system lock and backup capabilities', () {
+    final services = createPlatformServices(TargetPlatform.windows);
+    expect(services.clipboard, isA<GuardedSensitiveClipboard>());
+    expect(services.systemLockEvents, isNotNull);
+    expect(services.backupLocationAccess, isNotNull);
+  });
+
+  test('Android omits unavailable platform capabilities', () {
+    final services = createPlatformServices(TargetPlatform.android);
+    expect(services.clipboard, isNull);
+    expect(services.systemLockEvents, isNull);
+    expect(services.backupLocationAccess, isNull);
   });
 
   for (final platform in [
     TargetPlatform.macOS,
     TargetPlatform.linux,
+    TargetPlatform.windows,
   ]) {
     test(
       '${platform.name} composes a clipboard that revokes pending reads',
       () async {
         const core = MethodChannel('dev.keeplune/core');
         const content = MethodChannel('dev.keeplune/content');
-        final native = platform == TargetPlatform.macOS;
-        final transport = native ? core : content;
+        final native = platform != TargetPlatform.linux;
+        final transport = platform == TargetPlatform.macOS ? core : content;
         final calls = <String>[];
         messenger.setMockMethodCallHandler(transport, (call) async {
           calls.add(call.method);

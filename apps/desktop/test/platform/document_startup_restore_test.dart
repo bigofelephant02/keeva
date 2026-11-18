@@ -1500,6 +1500,7 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method != 'clearSensitiveClipboard') handoffs.add(call);
         if (call.method == 'clipboardNoticeSeconds') return null;
+        if (call.method == 'clipboardContext') return 'synthetic-context';
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -1510,15 +1511,6 @@ void main() {
         )),
       ));
       await tester.pumpAndSettle();
-      if (platform == TargetPlatform.windows) {
-        expect(find.byKey(const Key('password')), findsNothing);
-        expect(
-          find.text('当前平台暂不支持安全输入'),
-          findsOneWidget,
-        );
-        expect(handoffs, isEmpty);
-        return;
-      }
       await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
       await tester.tap(find.byKey(const Key('unlock')));
       await tester.pumpAndSettle();
@@ -1533,7 +1525,8 @@ void main() {
       ), findsOneWidget);
       final username = find.byWidgetPredicate((widget) => widget is VaultDetailField && widget.name == 'UserName');
       final copy = find.descendant(of: username, matching: find.byTooltip('复制'));
-      if (platform == TargetPlatform.linux) {
+      final copyAvailable = platform != TargetPlatform.android;
+      if (copyAvailable) {
         await tester.tap(copy);
         await tester.pumpAndSettle();
       } else {
@@ -1541,15 +1534,16 @@ void main() {
       }
       await tester.tap(find.byKey(const Key('open-entry-url')));
       await tester.pumpAndSettle();
-      expect(handoffs.map((call) => call.method), [
-        if (platform == TargetPlatform.linux) ...[
-          'copySensitiveText',
-          'clipboardNoticeSeconds',
-        ],
+      final copyMethod = platform == TargetPlatform.windows
+          ? 'copyText'
+          : 'copySensitiveText';
+      expect(handoffs.map((call) => call.method).where((method) => method != 'clipboardContext'), [
+        if (copyAvailable) ...[copyMethod, 'clipboardNoticeSeconds'],
         'openPreparedWebsite',
       ]);
-      if (platform == TargetPlatform.linux) {
-        expect((handoffs.first.arguments as Map)['text'], _ReadOnlyDetailCore.username);
+      if (copyAvailable) {
+        final copied = handoffs.singleWhere((call) => call.method == copyMethod);
+        expect((copied.arguments as Map)['text'], _ReadOnlyDetailCore.username);
       }
       expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});
 
