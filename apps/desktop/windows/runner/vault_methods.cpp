@@ -451,7 +451,7 @@ bool OpenWebsite(HWND owner, const Value* arguments) {
 
 struct Clipboard {
   static constexpr UINT_PTR kTimer = 0x4b4c;
-  DWORD sequence = 0;
+  bool copied_sensitive_text = false;
   uint64_t generation = 1;
 
   std::string Context() const { return std::to_string(generation); }
@@ -468,21 +468,26 @@ struct Clipboard {
     return lifetime > elapsed ? lifetime - elapsed : 0;
   }
 
-  Value Notice() const {
-    if (!sequence || GetClipboardSequenceNumber() != sequence) return Value();
+  bool OwnsCopy(HWND owner) const {
+    // Windows may advance the sequence when it synthesizes text formats.
+    return copied_sensitive_text && GetClipboardOwner() == owner;
+  }
+
+  Value Notice(HWND owner) const {
+    if (!OwnsCopy(owner)) return Value();
     return Value(static_cast<int64_t>(Remaining()));
   }
 
   bool Clear(HWND owner) {
-    if (sequence && GetClipboardSequenceNumber() == sequence) {
+    if (OwnsCopy(owner)) {
       // Once withdrawn, a busy clipboard must be retried at the next tick.
       lifetime = 0;
       if (!OpenClipboard(owner)) return false;
-      const bool cleared = GetClipboardSequenceNumber() != sequence || EmptyClipboard();
+      const bool cleared = !OwnsCopy(owner) || EmptyClipboard();
       CloseClipboard();
       if (!cleared) return false;
     }
-    sequence = 0;
+    copied_sensitive_text = false;
     KillTimer(owner, kTimer);
     return true;
   }
@@ -490,7 +495,7 @@ struct Clipboard {
   bool HandleWindowEvent(HWND owner, UINT message, WPARAM event) {
     if (message == WM_CLOSE) return !Revoke(owner);
     if (message == WM_TIMER && event == kTimer) {
-      if (!Remaining() || GetClipboardSequenceNumber() != sequence) Clear(owner);
+      if (!Remaining() || !OwnsCopy(owner)) Clear(owner);
       return true;
     }
     if ((message == WM_WTSSESSION_CHANGE &&
@@ -552,11 +557,11 @@ struct Clipboard {
                       &disabled, sizeof(disabled)) &&
               Publish(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
           if (!copied) EmptyClipboard();
-          sequence = copied ? GetClipboardSequenceNumber() : 0;
+          copied_sensitive_text = copied;
           copied_at = GetTickCount64();
           lifetime = end - now;
         }
-        if (!sequence) KillTimer(owner, kTimer);
+        if (!copied_sensitive_text) KillTimer(owner, kTimer);
       }
       CloseClipboard();
     }
@@ -582,7 +587,7 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         } else if (call.method_name() == "clearSensitiveClipboard") {
           result->Success(Value(clipboard->Revoke(owner)));
         } else if (call.method_name() == "clipboardNoticeSeconds") {
-          result->Success(clipboard->Notice());
+          result->Success(clipboard->Notice(owner));
         } else if (call.method_name() == "selectTotpQrImage") {
           SelectQrImage(owner, *result);
         } else if (call.method_name() == "pasteTotpQrImage") {
