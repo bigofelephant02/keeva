@@ -106,7 +106,11 @@ def check(root: Path):
             continue
         # A test executor may use the bridge's futures re-export. Product
         # coordination and OS capabilities must use standard Rust types.
-        source = file.read_text(encoding="utf-8").split("#[cfg(test)]\nmod tests", 1)[0]
+        source = re.sub(
+            r"(?ms)^#\[cfg\(test\)\]\nmod \w+ \{.*?^\}",
+            lambda found: "\n" * found.group().count("\n"),
+            file.read_text(encoding="utf-8"),
+        )
         for line, contents in enumerate(source.splitlines(), 1):
             if re.search(r"\b(?:DartFnFuture|BridgeBackupLocation|flutter_rust_bridge)\b|\b(?:crate|super)::api\b", contents):
                 yield f"{file.relative_to(root).as_posix()}:{line}: keep backup coordination and capabilities independent of UI transport types"
