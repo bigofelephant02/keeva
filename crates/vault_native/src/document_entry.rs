@@ -580,6 +580,12 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
 #[test]
 fn windows_shared_transaction_detects_replacement_and_publishes() {
     use vault_application::storage::StorageError;
+    let checkpoint = |phase: &str| {
+        use std::io::Write;
+        // Direct stderr survives a test-thread abort; record phase names only.
+        let _ = writeln!(std::io::stderr(), "windows-transaction-regression:{phase}");
+    };
+    checkpoint("start");
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("synthetic.kdbx");
     let name = "synthetic.kdbx";
@@ -689,6 +695,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
         publish_transaction_probe(mutation)
     };
+    checkpoint("fixtures-ready");
     let transaction = open_transaction(&path, publish).unwrap();
     let original = transaction.read_snapshot(name).unwrap();
     let directory_lock = std::fs::OpenOptions::new()
@@ -729,6 +736,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         transaction.commit(name, &candidate, Some(original.version)),
         Err(StorageError::ExternalModification)
     );
+    checkpoint("stamp-change-rejected");
     let original = transaction.read_snapshot(name).unwrap();
     let moved = directory.path().join("previous.kdbx");
     std::fs::rename(&path, &moved).unwrap();
@@ -738,6 +746,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         Err(StorageError::ExternalModification)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
+    checkpoint("replacement-rejected");
     let current = transaction.read_snapshot(name).unwrap();
     let external_reader = open_regular_document(path.to_str().unwrap()).unwrap();
     assert_eq!(
@@ -756,6 +765,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         .unwrap();
     assert_eq!(transaction.read_snapshot(name).unwrap().bytes, candidate);
 
+    checkpoint("initial-publication-complete");
     use vault_storage::windows_transaction::{Recovery, Stage};
     let recovery = vault_storage::windows_recovery::WindowsRecoveryStore {
         directory: directory.path(),
@@ -854,6 +864,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     drop(active);
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
 
+    checkpoint("crash-recovery-start");
     for (point, outcome, published) in [
         ("PartialTemp", Recovery::Aborted, false),
         ("TempSynced", Recovery::Aborted, false),
@@ -995,6 +1006,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         }
     }
 
+    checkpoint("crash-recovery-complete");
     let base = transaction.read_snapshot(name).unwrap();
     let mut protected_reader = None;
     assert_eq!(
@@ -1064,6 +1076,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     let base = transaction.read_snapshot(name).unwrap();
     let canonical = path.canonicalize().unwrap();
     let recovery_id = crate::windows_recovery::recovery_id_for_checked_path(&canonical).unwrap();
+    checkpoint("recovery-edit-prepare");
     let (plan, token, binding, source) = prepare_edit(&base, recovery_id, true);
     editor.save_cancel_prepared(plan.ticket).unwrap();
     let recovery_directory = vault_storage::windows_recovery::RecoveryDirectory {
@@ -1154,6 +1167,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &[ENTRY]);
     }
+    checkpoint("recovery-restaging");
     let transaction = windows_save_scope::open_save_transaction(&path, &publication).unwrap();
     let registration = windows_save_scope::register_restore(
         owner,
@@ -1241,6 +1255,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         vault_storage::windows_transaction::windows_transaction_artifact(&path, "intent").unwrap();
     let pending_intent = std::fs::read(&cold_intent).unwrap();
     crate::api::close_document_host(owner).unwrap();
+    checkpoint("cold-reopen");
     let restart_owner = crate::api::create_document_host().unwrap();
     let restored_host = crate::hosts().get(restart_owner).unwrap();
     let source = open(restart_owner, path.to_str().unwrap()).unwrap();
