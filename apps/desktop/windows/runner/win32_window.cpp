@@ -210,6 +210,27 @@ Win32Window::MessageHandler(HWND hwnd,
 
       return 0;
     }
+    case WM_GETMINMAXINFO: {
+      const UINT dpi = GetDpiForWindow(hwnd);
+      RECT minimum = {0, 0, MulDiv(700, dpi, 96), MulDiv(600, dpi, 96)};
+      const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE));
+      const DWORD ex_style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+      if (!dpi || !AdjustWindowRectExForDpi(&minimum, style, FALSE, ex_style, dpi)) {
+        break;
+      }
+      LONG width = minimum.right - minimum.left;
+      LONG height = minimum.bottom - minimum.top;
+      MONITORINFO monitor = {};
+      monitor.cbSize = sizeof(monitor);
+      if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        width = std::min(width, monitor.rcWork.right - monitor.rcWork.left);
+        height = std::min(height, monitor.rcWork.bottom - monitor.rcWork.top);
+      }
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      limits->ptMinTrackSize.x = std::max(limits->ptMinTrackSize.x, width);
+      limits->ptMinTrackSize.y = std::max(limits->ptMinTrackSize.y, height);
+      return 0;
+    }
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
