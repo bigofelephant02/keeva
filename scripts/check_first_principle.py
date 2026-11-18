@@ -74,13 +74,13 @@ def check(root: Path):
                 if package in allowed:
                     continue
                 if package.startswith("vault_") or package in ADAPTER_DEPENDENCIES or "path" in dependency:
-                    yield f"{file.relative_to(root)}: {name} depends on {package}"
+                    yield f"{file.relative_to(root).as_posix()}: {name} depends on {package}"
 
         for source in (file.parent / "src").rglob("*.rs"):
             contents = source.read_text(encoding="utf-8")
             for found in CORE_PLATFORM.finditer(contents):
                 line = contents.count("\n", 0, found.start()) + 1
-                yield f"{source.relative_to(root)}:{line}: use a Rust port for OS operations"
+                yield f"{source.relative_to(root).as_posix()}:{line}: use a Rust port for OS operations"
 
     for directory in ("apps/desktop/lib", "packages/keeplune_ui/lib"):
         flutter = root / directory
@@ -94,18 +94,18 @@ def check(root: Path):
                 for pattern in (CHANNEL_TYPES, PLATFORM_IMPORTS):
                     for found in pattern.finditer(source):
                         line = source.count("\n", 0, found.start()) + 1
-                        yield f"{file.relative_to(root)}:{line}: route OS operations through lib/platform"
+                        yield f"{file.relative_to(root).as_posix()}:{line}: route OS operations through lib/platform"
             for pattern in (FLUTTER_WORKFLOW_BYPASS, FLUTTER_RAW_AUTHORIZATION):
                 for found in pattern.finditer(source):
                     line = source.count("\n", 0, found.start()) + 1
-                    yield f"{file.relative_to(root)}:{line}: use the shared Rust lifecycle or authorization entry"
+                    yield f"{file.relative_to(root).as_posix()}:{line}: use the shared Rust lifecycle or authorization entry"
 
     for directory in ("apps/desktop/macos/Runner", "native/apple"):
         for file in sorted((root / directory).rglob("*.swift")):
             source = file.read_text(encoding="utf-8")
             for found in APPLE_WORKFLOW_BYPASS.finditer(source):
                 line = source.count("\n", 0, found.start()) + 1
-                yield f"{file.relative_to(root)}:{line}: use scoped source retirement with its Rust receipt"
+                yield f"{file.relative_to(root).as_posix()}:{line}: use scoped source retirement with its Rust receipt"
 
 
 def inventory(root: Path):
@@ -115,7 +115,7 @@ def inventory(root: Path):
                 continue
             for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                 if NATIVE_CHANNELS.search(line):
-                    yield f"{file.relative_to(root)}:{number}: {line.strip()}"
+                    yield f"{file.relative_to(root).as_posix()}:{number}: {line.strip()}"
 
 
 PLATFORM_SOURCE_ROOTS = {
@@ -175,7 +175,7 @@ def check_platform_ports(root: Path, manifest):
         key = (platform, name)
         seen.add(key)
         if not any(name in ports for ports in manifest.get(platform, {}).values()):
-            yield f"{file}:{line}: native entry {name} has no reviewed capability in config/first-principle-platform-ports.toml"
+            yield f"{file.as_posix()}:{line}: native entry {name} has no reviewed capability in config/first-principle-platform-ports.toml"
     for platform, groups in manifest.items():
         for purpose, ports in groups.items():
             for name in ports:
@@ -187,7 +187,7 @@ def check_platform_ports(root: Path, manifest):
         source = receiver.read_text(encoding="utf-8") if receiver.is_file() else ""
         for event in events:
             if f"'{event}'" not in source:
-                yield f"{receiver.relative_to(root)}: missing consumer for macOS event {event}"
+                yield f"{receiver.relative_to(root).as_posix()}: missing consumer for macOS event {event}"
 
 
 def rust_inventory(root: Path):
@@ -199,7 +199,7 @@ def rust_inventory(root: Path):
             if RUST_NATIVE_ENTRY.search(line) or (
                 file == native / "api.rs" and RUST_BRIDGE_ENTRY.match(line.strip())
             ):
-                yield f"{file.relative_to(root)}:{number}: {line.strip()}"
+                yield f"{file.relative_to(root).as_posix()}:{number}: {line.strip()}"
 
 
 def main():
