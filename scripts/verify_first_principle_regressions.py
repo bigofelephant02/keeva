@@ -132,11 +132,15 @@ def run_cases(cases):
             "cargo", "test", *extra, "--workspace", "--lib", "--locked",
             "--features", features, "--", "--test-threads=1", "--exact",
             *sorted({case[2:] for case in rust}),
-        ], cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        ], cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if result.returncode:
             failures.append("Rust")
-            print(result.stdout, file=sys.stderr)
         rust_passed = set(RUST_PASS.findall(result.stdout))
+        if result.returncode or any(case[2:] not in rust_passed for case in rust):
+            # Direct stderr diagnostics must not split libtest's stdout
+            # execution receipt. Preserve both streams when diagnosing failure.
+            print(result.stdout, file=sys.stderr)
+            print(result.stderr, file=sys.stderr)
         passed.update(case for case in rust if case[2:] in rust_passed)
     if flutter:
         paths = {case[2:].split("#", 1)[0] for case in flutter}
