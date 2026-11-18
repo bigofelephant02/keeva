@@ -1,23 +1,52 @@
 use crate::windows_file::{
     WindowsFile, lock_regular_file, open_directory_for_sync, publish_staged_file, stage_encrypted,
 };
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use vault_application::{
-    backup::{BackupDescriptor, BackupIndex, BackupKind, BackupPlanError, MAX_INDEX_BYTES},
-    storage::{MAX_SNAPSHOT_BYTES, StorageError},
+    backup::{BackupDescriptor, BackupIndex, BackupKind},
+    storage::StorageError,
 };
+
+#[cfg(test)]
+use vault_application::backup::MAX_INDEX_BYTES;
 
 type BackupAction<'a> = Box<dyn FnOnce() -> Result<(), StorageError> + 'a>;
 
 pub fn check_directory(root: &Path) -> Result<(), StorageError> {
+    lease_directory(root).map(|_| ())
+}
+
+/// Pins every ancestor and the selected directory without delete sharing.
+/// This capability carries no backup policy or selection state.
+pub struct DirectoryLease {
+    _ancestors: Vec<std::fs::File>,
+    directory: std::fs::File,
+}
+impl DirectoryLease {
+    pub fn check(&self) -> Result<(), StorageError> {
+        use std::os::windows::fs::MetadataExt;
+        let metadata = self
+            .directory
+            .metadata()
+            .map_err(|_| StorageError::Unavailable)?;
+        if !metadata.is_dir() || metadata.file_attributes() & 0x400 != 0 {
+            return Err(StorageError::Conflict);
+        }
+        Ok(())
+    }
+}
+pub fn lease_directory(root: &Path) -> Result<DirectoryLease, StorageError> {
     let probe = root.join(".keeplune-backup-directory");
     let target = WindowsFile {
         destination: &probe,
     };
-    let (_, _ancestors) = target.pin_destination()?;
-    open_directory_for_sync(root)?;
-    Ok(())
+    let (_, ancestors) = target.pin_destination()?;
+    Ok(DirectoryLease {
+        _ancestors: ancestors,
+        directory: open_directory_for_sync(root)?,
+    })
 }
 
 #[cfg(test)]
@@ -123,14 +152,7 @@ pub fn ensure_scoped_snapshot_with_publication(
     check: impl Fn() -> Result<(), StorageError>,
     publication: impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<BackupDescriptor, StorageError> {
-    let publish = |action: BackupAction<'_>| {
-        check()?;
-        publication(action)
-    };
     check()?;
-    if limit == 0 || encrypted.is_empty() || encrypted.len() > MAX_SNAPSHOT_BYTES {
-        return Err(StorageError::ResourceLimit);
-    }
     let identity = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
     let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
     let lock_target = WindowsFile {
@@ -138,193 +160,80 @@ pub fn ensure_scoped_snapshot_with_publication(
     };
     let (_, _directories) = lock_target.pin_destination()?;
     let directory = open_directory_for_sync(root)?;
-    let sync = || {
-        directory
+    let _lock = lock_regular_file(&lock_path)?;
+    let port = WindowsBackupPort {
+        root,
+        directory: &directory,
+        check: &check,
+        publication: &publication,
+    };
+    vault_application::backup::workflow::ensure_snapshot(
+        &port, vault_id, limit, now, kind, encrypted,
+    )
+}
+
+struct WindowsBackupPort<'a, C, P> {
+    root: &'a Path,
+    directory: &'a std::fs::File,
+    check: &'a C,
+    publication: &'a P,
+}
+impl<C, P> vault_application::backup::workflow::BackupPort for WindowsBackupPort<'_, C, P>
+where
+    C: Fn() -> Result<(), StorageError>,
+    P: Fn(BackupAction<'_>) -> Result<(), StorageError>,
+{
+    fn check(&self) -> Result<(), StorageError> {
+        (self.check)()
+    }
+    fn read(&self, name: &str, maximum: usize) -> Result<Vec<u8>, StorageError> {
+        (self.check)()?;
+        (WindowsFile {
+            destination: &self.root.join(name),
+        })
+        .read_bounded(maximum)
+        .map(|snapshot| snapshot.bytes)
+    }
+    fn length(&self, name: &str, maximum: usize) -> Result<u64, StorageError> {
+        (self.check)()?;
+        (WindowsFile {
+            destination: &self.root.join(name),
+        })
+        .open_bounded(maximum)
+        .map(|(_, length)| length)
+    }
+    fn create(&self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        (self.check)()?;
+        let staged = stage_encrypted(self.root, bytes)?;
+        persist_staged(staged, &self.root.join(name), false, &|action| {
+            (self.check)()?;
+            (self.publication)(action)
+        })
+    }
+    fn replace(&self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        (self.check)()?;
+        let staged = stage_encrypted(self.root, bytes)?;
+        persist_staged(staged, &self.root.join(name), true, &|action| {
+            (self.check)()?;
+            (self.publication)(action)
+        })
+    }
+    fn remove(&self, name: &str) -> Result<(), StorageError> {
+        (self.check)()?;
+        (self.publication)(Box::new(|| {
+            std::fs::remove_file(self.root.join(name))
+                .map_err(crate::windows_file::read_access_error)
+        }))
+    }
+    fn sync(&self) -> Result<(), StorageError> {
+        (self.check)()?;
+        self.directory
             .sync_all()
             .map_err(|_| StorageError::CommitUncertain)
-    };
-    let _lock = lock_regular_file(&lock_path)?;
-    check()?;
-    let mut index = read_index(root, vault_id, limit)?;
-    let pending_path = root.join(format!("pending-{}.json", identity.vault_id()));
-    let pending = WindowsFile {
-        destination: &pending_path,
-    };
-    let fingerprint: [u8; 32] = Sha256::digest(encrypted).into();
-    let recovered = match pending.read_bounded(2 * MAX_INDEX_BYTES + 33) {
-        Ok(snapshot) => {
-            let (expected, encoded) = snapshot
-                .bytes
-                .split_at_checked(32)
-                .ok_or(StorageError::RecoveryRequired)?;
-            let mut records = encoded.splitn(2, |byte| *byte == b'\n');
-            let encoded = records.next().ok_or(StorageError::RecoveryRequired)?;
-            let retired = records
-                .next()
-                .map(BackupIndex::decode)
-                .transpose()
-                .map_err(|_| StorageError::RecoveryRequired)?;
-            let journal =
-                BackupIndex::decode(encoded).map_err(|_| StorageError::RecoveryRequired)?;
-            let [point] = journal.entries() else {
-                return Err(StorageError::RecoveryRequired);
-            };
-            if point.vault_id != vault_id {
-                return Err(StorageError::RecoveryRequired);
-            }
-            if index.entries().contains(point) {
-                sync()?;
-                let same_request = point.kind == kind && expected == fingerprint;
-                if same_request {
-                    let path = root.join(
-                        point
-                            .file_name()
-                            .map_err(|_| StorageError::InvalidLocator)?,
-                    );
-                    let observed = (WindowsFile { destination: &path }).read()?;
-                    if observed.bytes != encrypted {
-                        return Err(StorageError::Conflict);
-                    }
-                }
-                if let Some(retired) = retired {
-                    retire_snapshots(root, &index, retired.entries(), &publish)?;
-                    sync()?;
-                }
-                publish(Box::new(|| {
-                    std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)
-                }))?;
-                sync()?;
-                if same_request {
-                    check().map_err(|_| StorageError::CommitUncertain)?;
-                    return Ok(point.clone());
-                }
-                None
-            } else {
-                if point.kind != kind {
-                    return Err(StorageError::RecoveryRequired);
-                }
-                if expected != fingerprint {
-                    return Err(StorageError::Conflict);
-                }
-                index = read_index(root, vault_id, journal.limit())?;
-                Some((point.clone(), retired))
-            }
-        }
-        Err(StorageError::NotFound) => None,
-        Err(error) => return Err(error),
-    };
-    if recovered.is_none() {
-        if let Some(previous) = index.reusable_snapshot(kind, now) {
-            let path = root.join(
-                previous
-                    .file_name()
-                    .map_err(|_| StorageError::InvalidLocator)?,
-            );
-            let (_snapshot, length) =
-                (WindowsFile { destination: &path }).open_bounded(MAX_SNAPSHOT_BYTES)?;
-            if length == 0 {
-                return Err(StorageError::RecoveryRequired);
-            }
-            check()?;
-            return Ok(previous.clone());
-        }
     }
-    let resuming = recovered.is_some();
-    let (point, original_retirements) = if let Some(recovered) = recovered {
-        recovered
-    } else {
-        let point = index
-            .next_descriptor(kind, now)
-            .map_err(|_| StorageError::ResourceLimit)?;
-        (point, None)
-    };
-    let removed = index
-        .plan_snapshot(&point, true)
-        .map_err(|error| match error {
-            BackupPlanError::Capacity => StorageError::ResourceLimit,
-            BackupPlanError::InvalidDescriptor => StorageError::InvalidLocator,
-        })?;
-    if let Some(original) = original_retirements {
-        if original.vault_id() != vault_id || original.entries() != removed {
-            return Err(StorageError::RecoveryRequired);
-        }
-    }
-    let mut journal = identity;
-    journal
-        .add(point.clone())
-        .map_err(|_| StorageError::InvalidLocator)?;
-    if !resuming {
-        let mut bytes = fingerprint.to_vec();
-        bytes.extend(journal.encode().map_err(|_| StorageError::ResourceLimit)?);
-        let mut retired =
-            BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
-        for entry in &removed {
-            retired
-                .add(entry.clone())
-                .map_err(|_| StorageError::InvalidLocator)?;
-        }
-        bytes.push(b'\n');
-        bytes.extend(retired.encode().map_err(|_| StorageError::ResourceLimit)?);
-        let staged = stage_encrypted(root, &bytes)?;
-        persist_staged(staged, &pending_path, false, &publish)?;
-    }
-    sync()?;
-    match publish_snapshot(root, &point, encrypted, &publish) {
-        Ok(()) => {}
-        Err(StorageError::Conflict) => {
-            let path = root.join(
-                point
-                    .file_name()
-                    .map_err(|_| StorageError::InvalidLocator)?,
-            );
-            let observed = (WindowsFile { destination: &path }).read()?;
-            if observed.bytes != encrypted {
-                return Err(StorageError::Conflict);
-            }
-        }
-        Err(error) => return Err(error),
-    }
-    sync()?;
-    write_index(root, &index, &publish).map_err(|_| StorageError::CommitUncertain)?;
-    sync()?;
-    retire_snapshots(root, &index, &removed, &publish)?;
-    if !removed.is_empty() {
-        sync()?;
-    }
-    publish(Box::new(|| {
-        std::fs::remove_file(&pending_path).map_err(|_| StorageError::CommitUncertain)
-    }))
-    .map_err(|_| StorageError::CommitUncertain)?;
-    sync()?;
-    Ok(point)
 }
 
-fn retire_snapshots(
-    root: &Path,
-    index: &BackupIndex,
-    removed: &[BackupDescriptor],
-    publish: &impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
-) -> Result<(), StorageError> {
-    for entry in removed {
-        if entry.vault_id != index.vault_id() || index.entries().contains(entry) {
-            return Err(StorageError::RecoveryRequired);
-        }
-        let name = entry
-            .file_name()
-            .map_err(|_| StorageError::CommitUncertain)?;
-        let path = root.join(name);
-        publish(Box::new(|| match std::fs::remove_file(path) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(_) => Err(StorageError::CommitUncertain),
-        }))
-        .map_err(|_| StorageError::CommitUncertain)?;
-    }
-    Ok(())
-}
-
-/// Publishes the shared index in an authorized backup directory.
-/// The caller must serialize the complete backup transaction.
+#[cfg(test)]
 fn write_index(
     root: &Path,
     index: &BackupIndex,
@@ -349,6 +258,7 @@ fn write_index(
 
 /// Publishes only a newly named encrypted backup. The save workflow owns the
 /// index update and must keep its backup-directory grant through both steps.
+#[cfg(test)]
 fn publish_snapshot(
     root: &Path,
     descriptor: &BackupDescriptor,
@@ -384,6 +294,7 @@ fn persist_staged(
     }))
 }
 
+#[cfg(test)]
 fn read_index(root: &Path, vault_id: &str, limit: usize) -> Result<BackupIndex, StorageError> {
     let empty = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
     let selected = root.join(format!("index-{}.json", empty.vault_id()));

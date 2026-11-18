@@ -149,6 +149,20 @@ pub(crate) fn backup_rename<'a>(
     }
 }
 #[cfg(feature = "backup-store")]
+pub(crate) fn backup_publish_new<'a>(
+    directory: BorrowedFd<'a>,
+    from: &'a str,
+    to: &'a str,
+) -> NamespaceMutation<'a> {
+    NamespaceMutation {
+        directory,
+        #[cfg(target_os = "android")]
+        operation: MutationKind::RenameNew(from, to),
+        #[cfg(not(target_os = "android"))]
+        operation: MutationKind::Link(from, to),
+    }
+}
+
 pub(crate) fn backup_remove<'a>(directory: BorrowedFd<'a>, name: &'a str) -> NamespaceMutation<'a> {
     NamespaceMutation {
         directory,

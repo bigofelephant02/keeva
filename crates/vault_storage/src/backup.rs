@@ -17,16 +17,21 @@ use std::{
     },
     path::Path,
 };
-use vault_application::backup::{
-    BackupDescriptor, BackupIndex, BackupKind, BackupPlanError, MAX_INDEX_BYTES,
-};
+use vault_application::backup::{BackupDescriptor, BackupIndex, BackupKind};
 
 use crate::fd_directory::{
-    NamespaceFence, NamespaceMutation, backup_remove, backup_rename, directory_identity,
+    NamespaceFence, NamespaceMutation, backup_publish_new, backup_remove, backup_rename,
+    directory_identity,
 };
-use rustix::fs::{self as fd_fs, AtFlags, FileType, Mode, OFlags};
+#[cfg(test)]
+use rustix::fs::FileType;
+use rustix::fs::{self as fd_fs, AtFlags, Mode, OFlags};
+
+#[cfg(test)]
+use vault_application::backup::{BackupPlanError, MAX_INDEX_BYTES};
 
 const MAX_BACKUP_BYTES: usize = 32 * 1024 * 1024;
+#[cfg(test)]
 const LEGACY_INDEX_NAME: &str = "index.json";
 const MAX_WORKSPACE_LOCKS: usize = 256;
 
@@ -149,9 +154,9 @@ impl<'a> BackupWorkspace<'a> {
             limit,
             operation_lock,
         };
-        workspace.initialize()?;
         Ok(workspace)
     }
+    #[cfg(test)]
     fn initialize(&self) -> Result<(), BackupError> {
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
         match self.root.metadata(&self.index_name()) {
@@ -171,10 +176,12 @@ impl<'a> BackupWorkspace<'a> {
         &self.vault_id
     }
 
+    #[cfg(test)]
     fn index_name(&self) -> String {
         format!("index-{}.json", self.vault_id)
     }
 
+    #[cfg(test)]
     fn load_index(&self) -> Result<BackupIndex, BackupError> {
         let (bytes, legacy) = match self.root.read_bounded(&self.index_name(), MAX_INDEX_BYTES) {
             Ok(bytes) => (bytes, false),
@@ -194,6 +201,7 @@ impl<'a> BackupWorkspace<'a> {
             .map_err(|_| BackupError::Corrupt)
     }
 
+    #[cfg(test)]
     fn validate_name(&self, name: &str) -> Result<(), BackupError> {
         let descriptor =
             vault_application::backup::parse_backup_name(name).map_err(|_| BackupError::Invalid)?;
@@ -230,20 +238,19 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        self.validate_snapshot_input(bytes)?;
         let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
-        let index = self.load_index()?;
-        if let Some(descriptor) = index.reusable_snapshot(kind, now) {
-            let name = descriptor.file_name().map_err(|_| BackupError::Corrupt)?;
-            if self.snapshot_size(&name)? == 0 {
-                return Err(BackupError::Corrupt);
-            }
-            self.root.check().map_err(|_| BackupError::Io)?;
-            return Ok(descriptor.clone());
-        }
-        self.create_snapshot_locked(index, now, kind, bytes, true)
+        vault_application::backup::workflow::ensure_snapshot(
+            self,
+            &self.vault_id,
+            self.limit,
+            now,
+            kind,
+            bytes,
+        )
+        .map_err(workflow_error)
     }
 
+    #[cfg(test)]
     fn validate_snapshot_input(&self, bytes: &[u8]) -> Result<(), BackupError> {
         if self.limit == 0 || bytes.is_empty() || bytes.len() > MAX_BACKUP_BYTES {
             return Err(BackupError::ResourceLimit);
@@ -252,6 +259,7 @@ impl<'a> BackupWorkspace<'a> {
     }
 
     // Caller holds operation_lock across the complete index RMW and rotation.
+    #[cfg(test)]
     fn create_snapshot_locked(
         &self,
         mut index: BackupIndex,
@@ -294,6 +302,7 @@ impl<'a> BackupWorkspace<'a> {
             .is_none())
     }
 
+    #[cfg(test)]
     fn snapshot_size(&self, name: &str) -> Result<u64, BackupError> {
         self.validate_name(name)?;
         let metadata = self.root.metadata(name).map_err(|_| BackupError::Io)?;
@@ -321,12 +330,14 @@ impl<'a> BackupWorkspace<'a> {
         self.root.remove(name).map_err(|_| BackupError::Io)
     }
 
+    #[cfg(test)]
     fn write_file(&self, name: &str, bytes: &[u8]) -> Result<(), BackupError> {
         self.root
             .write_new(name, bytes)
             .map_err(|_| BackupError::Io)
     }
 
+    #[cfg(test)]
     fn save_index(&self, index: &BackupIndex) -> Result<(), BackupError> {
         let bytes = index.encode().map_err(|_| BackupError::ResourceLimit)?;
         let target = self.index_name();
@@ -342,6 +353,106 @@ impl<'a> BackupWorkspace<'a> {
             .rename(&temporary, &target)
             .map_err(|_| BackupError::Uncertain)?;
         self.root.sync().map_err(|_| BackupError::Uncertain)
+    }
+}
+
+fn storage_error(error: io::Error) -> vault_application::storage::StorageError {
+    use vault_application::storage::StorageError as E;
+    match error.kind() {
+        io::ErrorKind::NotFound => E::NotFound,
+        io::ErrorKind::AlreadyExists => E::Conflict,
+        _ => E::Unavailable,
+    }
+}
+fn workflow_error(error: vault_application::storage::StorageError) -> BackupError {
+    use vault_application::storage::StorageError as E;
+    match error {
+        E::ResourceLimit => BackupError::ResourceLimit,
+        E::RecoveryRequired => BackupError::Corrupt,
+        E::InvalidLocator => BackupError::Invalid,
+        E::CommitUncertain => BackupError::Uncertain,
+        _ => BackupError::Io,
+    }
+}
+impl vault_application::backup::workflow::BackupPort for BackupWorkspace<'_> {
+    fn check(&self) -> Result<(), vault_application::storage::StorageError> {
+        self.root.check().map_err(storage_error)
+    }
+    fn read(
+        &self,
+        name: &str,
+        maximum: usize,
+    ) -> Result<Vec<u8>, vault_application::storage::StorageError> {
+        self.root
+            .read_bounded(name, maximum.min(MAX_BACKUP_BYTES))
+            .map_err(storage_error)
+    }
+    fn length(
+        &self,
+        name: &str,
+        maximum: usize,
+    ) -> Result<u64, vault_application::storage::StorageError> {
+        let file = self
+            .root
+            .open(name, OFlags::RDONLY)
+            .map_err(storage_error)?;
+        let length = file.metadata().map_err(storage_error)?.len();
+        if length > maximum as u64 {
+            return Err(vault_application::storage::StorageError::ResourceLimit);
+        }
+        Ok(length)
+    }
+    fn create(
+        &self,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(), vault_application::storage::StorageError> {
+        self.publish_bytes(name, bytes, false)
+    }
+    fn replace(
+        &self,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<(), vault_application::storage::StorageError> {
+        self.publish_bytes(name, bytes, true)
+    }
+    fn remove(&self, name: &str) -> Result<(), vault_application::storage::StorageError> {
+        self.root.remove(name).map_err(storage_error)
+    }
+    fn sync(&self) -> Result<(), vault_application::storage::StorageError> {
+        self.root.sync().map_err(storage_error)
+    }
+}
+impl BackupWorkspace<'_> {
+    fn publish_bytes(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        replace: bool,
+    ) -> Result<(), vault_application::storage::StorageError> {
+        use vault_application::storage::StorageError as E;
+        let nonce = vault_application::allocate_handle().map_err(|_| E::ResourceLimit)?;
+        let temporary = format!("{name}.{}-{nonce}.tmp", std::process::id());
+        self.root
+            .write_new(&temporary, bytes)
+            .map_err(storage_error)?;
+        let result = if replace {
+            self.root.rename(&temporary, name)
+        } else {
+            self.root
+                .mutate(backup_publish_new(self.root.descriptor(), &temporary, name))
+        };
+        if let Err(error) = result {
+            let _ = self.root.remove(&temporary);
+            return Err(storage_error(error));
+        }
+        #[cfg(not(target_os = "android"))]
+        if !replace {
+            self.root
+                .remove(&temporary)
+                .map_err(|_| E::CommitUncertain)?;
+        }
+        Ok(())
     }
 }
 
@@ -388,6 +499,7 @@ impl BackupRoot<'_> {
             }
         }
     }
+    #[cfg(test)]
     fn metadata(&self, name: &str) -> io::Result<fd_fs::Stat> {
         self.check()?;
         self.observed(

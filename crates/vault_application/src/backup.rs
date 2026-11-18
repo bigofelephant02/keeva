@@ -4,6 +4,8 @@
 //! numbers to keep. Retention prioritises the newest high-risk protection point, the
 //! newest overall point, recent daily points, then older weekly points, and
 //! finally recency. It never keeps more than the configured limit.
+pub mod workflow;
+
 use crate::CoreError;
 use serde::{Deserialize, Serialize};
 
