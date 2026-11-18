@@ -124,10 +124,6 @@ def run_cases(cases):
     failures = []
     if rust:
         env = os.environ.copy()
-        if os.name == "nt":
-            # The large synthetic transaction/recovery fixture needs more
-            # stack in debug test threads; this does not configure the app.
-            env.setdefault("RUST_MIN_STACK", str(16 * 1024 * 1024))
         extra = shlex.split(env.get("KEEPLUNE_CARGO_ARGS", ""))
         features = "vault_native/local-product"
         if os.name == "nt":

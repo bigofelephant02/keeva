@@ -180,6 +180,7 @@ where
 }
 
 #[cfg(feature = "windows-transaction-probe")]
+#[deny(unconditional_recursion)]
 impl<F> TransactionProbe for Transaction<WindowsDirectory<F>>
 where
     F: Fn(NamespaceMutation<'_>) -> io::Result<()> + Send + Sync,
