@@ -93,8 +93,8 @@ fn backup_preserves_existing_snapshot_when_windows_write_permission_is_revoked()
     let revoked = check_directory(root.path());
     let denied = retry();
     assert!(change_acl("/remove:d", identity).success());
-    assert!(matches!(revoked, Err(StorageError::Unavailable)));
-    assert!(matches!(denied, Err(StorageError::Unavailable)));
+    assert!(matches!(revoked, Err(StorageError::ReadOnly)));
+    assert!(matches!(denied, Err(StorageError::ReadOnly)));
     assert_eq!(std::fs::read(&initial_path).unwrap(), b"first");
     assert_eq!(read_index(root.path(), id, 1).unwrap().entries().len(), 1);
     check_directory(root.path()).unwrap();

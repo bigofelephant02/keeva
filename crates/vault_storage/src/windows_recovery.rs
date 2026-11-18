@@ -436,7 +436,7 @@ mod tests {
                 || Ok(()),
             )
         };
-        assert!(matches!(make_backup(), Err(StorageError::Unavailable)));
+        assert!(matches!(make_backup(), Err(StorageError::NotFound)));
         assert_eq!(file.read().unwrap().bytes, original);
         assert_eq!(
             RecoveryBlob::read(&read, &id.file_name())
