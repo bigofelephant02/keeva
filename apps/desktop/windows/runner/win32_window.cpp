@@ -144,8 +144,8 @@ bool Win32Window::Create(const std::wstring& title,
     const RECT& work = work_area.rcWork;
     width = std::min(width, static_cast<int>(work.right - work.left));
     height = std::min(height, static_cast<int>(work.bottom - work.top));
-    x = std::clamp(x, work.left, work.right - width);
-    y = std::clamp(y, work.top, work.bottom - height);
+    x = work.left + (work.right - work.left - width) / 2;
+    y = work.top + (work.bottom - work.top - height) / 2;
   }
 
   HWND window = CreateWindow(
