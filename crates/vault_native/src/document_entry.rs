@@ -262,6 +262,9 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
     );
 
     let directory = tempfile::tempdir_in(&parent).unwrap();
+    let client = std::env::var_os("KEELUNE_KEEPASSXC_CLI")
+        .expect("set KEELUNE_KEEPASSXC_CLI to verify the recovered vault independently");
+    let capacity_probe = tempfile::NamedTempFile::new_in(directory.path()).unwrap();
     let name = "synthetic.kdbx";
     let path = directory.path().join(name);
     let mut database = keepass::db::Database::new();
@@ -279,21 +282,18 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
         transaction.commit(name, &candidate, Some(original.version)),
         Err(StorageError::Unavailable)
     );
-    let staged =
-        vault_storage::windows_transaction::windows_transaction_artifact(&path, "new").unwrap();
-    let mut staged = std::fs::OpenOptions::new()
-        .append(true)
-        .open(staged)
-        .unwrap();
     use std::io::Write;
-    let error = staged
+    let error = capacity_probe
+        .as_file()
         .write_all(&candidate[..16 * MIB as usize])
         .unwrap_err();
     assert!(
         matches!(error.raw_os_error(), Some(39 | 112)),
         "expected a native disk-full error, got {error}"
     );
-    drop(staged);
+    capacity_probe.close().unwrap();
+    drop(transaction);
+    let transaction = open_transaction(&path, publish_transaction_probe).unwrap();
     assert_eq!(transaction.recover(name).unwrap(), Recovery::Aborted);
     let recovered = transaction.read_snapshot(name).unwrap();
     assert_eq!(recovered.bytes, original.bytes);
@@ -304,9 +304,7 @@ fn windows_transaction_preserves_original_on_real_disk_full() {
             "fixture-only",
         )
         .unwrap();
-    if let Some(client) = std::env::var_os("KEELUNE_KEEPASSXC_CLI") {
-        run_windows_keepassxc(&client, "db-info", &path, &[]);
-    }
+    run_windows_keepassxc(&client, "db-info", &path, &[]);
 }
 
 #[cfg(all(test, windows))]
