@@ -2640,9 +2640,9 @@ mod tests {
         #[cfg(windows)]
         {
             use crate::api::BridgeEditingAuthorizationError;
-            #[cfg(feature = "windows-local-write")]
+            #[cfg(feature = "windows-write-acceptance")]
             let expected = BridgeEditingAuthorizationError::InvalidHandle;
-            #[cfg(not(feature = "windows-local-write"))]
+            #[cfg(not(feature = "windows-write-acceptance"))]
             let expected = BridgeEditingAuthorizationError::StorageUnavailable;
             let result = crate::api::authorize_vault_editing(
                 owner,

@@ -1536,9 +1536,6 @@ pub(crate) fn authorize_editing(
     previous: Option<(u64, u64)>,
 ) -> Result<crate::api::BridgeEditingAuthorization, crate::Status> {
     use crate::Status;
-    if !EXISTING_VAULT_WRITE_QUALIFIED {
-        return Err(Status::StorageUnavailable);
-    }
     let scope = RESTORES
         .lock()
         .map_err(|_| Status::Internal)?

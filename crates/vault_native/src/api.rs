@@ -3870,6 +3870,9 @@ pub fn authorize_vault_editing(
     }
     #[cfg(all(windows, feature = "windows-local-write"))]
     {
+        if !cfg!(feature = "windows-write-acceptance") {
+            return Err(BridgeEditingAuthorizationError::StorageUnavailable);
+        }
         let previous = match (previous_writer, previous_authority) {
             (Some(writer), Some(authority)) => Some((writer, authority)),
             (None, None) => None,

@@ -208,6 +208,19 @@ fn writer(
             },
             0
         );
+        assert!(matches!(
+            authorize_vault_editing(
+                owner,
+                source,
+                registration,
+                token.handle,
+                token.epoch,
+                0,
+                None,
+                None,
+            ),
+            Err(BridgeEditingAuthorizationError::StorageUnavailable)
+        ));
         let authorized =
             windows_save_scope::authorize_editing(owner, source, registration, token, 0, None)
                 .unwrap();
