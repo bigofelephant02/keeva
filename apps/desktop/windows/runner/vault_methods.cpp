@@ -488,6 +488,7 @@ struct Clipboard {
   }
 
   bool HandleWindowEvent(HWND owner, UINT message, WPARAM event) {
+    if (message == WM_CLOSE) return !Revoke(owner);
     if (message == WM_TIMER && event == kTimer) {
       if (!Remaining() || GetClipboardSequenceNumber() != sequence) Clear(owner);
       return true;
@@ -527,6 +528,12 @@ struct Clipboard {
     const auto* text = value ? std::get_if<std::string>(value) : nullptr;
     if (!text || text->empty() || text->size() > INT_MAX ||
         text->find('\0') != std::string::npos) return false;
+    const auto start = ReadIntegerArgument(arguments, "notBeforeUnixSeconds");
+    const auto end = ReadIntegerArgument(arguments, "notAfterUnixSeconds");
+    const auto within_window = [start, end](uint64_t now) {
+      return (!start || now >= start) && now < end;
+    };
+    if (!within_window(static_cast<uint64_t>(std::time(nullptr)))) return false;
     const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
         text->data(), static_cast<int>(text->size()), nullptr, 0);
     if (!count) return false;
@@ -536,10 +543,7 @@ struct Clipboard {
     bool copied = false;
     if (OpenClipboard(owner)) {
       const auto now = static_cast<uint64_t>(std::time(nullptr));
-      const auto start = ReadIntegerArgument(arguments, "notBeforeUnixSeconds");
-      const auto end = ReadIntegerArgument(arguments, "notAfterUnixSeconds");
-      if ((!start || now >= start) && now < end &&
-          SetTimer(owner, kTimer, 250, nullptr)) {
+      if (within_window(now) && SetTimer(owner, kTimer, 250, nullptr)) {
         if (EmptyClipboard()) {
           const DWORD disabled = 0;
           copied = Publish(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"),
