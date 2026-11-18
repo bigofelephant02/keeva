@@ -1,175 +1,110 @@
-//! Windows capability assembly for the shared selection and backup workflows.
-//! No daily, retention, retry or recovery policy is implemented here.
+//! Windows atomic directory, file and clock capabilities. Product steps live
+//! in backup_destination and vault_application::backup::workflow.
+#[cfg(any(test, feature = "windows-local-write"))]
+use crate::backup_destination::BackupAction;
+#[cfg(test)]
+use crate::backup_location::SelectionState;
 use crate::{
     Status,
-    backup_location::{self, SelectionState},
+    backup_destination::{self, DestinationBackend},
 };
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex, OnceLock},
-};
+use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::sync::Arc;
 #[cfg(any(test, feature = "windows-local-write"))]
-use vault_application::{backup::BackupKind, save::RecoveryId, storage::StorageError};
-
-static SELECTIONS: OnceLock<Mutex<BTreeMap<PathBuf, Arc<SelectionState>>>> = OnceLock::new();
-fn state(app: &Path) -> Result<Arc<SelectionState>, Status> {
-    let root = app.canonicalize().map_err(|_| Status::StorageUnavailable)?;
-    vault_storage::windows_backup::check_directory(&root)
-        .map_err(|_| Status::StorageUnavailable)?;
-    let mut states = SELECTIONS
-        .get_or_init(Default::default)
-        .lock()
-        .map_err(|_| Status::Internal)?;
-    if !states.contains_key(&root) && states.len() >= 32 {
-        return Err(Status::ResourceLimit);
-    }
-    Ok(states
-        .entry(root)
-        .or_insert_with(|| Arc::new(SelectionState::new()))
-        .clone())
+use vault_application::backup::workflow::BackupPort;
+use vault_application::storage::StorageError;
+pub(crate) struct WindowsBackend;
+pub(crate) struct WindowsDirectory {
+    #[cfg(any(test, feature = "windows-local-write"))]
+    path: PathBuf,
+    _lease: vault_storage::windows_backup::DirectoryLease,
 }
-fn reference(app: &Path) -> Result<Vec<u8>, Status> {
-    match backup_location::load(app) {
-        Ok(value) => Ok(value),
-        Err(Status::NotFound) => Ok(Vec::new()),
-        Err(error) => Err(error),
+impl DestinationBackend for WindowsBackend {
+    type Directory = WindowsDirectory;
+    fn application_key(&self, app: &Path) -> Result<PathBuf, Status> {
+        app.canonicalize().map_err(|_| Status::StorageUnavailable)
     }
-}
-fn root(app: &Path, reference: &[u8]) -> Result<PathBuf, Status> {
-    if reference.is_empty() {
-        let root = app.join("Backups");
-        std::fs::create_dir_all(&root).map_err(|_| Status::StorageUnavailable)?;
-        return Ok(root);
+    fn resolve(&self, app: &Path, external: Option<&[u8]>) -> Result<PathBuf, Status> {
+        let Some(reference) = external else {
+            return Ok(app.join("Backups"));
+        };
+        let value = std::str::from_utf8(reference).map_err(|_| Status::InvalidArgument)?;
+        let path = PathBuf::from(value);
+        if value.contains('\0') || !path.is_absolute() {
+            return Err(Status::InvalidArgument);
+        }
+        Ok(path)
     }
-    let value = std::str::from_utf8(reference).map_err(|_| Status::InvalidArgument)?;
-    let path = PathBuf::from(value);
-    if value.contains('\0') || !path.is_absolute() {
-        return Err(Status::InvalidArgument);
+    fn create_default(&self, path: &Path) -> Result<(), Status> {
+        std::fs::create_dir_all(path).map_err(|_| Status::StorageUnavailable)
     }
-    Ok(path)
+    fn pin(&self, path: &Path) -> Result<Self::Directory, StorageError> {
+        Ok(WindowsDirectory {
+            #[cfg(any(test, feature = "windows-local-write"))]
+            path: path.into(),
+            _lease: vault_storage::windows_backup::lease_directory(path)?,
+        })
+    }
+    fn available(&self, path: &Path) -> bool {
+        vault_storage::windows_backup::check_directory(path).is_ok()
+    }
+    #[cfg(any(test, feature = "windows-local-write"))]
+    fn check(&self, directory: &Self::Directory) -> Result<(), StorageError> {
+        directory._lease.check()
+    }
+    #[cfg(any(test, feature = "windows-local-write"))]
+    fn now(&self) -> Result<u64, StorageError> {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_secs())
+            .map_err(|_| StorageError::Unavailable)
+    }
+    #[cfg(any(test, feature = "windows-local-write"))]
+    fn borrow<'a>(
+        &self,
+        directory: &'a Self::Directory,
+        id: &str,
+        check: &'a dyn Fn() -> Result<(), StorageError>,
+        publication: &'a dyn for<'b> Fn(BackupAction<'b>) -> Result<(), StorageError>,
+    ) -> Result<Box<dyn BackupPort + 'a>, StorageError> {
+        Ok(Box::new(vault_storage::windows_backup::borrow_workspace(
+            &directory.path,
+            id,
+            check,
+            publication,
+        )?))
+    }
 }
 pub(crate) fn snapshot(app: &Path) -> Result<crate::api::BridgeBackupLocation, Status> {
-    let _application = vault_storage::windows_backup::lease_directory(app)
-        .map_err(|_| Status::StorageUnavailable)?;
-    let state = state(app)?;
-    let lease = state.lease()?;
-    let reference = reference(app)?;
-    let selected = root(app, &reference)?;
-    lease.check()?;
-    let available = vault_storage::windows_backup::check_directory(&selected).is_ok();
-    lease.observe(available);
-    drop(lease);
-    Ok(crate::api::BridgeBackupLocation {
-        is_default: reference.is_empty(),
-        path: selected.to_str().ok_or(Status::InvalidArgument)?.into(),
-        available,
-        can_change: state.can_change(),
-    })
+    backup_destination::snapshot(&WindowsBackend, app)
 }
 pub(crate) async fn select(
     app: &Path,
     use_default: bool,
     choose: impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<String>>,
 ) -> Result<Option<crate::api::BridgeBackupLocation>, Status> {
-    let _application = vault_storage::windows_backup::lease_directory(app)
-        .map_err(|_| Status::StorageUnavailable)?;
-    let selection = state(app)?;
-    let change = selection.begin_change()?;
-    let reference = if use_default {
-        Vec::new()
-    } else {
-        let Some(selected) = choose().await else {
-            return Ok(None);
-        };
-        selected.into_bytes()
-    };
-    change.commit(|| {
-        let path = root(app, &reference)?;
-        // Hold the exact directory through validation, durable selection and
-        // read-back confirmation; an outside rename cannot substitute it.
-        let _directory = vault_storage::windows_backup::lease_directory(&path)
-            .map_err(|_| Status::StorageUnavailable)?;
-        backup_location::select(app, &reference, || Ok(()))
-    })?;
-    snapshot(app).map(Some)
+    backup_destination::select(&WindowsBackend, app, use_default, choose).await
 }
-
 #[cfg(any(test, feature = "windows-local-write"))]
 pub(crate) fn ensure(
     app: &Path,
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     limit: usize,
-    kind: BackupKind,
-    id: RecoveryId,
+    kind: vault_application::backup::BackupKind,
+    id: vault_application::save::RecoveryId,
     encrypted: &[u8],
 ) -> Result<(), Status> {
-    let _application =
-        vault_storage::windows_backup::lease_directory(app).map_err(|_| Status::BackupFailed)?;
-    let state = state(app).map_err(|_| Status::BackupFailed)?;
-    let lease = state.lease()?;
-    let selected = root(app, &reference(app)?).map_err(|_| Status::BackupFailed)?;
-    let directory = match vault_storage::windows_backup::lease_directory(&selected) {
-        Ok(directory) => directory,
-        Err(_) => {
-            lease.observe(false);
-            return Err(Status::BackupFailed);
-        }
-    };
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|_| Status::BackupFailed)?
-        .as_secs();
-    let check = || {
-        lease.check().map_err(|_| StorageError::Unavailable)?;
-        directory.check()?;
-        flow.host
-            .save_scope_publication(
-                flow.token,
-                flow.binding,
-                flow.authority,
-                flow.revision,
-                || (),
-            )
-            .map_err(|_| StorageError::Unavailable)?;
-        Ok(())
-    };
-    let result = vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
-        &selected,
-        &backup_location::vault_id(id),
-        limit,
-        now,
-        kind,
-        encrypted,
-        check,
-        |action| {
-            flow.host
-                .save_scope_publication(
-                    flow.token,
-                    flow.binding,
-                    flow.authority,
-                    flow.revision,
-                    || {
-                        lease.check().map_err(|_| StorageError::Unavailable)?;
-                        action()
-                    },
-                )
-                .map_err(|_| StorageError::Unavailable)?
-        },
-    );
-    lease.observe(vault_storage::windows_backup::check_directory(&selected).is_ok());
-    result.map_err(|_| Status::BackupFailed)?;
-    lease.check()?;
-    flow.host.save_scope_publication(
-        flow.token,
-        flow.binding,
-        flow.authority,
-        flow.revision,
-        || (),
-    )?;
-    Ok(())
+    backup_destination::ensure(&WindowsBackend, app, flow, limit, kind, id, encrypted)
 }
-
+#[cfg(test)]
+fn state(app: &Path) -> Result<Arc<SelectionState>, Status> {
+    backup_destination::state(&WindowsBackend, app)
+}
+#[cfg(test)]
+fn reference(app: &Path) -> Result<Vec<u8>, Status> {
+    crate::backup_location::load(app)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -17,7 +17,7 @@ pub trait BackupPort {
 }
 
 pub fn load_index(
-    port: &impl BackupPort,
+    port: &dyn BackupPort,
     id: &str,
     limit: usize,
 ) -> Result<BackupIndex, StorageError> {
@@ -34,7 +34,7 @@ pub fn load_index(
     BackupIndex::reopen(&bytes, id, limit, legacy).map_err(|_| StorageError::RecoveryRequired)
 }
 
-fn verify(port: &impl BackupPort, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+fn verify(port: &dyn BackupPort, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
     if port.read(name, MAX_SNAPSHOT_BYTES)? != bytes {
         return Err(StorageError::Conflict);
     }
@@ -42,7 +42,7 @@ fn verify(port: &impl BackupPort, name: &str, bytes: &[u8]) -> Result<(), Storag
 }
 
 fn retire(
-    port: &impl BackupPort,
+    port: &dyn BackupPort,
     index: &BackupIndex,
     removed: &[BackupDescriptor],
 ) -> Result<(), StorageError> {
@@ -67,7 +67,7 @@ fn retire(
 /// The journal binds retries to the exact ciphertext and retained protection
 /// point; a changed request cannot consume an earlier operation's publication.
 pub fn ensure_snapshot(
-    port: &impl BackupPort,
+    port: &dyn BackupPort,
     id: &str,
     limit: usize,
     now: u64,

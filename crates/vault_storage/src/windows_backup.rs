@@ -4,13 +4,12 @@ use crate::windows_file::{
 #[cfg(test)]
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use vault_application::{
-    backup::{BackupDescriptor, BackupIndex, BackupKind},
-    storage::StorageError,
-};
+use vault_application::{backup::BackupIndex, storage::StorageError};
 
 #[cfg(test)]
 use vault_application::backup::MAX_INDEX_BYTES;
+#[cfg(any(test, feature = "windows-transaction-probe"))]
+use vault_application::backup::{BackupDescriptor, BackupKind};
 
 type BackupAction<'a> = Box<dyn FnOnce() -> Result<(), StorageError> + 'a>;
 
@@ -142,6 +141,7 @@ pub(crate) fn ensure_scoped_snapshot(
     )
 }
 
+#[cfg(any(test, feature = "windows-transaction-probe"))]
 pub fn ensure_scoped_snapshot_with_publication(
     root: &Path,
     vault_id: &str,
@@ -152,42 +152,46 @@ pub fn ensure_scoped_snapshot_with_publication(
     check: impl Fn() -> Result<(), StorageError>,
     publication: impl Fn(BackupAction<'_>) -> Result<(), StorageError>,
 ) -> Result<BackupDescriptor, StorageError> {
-    check()?;
-    let identity = BackupIndex::new(vault_id, limit).map_err(|_| StorageError::InvalidLocator)?;
-    let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
-    let lock_target = WindowsFile {
-        destination: &lock_path,
-    };
-    let (_, _directories) = lock_target.pin_destination()?;
-    let directory = open_directory_for_sync(root)?;
-    let _lock = lock_regular_file(&lock_path)?;
-    let port = WindowsBackupPort {
-        root,
-        directory: &directory,
-        check: &check,
-        publication: &publication,
-    };
+    let port = borrow_workspace(root, vault_id, &check, &publication)?;
     vault_application::backup::workflow::ensure_snapshot(
         &port, vault_id, limit, now, kind, encrypted,
     )
 }
 
-struct WindowsBackupPort<'a, C, P> {
+pub struct BackupWorkspace<'a> {
     root: &'a Path,
-    directory: &'a std::fs::File,
-    check: &'a C,
-    publication: &'a P,
+    directory: DirectoryLease,
+    _lock: std::fs::File,
+    check: &'a dyn Fn() -> Result<(), StorageError>,
+    publication: &'a dyn for<'b> Fn(BackupAction<'b>) -> Result<(), StorageError>,
 }
-impl<C, P> vault_application::backup::workflow::BackupPort for WindowsBackupPort<'_, C, P>
-where
-    C: Fn() -> Result<(), StorageError>,
-    P: Fn(BackupAction<'_>) -> Result<(), StorageError>,
-{
+pub fn borrow_workspace<'a>(
+    root: &'a Path,
+    vault_id: &str,
+    check: &'a dyn Fn() -> Result<(), StorageError>,
+    publication: &'a dyn for<'b> Fn(BackupAction<'b>) -> Result<(), StorageError>,
+) -> Result<BackupWorkspace<'a>, StorageError> {
+    check()?;
+    let identity = BackupIndex::new(vault_id, 1).map_err(|_| StorageError::InvalidLocator)?;
+    let directory = lease_directory(root)?;
+    let lock_path = root.join(format!("index-{}.lock", identity.vault_id()));
+    let lock = lock_regular_file(&lock_path)?;
+    check()?;
+    Ok(BackupWorkspace {
+        root,
+        directory,
+        _lock: lock,
+        check,
+        publication,
+    })
+}
+impl vault_application::backup::workflow::BackupPort for BackupWorkspace<'_> {
     fn check(&self) -> Result<(), StorageError> {
-        (self.check)()
+        (self.check)()?;
+        self.directory.check()
     }
     fn read(&self, name: &str, maximum: usize) -> Result<Vec<u8>, StorageError> {
-        (self.check)()?;
+        self.check()?;
         (WindowsFile {
             destination: &self.root.join(name),
         })
@@ -195,7 +199,7 @@ where
         .map(|snapshot| snapshot.bytes)
     }
     fn length(&self, name: &str, maximum: usize) -> Result<u64, StorageError> {
-        (self.check)()?;
+        self.check()?;
         (WindowsFile {
             destination: &self.root.join(name),
         })
@@ -203,31 +207,32 @@ where
         .map(|(_, length)| length)
     }
     fn create(&self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
-        (self.check)()?;
+        self.check()?;
         let staged = stage_encrypted(self.root, bytes)?;
         persist_staged(staged, &self.root.join(name), false, &|action| {
-            (self.check)()?;
+            self.check()?;
             (self.publication)(action)
         })
     }
     fn replace(&self, name: &str, bytes: &[u8]) -> Result<(), StorageError> {
-        (self.check)()?;
+        self.check()?;
         let staged = stage_encrypted(self.root, bytes)?;
         persist_staged(staged, &self.root.join(name), true, &|action| {
-            (self.check)()?;
+            self.check()?;
             (self.publication)(action)
         })
     }
     fn remove(&self, name: &str) -> Result<(), StorageError> {
-        (self.check)()?;
+        self.check()?;
         (self.publication)(Box::new(|| {
             std::fs::remove_file(self.root.join(name))
                 .map_err(crate::windows_file::read_access_error)
         }))
     }
     fn sync(&self) -> Result<(), StorageError> {
-        (self.check)()?;
+        self.check()?;
         self.directory
+            .directory
             .sync_all()
             .map_err(|_| StorageError::CommitUncertain)
     }
