@@ -53,7 +53,7 @@
 
 ## 5. 自动化约束的边界
 
-本文建立审查要求，尚未新增 CI 强制拦截。机械可判定的约束适合逐步接入检查，例如禁止跨层依赖、产品页新增原始交互控件、退役通道重新出现。规则行为由 Rust 测试覆盖，组件状态由 Flutter 测试覆盖；视觉质量还需与设计和实际运行结果对照。
+本文建立审查要求，源码边界与已登记工作流已有本地检查和 CI 接线，尚未启用远端合并强制拦截。机械可判定的约束适合逐步接入检查，例如禁止跨层依赖、产品页新增原始交互控件、退役通道重新出现。现有脚本只覆盖其明确实现的检查，不能推断以上约束全部已自动化。规则行为由 Rust 测试覆盖，组件状态由 Flutter 测试覆盖；视觉质量还需与设计和实际运行结果对照。
 
 新增自动门禁时，应给出正反例，确认合法改动通过、故意违反约定的改动失败，再记录运行位置和是否为合并必需检查。不能把一条文档要求或成功的脚本退出等同于已经建立防回退能力。引入工作流工具也需沿用上述三个权威入口，避免形成另一份规则来源。
 
@@ -70,4 +70,12 @@
 - 原生字面入口按平台在 [能力清单](../../config/first-principle-platform-ports.toml) 登记。源码门禁检查新增入口和孤立登记。接入新能力时，把入口归入相应系统能力，沿正式调用者确认 Rust 的业务决定点。动态事件和编译条件继续按 [源码审计证据](first-principle-source-audit.md) 的入口逆查。
 - 全量复查时可用 `python3 scripts/check_first_principle.py --inventory` 枚举原生通道、事件和 JNI 候选，用 `--rust-inventory` 反查 FRB 和 C 入口。动态注册、生命周期事件和失败分支继续从源码追踪。清单用于缩小漏查范围，不能证明业务链覆盖。
 - [V1 回归清单](../../config/first-principle-regressions.toml) 固定 17 组基线。每组登记失败、取消、迟到回执和撤销失败后重试的用例。没有待撤销副作用时，写明重试不适用的原因。独立的新产品入口可以新增分组，原基线照常验证。
-- `python3 scripts/verify_first_principle_regressions.py` 运行其中精确指定的 Rust 和 Flutter 回归，并逐组报告。缺失或跳过的适用用例会使门禁失败。Windows 文件事务用例在其他主机显示待运行，发布证据必须来自 Windows。先按项目常规方式准备 Flutter 依赖。Foundation 入口会先做清单一致性检查，行为门禁可独立运行。
+- `python3 scripts/verify_first_principle_regressions.py` 运行其中精确指定的 Rust 和 Flutter 回归，并逐组报告。缺失或跳过的适用用例会使门禁失败。Windows 文件事务用例在其他主机显示待运行，发布证据必须来自 Windows。先按项目常规方式准备 Flutter 依赖。Foundation 通过下方完整入口同时执行清单检查和行为门禁，行为门禁也可独立运行。
+
+### 完整执行入口与 CI
+
+准备仓库固定 Rust 工具链、FVM，并在 `apps/desktop` 执行 `fvm flutter pub get --enforce-lockfile` 后，运行 `python3 scripts/verify_first_principle.py`。入口依次运行源码边界、回归清单一致性、两类门禁自身的正反例以及当前主机适用的完整行为回归。任一阶段失败立即退出，不将清单一致性等同于行为通过。Foundation 也调用此完整入口，因此同样需要先准备 Flutter 依赖。单独使用回归脚本的 `--check` 仅检查清单。
+
+[First principle 工作流](../../.github/workflows/first-principle.yml) 在 main 推送、PR、合并队列和手动触发时，分别在 macOS、Windows 执行完整入口，并运行入口自身的失败中止测试。所有 PR 均触发，无路径过滤；两平台独立报告，不以其中一平台成功替代另一平台。工作流仅使用合成测试，不构建或安装用户应用。接线完成不代表首次运行已通过，实际结果以对应提交的 Actions 记录为准。
+
+计划设为合并必需的检查名为 `First principle (macos-15)` 和 `First principle (windows-2022)`。2026-11-18 私有仓库的保护分支及规则集 API 返回 403，要求升级 GitHub 套餐，故尚未启用 required checks。保持仓库私有；未来具备权限后需配置两项为必需，并确认失败时确实阻断合并。当前 CI 失败仍不能从服务端阻止直接推送或合并。人工完整调用链审查继续适用。
