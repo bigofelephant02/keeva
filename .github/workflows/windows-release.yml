@@ -1,0 +1,56 @@
+name: Windows Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  release:
+    name: Keelune Windows Release
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: dart-lang/setup-dart@v1
+      - name: Install repository Flutter through FVM
+        run: |
+          dart pub global activate fvm 4.0.5
+          fvm install --skip-pub-get
+      - name: Prepare locked Flutter dependencies
+        working-directory: apps/desktop
+        run: fvm flutter pub get --enforce-lockfile
+      - name: Build Keelune Release without launching or installing
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $backupBuildLogDirectory = Join-Path $env:RUNNER_TEMP 'keelune-windows-build-logs'
+          New-Item -ItemType Directory -Force -Path $backupBuildLogDirectory | Out-Null
+          fvm flutter build windows --release --no-pub 1> (Join-Path $backupBuildLogDirectory 'stdout.log') 2> (Join-Path $backupBuildLogDirectory 'stderr.log')
+          $backupBuildExitCode = $LASTEXITCODE
+          if ($backupBuildExitCode -ne 0) {
+            Get-Content (Join-Path $backupBuildLogDirectory 'stderr.log') -Tail 100
+            exit $backupBuildExitCode
+          }
+      - name: Retain separate build output streams
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keelune-Windows-build-logs
+          path: ${{ runner.temp }}/keelune-windows-build-logs/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Deliver the Keelune Release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keelune-Windows-Release
+          path: apps/desktop/build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 14
