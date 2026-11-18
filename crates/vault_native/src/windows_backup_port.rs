@@ -151,7 +151,8 @@ mod tests {
         let external = tempfile::tempdir().unwrap();
         let path = external.path().to_str().unwrap().to_owned();
         block_on(select(app.path(), false, || {
-            Box::pin(async { Some(path.clone()) })
+            let path = path.clone();
+            Box::pin(async move { Some(path) })
         }))
         .unwrap();
         let before = reference(app.path()).unwrap();
@@ -167,9 +168,10 @@ mod tests {
             .unwrap()
             .to_owned();
         assert!(
-            block_on(select(app.path(), false, || Box::pin(async {
-                Some(missing.clone())
-            })))
+            block_on(select(app.path(), false, || {
+                let path = missing.clone();
+                Box::pin(async move { Some(path) })
+            }))
             .is_err()
         );
         assert_eq!(reference(app.path()).unwrap(), before);
