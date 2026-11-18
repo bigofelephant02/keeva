@@ -22,7 +22,6 @@ import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
 
-const _channel = MethodChannel('dev.keeplune/windows');
 
 class _AttachmentChannel extends MethodChannel {
   const _AttachmentChannel(this.target) : super('dev.keeplune/windows');
