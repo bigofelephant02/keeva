@@ -1593,7 +1593,13 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     ));
     assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    assert_eq!(backup_root.read_dir().unwrap().count(), 0);
+    assert!(backup_root.read_dir().unwrap().all(|entry| {
+        entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|extension| extension == "lock")
+    }));
     // Exercise the remaining shared recovery transaction with an explicit
     // synthetic backup capability; this is never a product fallback.
     let saved = crate::api::run_save_state(request.epoch, || {
@@ -1602,7 +1608,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                 &request,
                 &policy,
                 1,
-                |_, encrypted| {
+                |flow, encrypted| {
                     vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
                         &selected_backup()?,
                         "0123456789abcdef",
@@ -1611,7 +1617,17 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
                         vault_application::backup::BackupKind::Automatic,
                         encrypted,
                         || Ok(()),
-                        |action| action(),
+                        |action| {
+                            flow.host
+                                .save_scope_publication(
+                                    flow.token,
+                                    flow.binding,
+                                    flow.authority,
+                                    flow.revision,
+                                    action,
+                                )
+                                .map_err(|_| StorageError::Unavailable)?
+                        },
                     )
                     .map(|_| ())
                     .map_err(crate::recovery_inspection::storage_status)
