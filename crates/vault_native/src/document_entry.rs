@@ -1109,7 +1109,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             |_, _| panic!("external ciphertext reached backup"),
             || panic!("external ciphertext reached publication"),
         ),
-        Err(crate::Status::Conflict)
+        Err(crate::Status::ExternalModification)
     ));
     assert!(matches!(
         flow.run(
