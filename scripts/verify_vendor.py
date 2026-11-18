@@ -30,7 +30,9 @@ def main():
             target = work / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(VENDOR / name, target)
-        result = subprocess.run(["patch", "--batch", "--silent", "-R", "-p1", "-i", str(VENDOR / "keeplune.patch")], cwd=work, capture_output=True)
+        apply = ["git", "-c", "core.autocrlf=false", "apply", "--no-index", "-p1"]
+        patch = str(VENDOR / "keeplune.patch")
+        result = subprocess.run([*apply, "--reverse", patch], cwd=work, capture_output=True)
         if result.returncode:
             raise SystemExit("Codec patch no longer reverses cleanly")
         reversed_files = {path.relative_to(work).as_posix() for path in work.rglob("*") if path.is_file()}
@@ -39,7 +41,7 @@ def main():
         for name, digest in expected.items():
             if hashlib.sha256((work / name).read_bytes()).hexdigest() != digest:
                 raise SystemExit(f"Codec upstream fingerprint mismatch: {name}")
-        reapplied = subprocess.run(["patch", "--batch", "--silent", "-p1", "-i", str(VENDOR / "keeplune.patch")], cwd=work, capture_output=True)
+        reapplied = subprocess.run([*apply, patch], cwd=work, capture_output=True)
         if reapplied.returncode:
             raise SystemExit("Codec patch no longer applies to pinned upstream")
         reapplied_files = {path.relative_to(work).as_posix() for path in work.rglob("*") if path.is_file()}
