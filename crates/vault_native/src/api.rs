@@ -5608,6 +5608,7 @@ pub fn read_windows_backup_location(
     #[cfg(windows)]
     {
         super::windows_backup_port::snapshot(std::path::Path::new(&directory))
+            .map(Into::into)
             .map_err(backup_location_error)
     }
     #[cfg(not(windows))]
@@ -5628,6 +5629,7 @@ pub async fn change_windows_backup_location(
     {
         super::windows_backup_port::select(std::path::Path::new(&directory), use_default, choose)
             .await
+            .map(|value| value.map(Into::into))
             .map_err(backup_location_error)
     }
     #[cfg(not(windows))]
@@ -5648,5 +5650,17 @@ fn backup_location_error(error: super::Status) -> BridgeReadError {
         Status::CommitUncertain => BridgeReadError::CommitUncertain,
         Status::StorageUnavailable => BridgeReadError::StorageUnavailable,
         _ => BridgeReadError::Internal,
+    }
+}
+
+#[cfg(windows)]
+impl From<super::backup_destination::Location> for BridgeBackupLocation {
+    fn from(value: super::backup_destination::Location) -> Self {
+        Self {
+            is_default: value.is_default,
+            path: value.path,
+            available: value.available,
+            can_change: value.can_change,
+        }
     }
 }

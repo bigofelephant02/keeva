@@ -81,14 +81,14 @@ impl DestinationBackend for WindowsBackend {
         )?))
     }
 }
-pub(crate) fn snapshot(app: &Path) -> Result<crate::api::BridgeBackupLocation, Status> {
+pub(crate) fn snapshot(app: &Path) -> Result<backup_destination::Location, Status> {
     backup_destination::snapshot(&WindowsBackend, app)
 }
 pub(crate) async fn select(
     app: &Path,
     use_default: bool,
     choose: impl Fn() -> SelectionReply,
-) -> Result<Option<crate::api::BridgeBackupLocation>, Status> {
+) -> Result<Option<backup_destination::Location>, Status> {
     backup_destination::select(&WindowsBackend, app, use_default, choose).await
 }
 #[cfg(any(test, feature = "windows-local-write"))]

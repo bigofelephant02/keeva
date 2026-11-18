@@ -18,6 +18,13 @@ use vault_application::{
 };
 #[cfg(any(test, feature = "windows-local-write"))]
 pub(crate) type BackupAction<'a> = Box<dyn FnOnce() -> Result<(), StorageError> + 'a>;
+/// UI-independent business result; each transport maps this into its own DTO.
+pub(crate) struct Location {
+    pub is_default: bool,
+    pub path: String,
+    pub available: bool,
+    pub can_change: bool,
+}
 pub(crate) trait DestinationBackend: Sync {
     type Directory: Send + Sync;
     fn application_key(&self, app: &Path) -> Result<PathBuf, Status>;
@@ -75,10 +82,7 @@ fn root(
     Ok(path)
 }
 
-pub(crate) fn snapshot(
-    backend: &impl DestinationBackend,
-    app: &Path,
-) -> Result<crate::api::BridgeBackupLocation, Status> {
+pub(crate) fn snapshot(backend: &impl DestinationBackend, app: &Path) -> Result<Location, Status> {
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let state = state(backend, app)?;
     let lease = state.lease()?;
@@ -88,7 +92,7 @@ pub(crate) fn snapshot(
     let available = backend.available(&selected);
     lease.observe(available);
     drop(lease);
-    Ok(crate::api::BridgeBackupLocation {
+    Ok(Location {
         is_default: reference.is_empty(),
         path: selected.to_str().ok_or(Status::InvalidArgument)?.into(),
         available,
@@ -100,7 +104,7 @@ pub(crate) async fn select<C, F>(
     app: &Path,
     use_default: bool,
     choose: C,
-) -> Result<Option<crate::api::BridgeBackupLocation>, Status>
+) -> Result<Option<Location>, Status>
 where
     C: Fn() -> F,
     F: Future<Output = Option<String>>,
