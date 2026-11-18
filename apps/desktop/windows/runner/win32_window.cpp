@@ -18,6 +18,29 @@ namespace {
 #endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+constexpr wchar_t kWindowSettingsKey[] = L"Software\\Keelune\\Windows";
+constexpr wchar_t kMainWindowPlacement[] = L"MainWindowPlacementV1";
+constexpr int kMinimumClientWidth = 700;
+constexpr int kMinimumClientHeight = 600;
+
+struct SavedWindowPlacement {
+  RECT frame;
+  LONG client_width;
+  LONG client_height;
+};
+
+void SaveWindowPlacement(HWND window) {
+  if (IsIconic(window) || IsZoomed(window)) return;
+  const UINT dpi = GetDpiForWindow(window);
+  SavedWindowPlacement placement{};
+  RECT client{};
+  if (!dpi || !GetWindowRect(window, &placement.frame) ||
+      !GetClientRect(window, &client)) return;
+  placement.client_width = MulDiv(client.right, 96, dpi);
+  placement.client_height = MulDiv(client.bottom, 96, dpi);
+  RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettingsKey, kMainWindowPlacement,
+                 REG_BINARY, &placement, sizeof(placement));
+}
 
 /// Registry key for app theme preference.
 ///
@@ -126,12 +149,25 @@ bool Win32Window::Create(const std::wstring& title,
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
+  SavedWindowPlacement previous{};
+  DWORD bytes = sizeof(previous);
+  HMONITOR previous_monitor = nullptr;
+  if (RegGetValueW(HKEY_CURRENT_USER, kWindowSettingsKey, kMainWindowPlacement,
+                   RRF_RT_REG_BINARY, nullptr, &previous, &bytes) == ERROR_SUCCESS &&
+      bytes == sizeof(previous) && previous.frame.left < previous.frame.right &&
+      previous.frame.top < previous.frame.bottom && previous.client_width > 0 &&
+      previous.client_height > 0 && previous.client_width <= 32767 &&
+      previous.client_height <= 32767) {
+    previous_monitor = MonitorFromRect(&previous.frame, MONITOR_DEFAULTTONULL);
+    if (previous_monitor) monitor = previous_monitor;
+  }
   UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
 
   constexpr DWORD style = WS_OVERLAPPEDWINDOW;
-  // TODO(Windows): Apply placement supplied by the shared Rust lifecycle.
-  const int client_width = MulDiv(size.width, dpi, 96);
-  const int client_height = MulDiv(size.height, dpi, 96);
+  const int client_width = MulDiv(previous_monitor
+      ? std::max<LONG>(previous.client_width, kMinimumClientWidth) : size.width, dpi, 96);
+  const int client_height = MulDiv(previous_monitor
+      ? std::max<LONG>(previous.client_height, kMinimumClientHeight) : size.height, dpi, 96);
   RECT bounds = {0, 0, client_width, client_height};
   AdjustWindowRectExForDpi(&bounds, style, FALSE, 0, dpi);
   int width = bounds.right - bounds.left;
@@ -144,8 +180,10 @@ bool Win32Window::Create(const std::wstring& title,
     const RECT& work = work_area.rcWork;
     width = std::min(width, static_cast<int>(work.right - work.left));
     height = std::min(height, static_cast<int>(work.bottom - work.top));
-    x = work.left + (work.right - work.left - width) / 2;
-    y = work.top + (work.bottom - work.top - height) / 2;
+    x = previous_monitor ? std::clamp(previous.frame.left, work.left, work.right - width)
+                         : work.left + (work.right - work.left - width) / 2;
+    y = previous_monitor ? std::clamp(previous.frame.top, work.top, work.bottom - height)
+                         : work.top + (work.bottom - work.top - height) / 2;
   }
 
   HWND window = CreateWindow(
@@ -212,7 +250,8 @@ Win32Window::MessageHandler(HWND hwnd,
     }
     case WM_GETMINMAXINFO: {
       const UINT dpi = GetDpiForWindow(hwnd);
-      RECT minimum = {0, 0, MulDiv(700, dpi, 96), MulDiv(600, dpi, 96)};
+      RECT minimum = {0, 0, MulDiv(kMinimumClientWidth, dpi, 96),
+                            MulDiv(kMinimumClientHeight, dpi, 96)};
       const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE));
       const DWORD ex_style = static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
       if (!dpi || !AdjustWindowRectExForDpi(&minimum, style, FALSE, ex_style, dpi)) {
@@ -231,6 +270,9 @@ Win32Window::MessageHandler(HWND hwnd,
       limits->ptMinTrackSize.y = std::max(limits->ptMinTrackSize.y, height);
       return 0;
     }
+    case WM_EXITSIZEMOVE:
+      SaveWindowPlacement(hwnd);
+      break;
     case WM_SIZE: {
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
