@@ -1,0 +1,291 @@
+//! Internal Chrome Native Messaging relay and synthetic Keelune Core host.
+#[cfg(not(target_os = "macos"))]
+fn main() -> Result<(), &'static str> {
+    Err("the Chrome autofill probe is implemented for macOS")
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use keepass::{Database, DatabaseKey, config::KdfConfig, db::fields};
+    use serde::{Deserialize, Serialize};
+    use std::{
+        io::{self, BufRead, Read, Write},
+        os::unix::net::{UnixListener, UnixStream},
+        path::Path,
+        sync::{Arc, Mutex},
+        time::{Duration, Instant},
+    };
+    use vault_application::{
+        CoreHost, SessionToken,
+        autofill::{Autofill, Target},
+    };
+    use vault_domain::CoreError;
+    use vault_kdbx::KdbxCodec;
+    use zeroize::Zeroizing;
+
+    const FRAME_LIMIT: usize = 256 * 1024;
+    const TIMEOUT: Duration = Duration::from_secs(40);
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase", tag = "action", deny_unknown_fields)]
+    enum Request {
+        Prepare {
+            origin: String,
+            document: String,
+        },
+        Consume {
+            request: u64,
+            choice: usize,
+            origin: String,
+            document: String,
+        },
+    }
+
+    #[derive(Serialize)]
+    struct Choice {
+        title: Option<String>,
+        username: Option<String>,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase", tag = "status")]
+    enum Response<'a> {
+        Offer {
+            request: u64,
+            candidates: Vec<Choice>,
+        },
+        Credential {
+            username: &'a str,
+            password: &'a str,
+        },
+        Denied {
+            reason: &'a str,
+        },
+    }
+
+    // The bridge accepts a bounded frame and writes it directly to the next
+    // transport. No credential values go to diagnostics.
+    fn read_frame(reader: &mut impl Read) -> io::Result<Zeroizing<Vec<u8>>> {
+        let mut size = [0; 4];
+        reader.read_exact(&mut size)?;
+        let size = u32::from_ne_bytes(size) as usize;
+        if size == 0 || size > FRAME_LIMIT {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let mut frame = Zeroizing::new(vec![0; size]);
+        reader.read_exact(&mut frame)?;
+        Ok(frame)
+    }
+
+    fn write_frame(writer: &mut impl Write, frame: &[u8]) -> io::Result<()> {
+        if frame.len() > FRAME_LIMIT {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        writer.write_all(&(frame.len() as u32).to_ne_bytes())?;
+        writer.write_all(frame)?;
+        writer.flush()
+    }
+
+    fn frame(response: Response<'_>) -> io::Result<Zeroizing<Vec<u8>>> {
+        serde_json::to_vec(&response)
+            .map(Zeroizing::new)
+            .map_err(io::Error::other)
+    }
+
+    fn denied(error: CoreError) -> io::Result<Zeroizing<Vec<u8>>> {
+        let reason = match error {
+            CoreError::Locked | CoreError::StaleEpoch | CoreError::InvalidHandle => "revoked",
+            CoreError::NotFound => "noRequest",
+            CoreError::Conflict => "changed",
+            _ => "rejected",
+        };
+        frame(Response::Denied { reason })
+    }
+
+    struct Session {
+        host: CoreHost,
+        token: SessionToken,
+        consumptions: usize,
+        deliveries: usize,
+    }
+
+    impl Session {
+        fn new(origin: &str) -> Result<Self, Box<dyn std::error::Error>> {
+            let mut database = Database::new();
+            database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+            for (title, username, address) in [
+                (
+                    "Synthetic first",
+                    "synthetic-first",
+                    format!("{origin}/login"),
+                ),
+                (
+                    "Synthetic second",
+                    "synthetic-second",
+                    format!("{origin}/login"),
+                ),
+                (
+                    "Synthetic other origin",
+                    "synthetic-other",
+                    "https://other.invalid/login".into(),
+                ),
+            ] {
+                let mut root = database.root_mut();
+                let mut entry = root.add_entry();
+                entry.set_unprotected(fields::TITLE, title);
+                entry.set_unprotected(fields::USERNAME, username);
+                entry.set_unprotected(fields::URL, address);
+                entry.set_protected(fields::PASSWORD, format!("{username}-fixture-password"));
+            }
+            let mut encrypted = Vec::new();
+            database.save(
+                &mut encrypted,
+                DatabaseKey::new().with_password("synthetic-only"),
+            )?;
+            let host = CoreHost::default();
+            let token = host.unlock(&KdbxCodec, &encrypted, "synthetic-only")?;
+            Ok(Self {
+                host,
+                token,
+                consumptions: 0,
+                deliveries: 0,
+            })
+        }
+
+        fn respond(
+            &mut self,
+            flow: &mut Autofill,
+            request: Request,
+        ) -> io::Result<Zeroizing<Vec<u8>>> {
+            match request {
+                Request::Prepare { origin, document } => {
+                    match Target::new(&origin, document).and_then(|target| {
+                        flow.prepare(&self.host, self.token, target, Instant::now())
+                    }) {
+                        Ok(offer) => frame(Response::Offer {
+                            request: offer.request,
+                            candidates: offer
+                                .candidates
+                                .into_iter()
+                                .map(|candidate| Choice {
+                                    title: candidate.title,
+                                    username: candidate.username,
+                                })
+                                .collect(),
+                        }),
+                        Err(error) => denied(error),
+                    }
+                }
+                Request::Consume {
+                    request,
+                    choice,
+                    origin,
+                    document,
+                } => {
+                    self.consumptions += 1;
+                    match Target::new(&origin, document).and_then(|target| {
+                        flow.consume(&self.host, request, choice, &target, Instant::now())
+                    }) {
+                        Ok(credential) => {
+                            let response = frame(Response::Credential {
+                                username: &credential.username,
+                                password: &credential.password,
+                            })?;
+                            self.deliveries += 1;
+                            Ok(response)
+                        }
+                        Err(error) => denied(error),
+                    }
+                }
+            }
+        }
+    }
+
+    fn serve(mut stream: UnixStream, session: &Mutex<Session>) -> io::Result<()> {
+        stream.set_read_timeout(Some(TIMEOUT))?;
+        stream.set_write_timeout(Some(Duration::from_secs(1)))?;
+        let mut flow = Autofill::default();
+        loop {
+            let message = match read_frame(&mut stream) {
+                Ok(message) => message,
+                Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            let request =
+                serde_json::from_slice(&message).map_err(|_| io::ErrorKind::InvalidData)?;
+            // Serialize the probe's final response and explicit lock command.
+            let mut session = session.lock().map_err(|_| io::ErrorKind::Other)?;
+            let response = session.respond(&mut flow, request)?;
+            write_frame(&mut stream, &response)?;
+        }
+    }
+
+    fn run_core(socket: &Path, origin: &str) -> Result<(), Box<dyn std::error::Error>> {
+        let session = Arc::new(Mutex::new(Session::new(origin)?));
+        let listener = UnixListener::bind(socket)?;
+        let workers_session = Arc::clone(&session);
+        std::thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                let session = Arc::clone(&workers_session);
+                std::thread::spawn(move || {
+                    let _ = serve(stream, &session);
+                });
+            }
+        });
+
+        println!("ready");
+        for command in io::stdin().lock().lines() {
+            let session = session.lock().map_err(|_| "session unavailable")?;
+            match command?.as_str() {
+                "lock" => {
+                    session.host.lock_sessions()?;
+                    println!("locked");
+                }
+                "count" => println!("count {} {}", session.consumptions, session.deliveries),
+                _ => return Err("unknown probe control command".into()),
+            }
+        }
+        Ok(())
+    }
+
+    fn relay(socket: &Path, allowed: &str, caller: &str) -> io::Result<()> {
+        if caller != allowed {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        let mut socket = UnixStream::connect(socket)?;
+        socket.set_read_timeout(Some(TIMEOUT))?;
+        let mut input = io::stdin().lock();
+        let mut output = io::stdout().lock();
+        loop {
+            let input = match read_frame(&mut input) {
+                Ok(input) => input,
+                Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            write_frame(&mut socket, &input)?;
+            let output_frame = read_frame(&mut socket)?;
+            write_frame(&mut output, &output_frame)?;
+        }
+    }
+
+    pub fn run() -> Result<(), Box<dyn std::error::Error>> {
+        let args: Vec<_> = std::env::args().skip(1).collect();
+        match args.as_slice() {
+            [mode, socket, origin] if mode == "core" => run_core(Path::new(socket), origin),
+            [mode, socket, allowed, caller] if mode == "relay" => {
+                relay(Path::new(socket), allowed, caller).map_err(Into::into)
+            }
+            _ => Err("invalid autofill probe invocation".into()),
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn main() -> std::process::ExitCode {
+    if macos::run().is_ok() {
+        std::process::ExitCode::SUCCESS
+    } else {
+        eprintln!("Chrome autofill probe process failed");
+        std::process::ExitCode::FAILURE
+    }
+}

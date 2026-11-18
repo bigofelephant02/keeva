@@ -1,0 +1,186 @@
+//! Website fill policy. Browser and OS transports only supply target evidence.
+use crate::{CoreHost, SessionToken, allocate_handle};
+use std::time::{Duration, Instant};
+use url::{Origin, Url};
+use vault_domain::{CoreError, MAX_PAGE_SIZE};
+use zeroize::Zeroizing;
+
+const LIFETIME: Duration = Duration::from_secs(30);
+const MAX_SCAN: u64 = 10_000;
+const MAX_CANDIDATES: usize = 16;
+
+fn https_origin(value: &str) -> Option<Origin> {
+    let authority = value
+        .strip_prefix("https://")?
+        .split(['/', '?', '#'])
+        .next()?;
+    if value.len() > 8192
+        || authority.is_empty()
+        || authority.contains('@')
+        || value
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+    {
+        return None;
+    }
+    let url = Url::parse(value).ok()?;
+    if url.host().is_none() || !url.username().is_empty() || url.password().is_some() {
+        return None;
+    }
+    Some(url.origin())
+}
+
+#[derive(PartialEq, Eq)]
+pub struct Target {
+    origin: Origin,
+    document: String,
+}
+
+impl Target {
+    /// The transport obtains both values from its trusted document context.
+    pub fn new(origin: &str, document: String) -> Result<Self, CoreError> {
+        let parsed = https_origin(origin).ok_or(CoreError::InvalidArgument)?;
+        if parsed.ascii_serialization() != origin || document.is_empty() || document.len() > 128 {
+            return Err(CoreError::InvalidArgument);
+        }
+        Ok(Self {
+            origin: parsed,
+            document,
+        })
+    }
+}
+
+pub struct Candidate {
+    pub title: Option<String>,
+    pub username: Option<String>,
+}
+
+pub struct Offer {
+    pub request: u64,
+    pub candidates: Vec<Candidate>,
+}
+
+pub struct Credential {
+    pub username: Zeroizing<String>,
+    pub password: Zeroizing<String>,
+}
+
+struct Pending {
+    request: u64,
+    target: Target,
+    token: SessionToken,
+    revision: u64,
+    entries: Vec<String>,
+    expires: Instant,
+}
+
+/// One outstanding request per authenticated client connection. Dropping the
+/// connection retires its offer. Pending requests never contain passwords.
+#[derive(Default)]
+pub struct Autofill {
+    pending: Option<Pending>,
+}
+
+impl Autofill {
+    pub fn prepare(
+        &mut self,
+        host: &CoreHost,
+        token: SessionToken,
+        target: Target,
+        now: Instant,
+    ) -> Result<Offer, CoreError> {
+        self.pending = None;
+        let (revision, entries, candidates) = host.query_document(token, |model, revision| {
+            let mut offset = 0;
+            let mut entries = Vec::new();
+            let mut candidates = Vec::new();
+            loop {
+                // Normal search excludes descendants of the recycle bin.
+                let (total, page) = model.search("", offset, MAX_PAGE_SIZE)?;
+                if total > MAX_SCAN {
+                    return Err(CoreError::ResourceLimit);
+                }
+                let count = page.len() as u64;
+                for entry in page {
+                    let url = match model.field_value(&entry.id, "URL") {
+                        Ok(url) => Zeroizing::new(url),
+                        Err(CoreError::NotFound | CoreError::ResourceLimit) => continue,
+                        Err(error) => return Err(error),
+                    };
+                    if https_origin(&url).as_ref() != Some(&target.origin) {
+                        continue;
+                    }
+                    if entries.len() == MAX_CANDIDATES {
+                        return Err(CoreError::ResourceLimit);
+                    }
+                    entries.push(entry.id);
+                    candidates.push(Candidate {
+                        title: entry.title,
+                        username: entry.username,
+                    });
+                }
+                offset += count;
+                if offset >= total {
+                    return Ok((revision, entries, candidates));
+                }
+                if count == 0 {
+                    return Err(CoreError::Internal);
+                }
+            }
+        })?;
+        let request = allocate_handle()?;
+        if !entries.is_empty() {
+            self.pending = Some(Pending {
+                request,
+                target,
+                token,
+                revision,
+                entries,
+                expires: now + LIFETIME,
+            });
+        }
+        Ok(Offer {
+            request,
+            candidates,
+        })
+    }
+
+    pub fn consume(
+        &mut self,
+        host: &CoreHost,
+        request: u64,
+        choice: usize,
+        target: &Target,
+        now: Instant,
+    ) -> Result<Credential, CoreError> {
+        if self
+            .pending
+            .as_ref()
+            .is_none_or(|pending| pending.request != request)
+        {
+            return Err(CoreError::NotFound);
+        }
+        let pending = self.pending.take().ok_or(CoreError::NotFound)?;
+        if now >= pending.expires {
+            return Err(CoreError::StaleEpoch);
+        }
+        if &pending.target != target {
+            return Err(CoreError::Conflict);
+        }
+        let id = pending
+            .entries
+            .get(choice)
+            .ok_or(CoreError::InvalidArgument)?;
+        host.query_document(pending.token, |model, revision| {
+            if pending.revision != revision {
+                return Err(CoreError::Conflict);
+            }
+            let username = Zeroizing::new(model.field_value(id, "UserName")?);
+            let password = Zeroizing::new(model.field_value(id, "Password")?);
+            if password.is_empty() {
+                return Err(CoreError::NotFound);
+            }
+            Ok(Credential { username, password })
+        })
+    }
+}

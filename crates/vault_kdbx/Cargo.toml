@@ -21,6 +21,11 @@ local-write = ["keepass/save_kdbx4", "vault_application/local-write"]
 # Explicit 4.0 -> 4.1 copy preparation; never an overwrite codec.
 # Synthetic fixtures only. Product builds do not include a writer yet.
 dev-fixtures = ["keepass/save_kdbx4", "vault_application/dev-fixtures"]
+chrome-autofill-probe = ["dev-fixtures", "vault_application/autofill"]
+
+[[example]]
+name = "chrome_autofill_probe"
+required-features = ["chrome-autofill-probe"]
 
 [[example]]
 name = "make_fixture"
@@ -44,6 +49,7 @@ required-features = ["dev-fixtures", "local-write"]
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }
+serde.workspace = true
 serde_json.workspace = true
 
 [lints]
