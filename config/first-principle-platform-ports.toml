@@ -51,7 +51,7 @@ private_storage_and_legacy_reads = [
 
 [windows]
 file_reference = ["chooseVault"]
-destination = ["prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
+destination = ["chooseBackupDirectory", "prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
 scoped_file_access = [
   "documentEditingIdentity", "documentWriteAvailable", "saveScopeIdentity", "refreshSavedLocation",
   "prepareDocumentRecoveryReadScope", "prepareDocumentRecoveryCleanupScope",

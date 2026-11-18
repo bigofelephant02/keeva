@@ -552,14 +552,20 @@ impl SaveRegistration {
 
     fn backup(
         &self,
-        _flow: &crate::safe_save_flow::SaveFlow<'_>,
-        _policy: &crate::api::BridgeSafeSavePolicy,
-        _kind: vault_application::backup::BackupKind,
-        _id: vault_application::save::RecoveryId,
-        _encrypted: &[u8],
+        flow: &crate::safe_save_flow::SaveFlow<'_>,
+        policy: &crate::api::BridgeSafeSavePolicy,
+        kind: vault_application::backup::BackupKind,
+        id: vault_application::save::RecoveryId,
+        encrypted: &[u8],
     ) -> Result<(), crate::Status> {
-        // TODO(Windows): Borrow the destination through the shared Rust lease.
-        Err(crate::Status::BackupFailed)
+        crate::windows_backup_port::ensure(
+            &self.app_data,
+            flow,
+            policy.retention_limit as usize,
+            kind,
+            id,
+            encrypted,
+        )
     }
 
     pub(super) fn refresh(

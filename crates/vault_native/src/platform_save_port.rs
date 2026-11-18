@@ -395,14 +395,6 @@ fn read_checked_original(
     Ok(original)
 }
 
-fn backup_vault_id(id: RecoveryId) -> String {
-    // Preserve the existing source identity namespace used by stored backups.
-    id.bytes()[..8]
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
 /// The backup scope must be borrowed from the active platform invocation.
 unsafe fn ensure_scoped_backup(
     backup: KlLocalScope,
@@ -415,7 +407,7 @@ unsafe fn ensure_scoped_backup(
 ) -> Result<(), Status> {
     let (fd, mut fence) = unsafe { scope(backup) }.map_err(|_| Status::BackupFailed)?;
     fence.preliminary = original_fence.preliminary.clone();
-    let vault_id = backup_vault_id(id);
+    let vault_id = crate::backup_location::vault_id(id);
     let workspace =
         vault_storage::backup::BackupWorkspace::bind(fd, &fence, &vault_id, retention_limit)
             .map_err(|_| Status::BackupFailed)?;

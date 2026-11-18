@@ -5599,3 +5599,54 @@ pub async fn complete_created_source_handoff(
 ) -> bool {
     super::creation_flow::complete_handoff(adopt, close, unlock, retained, selected).await
 }
+
+/// Presentation metadata only; the selected reference and active leases remain
+/// in Rust. Calling an unassembled platform capability fails explicitly.
+pub fn read_windows_backup_location(
+    directory: String,
+) -> Result<BridgeBackupLocation, BridgeReadError> {
+    #[cfg(windows)]
+    {
+        super::windows_backup_port::snapshot(std::path::Path::new(&directory))
+            .map_err(backup_location_error)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = directory;
+        Err(BridgeReadError::StorageUnavailable)
+    }
+}
+/// Rust holds the change reservation across the OS picker and confirms the
+/// durable reference before publishing the new generation. Cancellation drops
+/// only this request's reservation; no save is submitted by this operation.
+pub async fn change_windows_backup_location(
+    directory: String,
+    use_default: bool,
+    choose: impl Fn() -> DartFnFuture<Option<String>>,
+) -> Result<Option<BridgeBackupLocation>, BridgeReadError> {
+    #[cfg(windows)]
+    {
+        super::windows_backup_port::select(std::path::Path::new(&directory), use_default, choose)
+            .await
+            .map_err(backup_location_error)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (directory, use_default, choose);
+        Err(BridgeReadError::StorageUnavailable)
+    }
+}
+#[cfg(windows)]
+fn backup_location_error(error: super::Status) -> BridgeReadError {
+    use super::Status;
+    match error {
+        Status::InvalidArgument => BridgeReadError::InvalidArgument,
+        Status::Conflict => BridgeReadError::Conflict,
+        Status::StaleEpoch => BridgeReadError::StaleEpoch,
+        Status::NotFound => BridgeReadError::NotFound,
+        Status::ResourceLimit => BridgeReadError::ResourceLimit,
+        Status::CommitUncertain => BridgeReadError::CommitUncertain,
+        Status::StorageUnavailable => BridgeReadError::StorageUnavailable,
+        _ => BridgeReadError::Internal,
+    }
+}

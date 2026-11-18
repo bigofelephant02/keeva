@@ -27,6 +27,8 @@ mod recovery_inspection;
 #[cfg(windows)]
 mod windows_attachment;
 #[cfg(windows)]
+mod windows_backup_port;
+#[cfg(windows)]
 mod windows_creation;
 #[cfg(windows)]
 mod windows_recovery;

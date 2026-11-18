@@ -1,5 +1,6 @@
 //! Shared, durable selection of the automatic backup directory. External
-//! references are opaque OS capabilities and are never interpreted by Rust.
+//! references stay opaque to shared policy; only the OS capability adapter
+//! resolves their platform representation.
 use crate::{
     Status,
     recent_vaults::{lock, private_options, require_private_file},
@@ -195,39 +196,6 @@ pub(crate) fn select(
     }
 }
 
-#[cfg(all(windows, test))]
-pub(crate) struct WindowsLocation {
-    pub path: std::path::PathBuf,
-    pub is_default: bool,
-    pub available: bool,
-}
-
-#[cfg(all(windows, test))]
-pub(crate) fn windows_location(directory: &Path) -> Result<WindowsLocation, Status> {
-    let reference = match load(directory) {
-        Ok(reference) => reference,
-        Err(Status::NotFound) => Vec::new(),
-        Err(error) => return Err(error),
-    };
-    let is_default = reference.is_empty();
-    let path = if is_default {
-        directory.join("Backups")
-    } else {
-        let path = std::str::from_utf8(&reference).map_err(|_| Status::InvalidArgument)?;
-        if path.contains('\0') || !Path::new(path).is_absolute() {
-            return Err(Status::InvalidArgument);
-        }
-        path.into()
-    };
-    let available = (!is_default || std::fs::create_dir_all(&path).is_ok())
-        && vault_storage::windows_backup::check_directory(&path).is_ok();
-    Ok(WindowsLocation {
-        path,
-        is_default,
-        available,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +236,116 @@ mod tests {
         save(directory, b"", false).unwrap();
         save(directory, b"late-legacy", true).unwrap();
         assert!(load(directory).unwrap().is_empty());
+    }
+}
+
+/// Shared change and lease guards. Dropping an unfinished request retires only
+/// its own generation, including cancellation after a platform picker returns.
+#[cfg(any(windows, test))]
+pub(crate) struct SelectionChange {
+    state: std::sync::Arc<SelectionState>,
+    generation: u64,
+    finished: bool,
+}
+#[cfg(any(windows, test))]
+impl SelectionState {
+    pub(crate) fn begin_change(self: &std::sync::Arc<Self>) -> Result<SelectionChange, Status> {
+        let (generation, _) = self.transition(1, 0, 0)?;
+        Ok(SelectionChange {
+            state: self.clone(),
+            generation,
+            finished: false,
+        })
+    }
+    pub(crate) fn lease(self: &std::sync::Arc<Self>) -> Result<SelectionLease, Status> {
+        let (generation, _) = self.transition(4, 0, 0)?;
+        Ok(SelectionLease {
+            state: self.clone(),
+            generation,
+            observation: std::cell::Cell::new(0),
+        })
+    }
+}
+#[cfg(any(windows, test))]
+impl SelectionChange {
+    pub(crate) fn commit(
+        mut self,
+        prepare: impl FnOnce() -> Result<(), Status>,
+    ) -> Result<(), Status> {
+        prepare()?;
+        self.state.transition(2, self.generation, 0)?;
+        self.finished = true;
+        Ok(())
+    }
+}
+#[cfg(any(windows, test))]
+impl Drop for SelectionChange {
+    fn drop(&mut self) {
+        if !self.finished {
+            let _ = self.state.transition(3, self.generation, 0);
+        }
+    }
+}
+#[cfg(any(windows, test))]
+pub(crate) struct SelectionLease {
+    state: std::sync::Arc<SelectionState>,
+    generation: u64,
+    observation: std::cell::Cell<u32>,
+}
+#[cfg(any(windows, test))]
+impl SelectionLease {
+    pub(crate) fn check(&self) -> Result<(), Status> {
+        self.state.transition(6, self.generation, 0).map(|_| ())
+    }
+    pub(crate) fn observe(&self, available: bool) {
+        self.observation.set(if available { 2 } else { 1 });
+    }
+}
+#[cfg(any(windows, test))]
+impl Drop for SelectionLease {
+    fn drop(&mut self) {
+        let _ = self
+            .state
+            .transition(7, self.generation, self.observation.get());
+    }
+}
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+pub(crate) fn vault_id(id: vault_application::save::RecoveryId) -> String {
+    id.bytes()[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[cfg(test)]
+mod lease_tests {
+    use super::*;
+    use std::sync::Arc;
+    #[test]
+    fn cancelled_location_change_retires_only_its_reservation() {
+        let state = Arc::new(SelectionState::new());
+        let before = state.transition(0, 0, 0).unwrap();
+        let change = state.begin_change().unwrap();
+        assert!(matches!(state.lease(), Err(Status::Conflict)));
+        drop(change);
+        assert_eq!(state.transition(0, 0, 0).unwrap(), before);
+        let change = state.begin_change().unwrap();
+        change.commit(|| Ok(())).unwrap();
+        assert_ne!(state.transition(0, 0, 0).unwrap().0, before.0);
+    }
+    #[test]
+    fn active_backup_lease_blocks_destination_change_until_exact_release() {
+        let state = Arc::new(SelectionState::new());
+        let lease = state.lease().unwrap();
+        assert!(matches!(state.begin_change(), Err(Status::Conflict)));
+        lease.check().unwrap();
+        lease.observe(false);
+        drop(lease);
+        assert!(state.can_change());
+        state.begin_change().unwrap().commit(|| Ok(())).unwrap();
+        assert!(state.transition(0, 0, 0).unwrap().1);
     }
 }

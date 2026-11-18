@@ -35,3 +35,13 @@ macOS 的 `kl_backup_selection_change` 在有活动租约时拒绝切换。同�
 固定工具链下使用`RUST_TEST_THREADS=1 cargo test --locked -p vault_native -p vault_application --all-features --lib`、同包`cargo clippy --all-features --lib -- -D warnings`及默认特性Clippy；中国镜像/轻量debug配置可显式按AGENTS添加。Flutter在apps/desktop执行`fvm flutter test --no-pub`及`fvm flutter analyze --no-pub`。`python3 scripts/verify_local_product.py`验证当前源码实际Native archive与Swift harness，`python3 scripts/run_macos.py --build-only`构建唯一Release。
 
 GUI用独立KeePass引擎create-fields的AES-AES合成输入，经上一个主密码实机切片后保留3版历史，复制为新路径。依次关闭自动备份编辑、开启自动备份注入自有目录失败并重试；不得指向真实库或用户备份目录。保存两阶段为off.kdbx/on.kdbx后，当前EngineProbe的compare-typed-save/resave-typed-save以phase1/2完整比较。GUI目录、文件hash及此次截图在receipt中；fixture只保留于内部target验证范围，不打包或交付为应用。
+
+## 备份目录租约与共享事务
+
+备份事务位于 `vault_application::backup::workflow`。每日复用、保护点计划、密文指纹、未确认索引发布的精确重试与旧点退役都由这个入口决定。`BackupPort` 仅提供有界读取、长度、耐久暂存后的无覆盖发布/原子替换、删除、同步与租约检查。Unix FD 与 Windows 文件适配器共用该入口，不能各自推进备份业务步骤。
+
+备份位置改变在 Rust 中先取得独占更改预约，再调用系统目录选择能力。取消或失败释放原预约，保留原引用；默认位置不调用选择器。引用经校验、耐久存储与精确读回后才发布新 generation。活动备份租约阻止更换目标，并在整个事务内持有精确目录能力；Windows 固定目录及祖先句柄，拒绝重解析点与目录替换，不借助另一位置回退。目录不可访问时保留所选引用并明确失败。
+
+普通及高风险保存沿既有 Rust 保存流程借用租约。每次索引/快照发布和删除均经过 Core 的 session、authority、revision 栅栏，锁定或退役后不能迟到发布；所有退出路径都释放精确租约。备份失败不推进原库写入，保留原密文和恢复草稿。Windows 原件覆盖写入仍受现有 feature 与独立互操作资格约束，本接线不扩大真实数据库写入资格。
+
+设置只通过类型化备份位置接口收集选择和呈现状态；Windows 原生新增入口仅返回目录选择结果。错误使用既有类型化冲突、不可用、提交不确定等合同；FRB 两端同步生成，公共 C ABI 的类型、签名与生命周期保持原合同。

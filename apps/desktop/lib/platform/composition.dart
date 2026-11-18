@@ -22,6 +22,7 @@ import 'rust_workspace_metadata.dart';
 import 'document_files.dart';
 import 'linux_documents.dart';
 import 'windows_documents.dart';
+import 'windows_backup_location.dart';
 import 'macos_services.dart';
 import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
@@ -89,6 +90,7 @@ PlatformServices _documentServices({
   required PreferenceReader preferences,
   Future<void> Function(Map<String, dynamic>, bool)? publishPreferences,
   Future<String?> Function()? legacyPaneWidths,
+  BackupLocationAccess? backupLocation,
   VaultCreationAccess? creation,
   DocumentSaveAccessFactory? documentWriter,
   EditingAuthorizationAccess? editingAuthorization,
@@ -106,6 +108,7 @@ PlatformServices _documentServices({
       : null;
   return PlatformServices(
     settingsPresentation: const SettingsPresentation.inline(),
+    backupLocationAccess: backupLocation,
     runtime: runtime,
     secureInput: UnsupportedSecureInput(platform.name),
     systemLockEvents: systemLockEventsAvailable
@@ -157,11 +160,14 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       creation: const ChannelVaultCreationAccess(channel),
       editingAuthorization: WindowsEditingAuthorizationAccess(files),
+      backupLocation: WindowsBackupLocationAccess(
+        directory: () => _entryMetadataDirectory(channel),
+      ),
       documentWriter: (writer, policy) =>
           ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       // TODO(Windows): Bind native secure input, revocable clipboard writes,
-      // direct system lock retirement and a leased backup destination.
+      // direct system lock retirement.
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,

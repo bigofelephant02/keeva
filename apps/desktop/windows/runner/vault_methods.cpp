@@ -473,7 +473,9 @@ void RegisterWindowsVaultMethods(
         }
       });
   channel.SetMethodCallHandler([owner, targets = std::make_shared<std::map<std::string, CreationTarget>>()](const auto& call, auto result) {
-    if (call.method_name() == "chooseVault") {
+    if (call.method_name() == "chooseBackupDirectory") {
+      ChooseFile(owner, *result, nullptr, nullptr, false, true);
+    } else if (call.method_name() == "chooseVault") {
       ChooseFile(owner, *result);
     } else if (call.method_name() == "prepareAttachmentExportScope" ||
                call.method_name() == "closeAttachmentExportScope") {

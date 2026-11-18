@@ -1095,13 +1095,14 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     )
     .unwrap();
     let selected_backup = || {
-        let selected = crate::backup_location::windows_location(directory.path())?;
+        let selected = crate::windows_backup_port::snapshot(directory.path())?;
+        let selected_path = std::path::PathBuf::from(&selected.path);
         assert!(!selected.is_default);
-        assert_eq!(selected.path, backup_root);
+        assert_eq!(selected_path, backup_root);
         if !selected.available {
             return Err(crate::Status::StorageUnavailable);
         }
-        Ok(selected.path)
+        Ok(selected_path)
     };
     let flow = crate::safe_save_flow::SaveFlow {
         host: &editor,
@@ -1578,64 +1579,16 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     assert!(!directory.path().join("Backups").exists());
     std::fs::rename(&offline_backup, &backup_root).unwrap();
-    // The formal Windows backup lease port is explicitly unavailable. A
-    // reachable directory must not turn that TODO into apparent success.
-    assert!(matches!(
-        crate::api::safe_save(
-            scope.request(),
-            crate::api::BridgeSafeSavePolicy {
-                automatic_enabled: policy.automatic_enabled,
-                retention_limit: policy.retention_limit,
-            },
-            1,
-        ),
-        Err(crate::api::BridgeSaveError::BackupFailed)
-    ));
-    assert_eq!(std::fs::read(&path).unwrap(), base.bytes);
-    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    assert!(backup_root.read_dir().unwrap().all(|entry| {
-        entry
-            .unwrap()
-            .path()
-            .extension()
-            .is_some_and(|extension| extension == "lock")
-    }));
-    // Exercise the remaining shared recovery transaction with an explicit
-    // synthetic backup capability; this is never a product fallback.
-    let saved = crate::api::run_save_state(request.epoch, || {
-        scope
-            .save(
-                &request,
-                &policy,
-                1,
-                |flow, encrypted| {
-                    vault_storage::windows_backup::ensure_scoped_snapshot_with_publication(
-                        &selected_backup()?,
-                        "0123456789abcdef",
-                        policy.retention_limit as usize,
-                        1,
-                        vault_application::backup::BackupKind::Automatic,
-                        encrypted,
-                        || Ok(()),
-                        |action| {
-                            flow.host
-                                .save_scope_publication(
-                                    flow.token,
-                                    flow.binding,
-                                    flow.authority,
-                                    flow.revision,
-                                    action,
-                                )
-                                .map_err(|_| StorageError::Unavailable)?
-                        },
-                    )
-                    .map(|_| ())
-                    .map_err(crate::recovery_inspection::storage_status)
-                },
-                read_draft,
-            )
-            .map(|(state, _)| state)
-    })
+    // The same formal save now borrows the selected destination through the
+    // shared Rust selection lease and shared backup transaction.
+    let saved = crate::api::safe_save(
+        scope.request(),
+        crate::api::BridgeSafeSavePolicy {
+            automatic_enabled: policy.automatic_enabled,
+            retention_limit: policy.retention_limit,
+        },
+        1,
+    )
     .unwrap();
     assert!(matches!(saved.phase, crate::api::BridgeSavePhase::Clean));
     assert_eq!(saved.saved_revision, 1);
