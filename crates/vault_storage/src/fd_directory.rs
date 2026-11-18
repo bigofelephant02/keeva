@@ -163,6 +163,7 @@ pub(crate) fn backup_publish_new<'a>(
     }
 }
 
+#[cfg(feature = "backup-store")]
 pub(crate) fn backup_remove<'a>(directory: BorrowedFd<'a>, name: &'a str) -> NamespaceMutation<'a> {
     NamespaceMutation {
         directory,
