@@ -19,7 +19,7 @@ bool RetireWindowsSessions() {
 }
 }  // namespace
 
-void RegisterWindowsVaultMethods(
+std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
     flutter::BinaryMessenger* messenger, HWND owner);
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -43,7 +43,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
-  RegisterWindowsVaultMethods(
+  clipboard_events_ = RegisterWindowsVaultMethods(
       flutter_controller_->engine()->messenger(), GetHandle());
   flutter::MethodChannel<flutter::EncodableValue> workspace_channel(
       flutter_controller_->engine()->messenger(), "dev.keeplune/window",
@@ -75,8 +75,20 @@ bool FlutterWindow::OnCreate() {
         result->Error("window_close_unavailable");
       }
 #ifdef KEELUNE_HEADLESS_INTEGRATION
-    } else if (call.method_name() == "postSyntheticSystemLock") {
-      SendMessageW(GetHandle(), WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, 0);
+    } else if (call.method_name() == "postSyntheticSystemLock" ||
+               call.method_name() == "postSyntheticSessionDisconnect" ||
+               call.method_name() == "postSyntheticRemoteDisconnect") {
+      const auto event = call.method_name() == "postSyntheticSystemLock"
+          ? WTS_SESSION_LOCK
+          : call.method_name() == "postSyntheticRemoteDisconnect"
+              ? WTS_REMOTE_DISCONNECT : WTS_CONSOLE_DISCONNECT;
+      SendMessageW(GetHandle(), WM_WTSSESSION_CHANGE, event, 0);
+      result->Success();
+    } else if (call.method_name() == "postSyntheticSuspend") {
+      SendMessageW(GetHandle(), WM_POWERBROADCAST, PBT_APMSUSPEND, 0);
+      result->Success();
+    } else if (call.method_name() == "postSyntheticSessionEnd") {
+      SendMessageW(GetHandle(), WM_ENDSESSION, TRUE, 0);
       result->Success();
     } else if (call.method_name() == "inspectSyntheticWindow") {
       const RECT client = GetClientArea();
@@ -130,6 +142,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  clipboard_events_ = nullptr;
   listening_for_lock_ = false;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -168,6 +181,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (clipboard_events_ && clipboard_events_(message, wparam)) return 0;
   if (message == WM_DESTROY && session_notifications_) {
     WTSUnRegisterSessionNotification(hwnd);
     session_notifications_ = false;

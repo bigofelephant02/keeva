@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <wtsapi32.h>
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include <shlobj.h>
@@ -448,17 +449,137 @@ bool OpenWebsite(HWND owner, const Value* arguments) {
       consume(host, token, ticket, LaunchWebsite, &request) == KL_OK;
 }
 
+struct Clipboard {
+  static constexpr UINT_PTR kTimer = 0x4b4c;
+  DWORD sequence = 0;
+  uint64_t generation = 1;
+
+  std::string Context() const { return std::to_string(generation); }
+
+  bool Revoke(HWND owner) {
+    ++generation;
+    return Clear(owner);
+  }
+  uint64_t copied_at = 0;
+  uint64_t lifetime = 0;
+
+  uint64_t Remaining() const {
+    const auto elapsed = (GetTickCount64() - copied_at) / 1000;
+    return lifetime > elapsed ? lifetime - elapsed : 0;
+  }
+
+  Value Notice() const {
+    if (!sequence || GetClipboardSequenceNumber() != sequence) return Value();
+    return Value(static_cast<int64_t>(Remaining()));
+  }
+
+  bool Clear(HWND owner) {
+    if (sequence && GetClipboardSequenceNumber() == sequence) {
+      // Once withdrawn, a busy clipboard must be retried at the next tick.
+      lifetime = 0;
+      if (!OpenClipboard(owner)) return false;
+      const bool cleared = GetClipboardSequenceNumber() != sequence || EmptyClipboard();
+      CloseClipboard();
+      if (!cleared) return false;
+    }
+    sequence = 0;
+    KillTimer(owner, kTimer);
+    return true;
+  }
+
+  bool HandleWindowEvent(HWND owner, UINT message, WPARAM event) {
+    if (message == WM_TIMER && event == kTimer) {
+      if (!Remaining() || GetClipboardSequenceNumber() != sequence) Clear(owner);
+      return true;
+    }
+    if ((message == WM_WTSSESSION_CHANGE &&
+         (event == WTS_SESSION_LOCK || event == WTS_CONSOLE_DISCONNECT ||
+          event == WTS_REMOTE_DISCONNECT || event == WTS_SESSION_LOGOFF)) ||
+        (message == WM_POWERBROADCAST && event == PBT_APMSUSPEND) ||
+        (message == WM_ENDSESSION && event != FALSE) || message == WM_DESTROY) {
+      Revoke(owner);
+    }
+    return false;
+  }
+
+  static bool Publish(UINT format, const void* data, size_t size) {
+    if (!format) return false;
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!memory) return false;
+    void* target = GlobalLock(memory);
+    if (target) {
+      std::memcpy(target, data, size);
+      GlobalUnlock(memory);
+      if (SetClipboardData(format, memory)) return true;
+      if (void* wipe = GlobalLock(memory)) {
+        SecureZeroMemory(wipe, size);
+        GlobalUnlock(memory);
+      }
+    }
+    GlobalFree(memory);
+    return false;
+  }
+
+  bool Copy(HWND owner, const Value* arguments) {
+    const auto* context = StringArgument(arguments, "context");
+    if (!context || *context != Context()) return false;
+    const auto* value = Argument(arguments, "text");
+    const auto* text = value ? std::get_if<std::string>(value) : nullptr;
+    if (!text || text->empty() || text->size() > INT_MAX ||
+        text->find('\0') != std::string::npos) return false;
+    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        text->data(), static_cast<int>(text->size()), nullptr, 0);
+    if (!count) return false;
+    std::wstring wide(static_cast<size_t>(count), L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text->data(),
+        static_cast<int>(text->size()), wide.data(), count);
+    bool copied = false;
+    if (OpenClipboard(owner)) {
+      const auto now = static_cast<uint64_t>(std::time(nullptr));
+      const auto start = ReadIntegerArgument(arguments, "notBeforeUnixSeconds");
+      const auto end = ReadIntegerArgument(arguments, "notAfterUnixSeconds");
+      if ((!start || now >= start) && now < end &&
+          SetTimer(owner, kTimer, 250, nullptr)) {
+        if (EmptyClipboard()) {
+          const DWORD disabled = 0;
+          copied = Publish(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"),
+                           &disabled, sizeof(disabled)) &&
+              Publish(RegisterClipboardFormatW(L"CanUploadToCloudClipboard"),
+                      &disabled, sizeof(disabled)) &&
+              Publish(CF_UNICODETEXT, wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
+          if (!copied) EmptyClipboard();
+          sequence = copied ? GetClipboardSequenceNumber() : 0;
+          copied_at = GetTickCount64();
+          lifetime = end - now;
+        }
+        if (!sequence) KillTimer(owner, kTimer);
+      }
+      CloseClipboard();
+    }
+    SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+    return copied;
+  }
+};
 }  // namespace
 
-void RegisterWindowsVaultMethods(
+std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
     flutter::BinaryMessenger* messenger, HWND owner) {
   flutter::MethodChannel<Value> channel(
       messenger, "dev.keeplune/windows", &flutter::StandardMethodCodec::GetInstance());
   flutter::MethodChannel<Value> content(
       messenger, "dev.keeplune/content", &flutter::StandardMethodCodec::GetInstance());
+  auto clipboard = std::make_shared<Clipboard>();
   content.SetMethodCallHandler(
-      [owner](const auto& call, auto result) {
-        if (call.method_name() == "selectTotpQrImage") {
+      [owner, clipboard](const auto& call, auto result) {
+        if (call.method_name() == "clipboardContext") {
+          result->Success(Value(clipboard->Context()));
+        } else if (call.method_name() == "copyText") {
+          result->Success(Value(clipboard->Copy(owner, call.arguments())));
+        } else if (call.method_name() == "clearSensitiveClipboard") {
+          result->Success(Value(clipboard->Revoke(owner)));
+        } else if (call.method_name() == "clipboardNoticeSeconds") {
+          result->Success(clipboard->Notice());
+        } else if (call.method_name() == "selectTotpQrImage") {
           SelectQrImage(owner, *result);
         } else if (call.method_name() == "pasteTotpQrImage") {
 #ifdef KEELUNE_HEADLESS_INTEGRATION
@@ -716,5 +837,7 @@ void RegisterWindowsVaultMethods(
       result->NotImplemented();
     }
   });
-
+  return [owner, clipboard](UINT message, WPARAM event) {
+    return clipboard->HandleWindowEvent(owner, message, event);
+  };
 }

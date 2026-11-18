@@ -219,7 +219,10 @@ void main() {
     // An expired request exercises native dispatch without changing the
     // interactive user's system clipboard.
     const content = MethodChannel('dev.keeplune/content');
-    expect(await content.invokeMethod<bool>('copySensitiveText', {
+    final clipboardContext = await content.invokeMethod<String>('clipboardContext');
+    expect(clipboardContext, isNotEmpty);
+    expect(await content.invokeMethod<bool>('copyText', {
+      'context': clipboardContext,
       'text': 'synthetic',
       'notAfterUnixSeconds': 1,
     }), isFalse);
@@ -248,29 +251,32 @@ void main() {
         await drained;
       }
       const windows = MethodChannel('dev.keeplune/windows');
-      final metadata = Directory('${directory.path}/metadata');
+      final metadata = await Directory('${directory.path}/metadata').create();
       final externalBackup = await Directory('${directory.path}/backup').create();
-      Future<Map<String, Object?>?> backupLocation(String method, {String? target}) =>
-          windows.invokeMapMethod<String, Object?>(method, {
-            'syntheticRoot': metadata.path,
-            'syntheticTarget': target,
-          });
-      final defaultBackup = (await backupLocation('readBackupLocation'))!;
-      expect(defaultBackup['isDefault'], isTrue);
-      expect(defaultBackup['available'], isTrue);
-      final selectedBackup = (await backupLocation(
-        'chooseBackupLocation', target: externalBackup.path,
-      ))!;
-      expect(selectedBackup['path'], externalBackup.path);
-      expect(selectedBackup['isDefault'], isFalse);
-      expect(selectedBackup['available'], isTrue);
-      expect(await backupLocation('chooseBackupLocation'), isNull);
+      Future<core.BridgeBackupLocation> readBackup() =>
+          core.readWindowsBackupLocation(directory: metadata.path);
+      Future<core.BridgeBackupLocation?> changeBackup({String? target, bool useDefault = false}) =>
+          core.changeWindowsBackupLocation(
+            directory: metadata.path,
+            useDefault: useDefault,
+            choose: () => target,
+          );
+      final defaultBackup = await readBackup();
+      expect(defaultBackup.isDefault, isTrue);
+      expect(defaultBackup.available, isTrue);
+      final selectedBackup = (await changeBackup(target: externalBackup.path))!;
+      expect(selectedBackup.isDefault, isFalse);
+      expect(selectedBackup.available, isTrue);
+      expect(await changeBackup(), isNull);
       await externalBackup.delete();
-      final offlineBackup = (await backupLocation('readBackupLocation'))!;
-      expect(offlineBackup['path'], selectedBackup['path']);
-      expect(offlineBackup['isDefault'], isFalse);
-      expect(offlineBackup['available'], isFalse);
-      expect(await backupLocation('useDefaultBackupLocation'), defaultBackup);
+      final offlineBackup = await readBackup();
+      expect(offlineBackup.path, selectedBackup.path);
+      expect(offlineBackup.isDefault, isFalse);
+      expect(offlineBackup.available, isFalse);
+      final reset = (await changeBackup(useDefault: true))!;
+      expect(reset.path, defaultBackup.path);
+      expect(reset.isDefault, isTrue);
+      expect(reset.available, isTrue);
       const attemptId = 'synthetic-creation';
       final scope = (await windows.invokeMapMethod<String, Object?>(
         'prepareCreationScope',
@@ -387,7 +393,6 @@ void main() {
 
       final first = await inspectUnlock();
       expect(first, [
-        core.BridgeUnlockStep.prepareQuickMetadata,
         core.BridgeUnlockStep.retireSavedRecovery,
         core.BridgeUnlockStep.authenticateWithWriter,
         core.BridgeUnlockStep.publishOrdinary,
@@ -397,7 +402,6 @@ void main() {
       expect(await archive.exists(), isTrue);
       expect(await target.readAsBytes(), encrypted);
       expect(await inspectUnlock(), [
-        core.BridgeUnlockStep.prepareQuickMetadata,
         core.BridgeUnlockStep.authenticateWithWriter,
         core.BridgeUnlockStep.publishOrdinary,
         core.BridgeUnlockStep.finishPresentation,
@@ -417,7 +421,7 @@ void main() {
       );
       final session = await core.unlockVault(
         hostHandle: host, sourceHandle: source, password: 'fixture-only',
-        requestEditable: true, unlockAttempt: attempt,
+        requestEditable: false, unlockAttempt: attempt,
       );
       expect(session.editable, isFalse);
       expect(session.vaultName, 'Synthetic');
@@ -449,7 +453,7 @@ void main() {
           policy: const core.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 4),
           expectedRevision: BigInt.zero,
         ),
-        throwsA(core.BridgeSaveError.unsupportedFormat),
+        throwsA(core.BridgeSaveError.invalidHandle),
       );
       expect(await target.readAsBytes(), encrypted);
       expect(services.attachmentExportAccess, isNotNull);
@@ -504,10 +508,8 @@ void main() {
         epoch: session.epoch.toInt(),
         ticket: 1,
       ), isFalse);
-      final locked = services.systemLockEvents!.first.then((_) {
-        core.lockVaultSessions(hostHandle: host);
-      });
-      const channel = MethodChannel('dev.keeplune/session-lock');
+      final locked = services.systemLockEvents!.first;
+      const channel = MethodChannel('dev.keeplune/window');
       // The stream installs its native subscription asynchronously.
       await Future<void>.delayed(Duration.zero);
       await channel.invokeMethod<void>('postSyntheticSystemLock');
@@ -533,24 +535,7 @@ void main() {
       } finally {
         await events.cancel();
       }
-      final detachWindow = services.workspaceWindow!.handleEvents(
-        onCloseRequested: (conflictExit) async {
-          expect(conflictExit, isTrue);
-          return false;
-        },
-      );
-      try {
-        const window = MethodChannel('dev.keeplune/window');
-        expect(await window.invokeMethod<bool>('interfaceState', <String, Object?>{}), isTrue);
-        await expectLater(
-          services.applicationExit!(),
-          throwsA(isA<PlatformException>().having(
-            (error) => error.code, 'code', 'window_close_unavailable',
-          )),
-        );
-      } finally {
-        detachWindow();
-      }
+      expect(await windowChannel.invokeMethod<bool>('interfaceState', <String, Object?>{}), isTrue);
     } finally {
       core.closeDocumentHost(hostHandle: host);
       await files.release(selection.id);

@@ -507,8 +507,17 @@ void main() {
       expect(await file.readAsBytes(), external);
       expect(await record.readAsBytes(), candidate);
       await _runClient('show', file.path, externalTitle);
+      const clipboard = MethodChannel('dev.keeplune/content');
+      final context = await clipboard.invokeMethod<String>('clipboardContext');
+      expect(context, isNotEmpty);
       await const MethodChannel('dev.keeplune/window')
           .invokeMethod<void>('postSyntheticSystemLock');
+      expect(await clipboard.invokeMethod<String>('clipboardContext'), isNot(context));
+      expect(await clipboard.invokeMethod<bool>('copyText', {
+        'context': context,
+        'text': 'synthetic',
+        'notAfterUnixSeconds': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 30,
+      }), isFalse);
       await expectLater(
         core.safeSave(
           request: refreshedRequest,

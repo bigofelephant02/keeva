@@ -1,6 +1,8 @@
 #ifndef RUNNER_FLUTTER_WINDOW_H_
 #define RUNNER_FLUTTER_WINDOW_H_
 
+#include <functional>
+
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 
@@ -23,6 +25,7 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  std::function<bool(UINT, WPARAM)> clipboard_events_;
   bool session_notifications_ = false;
   bool listening_for_lock_ = false;
   void RequestClose();
