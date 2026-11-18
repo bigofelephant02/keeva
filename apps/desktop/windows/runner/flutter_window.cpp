@@ -153,13 +153,15 @@ void FlutterWindow::OnDestroy() {
 
 bool FlutterWindow::PostApprovedClose() {
   if (close_approved_) return true;
-  if (clipboard_events_ && clipboard_events_(WM_CLOSE, 0)) return false;
+  close_waiting_for_clipboard_ = clipboard_events_ && clipboard_events_(WM_CLOSE, 0);
+  // A busy clipboard is retried by its existing timer. Retain the approval.
+  if (close_waiting_for_clipboard_) return true;
   close_approved_ = PostMessageW(GetHandle(), WM_CLOSE, 0, 0) != FALSE;
   return close_approved_;
 }
 
 void FlutterWindow::RequestClose() {
-  if (close_pending_) return;
+  if (close_pending_ || close_waiting_for_clipboard_) return;
   close_pending_ = true;
   using Value = flutter::EncodableValue;
   const auto finish = [this](bool approved) {
@@ -182,8 +184,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  if (message != WM_CLOSE && clipboard_events_ &&
-      clipboard_events_(message, wparam)) return 0;
+  if (message != WM_CLOSE && clipboard_events_ && clipboard_events_(message, wparam)) {
+    if (message == WM_TIMER && close_waiting_for_clipboard_) PostApprovedClose();
+    return 0;
+  }
   if (message == WM_DESTROY && session_notifications_) {
     WTSUnRegisterSessionNotification(hwnd);
     session_notifications_ = false;

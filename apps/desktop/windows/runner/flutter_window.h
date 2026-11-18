@@ -37,6 +37,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   bool workspace_ready_ = false;
   bool close_pending_ = false;
+  bool close_waiting_for_clipboard_ = false;
   bool close_approved_ = false;
 };
 
