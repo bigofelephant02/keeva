@@ -59,7 +59,12 @@ scoped_file_access = [
   "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
 ]
 window_presentation = ["applyAppearance", "interfaceState", "requestApplicationExit"]
-debug_only = ["inspectSyntheticWindow"]
+debug_only = [
+  "inspectSyntheticWindow", "postSyntheticSystemLock", "postSyntheticSessionDisconnect",
+  "postSyntheticRemoteDisconnect", "postSyntheticSuspend", "postSyntheticSessionEnd",
+]
+system_lock = ["listen", "cancel"]
+clipboard = ["clipboardContext", "copyText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
 os_content = ["openPreparedWebsite", "pasteTotpQrImage", "selectTotpQrImage"]
 private_storage_and_legacy_reads = ["entryMetadataDirectory", "readPreferences"]
 
