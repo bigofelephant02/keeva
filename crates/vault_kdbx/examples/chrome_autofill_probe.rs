@@ -109,39 +109,44 @@ mod macos {
         deliveries: usize,
     }
 
+    fn write_fixture(
+        origin: &str,
+        output: &mut impl Write,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut database = Database::new();
+        database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        for (title, username, address) in [
+            (
+                "Synthetic first",
+                "synthetic-first",
+                format!("{origin}/login"),
+            ),
+            (
+                "Synthetic second",
+                "synthetic-second",
+                format!("{origin}/login"),
+            ),
+            (
+                "Synthetic other origin",
+                "synthetic-other",
+                "https://other.invalid/login".into(),
+            ),
+        ] {
+            let mut root = database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, title);
+            entry.set_unprotected(fields::USERNAME, username);
+            entry.set_unprotected(fields::URL, address);
+            entry.set_protected(fields::PASSWORD, format!("{username}-fixture-password"));
+        }
+        database.save(output, DatabaseKey::new().with_password("synthetic-only"))?;
+        Ok(())
+    }
+
     impl Session {
         fn new(origin: &str) -> Result<Self, Box<dyn std::error::Error>> {
-            let mut database = Database::new();
-            database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
-            for (title, username, address) in [
-                (
-                    "Synthetic first",
-                    "synthetic-first",
-                    format!("{origin}/login"),
-                ),
-                (
-                    "Synthetic second",
-                    "synthetic-second",
-                    format!("{origin}/login"),
-                ),
-                (
-                    "Synthetic other origin",
-                    "synthetic-other",
-                    "https://other.invalid/login".into(),
-                ),
-            ] {
-                let mut root = database.root_mut();
-                let mut entry = root.add_entry();
-                entry.set_unprotected(fields::TITLE, title);
-                entry.set_unprotected(fields::USERNAME, username);
-                entry.set_unprotected(fields::URL, address);
-                entry.set_protected(fields::PASSWORD, format!("{username}-fixture-password"));
-            }
             let mut encrypted = Vec::new();
-            database.save(
-                &mut encrypted,
-                DatabaseKey::new().with_password("synthetic-only"),
-            )?;
+            write_fixture(origin, &mut encrypted)?;
             let host = CoreHost::default();
             let token = host.unlock(&KdbxCodec, &encrypted, "synthetic-only")?;
             Ok(Self {
@@ -183,16 +188,31 @@ mod macos {
                     document,
                 } => {
                     self.consumptions += 1;
-                    match Target::new(&origin, document).and_then(|target| {
-                        flow.consume(&self.host, request, choice, &target, Instant::now())
-                    }) {
-                        Ok(credential) => {
-                            let response = frame(Response::Credential {
-                                username: &credential.username,
-                                password: &credential.password,
-                            })?;
+                    let mut response = None;
+                    let result = Target::new(&origin, document).and_then(|target| {
+                        flow.consume(
+                            &self.host,
+                            self.token,
+                            request,
+                            choice,
+                            &target,
+                            Instant::now(),
+                            |credential| {
+                                response = Some(
+                                    frame(Response::Credential {
+                                        username: &credential.username,
+                                        password: &credential.password,
+                                    })
+                                    .map_err(|_| CoreError::Internal)?,
+                                );
+                                Ok(())
+                            },
+                        )
+                    });
+                    match result {
+                        Ok(()) => {
                             self.deliveries += 1;
-                            Ok(response)
+                            response.ok_or(io::ErrorKind::InvalidData.into())
                         }
                         Err(error) => denied(error),
                     }
@@ -271,6 +291,13 @@ mod macos {
     pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         let args: Vec<_> = std::env::args().skip(1).collect();
         match args.as_slice() {
+            [mode, path, origin] if mode == "fixture" => {
+                let mut file = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(path)?;
+                write_fixture(origin, &mut file)
+            }
             [mode, socket, origin] if mode == "core" => run_core(Path::new(socket), origin),
             [mode, socket, allowed, caller] if mode == "relay" => {
                 relay(Path::new(socket), allowed, caller).map_err(Into::into)

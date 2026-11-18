@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Keelune Synthetic Autofill Probe",
+  "name": "Keelune",
   "version": "0.1.0",
   "permissions": ["activeTab", "scripting", "nativeMessaging"],
   "background": {"service_worker": "worker.js"},

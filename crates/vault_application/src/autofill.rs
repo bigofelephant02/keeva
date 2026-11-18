@@ -50,6 +50,7 @@ impl Target {
     }
 }
 
+#[derive(serde::Serialize)]
 pub struct Candidate {
     pub title: Option<String>,
     pub username: Option<String>,
@@ -148,11 +149,13 @@ impl Autofill {
     pub fn consume(
         &mut self,
         host: &CoreHost,
+        token: SessionToken,
         request: u64,
         choice: usize,
         target: &Target,
         now: Instant,
-    ) -> Result<Credential, CoreError> {
+        publish: impl FnOnce(Credential) -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
         if self
             .pending
             .as_ref()
@@ -161,7 +164,7 @@ impl Autofill {
             return Err(CoreError::NotFound);
         }
         let pending = self.pending.take().ok_or(CoreError::NotFound)?;
-        if now >= pending.expires {
+        if now >= pending.expires || token != pending.token {
             return Err(CoreError::StaleEpoch);
         }
         if &pending.target != target {
@@ -171,7 +174,7 @@ impl Autofill {
             .entries
             .get(choice)
             .ok_or(CoreError::InvalidArgument)?;
-        host.query_document(pending.token, |model, revision| {
+        let credential = host.query_document(token, |model, revision| {
             if pending.revision != revision {
                 return Err(CoreError::Conflict);
             }
@@ -181,6 +184,22 @@ impl Autofill {
                 return Err(CoreError::NotFound);
             }
             Ok(Credential { username, password })
-        })
+        })?;
+        // This callback may only hand off the bounded response without blocking
+        // or calling Core. A lock ordered first can never disclose the secret.
+        let state = host.state()?;
+        let session = state
+            .sessions
+            .get(&token.handle)
+            .ok_or(CoreError::InvalidHandle)?;
+        if session.epoch != token.epoch || session.document.is_none() {
+            return Err(CoreError::StaleEpoch);
+        }
+        if session.revision != pending.revision {
+            return Err(CoreError::Conflict);
+        }
+        let result = publish(credential);
+        drop(state);
+        result
     }
 }

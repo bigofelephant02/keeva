@@ -1,6 +1,6 @@
 "use strict";
 
-const host = "dev.keelune.synthetic_autofill";
+const host = "dev.keeplune.chrome.autofill";
 let current;
 let generation = 0;
 
@@ -99,7 +99,7 @@ async function begin() {
   current = undefined;
   const tabId = await activeTab();
   const target = await inspect(tabId);
-  if (!target || exact !== generation) return { status: "unavailable" };
+  if (!target || exact !== generation) return { status: "targetUnavailable" };
   const port = chrome.runtime.connectNative(host);
   try {
     const offer = await exchange(port, { action: "prepare", ...target });

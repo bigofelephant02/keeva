@@ -4,21 +4,34 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import { stdin, stdout } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const chromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 assert.ok(process.platform === "darwin" && process.argv[2], "pass the macOS Rust probe binary");
-const binary = resolve(process.argv[2]);
-const extension = fileURLToPath(new URL("extension", import.meta.url));
+const idOnly = process.argv[2] === "--extension-id";
+const binary = idOnly ? null : resolve(process.argv[2]);
+const app = process.argv[3] ? resolve(process.argv[3]) : null;
+const prompt = app ? createInterface({ input: stdin, output: stdout }) : null;
+const terminal = prompt?.[Symbol.asyncIterator]();
+
+async function resume(message) {
+  console.log(message);
+  const line = await terminal.next();
+  assert.equal(line.value, "continue", "verification must be explicitly resumed");
+}
+const extension = fileURLToPath(new URL("../../apps/chrome", import.meta.url));
 const directory = mkdtempSync("/tmp/kl-fill-");
 const socket = join(directory, "core.sock");
 const processes = [];
 let server;
+let closeBrowser;
+let release;
 
 function startProgram(path, args, options) {
   const child = spawn(path, args, options);
@@ -91,8 +104,13 @@ async function verify() {
   await once(server, "listening");
   const origin = `https://127.0.0.1:${server.address().port}`;
 
-  const core = startProgram(binary, ["core", socket, origin], { stdio: ["pipe", "pipe", "inherit"] });
-  const lines = createInterface({ input: core.stdout })[Symbol.asyncIterator]();
+  let core;
+  let lines;
+  if (!app && !idOnly) {
+    core = startProgram(binary, ["core", socket, origin], { stdio: ["pipe", "pipe", "inherit"] });
+    lines = createInterface({ input: core.stdout })[Symbol.asyncIterator]();
+    assert.equal(await control(), "ready");
+  }
   async function control(command) {
     if (command) core.stdin.write(command + "\n");
     const timeout = AbortSignal.timeout(8000);
@@ -102,7 +120,9 @@ async function verify() {
     ]);
     return line.value;
   }
-  assert.equal(await control(), "ready");
+  async function count(expected) {
+    if (core) assert.equal(await control("count"), expected);
+  }
 
   const profile = join(directory, "chrome");
   const nativeHosts = join(profile, "NativeMessagingHosts");
@@ -110,24 +130,66 @@ async function verify() {
   const chrome = startProgram(chromePath, [
     "--headless", "--no-first-run", "--no-default-browser-check", "--disable-sync",
     "--disable-background-networking", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
+    "--enable-logging=stderr",
     `--user-data-dir=${profile}`, `--ignore-certificate-errors-spki-list=${spki}`, "about:blank",
-  ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  ], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  chrome.stderr.setEncoding("utf8");
+  chrome.stderr.on("data", (chunk) => {
+    // Report only constant, nonsecret diagnostic strings from our relay.
+    for (const match of chunk.matchAll(/Keelune Chrome: ([a-z ]+)\b/g)) console.error(match[0]);
+  });
   const cdp = protocol(chrome);
+  closeBrowser = () => cdp("Browser.close");
   const version = await cdp("Browser.getVersion");
   assert.match(version.product, /^Chrome\//);
   const { id } = await cdp("Extensions.loadUnpacked", { path: extension });
   const extensionOrigin = `chrome-extension://${id}/`;
-  const host = "dev.keelune.synthetic_autofill";
-  const relay = join(directory, "relay");
-  const shellQuote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
-  writeFileSync(relay, [
-    "#!/bin/sh",
-    "exec " + [binary, "relay", socket, extensionOrigin].map(shellQuote).join(" ") + ' "$@"',
-    "",
-  ].join("\n"), { mode: 0o700 });
-  writeFileSync(join(nativeHosts, host + ".json"),
-    JSON.stringify({ name: host, description: "Synthetic Keelune probe", path: relay,
-      type: "stdio", allowed_origins: [extensionOrigin] }), { mode: 0o600 });
+  if (idOnly) {
+    console.log(id);
+    return;
+  }
+
+  const worker = await until(async () => (await cdp("Target.getTargets", { filter: [{}] })).targetInfos.find((target) =>
+    target.url === extensionOrigin + "worker.js"), "the extension service worker");
+  const workerSession = (await cdp("Target.attachToTarget", { targetId: worker.targetId, flatten: true })).sessionId;
+
+  let unlockFixture;
+  if (app) {
+    const plist = join(app, "Contents", "Info.plist");
+    const plistValue = (key) => execFileSync("/usr/libexec/PlistBuddy", ["-c", "Print " + key, plist],
+      { encoding: "utf8" }).trim();
+    assert.equal(plistValue("CFBundleIdentifier"), "dev.keeplune.chrome.verification");
+    assert.equal(plistValue("KeeluneChromeExtension"), id);
+    const probe = spawn("/usr/bin/pgrep", ["-x", "Keelune"], { stdio: "ignore" });
+    const [running] = await once(probe, "exit");
+    assert.equal(running, 1, "close the existing Keelune before launching the synthetic release");
+    const registration = fileURLToPath(new URL("../../scripts/macos_chrome_autofill.py", import.meta.url));
+    execFileSync("python3", [registration, app, "--chrome-profile", profile], { stdio: "pipe" });
+    const fixture = join(directory, "Synthetic Chrome Login.kdbx");
+    execFileSync(binary, ["fixture", fixture, origin]);
+    const out = openSync(join(directory, "keelune.stdout.log"), "wx", 0o600);
+    const err = openSync(join(directory, "keelune.stderr.log"), "wx", 0o600);
+    try {
+      release = startProgram(join(app, "Contents/MacOS/Keelune"), [], { stdio: ["ignore", out, err] });
+    } finally {
+      closeSync(out);
+      closeSync(err);
+    }
+    unlockFixture = fixture;
+  } else {
+    const host = "dev.keeplune.chrome.autofill";
+    const relay = join(directory, "relay");
+    const shellQuote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+    writeFileSync(relay, [
+      "#!/bin/sh",
+      "exec " + [binary, "relay", socket, extensionOrigin].map(shellQuote).join(" ") + ' "$@"',
+      "",
+    ].join("\n"), { mode: 0o700 });
+    writeFileSync(join(nativeHosts, host + ".json"),
+      JSON.stringify({ name: host, description: "Synthetic Keelune probe", path: relay,
+        type: "stdio", allowed_origins: [extensionOrigin] }), { mode: 0o600 });
+
+  }
 
   const targets = async () => (await cdp("Target.getTargets", { filter: [{}] })).targetInfos;
   const page = await until(async () => (await targets()).find((target) => target.type === "page"),
@@ -153,15 +215,34 @@ async function verify() {
     }, "the new login document");
   }
 
-  const worker = await until(async () => (await targets()).find((target) =>
-    target.url === extensionOrigin + "worker.js"), "the extension service worker");
-  const workerSession = await attach(worker.targetId);
   async function offer() {
     await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
     return until(() => evaluate(workerSession, "current?.request"), "the account offer");
   }
   function select(request, choice = 0) {
-    return evaluate(workerSession, `choose(${request}, ${choice})`);
+    return evaluate(workerSession, `choose(${JSON.stringify(request)}, ${choice})`);
+  }
+
+  if (app) {
+    // The app creates CoreBridge asynchronously as its main window loads.
+    await until(() => evaluate(workerSession, `new Promise(resolve => {
+      chrome.runtime.sendNativeMessage("dev.keeplune.chrome.autofill",
+        {action:"prepare", origin:${JSON.stringify(origin)}, document:"readiness"},
+        response => {
+          void chrome.runtime.lastError;
+          resolve(response?.status === "denied" && response.reason === "revoked");
+        });
+    })`), "the authenticated, locked Release");
+    await navigate("/locked");
+    await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+    const lockedPopup = await until(async () => (await targets()).find((target) =>
+      target.url === extensionOrigin + "choose.html"), "the locked app popup");
+    const lockedSession = await attach(lockedPopup.targetId);
+    const state = await until(() => evaluate(lockedSession, 'document.querySelector("#status")?.dataset.state'),
+      "the signed relay response");
+    assert.equal(state, "revoked", "authenticated relay must see the locked Release");
+    console.log("PASS signed Chrome host communicated with the locked Release");
+    await resume(`Open and unlock the generated fixture in Keelune, then type continue: ${unlockFixture}`);
   }
 
   await navigate("/login");
@@ -171,11 +252,11 @@ async function verify() {
   const popupSession = await attach(popup.targetId);
   assert.equal(await evaluate(popupSession, 'document.querySelectorAll("button").length'), 2);
   await evaluate(popupSession, 'document.querySelectorAll("button")[1].click()');
-  await until(() => evaluate(popupSession, 'document.querySelector("#status").textContent === "filled"'),
+  await until(() => evaluate(popupSession, 'document.querySelector("#status").dataset.state === "filled"'),
     "successful fill feedback");
   assert.ok(await evaluate(tab, `["synthetic-first", "synthetic-second"].includes(document.querySelector("#user").value)
     && document.querySelector("#password").value === document.querySelector("#user").value + "-fixture-password"`));
-  assert.equal(await control("count"), "count 1 1");
+  await count("count 1 1");
   assert.deepEqual(await select(filledRequest), { status: "noRequest" });
   console.log("PASS Chrome filled matching synthetic credentials through Native Messaging");
 
@@ -183,7 +264,7 @@ async function verify() {
   const staleNavigation = await offer();
   await navigate("/another-document-same-origin");
   assert.deepEqual(await select(staleNavigation), { status: "denied", reason: "changed" });
-  assert.equal(await control("count"), "count 2 1");
+  await count("count 2 1");
   async function empty(sessionId = tab) {
     return evaluate(sessionId, `!document.querySelector("#user")?.value && !document.querySelector("#password")?.value`);
   }
@@ -197,30 +278,46 @@ async function verify() {
   const alternateSession = await attach(alternate.targetId);
   await until(() => evaluate(alternateSession, '!!document.querySelector("form")'), "the second tab");
   assert.deepEqual(await select(staleTab), { status: "targetChanged" });
-  assert.equal(await control("count"), "count 2 1");
+  await count("count 2 1");
   assert.ok(await empty() && await empty(alternateSession));
   await cdp("Target.closeTarget", { targetId: alternate.targetId });
   await cdp("Target.activateTarget", { targetId: page.targetId });
   console.log("PASS switching tabs rejected the old request before contacting the Core host");
 
   const staleLock = await offer();
-  assert.equal(await control("lock"), "locked");
+  if (core) assert.equal(await control("lock"), "locked");
+  else await resume("Lock the synthetic Keelune session, then type continue");
   assert.deepEqual(await select(staleLock), { status: "denied", reason: "revoked" });
-  assert.equal(await control("count"), "count 3 1");
+  await count("count 3 1");
   assert.ok(await empty());
   console.log("PASS Core lock rejected the old request and Chrome fields stayed empty");
   console.log(version.product);
+  if (release) {
+    await resume("Quit the verification Release normally, then type continue");
+    assert.equal(release.exitCode, 0, "the verification Release must exit normally");
+  }
 }
 
 try {
   await verify();
 } finally {
+  prompt?.close();
+  await closeBrowser?.().catch(() => {});
   for (const child of processes.toReversed()) {
+    if (child === release && child.exitCode === null && child.signalCode === null) {
+      child.unref();
+      console.error("Close the verification Release normally. Its fixture directory remains until then.");
+      continue;
+    }
     if (child.exitCode === null && child.signalCode === null) {
       child.kill();
       await once(child, "exit");
     }
   }
   if (server) await new Promise((resolve) => server.close(resolve));
-  rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  try {
+    if (!release || release.exitCode !== null || release.signalCode !== null) rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 });
+  } catch {
+    console.error("The isolated fixture directory could not be fully removed");
+  }
 }

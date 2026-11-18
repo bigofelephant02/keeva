@@ -8,7 +8,11 @@ import LocalAuthentication
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
 
 class CoreBridge {
-    private var host: UInt64 = 0
+    private let chromeSession = ChromeAutofillSession()
+    private var chromeListener: ChromeAutofillListener?
+    private var host: UInt64 = 0 {
+        didSet { chromeSession.replace(host: host, token: activeSession) }
+    }
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private let qrImages = NativeQRCodeImageReader()
     private var channel: FlutterMethodChannel?
@@ -105,7 +109,9 @@ class CoreBridge {
         deinit { close() }
     }
     private var unlockEditingSelection: UnlockEditingSelection?
-    private var activeSession: KlSessionToken?
+    private var activeSession: KlSessionToken? {
+        didSet { chromeSession.replace(host: host, token: activeSession) }
+    }
     private var lastActivityReport: TimeInterval?
     private var sessionStatusTimer: Timer?
     private var activityMonitor: Any?
@@ -332,6 +338,7 @@ class CoreBridge {
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
+        chromeListener = ChromeAutofillListener(session: chromeSession)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
         terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in _ = self?.reset() }
@@ -349,6 +356,7 @@ class CoreBridge {
         }
     }
     deinit {
+        chromeSession.replace(host: 0, token: nil)
         locationIntent.revoke()
         openCandidate?.revoke()
         revokeInputs()

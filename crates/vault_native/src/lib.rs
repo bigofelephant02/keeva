@@ -20,6 +20,8 @@ mod app_preferences;
 #[cfg(windows)]
 mod backup_destination;
 mod backup_location;
+#[cfg(target_os = "macos")]
+mod chrome_autofill;
 mod clipboard_policy;
 #[cfg(any(windows, all(unix, feature = "local-product")))]
 mod creation_receipt;

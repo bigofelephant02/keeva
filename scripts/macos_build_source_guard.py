@@ -13,6 +13,7 @@ SOURCE_PATHS = (
     'apps/desktop/lib', 'apps/desktop/macos', 'apps/desktop/branding',
     'apps/desktop/assets', 'apps/desktop/pubspec.yaml', 'apps/desktop/pubspec.lock',
     'scripts/run_macos.py', 'scripts/macos_build_environment.py',
+    'scripts/macos_chrome_autofill.py', 'apps/chrome',
     'scripts/macos_build_source_guard.py',
 )
 
