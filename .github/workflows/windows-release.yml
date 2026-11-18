@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   PYTHONUTF8: '1'
@@ -39,18 +39,56 @@ jobs:
             Get-Content (Join-Path $backupBuildLogDirectory 'stderr.log') -Tail 100
             exit $backupBuildExitCode
           }
-      - name: Retain separate build output streams
+      - name: Package only the Keelune Release runtime
+        shell: pwsh
+        run: |
+          @'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path("apps/desktop/build/windows/x64/runner/Release")
+          if not (root / "Keelune.exe").is_file():
+              raise SystemExit("Keelune Release executable is missing")
+          output = Path(os.environ["RUNNER_TEMP"]) / "Keelune-Windows-Release.zip"
+          with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file() and path.suffix.lower() not in {".pdb", ".lib", ".exp"}:
+                      archive.write(path, path.relative_to(root))
+          '@ | python
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain build output in a private draft without publishing
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Keelune-Windows-build-logs
-          path: ${{ runner.temp }}/keelune-windows-build-logs/
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Deliver the Keelune Release bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: Keelune-Windows-Release
-          path: apps/desktop/build/windows/x64/runner/Release/
-          if-no-files-found: error
-          retention-days: 14
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $backupRepoPrivate = gh api "repos/$env:GITHUB_REPOSITORY" --jq '.private'
+          if ($LASTEXITCODE -ne 0 -or $backupRepoPrivate.Trim() -ne 'true') {
+            throw 'Build delivery requires the existing private repository'
+          }
+          $backupDraftTag = "internal-windows-$($env:GITHUB_SHA.Substring(0,12))"
+          $backupExistingDraft = gh release view $backupDraftTag --repo $env:GITHUB_REPOSITORY --json isDraft,targetCommitish 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            $backupDraft = $backupExistingDraft | ConvertFrom-Json
+            if (-not $backupDraft.isDraft -or $backupDraft.targetCommitish -ne $env:GITHUB_SHA) {
+              throw 'Refusing to replace another release or a published version'
+            }
+          } else {
+            $backupNotesFile = Join-Path $env:RUNNER_TEMP 'keelune-build-notes.txt'
+            @("Commit: $env:GITHUB_SHA", 'Private build for user validation. Never automatically published.', 'Only attach the Release runtime after a successful build; logs remain separate. No installation or GUI acceptance is implied.') | Set-Content $backupNotesFile
+            gh release create $backupDraftTag --repo $env:GITHUB_REPOSITORY --draft --target $env:GITHUB_SHA --title "Keelune Windows Release ($($env:GITHUB_SHA.Substring(0,12)))" --notes-file $backupNotesFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $backupBuildLogDirectory = Join-Path $env:RUNNER_TEMP 'keelune-windows-build-logs'
+          foreach ($backupLogName in @('stdout.log', 'stderr.log')) {
+            $backupLogFile = Join-Path $backupBuildLogDirectory $backupLogName
+            if (Test-Path $backupLogFile) {
+              gh release upload $backupDraftTag $backupLogFile --repo $env:GITHUB_REPOSITORY --clobber
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
+          $backupBundle = Join-Path $env:RUNNER_TEMP 'Keelune-Windows-Release.zip'
+          if (Test-Path $backupBundle) {
+            gh release upload $backupDraftTag $backupBundle --repo $env:GITHUB_REPOSITORY --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
