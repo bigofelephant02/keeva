@@ -140,20 +140,20 @@ pub fn ensure_snapshot(
         Err(StorageError::NotFound) => None,
         Err(error) => return Err(error),
     };
-    if recovered.is_none() {
-        if let Some(previous) = index.reusable_snapshot(kind, now) {
-            if port.length(
-                &previous
-                    .file_name()
-                    .map_err(|_| StorageError::InvalidLocator)?,
-                MAX_SNAPSHOT_BYTES,
-            )? == 0
-            {
-                return Err(StorageError::RecoveryRequired);
-            }
-            port.check()?;
-            return Ok(previous.clone());
+    if recovered.is_none()
+        && let Some(previous) = index.reusable_snapshot(kind, now)
+    {
+        if port.length(
+            &previous
+                .file_name()
+                .map_err(|_| StorageError::InvalidLocator)?,
+            MAX_SNAPSHOT_BYTES,
+        )? == 0
+        {
+            return Err(StorageError::RecoveryRequired);
         }
+        port.check()?;
+        return Ok(previous.clone());
     }
     let resuming = recovered.is_some();
     let (point, original_retirements) = if let Some(recovered) = recovered {
@@ -172,10 +172,10 @@ pub fn ensure_snapshot(
             BackupPlanError::Capacity => StorageError::ResourceLimit,
             BackupPlanError::InvalidDescriptor => StorageError::InvalidLocator,
         })?;
-    if let Some(original) = original_retirements {
-        if original.vault_id() != id || original.entries() != removed {
-            return Err(StorageError::RecoveryRequired);
-        }
+    if let Some(original) = original_retirements
+        && (original.vault_id() != id || original.entries() != removed)
+    {
+        return Err(StorageError::RecoveryRequired);
     }
     if !resuming {
         let mut journal = identity;

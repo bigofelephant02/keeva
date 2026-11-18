@@ -2437,7 +2437,7 @@ mod tests {
         let mut prepared = authority.plan.lock().unwrap();
         let plan = prepared.as_mut().unwrap();
         plan.execute(&authority.host, &store, false).unwrap();
-        let receipt = crate::creation_receipt::receipt(owner, 1, 2, &plan);
+        let receipt = crate::creation_receipt::receipt(owner, 1, 2, plan);
         use crate::creation_receipt::{creation_error, error};
         use vault_application::{creation::CreationError, storage::StorageError};
         assert!(matches!(

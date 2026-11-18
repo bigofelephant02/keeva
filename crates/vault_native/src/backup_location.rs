@@ -5,8 +5,9 @@ use crate::{
     Status,
     recent_vaults::{lock, private_options, require_private_file},
 };
+#[cfg(unix)]
+use std::fs::File;
 use std::{
-    fs::File,
     io::{ErrorKind, Read, Write},
     path::Path,
 };

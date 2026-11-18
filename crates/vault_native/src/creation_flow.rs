@@ -77,7 +77,7 @@ impl Flow {
         )
     }
 }
-#[cfg(test)]
+#[cfg(all(test, unix, feature = "local-product"))]
 pub(crate) fn start(host: Option<u64>, selection: Option<String>) -> Result<u64, Error> {
     start_with_host(host, selection, false)
 }
@@ -543,7 +543,7 @@ impl FormOwner {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix, feature = "local-product"))]
 pub(crate) fn seed_fixture(id: u64, receipt: BridgeVaultCreationReceipt) {
     get(id).unwrap().accept(receipt).unwrap();
 }

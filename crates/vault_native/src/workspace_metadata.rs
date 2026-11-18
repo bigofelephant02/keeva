@@ -9,9 +9,11 @@ use crate::{
 };
 use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+#[cfg(unix)]
+use std::fs::File;
 use std::{
     collections::{BTreeSet, HashSet},
-    fs::{self, File},
+    fs,
     io::{ErrorKind, Read, Write},
     path::Path,
     sync::Arc,

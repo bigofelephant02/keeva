@@ -175,7 +175,7 @@ pub(crate) trait Directory: Send + Sync {
     }
     fn remove(&self, path: &Self::Location) -> Result<(), StorageError>;
     fn sync(&self) -> Result<(), StorageError>;
-    #[cfg(feature = "recovery-store")]
+    #[cfg(all(unix, feature = "recovery-store"))]
     fn retirement_location(
         &self,
         _paths: &Paths<Self::Location>,
@@ -198,7 +198,7 @@ pub(crate) struct Transaction<D: Directory> {
     observed: Arc<ObservationBook>,
 }
 impl<D: Directory> Transaction<D> {
-    #[cfg(feature = "dev-fixtures")]
+    #[cfg(all(unix, feature = "dev-fixtures"))]
     pub(crate) fn new(directory: D) -> Self {
         Self::with_book(directory, Arc::new(Mutex::new(BTreeMap::new())))
     }
@@ -247,6 +247,7 @@ impl<D: Directory> Transaction<D> {
         Ok(version)
     }
 
+    #[cfg(unix)]
     pub fn backup_bytes(&self, name: &str) -> Result<Vec<u8>, StorageError> {
         let paths = self.directory.paths(name)?;
         let _lock = self.directory.lock(&paths.lock)?;
@@ -506,7 +507,7 @@ impl<D: Directory> Transaction<D> {
     }
     /// Reconcile only this create-only candidate. Validate before cleanup or
     /// namespace recovery; a foreign replace transaction must remain untouched.
-    #[cfg(feature = "authorized-storage")]
+    #[cfg(all(unix, feature = "authorized-storage"))]
     pub fn recover_create_only(
         &self,
         name: &str,
@@ -609,7 +610,7 @@ impl<D: Directory> Transaction<D> {
 
     /// Retire one exact observed envelope; preserve encrypted bytes in an
     /// immutable archive. This is NOT deletion of a selected user database.
-    #[cfg(feature = "recovery-store")]
+    #[cfg(all(unix, feature = "recovery-store"))]
     pub(crate) fn retire_matching(&self, name: &str, hash: Hash) -> Result<(), StorageError> {
         let paths = self.directory.paths(name)?;
         let _lock = self.directory.lock(&paths.lock)?;
@@ -743,7 +744,7 @@ pub(crate) struct Paths<P> {
     pub(crate) lock: P,
 }
 impl Paths<String> {
-    #[cfg(feature = "dev-fixtures")]
+    #[cfg(all(unix, feature = "dev-fixtures"))]
     pub(crate) fn names(name: &str) -> Result<Self, StorageError> {
         if name.is_empty()
             || name.len() > 128

@@ -321,6 +321,7 @@ fn windows_readonly_file_unlocks_without_a_writer() {
 }
 
 #[cfg(feature = "windows-local-write")]
+#[allow(clippy::permissions_set_readonly_false)]
 fn read_permissions_for_cleanup(path: &std::path::Path) {
     let mut permissions = fs::metadata(path).unwrap().permissions();
     permissions.set_readonly(false);

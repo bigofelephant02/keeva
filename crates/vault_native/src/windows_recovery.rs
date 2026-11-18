@@ -111,6 +111,7 @@ pub unsafe extern "C" fn kl_windows_recovery_cleanup_scope_register(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 unsafe fn register_scope(
     owner: u64,
     source: u64,

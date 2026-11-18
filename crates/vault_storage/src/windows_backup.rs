@@ -142,6 +142,7 @@ pub(crate) fn ensure_scoped_snapshot(
 }
 
 #[cfg(any(test, feature = "windows-transaction-probe"))]
+#[allow(clippy::too_many_arguments)]
 pub fn ensure_scoped_snapshot_with_publication(
     root: &Path,
     vault_id: &str,

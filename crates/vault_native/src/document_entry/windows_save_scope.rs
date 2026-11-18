@@ -10,11 +10,11 @@ fn open_registered_path(
     let file = open_regular_document(path.to_str().ok_or(Status::InvalidArgument)?)
         .map_err(|_| Status::Conflict)?;
     if opened_document_path(&file).map_err(|_| Status::Conflict)? != path
-        || !SELECTED_PATHS
+        || SELECTED_PATHS
             .lock()
             .map_err(|_| Status::Internal)?
             .get(&(owner, source))
-            .is_some_and(|selected| selected.path == path)
+            .is_none_or(|selected| selected.path != path)
     {
         return Err(Status::Conflict);
     }
@@ -321,6 +321,7 @@ pub(crate) fn open_save_transaction(
     .map(Into::into)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn save_recovered_revision(
     flow: &crate::safe_save_flow::SaveFlow<'_>,
     owner: u64,
@@ -469,6 +470,7 @@ pub(super) struct SaveRegistration {
 }
 
 impl SaveRegistration {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn new(
         owner: u64,
         path: std::path::PathBuf,

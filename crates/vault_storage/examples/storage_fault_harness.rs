@@ -23,6 +23,7 @@ impl vault_storage::authorized::NamespaceFence for SyntheticFence {
         mutation.execute()
     }
 }
+#[cfg(unix)]
 fn target_name(backend: &str) -> &str {
     if backend == "authorized" {
         "合成 密码🌙.kdbx"
