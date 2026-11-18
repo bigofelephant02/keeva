@@ -6,6 +6,7 @@ use crate::{
 };
 use std::{
     collections::BTreeMap,
+    future::Future,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
 };
@@ -94,12 +95,16 @@ pub(crate) fn snapshot(
         can_change: state.can_change(),
     })
 }
-pub(crate) async fn select(
+pub(crate) async fn select<C, F>(
     backend: &impl DestinationBackend,
     app: &Path,
     use_default: bool,
-    choose: impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<String>>,
-) -> Result<Option<crate::api::BridgeBackupLocation>, Status> {
+    choose: C,
+) -> Result<Option<crate::api::BridgeBackupLocation>, Status>
+where
+    C: Fn() -> F,
+    F: Future<Output = Option<String>>,
+{
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let selection = state(backend, app)?;
     let change = selection.begin_change()?;

@@ -8,7 +8,12 @@ use crate::{
     Status,
     backup_destination::{self, DestinationBackend},
 };
-use std::path::{Path, PathBuf};
+use std::{
+    future::Future,
+    path::{Path, PathBuf},
+    pin::Pin,
+};
+type SelectionReply = Pin<Box<dyn Future<Output = Option<String>> + Send + 'static>>;
 #[cfg(test)]
 use std::sync::Arc;
 #[cfg(any(test, feature = "windows-local-write"))]
@@ -82,7 +87,7 @@ pub(crate) fn snapshot(app: &Path) -> Result<crate::api::BridgeBackupLocation, S
 pub(crate) async fn select(
     app: &Path,
     use_default: bool,
-    choose: impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<String>>,
+    choose: impl Fn() -> SelectionReply,
 ) -> Result<Option<crate::api::BridgeBackupLocation>, Status> {
     backup_destination::select(&WindowsBackend, app, use_default, choose).await
 }
