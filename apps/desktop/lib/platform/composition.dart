@@ -23,6 +23,7 @@ import 'document_files.dart';
 import 'linux_documents.dart';
 import 'windows_documents.dart';
 import 'windows_backup_location.dart';
+import 'backup_location_access.dart';
 import 'macos_services.dart';
 import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
