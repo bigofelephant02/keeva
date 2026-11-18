@@ -6,6 +6,15 @@ from check_first_principle import check, check_platform_ports, inventory, rust_i
 
 
 class ArchitectureBoundariesTest(unittest.TestCase):
+    def test_backup_coordination_keeps_transport_types_at_the_bridge(self):
+        self.write("crates/vault_native/src/backup_destination.rs", "use std::future::Future;\nstruct Location;\n")
+        self.write("crates/vault_native/src/windows_backup_port.rs", "use std::future::Future;\n#[cfg(test)]\nmod tests { use flutter_rust_bridge::for_generated::futures; }\n")
+        self.assertEqual(list(check(self.root)), [])
+        self.write("crates/vault_native/src/backup_destination.rs", "use crate::api::BridgeBackupLocation;\nuse flutter_rust_bridge::DartFnFuture;\n")
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertTrue(all("independent of UI transport types" in failure for failure in failures))
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

@@ -100,6 +100,17 @@ def check(root: Path):
                     line = source.count("\n", 0, found.start()) + 1
                     yield f"{file.relative_to(root).as_posix()}:{line}: use the shared Rust lifecycle or authorization entry"
 
+    for name in ("backup_destination.rs", "backup_location.rs", "windows_backup_port.rs"):
+        file = root / "crates/vault_native/src" / name
+        if not file.is_file():
+            continue
+        # A test executor may use the bridge's futures re-export. Product
+        # coordination and OS capabilities must use standard Rust types.
+        source = file.read_text(encoding="utf-8").split("#[cfg(test)]\nmod tests", 1)[0]
+        for line, contents in enumerate(source.splitlines(), 1):
+            if re.search(r"\b(?:DartFnFuture|BridgeBackupLocation|flutter_rust_bridge)\b|\b(?:crate|super)::api\b", contents):
+                yield f"{file.relative_to(root).as_posix()}:{line}: keep backup coordination and capabilities independent of UI transport types"
+
     for directory in ("apps/desktop/macos/Runner", "native/apple"):
         for file in sorted((root / directory).rglob("*.swift")):
             source = file.read_text(encoding="utf-8")
