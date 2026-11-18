@@ -278,13 +278,16 @@ pub(super) fn commit_recovered_save(
     Ok(committed_version.filter(|_| phase == vault_application::save::SavePhase::Clean))
 }
 
+// Keep existing-vault replacement in synthetic acceptance builds until Windows F2 passes.
+const EXISTING_VAULT_WRITE_QUALIFIED: bool = cfg!(any(test, feature = "windows-write-acceptance"));
+
 pub(crate) fn publish_active_save(
     mutation: vault_storage::windows_transaction::NamespaceMutation<'_>,
     publication: &ActivePublication,
     checkpoint: impl Fn(&str) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     match publication.current_authority()? {
-        Some(PublicationAuthority::Save((host, ticket))) => {
+        Some(PublicationAuthority::Save((host, ticket))) if EXISTING_VAULT_WRITE_QUALIFIED => {
             super::windows_publication::publish_save(mutation, &host, ticket, || {}, checkpoint)
         }
         Some(PublicationAuthority::Cleanup(host, witness, registration))
@@ -1533,6 +1536,9 @@ pub(crate) fn authorize_editing(
     previous: Option<(u64, u64)>,
 ) -> Result<crate::api::BridgeEditingAuthorization, crate::Status> {
     use crate::Status;
+    if !EXISTING_VAULT_WRITE_QUALIFIED {
+        return Err(Status::StorageUnavailable);
+    }
     let scope = RESTORES
         .lock()
         .map_err(|_| Status::Internal)?
