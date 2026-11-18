@@ -711,21 +711,27 @@ pub(crate) fn request_for_session(
     let revision = crate::hosts().get(owner)?.session_revision(token)?;
     scope.with_flow(&request, &policy, revision, |flow| {
         let witness = check_save_source(flow, flow.host, scope.source)?;
-        Ok(flow.host.check_editing_authorization_live(witness)?)
+        flow.host.check_editing_authorization_live(witness)?;
+        #[cfg(feature = "windows-local-write")]
+        check_windows_permissions(&scope, flow.host, witness)?;
+        Ok(())
     })?;
-    #[cfg(feature = "windows-local-write")]
-    check_windows_permissions(&scope)?;
     Ok(request)
 }
 
 #[cfg(feature = "windows-local-write")]
-fn check_windows_permissions(scope: &SaveRegistration) -> Result<(), crate::Status> {
+fn check_windows_permissions(
+    scope: &SaveRegistration,
+    host: &vault_application::CoreHost,
+    witness: vault_application::editing_authorization::EditingAuthorizationWitness,
+) -> Result<(), crate::Status> {
     use super::{SELECTED_PATHS, document_stamp, windows_writable_handle};
     use crate::Status;
-    let file = windows_writable_handle(&scope.path).ok_or(Status::StorageUnavailable)?;
-    let current = document_stamp(&file).ok_or(Status::StorageUnavailable)?;
-    let paths = SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;
-    let previous = paths
+    let before = open_registered_path(scope.owner, scope.source, &scope.path)?;
+    let current = document_stamp(&before).ok_or(Status::StorageUnavailable)?;
+    let previous = SELECTED_PATHS
+        .lock()
+        .map_err(|_| Status::Internal)?
         .get(&(scope.owner, scope.source))
         .filter(|selected| selected.path == scope.path)
         .and_then(|selected| selected.stamp)
@@ -737,6 +743,34 @@ fn check_windows_permissions(scope: &SaveRegistration) -> Result<(), crate::Stat
         && current.change_time != previous.change_time
     {
         return Err(Status::StorageUnavailable);
+    }
+    drop(before);
+    drop(windows_writable_handle(&scope.path).ok_or(Status::StorageUnavailable)?);
+    if current != previous {
+        return Ok(());
+    }
+    let after = open_registered_path(scope.owner, scope.source, &scope.path)?;
+    let stamp = document_stamp(&after).ok_or(Status::StorageUnavailable)?;
+    if stamp != previous {
+        // A permission probe can advance the NTFS change time. Accept it only
+        // if Core confirms the encrypted base under the pinned read handle.
+        if stamp.identity != previous.identity || stamp.last_write != previous.last_write {
+            return Err(Status::Conflict);
+        }
+        let file_stamp =
+            transaction_file_stamp(&after).map_err(crate::recovery_inspection::storage_status)?;
+        let observed = scope
+            .transaction
+            .read_selected_snapshot(&scope.path, &file_stamp, false)
+            .map_err(crate::recovery_inspection::storage_status)?;
+        let mut paths = SELECTED_PATHS.lock().map_err(|_| Status::Internal)?;
+        let selected = paths
+            .get_mut(&(scope.owner, scope.source))
+            .filter(|selected| selected.path == scope.path && selected.stamp == Some(previous))
+            .ok_or(Status::Conflict)?;
+        host.check_editing_authorization_live(witness)?;
+        host.save_check_base(scope.binding, &observed)?;
+        selected.stamp = Some(stamp);
     }
     Ok(())
 }
