@@ -2060,14 +2060,9 @@ pub(crate) fn windows_source_can_write(owner: u64, source: u64) -> bool {
         // Synthetic typed-unlock tests also use in-memory document sources.
         return cfg!(test);
     };
-    let Some(file) = windows_writable_handle(&path) else {
-        return false;
-    };
-    if check_open_file(owner, source, &path, &file).is_err() {
-        return false;
-    }
-    drop(file);
-    windows_writer_directory_available(&path)
+    // Compare the stamp through the same read access used to bind the source.
+    // The writable handle is only a permission probe.
+    open_checked_path(owner, source, &path).is_ok() && windows_path_can_write(&path)
 }
 
 /// A display hint only. Actual authorization still binds the selected file
