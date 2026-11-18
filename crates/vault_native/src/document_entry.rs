@@ -458,7 +458,7 @@ fn windows_publication_never_overwrites_a_file_created_in_the_rename_gap() {
     let base = transaction.read_snapshot(name).unwrap();
     assert_eq!(
         transaction.commit(name, b"candidate", Some(base.version)),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     assert_eq!(std::fs::read(&path).unwrap(), b"external");
     use sha2::{Digest, Sha256};
@@ -572,7 +572,7 @@ fn assert_transaction_preserves_late_change(change: LateChange) {
     }
     assert_eq!(
         result,
-        Err(vault_application::storage::StorageError::Conflict)
+        Err(vault_application::storage::StorageError::ExternalModification)
     );
 }
 
@@ -727,7 +727,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     );
     assert_eq!(
         transaction.commit(name, &candidate, Some(original.version)),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     );
     let original = transaction.read_snapshot(name).unwrap();
     let moved = directory.path().join("previous.kdbx");
@@ -735,7 +735,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     std::fs::copy(&moved, &path).unwrap();
     assert!(matches!(
         transaction.commit(name, &candidate, Some(original.version)),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     ));
     assert_eq!(std::fs::read(&path).unwrap(), original.bytes);
     let current = transaction.read_snapshot(name).unwrap();
@@ -1032,7 +1032,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             }
             Ok(())
         }),
-        Err(StorageError::Conflict)
+        Err(StorageError::ExternalModification)
     ));
     let external_bytes = external_bytes.unwrap();
     assert_ne!(external_bytes, base.bytes);
