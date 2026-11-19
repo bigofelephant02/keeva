@@ -62,6 +62,7 @@ class EntryDetailHeader extends StatelessWidget {
     required this.commands,
     this.subtitle,
     this.locationSegments = const [],
+    this.locationTooltip,
     this.showFavorite = true,
     this.recycled = false,
     this.editable = false,
@@ -69,7 +70,7 @@ class EntryDetailHeader extends StatelessWidget {
   });
 
   final String title, editTooltip;
-  final String? subtitle;
+  final String? subtitle, locationTooltip;
   final List<String> locationSegments;
   final Widget leading;
   final ActionRegistry commands;
@@ -85,6 +86,7 @@ class EntryDetailHeader extends StatelessWidget {
       title: title,
       subtitle: subtitle,
       locationSegments: locationSegments,
+      locationTooltip: locationTooltip,
       actions: Wrap(
         alignment: WrapAlignment.end,
         spacing: KSpace.sm,
@@ -357,10 +359,12 @@ class EntryDetailReadingPane extends StatelessWidget {
       );
     }
     final detail = snapshot.detail;
+    final recycled = detail.location?.recycled == true;
     final location = entryGroupLocation(
       detail.location?.group,
       groupLocationNode,
       fallbackName: detail.location?.name,
+      recycled: recycled,
     );
     final avatar = EntryAvatar(
       title: title,
@@ -374,17 +378,15 @@ class EntryDetailReadingPane extends StatelessWidget {
     if (buildEditor != null) return buildEditor(avatar);
     final fields = detail.fields;
     final revision = detail.revision.toInt();
-    final recycled = detail.location?.recycled == true;
     final origin = detail.location?.recycleOrigin;
     final originalLocation = origin == null ? null : recycleOriginLabel(origin);
     return EntryDetailReadingPane._(
       header: EntryDetailHeader(
         leading: avatar,
         title: title.isEmpty ? '条目' : title,
-        subtitle: originalLocation == null
-            ? location.label ?? '密码库根目录'
-            : '原位置 · $originalLocation',
-        locationSegments: originalLocation == null ? location.segments : const [],
+        subtitle: location.label ?? '密码库根目录',
+        locationSegments: location.segments,
+        locationTooltip: recycled ? location.label : null,
         favorite: favorite,
         showFavorite: showFavorite,
         commands: commands,

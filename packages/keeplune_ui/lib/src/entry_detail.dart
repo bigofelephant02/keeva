@@ -65,6 +65,7 @@ class KDetailHeader extends StatelessWidget {
     this.primaryAction,
     this.subtitle,
     this.locationSegments = const [],
+    this.locationTooltip,
     this.selectableTitle = true,
     this.titleEditor,
     this.alignedActions = false,
@@ -74,7 +75,7 @@ class KDetailHeader extends StatelessWidget {
   final Widget actions;
   final Widget? primaryAction;
   final String title;
-  final String? subtitle;
+  final String? subtitle, locationTooltip;
   final List<String> locationSegments;
   final bool selectableTitle, alignedActions;
 
@@ -111,6 +112,26 @@ class KDetailHeader extends StatelessWidget {
     final location = locationSegments.isNotEmpty
         ? locationSegments
         : [if (subtitle case final text?) text];
+    final locationText = Text.rich(
+      TextSpan(
+        children: [
+          for (var i = 0; i < location.length; i++) ...[
+            if (i > 0) const TextSpan(text: '  ›  '),
+            TextSpan(
+              text: location[i],
+              style: i == location.length - 1
+                  ? const TextStyle(fontWeight: FontWeight.w500)
+                  : null,
+            ),
+          ],
+        ],
+      ),
+      maxLines: locationTooltip == null ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+      style: design.typography.workspaceFieldLabel.copyWith(
+        color: design.secondary,
+      ),
+    );
     final identity = Row(
       children: [
         if (leading != null) ...[leading!, const SizedBox(width: KSpace.md)],
@@ -142,28 +163,9 @@ class KDetailHeader extends StatelessWidget {
                       ),
                       const SizedBox(width: KSpace.iconLabel),
                       Expanded(
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              for (var i = 0; i < location.length; i++) ...[
-                                if (i > 0) const TextSpan(text: '  ›  '),
-                                TextSpan(
-                                  text: location[i],
-                                  style: i == location.length - 1
-                                      ? const TextStyle(
-                                          fontWeight: FontWeight.w500,
-                                        )
-                                      : null,
-                                ),
-                              ],
-                            ],
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: design.typography.workspaceFieldLabel.copyWith(
-                            color: design.secondary,
-                          ),
-                        ),
+                        child: locationTooltip == null
+                            ? locationText
+                            : KTooltip(message: locationTooltip!, child: locationText),
                       ),
                     ],
                   ),

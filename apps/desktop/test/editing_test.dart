@@ -1388,7 +1388,7 @@ void main() {
     expect(core.lastGroup, 'root');
     expect(find.byKey(const Key('entry-workspace')), findsNothing);
     expect(core.navigationWrites.last, {'section': 'group', 'group': 'root'});
-    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
+    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部'));
     await tester.pumpAndSettle();
     expect(core.navigationWrites.last, {'section': 'all'});
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1402,7 +1402,7 @@ void main() {
     expect(core.lastGroup, isNull);
     expect(core.navigationWrites.last, {'section': 'all'});
     expect(
-      tester.widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部条目')).selected,
+      tester.widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部')).selected,
       isTrue,
     );
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1431,7 +1431,7 @@ void main() {
       ),
       isTrue,
     );
-    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
+    await tester.tap(find.widgetWithText(VaultSidebarItem, '全部'));
     await tester.pumpAndSettle();
     expect(core.navigationWrites.last, {'section': 'all'});
     await tester.pumpWidget(const SizedBox.shrink());
@@ -1472,7 +1472,7 @@ void main() {
       core.favorites.add('synthetic-id');
       await prepare(tester, core);
       bool allSelected() => tester
-          .widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部条目'))
+          .widget<VaultSidebarItem>(find.widgetWithText(VaultSidebarItem, '全部'))
           .selected;
       bool selected(String key) =>
           tester.widget<VaultSidebarItem>(find.byKey(Key(key))).selected;
@@ -1488,7 +1488,7 @@ void main() {
       expect(selected('tag-filter'), isTrue);
       expect(selected('favorites-filter'), isFalse);
       expect(allSelected(), isFalse);
-      await tester.tap(find.widgetWithText(VaultSidebarItem, '全部条目'));
+      await tester.tap(find.widgetWithText(VaultSidebarItem, '全部'));
       await tester.pumpAndSettle();
       expect(allSelected(), isTrue);
       expect(selected('tag-filter'), isFalse);
@@ -2559,7 +2559,7 @@ void main() {
         'recycled': true,
       });
     await prepare(tester, core);
-    expect(find.text('原位置 · 不可用'), findsWidgets);
+    expect(find.text('不可用'), findsOneWidget);
     await tester.tap(find.text('恢复'));
     await tester.pumpAndSettle();
     final apply = find.byKey(const Key('workspace-group-apply'));
@@ -4929,7 +4929,7 @@ void main() {
       await prepare(tester, core);
       await tester.tap(find.descendant(
         of: find.byKey(const Key('sidebar-pane')),
-        matching: find.text('全部条目'),
+        matching: find.text('全部'),
       ));
       await tester.pumpAndSettle();
       await chooseNewEntryTemplate(tester);
@@ -5795,7 +5795,7 @@ void main() {
   ) async {
     final core = SyntheticCore()..navigationLocation = {'section': 'recent'};
     await prepare(tester, core);
-    final all = find.widgetWithText(VaultSidebarItem, '全部条目');
+    final all = find.widgetWithText(VaultSidebarItem, '全部');
     expect(tester.widget<VaultSidebarItem>(all).selected, isTrue);
     expect(find.byKey(const Key('recent-filter')), findsNothing);
   });
@@ -6425,7 +6425,7 @@ void main() {
     expect(find.descendant(of: panel, matching: find.byIcon(Icons.check)), findsOneWidget);
     await tester.tap(find.text('取消筛选'));
     await tester.pumpAndSettle();
-    expect(find.text('全部条目'), findsWidgets);
+    expect(find.text('全部'), findsWidgets);
     expect(find.text('标签：GroupTag'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

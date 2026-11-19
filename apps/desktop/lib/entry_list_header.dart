@@ -10,6 +10,8 @@ class EntryListHeader extends StatelessWidget {
     super.key,
     required this.section,
     this.tag,
+    this.groupName,
+    this.groupPath,
     required this.search,
     required this.onSearch,
     required this.sort,
@@ -25,7 +27,7 @@ class EntryListHeader extends StatelessWidget {
   });
 
   final VaultNavigationSection section;
-  final String? tag;
+  final String? tag, groupName, groupPath;
   final TextEditingController search;
   final ValueChanged<String> onSearch;
   final EntryListSort sort;
@@ -40,16 +42,34 @@ class EntryListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final title = inRecycleBin
-        ? '回收站'
-        : search.text.isNotEmpty
-        ? '搜索结果'
+        ? groupName ?? '回收站'
         : tag != null
         ? '标签：$tag'
         : switch (section) {
             VaultNavigationSection.favorites => '收藏',
-            VaultNavigationSection.group => '分组条目',
-            VaultNavigationSection.all => '全部条目',
+            VaultNavigationSection.group => groupName ?? '分组条目',
+            VaultNavigationSection.all => '全部',
           };
+    final headingStyle = design.profile.touch
+        ? design.typography.title
+        : design.typography.workspaceListHeading;
+    final heading = inRecycleBin && groupName != null
+        ? Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                text: '回收站 › ',
+                style: design.typography.workspaceFieldLabel.copyWith(
+                  color: design.secondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              TextSpan(text: title),
+            ]),
+            style: headingStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          )
+        : Text(title, style: headingStyle, maxLines: 1, overflow: TextOverflow.ellipsis);
     final input = KTextInput(
       key: const Key('filter'),
       controller: search,
@@ -114,14 +134,9 @@ class EntryListHeader extends StatelessWidget {
                   const SizedBox(width: KSpace.sm),
                 ],
                 Expanded(
-                  child: Text(
-                    title,
-                    style: design.profile.touch
-                        ? design.typography.title
-                        : design.typography.workspaceListHeading,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: groupPath == null || groupPath == title
+                      ? heading
+                      : KTooltip(message: groupPath!, child: heading),
                 ),
                 if (inRecycleBin && onEmptyRecycle != null)
                   KTextAction(

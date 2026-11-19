@@ -40,15 +40,22 @@ typedef GroupLocationNode = ({
   String? name,
   String? path,
   int? depth,
+  bool recycleBin,
 });
 
 typedef GroupLocation = ({String? label, List<String> segments});
+
+String groupDisplayName(String? name) {
+  final trimmed = name?.trim() ?? '';
+  return trimmed.isEmpty ? '未命名分组' : trimmed;
+}
 
 /// Resolve a breadcrumb from group identities, without splitting display names.
 GroupLocation entryGroupLocation(
   String? id,
   GroupLocationNode? Function(String id) lookup, {
   String? fallbackName,
+  bool recycled = false,
 }) {
   final group = id == null ? null : lookup(id);
   final path = group?.path?.trim();
@@ -68,10 +75,23 @@ GroupLocation entryGroupLocation(
   var current = id;
   while (current != null && seen.add(current)) {
     final node = current == id ? group : lookup(current);
-    final part = node?.name?.trim();
-    if (node == null || part == null || part.isEmpty) break;
-    names.add(part);
+    if (node == null) break;
+    if (recycled && node.recycleBin) {
+      return (
+        label: ['回收站', ...names.reversed].join(' › '),
+        segments: ['回收站', if (names.isNotEmpty) names.first],
+      );
+    }
+    final part = node.name?.trim() ?? '';
+    if (!recycled && part.isEmpty) break;
+    names.add(groupDisplayName(part));
     current = node.parent;
+  }
+  if (recycled) {
+    return (
+      label: label ?? '回收站',
+      segments: ['回收站', if (group?.recycleBin == false) groupDisplayName(name)],
+    );
   }
   return (
     label: label,

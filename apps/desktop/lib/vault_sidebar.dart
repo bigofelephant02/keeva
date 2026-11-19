@@ -5,7 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'vault_info_popup.dart';
-import 'group_labels.dart' show recycleOriginLabel;
+import 'group_labels.dart' show groupDisplayName, recycleOriginLabel;
 import 'platform/contracts.dart' show RecentVaultLocation;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -444,13 +444,13 @@ class VaultSidebarSections extends StatelessWidget {
       VaultSidebarItem(
         selected: section == VaultNavigationSection.all && tag == null,
         compact: compact,
-        tooltip: '全部条目',
+        tooltip: '全部',
         leading: _SidebarGlyph(
           Icons.lock_outline,
           KColorRole.workspaceNavBlue,
           null,
         ),
-        title: const Text('全部条目'),
+        title: const Text('全部'),
         onTap: onAll,
       ),
       const SizedBox(height: 6),
@@ -805,11 +805,8 @@ class VaultSidebarGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final groupName = name.trim();
-    final label = recycleBin
-        ? '回收站'
-        : groupName.isEmpty
-        ? '未命名分组'
-        : groupName;
+    final label = recycleBin ? '回收站' : groupDisplayName(groupName);
+    final groupPath = path.isEmpty ? label : path;
     final String tooltip;
     if (recycleBin) {
       tooltip = groupName.isEmpty || groupName == label
@@ -817,8 +814,8 @@ class VaultSidebarGroup extends StatelessWidget {
           : '$label · $groupName';
     } else {
       tooltip = originalLocation == null
-          ? (path.isEmpty ? label : path)
-          : '$label · $originalLocation';
+          ? groupPath
+          : '$groupPath\n$originalLocation';
     }
     final tone = id.codeUnits.fold(
       0,
@@ -886,7 +883,7 @@ class VaultSidebarGroup extends StatelessWidget {
 }
 
 double sidebarGroupIndent(int depth, double width) =>
-    (depth * 14.0).clamp(0.0, width * .25).toDouble();
+    (depth * 14.0).clamp(0.0, math.min(42.0, width * .25)).toDouble();
 
 /// Group summaries arrive in tree order from Rust.
 Iterable<T> visibleSidebarGroups<T>(

@@ -136,7 +136,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
         of: find.byKey(const Key('sidebar-pane')),
-        matching: find.text('全部条目'),
+        matching: find.text('全部'),
       ));
       await tester.pumpAndSettle();
       await undoMenu(tester);

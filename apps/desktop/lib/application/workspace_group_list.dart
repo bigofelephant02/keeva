@@ -40,7 +40,8 @@ class WorkspaceGroupList {
       parent: group.parent,
       name: group.name,
       path: group.path,
-      depth: group.depth
+      depth: group.depth,
+      recycleBin: group.recycleBin,
     );
   }
 

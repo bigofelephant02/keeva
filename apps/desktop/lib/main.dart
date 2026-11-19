@@ -213,8 +213,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     fallbackName: selectedDetail?.location?.name,
   );
 
-  bool get inRecycleBin => groupIndex[selectedGroup]?['recycle_bin'] == true;
-
   bool get recycledGroup =>
       groups.any((g) => g['id'] == selectedGroup && g['recycled'] == true);
 
@@ -4664,15 +4662,27 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Widget entryListPane(VaultWorkspaceLayout layout, VoidCallback? onGroups) {
     final shown = entries;
-    final bin = selectedGroup;
-    final binGroup = groupList.index[bin];
-    final emptyRequest = bin == null ? null :
-        GroupOperationRequest(bin, GroupOperation.emptyRecycleBin);
+    final group = groupList.index[selectedGroup];
+    final atRecycleRoot = group?.recycleBin == true;
+    final inRecycleBin = atRecycleRoot || group?.recycled == true;
+    final hasGroupContents = group != null &&
+        (group.entries > BigInt.zero || group.hasChildren);
+    final emptyRequest = atRecycleRoot && hasGroupContents && group != null
+        ? GroupOperationRequest(group.id, GroupOperation.emptyRecycleBin)
+        : null;
+    final groupTitle = group == null || atRecycleRoot
+        ? null
+        : groupDisplayName(group.name);
     return EntryListPane.workspace(
       inRecycleBin: inRecycleBin,
-      onEmptyRecycle: inRecycleBin && binGroup != null &&
-          (binGroup.entries > BigInt.zero || binGroup.hasChildren) &&
-          emptyRequest != null && canPerformGroupOperation(emptyRequest)
+      recycleBinEmpty: atRecycleRoot && !hasGroupContents,
+      groupName: groupTitle,
+      groupPath: groupTitle == null ? null : entryGroupLocation(
+        group?.id,
+        groupLocationNode,
+        recycled: inRecycleBin,
+      ).label,
+      onEmptyRecycle: emptyRequest != null && canPerformGroupOperation(emptyRequest)
           ? () => unawaited(commands.invokeArgument(groupOperationCommand, emptyRequest))
           : null,
       onGroups: onGroups,

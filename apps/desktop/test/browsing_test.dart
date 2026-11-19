@@ -127,7 +127,7 @@ void main() {
       await tester.tap(find.text('分组'));
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
-      expect(find.text('全部条目'), findsOneWidget);
+      expect(find.text('全部'), findsOneWidget);
       expect(find.byKey(const Key('filter')), findsNothing);
       await tester.tap(find.text('密码库').last);
       await tester.pumpAndSettle();

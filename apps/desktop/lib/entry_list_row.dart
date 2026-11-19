@@ -43,6 +43,9 @@ class EntryListPane extends StatelessWidget {
     VoidCallback? onCreate,
     VoidCallback? onEmptyRecycle,
     bool inRecycleBin = false,
+    bool recycleBinEmpty = false,
+    String? groupName,
+    String? groupPath,
     VoidCallback? onFavorites,
     String? tag,
     String? error,
@@ -59,7 +62,7 @@ class EntryListPane extends StatelessWidget {
     final content = EntryListContent(
       scrollIdentity: scrollIdentity,
       searching: search.text.isNotEmpty,
-      inRecycleBin: inRecycleBin,
+      recycleBinEmpty: recycleBinEmpty,
       loading: loading,
       section: section,
       error: error,
@@ -86,6 +89,8 @@ class EntryListPane extends StatelessWidget {
         leading: leading,
         section: section,
         tag: tag,
+        groupName: groupName,
+        groupPath: groupPath,
         search: search,
         searchFocus: searchFocus,
         onSearch: onSearch,
@@ -248,7 +253,7 @@ class EntryListContent extends StatelessWidget {
     super.key,
     required this.loading,
     this.searching = false,
-    this.inRecycleBin = false,
+    this.recycleBinEmpty = false,
     this.scrollIdentity,
     required this.section,
     this.error,
@@ -258,7 +263,7 @@ class EntryListContent extends StatelessWidget {
     required this.buildRow,
   });
 
-  final bool loading, searching, inRecycleBin;
+  final bool loading, searching, recycleBinEmpty;
   final Object? scrollIdentity;
   final VaultNavigationSection section;
   final String? error;
@@ -291,7 +296,7 @@ class EntryListContent extends StatelessWidget {
           ? '没有搜索结果'
           : section == VaultNavigationSection.favorites
           ? '没有收藏条目'
-          : inRecycleBin ? '回收站为空' : '暂无条目';
+          : recycleBinEmpty ? '回收站为空' : '暂无条目';
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(KSpace.lg),
