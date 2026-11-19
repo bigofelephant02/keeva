@@ -127,6 +127,32 @@ class EntryListHeader extends StatelessWidget {
                   KTextAction(
                     key: const Key('empty-recycle-bin'),
                     onPressed: onEmptyRecycle,
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStatePropertyAll(
+                        design.palette[KColorRole.workspaceActionSurface],
+                      ),
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.hovered)
+                            ? design.danger
+                            : design.secondary,
+                      ),
+                      overlayColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.hovered) &&
+                                !states.contains(WidgetState.pressed)
+                            ? design.hoverOverlay(design.text)
+                            : null,
+                      ),
+                      shape: const WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(9)),
+                        ),
+                      ),
+                      textStyle: WidgetStatePropertyAll(
+                        design.typography.control.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                     child: const Text('清空回收站…'),
                   ),
                 if (!inRecycleBin && !design.profile.touch && onCreate != null)

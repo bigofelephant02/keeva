@@ -344,6 +344,7 @@ class VaultSidebarItem extends StatelessWidget {
     this.selected = false,
     this.groupIndent,
     this.compact = false,
+    this.compactLabel,
     this.tooltip,
     this.subtitle,
   });
@@ -353,7 +354,7 @@ class VaultSidebarItem extends StatelessWidget {
   final VoidCallback? onTap, onLongPress;
   final bool selected, compact;
   final double? groupIndent;
-  final String? tooltip;
+  final String? compactLabel, tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -362,7 +363,7 @@ class VaultSidebarItem extends StatelessWidget {
     final Widget control;
     if (compact) {
       control = Semantics(
-        label: label,
+        label: compactLabel ?? label,
         selected: selected,
         child: KTextAction(
           onPressed: onTap,
@@ -803,7 +804,22 @@ class VaultSidebarGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    final label = name.trim().isEmpty ? '未命名分组' : name.trim();
+    final groupName = name.trim();
+    final label = recycleBin
+        ? '回收站'
+        : groupName.isEmpty
+        ? '未命名分组'
+        : groupName;
+    final String tooltip;
+    if (recycleBin) {
+      tooltip = groupName.isEmpty || groupName == label
+          ? label
+          : '$label · $groupName';
+    } else {
+      tooltip = originalLocation == null
+          ? (path.isEmpty ? label : path)
+          : '$label · $originalLocation';
+    }
     final tone = id.codeUnits.fold(
       0,
       (index, unit) => (index * 31 + unit) % _folderTones.length,
@@ -827,9 +843,8 @@ class VaultSidebarGroup extends StatelessWidget {
         key: ValueKey('group-$id'),
         selected: selected,
         compact: compact,
-        tooltip: originalLocation == null
-            ? (path.isEmpty ? label : path)
-            : '$label · $originalLocation',
+        compactLabel: recycleBin ? label : null,
+        tooltip: tooltip,
         groupIndent: indent,
         leading: _SidebarGlyph(
           recycleBin ? Icons.delete_outline : Icons.folder_outlined,
