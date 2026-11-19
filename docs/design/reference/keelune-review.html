@@ -176,14 +176,16 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .navigation .sky { --nav-icon-fill:var(--icon-blue); }
 .navigation .rose { --nav-icon-fill:var(--icon-rose); }
 .navigation .mint { --nav-icon-fill:var(--icon-teal); }
-.vault-tools { flex:none; margin-top:8px; padding-top:6px; border-top:1px solid var(--line); }
+.vault-tools { flex:none; margin-top:6px; }
 .vault-tools .nav-item { min-height:44px; }
 .vault-tools .nav-label { font-weight:600; }
 .count { margin-left:auto; color:var(--secondary); font-size:12px; }
-.group-heading { display:flex; align-items:center; justify-content:space-between; min-height:32px; margin-top:4px; padding:0 6px; color:var(--secondary); font-size:12px; flex:none; }
-.group-add { display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:8px; }
+.group-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px; margin-top:8px; padding:4px 0 4px 6px; border-top:1px solid var(--line); flex:none; }
+.group-heading-title { margin:0; color:var(--ink); font-size:13px; font-weight:600; }
+.group-add { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:28px; padding:0 8px; border-radius:8px; color:var(--secondary); font-size:12px; white-space:nowrap; }
 .group-add:hover { background:var(--hover); color:var(--ink); }
-.group-add svg { width:18px; height:18px; }
+.group-add-icon { display:grid; place-items:center; }
+.group-add-icon svg { width:16px; height:16px; }
 .group-monogram { font-size:13px; font-weight:650; line-height:1; }
 .group-list { flex:1; min-height:0; overflow-y:auto; overflow-x:clip; }
 .group-list .nav-item { margin-bottom:6px; }
@@ -331,16 +333,15 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .mobile-back { display:none; }
 @media(max-width:1100px) { .workspace { --sidebar:220px; grid-template-columns:var(--sidebar) 330px minmax(0,1fr); } .preview{padding:0 12px;} .detail{padding:18px;} }
 @media(max-width:930px) and (min-width:621px) { .workspace{--sidebar:76px;grid-template-columns:76px 310px minmax(0,1fr);} .workspace:not(.rail){grid-template-columns:220px minmax(0,1fr);} .workspace:not(.rail) .detail{display:none;} }
-@media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .vault-copy,.sidebar .nav-label,.sidebar .count,.sidebar .group-heading span{display:none;} .vault{justify-content:center;padding:4px 0;} .vault-lock{display:block;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
-.rail .group-heading { justify-content:center; min-height:45px; margin-top:0; padding:0; }
-.rail .group-heading span { display:none; }
-.rail .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
-.rail .group-add { width:36px; height:36px; }
+@media(max-width:620px) { .preview{padding:0 8px;margin:14px auto;} .review-bar .spacer{display:none;} .workspace,.workspace.rail{--sidebar:64px;grid-template-columns:64px minmax(0,1fr);height:calc(100dvh - 110px);min-height:480px;} .sidebar{padding:16px 10px!important;} .sidebar .vault-copy,.sidebar .nav-label,.sidebar .count{display:none;} .vault{justify-content:center;padding:4px 0;} .vault-lock{display:block;} .nav-item{justify-content:center;padding:6px;} .sidebar-toggle{display:none;} .list{border:0;padding:16px 12px 10px;} .detail{display:none;} .workspace.show-detail .list{display:none;} .workspace.show-detail .detail{display:block;} .mobile-back{display:inline-grid;margin-right:auto;} .list-heading h1{font-size:21px;} }
+.rail .group-heading { justify-content:center; min-height:0; padding:4px 0; }
+.rail .group-heading-title,.rail .group-add-label { display:none; }
+.rail .group-add { width:36px; height:36px; padding:0; }
 @media(max-width:620px) {
   .sidebar .footer { display:flex; justify-content:center; }
-  .sidebar .group-heading { justify-content:center; min-height:45px; margin-top:0; padding:0; }
-  .sidebar .group-heading:has(.group-add[hidden])::after { content:""; height:1px; width:24px; background:var(--line); }
-  .sidebar .group-add { width:44px; height:44px; }
+  .sidebar .group-heading { justify-content:center; min-height:0; padding:4px 0; }
+  .sidebar .group-heading-title,.sidebar .group-add-label { display:none; }
+  .sidebar .group-add { width:44px; height:44px; padding:0; }
   .workspace.show-detail { grid-template-columns:minmax(0,1fr); }
   .workspace.show-detail .sidebar { display:none; }
   .workspace.show-detail .detail.editing { display:flex; }
@@ -1162,8 +1163,10 @@ reset('many');
         </button>
       </div>
       <div class="group-heading">
-        <span>分组</span>
-        <button type="button" class="group-add" id="new-group" title="新建分组" aria-label="新建分组" data-icon="plus" hidden></button>
+        <h2 class="group-heading-title">分组</h2>
+        <button type="button" class="group-add" id="new-group" title="新建分组" aria-label="新建分组" hidden>
+          <span class="group-add-icon" data-icon="plus" aria-hidden="true"></span><span class="group-add-label">新建</span>
+        </button>
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
