@@ -267,12 +267,14 @@ class KDetailSection extends StatelessWidget {
     required this.children,
     this.showTitle = true,
     this.surfaceColor,
+    this.contentPadding,
   });
 
   final String title;
   final bool showTitle;
   final List<Widget> children;
   final Color? surfaceColor;
+  final EdgeInsetsGeometry? contentPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -286,10 +288,11 @@ class KDetailSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(KRadius.row),
         ),
         child: Padding(
-          padding: EdgeInsets.only(
-            top: showTitle ? KSpace.md : KSpace.sm,
-            bottom: KSpace.sm,
-          ),
+          padding: contentPadding ??
+              EdgeInsets.only(
+                top: showTitle ? KSpace.md : KSpace.sm,
+                bottom: KSpace.sm,
+              ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -388,7 +391,11 @@ class KDetailField extends StatelessWidget {
           const SizedBox(height: 2),
         ],
         ConstrainedBox(
-          constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
+          constraints: BoxConstraints(
+            minHeight: kind != null && !d.profile.touch
+                ? d.metrics.target
+                : d.metrics.fieldHeight,
+          ),
           child: valueRow,
         ),
       ],
@@ -483,6 +490,7 @@ class KEntryFields extends StatelessWidget {
         KDetailSection(
           '字段',
           showTitle: false,
+          contentPadding: EdgeInsets.zero,
           surfaceColor: Color.lerp(
             KDesign.of(context).navigation,
             KDesign.of(context).surface,

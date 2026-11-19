@@ -657,6 +657,8 @@ typedef SidebarGroup = ({
   bool hasChildren,
 });
 
+const _sidebarGroupRowGap = KSpace.iconLabel;
+
 List<Widget> vaultSidebarGroupRows<T>({
   required Iterable<T> groups,
   required SidebarGroup Function(T) describe,
@@ -679,6 +681,9 @@ List<Widget> vaultSidebarGroupRows<T>({
     collapsed: (item) =>
         !(hideRoot && item.row.root) && collapsed.contains(item.row.id),
   ).where((item) => !hideRoot || !item.row.root).toList();
+  final regular = visible.where(
+    (item) => !item.row.recycleBin && !item.row.recycled,
+  );
   Widget buildRow(({T source, SidebarGroup row}) item) => _sidebarGroupRow(
     group: item.row,
     width: width,
@@ -693,8 +698,7 @@ List<Widget> vaultSidebarGroupRows<T>({
     decorate: decorate == null ? null : (row) => decorate(item.source, row),
   );
   return [
-    for (final item in visible)
-      if (!item.row.recycleBin && !item.row.recycled) buildRow(item),
+    for (final item in regular) buildRow(item),
     if (onLoadMore != null)
       compact
           ? KIconButton(
@@ -704,7 +708,11 @@ List<Widget> vaultSidebarGroupRows<T>({
             )
           : KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
     if (visible.any((item) => item.row.recycleBin)) ...[
-      const SizedBox(height: KSpace.md),
+      SizedBox(
+        height: onLoadMore == null && regular.isNotEmpty
+            ? KSpace.md - _sidebarGroupRowGap
+            : KSpace.md,
+      ),
       for (final item in visible)
         if (item.row.recycleBin || item.row.recycled) buildRow(item),
     ],
@@ -814,7 +822,7 @@ class VaultSidebarGroup extends StatelessWidget {
       math.max(0.0, availableIndent),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: _sidebarGroupRowGap),
       child: VaultSidebarItem(
         key: ValueKey('group-$id'),
         selected: selected,

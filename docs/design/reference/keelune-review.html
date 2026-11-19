@@ -315,6 +315,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-control input,.editor-control textarea { flex:1; min-width:0; border:0; outline:0; padding:8px 0; background:transparent; color:var(--ink); font:inherit; }
 .editor-icon { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; color:var(--secondary); border-radius:7px; }
 .editor-icon:is(:hover,:focus-visible):enabled { background:var(--icon-neutral-container); }
+.editor-icon:any-link:is(:hover,:focus-visible) { background:var(--icon-neutral-container); }
 .editor-control.notes-control { align-items:flex-start; padding-top:4px; }
 .notes-control textarea { min-height:72px; resize:vertical; }
 .editor-notes-label { display:block; margin-bottom:6px; }
@@ -485,7 +486,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .editor-control:hover:has(input,textarea) { background:var(--bg); }
 .entry-shell .editor-control:focus-within:has(input:focus,textarea:focus) { border-color:var(--focus); background:var(--bg); outline:2px solid #277cba15; }
 .entry-shell .reading-value { flex:1; min-width:0; padding:6px 0; line-height:22px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.entry-shell .reading-value.url { text-decoration:underline; }
 .entry-shell .reading-value.empty-value { color:var(--secondary); }
 .entry-shell .editor-choice .editor-label { padding:0; }
 .entry-shell .editor-select { min-height:40px; }
@@ -1315,6 +1315,7 @@ const glyphs = {
  terminal:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/>',
  note:'<path d="M5 4a1 1 0 0 1 1-1h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM14 3v5h5M8.5 12h7m-7 4h7"/>',
  copy:'<rect x="8" y="7" width="11" height="14" rx="2"/><path d="M15 7V3H4v14h4"/>',
+ 'open-website':'<path d="M11 5H5v14h14v-6m-5-8h5v5m0-5-8 8"/>',
  eye:'<path d="M2.5 12a11 11 0 0 1 19 0 11 11 0 0 1-19 0Z"/><circle cx="12" cy="12" r="3.2"/>',
  'remove-circle':'<circle cx="12" cy="12" r="8.75"/><path d="M8.5 12h7"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
@@ -1504,6 +1505,16 @@ function entryAction(label, icon, attributes) {
   return '<button type="button" class="editor-icon" aria-label="' + escapeText(label) +
     '" title="' + escapeText(label) + '" ' + attributes + '>' + svg(icon) + '</button>';
 }
+function websiteAddress(field) {
+  if (field.key !== 'url' || field.protected) return null;
+  try {
+    const url = new URL(field.value.trim());
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+      ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 const fieldVisuals = new Map([
   ['username', ['identity', 'sky']], ['password', ['lock', 'rose']],
   ['url', ['globe', 'mint']], ['notes', ['note', 'amber']],
@@ -1553,9 +1564,12 @@ function renderDetail() {
   find('#editor-fields').innerHTML = fields.map((field,index) => {
     const masked = field.protected && field.value;
     const value = masked ? '••••••••••' : field.value;
-    const content = '<span class="reading-value' + (field.key === 'url' && value ? ' url' : '') +
+    const website = websiteAddress(field);
+    const content = '<span class="reading-value' + (website ? ' url' : '') +
       (value ? '' : ' empty-value') + '">' + escapeText(value || '未填写') + '</span>';
-    const actions = (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
+    const actions = (website ? '<a class="editor-icon" title="打开网址" aria-label="打开网址" href="' +
+      escapeText(website) + '" target="_blank" rel="noopener noreferrer">' + svg('open-website') + '</a>' : '') +
+      (masked ? entryAction('显示' + field.label,'eye','data-read-reveal="' + index + '" aria-pressed="false"') : '') +
       (field.value ? entryAction('复制' + field.label,'copy','data-copy="' + escapeText(field.label) + '"') : '');
     return entryFieldRow(field,content,actions);
   }).join('');
