@@ -93,6 +93,52 @@ pub unsafe extern "C" fn kl_reopen_saved_reference(
     .unwrap_or(OTHER)
 }
 
+fn refresh_after_save(
+    expected: &[u8; 32],
+    mut effect: impl FnMut(u32) -> Result<GrantFacts, u32>,
+) -> Result<(), u32> {
+    const READ_LOCATION: u32 = 7;
+    if !effect(READ_LOCATION)?.filename_matches || effect(LOOKUP)?.identity != *expected {
+        return Err(CONFLICT);
+    }
+    effect(REFRESH)?;
+    let read = effect(RESOLVE)?;
+    if read.stale || !read.filename_matches {
+        return Err(STALE);
+    }
+    effect(REMEMBER)?;
+    Ok(())
+}
+
+/// # Safety
+/// Identical pointer and lifetime contract to kl_reopen_saved_reference.
+/// REMEMBER must publish under the original save ticket's revision fence.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_refresh_saved_reference(
+    expected: *const [u8; 32],
+    effect: Option<Effect>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(expected) = (unsafe { expected.as_ref() }) else {
+            return INVALID;
+        };
+        let Some(effect) = effect else {
+            return INVALID;
+        };
+        refresh_after_save(expected, |step| {
+            let mut facts = GrantFacts::default();
+            match unsafe { effect(context, step, &mut facts) } {
+                OK => Ok(facts),
+                error => Err(error),
+            }
+        })
+        .err()
+        .unwrap_or(OK)
+    })
+    .unwrap_or(OTHER)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

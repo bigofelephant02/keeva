@@ -1,6 +1,5 @@
 import Foundation
 import Darwin
-import CryptoKit
 import KeepluneNative
 
 // Platform locators only. Rust remains the authority for draft presence,
@@ -116,7 +115,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             self.publication = publication
         }
 
-        func create(_ name: String, _ bytes: UnsafeRawBufferPointer) throws {
+        func create(_ name: String, _ bytes: UnsafeRawBufferPointer,
+                    replacing prior: UnsafeRawBufferPointer? = nil, checkPrior: Bool = false) throws {
             let temporary = "source-" + UUID().uuidString + ".pending"
             let fd = openat(descriptor, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
@@ -130,15 +130,65 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 offset += count
             }
             guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            if checkPrior {
+                let expected = prior.map { Data($0) }
+                guard try readBytes(name, maximum: max(bytes.count, expected?.count ?? 0)) == expected else {
+                    throw FileAccessFailure.conflict
+                }
+            }
             let publish = {
                 try self.lease.publish { directory in
-                    guard renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 else {
+                    let status = prior == nil
+                        ? renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL))
+                        : renameat(directory, temporary, directory, name)
+                    guard status == 0 else {
                         throw NativeWriteDirectoryAccess.ioFailure(errno)
                     }
                 }
             }
             if let publication { try publication(publish) } else { try publish() }
+            if !checkPrior { try syncDirectory() }
+        }
+
+        func syncDirectory() throws {
             guard fsync(descriptor) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        }
+
+        func moveExclusive(_ from: String, _ to: String) throws {
+            let move = {
+                try self.lease.publish { directory in
+                    guard renameatx_np(directory, from, directory, to, UInt32(RENAME_EXCL)) == 0 else {
+                        throw NativeWriteDirectoryAccess.ioFailure(errno)
+                    }
+                }
+            }
+            if let publication { try publication(move) } else { try move() }
+        }
+
+        func readBytes(_ name: String, maximum: Int) throws -> Data? {
+            let fd = openat(descriptor, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            if fd < 0 && errno == ENOENT { return nil }
+            guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            defer { Darwin.close(fd) }
+            try NativeRecoveryWorkspace.requirePrivateFile(fd)
+            var info = stat()
+            guard fstat(fd, &info) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            guard info.st_size >= 0 && info.st_size <= maximum else { throw FileAccessFailure.resourceLimit }
+            var bytes = Data(count: Int(info.st_size) + 1)
+            let count = try bytes.withUnsafeMutableBytes { buffer in
+                var offset = 0
+                while offset < buffer.count {
+                    let read = Darwin.read(fd, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
+                    if read < 0 && errno == EINTR { continue }
+                    guard read >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                    if read == 0 { break }
+                    offset += read
+                }
+                return offset
+            }
+            guard count == info.st_size else { throw FileAccessFailure.conflict }
+            bytes.removeLast()
+            return bytes
         }
 
         func read(_ name: String, into output: UnsafeMutableRawBufferPointer) throws -> Bool {
@@ -206,19 +256,6 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
     }
 
-    private func withSources<T>(_ action: (NativeWriteDirectoryLease, Int32) throws -> T) throws -> T {
-        return try sourceAccess.withDirectory(sources) { lease in try lease.withDescriptor { directory in
-            let lock = openat(directory, "source.lock", O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0o600)
-            guard lock >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            defer { Darwin.close(lock) }
-            try Self.requirePrivateFile(lock)
-            // Nonblocking: another process must not hang the app's serial worker.
-            guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { throw FileAccessFailure.unavailable }
-            defer { _ = flock(lock, LOCK_UN) }
-            return try action(lease, directory)
-        } }
-    }
-
     // Keep a private duplicate only for this synchronous directory lease.
     // Publication may enter Core before reacquiring lease.publish; no Native IO
     // mutex may already be held while that Core fence is acquired.
@@ -242,7 +279,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
     }
 
-    struct VaultLocation: Codable, Equatable, Sendable {
+    struct VaultLocation: Equatable, Sendable {
         let sourceID: Data
         let filename: String
         let readBookmark: Data
@@ -254,52 +291,21 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         // Native metadata compare-and-swap version, not a Core save revision.
         let version: Data
     }
-    private static let locationMagic = Data("KLLOC001".utf8)
-    private static let maxLocationBytes = 3 * 1024 * 1024
-
     func location(sourceID: Data) throws -> LocationSnapshot? {
-        let name = try Self.locationName(sourceID)
-        return try withSources { _, directory in
-            try Self.readLocation(directory: directory, name: name, sourceID: sourceID)
-                ?? Self.readLocation(directory: directory, name: name + ".detached", sourceID: sourceID)
-        }
+        try locations(KL_LOCATION_LOOKUP, sourceID: sourceID).first
     }
+
     struct RecentReadSelection: Sendable { let url: URL; let bookmark: Data }
 
-    // Read-only reopening. Pending save journals remain for explicit recovery.
     func recentReadSelection(sourceID: Data, publication: LocationPublication? = nil) throws -> RecentReadSelection {
-        let name = try Self.locationName(sourceID)
-        guard let snapshot = try withSources({ _, directory in
-            try Self.readLocation(directory: directory, name: name, sourceID: sourceID)
-        }) else { throw FileAccessFailure.notFound }
+        guard let snapshot = try locations(KL_LOCATION_RECENT, sourceID: sourceID).first else {
+            throw FileAccessFailure.notFound
+        }
         return try readSelection(snapshot, publication: publication)
     }
 
-    /// Rename only the exact recent grant. The detached record is still
-    /// available to an explicit selection or a vault's recovery workflow.
     func setRecentAccess(sourceID: Data, retained: Bool, publication: LocationPublication? = nil) throws {
-        let recent = try Self.locationName(sourceID)
-        let detached = recent + ".detached"
-        let (from, to) = retained ? (detached, recent) : (recent, detached)
-        try withSourcesForPublication { lease, directory in
-            let source = try Self.readLocation(directory: directory, name: from, sourceID: sourceID)
-            let target = try Self.readLocation(directory: directory, name: to, sourceID: sourceID)
-            if source != nil {
-                guard target == nil else { throw FileAccessFailure.conflict }
-                let rename: () throws -> Void = {
-                    try lease.publish { directory in
-                        guard renameatx_np(directory, from, directory, to, UInt32(RENAME_EXCL)) == 0 else {
-                            throw NativeWriteDirectoryAccess.ioFailure(errno)
-                        }
-                    }
-                }
-                if let publication { try publication(rename) } else { try rename() }
-            } else if retained && target == nil {
-                throw FileAccessFailure.notFound
-            }
-            // A previous attempt may have completed the rename before its fsync.
-            guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        }
+        _ = try locations(retained ? KL_LOCATION_RETAIN : KL_LOCATION_DETACH, sourceID: sourceID, publication: publication)
     }
 
     // Only OS grants and their URLs cross this adapter. Rust decides whether
@@ -400,142 +406,119 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     @discardableResult
     func rememberSelection(_ location: VaultLocation, replacing version: Data?,
                            publication: LocationPublication? = nil) throws -> LocationSnapshot {
-        try Self.validate(location)
-        guard version == nil || version?.count == 32 else { throw FileAccessFailure.invalidGrant }
-        let recent = try Self.locationName(location.sourceID)
-        let encoded: Data
-        do { encoded = try JSONEncoder().encode(location) } catch { throw FileAccessFailure.invalidGrant }
-        var record = Self.locationMagic + encoded
-        record.append(contentsOf: SHA256.hash(data: record))
-        guard record.count <= Self.maxLocationBytes else { throw FileAccessFailure.resourceLimit }
-        return try withSourcesForPublication { lease, directory in
-            let detached = recent + ".detached"
-            let existingRecent = try Self.readLocation(directory: directory, name: recent, sourceID: location.sourceID)
-            let existingDetached = try Self.readLocation(directory: directory, name: detached, sourceID: location.sourceID)
-            guard existingRecent == nil || existingDetached == nil else { throw FileAccessFailure.conflict }
-            let name = existingRecent == nil ? detached : recent
-            let existing = existingRecent ?? existingDetached
-            guard existing?.version == version else { throw FileAccessFailure.conflict }
-            let temporary = "location-" + UUID().uuidString + ".pending"
-            let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-            guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            defer { Darwin.close(fd); _ = unlinkat(directory, temporary, 0) }
-            try Self.requirePrivateFile(fd)
-            try record.withUnsafeBytes { input in
-                var offset = 0
-                while offset < input.count {
-                    let count = Darwin.write(fd, input.baseAddress!.advanced(by: offset), input.count - offset)
-                    if count < 0 && errno == EINTR { continue }
-                    guard count > 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                    offset += count
-                }
-            }
-            guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            // Recheck exact observed bytes before the sole metadata replacement.
-            guard try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID)?.version == version else {
-                throw FileAccessFailure.conflict
-            }
-            // Serialize, write, hash and fsync outside the caller's Core fence.
-            // The optional fence encloses only this sealed namespace operation,
-            // with Core publication acquired before the platform lease lock.
-            let replace: () throws -> Void = {
-                try lease.publish { directory in
-                    let result = version == nil
-                        ? renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL))
-                        : renameat(directory, temporary, directory, name)
-                    guard result == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                }
-            }
-            if let publication { try publication(replace) } else { try replace() }
-            guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            guard let saved = try Self.readLocation(directory: directory, name: name, sourceID: location.sourceID), saved.location == location else {
-                throw FileAccessFailure.conflict
-            }
-            return saved
+        guard let saved = try locations(KL_LOCATION_REMEMBER, sourceID: location.sourceID, version: version,
+                                        value: location, publication: publication).first else {
+            throw FileAccessFailure.conflict
         }
+        return saved
     }
+
     var metadataDirectory: URL { applicationRoot }
 
-    /// Import pre-Rust history once. The platform never writes this index.
     func legacyRecentLocations() throws -> [VaultLocation] {
-        try withSources { _, directory in
-            try Self.readRecentIDs(directory: directory).compactMap { identity in
-                try Self.readLocation(directory: directory,
-                    name: Self.locationName(identity), sourceID: identity)?.location
+        try locations(KL_LOCATION_LEGACY).map(\.location)
+    }
+
+    private final class LocationReadback {
+        let directory: RecordDirectory
+        var snapshots = [LocationSnapshot]()
+        var failure: Error?
+        init(_ directory: RecordDirectory) { self.directory = directory }
+
+        static func effect(_ context: UnsafeMutableRawPointer?, _ run: (LocationReadback) throws -> UInt32) -> UInt32 {
+            guard let context else { return UInt32(KL_INVALID_ARGUMENT) }
+            let store = Unmanaged<LocationReadback>.fromOpaque(context).takeUnretainedValue()
+            do { return try run(store) } catch {
+                store.failure = error
+                return UInt32(KL_STORAGE_UNAVAILABLE)
             }
         }
     }
 
-    private static let recentMagic = Data("KLREC001".utf8)
-    private static func readRecentIDs(directory: Int32) throws -> [Data] {
-        let fd = openat(directory, "recent.index", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-        if fd < 0 && errno == ENOENT { return [] }
-        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        defer { Darwin.close(fd) }
-        try requirePrivateFile(fd)
-        var bytes = Data(count: 361)
-        let size = try bytes.withUnsafeMutableBytes { output -> Int in
-            var offset = 0
-            while offset < output.count {
-                let count = Darwin.read(fd, output.baseAddress!.advanced(by: offset), output.count - offset)
-                if count < 0 && errno == EINTR { continue }
-                guard count >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                if count == 0 { break }; offset += count
-            }
-            return offset
-        }
-        guard size >= 40, size <= 360, (size - 40) % 32 == 0 else { throw FileAccessFailure.resourceLimit }
-        bytes.count = size
-        guard bytes.prefix(8) == recentMagic, Data(SHA256.hash(data: bytes.dropLast(32))) == bytes.suffix(32) else {
+    private func locations(_ operation: Int, sourceID: Data? = nil, version: Data? = nil,
+                           value: VaultLocation? = nil, publication: LocationPublication? = nil) throws -> [LocationSnapshot] {
+        guard (sourceID == nil || sourceID?.count == 32) && (version == nil || version?.count == 32) else {
             throw FileAccessFailure.invalidGrant
         }
-        let identities = stride(from: 8, to: size - 32, by: 32).map { Data(bytes[$0..<$0+32]) }
-        guard Set(identities).count == identities.count else { throw FileAccessFailure.invalidGrant }
-        return identities
-    }
-    private static func locationName(_ sourceID: Data) throws -> String {
-        guard sourceID.count == 32 else { throw FileAccessFailure.invalidGrant }
-        return sourceID.map { String(format: "%02x", $0) }.joined() + ".location"
-    }
-    private static func validate(_ location: VaultLocation) throws {
-        let name = Array(location.filename.utf8)
-        guard location.sourceID.count == 32, !name.isEmpty, name.count <= 255,
-              !name.contains(0), !name.contains(47), location.filename != ".", location.filename != "..",
-              !location.readBookmark.isEmpty, location.readBookmark.count <= NativeFileAccess.maxBookmarkBytes,
-              location.lastOpened.timeIntervalSince1970.isFinite else { throw FileAccessFailure.invalidGrant }
-        if let bookmark = location.writeDirectoryBookmark { _ = try DirectoryWriteBookmark.restore(bookmark) }
-    }
-    private static func readLocation(directory: Int32, name: String, sourceID: Data) throws -> LocationSnapshot? {
-        let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        if fd < 0 && errno == ENOENT { return nil }
-        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        defer { Darwin.close(fd) }
-        try requirePrivateFile(fd)
-        var info = stat()
-        guard fstat(fd, &info) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        guard info.st_size > 40, info.st_size <= maxLocationBytes else { throw FileAccessFailure.resourceLimit }
-        var bytes = Data(count: Int(info.st_size) + 1)
-        let count = try bytes.withUnsafeMutableBytes { output -> Int in
-            var offset = 0
-            while offset < output.count {
-                let count = Darwin.read(fd, output.baseAddress!.advanced(by: offset), output.count - offset)
-                if count < 0 && errno == EINTR { continue }
-                guard count >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                if count == 0 { break }; offset += count
+        return try withSourcesForPublication { lease, fd in
+            let store = LocationReadback(RecordDirectory(fd, lease, publication))
+            var ports = KlLocationStore()
+            ports.read = { context, name, output, capacity, size in
+                LocationReadback.effect(context) { store in
+                    guard let name, let output, let size else { return UInt32(KL_INVALID_ARGUMENT) }
+                    guard let bytes = try store.directory.readBytes(String(cString: name), maximum: capacity) else {
+                        return UInt32(KL_NOT_FOUND)
+                    }
+                    bytes.copyBytes(to: output, count: bytes.count)
+                    size.pointee = bytes.count
+                    return UInt32(KL_OK)
+                }
             }
-            return offset
+            ports.replace = { context, name, expected, oldCount, value, count in
+                LocationReadback.effect(context) { store in
+                    guard let name, let value else { return UInt32(KL_INVALID_ARGUMENT) }
+                    try store.directory.create(String(cString: name), UnsafeRawBufferPointer(start: value, count: count),
+                        replacing: expected.map { UnsafeRawBufferPointer(start: $0, count: oldCount) }, checkPrior: true)
+                    return UInt32(KL_OK)
+                }
+            }
+            ports.move_exclusive = { context, from, to in
+                LocationReadback.effect(context) { store in
+                    guard let from, let to else { return UInt32(KL_INVALID_ARGUMENT) }
+                    try store.directory.moveExclusive(String(cString: from), String(cString: to))
+                    return UInt32(KL_OK)
+                }
+            }
+            ports.sync_directory = { context in
+                LocationReadback.effect(context) { store in try store.directory.syncDirectory(); return UInt32(KL_OK) }
+            }
+            ports.emit = { context, identity, fields, digest in
+                LocationReadback.effect(context) { store in
+                    guard let identity, let fields = fields?.pointee, let digest, let name = fields.filename,
+                          let read = fields.read_grant,
+                          let filename = String(bytes: UnsafeBufferPointer(start: name, count: fields.filename_length), encoding: .utf8)
+                    else { return UInt32(KL_INVALID_ARGUMENT) }
+                    let location = VaultLocation(sourceID: Data(bytes: identity, count: 32), filename: filename,
+                        readBookmark: Data(bytes: read, count: fields.read_length),
+                        writeDirectoryBookmark: fields.write_grant.map { Data(bytes: $0, count: fields.write_length) },
+                        lastOpened: Date(timeIntervalSinceReferenceDate: fields.opened))
+                    store.snapshots.append(LocationSnapshot(location: location, version: Data(bytes: digest, count: 32)))
+                    return UInt32(KL_OK)
+                }
+            }
+            let status: UInt32 = withExtendedLifetime(store) {
+                (sourceID ?? Data()).withUnsafeBytes { id in
+                    (version ?? Data()).withUnsafeBytes { old in
+                        func invoke(_ fields: UnsafePointer<KlLocationFields>?) -> UInt32 {
+                            kl_source_locations(UInt32(operation), id.isEmpty ? nil : id.bindMemory(to: UInt8.self).baseAddress,
+                                old.isEmpty ? nil : old.bindMemory(to: UInt8.self).baseAddress,
+                                fields, &ports, Unmanaged.passUnretained(store).toOpaque())
+                        }
+                        guard let value else { return invoke(nil) }
+                        return Data(value.filename.utf8).withUnsafeBytes { name in
+                            value.readBookmark.withUnsafeBytes { read in
+                                (value.writeDirectoryBookmark ?? Data()).withUnsafeBytes { write in
+                                    var fields = KlLocationFields(filename: name.bindMemory(to: UInt8.self).baseAddress,
+                                        filename_length: name.count, read_grant: read.bindMemory(to: UInt8.self).baseAddress,
+                                        read_length: read.count, write_grant: value.writeDirectoryBookmark == nil ? nil : write.bindMemory(to: UInt8.self).baseAddress,
+                                        write_length: write.count, opened: value.lastOpened.timeIntervalSinceReferenceDate)
+                                    return invoke(&fields)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if let failure = store.failure { throw failure }
+            switch status {
+            case UInt32(KL_OK): return store.snapshots
+            case UInt32(KL_CONFLICT): throw FileAccessFailure.conflict
+            case UInt32(KL_NOT_FOUND): throw FileAccessFailure.notFound
+            case UInt32(KL_RESOURCE_LIMIT): throw FileAccessFailure.resourceLimit
+            case UInt32(KL_INVALID_ARGUMENT): throw FileAccessFailure.invalidGrant
+            default: throw FileAccessFailure.unavailable
+            }
         }
-        guard count == info.st_size else { throw FileAccessFailure.conflict }
-        bytes.removeLast()
-        guard bytes.prefix(8) == locationMagic, Data(SHA256.hash(data: bytes.dropLast(32))) == bytes.suffix(32) else {
-            throw FileAccessFailure.invalidGrant
-        }
-        let location: VaultLocation
-        do { location = try JSONDecoder().decode(VaultLocation.self, from: bytes.dropFirst(8).dropLast(32)) }
-        catch { throw FileAccessFailure.invalidGrant }
-        try validate(location)
-        guard location.sourceID == sourceID else { throw FileAccessFailure.invalidGrant }
-        return LocationSnapshot(location: location, version: Data(SHA256.hash(data: bytes)))
     }
 
     private static func privateDirectory(parent: Int32, name: String) throws -> Int32 {

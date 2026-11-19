@@ -17,6 +17,7 @@ acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
 local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_storage/quick-unlock-store", "vault_application/local-write", "vault_kdbx/local-write"]
 
 [dependencies]
+base64 = "0.22"
 flutter_rust_bridge = "=2.13.0"
 futures = "0.3"
 getrandom = "0.4"
@@ -30,7 +31,7 @@ vault_domain.workspace = true
 vault_application.workspace = true
 vault_host = { path = "../vault_host" }
 vault_kdbx.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]

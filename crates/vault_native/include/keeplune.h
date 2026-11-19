@@ -400,7 +400,7 @@ uint32_t kl_source_refresh(uint64_t host, uint64_t source, KlReadEncryptedSource
 enum { KL_REF_OK, KL_REF_INVALID, KL_REF_STALE, KL_REF_MISSING, KL_REF_UNAVAILABLE,
     KL_REF_CONFLICT, KL_REF_OTHER };
 enum { KL_REF_RESOLVE = 1, KL_REF_RESOLVE_ALTERNATE, KL_REF_LOOKUP, KL_REF_IDENTIFY,
-    KL_REF_REFRESH, KL_REF_REMEMBER };
+    KL_REF_REFRESH, KL_REF_REMEMBER, KL_REF_READ_LOCATION };
 typedef struct {
     bool stale;
     bool filename_matches;
@@ -409,6 +409,40 @@ typedef struct {
 typedef uint32_t (*KlGrantEffect)(void *, uint32_t step, KlGrantFacts *facts);
 uint32_t kl_reopen_saved_reference(const uint8_t *expected_identity, bool alternate,
     KlGrantEffect effect, void *context);
+/* After a confirmed save, read the old version, look up (never create) its
+ * identity, request and resolve a fresh grant, then conditionally publish at the
+ * exact saved revision. Synchronous borrows and result codes as above. */
+uint32_t kl_refresh_saved_reference(const uint8_t *expected_identity, KlGrantEffect effect, void *context);
+/* Private source locator records. The caller holds the same exclusive directory
+ * lease across the call. All buffers/strings and callbacks are borrowed only
+ * synchronously. Identity and optional expected version are exactly 32 bytes.
+ * Legacy enumeration takes no identity. Only remember takes fields and an optional version.
+ * Read returns KL_NOT_FOUND for absence and reports the actual bounded length.
+ * Replace compares the exact prior record (NULL means absent) immediately before
+ * publication under the directory lock. Move excludes replacement. Mutations
+ * publish within the owner's live fence. Emit borrows verified fields, their 32-byte identity
+ * and version. The time is seconds since the 2001 Foundation reference date. A failed call publishes no usable output to the caller. */
+enum { KL_LOCATION_LOOKUP = 1, KL_LOCATION_RECENT, KL_LOCATION_RETAIN,
+       KL_LOCATION_DETACH, KL_LOCATION_REMEMBER, KL_LOCATION_LEGACY };
+typedef struct {
+    const uint8_t *filename;
+    size_t filename_length;
+    const uint8_t *read_grant;
+    size_t read_length;
+    const uint8_t *write_grant;
+    size_t write_length;
+    double opened;
+} KlLocationFields;
+typedef struct {
+    uint32_t (*read)(void *, const char *, uint8_t *, size_t, size_t *);
+    uint32_t (*replace)(void *, const char *, const uint8_t *, size_t, const uint8_t *, size_t);
+    uint32_t (*move_exclusive)(void *, const char *, const char *);
+    uint32_t (*sync_directory)(void *);
+    uint32_t (*emit)(void *, const uint8_t *, const KlLocationFields *, const uint8_t *);
+} KlLocationStore;
+uint32_t kl_source_locations(uint32_t operation, const uint8_t *identity, const uint8_t *expected_version,
+                             const KlLocationFields *fields, const KlLocationStore *, void *context);
+
 /* Stable locator, supplied by the OS adapter, and one borrowed private metadata
  * store for the entire call. Read fills exactly capacity bytes or returns
  * KL_NOT_FOUND. Create atomically installs one new immutable record and syncs

@@ -440,26 +440,67 @@ class CoreBridge {
         try local.checkSavedLocation(revision: revision)
     }
 
-    // Atomic replacement changes the file identity behind the read bookmark.
-    // This only renews platform location metadata under the existing write grant.
-    private static func refreshSavedBookmark(_ local: NativeLocalWriteBinding, revision: UInt64,
-        workspace: NativeRecoveryWorkspace?, identity: Data?, url: URL?,
-        checkCurrent: () throws -> Void) throws -> Data {
-        guard let workspace, let identity, let url else { throw FileAccessFailure.unavailable }
-        guard let previous = try workspace.location(sourceID: identity),
-              previous.location.filename == url.lastPathComponent,
-              try workspace.sourceIdentity(forVaultAt: url) == identity else { throw FileAccessFailure.conflict }
-        let bookmark = try local.savedFileBookmark(for: url)
-        let resolved = try SecurityScopedBookmarks().resolve(bookmark)
-        guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
-            throw FileAccessFailure.staleBookmark
+    private final class SavedReference {
+        let writer: NativeLocalWriteBinding
+        let revision: UInt64
+        let workspace: NativeRecoveryWorkspace
+        let identity: Data
+        let url: URL
+        var previous: NativeRecoveryWorkspace.LocationSnapshot?
+        var bookmark: Data?
+        var failure: Error?
+
+        init(_ writer: NativeLocalWriteBinding, revision: UInt64, workspace: NativeRecoveryWorkspace, identity: Data, url: URL) {
+            self.writer = writer; self.revision = revision; self.workspace = workspace; self.identity = identity; self.url = url
         }
-        try checkCurrent()
-        try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
-            readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
-            lastOpened: previous.location.lastOpened), replacing: previous.version,
-            publication: { action in try local.publishSavedLocation(revision: revision, action: action) })
-        return bookmark
+
+        func perform(_ step: UInt32, _ facts: UnsafeMutablePointer<KlGrantFacts>) throws {
+            switch step {
+            case UInt32(KL_REF_READ_LOCATION):
+                previous = try workspace.location(sourceID: identity)
+                facts.pointee.filename_matches = previous?.location.filename == url.lastPathComponent
+            case UInt32(KL_REF_LOOKUP):
+                let observed = try workspace.resolveIdentity(url, create: false, publication: nil)
+                _ = withUnsafeMutableBytes(of: &facts.pointee.identity) { observed.copyBytes(to: $0) }
+            case UInt32(KL_REF_REFRESH):
+                bookmark = try writer.savedFileBookmark(for: url)
+            case UInt32(KL_REF_RESOLVE):
+                guard let bookmark else { throw FileAccessFailure.invalidGrant }
+                let read = try SecurityScopedBookmarks().resolve(bookmark)
+                facts.pointee.stale = read.stale
+                facts.pointee.filename_matches = read.url.standardizedFileURL == url.standardizedFileURL
+            case UInt32(KL_REF_REMEMBER):
+                guard let previous, let bookmark else { throw FileAccessFailure.invalidGrant }
+                try workspace.rememberSelection(.init(sourceID: identity, filename: previous.location.filename,
+                    readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
+                    lastOpened: previous.location.lastOpened), replacing: previous.version,
+                    publication: { action in try self.writer.publishSavedLocation(revision: self.revision, action: action) })
+            default: throw FileAccessFailure.invalidGrant
+            }
+        }
+
+        func refresh() throws -> Data {
+            guard identity.count == 32 else { throw FileAccessFailure.invalidGrant }
+            let status = withExtendedLifetime(self) {
+                identity.withUnsafeBytes { id in
+                    kl_refresh_saved_reference(id.bindMemory(to: UInt8.self).baseAddress, { raw, step, facts in
+                        guard let raw, let facts else { return UInt32(KL_REF_INVALID) }
+                        let state = Unmanaged<SavedReference>.fromOpaque(raw).takeUnretainedValue()
+                        do { try state.perform(step, facts); return UInt32(KL_REF_OK) }
+                        catch { state.failure = error; return UInt32(KL_REF_OTHER) }
+                    }, Unmanaged.passUnretained(self).toOpaque())
+                }
+            }
+            if let failure { throw failure }
+            switch status {
+            case UInt32(KL_REF_OK):
+                guard let bookmark else { throw FileAccessFailure.invalidGrant }
+                return bookmark
+            case UInt32(KL_REF_CONFLICT): throw FileAccessFailure.conflict
+            case UInt32(KL_REF_STALE): throw FileAccessFailure.staleBookmark
+            default: throw FileAccessFailure.unavailable
+            }
+        }
     }
 
     private func systemLock() {
@@ -1075,7 +1116,7 @@ class CoreBridge {
     private func selectVaultWriteScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, let selectionID,
               editingAuthorizationSelection == nil,
-              let url = vaultURL, let workspace, let sourceID, let readBookmark, let writes = writeAccess,
+              let url = vaultURL, let workspace, let sourceID, let writes = writeAccess,
               let source = binding else {
             result(FlutterError(code: "stale", message: "密码库已切换，请重新打开后重试", details: nil)); return
         }
@@ -1105,34 +1146,18 @@ class CoreBridge {
         // Reuse only a persisted explicit directory grant, never derive parent
         // authority from the selected file's read bookmark. Each attempt gets a
         // fresh capability so cancellation cannot revoke the current writer.
-        func restoredGrant() -> (DirectoryWriteBookmark, WriteDirectoryCapability)? {
-            var opened: WriteDirectoryCapability?
-            do {
-                guard let saved = try workspace.location(sourceID: sourceID),
-                      let stored = saved.location.writeDirectoryBookmark else { return nil }
-                let bookmark = try DirectoryWriteBookmark.restore(stored)
-                let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
-                guard selected.url.standardizedFileURL == url.standardizedFileURL,
-                      started == generation else { return nil }
-                let capability = try writes.openBookmark(bookmark)
-                opened = capability
-                guard started == generation, writes.isCurrent(capability) else { throw FileAccessFailure.revoked }
-                return (bookmark, capability)
-            } catch {
-                if let opened { writes.revoke(opened) }
-                return nil
-            }
-        }
         do {
-            guard let (bookmark, capability) = restoredGrant() else {
-                result(FlutterError(code: "file_access", message: "请重新打开密码库以检查当前文件的读写权限", details: nil))
-                return
-            }
-            guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
             guard pending < 4 else {
-                writes.revoke(capability)
                 result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
             }
+            guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
+                throw FileAccessFailure.unavailable
+            }
+            let bookmark = try DirectoryWriteBookmark.restore(stored)
+            let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
+            guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
+            let capability = try writes.openBookmark(bookmark)
+            guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
             work(result, publish: { payload in
                 guard let choice = payload as? EditingAuthorizationSelection,
                       self.editingAuthorizationSelection == nil, self.local === previous,
@@ -1156,10 +1181,7 @@ class CoreBridge {
                 return transport
             }) {
                 do {
-                    let saved = try workspace.location(sourceID: sourceID)
-                    try workspace.rememberSelection(.init(sourceID: sourceID, filename: url.lastPathComponent,
-                        readBookmark: readBookmark, writeDirectoryBookmark: bookmark.storedData(),
-                        lastOpened: saved?.location.lastOpened ?? Date()), replacing: saved?.version)
+                    // Borrowing the already stored OS grant does not change the locator.
                     let scope = try token.map { _ in
                         try NativeRestoreScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                             name: url.lastPathComponent, vaultAccess: writes, vault: capability,
@@ -1869,11 +1891,10 @@ class CoreBridge {
                 return true
             }) {
                 try checkCurrent()
-                // Optional bookmark IO must not turn an accepted save into failure.
-                let bookmark = try? Self.refreshSavedBookmark(local, revision: revision, workspace: workspace,
-                    identity: identity, url: url, checkCurrent: checkCurrent)
+                guard let workspace, let identity, let url else { throw FileAccessFailure.unavailable }
+                let bookmark = try SavedReference(local, revision: revision, workspace: workspace, identity: identity, url: url).refresh()
                 try checkCurrent()
-                return bookmark as Any? ?? NSNull()
+                return bookmark
             }
         case "prepareCleanupRecoveryScope":
             guard args["selection"] as? String == selectionID, let selectionID,

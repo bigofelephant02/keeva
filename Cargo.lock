@@ -1561,6 +1561,7 @@ dependencies = [
 name = "vault_native"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "ctutils",
  "flutter_rust_bridge",
  "futures",

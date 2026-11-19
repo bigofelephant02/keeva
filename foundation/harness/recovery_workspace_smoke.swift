@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import CryptoKit
+import KeepluneNative
 
 private enum Failed: Error { case invariant(Int) }
 private func check(_ condition: Bool, line: Int = #line) throws { if !condition { throw Failed.invariant(line) } }
@@ -72,6 +73,38 @@ struct RecoveryWorkspaceSmoke {
             try check(store.sourceIdentity(forVaultAt: root.appendingPathComponent("sub/../合成 密码🌙.kdbx")) == identity)
             let other = try store.sourceIdentity(forVaultAt: root.appendingPathComponent("different.kdbx"))
             try check(other != identity)
+            // A missing prior locator must stop post-save refresh before any OS
+            // bookmark or publication callbacks.
+            var readCalls = 0
+            let missing = identity.withUnsafeBytes { id in
+                kl_refresh_saved_reference(id.bindMemory(to: UInt8.self).baseAddress, { ctx, step, facts in
+                    guard let ctx, let facts, step == UInt32(KL_REF_READ_LOCATION) else { return UInt32(KL_REF_INVALID) }
+                    ctx.assumingMemoryBound(to: Int.self).pointee += 1
+                    facts.pointee.filename_matches = false
+                    return UInt32(KL_REF_OK)
+                }, &readCalls)
+            }
+            try check(missing == UInt32(KL_REF_CONFLICT) && readCalls == 1)
+
+            // Import an independent, pre-Rust locator without upgrading its grant
+            // or changing the version used for later compare-and-replace.
+            let legacyName = other.map { String(format: "%02x", $0) }.joined() + ".location.detached"
+            let legacyURL = root.appendingPathComponent(appID + "/Sources/" + legacyName)
+            let legacyRead = Data("synthetic-legacy-read".utf8)
+            let opened = Date(timeIntervalSinceReferenceDate: 123_456.125)
+            let fields: [String: Any] = ["sourceID": other.base64EncodedString(),
+                "filename": "不同.kdbx", "readBookmark": legacyRead.base64EncodedString(),
+                "lastOpened": opened.timeIntervalSinceReferenceDate]
+            var oldBytes = Data("KLLOC001".utf8)
+            oldBytes.append(try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys]))
+            oldBytes.append(contentsOf: SHA256.hash(data: oldBytes))
+            try oldBytes.write(to: legacyURL)
+            try check(chmod(legacyURL.path, 0o600) == 0)
+            let old = try store.location(sourceID: other)
+            try check(old?.version == Data(SHA256.hash(data: oldBytes)) && old?.location.lastOpened == opened)
+            try check(old?.location.filename == "不同.kdbx" && old?.location.readBookmark == legacyRead)
+            try check(old?.location.writeDirectoryBookmark == nil && Data(contentsOf: legacyURL) == oldBytes)
+
             try Data("synthetic-cipher-before".utf8).write(to: vault)
             try Data("synthetic-cipher-after".utf8).write(to: vault, options: .atomic)
             try check(store.sourceIdentity(forVaultAt: vault) == identity)
