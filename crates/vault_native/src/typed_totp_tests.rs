@@ -294,3 +294,21 @@ fn setup_normalizes_base32_and_rejects_injected_parameters() {
         Ok(None)
     );
 }
+
+#[test]
+fn current_read_resamples_once_when_the_clock_crosses_a_period() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::new();
+    for (times, expected) in [([59, 60, 60, 61], Some(60)), ([60, 59, 59, 60], None)] {
+        let mut times = times.into_iter();
+        let result = current_code(
+            |time| fixture.query(0, Some(time)),
+            || Ok(times.next().unwrap()),
+        )
+        .unwrap();
+        assert_eq!(result.as_ref().map(|code| code.sampled_at), expected);
+        assert!(times.next().is_none());
+    }
+}

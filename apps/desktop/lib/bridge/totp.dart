@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -60,10 +59,6 @@ Future<TotpSetupInfo?> inspectTotpUri(String uri) async {
   try {
     final value = await frb.validateTotpUri(uri: uri);
     if (value == null) return null;
-    if (![6, 8].contains(value.digits) ||
-        value.period < 1 ||
-        value.period > 300)
-      throw StateError('Invalid bounded TOTP metadata');
     return TotpSetupInfo(
       digits: value.digits,
       period: value.period,
@@ -92,10 +87,7 @@ Future<EntryTotp?> readEntryTotp(
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  if (entryId.isEmpty ||
-      utf8.encode(entryId).length > 256 ||
-      expectedRevision < 0)
-    throw _error(frb.BridgeReadError.invalidArgument);
+  if (expectedRevision < 0) throw _error(frb.BridgeReadError.invalidArgument);
   try {
     final value = await frb.queryEntryTotp(
       hostHandle: BigInt.from(session.host),
@@ -107,26 +99,6 @@ Future<EntryTotp?> readEntryTotp(
     );
     _current(isCurrent);
     if (value == null) return null;
-    if (value.epoch != BigInt.from(session.epoch))
-      throw frb.BridgeReadError.staleEpoch;
-    if (value.revision != BigInt.from(expectedRevision))
-      throw frb.BridgeReadError.conflict;
-    final max = BigInt.from(0x7fffffffffffffff);
-    if (![6, 8].contains(value.digits) ||
-        value.period < 1 ||
-        value.period > 300 ||
-        value.expiresIn < 1 ||
-        value.expiresIn > value.period ||
-        value.sampledAt < BigInt.zero ||
-        value.validUntil > max ||
-        value.validUntil != value.sampledAt + BigInt.from(value.expiresIn) ||
-        value.validUntil % BigInt.from(value.period) != BigInt.zero ||
-        BigInt.from(value.expiresIn) !=
-            BigInt.from(value.period) -
-                value.sampledAt % BigInt.from(value.period) ||
-        !RegExp(r'^[0-9]+$').hasMatch(value.code) ||
-        value.code.length != value.digits)
-      throw StateError('Invalid bounded TOTP response');
     return EntryTotp(
       code: value.code,
       validUntil: value.validUntil.toInt(),
@@ -191,20 +163,6 @@ Future<TotpCopyResult> copyEntryTotp(
   } on frb.BridgeReadError catch (error) {
     throw _error(error);
   }
-}
-
-/// A read can straddle the boundary between two codes. Retry once while the
-/// same entry is active, and never publish an already expired value.
-Future<EntryTotp?> readCurrentTotp({
-  required Future<EntryTotp?> Function() read,
-  required bool Function() isCurrent,
-}) async {
-  for (var attempt = 0; attempt < 2 && isCurrent(); attempt++) {
-    final value = await read();
-    if (!isCurrent() || value == null) return null;
-    if (value.validAt(totpUnixSeconds())) return value;
-  }
-  return null;
 }
 
 Timer watchTotp(

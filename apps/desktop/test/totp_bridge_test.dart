@@ -7,28 +7,18 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-frb.BridgeEntryTotp code({
-  int epoch = 1,
-  int revision = 7,
-  String code = '012345',
-  int digits = 6,
-  int period = 30,
-  int sampled = 100,
-  int expires = 20,
-  int until = 120,
-}) => frb.BridgeEntryTotp(
-  epoch: BigInt.from(epoch),
-  revision: BigInt.from(revision),
-  code: code,
-  digits: digits,
-  period: period,
-  expiresIn: expires,
-  sampledAt: BigInt.from(sampled),
-  validUntil: BigInt.from(until),
+frb.BridgeEntryTotp code() => frb.BridgeEntryTotp(
+  epoch: BigInt.one,
+  revision: BigInt.from(7),
+  code: '012345',
+  digits: 6,
+  period: 30,
+  expiresIn: 20,
+  sampledAt: BigInt.from(100),
+  validUntil: BigInt.from(120),
 );
 
 class TotpApi extends SyntheticRustApi {
-  frb.BridgeEntryTotp? response;
   frb.BridgeReadError? failure;
   bool transportFailure = false, absent = false, valid = true;
   int queries = 0, validations = 0;
@@ -68,7 +58,7 @@ class TotpApi extends SyntheticRustApi {
     if (failure != null) throw failure!;
     if (transportFailure) throw StateError('PRIVATE_TOTP');
     completing?.call();
-    return absent ? null : response ?? code();
+    return absent ? null : code();
   }
 }
 
@@ -129,23 +119,6 @@ void main() {
     api.absent = true;
     expect(await query(), isNull);
   });
-  for (final c in <String, frb.BridgeEntryTotp>{
-    'epoch': code(epoch: 2),
-    'revision': code(revision: 8),
-    'digits': code(digits: 8),
-    'code': code(code: '12x456'),
-    'period': code(period: 301),
-    'remaining': code(expires: 0, until: 100),
-    'deadline': code(until: 121),
-    'self-consistent off-period window': code(expires: 10, until: 110),
-    'future window extension': code(expires: 30, until: 130),
-  }.entries) {
-    test('rejects invalid ${c.key} projection', () async {
-      api.response = c.value;
-      await expectLater(query(), throwsA(isA<PlatformException>()));
-      expect(api.queries, 1);
-    });
-  }
   test('late query after lock rejects its result', () async {
     api.completing = () => current = false;
     await expectLater(

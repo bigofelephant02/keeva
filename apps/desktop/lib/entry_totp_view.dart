@@ -85,10 +85,7 @@ class _EntryTotpViewState extends State<EntryTotpView>
       error = null;
     });
     try {
-      final result = await readCurrentTotp(
-        read: () => widget.read(current),
-        isCurrent: current,
-      );
+      final result = await widget.read(current);
       if (!current()) return;
       setState(() => value = result);
       if (result == null) return;
