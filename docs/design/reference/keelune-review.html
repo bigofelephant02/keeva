@@ -193,7 +193,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-list .nav-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .sidebar > [data-nav=recycle] { flex:none; margin-top:12px; }
 .recycled-group-list { margin-top:6px; }
-@media(min-width:621px) { .workspace:not(.rail) .recycled-group-list .nav-item { padding-inline-start:20px; } }
+@media(min-width:621px) { .workspace:not(.rail) .group-list .nav-item { padding-inline-start:calc(6px + var(--group-indent, 0px)); } }
 .footer { flex:none; margin-top:auto; padding:16px 2px 0; }
 .icon-button { width:36px; height:36px; border-radius:10px; background:var(--action); display:inline-grid; place-items:center; flex:none; }
 .icon-button:hover { background:var(--hover); }
@@ -208,7 +208,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
 .list-heading { display:flex; flex:none; align-items:center; gap:8px; min-height:36px; margin-bottom:14px; }
-.list-heading h1 { flex:1; min-width:0; font-size:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.list-heading h1 { display:flex; flex:1; align-items:baseline; gap:6px; min-width:0; font-size:23px; white-space:nowrap; }
+.list-title-scope { flex:none; color:var(--secondary); font-size:13px; line-height:1.25; font-weight:500; letter-spacing:0; }
+.list-title-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .list-heading .new { flex:none; margin-inline-start:auto; }
 @media(max-width:620px) { .list-heading h1 { font-size:20px; } }
 .sidebar-toggle { background:transparent; width:30px; }
@@ -374,6 +376,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-identity .badge { width:56px; height:56px; border-radius:var(--entry-icon-radius-large); }
 .editor-identity h2 { min-width:0; }
 .editor-identity .location { overflow-wrap:anywhere; }
+.entry-shell #editor-location { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .editor-history { align-self:start; margin-top:1px; }
 .editor-title { padding-block:2px; }
 .editor-title::placeholder { color:var(--secondary); }
@@ -1182,7 +1185,7 @@ reset('many');
     <section class="list" aria-label="条目列表">
       <div class="list-heading">
         <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
-        <h1 id="list-title">全部</h1>
+        <h1 id="list-title"><span class="list-title-scope" id="list-title-scope" hidden>回收站 <span aria-hidden="true">›</span></span><span class="list-title-name" id="list-title-name">全部</span></h1>
         <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
         <div class="recycle-actions" id="recycle-actions" hidden>
           <button class="text-action" id="empty-recycle" type="button">清空回收站…</button>
@@ -1341,7 +1344,13 @@ drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
 const groupTones=['sky','amber','mint','rose'];
 const groups=[{id:'work',name:'工作',tone:'sky'},{id:'empty',name:'空分组',tone:'amber'},{id:'infra',name:'运维',tone:'mint',tags:['基础设施']}];
-const recycledGroups = [{id:'recycled-project',name:'归档项目',tone:'mint'}];
+const recycledGroups = [
+ {id:'recycled-project', name:'归档项目', tone:'mint'},
+ {id:'recycled-2026', parent:'recycled-project', name:'2026', tone:'sky'},
+ {id:'recycled-handoff', parent:'recycled-2026', name:'运维交接', tone:'amber'},
+ {id:'recycled-services', parent:'recycled-handoff', name:'外部服务', tone:'rose'},
+ {id:'recycled-access', parent:'recycled-services', name:'供应商远程接入与账号轮换记录', tone:'mint'},
+];
 const entries=[
  {id:1,title:'Atlas 账号',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'个人'},
  {id:2,title:'Aurora 控制台',titleKey:'AURORA',icon:'key',tone:'mint',image:'custom',favorite:false,created:'2026-10-24',modified:'2026-11-09',tag:'工作'},
@@ -1353,14 +1362,15 @@ const entries=[
  {id:8,title:'Keelune 账号',titleKey:'KEELUNE',icon:'key',tone:'amber',image:'brand',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
  {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'},
  {id:10,title:'旧项目账号',titleKey:'JIU',icon:'key',tone:'mint',favorite:false,created:'2026-06-10',modified:'2026-08-01',tag:'工作',group:'old-project',previousGroupName:'旧项目'},
- {id:11,title:'归档服务账号',titleKey:'GUIDANG',icon:'key',tone:'amber',favorite:false,created:'2026-06-08',modified:'2026-07-22',group:'infra'}
+ {id:11,title:'归档服务账号',titleKey:'GUIDANG',icon:'key',tone:'amber',favorite:false,created:'2026-06-08',modified:'2026-07-22',group:'infra'},
+ {id:12,title:'远程接入账号',titleKey:'YUANCHENG',icon:'key',tone:'mint',favorite:false,created:'2026-06-03',modified:'2026-07-18',group:'infra'}
 ].map(e=>({
  group:'work',...e,username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
  password:'synthetic-only',url:'https://example.invalid',
  notes:'用于登录演示工作区。',tags:e.tag ? [e.tag] : [],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',tag:null,active:1,order:'title',descending:false,query:'',access:$('#access').value};
-const recycle = new Map([[10,'recycle'],[11,'recycled-project']]);
+const recycle = new Map([[10,'recycle'],[11,'recycled-project'],[12,'recycled-access']]);
 const recycledGroupFor = section => recycledGroups.find(group => group.id === section);
 const isRecycleSection = section => section === 'recycle' || recycledGroupFor(section) != null;
 const recycleLocationName = section => ['回收站', recycledGroupFor(section)?.name].filter(Boolean).join(' › ');
@@ -1407,6 +1417,14 @@ const badge = (entry, variant = '') => entry.image
   `<span class="badge ${entry.tone} ${variant}"><svg class="entry-art" viewBox="0 0 32 32" aria-hidden="true">${entryArt[entry.icon]}</svg></span>`;
 const escapeText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const locationName=id=>['个人密码库',groups.find(group=>group.id===id)?.name].filter(Boolean).join(' › ');
+const indexGroups = items => new Map(items.map(group => [group.id, group]));
+function groupPath(group, index, root) {
+  const names = [];
+  for (let current = group; current; current = index.get(current.parent)) names.push(current.name);
+  if (root) names.push(root);
+  return names.reverse();
+}
+const recycleFullPath = section => groupPath(recycledGroupFor(section), indexGroups(recycledGroups), '回收站').join(' › ');
 function recycleOrigin(entry) {
   if (!entry.group) return '密码库根目录';
   const group = groups.find(item => item.id === entry.group);
@@ -1454,17 +1472,20 @@ function showClipboardPreview(title, field) {
 window.addEventListener('hashchange', () => {
   if (location.hash !== '#dashboard') { clearClipboardPreview(); dismissDeleteNotice(); }
 });
-function renderGroupList(container, items) {
+function renderGroupList(container, items, root) {
  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.nav : null;
+ const index = indexGroups(items);
  const groupButtons=items.map(group=>{
+   const path = groupPath(group, index, root);
    const button=document.createElement('button');
    button.type='button';
    button.className='nav-item';
    button.dataset.nav=group.id;
    button.dataset.tip=group.name;
-   button.title=group.name;
+   button.title=path.join(' › ');
+   button.style.setProperty('--group-indent', `${Math.min(path.length - 1, 3) * 14}px`);
    button.setAttribute('aria-pressed',String(state.section===group.id));
-   button.setAttribute('aria-label',`分组：${group.name}`);
+   button.setAttribute('aria-label',`分组：${button.title}`);
    button.innerHTML='<span class="nav-icon tonal" aria-hidden="true">'+svg('folder')+'</span><span class="nav-label"></span>';
    button.firstElementChild.classList.add(group.tone);
    button.lastElementChild.textContent=group.name;
@@ -1480,7 +1501,8 @@ function renderSort(){
 function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
 function render(){
  const atRecycleRoot = state.section === 'recycle';
- const inRecycle = isRecycleSection(state.section);
+ const recycledGroup = recycledGroupFor(state.section);
+ const inRecycle = atRecycleRoot || recycledGroup != null;
  const containsRecycledContent = hasRecycleContent();
  const activeEntries = entries.filter(entry => !recycle.has(entry.id));
  $('#all-count').textContent=activeEntries.length;
@@ -1491,14 +1513,17 @@ function render(){
  renderGroupList($('#group-list'), groups);
  const recycledGroupList = $('#recycled-group-list');
  recycledGroupList.hidden = recycledGroups.length === 0;
- renderGroupList(recycledGroupList, recycledGroups);
+ renderGroupList(recycledGroupList, recycledGroups, '回收站');
  renderSort();
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
  const listTitle = $('#list-title');
- listTitle.textContent = inRecycle ? recycleLocationName(state.section) :
+ const title = inRecycle ? (recycledGroup?.name ?? '回收站') :
    (group?.name ?? {all:'全部',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
- listTitle.title = listTitle.textContent;
+ $('#list-title-scope').hidden = !recycledGroup;
+ $('#list-title-name').textContent = title;
+ listTitle.title = inRecycle ? recycleFullPath(state.section) : group ? groupPath(group, indexGroups(groups)).join(' › ') : title;
+ listTitle.setAttribute('aria-label', listTitle.title);
  const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
  const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
@@ -1571,7 +1596,9 @@ function renderDetail() {
   find('#editor-badge').innerHTML = badge(entry);
   const recycleSection = recycle.get(entry.id);
   const recycled = recycleSection != null;
-  find('#editor-location').textContent = recycled ? recycleLocationName(recycleSection) : locationName(entry.group);
+  const entryLocation = find('#editor-location');
+  entryLocation.textContent = recycled ? recycleLocationName(recycleSection) : locationName(entry.group);
+  if (recycled) entryLocation.title = recycleFullPath(recycleSection);
   const writable = state.access === 'write';
   find('.entry-actions').innerHTML =
     '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
