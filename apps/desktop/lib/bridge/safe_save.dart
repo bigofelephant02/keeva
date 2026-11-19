@@ -230,18 +230,35 @@ Future<T> withWriteAccess<T>(
   SafeWriteAccess access,
   Future<T> Function() run,
 ) async {
-  var completed = false;
-  try {
-    final result = await run();
-    completed = true;
-    return result;
-  } finally {
-    try {
-      await closeWriteAccess(session, access);
-    } on Exception {
-      // Preserve the operation's failure, especially an uncertain commit.
-      if (completed) rethrow;
-    }
+  late T value;
+  late (Object, StackTrace) operationError, releaseError;
+  final outcome = await frb.withWriteScope(
+    operation: () async {
+      try {
+        value = await run();
+        return true;
+      } catch (error, trace) {
+        operationError = (error, trace);
+        return false;
+      }
+    },
+    release: () async {
+      try {
+        await closeWriteAccess(session, access);
+        return true;
+      } catch (error, trace) {
+        releaseError = (error, trace);
+        return false;
+      }
+    },
+  );
+  switch (outcome) {
+    case frb.BridgeWriteScopeOutcome.completed:
+      return value;
+    case frb.BridgeWriteScopeOutcome.operationFailed:
+      Error.throwWithStackTrace(operationError.$1, operationError.$2);
+    case frb.BridgeWriteScopeOutcome.releaseFailed:
+      Error.throwWithStackTrace(releaseError.$1, releaseError.$2);
   }
 }
 

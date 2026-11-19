@@ -1,6 +1,13 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart';
+import '../bridge/history.dart' show historyReadError;
+
+typedef HistoryMutationInputs = ({
+  BridgeHistoryMutationTarget target,
+  Future<bool> Function()? renew,
+  void Function(BridgeSessionWriteState) observe,
+});
 
 /// A UI reference to the Rust receipt; retries never reconstruct business state.
 class AcceptedMutationSaveCoordinator {
@@ -44,6 +51,7 @@ class AcceptedMutationSaveCoordinator {
   }
 
   Future<bool> run({
+    HistoryMutationInputs? history,
     required bool Function() isCurrent,
     required Future<int> Function() execute,
     required Future<void> Function(int) save,
@@ -52,38 +60,83 @@ class AcceptedMutationSaveCoordinator {
   }) async {
     Object? failure;
     StackTrace? trace;
-    final result = await _core.run(
-      staged: staged,
-      execute: () async {
-        try {
-          return BridgeMutationExecution(
-            revision: BigInt.from(await execute()),
-          );
-        } catch (error, stack) {
-          failure = error;
-          trace = stack;
-          return BridgeMutationExecution(
-            failure: error is PlatformException
-                ? error.code
-                : error is UnimplementedError
-                    ? 'unavailable'
-                    : 'unknown',
-          );
-        }
-      },
-      save: (revision) async {
-        try {
-          await save(revision.toInt());
-          return true;
-        } catch (error, stack) {
-          failure = error;
-          trace = stack;
-          return false;
-        }
-      },
-      accepted: (revision) => onAccepted?.call(revision.toInt()),
-      isCurrent: isCurrent,
-    );
+    Future<BridgeMutationExecution> submit() async {
+      try {
+        return BridgeMutationExecution(revision: BigInt.from(await execute()));
+      } catch (error, stack) {
+        failure = error;
+        trace = stack;
+        return BridgeMutationExecution(
+          failure: error is PlatformException
+              ? error.code
+              : error is UnimplementedError
+              ? 'unavailable'
+              : 'unknown',
+        );
+      }
+    }
+
+    Future<bool> persist(BigInt revision) async {
+      try {
+        await save(revision.toInt());
+        return true;
+      } catch (error, stack) {
+        failure = error;
+        trace = stack;
+        return false;
+      }
+    }
+
+    void notify(BigInt revision) => onAccepted?.call(revision.toInt());
+    final bool result;
+    if (history == null) {
+      result = await _core.run(
+        staged: staged,
+        execute: submit,
+        save: persist,
+        accepted: notify,
+        isCurrent: isCurrent,
+      );
+    } else {
+      try {
+        final outcome = await _core.runHistory(
+          target: history.target,
+          execute: submit,
+          save: persist,
+          accepted: notify,
+          isCurrent: isCurrent,
+          renew: () async {
+            try {
+              return await history.renew?.call() ?? false;
+            } catch (error, stack) {
+              failure = error;
+              trace = stack;
+              return false;
+            }
+          },
+          observe: (state) async {
+            if (!isCurrent()) return false;
+            try {
+              history.observe(state);
+              return true;
+            } catch (error, stack) {
+              failure = error;
+              trace = stack;
+              return false;
+            }
+          },
+        );
+        result = switch (outcome) {
+          BridgeHistoryRunResult.saved => true,
+          BridgeHistoryRunResult.incomplete => false,
+          BridgeHistoryRunResult.needsAuthorization => throw PlatformException(code: 'history_authorization'),
+          BridgeHistoryRunResult.acceptedNeedsAuthorization => throw PlatformException(code: 'history_save_authorization'),
+        };
+      } on BridgeReadError catch (error) {
+        if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+        throw historyReadError(error);
+      }
+    }
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return result;
   }

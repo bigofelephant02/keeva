@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
+import 'entry_workspace.dart' show requireEditorBaseRevision;
 import 'safe_save.dart';
 
 const _maximum = 0x7fffffffffffffff;
@@ -71,11 +72,11 @@ Future<int> changeMasterPasswordCandidate(
       code: 'master_password_required',
       message: '请输入有效的新主密码',
     );
-  if (expected.epoch != BigInt.from(session.epoch) ||
-      !_bounded(expected.revision) ||
-      !expected.isClean) {
-    throw PlatformException(code: 'dirty', message: '请先保存或处理尚未写入的修改，再更改主密码');
-  }
+  requireEditorBaseRevision(
+    session, expected, observed: null,
+    dirtyMessage: '请先保存或处理尚未写入的修改，再更改主密码',
+    changedMessage: '密码库状态已改变，请刷新后重试',
+  );
   final scope = await prepareSafeWriteScope(
     session,
     isCurrent: isCurrent,
@@ -91,12 +92,6 @@ Future<int> changeMasterPasswordCandidate(
       policy: policy,
     );
     _current(isCurrent);
-    if (state.epoch != expected.epoch ||
-        state.phase != frb.BridgeSavePhase.dirty ||
-        state.revision != expected.revision + BigInt.one ||
-        !_bounded(state.revision) ||
-        state.savedRevision != expected.savedRevision)
-      throw _unconfirmed();
     return state.revision.toInt();
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);

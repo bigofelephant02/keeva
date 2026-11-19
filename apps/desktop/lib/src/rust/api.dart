@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `prepare_workspace_submission`, `project_host_state`, `release_one`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -72,6 +72,20 @@ Future<String> vaultSourceFormat({
 }) => RustLib.instance.api.crateApiVaultSourceFormat(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
+);
+
+BridgeMutationObservation observeSessionMutation({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+  BigInt? acceptedRevision,
+  required bool markUnconfirmed,
+}) => RustLib.instance.api.crateApiObserveSessionMutation(
+  host: host,
+  session: session,
+  epoch: epoch,
+  acceptedRevision: acceptedRevision,
+  markUnconfirmed: markUnconfirmed,
 );
 
 Future<BridgeSessionWriteState> querySessionWriteState({
@@ -392,10 +406,18 @@ Future<BridgeSaveState> querySaveState({
 }) => RustLib.instance.api.crateApiQuerySaveState(request: request);
 
 Future<BridgeSaveState?> prepareCredentialChange({
+  required BigInt host,
+  required BigInt session,
+  required BigInt epoch,
+  required FutureOr<bool> Function() renew,
   required FutureOr<BridgeSaveState?> Function() read,
   required FutureOr<bool> Function(BigInt) save,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareCredentialChange(
+  host: host,
+  session: session,
+  epoch: epoch,
+  renew: renew,
   read: read,
   save: save,
   isCurrent: isCurrent,
@@ -431,14 +453,12 @@ Future<BridgeStructuralHistory> queryStructuralHistory({
 
 Future<BridgeSaveState> executeStructuralHistory({
   required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BigInt cursor,
+  required BridgeStructuralHistory expected,
   required BridgeStructuralHistoryDirection direction,
   required BridgeSafeSavePolicy policy,
 }) => RustLib.instance.api.crateApiExecuteStructuralHistory(
   request: request,
-  expectedRevision: expectedRevision,
-  cursor: cursor,
+  expected: expected,
   direction: direction,
   policy: policy,
 );
@@ -1282,6 +1302,16 @@ Future<BridgeCreationSubmission> submitCreationFlow({
   isCurrent: isCurrent,
 );
 
+/// Always return the borrowed OS grant. An uncertain operation result retains
+/// priority over a secondary release error on every platform.
+Future<BridgeWriteScopeOutcome> withWriteScope({
+  required FutureOr<bool> Function() operation,
+  required FutureOr<bool> Function() release,
+}) => RustLib.instance.api.crateApiWithWriteScope(
+  operation: operation,
+  release: release,
+);
+
 Future<BridgeSaveHandoffResult> runSaveHandoff({
   required BigInt host,
   required BigInt session,
@@ -1631,6 +1661,16 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
     required FutureOr<BridgeMutationExecution> Function() execute,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
+  Future<BridgeHistoryRunResult> runHistory({
+    required BridgeHistoryMutationTarget target,
+    required FutureOr<bool> Function() renew,
+    required FutureOr<BridgeMutationExecution> Function() execute,
+    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<void> Function(BigInt) accepted,
+    required FutureOr<bool> Function(BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,
   });
 }
@@ -3234,6 +3274,49 @@ class BridgeHistoryField {
           value == other.value;
 }
 
+class BridgeHistoryMutationTarget {
+  final BigInt host;
+  final BigInt session;
+  final BigInt epoch;
+  final String entryId;
+  final bool deleting;
+  final BigInt index;
+  final BigInt revision;
+
+  const BridgeHistoryMutationTarget({
+    required this.host,
+    required this.session,
+    required this.epoch,
+    required this.entryId,
+    required this.deleting,
+    required this.index,
+    required this.revision,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      session.hashCode ^
+      epoch.hashCode ^
+      entryId.hashCode ^
+      deleting.hashCode ^
+      index.hashCode ^
+      revision.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistoryMutationTarget &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          session == other.session &&
+          epoch == other.epoch &&
+          entryId == other.entryId &&
+          deleting == other.deleting &&
+          index == other.index &&
+          revision == other.revision;
+}
+
 class BridgeHistoryPage {
   final BigInt epoch;
   final BigInt revision;
@@ -3267,6 +3350,13 @@ class BridgeHistoryPage {
           total == other.total &&
           offset == other.offset &&
           history == other.history;
+}
+
+enum BridgeHistoryRunResult {
+  saved,
+  incomplete,
+  needsAuthorization,
+  acceptedNeedsAuthorization,
 }
 
 class BridgeHistorySummary {
@@ -3430,6 +3520,31 @@ enum BridgeMutationFailureKind {
   acceptedSaveUnconfirmed,
   acceptedSaveFailed,
   submissionFailed,
+}
+
+class BridgeMutationObservation {
+  final bool blocked;
+  final bool pending;
+  final bool newlyAccepted;
+
+  const BridgeMutationObservation({
+    required this.blocked,
+    required this.pending,
+    required this.newlyAccepted,
+  });
+
+  @override
+  int get hashCode =>
+      blocked.hashCode ^ pending.hashCode ^ newlyAccepted.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeMutationObservation &&
+          runtimeType == other.runtimeType &&
+          blocked == other.blocked &&
+          pending == other.pending &&
+          newlyAccepted == other.newlyAccepted;
 }
 
 enum BridgeMutationRetryAction { submit, persistAccepted, requireConfirmation }
@@ -4254,7 +4369,8 @@ enum BridgeStructuralActionKind {
 }
 
 class BridgeStructuralHistory {
-  final BigInt epoch;
+  final BigInt binding;
+  final BridgeSafeSaveRequest scope;
   final BigInt revision;
   final BigInt savedRevision;
   final BigInt cursor;
@@ -4268,7 +4384,8 @@ class BridgeStructuralHistory {
   final BridgeStructuralHistoryBlocked blocked;
 
   const BridgeStructuralHistory({
-    required this.epoch,
+    required this.binding,
+    required this.scope,
     required this.revision,
     required this.savedRevision,
     required this.cursor,
@@ -4284,7 +4401,8 @@ class BridgeStructuralHistory {
 
   @override
   int get hashCode =>
-      epoch.hashCode ^
+      binding.hashCode ^
+      scope.hashCode ^
       revision.hashCode ^
       savedRevision.hashCode ^
       cursor.hashCode ^
@@ -4302,7 +4420,8 @@ class BridgeStructuralHistory {
       identical(this, other) ||
       other is BridgeStructuralHistory &&
           runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
+          binding == other.binding &&
+          scope == other.scope &&
           revision == other.revision &&
           savedRevision == other.savedRevision &&
           cursor == other.cursor &&
@@ -4821,3 +4940,5 @@ class BridgeWorkspaceWriteGrant {
           revision == other.revision &&
           newlyObservedWritable == other.newlyObservedWritable;
 }
+
+enum BridgeWriteScopeOutcome { completed, operationFailed, releaseFailed }

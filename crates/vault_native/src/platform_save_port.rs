@@ -5,21 +5,17 @@ use std::sync::atomic::AtomicUsize;
 mod structural_history;
 #[path = "local/typed_mutations.rs"]
 mod typed_mutations;
-pub(crate) use structural_history::{
-    execute_structural_history_typed, query_structural_history_typed,
-};
-pub(crate) use typed_mutations::perform_mutation;
+pub(crate) use structural_history::query_structural_history_typed;
+pub(crate) use typed_mutations::with_mutation_session;
 
 #[path = "local/master_password.rs"]
 mod master_password;
-pub(crate) use master_password::{change_master_password_typed, query_save_state_typed};
+pub(crate) use master_password::query_save_state_typed;
 
 #[path = "local/attachment_staging.rs"]
 mod attachment_staging;
-#[path = "local/entry_workspace.rs"]
-mod entry_workspace;
+pub(crate) use attachment_staging::borrow as borrow_attachments;
 pub(crate) use attachment_staging::discard as discard_staged_attachments_typed;
-pub(crate) use entry_workspace::commit_entry_workspace_typed;
 pub(crate) fn attachment_lifecycle<T>(action: impl FnOnce() -> T) -> T {
     attachment_staging::lifecycle(action)
 }
@@ -63,10 +59,7 @@ struct Registration {
 }
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
 #[cfg(test)]
-thread_local! {
-    // Deterministic transaction-gap injection, absent from every product build.
-    static BEFORE_PREPARE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
-}
+use crate::mutation_admission::BEFORE_PREPARE;
 
 fn withdraw(registration: &Registration) {
     *registration
@@ -369,32 +362,6 @@ fn exact_registration(
     }
     Ok(r.clone())
 }
-fn read_checked_original(
-    context: &Context,
-    original: &mut OriginalScope<'_>,
-    authority: u64,
-    revision: u64,
-) -> Result<vault_application::storage::EncryptedSnapshot, Status> {
-    original.fence.preliminary = Some((
-        context.host.clone(),
-        context.token,
-        context.binding,
-        authority,
-        revision,
-    ));
-    let original = original
-        .read(&context.file, &context.name)
-        .map_err(storage)?;
-    context
-        .host
-        .save_check_base(context.binding, &original)
-        .map_err(|error| {
-            eprintln!("[save-conflict] stage=base-check");
-            crate::safe_save_flow::base_error(error)
-        })?;
-    Ok(original)
-}
-
 /// The backup scope must be borrowed from the active platform invocation.
 unsafe fn ensure_scoped_backup(
     backup: KlLocalScope,

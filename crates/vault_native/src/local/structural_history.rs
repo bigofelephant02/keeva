@@ -1,7 +1,7 @@
 //! Exact-session structural history transport. Core owns receipts and stack state.
 use super::*;
-use crate::api::{BridgeSafeSavePolicy, BridgeSafeSaveRequest, BridgeStructuralHistoryDirection};
-use vault_application::save::{StructuralDirection, StructuralHistoryState};
+use crate::api::BridgeSafeSaveRequest;
+use vault_application::save::StructuralHistoryState;
 #[cfg(test)]
 thread_local! {
     pub(super) static AFTER_QUERY_READ: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
@@ -22,108 +22,4 @@ pub(crate) fn query_structural_history_typed(
     }
     validate(&r)?;
     Ok(state)
-}
-pub(crate) fn execute_structural_history_typed(
-    request: &BridgeSafeSaveRequest,
-    expected_revision: u64,
-    cursor: u64,
-    direction: BridgeStructuralHistoryDirection,
-    policy: &BridgeSafeSavePolicy,
-) -> Result<SaveStatus, Status> {
-    requested_scopes(policy)?;
-    let r = exact_registration(request)?;
-    let c = validate(&r)?;
-    let direction = match direction {
-        BridgeStructuralHistoryDirection::Undo => StructuralDirection::Undo,
-        BridgeStructuralHistoryDirection::Redo => StructuralDirection::Redo,
-    };
-    let high_risk = c
-        .host
-        .structural_history_requires_snapshot(
-            c.token,
-            c.binding,
-            expected_revision,
-            direction,
-            cursor,
-        )
-        .map_err(Status::from)?;
-    let now = if high_risk {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|_| Status::Internal)?
-            .as_secs()
-    } else {
-        0
-    };
-    let mut accepted = None;
-    invoke(
-        &r,
-        if high_risk { 7 } else { 3 },
-        true,
-        |vault, recovery, backup| {
-            let mut original_scope = unsafe { OriginalScope::borrow(vault)? };
-            let original =
-                read_checked_original(&c, &mut original_scope, r.authority, expected_revision)?;
-            if high_risk {
-                unsafe {
-                    ensure_scoped_backup(
-                        backup,
-                        &original_scope.fence,
-                        c.id,
-                        policy.retention_limit as usize,
-                        now,
-                        vault_application::backup::BackupKind::HighRisk,
-                        &original.bytes,
-                    )
-                }?;
-            }
-            drop(original);
-            let (rfd, rfence) = unsafe { scope(recovery)? };
-            let store = c.recovery.bind(rfd, &rfence).map_err(storage)?;
-            let tracked = Tracked {
-                inner: &store,
-                error: AtomicU32::new(0),
-            };
-            let plan = c
-                .host
-                .structural_inverse_recoverable(
-                    c.token,
-                    c.binding,
-                    expected_revision,
-                    direction,
-                    cursor,
-                    c.id,
-                    &tracked,
-                )
-                .map_err(|error| {
-                    let io = tracked.error.load(Ordering::Relaxed);
-                    if io == 0 {
-                        rfence.error(error.into())
-                    } else if io == 9 {
-                        Status::ResourceLimit
-                    } else if io == 10 {
-                        Status::Conflict
-                    } else {
-                        rfence.error(Status::RecoveryRequired)
-                    }
-                })?;
-            accepted = Some(
-                c.host
-                    .save_cancel_prepared_status(plan.ticket)
-                    .map_err(Status::from)?,
-            );
-            Ok(())
-        },
-    )?;
-    validate(&r).map_err(|_| Status::CommitUncertain)?;
-    let accepted = accepted.ok_or(Status::CommitUncertain)?;
-    if accepted.revision
-        != expected_revision
-            .checked_add(1)
-            .ok_or(Status::ResourceLimit)?
-        || accepted.phase != SavePhase::Dirty
-    {
-        return Err(Status::CommitUncertain);
-    }
-    Ok(accepted)
 }

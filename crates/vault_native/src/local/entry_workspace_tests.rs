@@ -494,8 +494,7 @@ fn workspace_group_only_move_keeps_structural_undo_but_mixed_edit_is_one_history
             assert!(history.can_undo);
             let accepted = crate::api::execute_structural_history(
                 f.request(),
-                history.revision,
-                history.cursor,
+                &history,
                 BridgeStructuralHistoryDirection::Undo,
                 BridgeSafeSavePolicy {
                     automatic_enabled: false,

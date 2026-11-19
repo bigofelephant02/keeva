@@ -25,7 +25,8 @@ frb.BridgeStructuralHistory history({
   frb.BridgeStructuralHistoryBlocked blocked =
       frb.BridgeStructuralHistoryBlocked.none,
 }) => frb.BridgeStructuralHistory(
-  epoch: BigInt.from(epoch),
+  binding: BigInt.from(17),
+  scope: frb.BridgeSafeSaveRequest(hostHandle: BigInt.two, writer: BigInt.from(17), sessionHandle: BigInt.one, epoch: BigInt.from(epoch), registration: BigInt.from(23)),
   revision: BigInt.from(revision),
   savedRevision: BigInt.from(saved),
   cursor: BigInt.from(cursor),
@@ -42,7 +43,6 @@ frb.BridgeStructuralHistory history({
 class UndoApi extends SyntheticRustApi {
   late frb.BridgeStructuralHistory state = history();
   int executions = 0;
-  frb.BridgeSaveState? response;
   frb.BridgeSaveError? failure;
   void Function()? completing;
   @override
@@ -56,8 +56,7 @@ class UndoApi extends SyntheticRustApi {
   @override
   Future<frb.BridgeSaveState> crateApiExecuteStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BigInt cursor,
+    required frb.BridgeStructuralHistory expected,
     required frb.BridgeStructuralHistoryDirection direction,
     required frb.BridgeSafeSavePolicy policy,
   }) async {
@@ -67,15 +66,14 @@ class UndoApi extends SyntheticRustApi {
     expect(request.sessionHandle, BigInt.one);
     expect(request.epoch, BigInt.one);
     expect(request.registration, BigInt.from(23));
-    expect(expectedRevision, BigInt.from(7));
-    expect(cursor, BigInt.from(9));
+    expect(expected.revision, BigInt.from(7));
+    expect(expected.cursor, BigInt.from(9));
     expect(direction, frb.BridgeStructuralHistoryDirection.undo);
     expect(policy.automaticEnabled, false);
     expect(policy.retentionLimit, 6);
     if (failure != null) throw failure!;
     completing?.call();
-    return response ??
-        frb.BridgeSaveState(
+    return frb.BridgeSaveState(
           epoch: BigInt.one,
           revision: BigInt.from(8),
           savedRevision: BigInt.from(7),
@@ -138,74 +136,16 @@ void main() {
     );
     expect(api.executions, 1);
   });
-  for (final state in [
-    history(epoch: 2),
-    history(cursor: -1),
-    history(saved: 8),
-    history(revision: -1),
-  ]) {
-    test('invalid query proof rejected ${state.hashCode}', () async {
-      api.state = state;
-      await expectLater(
-        readStructuralHistory(session, access: macosSafeWriteAccess, isCurrent: () => current),
-        throwsA(isA<PlatformException>()),
-      );
-    });
-  }
-  for (final blocked in [
-    frb.BridgeStructuralHistoryBlocked.unsavedChanges,
-    frb.BridgeStructuralHistoryBlocked.commitUncertain,
-  ]) {
-    test('blocked $blocked never executes an inverse', () async {
-      await expectLater(
-        executeStructuralHistory(
-          session,
-          history(blocked: blocked),
-          frb.BridgeStructuralHistoryDirection.undo,
-          access: macosSafeWriteAccess,
-          isCurrent: () => current,
-        ),
-        throwsA(isA<PlatformException>()),
-      );
-      expect(api.executions, 0);
-    });
-  }
-  test('staged operation cannot execute again', () async {
+  test('uncertain Rust receipt is surfaced without replay', () async {
+    api.failure = frb.BridgeSaveError.commitUncertain;
     await expectLater(
       executeStructuralHistory(
-        session,
-        history(pending: true),
-        frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
+        session, history(), frb.BridgeStructuralHistoryDirection.undo,
+        access: macosSafeWriteAccess, isCurrent: () => current,
       ),
-      throwsA(isA<PlatformException>()),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
-    expect(api.executions, 0);
-  });
-  test('foreign revision cannot acknowledge this inverse', () async {
-    api.response = frb.BridgeSaveState(
-      epoch: BigInt.one,
-      revision: BigInt.from(9),
-      savedRevision: BigInt.from(7),
-      phase: frb.BridgeSavePhase.dirty,
-    );
-    await expectLater(
-      executeStructuralHistory(
-        session,
-        history(),
-        frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
-      ),
-      throwsA(
-        isA<PlatformException>().having(
-          (e) => e.code,
-          'code',
-          'undo_unconfirmed',
-        ),
-      ),
-    );
+    expect(api.executions, 1);
   });
   test('lock during execute rejects late result', () async {
     api.completing = () => current = false;

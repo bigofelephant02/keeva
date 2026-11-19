@@ -6,7 +6,7 @@ use crate::{api::BridgeSafeSaveRequest, attachment_stage_store as store};
 pub(super) use store::contains_for_test;
 pub(super) use store::{clear_host, clear_registration, clear_session, lifecycle};
 
-pub(super) fn borrow(
+pub(crate) fn borrow(
     request: &BridgeSafeSaveRequest,
     tokens: &[String],
 ) -> Result<store::AttachmentLease, Status> {

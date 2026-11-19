@@ -528,6 +528,9 @@ impl CoreHost {
         let (ticket, expected, reservation, original_phase, next_revision) = {
             let mut state = self.state()?;
             Self::check_document(&state, token, &document)?;
+            if session(&state, token)?.mutation_receipts.unconfirmed {
+                return Err(CoreError::Conflict);
+            }
             let current = binding(&state, id, token)?;
             if expected_revision.is_some_and(|revision| revision != current.revision) {
                 return Err(CoreError::Conflict);

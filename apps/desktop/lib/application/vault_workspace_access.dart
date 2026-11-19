@@ -489,7 +489,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required int revision,
     required bool deleting,
     required bool Function() isCommandCurrent,
-    required Future<String?> Function(bool staged) prepare,
+    required void Function(core.BridgeSessionWriteState) observe,
     required void Function() onAccepted,
     required Future<void> Function(int revision) saveRevision,
     required void Function() onConflict,
@@ -497,11 +497,15 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) {
     bool current() => active && isCommandCurrent();
     return mutation.apply(
-      index: index,
-      revision: revision,
+      inputs: (
+        target: core.BridgeHistoryMutationTarget(
+          host: BigInt.from(session.host), session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch),
+          entryId: id, index: BigInt.from(index), revision: BigInt.from(revision), deleting: deleting,
+        ),
+        observe: observe, renew: authorizeWrite,
+      ),
       deleting: deleting,
       isCurrent: current,
-      prepare: prepare,
       execute: (recordAccepted) => _mutateHistory(
         id, revision, index, deleting: deleting, isSelected: current,
         recordAccepted: recordAccepted,
@@ -537,6 +541,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     }
     try {
       final state = await core.prepareCredentialChange(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        renew: () async {
+          try {
+            return await authorizeWrite?.call() ?? false;
+          } catch (error, stack) {
+            observe(error, stack);
+            return false;
+          }
+        },
         read: () async {
           try {
             return await credentialState(isCommandCurrent: current);

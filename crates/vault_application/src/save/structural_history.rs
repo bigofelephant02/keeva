@@ -100,6 +100,7 @@ pub enum StructuralDirection {
 }
 #[derive(Debug, Clone, Copy)]
 pub struct StructuralHistoryState {
+    pub binding: u64,
     pub revision: u64,
     pub saved_revision: u64,
     pub cursor: u64,
@@ -231,6 +232,7 @@ impl HistoryLedger {
             && status.is_clean_at(status.revision)
             && self.pending.is_none();
         StructuralHistoryState {
+            binding: status.binding,
             revision: status.revision,
             saved_revision: status.saved_revision,
             cursor: self.cursor,

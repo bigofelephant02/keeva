@@ -534,6 +534,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeHistoryMutationTarget
+  dco_decode_box_autoadd_bridge_history_mutation_target(dynamic raw);
+
+  @protected
   BridgeMetadataScope dco_decode_box_autoadd_bridge_metadata_scope(dynamic raw);
 
   @protected
@@ -606,6 +610,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeStructuralActionKind
   dco_decode_box_autoadd_bridge_structural_action_kind(dynamic raw);
+
+  @protected
+  BridgeStructuralHistory dco_decode_box_autoadd_bridge_structural_history(
+    dynamic raw,
+  );
 
   @protected
   BridgeTotpMetadata dco_decode_box_autoadd_bridge_totp_metadata(dynamic raw);
@@ -877,7 +886,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeHistoryField dco_decode_bridge_history_field(dynamic raw);
 
   @protected
+  BridgeHistoryMutationTarget dco_decode_bridge_history_mutation_target(
+    dynamic raw,
+  );
+
+  @protected
   BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw);
+
+  @protected
+  BridgeHistoryRunResult dco_decode_bridge_history_run_result(dynamic raw);
 
   @protected
   BridgeHistorySummary dco_decode_bridge_history_summary(dynamic raw);
@@ -904,6 +921,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeMutationFailureKind dco_decode_bridge_mutation_failure_kind(
     dynamic raw,
   );
+
+  @protected
+  BridgeMutationObservation dco_decode_bridge_mutation_observation(dynamic raw);
 
   @protected
   BridgeMutationRetryAction dco_decode_bridge_mutation_retry_action(
@@ -1172,6 +1192,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeWorkspaceWriteGrant dco_decode_bridge_workspace_write_grant(
     dynamic raw,
   );
+
+  @protected
+  BridgeWriteScopeOutcome dco_decode_bridge_write_scope_outcome(dynamic raw);
 
   @protected
   double dco_decode_f_64(dynamic raw);
@@ -1695,6 +1718,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeHistoryMutationTarget
+  sse_decode_box_autoadd_bridge_history_mutation_target(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeMetadataScope sse_decode_box_autoadd_bridge_metadata_scope(
     SseDeserializer deserializer,
   );
@@ -1785,6 +1814,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeStructuralActionKind
   sse_decode_box_autoadd_bridge_structural_action_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeStructuralHistory sse_decode_box_autoadd_bridge_structural_history(
     SseDeserializer deserializer,
   );
 
@@ -2138,7 +2172,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeHistoryMutationTarget sse_decode_bridge_history_mutation_target(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeHistoryPage sse_decode_bridge_history_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeHistoryRunResult sse_decode_bridge_history_run_result(
     SseDeserializer deserializer,
   );
 
@@ -2173,6 +2217,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeMutationFailureKind sse_decode_bridge_mutation_failure_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeMutationObservation sse_decode_bridge_mutation_observation(
     SseDeserializer deserializer,
   );
 
@@ -2533,6 +2582,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeWorkspaceWriteGrant sse_decode_bridge_workspace_write_grant(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeWriteScopeOutcome sse_decode_bridge_write_scope_outcome(
     SseDeserializer deserializer,
   );
 
@@ -3454,6 +3508,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_history_mutation_target(
+    BridgeHistoryMutationTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_metadata_scope(
     BridgeMetadataScope self,
     SseSerializer serializer,
@@ -3558,6 +3618,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_structural_action_kind(
     BridgeStructuralActionKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_structural_history(
+    BridgeStructuralHistory self,
     SseSerializer serializer,
   );
 
@@ -4000,8 +4066,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_history_mutation_target(
+    BridgeHistoryMutationTarget self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_history_page(
     BridgeHistoryPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_history_run_result(
+    BridgeHistoryRunResult self,
     SseSerializer serializer,
   );
 
@@ -4050,6 +4128,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_mutation_failure_kind(
     BridgeMutationFailureKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_mutation_observation(
+    BridgeMutationObservation self,
     SseSerializer serializer,
   );
 
@@ -4500,6 +4584,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_workspace_write_grant(
     BridgeWorkspaceWriteGrant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_write_scope_outcome(
+    BridgeWriteScopeOutcome self,
     SseSerializer serializer,
   );
 

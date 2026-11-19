@@ -521,16 +521,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   bool loadingMoreWorkspaceAttachments = false;
   int? workspaceBaseRevision;
   String? workspaceAcceptedEntryId;
-  BridgeUnlockState? mutationBlockedSession;
-  bool get mutationBlocked =>
-      token != null && identical(token, mutationBlockedSession);
-  void requireConfirmedMutationState() {
-    if (mutationBlocked)
-      throw PlatformException(
-        code: 'mutation_unconfirmed',
-        message: '无法确认上次修改结果，请关闭后重新打开密码库核对',
-      );
-  }
+  bool mutationBlocked = false;
+  BridgeMutationObservation mutationView(BridgeUnlockState current, {int? revision, bool unconfirmed = false}) =>
+      observeSessionMutation(host: BigInt.from(current.host), session: BigInt.from(current.handle),
+          epoch: BigInt.from(current.epoch), acceptedRevision: revision == null ? null : BigInt.from(revision),
+          markUnconfirmed: unconfirmed);
 
   MutationSaveCoordinator mutationCoordinator(
     BridgeUnlockState? current,
@@ -542,7 +537,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           current != null &&
           identical(current, token)) {
         setState(() {
-          mutationBlockedSession = current;
+          try {
+            mutationBlocked = mutationView(current, unconfirmed: true).blocked;
+          } on BridgeReadError {
+            mutationBlocked = true;
+          }
           error = '无法确认修改结果，请关闭后重新打开密码库核对';
         });
       }
@@ -556,29 +555,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || current == null || !identical(current, token) || revision == null) {
       return false;
     }
-    // Keep the version even after clearing a saved receipt. A late response
-    // from the same session cannot make an older mutation pending again.
-    if (!recordNewerRevision(revision)) return false;
-    pendingWorkspaceSave = receipt;
-    return true;
-  }
-
-  bool recordNewerRevision(int revision) {
-    final latest = latestKnownMutationRevision;
-    if (latest != null && revision <= latest) return false;
-    latestKnownMutationRevision = revision;
-    return true;
-  }
-
-  void clearSavedMutation(AcceptedMutationSaveCoordinator? receipt) {
-    if (identical(receipt, pendingWorkspaceSave)) pendingWorkspaceSave = null;
+    try {
+      return mutationView(current, revision: revision).newlyAccepted;
+    } on BridgeReadError {
+      return false;
+    }
   }
 
   bool workspaceSubmissionBlocked = false;
   AcceptedMutationSaveCoordinator workspaceReceipt =
       AcceptedMutationSaveCoordinator();
-  AcceptedMutationSaveCoordinator? pendingWorkspaceSave;
-  int? latestKnownMutationRevision;
 
   bool get workspaceCreating => draftLifecycle.creating;
   DraftForm get draftForm => ref.read(draftFormProvider);
@@ -749,7 +735,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         !editing &&
         !leaving &&
         !dirty &&
-        pendingWorkspaceSave == null &&
         identical(structuralHistorySession, token) &&
         state != null &&
         !state.pending &&
@@ -1466,12 +1451,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     quickActionPresentation = null;
     quickError = null;
     quickStatusError = null;
-    mutationBlockedSession = null;
+    mutationBlocked = false;
     releaseUndoTextFocus();
     structuralHistory = null;
     structuralHistorySession = null;
-    pendingWorkspaceSave = null;
-    latestKnownMutationRevision = null;
     structuralQuery++;
     retireWorkspace();
     if (clearCreation) creationDialog.clear();
@@ -1746,7 +1729,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               dirty = true;
               authorized = false;
             });
-            requireConfirmedMutationState();
           },
           onRecoveredSave: (resume) {
             if (resume.saved) {
@@ -2719,25 +2701,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final state = await access.writeState(isCommandCurrent: isCurrent);
     if (!isCurrent()) return;
     observeWriteState(state);
-    final receipt = pendingWorkspaceSave;
-    final revision = receipt?.pendingRevision;
-    if (revision == null || state.dirty || state.needsRecovery) return;
-    // A lost reply can leave a receipt visible after Rust has saved it.
-    bool receiptIsCurrent() => isCurrent() && identical(receipt, pendingWorkspaceSave);
-    try {
-      final confirmed = await readCleanSessionWriteState(
-        access.session,
-        isCurrent: receiptIsCurrent,
-        expectedRevision: BigInt.from(revision),
-        conflictMessage: '修改版本已更新，请刷新后重试',
-      );
-      if (!receiptIsCurrent()) return;
-      clearSavedMutation(receipt);
-      observeWriteState(confirmed);
-      await refreshStructuralHistory();
-    } on PlatformException {
-      // A failed read cannot retire an unconfirmed receipt.
-    }
+    if (!state.dirty && !state.needsRecovery) await refreshStructuralHistory();
   }
 
   Future<BridgeSaveState> submitEntryMutation(
@@ -2781,7 +2745,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Future<BridgeSaveState> Function(RustVaultWorkspaceAccess, bool Function()) submit, {
     bool Function()? isCommandCurrent,
   }) async {
-    requireConfirmedMutationState();
     final workspace = workspaceAccess;
     bool stillCurrent() =>
         identical(current, token) && identical(workspaceAccess, workspace);
@@ -2797,7 +2760,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool Function()? isCommandCurrent,
     bool refreshHistory = true,
   }) async {
-    requireConfirmedMutationState();
     final access = workspaceAccess;
     bool stillCurrent() =>
         identical(current, token) && identical(workspaceAccess, access) &&
@@ -2805,27 +2767,18 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null || !stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    final receipt = pendingWorkspaceSave;
-    final pendingRevision = receipt?.pendingRevision;
-    final latest = latestKnownMutationRevision;
-    if ((pendingRevision != null && pendingRevision != expectedRevision) ||
-        (latest != null && expectedRevision < latest)) {
-      throw PlatformException(
-        code: 'core_4',
-        message: '修改版本已更新，请刷新后重试',
-      );
-    }
-    final saved = await access.saveWorkspace(
+    await access.saveWorkspace(
       isCommandCurrent: stillCurrent,
       expectedRevision: expectedRevision,
     );
     if (!stillCurrent()) {
       throw PlatformException(code: 'core_4', message: '保存操作已失效');
     }
-    recordNewerRevision(saved.savedRevision.toInt());
+    // Another edit may already have arrived since this save was acknowledged.
+    final view = mutationView(current);
     setState(() {
-      clearSavedMutation(receipt);
-      dirty = pendingWorkspaceSave != null;
+      dirty = view.pending;
+      mutationBlocked = view.blocked;
     });
     if (refreshHistory) unawaited(refreshStructuralHistory());
   }
@@ -2860,7 +2813,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     int observedRevision,
     bool Function() isCurrent,
   ) async {
-    requireConfirmedMutationState();
     final access = workspaceAccess;
     bool stillCurrent() =>
         isCurrent() && identical(current, token) && identical(workspaceAccess, access);
@@ -2936,7 +2888,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         (selectionIsCurrent?.call() ?? true);
     setState(() => leaving = true);
     try {
-      requireConfirmedMutationState();
       return await sessionController.finishSubmittedChanges(
         isCurrent: isCurrent,
         onSaveConflict: (current) => resolveSaveConflict(started, isCommandCurrent: current),
@@ -3829,8 +3780,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 );
               } on PlatformException catch (e) {
                 if (currentDialog() &&
-                    staged &&
-                    e.code == 'external_modification') {
+                    classifyMutationFailure(accepted: staged, code: e.code) == BridgeMutationFailureKind.sourceConflict) {
                   conflict = true;
                   Navigator.pop(dialog);
                 }
@@ -3880,7 +3830,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     final current = token, started = operation;
     if (current == null ||
-        !canWriteVault ||
+        workspaceAccess?.writeAccess == null ||
         busy ||
         editing ||
         leaving)
@@ -3889,26 +3839,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (access == null) return;
     bool valid() =>
         mounted && started == operation && identical(token, current);
-    if (!authorized) {
-      setState(() => busy = true);
-      try {
-        final granted = await authorizeWorkspaceEditing(current);
-        if (!valid() || granted != true) return;
-        await refreshEditingState();
-      } on PlatformException catch (error) {
-        if (valid())
-          setState(() => this.error = credentialsErrorMessage(error));
-        return;
-      } on UnimplementedError {
-        rethrow;
-      } catch (_) {
-        if (valid()) setState(() => error = '无法授权保存，主密码未更改，请重试');
-        return;
-      } finally {
-        if (valid()) setState(() => busy = false);
-      }
-      if (!valid() || !authorized) return;
-    }
     editing = true;
     bool staged = false, conflict = false, credentialsSaved = false;
     final secret = TextEditingController(),
@@ -3919,10 +3849,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final state = await access.prepareCredentialChange(
         isCommandCurrent: valid,
-        save: (revision) => saveSubmittedChangesForTask(
+        save: (revision) => saveBoundSession(
           current,
-          revision.toInt(),
-          valid,
+          expectedRevision: revision.toInt(),
+          isCommandCurrent: valid,
         ),
       );
       if (state == null || !valid()) return;
@@ -3989,8 +3919,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
                 if (valid() &&
                     dialog.mounted &&
-                    staged &&
-                    error.code == 'external_modification') {
+                    classifyMutationFailure(accepted: staged, code: error.code) == BridgeMutationFailureKind.sourceConflict) {
                   conflict = true;
                   Navigator.pop(dialog, false);
                 }
@@ -4319,24 +4248,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           revision: revision,
           deleting: deleting,
           isCommandCurrent: currentHistory,
-          prepare: (staged) async {
-            if (!staged) {
-              await saveSubmittedChangesForTask(current, revision, currentHistory);
-              if (!currentHistory()) return null;
-            }
-            if (!authorized) {
-              final granted = await authorizeWorkspaceEditing(current);
-              if (!currentHistory()) return null;
-              if (granted == true) {
-                await refreshEditingState();
-                if (!currentHistory()) return null;
-              }
-              if (granted != true || !authorized) {
-                return deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本';
-              }
-            }
-            return null;
-          },
+          observe: observeWriteState,
           onAccepted: () {
             for (final controller in controllers) {
               controller.clear();

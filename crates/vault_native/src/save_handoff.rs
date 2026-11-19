@@ -36,6 +36,7 @@ where
         };
     }
     let result: Result<BridgeSaveState, Failure> = async {
+        verify_revision(host, session, epoch, revision)?;
         let mut reply = scope().await;
         if !current().await {
             return Err(Failure::Code("core_4"));
@@ -322,6 +323,8 @@ where
 }
 
 pub(crate) async fn prepare_credentials<R, RF, S, SF, C, CF>(
+    observed_epoch: u64,
+    observed_revision: u64,
     read: R,
     save: S,
     current: C,
@@ -344,6 +347,9 @@ where
         return Ok(None);
     }
     let mut state = first.ok_or(Error::StateUnavailable)?;
+    if state.epoch != observed_epoch || state.revision != observed_revision {
+        return Err(Error::StateUnavailable);
+    }
     if state.phase == BridgeSavePhase::Uncertain {
         return Err(Error::Uncertain);
     }
@@ -386,6 +392,8 @@ mod credential_tests {
         let read_count = Cell::new(0);
         let saves = Cell::new(0);
         let outcome = block_on(prepare_credentials(
+            7,
+            4,
             || {
                 let first = read_count.replace(read_count.get() + 1) == 0;
                 ready(Some(BridgeSaveState {

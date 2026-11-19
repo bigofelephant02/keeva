@@ -1196,107 +1196,6 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
     Ok(())
 }
 
-/// Windows directory transport for the shared typed mutation commands. No
-/// encrypted candidate is accepted until the live recovery store has committed it.
-pub(crate) fn perform_mutation(
-    request: &crate::api::BridgeSafeSaveRequest,
-    revision: u64,
-    policy: &crate::api::BridgeSafeSavePolicy,
-    mutation: vault_domain::VaultMutation<'_>,
-    high_risk: bool,
-) -> Result<vault_application::save::SaveStatus, crate::Status> {
-    prepare_mutation(
-        request,
-        revision,
-        policy,
-        |_| Ok(high_risk),
-        |flow, id, store| {
-            flow.host.mutate_recoverable_revision(
-                flow.token,
-                flow.binding,
-                mutation,
-                id,
-                store,
-                revision,
-            )
-        },
-    )
-}
-
-pub(crate) fn change_master_password(
-    request: &crate::api::BridgeSafeSaveRequest,
-    revision: u64,
-    password: &str,
-    policy: &crate::api::BridgeSafeSavePolicy,
-) -> Result<vault_application::save::SaveStatus, crate::Status> {
-    use crate::Status;
-    if password.is_empty() {
-        return Err(Status::InvalidArgument);
-    }
-    if password.len() > vault_kdbx::MAX_PASSWORD_BYTES {
-        return Err(Status::ResourceLimit);
-    }
-    prepare_mutation(
-        request,
-        revision,
-        policy,
-        |_| Ok(true),
-        |flow, id, store| {
-            flow.host.change_credentials_recoverable(
-                flow.token,
-                flow.binding,
-                vault_application::UnlockCredentials {
-                    password: Some(password),
-                    keyfile: None,
-                },
-                revision,
-                id,
-                store,
-            )
-        },
-    )
-}
-
-pub(crate) fn execute_structural_history(
-    request: &crate::api::BridgeSafeSaveRequest,
-    revision: u64,
-    cursor: u64,
-    direction: crate::api::BridgeStructuralHistoryDirection,
-    policy: &crate::api::BridgeSafeSavePolicy,
-) -> Result<vault_application::save::SaveStatus, crate::Status> {
-    use crate::api::BridgeStructuralHistoryDirection;
-    use vault_application::save::StructuralDirection;
-    let direction = match direction {
-        BridgeStructuralHistoryDirection::Undo => StructuralDirection::Undo,
-        BridgeStructuralHistoryDirection::Redo => StructuralDirection::Redo,
-    };
-    prepare_mutation(
-        request,
-        revision,
-        policy,
-        |flow| {
-            Ok(flow.host.structural_history_requires_snapshot(
-                flow.token,
-                flow.binding,
-                revision,
-                direction,
-                cursor,
-            )?)
-        },
-        |flow, id, store| {
-            flow.host.structural_inverse_recoverable(
-                flow.token,
-                flow.binding,
-                revision,
-                direction,
-                cursor,
-                id,
-                store,
-            )
-        },
-    )
-}
-
 fn query_writer<T>(
     request: &crate::api::BridgeSafeSaveRequest,
     read: impl FnOnce(&crate::safe_save_flow::SaveFlow<'_>) -> Result<T, crate::Status>,
@@ -1332,79 +1231,102 @@ pub(crate) fn query_structural_history(
     })
 }
 
-fn prepare_mutation(
+pub(crate) struct DocumentScopes<'a> {
+    request: &'a crate::api::BridgeSafeSaveRequest,
+    scope: &'a std::sync::Arc<SaveRegistration>,
+}
+
+pub(crate) fn with_mutation_session<T>(
     request: &crate::api::BridgeSafeSaveRequest,
     revision: u64,
-    policy: &crate::api::BridgeSafeSavePolicy,
-    requires_backup: impl FnOnce(&crate::safe_save_flow::SaveFlow<'_>) -> Result<bool, crate::Status>,
-    prepare: impl FnOnce(
+    action: impl FnOnce(
         &crate::safe_save_flow::SaveFlow<'_>,
-        vault_application::save::RecoveryId,
-        &dyn vault_application::save::RecoveryStore,
-    ) -> Result<vault_application::save::SavePlan, vault_domain::CoreError>,
-) -> Result<vault_application::save::SaveStatus, crate::Status> {
-    use crate::Status;
-    use vault_application::save::SavePhase;
-    if !(1..=100).contains(&policy.retention_limit) {
-        return Err(Status::InvalidArgument);
-    }
-    let next = revision.checked_add(1).ok_or(Status::ResourceLimit)?;
+        DocumentScopes<'_>,
+    ) -> Result<T, crate::Status>,
+) -> Result<T, crate::Status> {
     let scope = registered(request)?;
-    let state = scope.with_flow(request, policy, revision, |flow| {
-        let high_risk = requires_backup(flow)?;
+    let policy = crate::api::BridgeSafeSavePolicy {
+        automatic_enabled: false,
+        retention_limit: 0,
+    };
+    scope.with_flow(request, &policy, revision, |flow| {
+        action(
+            flow,
+            DocumentScopes {
+                request,
+                scope: &scope,
+            },
+        )
+    })
+}
+
+impl DocumentScopes<'_> {
+    pub(crate) fn check_live(&self, revision: u64) -> Result<(), crate::Status> {
+        if !std::sync::Arc::ptr_eq(self.scope, &registered(self.request)?) {
+            return Err(crate::Status::StaleEpoch);
+        }
+        let policy = crate::api::BridgeSafeSavePolicy {
+            automatic_enabled: false,
+            retention_limit: 0,
+        };
+        self.scope
+            .with_flow(self.request, &policy, revision, |flow| {
+                let witness = check_save_source(flow, flow.host, self.scope.source)?;
+                flow.host.check_editing_authorization_live(witness)?;
+                Ok(())
+            })
+    }
+
+    pub(crate) fn with_resources<T: Send>(
+        &self,
+        flow: &crate::safe_save_flow::SaveFlow<'_>,
+        retention: Option<u32>,
+        action: impl FnOnce(
+            crate::mutation_admission::MutationResources<'_>,
+        ) -> Result<T, crate::Status>
+        + Send,
+    ) -> Result<T, crate::Status> {
+        use crate::Status;
         let observed = observe_selected_transaction(
-            scope.owner,
-            scope.source,
-            &scope.path,
-            scope.transaction.as_ref(),
+            self.scope.owner,
+            self.scope.source,
+            &self.scope.path,
+            self.scope.transaction.as_ref(),
         )
         .map_err(crate::recovery_inspection::storage_status)?;
-        let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
-        if high_risk {
-            flow.host.save_confirm_clean(
-                flow.token,
-                flow.binding,
-                flow.authority,
-                revision,
-                &observed,
-            )?;
-            scope.backup(
-                flow,
-                policy,
-                vault_application::backup::BackupKind::HighRisk,
-                id,
-                &observed.bytes,
-            )?;
-        } else {
-            flow.host.save_check_base(flow.binding, &observed)?;
-        }
-        drop(observed);
+        let id = crate::windows_recovery::recovery_id_for_checked_path(&self.scope.path)?;
         let store = vault_storage::windows_recovery::WindowsRecoveryStore {
-            directory: &scope.recovery_root,
+            directory: &self.scope.recovery_root,
         };
-        let store = MutationRecoveryStore {
+        let tracked = MutationRecoveryStore {
             inner: &store,
             error: Default::default(),
         };
-        let plan = prepare(flow, id, &store).map_err(|failure| {
-            use vault_application::storage::StorageError;
-            match store.error.lock().ok().and_then(|error| *error) {
-                Some(StorageError::ResourceLimit) => Status::ResourceLimit,
-                Some(StorageError::Conflict) => Status::Conflict,
-                Some(_) => Status::RecoveryRequired,
-                None => Status::from(failure),
-            }
-        })?;
-        flow.host
-            .save_cancel_prepared_status(plan.ticket)
-            .map_err(|_| Status::CommitUncertain)
-    })?;
-    if state.revision != next || state.phase != SavePhase::Dirty {
-        return Err(Status::CommitUncertain);
+        action(crate::mutation_admission::MutationResources {
+            observed,
+            id,
+            recovery: &tracked,
+            storage_error: &|failure| {
+                use vault_application::storage::StorageError;
+                match tracked.error.lock().ok().and_then(|error| *error) {
+                    Some(StorageError::ResourceLimit) => Status::ResourceLimit,
+                    Some(StorageError::Conflict) => Status::Conflict,
+                    Some(_) => Status::RecoveryRequired,
+                    None => Status::from(failure),
+                }
+            },
+            backup: &|bytes| {
+                crate::windows_backup_port::ensure(
+                    &self.scope.app_data,
+                    flow,
+                    retention.ok_or(Status::InvalidArgument)? as usize,
+                    vault_application::backup::BackupKind::HighRisk,
+                    id,
+                    bytes,
+                )
+            },
+        })
     }
-    scope
-        .with_flow(request, policy, next, |_| Ok(state))
-        .map_err(|_| Status::CommitUncertain)
 }
 
 struct MutationRecoveryStore<'a> {
@@ -1424,76 +1346,6 @@ impl vault_application::save::RecoveryStore for MutationRecoveryStore<'_> {
                 *self.error.lock().unwrap_or_else(|error| error.into_inner()) = Some(*failure);
             })
     }
-}
-
-pub(crate) fn commit_workspace_from_request(
-    request: &crate::api::BridgeSafeSaveRequest,
-    revision: u64,
-    mut input: zeroize::Zeroizing<crate::api::BridgeEntryWorkspace>,
-) -> Result<(vault_application::save::SaveStatus, String), crate::Status> {
-    use crate::{
-        Status,
-        entry_workspace_flow::{prepare_workspace, workspace_fields},
-    };
-    let scope = registered(request)?;
-    let fields = workspace_fields(&mut input)?;
-    let lease = crate::attachment_stage_store::borrow(request, &input.attachment_tokens, || {
-        validate_attachment_request(request)
-    })?;
-    let additions = lease
-        .items
-        .iter()
-        .map(|item| vault_domain::NewAttachment {
-            name: &item.name,
-            data: &item.bytes,
-        })
-        .collect::<Vec<_>>();
-    let removals = input
-        .remove_attachments
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
-    let policy = crate::api::BridgeSafeSavePolicy {
-        automatic_enabled: false,
-        retention_limit: 0,
-    };
-    scope.with_flow(request, &policy, revision, |flow| {
-        let observed = observe_selected_transaction(
-            scope.owner,
-            scope.source,
-            &scope.path,
-            scope.transaction.as_ref(),
-        )
-        .map_err(crate::recovery_inspection::storage_status)?;
-        flow.host.save_check_base(flow.binding, &observed)?;
-        let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
-        let store = vault_storage::windows_recovery::WindowsRecoveryStore {
-            directory: &scope.recovery_root,
-        };
-        let (plan, entry_id) = prepare_workspace(
-            flow.host,
-            flow.token,
-            flow.binding,
-            revision,
-            &input,
-            &fields,
-            &removals,
-            &additions,
-            id,
-            &store,
-        )?;
-        lease.consume();
-        let state = flow
-            .host
-            .save_cancel_prepared_status(plan.ticket)
-            .map_err(|_| Status::CommitUncertain)?;
-        if state.phase != vault_application::save::SavePhase::Dirty
-            || state.revision != revision.checked_add(1).ok_or(Status::ResourceLimit)?
-        {
-            return Err(Status::CommitUncertain);
-        }
-        Ok((state, entry_id))
-    })
 }
 
 fn register_claimed_writer(

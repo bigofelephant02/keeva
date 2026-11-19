@@ -19,6 +19,33 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
 
 class SyntheticRustApi implements RustLibApi {
   @override
+  Future<frb.BridgeWriteScopeOutcome> crateApiWithWriteScope({
+    required FutureOr<bool> Function() operation,
+    required FutureOr<bool> Function() release,
+  }) async {
+    final completed = await operation();
+    final released = await release();
+    if (!completed) return frb.BridgeWriteScopeOutcome.operationFailed;
+    return released ? frb.BridgeWriteScopeOutcome.completed : frb.BridgeWriteScopeOutcome.releaseFailed;
+  }
+
+  final _mutationReports = <(BigInt, BigInt, BigInt), BigInt>{};
+  final _blockedMutations = <(BigInt, BigInt, BigInt)>{};
+
+  @override
+  frb.BridgeMutationObservation crateApiObserveSessionMutation({
+    required BigInt host, required BigInt session, required BigInt epoch,
+    BigInt? acceptedRevision, required bool markUnconfirmed,
+  }) {
+    final key = (host, session, epoch);
+    if (markUnconfirmed) _blockedMutations.add(key);
+    final previous = _mutationReports[key];
+    final fresh = acceptedRevision != null && (previous == null || acceptedRevision > previous);
+    if (fresh) _mutationReports[key] = acceptedRevision;
+    return frb.BridgeMutationObservation(blocked: _blockedMutations.contains(key), pending: acceptedRevision != null, newlyAccepted: fresh);
+  }
+
+  @override
   Future<frb.BridgeEntryWorkspaceResult> crateApiCommitWorkspaceDraft({
     required frb.BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
@@ -457,7 +484,7 @@ class SyntheticRustApi implements RustLibApi {
           'bridge_unavailable',
     ) =>
       frb.BridgeMutationFailureKind.submissionUnconfirmed,
-    (true, 'external_modification') => frb.BridgeMutationFailureKind.sourceConflict,
+    (_, 'external_modification') => frb.BridgeMutationFailureKind.sourceConflict,
     (true, 'core_14') => frb.BridgeMutationFailureKind.recoveryRequired,
     (true, 'core_15' || 'save_unconfirmed') =>
       frb.BridgeMutationFailureKind.acceptedSaveUnconfirmed,
@@ -741,6 +768,8 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<frb.BridgeSaveState?> crateApiPrepareCredentialChange({
+    required BigInt host, required BigInt session, required BigInt epoch,
+    required FutureOr<bool> Function() renew,
     required FutureOr<frb.BridgeSaveState?> Function() read,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
@@ -2374,7 +2403,8 @@ class SyntheticRustApi implements RustLibApi {
     );
     if (raw == null) throw frb.BridgeSaveError.internal;
     return frb.BridgeStructuralHistory(
-      epoch: BigInt.from(raw['epoch'] as int),
+      binding: request.writer,
+      scope: request,
       revision: BigInt.from(raw['revision'] as int),
       savedRevision: BigInt.from(raw['savedRevision'] as int),
       cursor: BigInt.from(raw['cursor'] as int),
@@ -2400,8 +2430,7 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<frb.BridgeSaveState> crateApiExecuteStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required BigInt cursor,
+    required frb.BridgeStructuralHistory expected,
     required frb.BridgeStructuralHistoryDirection direction,
     required frb.BridgeSafeSavePolicy policy,
   }) async {
@@ -2411,8 +2440,8 @@ class SyntheticRustApi implements RustLibApi {
         {
           'handle': request.sessionHandle.toInt(),
           'epoch': request.epoch.toInt(),
-          'revision': expectedRevision.toInt(),
-          'cursor': cursor.toInt(),
+          'revision': expected.revision.toInt(),
+          'cursor': expected.cursor.toInt(),
           'direction': direction.name,
         },
       );
@@ -3350,6 +3379,7 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
 }
 
 class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
+  frb.BridgeHistoryMutationTarget? target;
   BigInt? revision;
   bool blocked = false;
   @override
@@ -3426,6 +3456,36 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       ))) break;
     }
     return frb.BridgeConfirmedMutationOutcome.revoked;
+  }
+
+  @override
+  Future<frb.BridgeHistoryRunResult> runHistory({
+    required frb.BridgeHistoryMutationTarget target, required FutureOr<bool> Function() renew,
+    required FutureOr<frb.BridgeMutationExecution> Function() execute, required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<void> Function(BigInt) accepted, required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
+    if (revision != null && this.target != target) throw frb.BridgeReadError.conflict;
+    this.target = target;
+    Future<frb.BridgeSessionWriteState> state() => frb.querySessionWriteState(
+      hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
+    );
+    var current = await state();
+    if (current.revision != (revision ?? target.revision)) throw frb.BridgeReadError.conflict;
+    if (current.needsRecovery) throw frb.BridgeReadError.recoveryRequired;
+    if (revision == null && current.dirty) {
+      if (!await save(current.revision)) return frb.BridgeHistoryRunResult.incomplete;
+      current = await state();
+      if (current.dirty) throw frb.BridgeReadError.commitUncertain;
+    }
+    if (!current.canSave) {
+      if (!await renew()) return revision == null ? frb.BridgeHistoryRunResult.needsAuthorization : frb.BridgeHistoryRunResult.acceptedNeedsAuthorization;
+      if (!await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
+      current = await state();
+    }
+    if (!await observe(current) || !current.canSave || !await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
+    return await run(staged: false, execute: execute, save: save, accepted: accepted, isCurrent: isCurrent) ? frb.BridgeHistoryRunResult.saved : frb.BridgeHistoryRunResult.incomplete;
   }
 
   @override

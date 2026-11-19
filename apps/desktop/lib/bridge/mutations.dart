@@ -165,16 +165,5 @@ Future<frb.BridgeSaveState> _submitMutation(
   // Once Rust accepts the mutation, only retiring the session can discard
   // the receipt. A closed dialog still prevents a subsequent save.
   if (!isCurrent()) throw _revoked();
-  if (state.epoch != BigInt.from(session.epoch) ||
-      state.phase != frb.BridgeSavePhase.dirty ||
-      state.revision != revision + BigInt.one ||
-      state.revision > BigInt.from(_maximum) ||
-      state.savedRevision < BigInt.zero ||
-      state.savedRevision >= state.revision) {
-    throw PlatformException(
-      code: 'mutation_unconfirmed',
-      message: '无法确认修改结果，请重新打开密码库核对',
-    );
-  }
   return state;
 }

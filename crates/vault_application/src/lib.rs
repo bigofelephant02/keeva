@@ -391,7 +391,45 @@ struct SaveConflict {
     exit_approved: bool,
 }
 
+#[derive(Default)]
+struct MutationReceipts {
+    in_flight: bool,
+    unconfirmed: bool,
+    last_notified: Option<u64>,
+}
+
+/// Holds admission until the OS provider has returned its outer receipt.
+pub struct MutationLease<'a> {
+    host: &'a CoreHost,
+    token: SessionToken,
+    uncertain: bool,
+}
+
+impl MutationLease<'_> {
+    pub fn finish(mut self, uncertain: bool) {
+        self.uncertain = uncertain;
+    }
+}
+
+impl Drop for MutationLease<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.host.state()
+            && let Ok(session) = CoreHost::conflict_session(&mut state, self.token)
+        {
+            session.mutation_receipts.unconfirmed |= self.uncertain;
+            session.mutation_receipts.in_flight = false;
+        }
+    }
+}
+
+pub struct MutationObservation {
+    pub blocked: bool,
+    pub pending: bool,
+    pub newly_accepted: bool,
+}
+
 struct Session {
+    mutation_receipts: MutationReceipts,
     save_conflict: Option<SaveConflict>,
     configuration_auth: Option<quick_unlock::configuration::AuthenticationConfigurationWitness>,
     epoch: u64,
@@ -531,6 +569,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             Session {
+                mutation_receipts: Default::default(),
                 save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,
@@ -865,6 +904,7 @@ impl CoreHost {
                             state.sessions.insert(
                                 handle,
                                 Session {
+                                    mutation_receipts: Default::default(),
                                     save_conflict: None,
                                     configuration_auth: retained_configuration_auth.clone(),
                                     epoch: 1,
@@ -1063,6 +1103,56 @@ impl CoreHost {
         Ok(session)
     }
 
+    pub fn reserve_mutation(
+        &self,
+        token: SessionToken,
+    ) -> Result<Option<MutationLease<'_>>, CoreError> {
+        let mut state = self.state()?;
+        let receipts = &mut Self::conflict_session(&mut state, token)?.mutation_receipts;
+        if receipts.unconfirmed {
+            return Ok(None);
+        }
+        if receipts.in_flight {
+            return Err(CoreError::Conflict);
+        }
+        receipts.in_flight = true;
+        Ok(Some(MutationLease {
+            host: self,
+            token,
+            uncertain: true,
+        }))
+    }
+
+    /// UI notifications can arrive after a later edit or save. Only the live
+    /// unsaved revision can be announced, and only once for this session.
+    pub fn observe_mutation(
+        &self,
+        token: SessionToken,
+        revision: Option<u64>,
+        mark_unconfirmed: bool,
+    ) -> Result<MutationObservation, CoreError> {
+        let mut state = self.state()?;
+        let session = Self::conflict_session(&mut state, token)?;
+        session.mutation_receipts.unconfirmed |= mark_unconfirmed;
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        let pending = session.revision != session.saved_revision;
+        #[cfg(not(any(test, feature = "dev-fixtures", feature = "local-write")))]
+        let pending = false;
+        let receipts = &mut session.mutation_receipts;
+        let newly_accepted = pending
+            && !receipts.unconfirmed
+            && revision == Some(session.revision)
+            && revision != receipts.last_notified;
+        if newly_accepted {
+            receipts.last_notified = revision;
+        }
+        Ok(MutationObservation {
+            blocked: receipts.unconfirmed,
+            pending,
+            newly_accepted,
+        })
+    }
+
     pub fn write_status(&self, token: SessionToken) -> Result<WriteStatus, CoreError> {
         self.session_write_state(token)
             .map(|snapshot| snapshot.status)
@@ -1125,7 +1215,12 @@ impl CoreHost {
         let dirty = session.revision != session.saved_revision || uncertain;
         #[cfg(not(any(test, feature = "dev-fixtures", feature = "local-write")))]
         let dirty = uncertain;
-        let can_save = writer && authorized && session.source.is_some() && reasons.is_empty();
+        let needs_recovery = needs_recovery || session.mutation_receipts.unconfirmed;
+        let can_save = !session.mutation_receipts.unconfirmed
+            && writer
+            && authorized
+            && session.source.is_some()
+            && reasons.is_empty();
         Ok(SessionWriteState {
             status: WriteStatus {
                 epoch: session.epoch,
@@ -1802,6 +1897,28 @@ mod tests {
             assert!(!locked.unwrap().unwrap().unlocked);
             assert_eq!(worker.join().unwrap(), Some(CoreError::StaleEpoch));
         }
+    }
+
+    #[test]
+    fn uncertain_provider_completion_blocks_the_session_without_a_ui_callback() {
+        let host = CoreHost::default();
+        let codec = Codec(Arc::new(AtomicUsize::new(0)));
+        let token = host.unlock(&codec, &[], "").unwrap();
+        let operation = host.reserve_mutation(token).unwrap().unwrap();
+        assert!(matches!(
+            host.reserve_mutation(token),
+            Err(CoreError::Conflict)
+        ));
+        operation.finish(true);
+        assert!(host.reserve_mutation(token).unwrap().is_none());
+        assert!(host.session_write_state(token).unwrap().needs_recovery);
+        let fresh = host.unlock(&codec, &[], "").unwrap();
+        let operation = host.reserve_mutation(fresh).unwrap().unwrap();
+        host.lock(fresh.handle).unwrap();
+        operation.finish(true);
+        let next = host.unlock(&codec, &[], "").unwrap();
+        host.reserve_mutation(next).unwrap().unwrap().finish(false);
+        assert!(!host.session_write_state(next).unwrap().needs_recovery);
     }
 
     #[test]

@@ -347,8 +347,7 @@ impl Fixture {
         let state = self.query();
         let accepted = crate::api::execute_structural_history(
             self.request(),
-            state.revision,
-            state.cursor,
+            &state,
             direction,
             policy(),
         )
@@ -710,8 +709,7 @@ fn real_typed_structural_forward_save_undo_save_redo_save_matrix() {
     fs::write(f.root.path().join("vault/synthetic.kdbx"), &bytes).unwrap();
     let blocked = crate::api::execute_structural_history(
         f.request(),
-        state.revision,
-        state.cursor,
+        &state,
         BridgeStructuralHistoryDirection::Undo,
         policy(),
     );

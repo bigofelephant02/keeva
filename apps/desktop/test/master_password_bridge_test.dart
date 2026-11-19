@@ -30,7 +30,7 @@ frb.BridgeSaveState state({
 
 class PasswordApi extends SyntheticRustApi {
   int calls = 0, reads = 0;
-  frb.BridgeSaveState? response, queryResponse;
+  frb.BridgeSaveState? queryResponse;
   frb.BridgeSaveError? failure;
   bool transportFailure = false;
   void Function()? completing;
@@ -63,8 +63,7 @@ class PasswordApi extends SyntheticRustApi {
     if (failure != null) throw failure!;
     if (transportFailure) throw StateError('PRIVATE_DIAGNOSTIC');
     completing?.call();
-    return response ??
-        state(revision: 8, saved: 7, phase: frb.BridgeSavePhase.dirty);
+    return state(revision: 8, saved: 7, phase: frb.BridgeSavePhase.dirty);
   }
 }
 
@@ -166,30 +165,14 @@ void main() {
     );
     expect(api.calls, 0);
   });
-  for (final value in [
-    state(epoch: 2, revision: 8),
-    state(revision: 9, saved: 7, phase: frb.BridgeSavePhase.dirty),
-    state(revision: 8, saved: 6, phase: frb.BridgeSavePhase.dirty),
-    state(revision: 8, saved: 7),
-  ]) {
-    test(
-      'invalid acceptance proof cannot issue a save receipt ${value.hashCode}',
-      () async {
-        api.response = value;
-        await expectLater(
-          stage(),
-          throwsA(
-            isA<PlatformException>().having(
-              (e) => e.code,
-              'code',
-              'credential_unconfirmed',
-            ),
-          ),
-        );
-        expect(api.calls, 1);
-      },
+  test('uncertain Rust receipt is surfaced without replay', () async {
+    api.failure = frb.BridgeSaveError.commitUncertain;
+    await expectLater(
+      stage(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
-  }
+    expect(api.calls, 1);
+  });
   test('backup rejection is stable and does not retry mutation', () async {
     api.failure = frb.BridgeSaveError.backupFailed;
     await expectLater(

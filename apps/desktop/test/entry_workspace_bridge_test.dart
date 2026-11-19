@@ -21,7 +21,6 @@ final macosSafeWriteAccess = MacosSafeWriteAccess(
 
 class WorkspaceApi extends SyntheticRustApi {
   frb.BridgeEntryWorkspace? payload;
-  frb.BridgeSaveState? response;
   String returnedId = 'entry';
   frb.BridgeSaveError? failure;
   bool transportFailure = false;
@@ -29,7 +28,6 @@ class WorkspaceApi extends SyntheticRustApi {
   List<String>? discarded;
   int calls = 0;
   frb.BridgeSaveState get accepted =>
-      response ??
       frb.BridgeSaveState(
         epoch: BigInt.one,
         revision: BigInt.from(8),
@@ -191,50 +189,13 @@ void main() {
       expect(api.payload!.fields[1].protected, true);
     },
   );
-  for (final testCase in <String, frb.BridgeSaveState>{
-    'epoch': frb.BridgeSaveState(
-      epoch: BigInt.two,
-      revision: BigInt.from(8),
-      savedRevision: BigInt.from(7),
-      phase: frb.BridgeSavePhase.dirty,
-    ),
-    'revision': frb.BridgeSaveState(
-      epoch: BigInt.one,
-      revision: BigInt.from(9),
-      savedRevision: BigInt.from(7),
-      phase: frb.BridgeSavePhase.dirty,
-    ),
-    'saved': frb.BridgeSaveState(
-      epoch: BigInt.one,
-      revision: BigInt.from(8),
-      savedRevision: BigInt.from(6),
-      phase: frb.BridgeSavePhase.dirty,
-    ),
-    'phase': frb.BridgeSaveState(
-      epoch: BigInt.one,
-      revision: BigInt.from(8),
-      savedRevision: BigInt.from(7),
-      phase: frb.BridgeSavePhase.clean,
-    ),
-  }.entries) {
-    test('rejects unconfirmed ${testCase.key} without fallback', () async {
-      api.response = testCase.value;
-      await expectLater(
-        commit(),
-        throwsA(
-          isA<PlatformException>().having(
-            (e) => e.code,
-            'code',
-            'workspace_unconfirmed',
-          ),
-        ),
-      );
-      expect(api.calls, 1);
-    });
-  }
-  test('edit cannot accept a different entry identity', () async {
-    api.returnedId = 'other';
-    await expectLater(commit(), throwsA(isA<PlatformException>()));
+  test('uncertain Rust receipt is surfaced without replay', () async {
+    api.failure = frb.BridgeSaveError.commitUncertain;
+    await expectLater(
+      commit(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
+    );
+    expect(api.calls, 1);
   });
   test(
     'transport diagnostics are hidden and mutation is not replayed',

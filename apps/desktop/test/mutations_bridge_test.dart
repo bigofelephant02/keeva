@@ -24,7 +24,6 @@ class MutationApi extends SyntheticRustApi {
   frb.BridgeSafeSaveRequest? request;
   frb.BridgeSafeSavePolicy? policy;
   frb.BridgeSaveError? failure;
-  frb.BridgeSaveState? response;
   void Function()? completing;
   @override
   Future<frb.BridgeVaultSettings> crateApiQueryVaultSettings({
@@ -54,8 +53,7 @@ class MutationApi extends SyntheticRustApi {
     policy = backup;
     if (failure != null) throw failure!;
     completing?.call();
-    return response ??
-        frb.BridgeSaveState(
+    return frb.BridgeSaveState(
           epoch: identity.epoch,
           revision: revision + BigInt.one,
           savedRevision: BigInt.zero,
@@ -275,52 +273,13 @@ void main() {
     );
     expect(api.calls, 1);
   });
-  for (final phase in [
-    frb.BridgeSavePhase.clean,
-    frb.BridgeSavePhase.uncertain,
-  ]) {
-    test('unconfirmed $phase result cannot acknowledge mutation', () async {
-      api.response = frb.BridgeSaveState(
-        epoch: BigInt.one,
-        revision: BigInt.from(10),
-        savedRevision: BigInt.zero,
-        phase: phase,
-      );
-      await expectLater(
-        mutateEntries(const [
-        frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.trash, id: 'one', tags: []),
-      ]),
-        throwsA(
-          isA<PlatformException>().having(
-            (e) => e.code,
-            'code',
-            'mutation_unconfirmed',
-          ),
-        ),
-      );
-    });
-  }
-  test('a later competing revision cannot acknowledge this mutation', () async {
-    api.response = frb.BridgeSaveState(
-      epoch: BigInt.one,
-      revision: BigInt.from(11),
-      savedRevision: BigInt.zero,
-      phase: frb.BridgeSavePhase.dirty,
-    );
+  test('uncertain Rust receipt is surfaced without replay', () async {
+    api.failure = frb.BridgeSaveError.commitUncertain;
     await expectLater(
-      mutateGroup(const frb.BridgeGroupMutation(
-        kind: frb.BridgeGroupMutationKind.rename,
-        id: 'one',
-        name: 'same',
-      )),
-      throwsA(
-        isA<PlatformException>().having(
-          (e) => e.code,
-          'code',
-          'mutation_unconfirmed',
-        ),
-      ),
+      mutateGroup(const frb.BridgeGroupMutation(kind: frb.BridgeGroupMutationKind.rename, id: 'one', name: 'same')),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
+    expect(api.calls, 1);
   });
   test('backup failure is stable and does not retry mutation', () async {
     api.failure = frb.BridgeSaveError.backupFailed;

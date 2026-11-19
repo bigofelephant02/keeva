@@ -184,15 +184,19 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         let identity = EncryptedIdentity::of(&observed.bytes);
-        let state = self.state()?;
-        if state
+        let mut state = self.state()?;
+        let binding = state
             .saves
             .bindings
             .get(&id)
-            .ok_or(CoreError::InvalidHandle)?
-            .base
-            != identity
-        {
+            .ok_or(CoreError::InvalidHandle)?;
+        if binding.base != identity {
+            let token = binding.token;
+            let session = Self::conflict_session(&mut state, token)?;
+            if session.save_conflict.is_none() {
+                session.save_conflict = Some(crate::SaveConflict::default());
+                state.changed()?;
+            }
             return Err(CoreError::Conflict);
         }
         Ok(())

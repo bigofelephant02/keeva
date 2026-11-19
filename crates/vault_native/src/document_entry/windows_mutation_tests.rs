@@ -72,8 +72,7 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
         assert!(history.can_undo);
         let undone = execute_structural_history(
             request(),
-            1,
-            history.cursor,
+            &history,
             BridgeStructuralHistoryDirection::Undo,
             policy(),
         )

@@ -1,21 +1,19 @@
 import 'package:flutter/services.dart';
 
 import '../history_dialog.dart';
-import '../src/rust/api.dart' show BridgeMutationFailureKind, classifyMutationFailure;
+import '../src/rust/api.dart'
+    show BridgeMutationFailureKind, classifyMutationFailure;
 import 'accepted_mutation_save.dart';
 
 /// Keeps the exact history target and accepted revision through save retries.
 class HistoryMutation {
   final receipt = AcceptedMutationSaveCoordinator();
-  (bool, int, int)? _target;
   bool get staged => receipt.pendingRevision != null;
 
   Future<HistoryRestoreSaveResult> apply({
-    required int index,
-    required int revision,
+    required HistoryMutationInputs inputs,
     required bool deleting,
     required bool Function() isCurrent,
-    required Future<String?> Function(bool staged) prepare,
     required Future<int> Function(void Function(int) recordAccepted) execute,
     required Future<void> Function(int) save,
     required void Function() onAccepted,
@@ -33,17 +31,10 @@ class HistoryMutation {
     );
 
     if (!isCurrent()) return failed();
-    final target = (deleting, index, revision);
-    if (staged && _target != target) return failed('上次历史修改尚未完成，请重试保存');
-    void accepted(int _) {
-      _target = target;
-      onAccepted();
-    }
-
+    void accepted(int _) => onAccepted();
     try {
-      final issue = await prepare(staged);
-      if (!isCurrent() || issue != null) return failed(issue);
       final saved = await receipt.run(
+        history: inputs,
         isCurrent: isCurrent,
         execute: () => execute((revision) {
           if (isCurrent())
@@ -61,7 +52,6 @@ class HistoryMutation {
       rethrow;
     } on PlatformException catch (error) {
       if (!isCurrent()) return failed();
-      receipt.recordFailure(error.code);
       if (receipt.retryBlocked) {
         onUnconfirmed?.call();
         return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);

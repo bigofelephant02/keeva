@@ -20,6 +20,9 @@ PlatformException historyReadError(
     frb.BridgeReadError.staleEpoch => 'core_4',
     frb.BridgeReadError.conflict => 'core_10',
     frb.BridgeReadError.notFound => 'core_11',
+    frb.BridgeReadError.recoveryRequired => 'core_14',
+    frb.BridgeReadError.commitUncertain => 'core_15',
+    frb.BridgeReadError.permissionDenied => 'file_access',
     frb.BridgeReadError.resourceLimit =>
       field ? 'history_field_too_large' : 'core_9',
     _ => 'core_255',
@@ -213,16 +216,6 @@ Future<int> mutateHistoryVersion(
       policy: policy,
     );
     _current(isCurrent);
-    if (state.epoch != BigInt.from(session.epoch) ||
-        state.phase != frb.BridgeSavePhase.dirty ||
-        state.revision != BigInt.from(revision) + BigInt.one ||
-        state.revision > BigInt.from(_maximum) ||
-        state.savedRevision < BigInt.zero ||
-        state.savedRevision >= state.revision)
-      throw PlatformException(
-        code: 'mutation_unconfirmed',
-        message: '无法确认历史修改结果，请重新打开密码库核对',
-      );
     return state.revision.toInt();
   } on frb.BridgeSaveError catch (e) {
     throw saveError(e);

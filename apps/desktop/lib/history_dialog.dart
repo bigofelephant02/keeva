@@ -36,6 +36,8 @@ String historyErrorMessage(
         : '无法读取或恢复历史记录，请重试';
   return switch (error.code) {
     'core_10' => '条目已改变，请刷新历史记录后重试',
+    'history_save_authorization' => '修改已保留，尚未写入密码库。请授权后重试保存',
+    'history_authorization' => deleting ? '尚未授权保存，未删除历史版本' : '尚未授权保存，未恢复历史版本',
     'external_modification' => '密码库文件已改变，不能覆盖。请关闭后处理当前修改',
     'stale' ||
     'closed' ||

@@ -96,11 +96,31 @@ fn perform(
     mutation: VaultMutation<'_>,
     high_risk: bool,
 ) -> Result<SaveStatus, Status> {
-    #[cfg(unix)]
-    let adapter = crate::local::perform_mutation;
-    #[cfg(windows)]
-    let adapter = crate::document_entry::windows_save_scope::perform_mutation;
-    adapter(request, expected_revision, policy, mutation, high_risk)
+    use crate::mutation_admission::{Admission, with_mutation_scope};
+    let admission = if high_risk {
+        Admission::HighRisk
+    } else {
+        Admission::Ordinary
+    };
+    with_mutation_scope(
+        request,
+        expected_revision,
+        Some(policy),
+        admission,
+        |flow, id, store| {
+            flow.host
+                .mutate_recoverable_revision(
+                    flow.token,
+                    flow.binding,
+                    mutation,
+                    id,
+                    store,
+                    expected_revision,
+                )
+                .map(|plan| (plan, ()))
+        },
+    )
+    .map(|(state, ())| state)
 }
 pub(crate) fn mutate_entries_typed(
     request: &BridgeSafeSaveRequest,

@@ -45,20 +45,6 @@ int requireEditorBaseRevision(
   }
 }
 
-int _accepted(
-  frb.BridgeSaveState state,
-  BridgeUnlockState session,
-  int expected,
-) {
-  if (state.epoch != BigInt.from(session.epoch) ||
-      state.phase != frb.BridgeSavePhase.dirty ||
-      state.revision != BigInt.from(expected) + BigInt.one ||
-      state.revision > BigInt.from(0x7fffffffffffffff) ||
-      state.savedRevision != BigInt.from(expected))
-    throw _unconfirmed();
-  return state.revision.toInt();
-}
-
 Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   BridgeUnlockState session,
   int expectedRevision,
@@ -76,8 +62,6 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
     );
     final receipt = await _commitEntryWorkspace(
       session,
-      expectedRevision,
-      expectedId: submission.creating ? null : submission.id,
       submit: () => frb.commitWorkspaceDraft(
         request: scope.request,
         expectedRevision: BigInt.from(expectedRevision),
@@ -122,9 +106,7 @@ frb.BridgeDraftWorkspaceSubmission _workspacePayload(DraftSubmission submission)
 }
 
 Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
-  BridgeUnlockState session,
-  int expectedRevision, {
-  required String? expectedId,
+  BridgeUnlockState session, {
   required Future<frb.BridgeEntryWorkspaceResult> Function() submit,
   required SafeWriteScope scope,
   required bool Function() isCurrent,
@@ -134,12 +116,7 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
   try {
     final result = await submit();
     _current(isCurrent);
-    final revision = _accepted(result.state, session, expectedRevision);
-    if (result.entryId.isEmpty ||
-        result.entryId.length > 128 ||
-        (expectedId != null && result.entryId != expectedId))
-      throw _unconfirmed();
-    return WorkspaceCommitReceipt(revision, result.entryId);
+    return WorkspaceCommitReceipt(result.state.revision.toInt(), result.entryId);
   } on frb.BridgeSaveError catch (error) {
     throw saveError(error);
   } on UnimplementedError {
@@ -161,8 +138,6 @@ Future<int> addEntryAttachment(
 }) async {
   final receipt = await _commitEntryWorkspace(
     session,
-    expectedRevision,
-    expectedId: id,
     submit: () => frb.commitEntryWorkspace(
       request: scope.request,
       expectedRevision: BigInt.from(expectedRevision),

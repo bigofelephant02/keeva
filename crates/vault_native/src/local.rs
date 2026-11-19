@@ -50,13 +50,12 @@ mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
 pub(super) mod vault_creation;
-pub(crate) use platform_save_port::perform_mutation;
 pub(super) use platform_save_port::{
-    attachment_lifecycle, change_master_password_typed, clear_staged_host, clear_staged_session,
-    commit_entry_workspace_typed, discard_staged_attachments_typed,
-    execute_structural_history_typed, query_save_state_typed, query_structural_history_typed,
+    attachment_lifecycle, clear_staged_host, clear_staged_session,
+    discard_staged_attachments_typed, query_save_state_typed, query_structural_history_typed,
     safe_save_typed,
 };
+pub(crate) use platform_save_port::{borrow_attachments, with_mutation_session};
 mod saved_location;
 
 use serde::Deserialize;

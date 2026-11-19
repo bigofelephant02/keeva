@@ -64,6 +64,11 @@ mod group_projection;
 mod history;
 #[cfg(all(unix, feature = "local-product"))]
 mod local;
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+mod mutation_admission;
 mod panic_boundary;
 mod password;
 pub mod protected_keychain;

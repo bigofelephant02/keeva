@@ -9,6 +9,7 @@ use std::{
 };
 #[derive(Default)]
 struct State {
+    target: Option<crate::api::BridgeHistoryMutationTarget>,
     revision: Option<u64>,
     blocked: bool,
 }
@@ -16,6 +17,12 @@ struct State {
 pub(crate) struct Receipt {
     state: Mutex<State>,
     busy: AtomicBool,
+}
+pub(crate) struct MutationLease<'a>(&'a AtomicBool);
+impl Drop for MutationLease<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 impl Receipt {
     pub(crate) fn revision(&self) -> Option<u64> {
@@ -27,6 +34,14 @@ impl Receipt {
     pub(crate) fn blocked(&self) -> bool {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).blocked
     }
+    pub(crate) fn accepts_target(
+        &self,
+        target: Option<&crate::api::BridgeHistoryMutationTarget>,
+    ) -> bool {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.revision.is_none() || state.target.as_ref() == target
+    }
+
     pub(crate) fn record(&self, revision: u64) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.blocked || state.revision.is_some() {
@@ -98,9 +113,6 @@ impl Receipt {
                 return Outcome::Saved;
             }
             let accepted = self.revision().is_some();
-            if context == Context::StructuralUndo && !accepted {
-                return Outcome::Failed;
-            }
             let code = result.failure.unwrap_or_else(|| "save_unconfirmed".into());
             let backup_failed = is_backup_failure(code.clone());
             let action = save_failure_action(accepted, code, context);
@@ -128,6 +140,7 @@ impl Receipt {
     pub(crate) async fn run<E, EF, S, SF, A, AF, L, LF>(
         &self,
         staged: bool,
+        history_target: Option<crate::api::BridgeHistoryMutationTarget>,
         execute: E,
         save: S,
         accepted: A,
@@ -143,18 +156,46 @@ impl Receipt {
         L: Fn() -> LF,
         LF: Future<Output = bool>,
     {
-        if self.busy.swap(true, Ordering::SeqCst) {
+        let Some(_busy) = self.reserve() else {
             return false;
-        }
-        struct Busy<'a>(&'a AtomicBool);
-        impl Drop for Busy<'_> {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::SeqCst)
-            }
-        }
-        let _busy = Busy(&self.busy);
+        };
+        self.run_reserved(staged, history_target, execute, save, accepted, current)
+            .await
+    }
+
+    pub(crate) fn reserve(&self) -> Option<MutationLease<'_>> {
+        (!self.busy.swap(true, Ordering::SeqCst)).then(|| MutationLease(&self.busy))
+    }
+
+    pub(crate) async fn run_reserved<E, EF, S, SF, A, AF, L, LF>(
+        &self,
+        staged: bool,
+        history_target: Option<crate::api::BridgeHistoryMutationTarget>,
+        execute: E,
+        save: S,
+        accepted: A,
+        current: L,
+    ) -> bool
+    where
+        E: Fn() -> EF,
+        EF: Future<Output = BridgeMutationExecution>,
+        S: Fn(u64) -> SF,
+        SF: Future<Output = bool>,
+        A: Fn(u64) -> AF,
+        AF: Future<Output = ()>,
+        L: Fn() -> LF,
+        LF: Future<Output = bool>,
+    {
         if !current().await {
             return false;
+        }
+        {
+            // Bind the retry identity before execute can synchronously report acceptance.
+            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if state.revision.is_some() && state.target != history_target {
+                return false;
+            }
+            state.target = history_target;
         }
         match self.action(staged) {
             Action::RequireConfirmation => return false,
@@ -190,6 +231,45 @@ impl Receipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn history_save_retry_cannot_change_the_accepted_target() {
+        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use std::future::ready;
+        let receipt = Receipt::default();
+        let target = crate::api::BridgeHistoryMutationTarget {
+            host: 1,
+            session: 2,
+            epoch: 3,
+            entry_id: "synthetic".to_owned(),
+            deleting: false,
+            index: 1,
+            revision: 8,
+        };
+        let run = |target, save| {
+            block_on(receipt.run(
+                false,
+                Some(target),
+                || {
+                    ready(BridgeMutationExecution {
+                        revision: Some(9),
+                        failure: None,
+                    })
+                },
+                move |_| ready(save),
+                |_| ready(()),
+                || ready(true),
+            ))
+        };
+        assert!(!run(target.clone(), false));
+        let other = crate::api::BridgeHistoryMutationTarget {
+            index: 2,
+            ..target.clone()
+        };
+        assert!(!receipt.accepts_target(Some(&other)));
+        assert!(!run(other, true));
+        assert!(run(target, true));
+    }
+
     #[test]
     fn failure_before_acceptance_cannot_request_a_save_retry() {
         use crate::api::{BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome};
@@ -240,6 +320,7 @@ mod tests {
         for expected in [false, true] {
             let saved = block_on(receipt.run(
                 receipt.revision().is_some(),
+                None,
                 || {
                     submits.set(submits.get() + 1);
                     ready(BridgeMutationExecution {

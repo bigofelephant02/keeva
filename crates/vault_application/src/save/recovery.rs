@@ -441,6 +441,7 @@ impl CoreHost {
         state.sessions.insert(
             handle,
             crate::Session {
+                mutation_receipts: Default::default(),
                 save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,

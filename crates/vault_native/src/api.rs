@@ -200,6 +200,7 @@ impl std::fmt::Display for BridgeReadError {
 impl std::error::Error for BridgeReadError {}
 
 /// Exact existing Native writer capability; never a path, file descriptor or first-match lookup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BridgeSafeSaveRequest {
     pub host_handle: u64,
     pub writer: u64,
@@ -389,6 +390,34 @@ pub struct BridgeSessionWriteState {
     pub can_save: bool,
     pub needs_recovery: bool,
     pub read_only_reasons: Vec<BridgeReadOnlyReason>,
+}
+pub struct BridgeMutationObservation {
+    pub blocked: bool,
+    pub pending: bool,
+    pub newly_accepted: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn observe_session_mutation(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    accepted_revision: Option<u64>,
+    mark_unconfirmed: bool,
+) -> Result<BridgeMutationObservation, BridgeReadError> {
+    let current = super::hosts().get(host)?.observe_mutation(
+        vault_application::SessionToken {
+            handle: session,
+            epoch,
+        },
+        accepted_revision,
+        mark_unconfirmed,
+    )?;
+    Ok(BridgeMutationObservation {
+        blocked: current.blocked,
+        pending: current.pending,
+        newly_accepted: current.newly_accepted,
+    })
 }
 pub fn query_session_write_state(
     host_handle: u64,
@@ -1069,16 +1098,8 @@ pub fn commit_entry_workspace(
     {
         let mut entry_id = None;
         let state = run_save_state(request.epoch, || {
-            #[cfg(unix)]
             let (state, id) =
-                super::local::commit_entry_workspace_typed(&request, expected_revision, workspace)?;
-            #[cfg(windows)]
-            let (state, id) =
-                super::document_entry::windows_save_scope::commit_workspace_from_request(
-                    &request,
-                    expected_revision,
-                    workspace,
-                )?;
+                super::entry_workspace_flow::commit(&request, expected_revision, workspace)?;
             entry_id = Some(id);
             Ok(state)
         })?;
@@ -1309,11 +1330,64 @@ pub enum BridgeCredentialPreparationError {
 }
 
 pub async fn prepare_credential_change(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    renew: impl Fn() -> DartFnFuture<bool>,
     read: impl Fn() -> DartFnFuture<Option<BridgeSaveState>>,
     save: impl Fn(u64) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeSaveState>, BridgeCredentialPreparationError> {
-    super::save_handoff::prepare_credentials(read, save, is_current).await
+    use BridgeCredentialPreparationError as Error;
+    if !is_current().await {
+        return Ok(None);
+    }
+    let inspect =
+        || query_session_write_state(host, session, epoch).map_err(|_| Error::StateUnavailable);
+    let before = inspect()?;
+    if before.needs_recovery {
+        return Err(Error::Uncertain);
+    }
+    if !before.can_save {
+        if !before
+            .read_only_reasons
+            .contains(&BridgeReadOnlyReason::WritePermissionRequired)
+        {
+            return Err(Error::StateUnavailable);
+        }
+        if !renew().await || !is_current().await {
+            return Ok(None);
+        }
+        let after = inspect()?;
+        if after.needs_recovery {
+            return Err(Error::Uncertain);
+        }
+        if !after.can_save || after.revision != before.revision {
+            return Err(Error::StateUnavailable);
+        }
+    }
+    let prepared =
+        super::save_handoff::prepare_credentials(epoch, before.revision, read, save, &is_current)
+            .await?;
+    let Some(prepared) = prepared else {
+        return Ok(None);
+    };
+    if !is_current().await {
+        return Ok(None);
+    }
+    let confirmed = inspect()?;
+    if confirmed.needs_recovery {
+        return Err(Error::Uncertain);
+    }
+    if !confirmed.can_save
+        || confirmed.dirty
+        || prepared.epoch != epoch
+        || prepared.revision != before.revision
+        || confirmed.revision != before.revision
+    {
+        return Err(Error::StateUnavailable);
+    }
+    Ok(Some(prepared))
 }
 
 pub fn change_master_password(
@@ -1323,21 +1397,13 @@ pub fn change_master_password(
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
     let new_password = zeroize::Zeroizing::new(new_password);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::local::change_master_password_typed(
-                &request,
-                expected_revision,
-                new_password.as_str(),
-                &policy,
-            )
-        })
-    }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::change_master_password(
+            super::mutation_admission::change_master_password(
                 &request,
                 expected_revision,
                 new_password.as_str(),
@@ -1474,7 +1540,8 @@ pub enum BridgeStructuralActionKind {
     Batch,
 }
 pub struct BridgeStructuralHistory {
-    pub epoch: u64,
+    pub binding: u64,
+    pub scope: BridgeSafeSaveRequest,
     pub revision: u64,
     pub saved_revision: u64,
     pub cursor: u64,
@@ -1527,7 +1594,8 @@ pub fn query_structural_history(
                 BridgeStructuralHistoryBlocked::None
             };
             output = Some(BridgeStructuralHistory {
-                epoch: request.epoch,
+                binding: state.binding,
+                scope: request,
                 revision: state.revision,
                 saved_revision: state.saved_revision,
                 cursor: state.cursor,
@@ -1559,30 +1627,33 @@ pub fn query_structural_history(
 }
 pub fn execute_structural_history(
     request: BridgeSafeSaveRequest,
-    expected_revision: u64,
-    cursor: u64,
+    expected: &BridgeStructuralHistory,
     direction: BridgeStructuralHistoryDirection,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    // Renewing the OS grant can replace its registration without changing
+    // the Core session, writer binding or history cursor.
+    let original = &expected.scope;
+    if (request.host_handle, request.session_handle, request.epoch)
+        != (
+            original.host_handle,
+            original.session_handle,
+            original.epoch,
+        )
     {
-        run_save_state(request.epoch, || {
-            super::local::execute_structural_history_typed(
-                &request,
-                expected_revision,
-                cursor,
-                direction,
-                &policy,
-            )
-        })
+        return Err(BridgeSaveError::StaleEpoch);
     }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::execute_structural_history(
+            super::mutation_admission::execute_structural_history(
                 &request,
-                expected_revision,
-                cursor,
+                expected.binding,
+                expected.revision,
+                expected.cursor,
                 direction,
                 &policy,
             )
@@ -1593,7 +1664,7 @@ pub fn execute_structural_history(
         all(windows, any(test, feature = "windows-local-write"))
     )))]
     {
-        let _ = (request, expected_revision, cursor, direction, policy);
+        let _ = (request, expected, direction, policy);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
@@ -4867,6 +4938,27 @@ impl BridgeCreationForm {
     }
 }
 
+pub enum BridgeWriteScopeOutcome {
+    Completed,
+    OperationFailed,
+    ReleaseFailed,
+}
+
+/// Always return the borrowed OS grant. An uncertain operation result retains
+/// priority over a secondary release error on every platform.
+pub async fn with_write_scope(
+    operation: impl Fn() -> DartFnFuture<bool>,
+    release: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeWriteScopeOutcome {
+    let completed = operation().await;
+    let released = release().await;
+    match (completed, released) {
+        (false, _) => BridgeWriteScopeOutcome::OperationFailed,
+        (true, false) => BridgeWriteScopeOutcome::ReleaseFailed,
+        (true, true) => BridgeWriteScopeOutcome::Completed,
+    }
+}
+
 pub struct BridgeSaveScopeReply {
     pub request: Option<BridgeSafeSaveRequest>,
     pub failure: Option<String>,
@@ -4957,6 +5049,24 @@ pub enum BridgeConfirmedMutationOutcome {
     Failed,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct BridgeHistoryMutationTarget {
+    pub host: u64,
+    pub session: u64,
+    pub epoch: u64,
+    pub entry_id: String,
+    pub deleting: bool,
+    pub index: u64,
+    pub revision: u64,
+}
+
+pub enum BridgeHistoryRunResult {
+    Saved,
+    Incomplete,
+    NeedsAuthorization,
+    AcceptedNeedsAuthorization,
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeMutationCoordinator {
     receipt: crate::mutation_flow::Receipt,
@@ -4999,6 +5109,98 @@ impl BridgeMutationCoordinator {
             .retry_confirmed(context, attempt, confirm_retry, is_current)
             .await
     }
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_history(
+        &self,
+        target: BridgeHistoryMutationTarget,
+        renew: impl Fn() -> DartFnFuture<bool>,
+        execute: impl Fn() -> DartFnFuture<BridgeMutationExecution>,
+        save: impl Fn(u64) -> DartFnFuture<bool>,
+        accepted: impl Fn(u64) -> DartFnFuture<()>,
+        observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<BridgeHistoryRunResult, BridgeReadError> {
+        let Some(_lease) = self.receipt.reserve() else {
+            return Ok(BridgeHistoryRunResult::Incomplete);
+        };
+        if !is_current().await || self.receipt.blocked() {
+            return Ok(BridgeHistoryRunResult::Incomplete);
+        }
+        if !self.receipt.accepts_target(Some(&target)) {
+            return Err(BridgeReadError::Conflict);
+        }
+        let (host, session, epoch) = (target.host, target.session, target.epoch);
+        let pending = self.receipt.revision();
+        let denied = if pending.is_some() {
+            BridgeHistoryRunResult::AcceptedNeedsAuthorization
+        } else {
+            BridgeHistoryRunResult::NeedsAuthorization
+        };
+        if pending.is_none() {
+            let save = &save;
+            let outcome = super::save_handoff::finish_submitted(
+                host,
+                session,
+                epoch,
+                Some(target.revision),
+                &observe,
+                |revision| async move {
+                    if save(revision).await {
+                        BridgeSubmittedSaveResult::Complete
+                    } else {
+                        BridgeSubmittedSaveResult::Failed
+                    }
+                },
+                &is_current,
+            )
+            .await?;
+            if outcome != BridgeSubmittedSaveResult::Complete {
+                return Ok(BridgeHistoryRunResult::Incomplete);
+            }
+        }
+        let expected = pending.unwrap_or(target.revision);
+        let read = || {
+            let state = query_session_write_state(host, session, epoch)?;
+            if state.revision != expected {
+                return Err(BridgeReadError::Conflict);
+            }
+            if state.needs_recovery {
+                return Err(BridgeReadError::RecoveryRequired);
+            }
+            Ok(state)
+        };
+        if !is_current().await {
+            return Ok(BridgeHistoryRunResult::Incomplete);
+        }
+        let mut state = read()?;
+        if !state.can_save {
+            let granted = renew().await;
+            if !is_current().await {
+                return Ok(BridgeHistoryRunResult::Incomplete);
+            }
+            if !granted {
+                return Ok(denied);
+            }
+            state = read()?;
+        }
+        let writable = state.can_save;
+        if !observe(state).await || !is_current().await {
+            return Ok(BridgeHistoryRunResult::Incomplete);
+        }
+        if !writable {
+            return Ok(denied);
+        }
+        let saved = self
+            .receipt
+            .run_reserved(false, Some(target), execute, save, accepted, is_current)
+            .await;
+        Ok(if saved {
+            BridgeHistoryRunResult::Saved
+        } else {
+            BridgeHistoryRunResult::Incomplete
+        })
+    }
+
     pub async fn run(
         &self,
         staged: bool,
@@ -5008,7 +5210,7 @@ impl BridgeMutationCoordinator {
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> bool {
         self.receipt
-            .run(staged, execute, save, accepted, is_current)
+            .run(staged, None, execute, save, accepted, is_current)
             .await
     }
 }
@@ -5036,7 +5238,7 @@ pub fn classify_mutation_failure(accepted: bool, code: String) -> BridgeMutation
             | "core_255"
             | "bridge_unavailable",
         ) => K::SubmissionUnconfirmed,
-        (true, "external_modification") => K::SourceConflict,
+        (_, "external_modification") => K::SourceConflict,
         (true, "core_14") => K::RecoveryRequired,
         (true, "core_15" | "save_unconfirmed") => K::AcceptedSaveUnconfirmed,
         (true, _) => K::AcceptedSaveFailed,

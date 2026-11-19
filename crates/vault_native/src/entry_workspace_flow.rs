@@ -162,3 +162,61 @@ pub(crate) fn prepare_workspace(
         )
     }
 }
+
+pub(crate) fn commit(
+    request: &crate::api::BridgeSafeSaveRequest,
+    expected: u64,
+    mut input: zeroize::Zeroizing<BridgeEntryWorkspace>,
+) -> Result<(vault_application::save::SaveStatus, String), Status> {
+    use crate::mutation_admission::{Admission, with_mutation_scope};
+    let fields = workspace_fields(&mut input)?;
+    #[cfg(unix)]
+    let lease = crate::local::borrow_attachments(request, &input.attachment_tokens)?;
+    #[cfg(windows)]
+    let lease = crate::attachment_stage_store::borrow(request, &input.attachment_tokens, || {
+        crate::document_entry::windows_save_scope::validate_attachment_request(request)
+    })?;
+    let additions: Vec<_> = lease
+        .items
+        .iter()
+        .map(|a| NewAttachment {
+            name: &a.name,
+            data: &a.bytes,
+        })
+        .collect();
+    let removals: Vec<_> = input
+        .remove_attachments
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let result = with_mutation_scope(
+        request,
+        expected,
+        None,
+        Admission::CleanWorkspace,
+        |flow, id, store| {
+            let accepted = prepare_workspace(
+                flow.host,
+                flow.token,
+                flow.binding,
+                expected,
+                &input,
+                &fields,
+                &removals,
+                &additions,
+                id,
+                store,
+            )?;
+            // Recovery publication consumes the attachment even if returning the receipt fails.
+            lease.consume();
+            Ok(accepted)
+        },
+    )?;
+    if result.1.is_empty()
+        || result.1.len() > 128
+        || input.id.as_ref().is_some_and(|id| id != &result.1)
+    {
+        return Err(Status::CommitUncertain);
+    }
+    Ok(result)
+}
