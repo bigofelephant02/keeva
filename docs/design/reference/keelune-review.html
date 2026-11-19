@@ -191,6 +191,8 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-list .nav-item:last-child { margin-bottom:0; }
 .group-list .nav-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .sidebar > [data-nav=recycle] { flex:none; margin-top:12px; }
+.recycled-group-list { margin-top:6px; }
+@media(min-width:621px) { .workspace:not(.rail) .recycled-group-list .nav-item { padding-inline-start:20px; } }
 .footer { flex:none; margin-top:auto; padding:16px 2px 0; }
 .icon-button { width:36px; height:36px; border-radius:10px; background:var(--action); display:inline-grid; place-items:center; flex:none; }
 .icon-button:hover { background:var(--hover); }
@@ -204,9 +206,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .rail .footer { display:flex; justify-content:center; }
 .rail [data-tip]:hover::after,.rail [data-tip]:focus-visible::after { content:attr(data-tip); position:absolute; left:calc(100% + 11px); top:50%; transform:translateY(-50%); white-space:nowrap; background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:0 4px 14px #20283d10; border-radius:8px; padding:7px 10px; font-size:13px; font-weight:400; pointer-events:none; z-index:10; }
 .list { min-width:0; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 16px 10px; }
-.list-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; min-height:36px; margin-bottom:14px; }
-.list-heading h1 { flex:1 1 4em; min-width:0; font-size:23px; overflow-wrap:anywhere; }
-.list-heading .new { margin-inline-start:auto; }
+.list-heading { display:flex; flex:none; align-items:center; gap:8px; min-height:36px; margin-bottom:14px; }
+.list-heading h1 { flex:1; min-width:0; font-size:23px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.list-heading .new { flex:none; margin-inline-start:auto; }
 @media(max-width:620px) { .list-heading h1 { font-size:20px; } }
 .sidebar-toggle { background:transparent; width:30px; }
 .sidebar-toggle svg { width:20px; }
@@ -283,7 +285,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .delete-notice { display:flex; align-items:center; gap:12px; }
 .delete-notice span { overflow-wrap:anywhere; }
 .delete-notice button { flex:none; border-radius:6px; padding:5px 8px; background:var(--selection); color:var(--blue); font-size:13px; font-weight:600; }
-.recycle-actions { margin-inline-start:auto; display:flex; align-items:center; gap:6px; }
+.recycle-actions { flex:none; margin-inline-start:auto; display:flex; align-items:center; gap:6px; }
 .recycle-actions .text-action { color:var(--secondary); white-space:nowrap; }
 .recycle-actions .text-action:hover { color:var(--danger); background:var(--hover); }
 .restore-target { width:100%; margin-top:5px; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--control); color:var(--ink); }
@@ -1173,6 +1175,7 @@ reset('many');
       </div>
       <nav class="group-list" id="group-list" aria-label="分组"></nav>
       <button type="button" class="nav-item" data-nav="recycle" data-tip="回收站" aria-label="回收站"><span class="nav-icon tonal rose" data-icon="trash"></span><span class="nav-label">回收站</span></button>
+      <nav class="group-list recycled-group-list" id="recycled-group-list" aria-label="回收站子分组" hidden></nav>
       <div class="footer"><button class="icon-button lock" id="lock" title="锁定密码库" aria-label="锁定密码库"><span class="nav-icon tonal sky" data-icon="lock"></span></button></div>
     </aside>
     <section class="list" aria-label="条目列表">
@@ -1337,6 +1340,7 @@ drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
 const groupTones=['sky','amber','mint','rose'];
 const groups=[{id:'work',name:'工作',tone:'sky'},{id:'empty',name:'空分组',tone:'amber'},{id:'infra',name:'运维',tone:'mint',tags:['基础设施']}];
+const recycledGroups = [{id:'recycled-project',name:'归档项目',tone:'mint'}];
 const entries=[
  {id:1,title:'Atlas 账号',titleKey:'ATLAS',icon:'key',tone:'rose',favorite:true,created:'2026-11-08',modified:'2026-11-11',tag:'个人'},
  {id:2,title:'Aurora 控制台',titleKey:'AURORA',icon:'key',tone:'mint',image:'custom',favorite:false,created:'2026-10-24',modified:'2026-11-09',tag:'工作'},
@@ -1347,14 +1351,18 @@ const entries=[
  {id:7,group:'infra',title:'开发服务器',titleKey:'KAIFA',icon:'terminal',tone:'rose',favorite:false,otp:1,created:'2026-08-01',modified:'2026-09-03'},
  {id:8,title:'Keelune 账号',titleKey:'KEELUNE',icon:'key',tone:'amber',image:'brand',favorite:false,created:'2026-07-21',modified:'2026-08-19',tag:'工作'},
  {id:9,title:'资料同步服务：一个用于检查截断和留白的长标题',titleKey:'ZILIAO',icon:'terminal',tone:'mint',favorite:false,created:'2026-07-02',modified:'2026-08-04',tag:'工作'},
- {id:10,title:'旧项目账号',titleKey:'JIU',icon:'key',tone:'mint',favorite:false,created:'2026-06-10',modified:'2026-08-01',tag:'工作',group:'old-project',previousGroupName:'旧项目'}
+ {id:10,title:'旧项目账号',titleKey:'JIU',icon:'key',tone:'mint',favorite:false,created:'2026-06-10',modified:'2026-08-01',tag:'工作',group:'old-project',previousGroupName:'旧项目'},
+ {id:11,title:'归档服务账号',titleKey:'GUIDANG',icon:'key',tone:'amber',favorite:false,created:'2026-06-08',modified:'2026-07-22',group:'infra'}
 ].map(e=>({
  group:'work',...e,username:`demo${String(e.id).padStart(2,'0')}@example.invalid`,
  password:'synthetic-only',url:'https://example.invalid',
  notes:'用于登录演示工作区。',tags:e.tag ? [e.tag] : [],type:e.icon,otp:e.otp ?? (e.id===2 ? 1 : false),
 }));
 const state={section:'all',tag:null,active:1,order:'title',descending:false,query:'',access:$('#access').value};
-const recycle = new Set([10]);
+const recycle = new Map([[10,'recycle'],[11,'recycled-project']]);
+const recycledGroupFor = section => recycledGroups.find(group => group.id === section);
+const isRecycleSection = section => section === 'recycle' || recycledGroupFor(section) != null;
+const hasRecycleContent = () => recycle.size > 0 || recycledGroups.length > 0;
 const inheritedTagsFor = entry => recycle.has(entry.id) ? [] :
   (groups.find(group => group.id === entry.group)?.tags || []).filter(tag => !entry.tags.includes(tag));
 const effectiveTagsFor = entry => [...entry.tags,...inheritedTagsFor(entry)];
@@ -1444,9 +1452,11 @@ function showClipboardPreview(title, field) {
 window.addEventListener('hashchange', () => {
   if (location.hash !== '#dashboard') { clearClipboardPreview(); dismissDeleteNotice(); }
 });
-function renderGroups(){
- const groupButtons=groups.map(group=>{
+function renderGroupList(container, items) {
+ const focused = container.contains(document.activeElement) ? document.activeElement.dataset.nav : null;
+ const groupButtons=items.map(group=>{
    const button=document.createElement('button');
+   button.type='button';
    button.className='nav-item';
    button.dataset.nav=group.id;
    button.dataset.tip=group.name;
@@ -1458,7 +1468,8 @@ function renderGroups(){
    button.lastElementChild.textContent=group.name;
    return button;
  });
- $('#group-list').replaceChildren(...groupButtons);
+ container.replaceChildren(...groupButtons);
+ groupButtons.find(button => button.dataset.nav === focused)?.focus({preventScroll:true});
 }
 function renderSort(){
  $('#sort-menu').innerHTML=[['title','标题'],['created','创建日期'],['modified','修改日期']].map(([key,label])=>`<button class="sort-option" role="menuitemradio" aria-checked="${state.order===key}" data-order="${key}"><span class="check">${state.order===key?'✓':''}</span>${label}<span class="direction">${state.order===key?(state.descending?'↓':'↑'):''}</span></button>`).join('');
@@ -1466,18 +1477,29 @@ function renderSort(){
 }
 function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
 function render(){
- const inRecycle = state.section === 'recycle';
+ const atRecycleRoot = state.section === 'recycle';
+ const recycledGroup = recycledGroupFor(state.section);
+ const inRecycle = atRecycleRoot || recycledGroup != null;
+ const containsRecycledContent = hasRecycleContent();
  const activeEntries = entries.filter(entry => !recycle.has(entry.id));
  $('#all-count').textContent=activeEntries.length;
  $('#favorite-count').textContent=activeEntries.filter(e=>e.favorite).length;
  $('#new-entry').hidden = inRecycle;
  $('#new-entry').disabled = state.access !== 'write' || inRecycle;
- $('#recycle-actions').hidden = !inRecycle || state.access !== 'write' || recycle.size === 0;
- renderGroups();renderSort();
+ $('#recycle-actions').hidden = !atRecycleRoot || state.access !== 'write' || !containsRecycledContent;
+ renderGroupList($('#group-list'), groups);
+ const recycledGroupList = $('#recycled-group-list');
+ recycledGroupList.hidden = recycledGroups.length === 0;
+ renderGroupList(recycledGroupList, recycledGroups);
+ renderSort();
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
- $('#list-title').textContent=inRecycle?'回收站':state.query?'搜索结果':group?group.name:({all:'全部条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
- const list=(inRecycle ? entries.filter(e=>recycle.has(e.id)) : activeEntries).filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+ const listTitle = $('#list-title');
+ listTitle.textContent = atRecycleRoot ? '回收站' : recycledGroup ? `回收站 › ${recycledGroup.name}` :
+   state.query ? '搜索结果' : group ? group.name : ({all:'全部条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
+ listTitle.title = listTitle.textContent;
+ const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
+ const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
@@ -1487,7 +1509,7 @@ function render(){
  const subtitle = inRecycle ? '原位置：' + recycleOrigin(e) : e.username || '';
  html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(subtitle)}</small></span>${favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
- const emptyTitle = inRecycle && !recycle.size ? '回收站为空' : state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
+ const emptyTitle = atRecycleRoot && !containsRecycledContent ? '回收站为空' : state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
  $('#total').textContent=`${list.length} 个条目`;
  renderDetail();
@@ -1761,7 +1783,7 @@ function refreshAfterRemoval() {
 }
 function moveToRecycle(entry) {
   if (state.access !== 'write') return;
-  recycle.add(entry.id);
+  recycle.set(entry.id, 'recycle');
   refreshAfterRemoval();
   deleteNotice('已将「' + entry.title + '」移入回收站', () => restoreEntry(entry));
 }
@@ -1797,23 +1819,24 @@ function finishRestore(entry, group) {
   deleteNotice('已将「' + entry.title + '」恢复到' + (groups.find(item => item.id === group)?.name || '密码库根目录'));
 }
 function confirmEmptyRecycle() {
-  if (state.access !== 'write' || !recycle.size) return;
+  if (state.section !== 'recycle' || state.access !== 'write' || !hasRecycleContent()) return;
   const count = recycle.size;
   dismissDeleteNotice();
   editorPanel('清空回收站？', '<p class="delete-summary">将永久删除回收站里的全部 ' + count +
-    ' 个条目及其历史和附件，无法撤销。</p>', {
+    ' 个条目及其历史和附件' + (recycledGroups.length ? '，以及其中的所有分组' : '') + '。此操作无法撤销。</p>', {
       action:'清空回收站', onApply() {
         for (let index = entries.length - 1; index >= 0; index--) {
           if (recycle.has(entries[index].id)) entries.splice(index, 1);
         }
         recycle.clear();
+        recycledGroups.length = 0;
         state.query = '';
         $('#query').value = '';
         dialog.close();
         refreshAfterRemoval();
         deleteNotice('回收站已清空');
       },
-      onDismiss() { if (recycle.size) $('#empty-recycle').focus({preventScroll:true}); },
+      onDismiss() { if (hasRecycleContent()) $('#empty-recycle').focus({preventScroll:true}); },
     });
   dialogApply.classList.add('destructive');
   $('#editor-dialog-cancel').focus();
@@ -2293,7 +2316,7 @@ function renderAccess(){
 }
 $('#toggle').onclick=()=>{const collapsed=$('#workspace').classList.toggle('rail');$('#toggle').setAttribute('aria-expanded',String(!collapsed));$('#toggle').setAttribute('aria-label',collapsed?'展开侧栏':'收起侧栏');$('#toggle').title=collapsed?'展开侧栏':'收起侧栏';vaultInfo.close();};
 function navigateSection(section) {
-  if ((section === 'recycle') !== (state.section === 'recycle')) {
+  if (isRecycleSection(section) !== isRecycleSection(state.section)) {
     state.query = '';
     $('#query').value = '';
   }
