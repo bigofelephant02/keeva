@@ -493,45 +493,48 @@ pub async fn prepare_workspace_mutation(
     epoch: u64,
     expected_revision: Option<u64>,
     require_clean: bool,
-    can_renew: bool,
-    renew: impl Fn() -> DartFnFuture<bool>,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
-) -> Result<Option<BridgeWorkspaceWriteGrant>, BridgeReadError> {
-    if !is_current().await {
-        return Ok(None);
+) -> Result<BridgeWorkspaceWriteGrant, BridgeWorkspaceGrantError> {
+    use BridgeWorkspaceGrantError as Error;
+    if !is_current().await { return Err(Error::Revoked); }
+    let mut state = query_session_write_state(host_handle, session_handle, epoch).map_err(Error::from)?;
+    if state.needs_recovery { return Err(Error::Recovery); }
+    let can_renew = selection.is_some();
+    if expected_revision.is_some_and(|r| r != state.revision)
+        || (require_clean || can_renew) && state.dirty {
+        return Err(Error::Conflict);
     }
-    if require_clean || can_renew {
-        return authorize_clean_session_write(
-            host_handle,
-            session_handle,
-            epoch,
-            expected_revision,
-            can_renew,
-            renew,
-            is_current,
-        )
-        .await
-        .map(|state| {
-            state.map(|state| BridgeWorkspaceWriteGrant {
-                revision: state.revision,
-                newly_observed_writable: can_renew.then_some(state.can_save),
-            })
-        });
+    if !state.can_save && (can_renew || require_clean) {
+        if !can_renew { return Err(Error::Conflict); }
+        let issue = super::save_handoff::renew_writer(selection, BridgeEditingSessionIdentity {
+            host: host_handle, session: session_handle, epoch,
+        }, state.revision, select_grant, adopt_grant, close_grant, &is_current).await;
+        if let Some(code) = issue {
+            return Err(super::save_handoff::grant_error(&code));
+        }
+        state = query_clean_session_write_state(host_handle, session_handle, epoch, Some(state.revision), true)
+            .map_err(Error::from)?;
     }
-    let revision =
-        super::hosts()
-            .get(host_handle)?
-            .session_revision(vault_application::SessionToken {
-                handle: session_handle,
-                epoch,
-            })?;
-    if expected_revision.is_some_and(|expected| expected != revision) {
-        return Err(BridgeReadError::Conflict);
+    if !is_current().await { return Err(Error::Revoked); }
+    Ok(BridgeWorkspaceWriteGrant { revision: state.revision, newly_observed_writable: can_renew.then_some(state.can_save) })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeWorkspaceGrantError { Revoked, Denied, Conflict, ExternalModification, Recovery, Unavailable, Uncertain }
+impl From<BridgeReadError> for BridgeWorkspaceGrantError {
+    fn from(error: BridgeReadError) -> Self {
+        match error {
+            BridgeReadError::InvalidHandle | BridgeReadError::Locked | BridgeReadError::StaleEpoch => Self::Revoked,
+            BridgeReadError::Conflict => Self::Conflict,
+            BridgeReadError::RecoveryRequired => Self::Recovery,
+            BridgeReadError::StorageUnavailable => Self::Unavailable,
+            _ => Self::Uncertain,
+        }
     }
-    Ok(is_current().await.then_some(BridgeWorkspaceWriteGrant {
-        revision,
-        newly_observed_writable: None,
-    }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -5043,12 +5046,13 @@ pub struct BridgeEditingScope {
 pub async fn run_selected_editing_authorization(
     selection: Option<String>,
     session: Option<BridgeEditingSessionIdentity>,
+    expected_revision: Option<u64>,
     select: impl Fn(String) -> DartFnFuture<Option<BridgeSelectedEditingScope>>,
     adopt: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<bool>,
     close: impl Fn(u64, bool) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeEditingAuthorizationError> {
-    super::unlock_handoff::selected_editing(selection, session, select, adopt, close, is_current)
+    super::unlock_handoff::selected_editing(selection, session, expected_revision, select, adopt, close, is_current)
         .await
 }
 
@@ -5282,6 +5286,10 @@ pub struct BridgeSaveHandoffResult {
     pub error: Option<BridgeSaveError>,
     pub failure: Option<String>,
 }
+pub struct BridgeSaveGrantReply {
+    pub scope: Option<BridgeSelectedEditingScope>,
+    pub failure: Option<String>,
+}
 #[allow(clippy::too_many_arguments)]
 pub async fn run_save_handoff(
     host: u64,
@@ -5290,7 +5298,10 @@ pub async fn run_save_handoff(
     revision: u64,
     scope: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
     policy: impl Fn() -> DartFnFuture<Option<BridgeSafeSavePolicy>>,
-    renew: impl Fn(u64) -> DartFnFuture<bool>,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
     refresh: impl Fn(u64, u64) -> DartFnFuture<bool>,
     close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     is_current: impl Fn() -> DartFnFuture<bool>,
@@ -5322,7 +5333,9 @@ pub async fn run_save_handoff(
         revision,
         scope,
         policy,
-        renew,
+        |revision| super::save_handoff::renew_writer(selection.clone(), BridgeEditingSessionIdentity {
+            host, session, epoch,
+        }, revision, &select_grant, &adopt_grant, &close_grant, &is_current),
         refresh,
         || {
             let close = close.clone();
@@ -5335,7 +5348,7 @@ pub async fn run_save_handoff(
                 false
             }
         },
-        is_current,
+        &is_current,
     )
     .await
 }

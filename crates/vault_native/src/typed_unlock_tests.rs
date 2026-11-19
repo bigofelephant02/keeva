@@ -740,7 +740,10 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
                 })
             },
             || panic!("no writer arrived"),
-            |_| panic!("an unsupported capability must not renew"),
+            None,
+            |_| panic!("an unsupported capability must not select a grant"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to release"),
             |_, _| panic!("no write was accepted"),
             move || {
                 let confirmed = !previous || closes.fetch_add(1, Ordering::SeqCst) != 0;
@@ -840,7 +843,7 @@ fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
             || async { panic!("policy must not be read without a scope") },
             |_| {
                 renewals.fetch_add(1, Ordering::SeqCst);
-                std::future::ready(false)
+                std::future::ready(Some("unavailable".into()))
             },
             |_, _| async { panic!("no write was accepted") },
             || {

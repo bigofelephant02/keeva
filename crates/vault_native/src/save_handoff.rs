@@ -20,7 +20,7 @@ where
     P: Fn() -> PF,
     PF: Future<Output = Option<BridgeSafeSavePolicy>>,
     R: Fn(u64) -> RF,
-    RF: Future<Output = bool>,
+    RF: Future<Output = Option<String>>,
     F: Fn(u64, u64) -> FF,
     FF: Future<Output = bool>,
     C: Fn() -> CF,
@@ -36,20 +36,42 @@ where
         };
     }
     let result: Result<BridgeSaveState, Failure> = async {
-        verify_revision(host, session, epoch, revision)?;
+        let state = verify_revision(host, session, epoch, revision)?;
+        // A save retry can arrive after the accepted edit lost its writer.
+        // Check the original revision on both sides of the OS prompt.
+        let needs_grant = state.dirty && !state.can_save && state.read_only_reasons
+            .contains(&BridgeReadOnlyReason::WritePermissionRequired);
+        let renew_once = || async {
+            if !current().await {
+                return Err(Failure::Code("core_4"));
+            }
+            verify_revision(host, session, epoch, revision)?;
+            let issue = renew(revision).await;
+            let renewal = renewal_outcome(issue.as_deref(), true);
+            if matches!(renewal, Err(Failure::Code("save_grant_unconfirmed"))) {
+                return renewal;
+            }
+            if !current().await {
+                return Err(Failure::Code("core_4"));
+            }
+            let after = verify_revision(host, session, epoch, revision)?;
+            renewal?;
+            renewal_outcome(None, after.can_save)
+        };
+        if needs_grant {
+            renew_once().await?;
+        }
         let mut reply = scope().await;
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
         if let Some(error) = reply.failure.as_deref()
+            && !needs_grant
             && renewable(error)
             && current().await
         {
-            verify_revision(host, session, epoch, revision)?;
-            if renew(revision).await && current().await {
-                verify_revision(host, session, epoch, revision)?;
-                reply = scope().await;
-            }
+            renew_once().await?;
+            reply = scope().await;
         }
         if !current().await {
             return Err(Failure::Code("core_4"));
@@ -143,7 +165,7 @@ enum Failure {
     Save(BridgeSaveError),
     Code(&'static str),
 }
-fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result<(), Failure> {
+fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result<BridgeSessionWriteState, Failure> {
     let state = query_session_write_state(host, session, epoch).map_err(|error| {
         Failure::Code(match error {
             BridgeReadError::InvalidHandle
@@ -158,8 +180,95 @@ fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result
     if state.revision != revision {
         return Err(Failure::Code("core_10"));
     }
-    Ok(())
+    Ok(state)
 }
+pub(crate) async fn renew_writer<S, SF, A, AF, C, CF, L, LF>(
+    selection: Option<String>, session: BridgeEditingSessionIdentity, revision: u64,
+    select: S, adopt: A, close: C, current: L,
+) -> Option<String>
+where
+    S: Fn(String) -> SF, SF: Future<Output = BridgeSaveGrantReply>,
+    A: Fn(String, BridgeEditingAuthorization) -> AF, AF: Future<Output = Option<String>>,
+    C: Fn(u64, bool) -> CF, CF: Future<Output = Option<String>>,
+    L: Fn() -> LF, LF: Future<Output = bool>,
+{
+    use BridgeEditingAuthorizationError as Error;
+    if selection.is_none() { return Some("unavailable".into()); }
+    let observed = std::sync::Mutex::new(None);
+    let remember = |failure: Option<String>| {
+        let success = failure.is_none();
+        if let Some(issue) = failure {
+            observed.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(issue);
+        }
+        success
+    };
+    let token = (session.host, session.session, session.epoch);
+    let result = crate::unlock_handoff::selected_editing(
+        selection, Some(session), Some(revision),
+        |id| { let reply = select(id); async { let reply = reply.await; remember(reply.failure); reply.scope } },
+        |ticket, receipt| { let effect = adopt(ticket, receipt); async { remember(effect.await) } },
+        |registration, complete| { let effect = close(registration, complete); async { remember(effect.await) } },
+        &current,
+    ).await;
+    let issue = observed.into_inner().unwrap_or_else(|e| e.into_inner());
+    let failure = match result {
+        Err(Error::CommitUncertain | Error::Internal) => Some("core_15".into()),
+        _ if !current().await => Some("core_4".into()),
+        Err(Error::Conflict) => Some("core_10".into()),
+        _ if issue.is_some() => issue,
+        Ok(true) => None,
+        Ok(false) => Some("denied".into()),
+        Err(Error::StaleEpoch | Error::Locked | Error::InvalidHandle) => Some("core_4".into()),
+        Err(Error::StorageUnavailable) => Some("file_access".into()),
+        Err(Error::RecoveryRequired) => Some("core_14".into()),
+        Err(_) => Some("core_15".into()),
+    };
+    match failure.as_deref().map(grant_error) {
+        Some(BridgeWorkspaceGrantError::Uncertain) => {
+            // Even a dismissed command can leave the live session's writer uncertain.
+            let _ = observe_session_mutation(token.0, token.1, token.2, None, true);
+        }
+        Some(BridgeWorkspaceGrantError::ExternalModification) => {
+            if let Ok(host) = crate::hosts().get(token.0) {
+                let _ = host.record_save_conflict(vault_application::SessionToken { handle: token.1, epoch: token.2 });
+            }
+        }
+        _ => {}
+    }
+    failure
+}
+
+pub(crate) fn grant_error(code: &str) -> BridgeWorkspaceGrantError {
+    use BridgeWorkspaceGrantError as Error;
+    match code {
+        "denied" | "cancelled" => Error::Denied,
+        code if revoked(code) => Error::Revoked,
+        "external_modification" => Error::ExternalModification,
+        "core_10" => Error::Conflict,
+        "core_14" => Error::Recovery,
+        "busy" | "unavailable" | "file_access" | "core_13" => Error::Unavailable,
+        _ => Error::Uncertain,
+    }
+}
+
+fn renewal_outcome(issue: Option<&str>, writable: bool) -> Result<(), Failure> {
+    use BridgeWorkspaceGrantError as Error;
+    let issue = match issue {
+        None if writable => return Ok(()),
+        None => Error::Denied,
+        Some(code) => grant_error(code),
+    };
+    Err(match issue {
+        Error::Denied => Failure::Code("save_authorization"),
+        Error::Revoked => Failure::Code("core_4"),
+        Error::ExternalModification => Failure::Save(BridgeSaveError::ExternalModification),
+        Error::Conflict => Failure::Code("core_10"),
+        Error::Recovery => Failure::Code("core_14"),
+        Error::Unavailable => Failure::Code("save_scope_unavailable"),
+        Error::Uncertain => Failure::Code("save_grant_unconfirmed"),
+    })
+}
+
 fn revoked(code: &str) -> bool {
     matches!(code, "stale" | "closed" | "core_2" | "core_3" | "core_4")
 }
@@ -169,6 +278,14 @@ fn renewable(code: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn renewal_distinguishes_an_uncertain_grant_from_a_cancelled_prompt() {
+        assert!(matches!(renewal_outcome(Some("core_15"), true), Err(Failure::Code("save_grant_unconfirmed"))));
+        assert!(matches!(renewal_outcome(Some("cancelled"), true), Err(Failure::Code("save_authorization"))));
+        assert!(renewal_outcome(None, true).is_ok());
+        assert!(renewal_outcome(None, false).is_err());
+    }
+
     #[test]
     fn invalid_or_revoked_scopes_never_qualify_for_renewal() {
         for code in [

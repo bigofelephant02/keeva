@@ -626,10 +626,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       platformEntryMetadata: services.entryMetadataStore,
       vaultNavigationStore: services.vaultNavigationStore,
       writeAccess: writeAccess,
-      authorizeWrite: () => authorizeSelectedEditing(
+      editingGrant: services.editingAuthorizationAccess,
+      authorizeWrite: (revision, commandCurrent) => authorizeSelectedEditing(
+        expectedRevision: revision,
         selection: session.selection,
         session: session,
-        isCommandCurrent: current,
+        isCommandCurrent: () => current() && commandCurrent(),
       ),
       onWriteAuthorizationChanged: (canSave) {
         if (mounted && current()) {
@@ -949,7 +951,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (outcome == BridgeConfirmedMutationOutcome.failed) {
         if (attemptFailure case (final issue, final trace)) {
           if (issue is! PlatformException) Error.throwWithStackTrace(issue, trace);
-          if (issue.code != 'undo_cancelled') setState(() => failure(issue));
+          if (issue.code != 'save_authorization') setState(() => failure(issue));
         }
         if (coordinator.pendingRevision == null) await refreshStructuralHistory();
         return;
@@ -2940,6 +2942,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<bool> authorizeSelectedEditing({
     required String? selection,
+    int? expectedRevision,
     required BridgeUnlockState? session,
     required bool Function() isCommandCurrent,
   }) async {
@@ -2962,6 +2965,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return editing_authorization.authorizeVaultEditing(
       access: access,
       selection: selection,
+      expectedRevision: expectedRevision,
       session: session,
       isCurrent: current,
     );
@@ -3642,34 +3646,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               if (!currentDialog())
                 return VaultSettingsSaveResult(saved: false, staged: staged);
               try {
-                // Directory access may be revoked by the previous save. Read
-                // Rust's current qualification before retrying the same draft.
-                await refreshEditingState();
-                if (!currentDialog())
-                  return VaultSettingsSaveResult(
-                    saved: false,
-                    staged: staged,
-                  );
-                if (!authorized) {
-                  final granted = await authorizeWorkspaceEditing(current);
-                  if (!currentDialog())
-                    return VaultSettingsSaveResult(
-                      saved: false,
-                      staged: staged,
-                    );
-                  if (granted != true)
-                    return VaultSettingsSaveResult(
-                      saved: false,
-                      staged: staged,
-                      error: '尚未授权保存，设置更改已保留',
-                    );
-                  await refreshEditingState();
-                }
-                if (!currentDialog())
-                  return VaultSettingsSaveResult(
-                    saved: false,
-                    staged: staged,
-                  );
                 final result = await access.saveVaultSettings(
                   snapshot: snapshot,
                   mutation: mutation,
@@ -3722,7 +3698,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return VaultSettingsSaveResult(
                   saved: false,
                   staged: staged,
-                  error: e.message ?? '无法保存设置，请重试',
+                  error: e.code == 'save_authorization'
+                      ? '尚未授权保存，设置更改已保留'
+                      : e.message ?? '无法保存设置，请重试',
                 );
               } on UnimplementedError {
                 rethrow;

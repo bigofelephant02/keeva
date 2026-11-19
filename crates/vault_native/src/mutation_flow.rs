@@ -68,7 +68,7 @@ impl Receipt {
     }
     pub(crate) fn failure(&self, code: &str) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if state.revision.is_none()
+        if code == "save_grant_unconfirmed" || state.revision.is_none()
             && matches!(
                 code,
                 "core_14"
@@ -307,6 +307,17 @@ mod tests {
         receipt.failure("core_10");
         assert!(!receipt.blocked());
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
+    }
+
+    #[test]
+    fn unconfirmed_grant_blocks_writing_an_accepted_edit_again() {
+        let receipt = Receipt::default();
+        assert!(receipt.record(7));
+        receipt.failure("save_scope_unavailable");
+        assert!(matches!(receipt.action(true), Action::PersistAccepted));
+        receipt.failure("save_grant_unconfirmed");
+        assert!(matches!(receipt.action(true), Action::RequireConfirmation));
+        assert_eq!(receipt.revision(), Some(7));
     }
 
     #[test]

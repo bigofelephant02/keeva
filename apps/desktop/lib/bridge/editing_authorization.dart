@@ -19,23 +19,8 @@ frb.BridgeEditingSessionIdentity _identity(BridgeUnlockState session) =>
       epoch: BigInt.from(session.epoch),
     );
 
-/// The platform lends directory capabilities. Rust checks the revision and
-/// chooses whether to claim or withdraw the exact registration.
-Future<bool> authorizeVaultEditing({
-  required EditingAuthorizationAccess access,
-  required String? selection,
-  required BridgeUnlockState? session,
-  required bool Function() isCurrent,
-}) =>
-    _withEditingTransport((transport) async {
-      String? selected;
-      final granted = await frb.runSelectedEditingAuthorization(
-        selection: selection,
-        session: session == null ? null : _identity(session),
-        select: (id) => transport<frb.BridgeSelectedEditingScope?>(() async {
-          selected = id;
-          final scope = await access.select(id, session);
-          return switch (scope) {
+frb.BridgeSelectedEditingScope? editingScopeReceipt(EditingAuthorizationSelection? scope) =>
+    switch (scope) {
             null => null,
             EditingDirectoryGrant() => const frb.BridgeSelectedEditingScope(),
             EditingSessionScope() => frb.BridgeSelectedEditingScope(
@@ -51,7 +36,60 @@ Future<bool> authorizeVaultEditing({
                       : BigInt.from(scope.previousAuthority!),
                 ),
               ),
-          };
+    };
+
+class WorkspaceGrantPort {
+  WorkspaceGrantPort(this.grant, this.session);
+  final EditingAuthorizationAccess? grant;
+  final BridgeUnlockState session;
+  Object? unavailable;
+  Future<String?> _effect(Future<bool> Function() action) async {
+    try {
+      return await action() ? null : 'unconfirmed';
+    } on UnimplementedError catch (error) {
+      unavailable = error;
+      return 'unavailable';
+    } on PlatformException catch (error) {
+      return error.code;
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+  Future<frb.BridgeSaveGrantReply> select(String selection) async {
+    frb.BridgeSelectedEditingScope? scope;
+    final failure = await _effect(() async {
+      scope = editingScopeReceipt(await grant!.select(selection, session));
+      return true;
+    });
+    return frb.BridgeSaveGrantReply(scope: scope, failure: failure);
+  }
+  Future<String?> adopt(String ticket, frb.BridgeEditingAuthorization receipt) =>
+      _effect(() => grant!.adopt(session.selection, ticket, receipt));
+  Future<String?> close(BigInt registration, bool complete) => _effect(() async {
+    final claimed = await grant!.close(registration.toInt(), complete: complete);
+    return !complete || claimed;
+  });
+}
+
+/// The platform lends directory capabilities. Rust checks the revision and
+/// chooses whether to claim or withdraw the exact registration.
+Future<bool> authorizeVaultEditing({
+  required EditingAuthorizationAccess access,
+  required String? selection,
+  int? expectedRevision,
+  required BridgeUnlockState? session,
+  required bool Function() isCurrent,
+}) =>
+    _withEditingTransport((transport) async {
+      String? selected;
+      final granted = await frb.runSelectedEditingAuthorization(
+        selection: selection,
+        expectedRevision: expectedRevision == null ? null : BigInt.from(expectedRevision),
+        session: session == null ? null : _identity(session),
+        select: (id) => transport<frb.BridgeSelectedEditingScope?>(() async {
+          selected = id;
+          final scope = await access.select(id, session);
+          return editingScopeReceipt(scope);
         }),
         adopt: (ticket, receipt) async =>
             await transport(() => access.adopt(selected!, ticket, receipt)) ??

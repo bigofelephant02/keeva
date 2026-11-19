@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -130,14 +130,17 @@ Future<BridgeSessionWriteState?> authorizeCleanSessionWrite({
   isCurrent: isCurrent,
 );
 
-Future<BridgeWorkspaceWriteGrant?> prepareWorkspaceMutation({
+Future<BridgeWorkspaceWriteGrant> prepareWorkspaceMutation({
   required BigInt hostHandle,
   required BigInt sessionHandle,
   required BigInt epoch,
   BigInt? expectedRevision,
   required bool requireClean,
-  required bool canRenew,
-  required FutureOr<bool> Function() renew,
+  String? selection,
+  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  adoptGrant,
+  required FutureOr<String?> Function(BigInt, bool) closeGrant,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareWorkspaceMutation(
   hostHandle: hostHandle,
@@ -145,8 +148,10 @@ Future<BridgeWorkspaceWriteGrant?> prepareWorkspaceMutation({
   epoch: epoch,
   expectedRevision: expectedRevision,
   requireClean: requireClean,
-  canRenew: canRenew,
-  renew: renew,
+  selection: selection,
+  selectGrant: selectGrant,
+  adoptGrant: adoptGrant,
+  closeGrant: closeGrant,
   isCurrent: isCurrent,
 );
 
@@ -1251,6 +1256,7 @@ Future<BridgeUnlockHandoff> runUnlockHandoff({
 Future<bool> runSelectedEditingAuthorization({
   String? selection,
   BridgeEditingSessionIdentity? session,
+  BigInt? expectedRevision,
   required FutureOr<BridgeSelectedEditingScope?> Function(String) select,
   required FutureOr<bool> Function(String, BridgeEditingAuthorization) adopt,
   required FutureOr<bool> Function(BigInt, bool) close,
@@ -1258,6 +1264,7 @@ Future<bool> runSelectedEditingAuthorization({
 }) => RustLib.instance.api.crateApiRunSelectedEditingAuthorization(
   selection: selection,
   session: session,
+  expectedRevision: expectedRevision,
   select: select,
   adopt: adopt,
   close: close,
@@ -1388,7 +1395,11 @@ Future<BridgeSaveHandoffResult> runSaveHandoff({
   required BigInt revision,
   required FutureOr<BridgeSaveScopeReply> Function() scope,
   required FutureOr<BridgeSafeSavePolicy?> Function() policy,
-  required FutureOr<bool> Function(BigInt) renew,
+  String? selection,
+  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  adoptGrant,
+  required FutureOr<String?> Function(BigInt, bool) closeGrant,
   required FutureOr<bool> Function(BigInt, BigInt) refresh,
   required FutureOr<bool> Function() close,
   required FutureOr<bool> Function() isCurrent,
@@ -1399,7 +1410,10 @@ Future<BridgeSaveHandoffResult> runSaveHandoff({
   revision: revision,
   scope: scope,
   policy: policy,
-  renew: renew,
+  selection: selection,
+  selectGrant: selectGrant,
+  adoptGrant: adoptGrant,
+  closeGrant: closeGrant,
   refresh: refresh,
   close: close,
   isCurrent: isCurrent,
@@ -4495,6 +4509,24 @@ enum BridgeSaveFailureAction { conflict, stop, retry, retryUnconfirmed }
 
 enum BridgeSaveFailureContext { mutation, structuralUndo, attachment }
 
+class BridgeSaveGrantReply {
+  final BridgeSelectedEditingScope? scope;
+  final String? failure;
+
+  const BridgeSaveGrantReply({this.scope, this.failure});
+
+  @override
+  int get hashCode => scope.hashCode ^ failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeSaveGrantReply &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          failure == other.failure;
+}
+
 class BridgeSaveHandoffResult {
   final BridgeSaveState? saved;
   final BridgeSaveError? error;
@@ -5264,6 +5296,16 @@ class BridgeWorkspaceEntryOptions {
           favorites == other.favorites &&
           order == other.order &&
           descending == other.descending;
+}
+
+enum BridgeWorkspaceGrantError {
+  revoked,
+  denied,
+  conflict,
+  externalModification,
+  recovery,
+  unavailable,
+  uncertain,
 }
 
 class BridgeWorkspaceWriteGrant {

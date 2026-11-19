@@ -474,14 +474,16 @@ fn editing_revision(
         .map_err(|_| Error::StaleEpoch)
 }
 
-pub(crate) async fn selected_editing(
-    selection: Option<String>,
-    session: Option<BridgeEditingSessionIdentity>,
-    select: impl Fn(String) -> futures::future::BoxFuture<'static, Option<BridgeSelectedEditingScope>>,
-    adopt: impl Fn(String, BridgeEditingAuthorization) -> futures::future::BoxFuture<'static, bool>,
-    close: impl Fn(u64, bool) -> futures::future::BoxFuture<'static, bool>,
-    current: impl Fn() -> futures::future::BoxFuture<'static, bool>,
-) -> Result<bool, BridgeEditingAuthorizationError> {
+pub(crate) async fn selected_editing<S, SF, A, AF, C, CF, L, LF>(
+    selection: Option<String>, session: Option<BridgeEditingSessionIdentity>, expected_revision: Option<u64>,
+    select: S, adopt: A, close: C, current: L,
+) -> Result<bool, BridgeEditingAuthorizationError>
+where
+    S: Fn(String) -> SF, SF: std::future::Future<Output = Option<BridgeSelectedEditingScope>>,
+    A: Fn(String, BridgeEditingAuthorization) -> AF, AF: std::future::Future<Output = bool>,
+    C: Fn(u64, bool) -> CF, CF: std::future::Future<Output = bool>,
+    L: Fn() -> LF, LF: std::future::Future<Output = bool>,
+{
     use BridgeEditingAuthorizationError as Error;
 
     let selection = selection
@@ -491,6 +493,9 @@ pub(crate) async fn selected_editing(
         return Err(Error::StaleEpoch);
     }
     let revision = session.as_ref().map(editing_revision).transpose()?;
+    if expected_revision.is_some() && expected_revision != revision {
+        return Err(Error::Conflict);
+    }
     if !current().await {
         return Err(Error::StaleEpoch);
     }
@@ -602,12 +607,11 @@ where
         return Err(Error::StaleEpoch);
     }
     let live = crate::hosts().get(host).map_err(|_| Error::InvalidHandle)?;
-    let current_revision = live
-        .session_revision(vault_application::SessionToken {
-            handle: session,
-            epoch,
-        })
-        .map_err(|_| Error::StaleEpoch)?;
+    let read_revision = || live.session_revision(vault_application::SessionToken {
+        handle: session,
+        epoch,
+    }).map_err(|_| Error::StaleEpoch);
+    let current_revision = read_revision()?;
     if revision.is_some_and(|revision| revision != current_revision) {
         return Err(Error::Conflict);
     }
@@ -626,6 +630,7 @@ where
         if !current().await || !adopt(value.clone()).await || !current().await {
             return Err(Error::StaleEpoch);
         }
+        if read_revision()? != current_revision { return Err(Error::Conflict); }
         confirm_editing_authorization(
             host,
             source,
@@ -646,11 +651,7 @@ where
             return Err(Error::StaleEpoch);
         }
         // Recheck after asynchronous platform work; never return a revoked authority.
-        live.session_revision(vault_application::SessionToken {
-            handle: session,
-            epoch,
-        })
-        .map_err(|_| Error::StaleEpoch)?;
+        if read_revision()? != current_revision { return Err(Error::Conflict); }
         Ok(())
     }
     .await;

@@ -408,11 +408,13 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         receipt.session,
         sessionCurrent,
         writeAccess: writeAccess,
-        authorizeWrite: authorization == null ? null : () => authorizeVaultEditing(
+        editingGrant: authorization,
+        authorizeWrite: authorization == null ? null : (revision, commandCurrent) => authorizeVaultEditing(
+          expectedRevision: revision,
           access: authorization,
           selection: receipt.session.selection,
           session: receipt.session,
-          isCurrent: sessionCurrent,
+          isCurrent: () => sessionCurrent() && commandCurrent(),
         ),
         content: content,
         platformEntryMetadata: entryMetadataStore,

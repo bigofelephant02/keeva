@@ -14,6 +14,7 @@ import '../bridge/structural_undo.dart';
 import '../bridge/master_password.dart';
 import '../platform/attachment_staging_access.dart' show AttachmentStagingAccess;
 import '../platform/safe_write_access.dart';
+import '../platform/editing_authorization_access.dart';
 import '../platform/contracts.dart' show PlatformServices;
 
 import 'package:flutter/services.dart';
@@ -158,9 +159,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.platformEntryMetadata,
     this.vaultNavigationStore,
     SafeWriteAccess Function()? writeAccess,
-    this.authorizeWrite,
+    Future<bool> Function(int?, bool Function())? authorizeWrite,
+    this.editingGrant,
     this.onWriteAuthorizationChanged,
-  }) : _writeAccess = writeAccess;
+  }) : _writeAccess = writeAccess, _authorizeWrite = authorizeWrite;
   final EntryMetadataStore? platformEntryMetadata;
   final VaultNavigationStore? vaultNavigationStore;
 
@@ -194,7 +196,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   final SafeWriteAccess Function()? _writeAccess;
-  final Future<bool> Function()? authorizeWrite;
+  final EditingAuthorizationAccess? editingGrant;
+  final Future<bool> Function(int?, bool Function())? _authorizeWrite;
+  Future<bool> Function()? get authorizeWrite {
+    final authorize = _authorizeWrite;
+    return authorize == null ? null : () => authorize(null, () => active);
+  }
   final void Function(bool canSave)? onWriteAuthorizationChanged;
   SafeWriteAccess Function()? get writeAccess {
     if (!active) return null;
@@ -343,7 +350,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
           expected.revision.toInt(),
           current,
           requireCleanRevision: true,
-          cancelledCode: 'undo_cancelled',
         );
         final access = _requireWriteAccess()();
         return withWriteAccess(session, access, () async {
@@ -599,22 +605,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     int? revision,
     bool Function() current, {
     bool requireCleanRevision = false,
-    String? cancelledCode,
   }) async {
     final grant = await prepareWorkspaceMutation(
       session,
       isCurrent: current,
       expectedRevision: revision == null ? null : BigInt.from(revision),
       requireClean: requireCleanRevision,
-      renewAuthorization: authorizeWrite,
+      grant: editingGrant,
       conflictMessage: '密码库状态已改变，请重新打开后重试。',
     );
     if (!current()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    if (grant == null) {
-      throw cancelledCode == null
-          ? _documentWriteUnavailable()
-          : PlatformException(code: cancelledCode);
-    }
     if (grant.newlyObservedWritable case final writable?) {
       onWriteAuthorizationChanged?.call(writable);
     }
@@ -654,13 +654,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     final access = _requireWriteAccess();
     bool current() => active && (isCommandCurrent?.call() ?? true);
-    final authorize = authorizeWrite;
     final saved = await safeSaveVault(
       session,
       expectedRevision: expectedRevision,
       isCurrent: current,
       access: access(),
-      renewAuthorization: authorize == null ? null : (_) => authorize(),
+      grant: editingGrant,
     );
     if (current()) onWriteAuthorizationChanged?.call(true);
     return saved;

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
+import 'package:keeplune/platform/editing_authorization_access.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/document_files.dart';
@@ -159,6 +160,40 @@ class RecoverySaveApi extends SaveApi {
   }
 }
 
+class _RenewalGrant implements EditingAuthorizationAccess {
+  _RenewalGrant(this.onSelect);
+  final void Function() onSelect;
+  @override
+  Future<EditingAuthorizationSelection?> select(String selection, BridgeUnlockState? session) async {
+    onSelect();
+    return const EditingSessionScope(source: 3, registration: 23, ticket: 'synthetic-grant');
+  }
+  @override
+  Future<bool> adopt(String selection, String ticket, frb.BridgeEditingAuthorization receipt) async => true;
+  @override
+  Future<bool> close(int registration, {required bool complete}) async => true;
+}
+
+class _RenewalSaveApi extends RecoverySaveApi {
+  @override
+  Future<frb.BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
+    required BigInt hostHandle, required BigInt sourceHandle, required BigInt registration,
+    required BigInt sessionHandle, required BigInt epoch, required BigInt expectedRevision,
+    BigInt? previousWriter, BigInt? previousAuthority,
+  }) async {
+    if (expectedRevision != observedRevision) throw frb.BridgeEditingAuthorizationError.conflict;
+    return frb.BridgeEditingAuthorization(host: hostHandle, source: sourceHandle, registration: registration,
+        sessionHandle: sessionHandle, epoch: epoch, writer: BigInt.from(17), authority: BigInt.from(18),
+        revision: expectedRevision, savedRevision: BigInt.zero, sourceEpoch: BigInt.one, reusedWriter: false);
+  }
+
+  @override
+  Future<void> crateApiConfirmEditingAuthorization({
+    required BigInt hostHandle, required BigInt sourceHandle, required BigInt registration,
+    required BigInt sessionHandle, required BigInt epoch, required BigInt writer, required BigInt authority,
+  }) async {}
+}
+
 class RestoreAccess implements DocumentRestoreAccess {
   RestoreAccess({this.duringClose});
   final void Function()? duringClose;
@@ -271,7 +306,7 @@ void main() {
       safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, isCurrent: () => current);
   for (final revisionChanged in [false, true]) {
     test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
-      final rust = RecoverySaveApi();
+      final rust = _RenewalSaveApi();
       RustLib.dispose();
       RustLib.initMock(api: rust);
       var renewals = 0, scopeRequests = 0;
@@ -283,11 +318,10 @@ void main() {
         session,
         () => current,
         writeAccess: () => macosSafeWriteAccess,
-        authorizeWrite: () async {
+        editingGrant: _RenewalGrant(() {
           renewals++;
           if (revisionChanged) rust.observedRevision += BigInt.one;
-          return true;
-        },
+        }),
         onWriteAuthorizationChanged: authorizationChanges.add,
       );
       final save = workspace.saveWorkspace(expectedRevision: 4);

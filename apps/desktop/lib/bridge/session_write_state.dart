@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
+import 'editing_authorization.dart' show WorkspaceGrantPort;
+import '../platform/editing_authorization_access.dart';
 
 Future<frb.BridgeSessionWriteState> readSessionWriteState(
   BridgeUnlockState session, {
@@ -86,47 +88,40 @@ String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}
 }
 
 /// Passes the current writer capability to the shared mutation preflight.
-Future<frb.BridgeWorkspaceWriteGrant?> prepareWorkspaceMutation(
+Future<frb.BridgeWorkspaceWriteGrant> prepareWorkspaceMutation(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
   BigInt? expectedRevision,
   required bool requireClean,
-  Future<bool> Function()? renewAuthorization,
+  EditingAuthorizationAccess? grant,
   required String conflictMessage,
 }) async {
-  Object? renewalFailure;
+  final ports = WorkspaceGrantPort(grant, session);
   try {
-    final state = await frb.prepareWorkspaceMutation(
+    return await frb.prepareWorkspaceMutation(
       hostHandle: BigInt.from(session.host),
       sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch),
       expectedRevision: expectedRevision,
       requireClean: requireClean,
-      canRenew: renewAuthorization != null,
-      renew: () async {
-        try {
-          return await renewAuthorization!();
-        } catch (error) {
-          renewalFailure = error;
-          return false;
-        }
-      },
+      selection: grant == null ? null : session.selection,
+      selectGrant: ports.select,
+      adoptGrant: ports.adopt,
+      closeGrant: ports.close,
       isCurrent: () async => isCurrent(),
     );
-    if (renewalFailure != null && isCurrent()) throw renewalFailure!;
-    return isCurrent() ? state : null;
-  } on frb.BridgeReadError catch (error) {
-    if (error == frb.BridgeReadError.conflict) {
-      throw PlatformException(code: 'core_10', message: conflictMessage);
-    }
-    if ({
-      frb.BridgeReadError.locked,
-      frb.BridgeReadError.staleEpoch,
-      frb.BridgeReadError.invalidHandle,
-    }.contains(error)) {
-      throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开');
-    }
-    throw PlatformException(code: 'state', message: '无法读取密码库状态，请重试');
+  } on frb.BridgeWorkspaceGrantError catch (error) {
+    if (error == frb.BridgeWorkspaceGrantError.unavailable && ports.unavailable != null) throw ports.unavailable!;
+    final (code, message) = switch (error) {
+      frb.BridgeWorkspaceGrantError.denied => ('save_authorization', '尚未获得保存权限，修改已保留。'),
+      frb.BridgeWorkspaceGrantError.revoked => ('core_4', '密码库状态已改变，请重新打开'),
+      frb.BridgeWorkspaceGrantError.conflict => ('core_10', conflictMessage),
+      frb.BridgeWorkspaceGrantError.externalModification => ('external_modification', '原文件已经改变，请重新打开核对。'),
+      frb.BridgeWorkspaceGrantError.recovery => ('core_14', '请重新打开密码库，核对上次保存结果。'),
+      frb.BridgeWorkspaceGrantError.unavailable => ('save_scope_unavailable', '暂时无法访问文件，请检查文件夹权限。'),
+      frb.BridgeWorkspaceGrantError.uncertain => ('save_grant_unconfirmed', '无法确认保存授权，请重新打开密码库后核对。'),
+    };
+    throw PlatformException(code: code, message: message);
   }
 }
 

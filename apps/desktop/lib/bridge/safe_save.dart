@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import '../platform/safe_write_access.dart';
 import 'editing_state.dart';
+import 'editing_authorization.dart' show WorkspaceGrantPort;
+import '../platform/editing_authorization_access.dart';
 
 const _maxTransportInteger = 0x7fffffffffffffff;
 
@@ -138,9 +140,10 @@ Future<frb.BridgeSaveState> safeSaveVault(
   required bool Function() isCurrent,
   required SafeWriteAccess access,
   required int expectedRevision,
-  Future<bool> Function(int revision)? renewAuthorization,
+  EditingAuthorizationAccess? grant,
 }) async {
   Object? unavailable;
+  final grants = WorkspaceGrantPort(grant, session);
   final result = await frb.runSaveHandoff(
     host: BigInt.from(session.host),
     session: BigInt.from(session.handle),
@@ -172,16 +175,10 @@ Future<frb.BridgeSaveState> safeSaveVault(
         return null;
       }
     },
-    renew: (revision) async {
-      try {
-        return await renewAuthorization?.call(revision.toInt()) ?? false;
-      } on UnimplementedError catch (error) {
-        unavailable = error;
-        return false;
-      } catch (_) {
-        return false;
-      }
-    },
+    selection: grant == null ? null : session.selection,
+    selectGrant: grants.select,
+    adoptGrant: grants.adopt,
+    closeGrant: grants.close,
     refresh: (writer, revision) async {
       final Object value = access;
       if (value is! SavedLocationRefresh) return true;
@@ -205,13 +202,23 @@ Future<frb.BridgeSaveState> safeSaveVault(
     },
     isCurrent: isCurrent,
   );
-  if (unavailable != null) throw unavailable!;
+  if (const {'save_scope_unavailable', 'preferences'}.contains(result.failure)) {
+    final missing = unavailable ?? grants.unavailable;
+    if (missing != null) throw missing;
+  }
   if (result.error case final error?) throw saveError(error);
   if (result.saved case final saved?) return saved;
   throw switch (result.failure) {
     'core_4' => _revoked(),
     'core_10' => saveError(frb.BridgeSaveError.conflict),
     'core_14' => saveError(frb.BridgeSaveError.recoveryRequired),
+    'save_grant_unconfirmed' => PlatformException(
+      code: result.failure!, message: '无法确认保存授权，请重新打开密码库后核对。',
+    ),
+    'save_authorization' => PlatformException(
+      code: 'save_authorization',
+      message: '尚未获得保存权限，修改已保留。',
+    ),
     'save_scope_invalid' => invalidSafeWriteScope(),
     'save_scope_unavailable' => PlatformException(
       code: 'save_scope_unavailable',

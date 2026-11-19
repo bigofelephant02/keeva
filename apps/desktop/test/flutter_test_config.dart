@@ -488,7 +488,10 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt revision,
     required FutureOr<frb.BridgeSaveScopeReply> Function() scope,
     required FutureOr<frb.BridgeSafeSavePolicy?> Function() policy,
-    required FutureOr<bool> Function(BigInt) renew,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
     required FutureOr<bool> Function(BigInt, BigInt) refresh,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
@@ -500,9 +503,68 @@ class SyntheticRustApi implements RustLibApi {
       return const frb.BridgeSaveHandoffResult(failure: 'core_4');
     }
     try {
+      Future<frb.BridgeSessionWriteState> verifyRevision() async {
+        final state = await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch);
+        if (state.needsRecovery) throw const PlatformExceptionFixture('core_14');
+        if (state.revision != revision) throw const PlatformExceptionFixture('core_10');
+        return state;
+      }
+      final state = await verifyRevision();
+      final needsGrant = state.dirty && !state.canSave &&
+          state.readOnlyReasons.contains(frb.BridgeReadOnlyReason.writePermissionRequired);
+      Future<void> renewOnce() async {
+        if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+        await verifyRevision();
+        String? issue;
+        Future<bool> effect(FutureOr<String?> reply) async {
+          final error = await reply;
+          issue ??= error;
+          return error == null;
+        }
+        if (selection == null) {
+          issue = 'unavailable';
+        } else {
+          try {
+            final granted = await crateApiRunSelectedEditingAuthorization(
+              selection: selection, expectedRevision: revision,
+              session: frb.BridgeEditingSessionIdentity(host: host, session: session, epoch: epoch),
+              select: (id) async {
+                final reply = await selectGrant(id);
+                issue ??= reply.failure;
+                return reply.scope;
+              },
+              adopt: (ticket, receipt) => effect(adoptGrant(ticket, receipt)),
+              close: (reg, complete) => effect(closeGrant(reg, complete)),
+              isCurrent: isCurrent,
+            );
+            if (!granted) issue ??= 'denied';
+          } on frb.BridgeEditingAuthorizationError catch (error) {
+            if (error == frb.BridgeEditingAuthorizationError.commitUncertain) {
+              issue = 'core_15';
+            } else {
+              issue ??= error == frb.BridgeEditingAuthorizationError.conflict ? 'core_10' : 'core_4';
+            }
+          }
+        }
+        if (issue == 'core_15' || issue == 'unknown' || issue == 'unconfirmed') throw const PlatformExceptionFixture('save_grant_unconfirmed');
+        if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+        final after = await verifyRevision();
+        if (issue == 'external_modification') throw frb.BridgeSaveError.externalModification;
+        if (issue == null && after.canSave) return;
+        throw PlatformExceptionFixture(switch (issue) {
+          null || 'denied' || 'cancelled' => 'save_authorization',
+          'core_2' || 'core_3' || 'core_4' || 'stale' || 'closed' => 'core_4',
+          'core_10' => 'core_10',
+          'external_modification' => 'external_modification',
+          'core_14' => 'core_14',
+          'busy' || 'file_access' || 'core_13' || 'unavailable' => 'save_scope_unavailable',
+          _ => 'save_grant_unconfirmed',
+        });
+      }
+      if (needsGrant) await renewOnce();
       var reply = await scope();
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
-      if (reply.failure != null &&
+      if (!needsGrant && reply.failure != null &&
           !const [
             'stale',
             'closed',
@@ -512,16 +574,8 @@ class SyntheticRustApi implements RustLibApi {
             'save_scope_invalid',
             'unavailable',
           ].contains(reply.failure) && await isCurrent()) {
-        Future<void> verifyRevision() async {
-          final state = await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch);
-          if (state.needsRecovery) throw const PlatformExceptionFixture('core_14');
-          if (state.revision != revision) throw const PlatformExceptionFixture('core_10');
-        }
-        await verifyRevision();
-        if (await renew(revision) && await isCurrent()) {
-          await verifyRevision();
-          reply = await scope();
-        }
+        await renewOnce();
+        reply = await scope();
       }
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
       if (reply.failure != null) throw PlatformExceptionFixture(reply.failure!);
@@ -665,6 +719,7 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<bool> crateApiRunSelectedEditingAuthorization({
     String? selection,
+    BigInt? expectedRevision,
     frb.BridgeEditingSessionIdentity? session,
     required FutureOr<frb.BridgeSelectedEditingScope?> Function(String) select,
     required FutureOr<bool> Function(String, frb.BridgeEditingAuthorization) adopt,
@@ -679,6 +734,7 @@ class SyntheticRustApi implements RustLibApi {
       sessionHandle: session.session,
       epoch: session.epoch,
     )).revision;
+    if (expectedRevision != null && expectedRevision != revision) throw frb.BridgeEditingAuthorizationError.conflict;
     if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
     final selected = await select(selection);
     if (selected == null) {
@@ -3059,7 +3115,9 @@ class SyntheticRustApi implements RustLibApi {
       dirty: state?['dirty'] == true,
       canSave: state?['authorized'] == true,
       needsRecovery: state?['needsRecovery'] == true,
-      readOnlyReasons: const [],
+      readOnlyReasons: state?['authorized'] == false
+          ? const [frb.BridgeReadOnlyReason.writePermissionRequired]
+          : const [],
     );
   }
 
@@ -3248,31 +3306,39 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeWorkspaceWriteGrant?> crateApiPrepareWorkspaceMutation({
+  Future<frb.BridgeWorkspaceWriteGrant> crateApiPrepareWorkspaceMutation({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
     BigInt? expectedRevision,
     required bool requireClean,
-    required bool canRenew,
-    required FutureOr<bool> Function() renew,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
     required FutureOr<bool> Function() isCurrent,
   }) async {
-    if (!await isCurrent()) return null;
-    if (!requireClean && !canRenew) {
-      final revision = expectedRevision ?? (await crateApiQueryVaultSettings(
-        hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
-      )).revision;
-      return await isCurrent() ? frb.BridgeWorkspaceWriteGrant(revision: revision) : null;
-    }
-    final state = await crateApiAuthorizeCleanSessionWrite(
+    if (!await isCurrent()) throw frb.BridgeWorkspaceGrantError.revoked;
+    final state = await crateApiQuerySessionWriteState(
       hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
-      expectedRevision: expectedRevision, canRenew: canRenew, renew: renew,
-      isCurrent: isCurrent,
     );
-    return state == null ? null : frb.BridgeWorkspaceWriteGrant(
-      revision: state.revision, newlyObservedWritable: canRenew ? state.canSave : null,
-    );
+    if (state.needsRecovery) throw frb.BridgeWorkspaceGrantError.recovery;
+    if (expectedRevision != null && expectedRevision != state.revision ||
+        (requireClean || selection != null) && state.dirty) throw frb.BridgeWorkspaceGrantError.conflict;
+    if (!state.canSave && (selection != null || requireClean)) {
+      if (selection == null) throw frb.BridgeWorkspaceGrantError.conflict;
+      final granted = await crateApiRunSelectedEditingAuthorization(
+        selection: selection, expectedRevision: state.revision,
+        session: frb.BridgeEditingSessionIdentity(host: hostHandle, session: sessionHandle, epoch: epoch),
+        select: (id) async => (await selectGrant(id)).scope,
+        adopt: (ticket, receipt) async => await adoptGrant(ticket, receipt) == null,
+        close: (reg, complete) async => await closeGrant(reg, complete) == null,
+        isCurrent: isCurrent,
+      );
+      if (!granted) throw frb.BridgeWorkspaceGrantError.denied;
+    }
+    if (!await isCurrent()) throw frb.BridgeWorkspaceGrantError.revoked;
+    return frb.BridgeWorkspaceWriteGrant(revision: state.revision, newlyObservedWritable: selection == null ? null : true);
   }
 
   @override
@@ -3574,6 +3640,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
 
   @override
   void recordFailure({required String code}) {
+    if (code == 'save_grant_unconfirmed') blocked = true;
     if (revision == null &&
         const [
           'core_14',

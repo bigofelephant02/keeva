@@ -181,6 +181,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeSaveGrantReply> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_bridge_save_grant_reply_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<String?> Function(String)
   dco_decode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
     dynamic raw,
@@ -207,6 +213,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<bool> Function(String, BridgeEditingAuthorization)
   dco_decode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  dco_decode_DartFn_Inputs_String_bridge_editing_authorization_Output_opt_String_AnyhowException(
     dynamic raw,
   );
 
@@ -434,6 +446,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<bool> Function(BigInt, bool)
   dco_decode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<String?> Function(BigInt, bool)
+  dco_decode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowException(
+    dynamic raw,
+  );
 
   @protected
   FutureOr<bool> Function(BigInt, BigInt)
@@ -718,11 +736,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeWorkspaceEntryOptions
   dco_decode_box_autoadd_bridge_workspace_entry_options(dynamic raw);
-
-  @protected
-  BridgeWorkspaceWriteGrant dco_decode_box_autoadd_bridge_workspace_write_grant(
-    dynamic raw,
-  );
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
@@ -1165,6 +1178,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeSaveFailureContext dco_decode_bridge_save_failure_context(dynamic raw);
 
   @protected
+  BridgeSaveGrantReply dco_decode_bridge_save_grant_reply(dynamic raw);
+
+  @protected
   BridgeSaveHandoffResult dco_decode_bridge_save_handoff_result(dynamic raw);
 
   @protected
@@ -1313,6 +1329,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeWorkspaceEntryOptions dco_decode_bridge_workspace_entry_options(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeWorkspaceGrantError dco_decode_bridge_workspace_grant_error(
     dynamic raw,
   );
 
@@ -1563,10 +1584,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeWorkspaceEntryOptions?
   dco_decode_opt_box_autoadd_bridge_workspace_entry_options(dynamic raw);
-
-  @protected
-  BridgeWorkspaceWriteGrant?
-  dco_decode_opt_box_autoadd_bridge_workspace_write_grant(dynamic raw);
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
@@ -2039,11 +2056,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeWorkspaceEntryOptions
   sse_decode_box_autoadd_bridge_workspace_entry_options(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeWorkspaceWriteGrant sse_decode_box_autoadd_bridge_workspace_write_grant(
     SseDeserializer deserializer,
   );
 
@@ -2618,6 +2630,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeSaveGrantReply sse_decode_bridge_save_grant_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeSaveHandoffResult sse_decode_bridge_save_handoff_result(
     SseDeserializer deserializer,
   );
@@ -2820,6 +2837,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeWorkspaceEntryOptions sse_decode_bridge_workspace_entry_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeWorkspaceGrantError sse_decode_bridge_workspace_grant_error(
     SseDeserializer deserializer,
   );
 
@@ -3132,12 +3154,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeWorkspaceWriteGrant?
-  sse_decode_opt_box_autoadd_bridge_workspace_write_grant(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
@@ -3315,6 +3331,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void
+  sse_encode_DartFn_Inputs_String_Output_bridge_save_grant_reply_AnyhowException(
+    FutureOr<BridgeSaveGrantReply> Function(String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
     FutureOr<String?> Function(String) self,
     SseSerializer serializer,
@@ -3345,6 +3368,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_bool_AnyhowException(
     FutureOr<bool> Function(String, BridgeEditingAuthorization) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_opt_String_AnyhowException(
+    FutureOr<String?> Function(String, BridgeEditingAuthorization) self,
     SseSerializer serializer,
   );
 
@@ -3614,6 +3644,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs_u_64_bool_Output_bool_AnyhowException(
     FutureOr<bool> Function(BigInt, bool) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowException(
+    FutureOr<String?> Function(BigInt, bool) self,
     SseSerializer serializer,
   );
 
@@ -4008,12 +4044,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_workspace_entry_options(
     BridgeWorkspaceEntryOptions self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_workspace_write_grant(
-    BridgeWorkspaceWriteGrant self,
     SseSerializer serializer,
   );
 
@@ -4738,6 +4768,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_save_grant_reply(
+    BridgeSaveGrantReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_save_handoff_result(
     BridgeSaveHandoffResult self,
     SseSerializer serializer,
@@ -4992,6 +5028,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_workspace_entry_options(
     BridgeWorkspaceEntryOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_workspace_grant_error(
+    BridgeWorkspaceGrantError self,
     SseSerializer serializer,
   );
 
@@ -5343,12 +5385,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_workspace_entry_options(
     BridgeWorkspaceEntryOptions? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_workspace_write_grant(
-    BridgeWorkspaceWriteGrant? self,
     SseSerializer serializer,
   );
 
