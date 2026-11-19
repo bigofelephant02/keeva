@@ -54,22 +54,33 @@ class EntryListHeader extends StatelessWidget {
         ? design.typography.title
         : design.typography.workspaceListHeading;
     final heading = inRecycleBin && groupName != null
-        ? Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                text: '回收站 › ',
-                style: design.typography.workspaceFieldLabel.copyWith(
-                  color: design.secondary,
-                  fontWeight: FontWeight.w500,
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '回收站 ›',
+                style: design.typography
+                    .role(13, 16.25, FontWeight.w500)
+                    .copyWith(color: design.secondary),
+              ),
+              const SizedBox(width: KSpace.sm),
+              Flexible(
+                child: Text(
+                  title,
+                  style: design.typography.role(20, 32, FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              TextSpan(text: title),
-            ]),
+            ],
+          )
+        : Text(
+            title,
             style: headingStyle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-          )
-        : Text(title, style: headingStyle, maxLines: 1, overflow: TextOverflow.ellipsis);
+          );
     final input = KTextInput(
       key: const Key('filter'),
       controller: search,
