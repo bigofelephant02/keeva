@@ -1,6 +1,33 @@
 import '../src/rust/api.dart';
 import 'contracts.dart';
 
+BridgeRecentVault _encode(VaultFileReference item) => BridgeRecentVault(
+    reference: item.reference,
+    filename: item.filename,
+    directory: item.directory,
+    title: item.title,
+    format: item.format,
+    readOnly: item.readOnly,
+  );
+
+Future<List<VaultFileReference>> importLegacyReferences(
+    BridgeLegacyReferenceFormat format, String? payload,
+    Future<VaultFileReference> Function(String) describe) async {
+  try {
+    final records = await importLegacyFileReferences(format: format, payload: payload, describe: (id) async {
+      try { return _encode(await describe(id)); } on Exception { return null; }
+    });
+    return records.map(_decode).toList(growable: false);
+  } on BridgeReadError {
+    throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
+  }
+}
+
+VaultFileReference _decode(BridgeRecentVault entry) => (
+  reference: entry.reference, filename: entry.filename, directory: entry.directory,
+  readOnly: entry.readOnly, title: entry.title, format: entry.format,
+);
+
 /// Translates the platform file reference into Rust's durable record.
 class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   RustRecentVaults({
@@ -14,15 +41,6 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   final VaultFileReferenceAccess files;
   final Future<String> Function(String)? identifyFileReference;
   final Future<void> Function(String)? releaseFileReference;
-
-  BridgeRecentVault _encode(VaultFileReference item) => BridgeRecentVault(
-    reference: item.reference,
-    filename: item.filename,
-    directory: item.directory,
-    title: item.title,
-    format: item.format,
-    readOnly: item.readOnly,
-  );
 
   Future<List<BridgeRecentVault>> _read(String path) async {
     Object? legacyFailure;
@@ -52,14 +70,7 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   Future<List<VaultFileReference>> read() async {
     try {
       final entries = await _read(await directory());
-      return entries.map((entry) => (
-        reference: entry.reference,
-        filename: entry.filename,
-        directory: entry.directory,
-        readOnly: entry.readOnly,
-        title: entry.title,
-        format: entry.format,
-      )).toList(growable: false);
+      return entries.map(_decode).toList(growable: false);
     } on BridgeReadError {
       throw const PlatformFailure('recent_history', '暂时无法读取最近打开的密码库。');
     }

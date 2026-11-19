@@ -191,6 +191,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeRecentVault?> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeSelectedEditingScope?> Function(String)
   dco_decode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_selected_editing_scope_AnyhowException(
     dynamic raw,
@@ -1012,6 +1018,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeInputCheck dco_decode_bridge_input_check(dynamic raw);
+
+  @protected
+  BridgeLegacyReferenceFormat dco_decode_bridge_legacy_reference_format(
+    dynamic raw,
+  );
 
   @protected
   BridgeMetadataScope dco_decode_bridge_metadata_scope(dynamic raw);
@@ -2416,6 +2427,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeInputCheck sse_decode_bridge_input_check(SseDeserializer deserializer);
 
   @protected
+  BridgeLegacyReferenceFormat sse_decode_bridge_legacy_reference_format(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeMetadataScope sse_decode_bridge_metadata_scope(
     SseDeserializer deserializer,
   );
@@ -3338,6 +3354,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
     FutureOr<String?> Function(String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    FutureOr<BridgeRecentVault?> Function(String) self,
     SseSerializer serializer,
   );
 
@@ -4498,6 +4521,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_input_check(
     BridgeInputCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_legacy_reference_format(
+    BridgeLegacyReferenceFormat self,
     SseSerializer serializer,
   );
 

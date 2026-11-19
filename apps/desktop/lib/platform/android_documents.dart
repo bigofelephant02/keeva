@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
-import '../src/rust/api.dart' show documentSnapshotLimit;
+import '../src/rust/api.dart' show documentSnapshotLimit, BridgeLegacyReferenceFormat;
+import 'rust_recent_vaults.dart' show importLegacyReferences;
 import 'document_files.dart';
 import 'contracts.dart';
 
@@ -49,7 +50,9 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async =>
-      decodeLegacyVaultReferences(await _invoke('legacyFileReferences'));
+      importLegacyReferences(BridgeLegacyReferenceFormat.contentUris,
+          await _invoke('readLegacyFileReferences') as String?,
+          (reference) async => decodeVaultFileReference(await _invoke('describeFileReference', {'reference': reference})));
 
   Future<String> identifyFileReference(String selection) async {
     final value = await _invoke('identifyFileReference', {'id': selection});

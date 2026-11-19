@@ -19,6 +19,27 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
 
 class SyntheticRustApi implements RustLibApi {
   @override
+  Future<List<frb.BridgeRecentVault>> crateApiImportLegacyFileReferences({
+    required frb.BridgeLegacyReferenceFormat format,
+    String? payload,
+    required FutureOr<frb.BridgeRecentVault?> Function(String) describe,
+  }) async {
+    if (payload == null) return [];
+    final raw = jsonDecode(payload);
+    final values = raw is List ? raw : [raw];
+    final records = <frb.BridgeRecentVault>[];
+    for (final value in values) {
+      final id = format == frb.BridgeLegacyReferenceFormat.localPaths ? value : value['uri'];
+      if (id is String && id.isNotEmpty) {
+        final record = await describe(id);
+        if (record == null) throw frb.BridgeReadError.storageUnavailable;
+        records.add(record);
+      }
+    }
+    return records;
+  }
+
+  @override
   Future<frb.BridgeWriteScopeOutcome> crateApiWithWriteScope({
     required FutureOr<bool> Function() operation,
     required FutureOr<bool> Function() release,

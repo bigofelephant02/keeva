@@ -83,7 +83,7 @@ private_storage_and_legacy_reads = ["entryMetadataDirectory", "readLastOpened", 
 [android]
 file_reference = [
   "choose", "identifyFileReference", "retainFileReference", "releaseFileReference",
-  "reopenFileReference", "legacyFileReferences", "refresh", "release",
+  "reopenFileReference", "describeFileReference", "refresh", "release",
 ]
 scoped_file_access = [
   "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
@@ -91,4 +91,4 @@ scoped_file_access = [
   "Java_dev_keeplune_keeplune_VaultDocuments_unregisterRecoveryRead",
 ]
 os_content = ["openPreparedWebsite", "Java_dev_keeplune_keeplune_ContentActions_consumeWebsite"]
-private_storage_and_legacy_reads = ["entryMetadataDirectory", "vaultMetadataDirectory", "readPreferences"]
+private_storage_and_legacy_reads = ["entryMetadataDirectory", "vaultMetadataDirectory", "readPreferences", "readLegacyFileReferences"]

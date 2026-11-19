@@ -2234,6 +2234,22 @@ pub struct BridgeRecentVault {
     pub read_only: bool,
 }
 
+pub enum BridgeLegacyReferenceFormat { LocalPaths, ContentUris }
+
+pub async fn import_legacy_file_references(
+    format: BridgeLegacyReferenceFormat,
+    payload: Option<String>,
+    describe: impl Fn(String) -> DartFnFuture<Option<BridgeRecentVault>>,
+) -> Result<Vec<BridgeRecentVault>, BridgeReadError> {
+    let Some(payload) = payload else { return Ok(Vec::new()); };
+    let references = super::recent_vaults::legacy_references(format, &payload)?;
+    let mut entries = Vec::with_capacity(references.len());
+    for reference in references {
+        entries.push(describe(reference).await.ok_or(BridgeReadError::StorageUnavailable)?);
+    }
+    Ok(entries)
+}
+
 pub async fn read_recent_vault_history(
     directory: String,
     releases_grants: bool,

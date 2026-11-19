@@ -13,10 +13,6 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
-import org.json.JSONArray
-import org.json.JSONObject
-import org.json.JSONTokener
-
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     private external fun registerRecoveryRead(host: Long, source: Long, path: String, identity: ByteArray): Long
@@ -46,21 +42,14 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             if (it.moveToFirst()) it.getString(0) else null
         }?.takeIf { it.isNotBlank() } ?: "密码库.kdbx"
 
-    // Decode the old preference for migration. Rust owns the new file index.
-    private fun legacyReferences(): List<Map<String, String>> {
-        val stored = preferences.getString("recent", null) ?: return emptyList()
-        val records = when (val value = JSONTokener(stored).nextValue()) {
-            is JSONObject -> listOf(value)
-            is JSONArray -> {
-                require(value.length() <= 10)
-                (0 until value.length()).map { value.getJSONObject(it) }
+    private fun legacyValue(result: MethodChannel.Result, read: () -> Any?) {
+        worker.execute {
+            try {
+                val value = read()
+                activity.runOnUiThread { result.success(value) }
+            } catch (_: Exception) {
+                activity.runOnUiThread { result.error("recent_history", "暂时无法读取以前打开的密码库。", null) }
             }
-            else -> throw IllegalArgumentException()
-        }
-        return records.map { item ->
-            val uri = referenceUri(item.getString("uri"))
-            val filename = try { displayName(uri) } catch (_: Exception) { "密码库.kdbx" }
-            mapOf("reference" to uri.toString(), "filename" to filename)
         }
     }
 
@@ -174,13 +163,11 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                     }, 4701)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
-            "legacyFileReferences" -> worker.execute {
-                try {
-                    val entries = legacyReferences()
-                    activity.runOnUiThread { result.success(entries) }
-                } catch (_: Exception) {
-                    activity.runOnUiThread { result.error("recent_history", "暂时无法读取以前打开的密码库。", null) }
-                }
+            "readLegacyFileReferences" -> legacyValue(result) { preferences.getString("recent", null) }
+            "describeFileReference" -> legacyValue(result) {
+                val uri = referenceUri(call.argument<String>("reference"))
+                val name = try { displayName(uri) } catch (_: Exception) { "密码库.kdbx" }
+                mapOf("reference" to uri.toString(), "filename" to name, "readOnly" to true)
             }
             "identifyFileReference" -> {
                 val selection = selections[call.argument<String>("id")]

@@ -582,6 +582,16 @@ Future<BridgeRecentStartupOutcome> runRecentStartup({
   isCurrent: isCurrent,
 );
 
+Future<List<BridgeRecentVault>> importLegacyFileReferences({
+  required BridgeLegacyReferenceFormat format,
+  String? payload,
+  required FutureOr<BridgeRecentVault?> Function(String) describe,
+}) => RustLib.instance.api.crateApiImportLegacyFileReferences(
+  format: format,
+  payload: payload,
+  describe: describe,
+);
+
 Future<List<BridgeRecentVault>> readRecentVaultHistory({
   required String directory,
   required bool releasesGrants,
@@ -3657,6 +3667,8 @@ enum BridgeInputCheck {
   limit,
   mismatch,
 }
+
+enum BridgeLegacyReferenceFormat { localPaths, contentUris }
 
 class BridgeMetadataScope {
   final BigInt host;

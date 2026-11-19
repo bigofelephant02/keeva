@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -7,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../bridge/editing_state.dart';
 import 'attachment_staging_access.dart';
 import 'contracts.dart';
+import '../src/rust/api.dart' show BridgeLegacyReferenceFormat;
+import 'rust_recent_vaults.dart' show importLegacyReferences;
 import 'document_files.dart';
 import 'recovery_directory_access.dart'
     show isRecoveryScopeHandle, requireRecoveryWithdrawalReceipt;
@@ -68,18 +69,8 @@ class LinuxDocumentFiles
   Future<List<VaultFileReference>> legacyFileReferences() async {
     try {
       final stored = await _channel.invokeMethod<String>('readLastOpened');
-      if (stored == null) return const [];
-      return switch (jsonDecode(stored)) {
-        final String path when path.isNotEmpty => [_reference(path)],
-        final List paths => [
-          for (final path in paths.whereType<String>())
-            if (path.isNotEmpty) _reference(path),
-        ],
-        _ => throw const FormatException('Invalid startup locator'),
-      };
+      return await importLegacyReferences(BridgeLegacyReferenceFormat.localPaths, stored, (path) async => _reference(path));
     } on PlatformException {
-      throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
-    } on FormatException {
       throw const PlatformFailure('recent_history', '无法读取以前打开的密码库。');
     }
   }

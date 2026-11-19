@@ -102,6 +102,32 @@ pub(crate) fn lock_grants(directory: &Path) -> Result<Option<File>, Error> {
     }
 }
 
+/// Decode only the formats actually written by the retired clients. The host
+/// describes each surviving reference using its own filesystem or SAF provider.
+pub(crate) fn legacy_references(format: crate::api::BridgeLegacyReferenceFormat, payload: &str) -> Result<Vec<String>, Error> {
+    use crate::api::BridgeLegacyReferenceFormat::{ContentUris, LocalPaths};
+    use serde_json::Value;
+    if payload.len() > MAX_BYTES as usize { return Err(Error::ResourceLimit); }
+    let value = serde_json::from_str(payload).map_err(|_| Error::InvalidDatabase)?;
+    match (format, value) {
+        (LocalPaths, Value::String(path)) if !path.is_empty() => Ok(vec![path]),
+        (LocalPaths, Value::Array(values)) => Ok(values.into_iter().filter_map(|v| match v {
+            Value::String(path) if !path.is_empty() => Some(path),
+            _ => None,
+        }).collect()),
+        (ContentUris, value) => {
+            let records = match value {
+                Value::Array(records) if records.len() <= 10 => records,
+                Value::Object(_) => vec![value],
+                _ => return Err(Error::InvalidDatabase),
+            };
+            records.into_iter().map(|record| record.get("uri").and_then(Value::as_str)
+                .filter(|uri| valid_reference(uri)).map(str::to_owned).ok_or(Error::InvalidDatabase)).collect()
+        }
+        _ => Err(Error::InvalidDatabase),
+    }
+}
+
 fn valid_reference(reference: &str) -> bool {
     !reference.is_empty() && reference.len() <= 16 * 1024 && !reference.contains('\0')
 }
@@ -397,6 +423,14 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn historical_formats_preserve_order_and_refuse_incomplete_android_import() {
+        use crate::api::BridgeLegacyReferenceFormat::{ContentUris, LocalPaths};
+        assert_eq!(legacy_references(LocalPaths, r#"["a",null,"","b"]"#).unwrap(), ["a","b"]);
+        assert_eq!(legacy_references(ContentUris, r#"{"uri":"content://synthetic/a"}"#).unwrap(), ["content://synthetic/a"]);
+        assert!(legacy_references(ContentUris, r#"[{"uri":"content://synthetic/a"},{}]"#).is_err());
+    }
 
     #[cfg(windows)]
     #[test]
