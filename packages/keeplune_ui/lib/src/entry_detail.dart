@@ -266,11 +266,13 @@ class KDetailSection extends StatelessWidget {
     super.key,
     required this.children,
     this.showTitle = true,
+    this.surfaceColor,
   });
 
   final String title;
   final bool showTitle;
   final List<Widget> children;
+  final Color? surfaceColor;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +280,7 @@ class KDetailSection extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.lg),
       child: Material(
-        color: d.dark ? d.background : d.surface,
+        color: surfaceColor ?? (d.dark ? d.background : d.surface),
         shape: RoundedRectangleBorder(
           side: BorderSide(color: d.highContrast ? d.border : d.separator),
           borderRadius: BorderRadius.circular(KRadius.row),
@@ -320,10 +322,13 @@ class KDetailSection extends StatelessWidget {
   }
 }
 
+enum KDetailFieldKind { username, password, website, notes, custom }
+
 class KDetailField extends StatelessWidget {
   const KDetailField({
     super.key,
     this.label,
+    this.kind,
     this.value,
     this.input,
     this.actions = const [],
@@ -331,6 +336,7 @@ class KDetailField extends StatelessWidget {
   }) : assert(value == null || input == null);
 
   final String? label;
+  final KDetailFieldKind? kind;
   final Widget? value;
   final Widget? input;
   final List<Widget> actions;
@@ -371,26 +377,73 @@ class KDetailField extends StatelessWidget {
               color: d.secondary,
             ),
           );
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (labelText != null) ...[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
+            child: labelText,
+          ),
+          const SizedBox(height: 2),
+        ],
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
+          child: valueRow,
+        ),
+      ],
+    );
+    final rowKind = kind;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: KSpace.md,
         vertical: KSpace.sm,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (labelText != null) ...[
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: KSpace.sm),
-              child: labelText,
+      child: rowKind == null
+          ? content
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _KDetailFieldMark(kind: rowKind),
+                const SizedBox(width: KSpace.sm),
+                Expanded(child: content),
+              ],
             ),
-            const SizedBox(height: 2),
-          ],
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: d.metrics.fieldHeight),
-            child: valueRow,
-          ),
-        ],
+    );
+  }
+}
+
+class _KDetailFieldMark extends StatelessWidget {
+  const _KDetailFieldMark({required this.kind});
+
+  final KDetailFieldKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final (icon, fill, ink) = switch (kind) {
+      KDetailFieldKind.username =>
+        (Icons.badge_outlined, KColorRole.workspaceSky, KColorRole.onWorkspaceSky),
+      KDetailFieldKind.password =>
+        (Icons.lock_outline, KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
+      KDetailFieldKind.website =>
+        (Icons.language, KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
+      KDetailFieldKind.notes =>
+        (Icons.description_outlined, KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
+      KDetailFieldKind.custom =>
+        (Icons.description_outlined, KColorRole.workspaceActionSurface, KColorRole.secondary),
+    };
+    return ExcludeSemantics(
+      child: Container(
+        width: 28,
+        height: 28,
+        margin: const EdgeInsets.only(top: 5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: d.palette[fill],
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 16, color: d.palette[ink]),
       ),
     );
   }
@@ -427,7 +480,16 @@ class KEntryFields extends StatelessWidget {
         ),
       ),
       if (fields.isNotEmpty)
-        KDetailSection('字段', showTitle: false, children: fields),
+        KDetailSection(
+          '字段',
+          showTitle: false,
+          surfaceColor: Color.lerp(
+            KDesign.of(context).navigation,
+            KDesign.of(context).surface,
+            .65,
+          ),
+          children: fields,
+        ),
     ],
   );
 }
@@ -474,6 +536,44 @@ class KEntryMetadata extends StatelessWidget {
       );
     },
   );
+}
+
+/// Labels and values in the reading pane wrap as metadata rather than inputs.
+class KEntryReadingMetadata extends StatelessWidget {
+  const KEntryReadingMetadata({
+    super.key,
+    required this.group,
+    this.groupLabel = '分组',
+    this.tags,
+  });
+
+  final String group, groupLabel;
+  final Widget? tags;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = KDesign.of(context);
+    final text = d.typography.workspaceFieldLabel;
+    Widget item(String label, Widget value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(label, style: text.copyWith(color: d.secondary)),
+        const SizedBox(width: KSpace.sm),
+        Flexible(child: value),
+      ],
+    );
+    return Wrap(
+      spacing: KDetailPane.contentInset,
+      runSpacing: KSpace.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        item(groupLabel, Text(group, style: text.copyWith(color: d.text))),
+        if (tags case final tagValues?) item('标签', tagValues),
+      ],
+    );
+  }
 }
 
 class KEntryMetadataValue extends StatelessWidget {

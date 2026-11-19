@@ -20,6 +20,14 @@ String entryFieldLabel(String name) =>
     }[name] ??
     name;
 
+KDetailFieldKind entryFieldKind(String name) => switch (name) {
+  'UserName' => KDetailFieldKind.username,
+  'Password' => KDetailFieldKind.password,
+  'URL' => KDetailFieldKind.website,
+  'Notes' => KDetailFieldKind.notes,
+  _ => KDetailFieldKind.custom,
+};
+
 /// Reading and editing keep standard fields in the same order.
 List<T> orderedEntryFields<T>(Iterable<T> fields, String Function(T) name) {
   const credentials = ['UserName', 'Password', 'URL'];
@@ -63,6 +71,7 @@ class VaultDetailField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => KDetailField(
     label: label,
+    kind: entryFieldKind(name),
     monospace: name == 'Password',
     value:
         showsEntryFieldByDefault(name, protected: protected) &&

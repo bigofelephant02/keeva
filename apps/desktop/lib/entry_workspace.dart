@@ -12,7 +12,8 @@ import 'password_generator.dart';
 import 'secure_input.dart';
 import 'platform/contracts.dart' show TotpQrDropTarget, TotpQrImages;
 import 'totp_setup_dialog.dart';
-import 'vault_detail_field.dart' show entryFieldLabel, orderedEntryFields;
+import 'vault_detail_field.dart'
+    show entryFieldKind, entryFieldLabel, orderedEntryFields;
 
 Future<void> configureDraftTotp({
   required BuildContext context,
@@ -562,6 +563,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
     if (field.removed) {
       return KDetailField(
         label: label(field.name),
+        kind: entryFieldKind(field.name),
         value: const Text('已移除'),
         actions: [
           KTextAction(
@@ -684,6 +686,7 @@ class _EntryWorkspaceState extends State<EntryWorkspace> {
         : KDetailField(
             key: ObjectKey(field),
             label: label(field.name),
+            kind: entryFieldKind(field.name),
             input: input,
             actions: actions,
           );

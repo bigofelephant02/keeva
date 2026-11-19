@@ -250,9 +250,6 @@ class _ReadingEntryTags extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (direct.isEmpty && inherited.isEmpty) {
-      return const KEntryMetadataValue('无标签', icon: Icons.label_outline);
-    }
     final design = KDesign.of(context);
     Widget label(String tag, {required bool fromGroup}) => Container(
       key: fromGroup ? Key('inherited-tag-$tag') : null,
@@ -281,22 +278,13 @@ class _ReadingEntryTags extends StatelessWidget {
         ),
       ),
     );
-    return Container(
-      constraints: BoxConstraints(minHeight: design.metrics.fieldHeight),
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: 5),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        border: Border.all(color: design.highContrast ? design.border : design.separator),
-        borderRadius: BorderRadius.circular(KRadius.control),
-      ),
-      child: Wrap(
-        spacing: KSpace.xs,
-        runSpacing: KSpace.xs,
-        children: [
-          for (final tag in direct) label(tag, fromGroup: false),
-          for (final tag in inherited) label(tag, fromGroup: true),
-        ],
-      ),
+    return Wrap(
+      spacing: KSpace.xs,
+      runSpacing: KSpace.xs,
+      children: [
+        for (final tag in direct) label(tag, fromGroup: false),
+        for (final tag in inherited) label(tag, fromGroup: true),
+      ],
     );
   }
 }
@@ -466,10 +454,12 @@ class EntryDetailReadingPane extends StatelessWidget {
             buildField(field),
         ],
       ),
-      KEntryMetadata(
+      KEntryReadingMetadata(
         groupLabel: originalLocation == null ? '分组' : '原位置',
-        group: KEntryMetadataValue(originalLocation ?? groupName, icon: Icons.folder_outlined),
-        tags: _ReadingEntryTags(direct: tags, inherited: inheritedTags),
+        group: originalLocation ?? groupName,
+        tags: tags.isEmpty && inheritedTags.isEmpty
+            ? null
+            : _ReadingEntryTags(direct: tags, inherited: inheritedTags),
       ),
       const SizedBox(height: KSpace.lg),
       if (totp != null) totp!,

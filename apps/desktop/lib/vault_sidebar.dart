@@ -114,6 +114,7 @@ class VaultSidebarPane extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       child: LayoutBuilder(
         builder: (context, bounds) {
+          final design = KDesign.of(context);
           final header = [
             if (onEntries != null)
               Align(
@@ -135,15 +136,14 @@ class VaultSidebarPane extends StatelessWidget {
             if (heading case final heading?) heading,
             sections,
             if (onGenerate case final generate?) ...[
-              const SizedBox(height: KSpace.sm),
-              Divider(height: 1, color: KDesign.of(context).separator),
-              const SizedBox(height: KSpace.xs),
+              const SizedBox(height: KSpace.iconLabel),
               VaultSidebarItem(
                 key: const Key('workspace-password-generator'),
                 title: Text(
                   '生成密码',
-                  style: KDesign.of(context).typography.control
-                      .copyWith(fontWeight: FontWeight.w600),
+                  style: design.typography.control.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 leading: const _SidebarGlyph(
                   Icons.key_outlined,
@@ -157,22 +157,20 @@ class VaultSidebarPane extends StatelessWidget {
                 onTap: generate,
               ),
             ],
+            const SizedBox(height: KSpace.sm),
+            Divider(height: 1, color: design.separator),
             if (compact)
-              SizedBox(
-                height: 45,
-                child: Center(
-                  child: groupAction ??
-                      SizedBox(
-                        width: 24,
-                        child: Divider(color: KDesign.of(context).separator),
-                      ),
-                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: KSpace.xs),
+                child: Center(child: groupAction ?? const SizedBox.shrink()),
               )
             else
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, KSpace.xs, 6, 0),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  6, KSpace.xs, 0, KSpace.xs,
+                ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 32),
+                  constraints: const BoxConstraints(minHeight: 29),
                   child: Row(
                     children: [
                       Expanded(
@@ -180,10 +178,10 @@ class VaultSidebarPane extends StatelessWidget {
                           header: true,
                           child: Text(
                             '分组',
-                            style: KDesign.of(context)
-                                .typography
-                                .workspaceListSection
-                                .copyWith(color: KDesign.of(context).secondary),
+                            style: design.typography.workspaceFieldLabel.copyWith(
+                              color: design.text,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -706,7 +704,7 @@ List<Widget> vaultSidebarGroupRows<T>({
             )
           : KTextAction(onPressed: onLoadMore, child: const Text('更多分组')),
     if (visible.any((item) => item.row.recycleBin)) ...[
-      const SizedBox(height: KSpace.sm),
+      const SizedBox(height: KSpace.md),
       for (final item in visible)
         if (item.row.recycleBin || item.row.recycled) buildRow(item),
     ],
@@ -787,13 +785,24 @@ class VaultSidebarGroup extends StatelessWidget {
   final VoidCallback? onToggle, onLongPress;
   final Widget? trailing;
 
+  static const _folderTones = [
+    (KColorRole.workspaceSky, KColorRole.onWorkspaceSky),
+    (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber),
+    (KColorRole.workspaceMint, KColorRole.onWorkspaceMint),
+    (KColorRole.workspaceRose, KColorRole.onWorkspaceRose),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
     final label = name.trim().isEmpty ? '未命名分组' : name.trim();
+    final tone = id.codeUnits.fold(
+      0,
+      (index, unit) => (index * 31 + unit) % _folderTones.length,
+    );
     final (fill, ink) = recycleBin
         ? (KColorRole.workspaceRose, KColorRole.onWorkspaceRose)
-        : (KColorRole.workspaceAmber, KColorRole.onWorkspaceAmber);
+        : _folderTones[tone];
     final trailingWidth =
         (onToggle == null ? 0.0 : 28.0) +
         (trailing == null ? 0.0 : design.metrics.target);
@@ -814,23 +823,10 @@ class VaultSidebarGroup extends StatelessWidget {
             ? (path.isEmpty ? label : path)
             : '$label · $originalLocation',
         groupIndent: indent,
-        leading: Container(
-          width: 28,
-          height: 28,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: design.palette[fill],
-            shape: BoxShape.circle,
-          ),
-          child: recycleBin
-              ? Icon(Icons.delete_outline, size: 18, color: design.palette[ink])
-              : Text(
-                  label.characters.first,
-                  style: design.typography.workspaceNavigation.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: design.palette[ink],
-                  ),
-                ),
+        leading: _SidebarGlyph(
+          recycleBin ? Icons.delete_outline : Icons.folder_outlined,
+          fill,
+          ink,
         ),
         title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: originalLocation == null

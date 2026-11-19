@@ -4610,7 +4610,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 height: groupActionSize,
               ),
               padding: EdgeInsets.zero,
-              icon: const Icon(Icons.add, size: 18),
+              icon: const Icon(Icons.create_new_folder_outlined, size: 17),
               onPressed: commands.isArgumentEnabled(
                 groupEditorCommand,
                 const GroupEditorRequest(),
