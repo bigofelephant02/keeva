@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 import CryptoKit
-import Security
+import KeepluneNative
 
 // Platform locators only. Rust remains the authority for draft presence,
 // revision, credentials, recovery choices and whether anything is saved.
@@ -13,8 +13,6 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     private let applicationRoot: URL
     private let applicationRootDevice: dev_t
     private let applicationRootInode: ino_t
-    private static let magic = Data("KLSRC001".utf8)
-    private static let recordBytes = 104
 
     private init(recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability,
                  sourceAccess: NativeWriteDirectoryAccess, sources: WriteDirectoryCapability,
@@ -103,55 +101,109 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     // A moved/renamed file requires a later explicit relocation flow; old records
     // and encrypted drafts are retained. Never infer a match from vault contents.
     func sourceIdentity(forVaultAt url: URL, publication: LocationPublication? = nil) throws -> Data {
-        let (name, digest) = try Self.sourceRecord(for: url)
-        return try withSourcesForPublication { lease, directory in
-            if let existing = try Self.readIdentity(directory: directory, name: name, digest: digest) {
-                // Also settles a previous rename whose directory fsync failed.
-                guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                return existing
-            }
-            var identity = Data(count: 32)
-            let randomStatus = identity.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
-            guard randomStatus == errSecSuccess else { throw FileAccessFailure.unavailable }
-            var record = Self.magic + digest + identity
-            record.append(contentsOf: SHA256.hash(data: record))
+        try resolveIdentity(url, create: true, publication: publication)
+    }
+
+    private final class RecordDirectory {
+        let descriptor: Int32
+        let lease: NativeWriteDirectoryLease
+        let publication: LocationPublication?
+        var failure: Error?
+
+        init(_ descriptor: Int32, _ lease: NativeWriteDirectoryLease, _ publication: LocationPublication?) {
+            self.descriptor = descriptor
+            self.lease = lease
+            self.publication = publication
+        }
+
+        func create(_ name: String, _ bytes: UnsafeRawBufferPointer) throws {
             let temporary = "source-" + UUID().uuidString + ".pending"
-            let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            let fd = openat(descriptor, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
             guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            defer { Darwin.close(fd); _ = unlinkat(directory, temporary, 0) }
-            try Self.requirePrivateFile(fd)
-            try record.withUnsafeBytes { input in
-                var offset = 0
-                while offset < input.count {
-                    let count = Darwin.write(fd, input.baseAddress!.advanced(by: offset), input.count - offset)
-                    if count < 0 && errno == EINTR { continue }
-                    guard count > 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-                    offset += count
-                }
+            defer { Darwin.close(fd); _ = unlinkat(descriptor, temporary, 0) }
+            try NativeRecoveryWorkspace.requirePrivateFile(fd)
+            var offset = 0
+            while offset < bytes.count {
+                let count = Darwin.write(fd, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                offset += count
             }
             guard fsync(fd) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            let publish: () throws -> Void = {
-                try lease.publish { directory in
+            let publish = {
+                try self.lease.publish { directory in
                     guard renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 else {
                         throw NativeWriteDirectoryAccess.ioFailure(errno)
                     }
                 }
             }
             if let publication { try publication(publish) } else { try publish() }
-            guard fsync(directory) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-            guard let verified = try Self.readIdentity(directory: directory, name: name, digest: digest), verified == identity else {
-                throw FileAccessFailure.conflict
+            guard fsync(descriptor) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+        }
+
+        func read(_ name: String, into output: UnsafeMutableRawBufferPointer) throws -> Bool {
+            let fd = openat(descriptor, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+            if fd < 0 && errno == ENOENT { return false }
+            guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            defer { Darwin.close(fd) }
+            try NativeRecoveryWorkspace.requirePrivateFile(fd)
+            var offset = 0
+            while offset < output.count {
+                let count = Darwin.read(fd, output.baseAddress!.advanced(by: offset), output.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+                guard count > 0 else { throw FileAccessFailure.invalidGrant }
+                offset += count
             }
-            return verified
+            var info = stat()
+            guard fstat(fd, &info) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            guard info.st_size == output.count else { throw FileAccessFailure.invalidGrant }
+            guard fsync(descriptor) == 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
+            return true
         }
     }
 
-    private static func sourceRecord(for url: URL) throws -> (name: String, digest: Data) {
-        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else { throw FileAccessFailure.invalidGrant }
+    private func resolveIdentity(_ url: URL, create: Bool, publication: LocationPublication?) throws -> Data {
+        guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else {
+            throw FileAccessFailure.invalidGrant
+        }
         let locator = Data(url.standardizedFileURL.absoluteString.utf8)
-        guard !locator.isEmpty, locator.count <= 16 * 1024 else { throw FileAccessFailure.resourceLimit }
-        let digest = Data(SHA256.hash(data: locator))
-        return (digest.map { String(format: "%02x", $0) }.joined() + ".source", digest)
+        let createRecord: KlCreateSourceRecord = { context, name, data, count in
+            guard let context, let name, let data else { return UInt32(KL_INVALID_ARGUMENT) }
+            let store = Unmanaged<RecordDirectory>.fromOpaque(context).takeUnretainedValue()
+            do {
+                try store.create(String(cString: name), UnsafeRawBufferPointer(start: data, count: count))
+                return UInt32(KL_OK)
+            } catch { store.failure = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+        }
+        return try withSourcesForPublication { lease, directory in
+            let store = RecordDirectory(directory, lease, publication)
+            var identity = Data(count: 32)
+            let status = withExtendedLifetime(store) {
+                locator.withUnsafeBytes { locator in
+                    identity.withUnsafeMutableBytes { identity in
+                        kl_resolve_source_identity(locator.bindMemory(to: UInt8.self).baseAddress, locator.count,
+                            { context, name, data, count in
+                                guard let context, let name, let data else { return UInt32(KL_INVALID_ARGUMENT) }
+                                let store = Unmanaged<RecordDirectory>.fromOpaque(context).takeUnretainedValue()
+                                do {
+                                    let found = try store.read(String(cString: name), into: UnsafeMutableRawBufferPointer(start: data, count: count))
+                                    return UInt32(found ? KL_OK : KL_NOT_FOUND)
+                                } catch { store.failure = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+                            }, create ? createRecord : nil, Unmanaged.passUnretained(store).toOpaque(),
+                            identity.bindMemory(to: UInt8.self).baseAddress)
+                    }
+                }
+            }
+            if let failure = store.failure { throw failure }
+            switch status {
+            case UInt32(KL_OK): return identity
+            case UInt32(KL_INVALID_ARGUMENT): throw FileAccessFailure.invalidGrant
+            case UInt32(KL_RESOURCE_LIMIT): throw FileAccessFailure.resourceLimit
+            case UInt32(KL_NOT_FOUND), UInt32(KL_CONFLICT): throw FileAccessFailure.conflict
+            default: throw FileAccessFailure.unavailable
+            }
+        }
     }
 
     private func withSources<T>(_ action: (NativeWriteDirectoryLease, Int32) throws -> T) throws -> T {
@@ -250,46 +302,95 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
     }
 
-    private func readSelection(_ snapshot: LocationSnapshot, publication: LocationPublication?) throws -> RecentReadSelection {
-        let location = snapshot.location
-        let sourceID = location.sourceID
-        do {
-            let scope = SecurityScopedBookmarks()
-            let read = try scope.resolve(location.readBookmark)
-            guard read.url.lastPathComponent == location.filename else { throw FileAccessFailure.staleBookmark }
-            if !read.stale {
-                guard try sourceIdentity(forVaultAt: read.url, publication: publication) == sourceID else {
-                    throw FileAccessFailure.conflict
+    // Only OS grants and their URLs cross this adapter. Rust decides whether
+    // to retry through a directory grant, compare identity or persist a refresh.
+    private final class ReferenceRead {
+        let workspace: NativeRecoveryWorkspace
+        let snapshot: LocationSnapshot
+        let publication: LocationPublication?
+        var selection: RecentReadSelection?
+        var failure: Error?
+
+        init(_ workspace: NativeRecoveryWorkspace, _ snapshot: LocationSnapshot, _ publication: LocationPublication?) {
+            self.workspace = workspace
+            self.snapshot = snapshot
+            self.publication = publication
+        }
+
+        func perform(_ step: UInt32, _ facts: UnsafeMutablePointer<KlGrantFacts>) throws {
+            let location = snapshot.location
+            switch step {
+            case UInt32(KL_REF_RESOLVE):
+                let read = try SecurityScopedBookmarks().resolve(location.readBookmark)
+                selection = RecentReadSelection(url: read.url, bookmark: location.readBookmark)
+                facts.pointee.stale = read.stale
+                facts.pointee.filename_matches = read.url.lastPathComponent == location.filename
+            case UInt32(KL_REF_RESOLVE_ALTERNATE):
+                guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
+                let read = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
+                selection = RecentReadSelection(url: read.url, bookmark: read.bookmark)
+                facts.pointee.filename_matches = read.url.lastPathComponent == location.filename
+            case UInt32(KL_REF_LOOKUP), UInt32(KL_REF_IDENTIFY):
+                guard let selection else { throw FileAccessFailure.unavailable }
+                let identity = try workspace.resolveIdentity(selection.url, create: step == UInt32(KL_REF_IDENTIFY),
+                    publication: publication)
+                _ = withUnsafeMutableBytes(of: &facts.pointee.identity) { output in
+                    identity.copyBytes(to: output.bindMemory(to: UInt8.self))
                 }
-                return RecentReadSelection(url: read.url, bookmark: location.readBookmark)
-            }
-            let (name, digest) = try Self.sourceRecord(for: read.url)
-            let recordedIdentity = try withSources { _, directory in
-                try Self.readIdentity(directory: directory, name: name, digest: digest)
-            }
-            guard recordedIdentity == sourceID else {
-                throw FileAccessFailure.conflict
-            }
-            let bookmark = try scope.refreshStaleVaultBookmark(at: read.url)
-            try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: bookmark,
-                writeDirectoryBookmark: location.writeDirectoryBookmark, lastOpened: location.lastOpened),
-                replacing: snapshot.version, publication: publication)
-            return RecentReadSelection(url: read.url, bookmark: bookmark)
-        } catch let failure as FileAccessFailure {
-            switch failure {
-            case .invalidGrant, .staleBookmark, .notFound, .unavailable: break
-            default: throw failure
+            case UInt32(KL_REF_REFRESH):
+                guard let url = selection?.url else { throw FileAccessFailure.unavailable }
+                selection = RecentReadSelection(url: url, bookmark: try SecurityScopedBookmarks().refreshStaleVaultBookmark(at: url))
+            case UInt32(KL_REF_REMEMBER):
+                guard let selection else { throw FileAccessFailure.unavailable }
+                try workspace.rememberSelection(.init(sourceID: location.sourceID, filename: location.filename,
+                    readBookmark: selection.bookmark, writeDirectoryBookmark: location.writeDirectoryBookmark,
+                    lastOpened: location.lastOpened), replacing: snapshot.version, publication: publication)
+            default:
+                throw FileAccessFailure.invalidGrant
             }
         }
-        guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
-        let current = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
-        guard try sourceIdentity(forVaultAt: current.url, publication: publication) == sourceID else {
-            throw FileAccessFailure.conflict
+
+        func failed(_ error: Error) -> UInt32 {
+            failure = error
+            guard let issue = error as? FileAccessFailure else { return UInt32(KL_REF_OTHER) }
+            switch issue {
+            case .invalidGrant: return UInt32(KL_REF_INVALID)
+            case .staleBookmark: return UInt32(KL_REF_STALE)
+            case .notFound: return UInt32(KL_REF_MISSING)
+            case .unavailable: return UInt32(KL_REF_UNAVAILABLE)
+            case .conflict: return UInt32(KL_REF_CONFLICT)
+            default: return UInt32(KL_REF_OTHER)
+            }
         }
-        try rememberSelection(.init(sourceID: sourceID, filename: location.filename, readBookmark: current.bookmark,
-            writeDirectoryBookmark: stored, lastOpened: location.lastOpened), replacing: snapshot.version,
-            publication: publication)
-        return RecentReadSelection(url: current.url, bookmark: current.bookmark)
+    }
+
+    private func readSelection(_ snapshot: LocationSnapshot, publication: LocationPublication?) throws -> RecentReadSelection {
+        let read = ReferenceRead(self, snapshot, publication)
+        let identity = snapshot.location.sourceID
+        guard identity.count == 32 else { throw FileAccessFailure.invalidGrant }
+        let code = withExtendedLifetime(read) {
+            identity.withUnsafeBytes { bytes in
+                kl_reopen_saved_reference(bytes.bindMemory(to: UInt8.self).baseAddress,
+                    snapshot.location.writeDirectoryBookmark != nil, { raw, step, facts in
+                        guard let raw, let facts else { return UInt32(KL_REF_INVALID) }
+                        let read = Unmanaged<ReferenceRead>.fromOpaque(raw).takeUnretainedValue()
+                        read.failure = nil
+                        do {
+                            try read.perform(step, facts)
+                            return UInt32(KL_REF_OK)
+                        } catch { return read.failed(error) }
+                    }, Unmanaged.passUnretained(read).toOpaque())
+            }
+        }
+        switch code {
+        case UInt32(KL_REF_OK):
+            guard let selection = read.selection else { throw FileAccessFailure.unavailable }
+            return selection
+        case UInt32(KL_REF_STALE): throw FileAccessFailure.staleBookmark
+        case UInt32(KL_REF_CONFLICT): throw FileAccessFailure.conflict
+        case UInt32(KL_REF_INVALID): throw FileAccessFailure.invalidGrant
+        default: throw read.failure ?? FileAccessFailure.unavailable
+        }
     }
 
     // Caller passes freshly selected OS bookmarks. This method never constructs
@@ -469,19 +570,5 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         guard info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_mode & 0o077 == 0, info.st_nlink == 1 else {
             throw FileAccessFailure.invalidGrant
         }
-    }
-    private static func readIdentity(directory: Int32, name: String, digest: Data) throws -> Data? {
-        let fd = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        if fd < 0 && errno == ENOENT { return nil }
-        guard fd >= 0 else { throw NativeWriteDirectoryAccess.ioFailure(errno) }
-        defer { Darwin.close(fd) }
-        try requirePrivateFile(fd)
-        var input = Data(count: recordBytes + 1)
-        let count = input.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress!, $0.count) }
-        guard count == recordBytes else { throw FileAccessFailure.invalidGrant }
-        input.removeLast()
-        guard input.prefix(8) == magic, input[8..<40] == digest,
-              Data(SHA256.hash(data: input.prefix(72))) == input.suffix(32) else { throw FileAccessFailure.invalidGrant }
-        return Data(input[40..<72])
     }
 }

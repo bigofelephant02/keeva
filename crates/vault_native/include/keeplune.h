@@ -333,6 +333,31 @@ uint32_t kl_source_read_publish(uint64_t host, KlSourceReadTicket ticket,
 typedef bool (*KlReadEncryptedSource)(void *context, const uint8_t **out_bytes, size_t *out_len);
 uint32_t kl_source_refresh(uint64_t host, uint64_t source, KlReadEncryptedSource read,
     void *context, uint64_t *out_version);
+/* Reopening uses one exact metadata version and a synchronous borrowed OS
+ * context for all steps. Facts are zero-initialized before every callback.
+ * LOOKUP never creates an identity. REMEMBER is a conditional publication.
+ * Result codes below describe grant resolution, independently of KL_* status. */
+enum { KL_REF_OK, KL_REF_INVALID, KL_REF_STALE, KL_REF_MISSING, KL_REF_UNAVAILABLE,
+    KL_REF_CONFLICT, KL_REF_OTHER };
+enum { KL_REF_RESOLVE = 1, KL_REF_RESOLVE_ALTERNATE, KL_REF_LOOKUP, KL_REF_IDENTIFY,
+    KL_REF_REFRESH, KL_REF_REMEMBER };
+typedef struct {
+    bool stale;
+    bool filename_matches;
+    uint8_t identity[32];
+} KlGrantFacts;
+typedef uint32_t (*KlGrantEffect)(void *, uint32_t step, KlGrantFacts *facts);
+uint32_t kl_reopen_saved_reference(const uint8_t *expected_identity, bool alternate,
+    KlGrantEffect effect, void *context);
+/* Stable locator, supplied by the OS adapter, and one borrowed private metadata
+ * store for the entire call. Read fills exactly capacity bytes or returns
+ * KL_NOT_FOUND. Create atomically installs one new immutable record and syncs
+ * the directory under the live capability. A null create means lookup only.
+ * All callback pointers are synchronous borrows. Output is 32 bytes, zero on error. */
+typedef uint32_t (*KlReadSourceRecord)(void *, const char *, uint8_t *, size_t);
+typedef uint32_t (*KlCreateSourceRecord)(void *, const char *, const uint8_t *, size_t);
+uint32_t kl_resolve_source_identity(const uint8_t *locator, size_t length, KlReadSourceRecord read,
+    KlCreateSourceRecord create, void *context, uint8_t *out_identity);
 uint32_t kl_source_revoke(uint64_t host, uint64_t source);
 /* Native-known owner for one ordinary FRB unlock, including readonly/no-grant.
  * register captures host/source epoch and generation before dispatch. Every

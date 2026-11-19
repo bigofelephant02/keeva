@@ -37,6 +37,15 @@ struct RecoveryWorkspaceSmoke {
             let vault = root.appendingPathComponent("合成 密码🌙.kdbx")
             let store = try workspace(root), identity = try store.sourceIdentity(forVaultAt: vault)
             try check(identity.count == 32)
+            // Independently reproduce the original Swift record and locator
+            // encoding, including normalization and percent-escaped Unicode.
+            let digest = Data(SHA256.hash(data: Data(vault.standardizedFileURL.absoluteString.utf8)))
+            var legacy = Data("KLSRC001".utf8) + digest + identity
+            legacy.append(contentsOf: SHA256.hash(data: legacy))
+            let record = root.appendingPathComponent(appID + "/Sources/" +
+                digest.map { String(format: "%02x", $0) }.joined() + ".source")
+            try check(Data(contentsOf: record) == legacy)
+
             // Pure app-private quick metadata capabilities are sibling
             // directories, never entries in the recovery/source catalogues.
             var borrowedJournal: Int32 = -1, borrowedConfiguration: Int32 = -1

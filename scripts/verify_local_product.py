@@ -34,7 +34,7 @@ def main():
     checked(['swiftc','-swift-version','6','-warnings-as-errors','-parse-as-library',
              'native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swift',
              'native/apple/RecoveryWorkspace.swift','foundation/harness/recovery_workspace_smoke.swift',
-             '-o',str(workspace_binary)])
+             '-I','crates/vault_native/include',str(archive),'-o',str(workspace_binary)])
     workspace_result = checked([str(workspace_binary)],timeout=30)
     if not workspace_result.stdout.startswith(b'PASS: private workspace, durable source identity, fresh-process reuse, bounded bookmarks,'):
         raise RuntimeError('Unexpected private workspace probe output')
