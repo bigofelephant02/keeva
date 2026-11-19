@@ -427,7 +427,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           readRecovery: directories.borrowRead,
           cleanupRecovery: cleanup == null
               ? null
-              : (selection) => directories.borrowCleanup(cleanup, selection),
+              : directories.borrowCleanup(cleanup),
           prepareQuickMetadata: readQuick == null ? null : () async {
             await readQuick(selection);
           },

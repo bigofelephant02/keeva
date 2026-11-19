@@ -379,7 +379,7 @@ void main() {
             if (step == core.BridgeUnlockStep.retireSavedRecovery) {
               await retireSavedRecoveryForUnlock(
                 selection: selection.id,
-                access: (id) => directories.borrowCleanup(files.recoveryCleanup!, id),
+                access: directories.borrowCleanup(files.recoveryCleanup!),
                 isCurrent: () => true,
               );
             }

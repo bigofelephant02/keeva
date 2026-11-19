@@ -400,7 +400,8 @@ class SyntheticCore {
           'vaultName': unlockVaultName,
           if (args['restore'] == true) ...{'writer': 17, 'authority': 23},
         };
-      case 'prepareRecoveryReadScope':
+      case 'refreshRecoverySource': return true;
+              case 'prepareRecoveryReadScope':
         expectSync(args['selection'], expectedSource);
         return {
           'host': 2,

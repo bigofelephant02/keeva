@@ -1,94 +1,11 @@
-import 'package:flutter/services.dart';
-
 import '../platform/recovery_directory_access.dart';
 import '../src/rust/api.dart' as frb;
+import 'scoped_recovery.dart';
 
-PlatformException _stale() =>
-    PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
-PlatformException _invalidScope() =>
-    PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-PlatformException _uncertain() =>
-    PlatformException(code: 'core_15', message: '无法确认恢复记录的清理结果，请重新打开密码库后核对。');
-
-/// Retire a redundant encrypted draft in Rust without transmitting credentials.
-/// Native only lends the persisted same-directory grant and private scope.
 Future<void> cleanupSavedRecovery({
   required String? selection,
   required RecoveryDirectoryAccess? access,
   required bool Function() isCurrent,
 }) async {
-  if (!isCurrent() || selection == null) throw _stale();
-  if (access == null) {
-    // TODO: Supply scoped recovery cleanup when bringing up each host.
-    throw UnimplementedError('Recovery cleanup access is not configured for this host');
-  }
-  final lease = await access(selection);
-  await lease.use(
-    () => _cleanupWithScope(lease, isCurrent),
-    isCurrent: isCurrent,
-    stale: _stale,
-    invalidIdentity: _invalidScope,
-    withdrawalFailure: _uncertain,
-  );
-  if (!isCurrent()) throw _uncertain();
-}
-
-Future<void> _cleanupWithScope(
-  RecoveryDirectoryLease lease,
-  bool Function() isCurrent,
-) async {
-  try {
-    final result = await frb.cleanupSavedRecovery(
-      hostHandle: lease.host,
-      sourceHandle: lease.source,
-      registration: lease.registration,
-    );
-    if (!isCurrent() ||
-        !lease.matchesReceipt(
-          host: result.host,
-          source: result.source,
-          registration: result.registration,
-          sourceEpoch: result.sourceEpoch,
-        )) {
-      throw _uncertain();
-    }
-  } on frb.BridgeRecoveryCleanupError catch (error) {
-    throw switch (error) {
-      frb.BridgeRecoveryCleanupError.conflict => PlatformException(
-        code: 'core_10',
-        message: '文件或保留的修改已改变，请重新打开密码库核对',
-      ),
-      frb.BridgeRecoveryCleanupError.invalidHandle ||
-      frb.BridgeRecoveryCleanupError.locked ||
-      frb.BridgeRecoveryCleanupError.staleEpoch => PlatformException(
-        code: 'core_4',
-        message: '操作已失效，请重新打开密码库',
-      ),
-      frb.BridgeRecoveryCleanupError.notFound => PlatformException(
-        code: 'core_11',
-        message: '文件或保留的修改不可用，请重新打开密码库核对',
-      ),
-      frb.BridgeRecoveryCleanupError.resourceLimit => PlatformException(
-        code: 'core_9',
-        message: '保留的修改超出当前安全处理范围',
-      ),
-      frb.BridgeRecoveryCleanupError.storageUnavailable => PlatformException(
-        code: 'core_13',
-        message: '无法访问文件，请检查磁盘和文件权限后重试',
-      ),
-      frb.BridgeRecoveryCleanupError.recoveryRequired => PlatformException(
-        code: 'core_14',
-        message: '保留的修改需要恢复，请重新打开密码库核对',
-      ),
-      frb.BridgeRecoveryCleanupError.invalidArgument => PlatformException(
-        code: 'core_1',
-        message: '清理信息无效，请重新打开密码库',
-      ),
-      _ => _uncertain(),
-    };
-  } on UnimplementedError {
-    rethrow;
-  } catch (_) {
-    throw _uncertain();
-  }
+  await scopedRecovery(frb.BridgeRecoveryDirectoryTask.cleanup, selection, access, isCurrent);
 }

@@ -1444,6 +1444,17 @@ class CoreBridge {
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
         case "open": select(args, result)
+        case "refreshRecoverySource":
+            guard args["selection"] as? String == selectionID, let source = binding,
+                  activeSession == nil, local == nil else {
+                result(failure(NativeCoreFailure(status: UInt32(KL_STALE_EPOCH)))); return
+            }
+            work(result, publish: { _ in
+                guard self.binding === source, self.activeSession == nil, self.local == nil else {
+                    throw FileAccessFailure.revoked
+                }
+                return true
+            }) { try source.refresh() }
         case "prepareRecoveryReadScope":
             guard args["selection"] as? String == selectionID, let selectionID,
                   activeSession == nil, local == nil, let source = binding else {
@@ -1461,7 +1472,6 @@ class CoreBridge {
                 self.recoveryReadScope = scope
                 return ["host": self.host, "source": source.source, "registration": scope.registration, "selection": selectionID]
             }) {
-                _ = try source.refresh()
                 return try NativeRecoveryReadScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                     access: workspace.recoveryAccess, capability: workspace.recovery)
             }

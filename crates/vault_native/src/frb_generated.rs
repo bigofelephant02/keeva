@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -135807091;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1902985660;
 
 // Section: executor
 
@@ -6567,6 +6567,67 @@ let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_
                     })().await)
                 } })
 }
+fn wire__crate__api__run_scoped_recovery_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "run_scoped_recovery",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_task = <crate::api::BridgeRecoveryDirectoryTask>::sse_decode(&mut deserializer);
+            let api_selection = <Option<String>>::sse_decode(&mut deserializer);
+            let api_needs_refresh = <bool>::sse_decode(&mut deserializer);
+            let api_refresh =
+                decode_DartFn_Inputs_String_Output_bridge_recovery_directory_borrow_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
+            let api_borrow =
+                decode_DartFn_Inputs_String_Output_bridge_recovery_directory_borrow_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
+            let api_release = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeRecoveryDirectoryError>(
+                    (move || async move {
+                        let output_ok = crate::api::run_scoped_recovery(
+                            api_task,
+                            api_selection,
+                            api_needs_refresh,
+                            api_refresh,
+                            api_borrow,
+                            api_release,
+                            api_current,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__run_selected_editing_authorization_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -7305,6 +7366,44 @@ fn decode_DartFn_Inputs_String_Output_bool_AnyhowException(
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
             0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_String_Output_bridge_recovery_directory_borrow_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String) -> flutter_rust_bridge::DartFnFuture<crate::api::BridgeRecoveryDirectoryBorrow>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+    ) -> crate::api::BridgeRecoveryDirectoryBorrow {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<crate::api::BridgeRecoveryDirectoryBorrow>::sse_decode(
+                &mut deserializer,
+            )),
             1 => std::result::Result::Err(
                 <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
             ),
@@ -10659,6 +10758,74 @@ impl SseDecode for crate::api::BridgeRecoveryCleanupResult {
     }
 }
 
+impl SseDecode for crate::api::BridgeRecoveryDirectoryBorrow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_grant =
+            <Option<crate::api::BridgeRecoveryDirectoryGrant>>::sse_decode(deserializer);
+        let mut var_error = <Option<String>>::sse_decode(deserializer);
+        let mut var_canReselect = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeRecoveryDirectoryBorrow {
+            grant: var_grant,
+            error: var_error,
+            can_reselect: var_canReselect,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecoveryDirectoryError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeRecoveryDirectoryError::Stale,
+            1 => crate::api::BridgeRecoveryDirectoryError::Unavailable,
+            2 => crate::api::BridgeRecoveryDirectoryError::InvalidScope,
+            3 => crate::api::BridgeRecoveryDirectoryError::BorrowFailed,
+            4 => crate::api::BridgeRecoveryDirectoryError::Uncertain,
+            5 => crate::api::BridgeRecoveryDirectoryError::UnlockUnavailable,
+            6 => crate::api::BridgeRecoveryDirectoryError::Conflict,
+            7 => crate::api::BridgeRecoveryDirectoryError::NotFound,
+            8 => crate::api::BridgeRecoveryDirectoryError::ResourceLimit,
+            9 => crate::api::BridgeRecoveryDirectoryError::StorageUnavailable,
+            10 => crate::api::BridgeRecoveryDirectoryError::RecoveryRequired,
+            _ => unreachable!(
+                "Invalid variant for BridgeRecoveryDirectoryError: {}",
+                inner
+            ),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecoveryDirectoryGrant {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_selection = <Option<String>>::sse_decode(deserializer);
+        let mut var_host = <u64>::sse_decode(deserializer);
+        let mut var_source = <u64>::sse_decode(deserializer);
+        let mut var_registration = <u64>::sse_decode(deserializer);
+        return crate::api::BridgeRecoveryDirectoryGrant {
+            selection: var_selection,
+            host: var_host,
+            source: var_source,
+            registration: var_registration,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecoveryDirectoryTask {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeRecoveryDirectoryTask::Inspect,
+            1 => crate::api::BridgeRecoveryDirectoryTask::Cleanup,
+            2 => crate::api::BridgeRecoveryDirectoryTask::RetireForUnlock,
+            _ => unreachable!("Invalid variant for BridgeRecoveryDirectoryTask: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeRecoveryDisposition {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12147,6 +12314,19 @@ impl SseDecode for Option<crate::api::BridgeRecentVault> {
     }
 }
 
+impl SseDecode for Option<crate::api::BridgeRecoveryDirectoryGrant> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeRecoveryDirectoryGrant>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::BridgeRecoveryDisposition> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12648,33 +12828,34 @@ fn pde_ffi_dispatcher_primary_impl(
         153 => wire__crate__api__run_recent_startup_impl(port, ptr, rust_vec_len, data_len),
         154 => wire__crate__api__run_save_conflict_exit_impl(port, ptr, rust_vec_len, data_len),
         155 => wire__crate__api__run_save_handoff_impl(port, ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__run_selected_editing_authorization_impl(
+        156 => wire__crate__api__run_scoped_recovery_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__run_selected_editing_authorization_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        157 => {
+        158 => {
             wire__crate__api__run_selected_source_handoff_impl(port, ptr, rust_vec_len, data_len)
         }
-        158 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        161 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        166 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
-        167 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        168 => {
+        159 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
+        168 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        169 => {
             wire__crate__api__update_workspace_navigation_impl(port, ptr, rust_vec_len, data_len)
         }
-        169 => {
+        170 => {
             wire__crate__api__update_workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len)
         }
-        170 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
-        171 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
-        172 => wire__crate__api__with_write_scope_impl(port, ptr, rust_vec_len, data_len),
-        173 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
-        174 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        171 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
+        173 => wire__crate__api__with_write_scope_impl(port, ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
+        175 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
+        176 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -12767,10 +12948,10 @@ fn pde_ffi_dispatcher_sync_impl(
         111 => wire__crate__api__prepare_clipboard_window_impl(ptr, rust_vec_len, data_len),
         116 => wire__crate__api__prepare_unlock_attempt_impl(ptr, rust_vec_len, data_len),
         143 => wire__crate__api__recycle_failure_action_impl(ptr, rust_vec_len, data_len),
-        162 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
-        163 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
-        164 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
-        165 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
+        165 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
+        166 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -15099,6 +15280,103 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryCleanupResult>
     for crate::api::BridgeRecoveryCleanupResult
 {
     fn into_into_dart(self) -> crate::api::BridgeRecoveryCleanupResult {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryDirectoryBorrow {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.grant.into_into_dart().into_dart(),
+            self.error.into_into_dart().into_dart(),
+            self.can_reselect.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecoveryDirectoryBorrow
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryDirectoryBorrow>
+    for crate::api::BridgeRecoveryDirectoryBorrow
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecoveryDirectoryBorrow {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryDirectoryError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Stale => 0.into_dart(),
+            Self::Unavailable => 1.into_dart(),
+            Self::InvalidScope => 2.into_dart(),
+            Self::BorrowFailed => 3.into_dart(),
+            Self::Uncertain => 4.into_dart(),
+            Self::UnlockUnavailable => 5.into_dart(),
+            Self::Conflict => 6.into_dart(),
+            Self::NotFound => 7.into_dart(),
+            Self::ResourceLimit => 8.into_dart(),
+            Self::StorageUnavailable => 9.into_dart(),
+            Self::RecoveryRequired => 10.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecoveryDirectoryError
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryDirectoryError>
+    for crate::api::BridgeRecoveryDirectoryError
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecoveryDirectoryError {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryDirectoryGrant {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.selection.into_into_dart().into_dart(),
+            self.host.into_into_dart().into_dart(),
+            self.source.into_into_dart().into_dart(),
+            self.registration.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecoveryDirectoryGrant
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryDirectoryGrant>
+    for crate::api::BridgeRecoveryDirectoryGrant
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecoveryDirectoryGrant {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecoveryDirectoryTask {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Inspect => 0.into_dart(),
+            Self::Cleanup => 1.into_dart(),
+            Self::RetireForUnlock => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecoveryDirectoryTask
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryDirectoryTask>
+    for crate::api::BridgeRecoveryDirectoryTask
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecoveryDirectoryTask {
         self
     }
 }
@@ -17998,6 +18276,67 @@ impl SseEncode for crate::api::BridgeRecoveryCleanupResult {
     }
 }
 
+impl SseEncode for crate::api::BridgeRecoveryDirectoryBorrow {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::BridgeRecoveryDirectoryGrant>>::sse_encode(self.grant, serializer);
+        <Option<String>>::sse_encode(self.error, serializer);
+        <bool>::sse_encode(self.can_reselect, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecoveryDirectoryError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeRecoveryDirectoryError::Stale => 0,
+                crate::api::BridgeRecoveryDirectoryError::Unavailable => 1,
+                crate::api::BridgeRecoveryDirectoryError::InvalidScope => 2,
+                crate::api::BridgeRecoveryDirectoryError::BorrowFailed => 3,
+                crate::api::BridgeRecoveryDirectoryError::Uncertain => 4,
+                crate::api::BridgeRecoveryDirectoryError::UnlockUnavailable => 5,
+                crate::api::BridgeRecoveryDirectoryError::Conflict => 6,
+                crate::api::BridgeRecoveryDirectoryError::NotFound => 7,
+                crate::api::BridgeRecoveryDirectoryError::ResourceLimit => 8,
+                crate::api::BridgeRecoveryDirectoryError::StorageUnavailable => 9,
+                crate::api::BridgeRecoveryDirectoryError::RecoveryRequired => 10,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecoveryDirectoryGrant {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.selection, serializer);
+        <u64>::sse_encode(self.host, serializer);
+        <u64>::sse_encode(self.source, serializer);
+        <u64>::sse_encode(self.registration, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecoveryDirectoryTask {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeRecoveryDirectoryTask::Inspect => 0,
+                crate::api::BridgeRecoveryDirectoryTask::Cleanup => 1,
+                crate::api::BridgeRecoveryDirectoryTask::RetireForUnlock => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::BridgeRecoveryDisposition {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -19330,6 +19669,16 @@ impl SseEncode for Option<crate::api::BridgeRecentVault> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::BridgeRecentVault>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgeRecoveryDirectoryGrant> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeRecoveryDirectoryGrant>::sse_encode(value, serializer);
         }
     }
 }

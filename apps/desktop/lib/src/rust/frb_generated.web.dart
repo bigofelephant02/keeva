@@ -143,6 +143,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs_String_Output_bool_AnyhowException(dynamic raw);
 
   @protected
+  FutureOr<BridgeRecoveryDirectoryBorrow> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_bridge_recovery_directory_borrow_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<String?> Function(String)
   dco_decode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
     dynamic raw,
@@ -565,6 +571,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecentVault dco_decode_box_autoadd_bridge_recent_vault(dynamic raw);
+
+  @protected
+  BridgeRecoveryDirectoryGrant
+  dco_decode_box_autoadd_bridge_recovery_directory_grant(dynamic raw);
 
   @protected
   BridgeRecoveryDisposition dco_decode_box_autoadd_bridge_recovery_disposition(
@@ -1005,6 +1015,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryDirectoryBorrow dco_decode_bridge_recovery_directory_borrow(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryError dco_decode_bridge_recovery_directory_error(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryGrant dco_decode_bridge_recovery_directory_grant(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryTask dco_decode_bridge_recovery_directory_task(
+    dynamic raw,
+  );
+
+  @protected
   BridgeRecoveryDisposition dco_decode_bridge_recovery_disposition(dynamic raw);
 
   @protected
@@ -1378,6 +1408,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeRecentVault? dco_decode_opt_box_autoadd_bridge_recent_vault(
     dynamic raw,
   );
+
+  @protected
+  BridgeRecoveryDirectoryGrant?
+  dco_decode_opt_box_autoadd_bridge_recovery_directory_grant(dynamic raw);
 
   @protected
   BridgeRecoveryDisposition?
@@ -1780,6 +1814,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecentVault sse_decode_box_autoadd_bridge_recent_vault(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryGrant
+  sse_decode_box_autoadd_bridge_recovery_directory_grant(
     SseDeserializer deserializer,
   );
 
@@ -2346,6 +2386,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryDirectoryBorrow sse_decode_bridge_recovery_directory_borrow(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryError sse_decode_bridge_recovery_directory_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryGrant sse_decode_bridge_recovery_directory_grant(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecoveryDirectoryTask sse_decode_bridge_recovery_directory_task(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecoveryDisposition sse_decode_bridge_recovery_disposition(
     SseDeserializer deserializer,
   );
@@ -2839,6 +2899,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecoveryDirectoryGrant?
+  sse_decode_opt_box_autoadd_bridge_recovery_directory_grant(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecoveryDisposition?
   sse_decode_opt_box_autoadd_bridge_recovery_disposition(
     SseDeserializer deserializer,
@@ -3075,6 +3141,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs_String_Output_bool_AnyhowException(
     FutureOr<bool> Function(String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_Output_bridge_recovery_directory_borrow_AnyhowException(
+    FutureOr<BridgeRecoveryDirectoryBorrow> Function(String) self,
     SseSerializer serializer,
   );
 
@@ -3613,6 +3686,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_recent_vault(
     BridgeRecentVault self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_recovery_directory_grant(
+    BridgeRecoveryDirectoryGrant self,
     SseSerializer serializer,
   );
 
@@ -4319,6 +4398,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recovery_directory_borrow(
+    BridgeRecoveryDirectoryBorrow self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_directory_error(
+    BridgeRecoveryDirectoryError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_directory_grant(
+    BridgeRecoveryDirectoryGrant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recovery_directory_task(
+    BridgeRecoveryDirectoryTask self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recovery_disposition(
     BridgeRecoveryDisposition self,
     SseSerializer serializer,
@@ -4912,6 +5015,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_recent_vault(
     BridgeRecentVault? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_recovery_directory_grant(
+    BridgeRecoveryDirectoryGrant? self,
     SseSerializer serializer,
   );
 

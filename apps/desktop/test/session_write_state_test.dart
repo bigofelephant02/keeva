@@ -135,12 +135,13 @@ void main() {
       onConflict: (_) async => fail('unexpected conflict'),
       prepareSource: (_, _) => (
         isCurrent: () => true,
-        readRecovery: (_) async => RecoveryDirectoryLease(
+        readRecovery: RecoveryDirectoryAccess.prepared((selection) async => RecoveryDirectoryLease(
+          selection: selection,
           host: BigInt.two,
           source: BigInt.from(3),
           registration: BigInt.from(4),
           release: () async {},
-        ),
+        )),
         cleanupRecovery: null,
         prepareQuickMetadata: null,
         closeSource: null,

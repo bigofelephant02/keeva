@@ -2,9 +2,12 @@ import 'package:flutter/services.dart';
 
 import 'document_files.dart';
 
-typedef RecoveryDirectoryAccess = Future<RecoveryDirectoryLease> Function(
-  String selection,
-);
+class RecoveryDirectoryAccess {
+  const RecoveryDirectoryAccess.prepared(this.borrow) : refresh = null;
+  const RecoveryDirectoryAccess.scoped(this.borrow, this.refresh);
+  final Future<RecoveryDirectoryLease> Function(String) borrow;
+  final Future<void> Function(String)? refresh;
+}
 
 bool isRecoveryScopeHandle(Object? value) => value is int && value > 0;
 
@@ -18,56 +21,18 @@ void requireRecoveryWithdrawalReceipt(Object? reply) {
 /// The platform lends directory access for one exact source.
 class RecoveryDirectoryLease {
   const RecoveryDirectoryLease({
+    required this.selection,
     required this.host,
     required this.source,
     required this.registration,
     required this.release,
   });
 
+  final String? selection;
   final BigInt host, source, registration;
   final Future<void> Function() release;
 
-  Future<T> use<T>(
-    Future<T> Function() operation, {
-    required bool Function() isCurrent,
-    required Exception Function() stale,
-    required Exception Function() invalidIdentity,
-    required Exception Function() withdrawalFailure,
-  }) async {
-    var missingOperation = false;
-    try {
-      if (!isCurrent()) throw stale();
-      if (!_hasValidIdentity) throw invalidIdentity();
-      return await operation();
-    } on UnimplementedError {
-      missingOperation = true;
-      rethrow;
-    } finally {
-      try {
-        await release();
-      } on Exception {
-        if (!missingOperation) throw withdrawalFailure();
-      }
-    }
-  }
 
-  static final _maximum = BigInt.from(0x7fffffffffffffff);
-  static bool _validIdentity(BigInt value) =>
-      value > BigInt.zero && value <= _maximum;
-
-  bool get _hasValidIdentity =>
-      _validIdentity(host) && _validIdentity(source) && _validIdentity(registration);
-
-  bool matchesReceipt({
-    required BigInt host,
-    required BigInt source,
-    required BigInt registration,
-    required BigInt sourceEpoch,
-  }) =>
-      host == this.host &&
-      source == this.source &&
-      registration == this.registration &&
-      _validIdentity(sourceEpoch);
 }
 
 /// Binds document-provider directory grants to the exact Rust source.
@@ -77,24 +42,24 @@ class DocumentRecoveryDirectoryAccess {
   final DocumentRecoveryAccess access;
   final BigInt host, source;
 
-  Future<RecoveryDirectoryLease> borrowRead(String selection) async {
+  // The document unlock workflow has just adopted the staged snapshot.
+  RecoveryDirectoryAccess get borrowRead => RecoveryDirectoryAccess.prepared(_read);
+  Future<RecoveryDirectoryLease> _read(String selection) async {
     final registration = await access.openRecoveryRead(selection, host, source);
-    return _lease(registration, access.closeRecoveryRead);
+    return _lease(selection, registration, access.closeRecoveryRead);
   }
 
-  Future<RecoveryDirectoryLease> borrowCleanup(
-    DocumentRestoreScopeAccess cleanup,
-    String selection,
-  ) async {
+  RecoveryDirectoryAccess borrowCleanup(DocumentRestoreScopeAccess cleanup) =>
+      RecoveryDirectoryAccess.prepared((selection) async {
     final registration = await cleanup.openRestoreScope(selection, host, source);
-    return _lease(registration, cleanup.closeRestoreScope);
-  }
+    return _lease(selection, registration, cleanup.closeRestoreScope);
+  });
 
   RecoveryDirectoryLease _lease(
-    int registration,
+    String selection, int registration,
     Future<void> Function(BigInt, int) close,
   ) => RecoveryDirectoryLease(
-    host: host,
+    selection: selection, host: host,
     source: source,
     registration: BigInt.from(registration),
     release: () => close(host, registration),
@@ -106,14 +71,20 @@ class ChannelRecoveryDirectoryAccess {
 
   final MethodChannel channel;
 
-  Future<RecoveryDirectoryLease> borrowRead(String selection) =>
-      _borrow(selection, 'prepareRecoveryReadScope', 'closeRecoveryReadScope');
+  RecoveryDirectoryAccess get borrowRead => RecoveryDirectoryAccess.scoped(
+    (selection) => _borrow(selection, 'prepareRecoveryReadScope', 'closeRecoveryReadScope'),
+    (selection) async {
+      try {
+        final receipt = await channel.invokeMethod<Object>('refreshRecoverySource', {'selection': selection});
+        if (receipt != true) throw PlatformException(code: 'core_4');
+      } on MissingPluginException {
+        throw UnimplementedError('Recovery source refresh is not registered');
+      }
+    },
+  );
 
-  Future<RecoveryDirectoryLease> borrowCleanup(String selection) => _borrow(
-    selection,
-    'prepareCleanupRecoveryScope',
-    'closeCleanupRecoveryScope',
-    forCleanup: true,
+  RecoveryDirectoryAccess get borrowCleanup => RecoveryDirectoryAccess.prepared(
+    (selection) => _borrow(selection, 'prepareCleanupRecoveryScope', 'closeCleanupRecoveryScope', forCleanup: true),
   );
 
   Future<RecoveryDirectoryLease> _borrow(
@@ -152,18 +123,10 @@ class ChannelRecoveryDirectoryAccess {
       }
     }
 
-    if (!isRecoveryScopeHandle(host) || !isRecoveryScopeHandle(source)) {
-      await release();
-      if (forCleanup) throw _invalidScope();
-      throw _stale();
-    }
-    if (scope['selection'] != selection) {
-      await release();
-      throw _stale();
-    }
     return RecoveryDirectoryLease(
-      host: BigInt.from(host as int),
-      source: BigInt.from(source as int),
+      selection: scope['selection'] is String ? scope['selection'] as String : null,
+      host: BigInt.from(host is int && host > 0 ? host : 0),
+      source: BigInt.from(source is int && source > 0 ? source : 0),
       registration: BigInt.from(registration as int),
       release: release,
     );
@@ -173,6 +136,3 @@ class ChannelRecoveryDirectoryAccess {
 
 PlatformException _invalidScope() =>
     PlatformException(code: 'core_1', message: '无法确认文件授权，请重新打开密码库');
-
-PlatformException _stale() =>
-    PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');

@@ -106,6 +106,7 @@ void main() {
                   'selection': 'manual-selection',
                   'recovery': 0,
                 };
+              case 'refreshRecoverySource': return true;
               case 'prepareRecoveryReadScope':
                 return {
                   'host': 2,

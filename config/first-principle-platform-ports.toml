@@ -18,7 +18,7 @@ destination = [
   "chooseBackupLocation", "useDefaultBackupLocation",
 ]
 scoped_file_access = [
-  "prepareRecoveryReadScope", "closeRecoveryReadScope", "prepareCleanupRecoveryScope",
+  "refreshRecoverySource", "prepareRecoveryReadScope", "closeRecoveryReadScope", "prepareCleanupRecoveryScope",
   "closeCleanupRecoveryScope", "prepareRestoreUnlock", "endRestoreUnlockScope",
   "prepareUnlock", "adoptUnlockEditing", "endUnlockEditingScope", "activateUnlocked",
   "revokeUnlocked", "selectVaultWriteScope", "adoptEditingAuthorization",

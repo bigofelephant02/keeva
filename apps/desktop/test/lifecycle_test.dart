@@ -230,7 +230,8 @@ void main() {
                 'recovery': 0,
                 'read_only': true,
               };
-            case 'prepareRecoveryReadScope':
+            case 'refreshRecoverySource': return true;
+              case 'prepareRecoveryReadScope':
               return {'host': 2, 'source': 1, 'registration': 31, 'selection': 'synthetic'};
             case 'syntheticRecoveryState':
               return 0;

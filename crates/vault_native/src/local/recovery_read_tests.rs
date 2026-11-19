@@ -298,3 +298,83 @@ fn typed_recovery_state_immutable_borrow_does_not_block_kdf_and_rejects_its_late
     assert!(query(&f, source, reg).is_err());
     let _ = kl_recovery_read_scope_unregister(f.request.host_handle, reg);
 }
+
+#[test]
+fn recovery_workflow_validates_the_post_cleanup_epoch_and_grant_withdrawal() {
+    use crate::api::{
+        BridgeRecoveryDirectoryBorrow as Borrow, BridgeRecoveryDirectoryError as Error,
+        BridgeRecoveryDirectoryGrant as Grant, BridgeRecoveryDirectoryTask as Task,
+    };
+    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use std::{cell::Cell, future::ready};
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    for (lock, confirm, expected) in [
+        (false, true, Ok(None)),
+        (true, true, Err(Error::Uncertain)),
+        (false, false, Err(Error::Uncertain)),
+    ] {
+        let (f, source, _provider, registration) = prepared_mode(true);
+        let host = f.request.host_handle;
+        let returns = Cell::new(0);
+        let result = block_on(crate::recovery_directory::run(
+            Task::Cleanup,
+            Some("synthetic".into()),
+            false,
+            |_| -> std::future::Ready<Borrow> { panic!("cleanup must keep its exact source") },
+            |selection| {
+                ready(Borrow {
+                    grant: Some(Grant {
+                        host,
+                        source,
+                        registration,
+                        selection: Some(selection),
+                    }),
+                    error: None,
+                    can_reselect: false,
+                })
+            },
+            || {
+                returns.set(returns.get() + 1);
+                assert_eq!(kl_restore_scope_unregister(host, registration), 0);
+                if lock {
+                    assert_eq!(crate::kl_host_lock_sessions(host), 0);
+                }
+                ready(confirm)
+            },
+            || ready(true),
+        ));
+        assert_eq!(result, expected);
+        assert_eq!(returns.get(), 1);
+    }
+}
+
+#[test]
+fn stale_recovery_refresh_cannot_acquire_a_directory() {
+    use crate::api::{
+        BridgeRecoveryDirectoryBorrow as Borrow, BridgeRecoveryDirectoryError as Error,
+        BridgeRecoveryDirectoryTask as Task,
+    };
+    use std::{cell::Cell, future::ready};
+    let live = Cell::new(true);
+    let result = flutter_rust_bridge::for_generated::futures::executor::block_on(
+        crate::recovery_directory::run(
+            Task::Inspect,
+            Some("synthetic".into()),
+            true,
+            |_| {
+                live.set(false);
+                ready(Borrow {
+                    grant: None,
+                    error: None,
+                    can_reselect: false,
+                })
+            },
+            |_| -> std::future::Ready<Borrow> { panic!("a lost selection cannot borrow a grant") },
+            || -> std::future::Ready<bool> { panic!("no grant was acquired") },
+            || ready(live.get()),
+        ),
+    );
+    assert_eq!(result, Err(Error::Stale));
+}

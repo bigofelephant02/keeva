@@ -1489,6 +1489,86 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeRecoveryDisposition?> crateApiRunScopedRecovery({
+    required frb.BridgeRecoveryDirectoryTask task, String? selection,
+    required bool needsRefresh, required FutureOr<frb.BridgeRecoveryDirectoryBorrow> Function(String) refresh,
+    required FutureOr<frb.BridgeRecoveryDirectoryBorrow> Function(String) borrow,
+    required FutureOr<bool> Function() release, required FutureOr<bool> Function() current,
+  }) async {
+    const stale = frb.BridgeRecoveryDirectoryError.stale;
+    const unavailable = frb.BridgeRecoveryDirectoryError.unavailable;
+    const uncertain = frb.BridgeRecoveryDirectoryError.uncertain;
+    final inspect = task == frb.BridgeRecoveryDirectoryTask.inspect;
+    try {
+      if (selection == null || !await current()) throw stale;
+      if (inspect && needsRefresh) {
+        final snapshot = await refresh(selection);
+        if (!await current() || snapshot.error == 'core_4') throw stale;
+        if (snapshot.error != null) throw snapshot.canReselect ? frb.BridgeRecoveryDirectoryError.borrowFailed : unavailable;
+      }
+      final reply = await borrow(selection);
+      final grant = reply.grant;
+      if (grant == null) {
+        if (!await current() || reply.error == 'core_4') throw stale;
+        if (inspect && !reply.canReselect) throw unavailable;
+        throw frb.BridgeRecoveryDirectoryError.borrowFailed;
+      }
+      var dispatched = false;
+      try {
+        if (!await current()) throw stale;
+        if ([grant.host, grant.source, grant.registration].any((id) => id <= BigInt.zero)) {
+          throw inspect ? unavailable : frb.BridgeRecoveryDirectoryError.invalidScope;
+        }
+        if (grant.selection != selection) throw stale;
+        dispatched = true;
+        if (inspect) {
+          final read = await crateApiQueryRecoveryState(
+            hostHandle: grant.host, sourceHandle: grant.source, registration: grant.registration);
+          if (read.host != grant.host || read.source != grant.source ||
+              read.registration != grant.registration || read.sourceEpoch <= BigInt.zero) throw unavailable;
+          return read.disposition;
+        }
+        final removed = await crateApiCleanupSavedRecovery(
+          hostHandle: grant.host, sourceHandle: grant.source, registration: grant.registration);
+        if (removed.host != grant.host || removed.source != grant.source ||
+            removed.registration != grant.registration || removed.sourceEpoch <= BigInt.zero) throw uncertain;
+        return null;
+      } on frb.BridgeRecoveryDirectoryError {
+        rethrow;
+      } on frb.BridgeRecoveryStateError catch (issue) {
+        if (const {frb.BridgeRecoveryStateError.invalidHandle, frb.BridgeRecoveryStateError.locked,
+          frb.BridgeRecoveryStateError.staleEpoch}.contains(issue)) throw stale;
+        throw unavailable;
+      } on frb.BridgeRecoveryCleanupError catch (issue) {
+        throw switch (issue) {
+          frb.BridgeRecoveryCleanupError.conflict => frb.BridgeRecoveryDirectoryError.conflict,
+          frb.BridgeRecoveryCleanupError.storageUnavailable => frb.BridgeRecoveryDirectoryError.storageUnavailable,
+          frb.BridgeRecoveryCleanupError.notFound => frb.BridgeRecoveryDirectoryError.notFound,
+          frb.BridgeRecoveryCleanupError.resourceLimit => frb.BridgeRecoveryDirectoryError.resourceLimit,
+          frb.BridgeRecoveryCleanupError.recoveryRequired => frb.BridgeRecoveryDirectoryError.recoveryRequired,
+          frb.BridgeRecoveryCleanupError.invalidArgument => frb.BridgeRecoveryDirectoryError.invalidScope,
+          frb.BridgeRecoveryCleanupError.locked || frb.BridgeRecoveryCleanupError.invalidHandle ||
+            frb.BridgeRecoveryCleanupError.staleEpoch => stale,
+          _ => uncertain,
+        };
+      } catch (_) {
+        throw inspect ? unavailable : uncertain;
+      } finally {
+        final withdrawn = await release();
+        if (!withdrawn && !inspect) throw uncertain;
+        if (!await current()) throw dispatched && !inspect ? uncertain : stale;
+        if (!withdrawn) throw unavailable;
+      }
+    } on frb.BridgeRecoveryDirectoryError catch (issue) {
+      if (task == frb.BridgeRecoveryDirectoryTask.retireForUnlock) {
+        if (!await current() || issue == stale) throw stale;
+        throw frb.BridgeRecoveryDirectoryError.unlockUnavailable;
+      }
+      rethrow;
+    }
+  }
+
+  @override
   Future<frb.BridgeRecoveryState> crateApiQueryRecoveryState({
     required BigInt hostHandle,
     required BigInt sourceHandle,

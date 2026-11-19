@@ -4457,6 +4457,38 @@ pub fn can_resume_submitted_unlock_save(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryDirectoryTask { Inspect, Cleanup, RetireForUnlock }
+
+pub struct BridgeRecoveryDirectoryGrant {
+    pub selection: Option<String>,
+    pub host: u64,
+    pub source: u64,
+    pub registration: u64,
+}
+
+pub struct BridgeRecoveryDirectoryBorrow {
+    pub grant: Option<BridgeRecoveryDirectoryGrant>,
+    pub error: Option<String>,
+    pub can_reselect: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecoveryDirectoryError {
+    Stale, Unavailable, InvalidScope, BorrowFailed, Uncertain, UnlockUnavailable,
+    Conflict, NotFound, ResourceLimit, StorageUnavailable, RecoveryRequired,
+}
+
+pub async fn run_scoped_recovery(
+    task: BridgeRecoveryDirectoryTask, selection: Option<String>, needs_refresh: bool,
+    refresh: impl Fn(String) -> DartFnFuture<BridgeRecoveryDirectoryBorrow>,
+    borrow: impl Fn(String) -> DartFnFuture<BridgeRecoveryDirectoryBorrow>,
+    release: impl Fn() -> DartFnFuture<bool>,
+    current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<Option<BridgeRecoveryDisposition>, BridgeRecoveryDirectoryError> {
+    crate::recovery_directory::run(task, selection, needs_refresh, refresh, borrow, release, current).await
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeRecoveryStateError {
     InvalidArgument,
     InvalidHandle,

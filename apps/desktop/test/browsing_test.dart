@@ -50,6 +50,7 @@ void main() {
     'clipboardContext' => 'synthetic-context',
     'adoptSelection' || 'syntheticRemember' || 'interfaceState' => true,
     'open' => {'name': 'synthetic', 'selection': 'synthetic', 'recovery': 0},
+    'refreshRecoverySource' => true,
     'prepareRecoveryReadScope' => {
       'host': 2,
       'source': 1,

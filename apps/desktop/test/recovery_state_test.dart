@@ -65,6 +65,7 @@ void main() {
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'refreshRecoverySource') return true;
           if (call.method == 'prepareRecoveryReadScope') {
             expect(call.arguments, {'selection': 'synthetic'});
             await duringPrepare?.call();
@@ -112,12 +113,12 @@ void main() {
       await read();
       final result = retireSavedRecoveryForUnlock(
         selection: 'synthetic',
-        access: (selection) async {
+        access: RecoveryDirectoryAccess.prepared((selection) async {
           expect(selection, 'synthetic');
           expect(closed, [4]);
           if (revoke) current = false;
           throw PlatformException(code: 'cleanup_failed');
-        },
+        }),
         isCurrent: () => current,
       );
       await expectLater(
@@ -201,7 +202,8 @@ void main() {
     await expectLater(
       readRecoveryState(
         selection: 'synthetic',
-        access: (_) async => RecoveryDirectoryLease(
+        access: RecoveryDirectoryAccess.prepared((selection) async => RecoveryDirectoryLease(
+          selection: selection,
           host: BigInt.two,
           source: BigInt.from(3),
           registration: BigInt.from(4),
@@ -209,7 +211,7 @@ void main() {
             releases++;
             current = false;
           },
-        ),
+        )),
         isCurrent: () => current,
       ),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
