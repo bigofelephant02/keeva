@@ -72,6 +72,21 @@ Future<frb.BridgeSaveState> emptyVaultRecycleBin(
   ),
 );
 
+Future<frb.BridgeSaveState> applyRecycleActionPlan(
+  BridgeUnlockState session,
+  frb.BridgeRecycleActionPlan plan, {
+  required SafeWriteAccess access,
+  required bool Function() isCurrent,
+  required bool Function() canDispatch,
+}) => _submitMutation(
+  session,
+  access: access,
+  expectedRevision: plan.revision.toInt(),
+  isCurrent: isCurrent,
+  canDispatch: canDispatch,
+  run: (scope, _, policy) => frb.applyRecycleAction(request: scope.request, plan: plan, policy: policy),
+);
+
 Future<frb.BridgeSaveState> mutateVaultGroup(
   BridgeUnlockState session,
   frb.BridgeGroupMutation mutation, {

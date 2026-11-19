@@ -251,21 +251,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     onCommitted: onCommitted,
   );
 
-  Future<core.BridgeSaveState> emptyRecycleBin({
-    int? expectedRevision,
+  Future<core.BridgeSaveState> applyRecyclePlan(
+    core.BridgeRecycleActionPlan plan, {
     required bool Function() isCurrent,
-    bool Function()? isCommandCurrent,
-    void Function(core.BridgeSaveState)? onCommitted,
+    required bool Function() isCommandCurrent,
+    required void Function(core.BridgeSaveState) onCommitted,
   }) => _mutate(
-    expectedRevision,
+    plan.revision.toInt(),
     isCurrent,
-    (access, confirmed, current, dispatch) => emptyVaultRecycleBin(
-      session,
-      access: access,
-      expectedRevision: confirmed,
-      isCurrent: current,
-      canDispatch: dispatch,
-    ),
+    (access, _, current, dispatch) =>
+        applyRecycleActionPlan(session, plan, access: access, isCurrent: current, canDispatch: dispatch),
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
   );
@@ -598,16 +593,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       if (current()) onAccepted?.call(revision);
       return revision;
     });
-  }
-
-  Future<BigInt> documentCleanRevision() async {
-    final state = await readCleanSessionWriteState(
-      session,
-      isCurrent: isCurrent,
-      requireWriter: authorizeWrite == null,
-      conflictMessage: '密码库状态已改变，请重新打开后重试。',
-    );
-    return state.revision;
   }
 
   Future<int> _authorizeMutation(

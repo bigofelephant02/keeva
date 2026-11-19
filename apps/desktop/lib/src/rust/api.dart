@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `prepare_workspace_submission`, `project_host_state`, `release_one`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -807,6 +807,52 @@ Future<BridgeRecycleRestorePlan> planRecycleRestore({
   id: id,
   group: group,
   choice: choice,
+);
+
+BridgeRecycleFailureAction recycleFailureAction({
+  required bool accepted,
+  required bool blocked,
+  required String code,
+}) => RustLib.instance.api.crateApiRecycleFailureAction(
+  accepted: accepted,
+  blocked: blocked,
+  code: code,
+);
+
+Future<BridgeRecycleActionPlan?> prepareRecycleAction({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required BridgeRecycleAction action,
+  String? id,
+  required bool group,
+  required bool trashOnly,
+  required bool canRenew,
+  required FutureOr<bool> Function() renew,
+  required FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) choose,
+  required FutureOr<bool> Function() isCurrent,
+}) => RustLib.instance.api.crateApiPrepareRecycleAction(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  action: action,
+  id: id,
+  group: group,
+  trashOnly: trashOnly,
+  canRenew: canRenew,
+  renew: renew,
+  choose: choose,
+  isCurrent: isCurrent,
+);
+
+Future<BridgeSaveState> applyRecycleAction({
+  required BridgeSafeSaveRequest request,
+  required BridgeRecycleActionPlan plan,
+  required BridgeSafeSavePolicy policy,
+}) => RustLib.instance.api.crateApiApplyRecycleAction(
+  request: request,
+  plan: plan,
+  policy: policy,
 );
 
 Future<BridgeGroupSlice> queryWorkspaceGroups({
@@ -4006,6 +4052,78 @@ enum BridgeRecoveryUnlockError {
   internal,
 }
 
+enum BridgeRecycleAction { trash, restore, delete, empty }
+
+class BridgeRecycleActionPlan {
+  final BigInt host;
+  final BigInt session;
+  final BigInt epoch;
+  final BigInt revision;
+  final BridgeRecycleAction action;
+  final bool confirm;
+  final bool binDisabled;
+  final String? id;
+  final bool group;
+  final String? destination;
+  final String? restorePath;
+  final bool restoreRoot;
+
+  const BridgeRecycleActionPlan({
+    required this.host,
+    required this.session,
+    required this.epoch,
+    required this.revision,
+    required this.action,
+    required this.confirm,
+    required this.binDisabled,
+    this.id,
+    required this.group,
+    this.destination,
+    this.restorePath,
+    required this.restoreRoot,
+  });
+
+  @override
+  int get hashCode =>
+      host.hashCode ^
+      session.hashCode ^
+      epoch.hashCode ^
+      revision.hashCode ^
+      action.hashCode ^
+      confirm.hashCode ^
+      binDisabled.hashCode ^
+      id.hashCode ^
+      group.hashCode ^
+      destination.hashCode ^
+      restorePath.hashCode ^
+      restoreRoot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecycleActionPlan &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          session == other.session &&
+          epoch == other.epoch &&
+          revision == other.revision &&
+          action == other.action &&
+          confirm == other.confirm &&
+          binDisabled == other.binDisabled &&
+          id == other.id &&
+          group == other.group &&
+          destination == other.destination &&
+          restorePath == other.restorePath &&
+          restoreRoot == other.restoreRoot;
+}
+
+enum BridgeRecycleFailureAction {
+  resolveConflict,
+  stop,
+  retryOperation,
+  retrySave,
+}
+
 class BridgeRecycleOrigin {
   final String? path;
   final bool available;
@@ -4023,6 +4141,8 @@ class BridgeRecycleOrigin {
           path == other.path &&
           available == other.available;
 }
+
+enum BridgeRecyclePlanError { disabled, conflict, stale, unavailable }
 
 class BridgeRecycleRestoreChoice {
   final String? group;

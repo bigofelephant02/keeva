@@ -6,36 +6,41 @@ import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
-Future<core.BridgeTrashPlan?> readRecycleBinPolicy({
+Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
   required BridgeUnlockState session,
-  required bool Function() isCurrent,
+  required core.BridgeRecycleAction action,
+  required String? id,
+  required bool group,
   required bool trashOnly,
+  required Future<bool> Function()? renew,
+  required Future<core.BridgeRecycleRestoreChoice?> Function(int) choose,
+  required bool Function() isCurrent,
 }) async {
-  if (!isCurrent()) return null;
+  Object? callbackError;
   try {
-    final plan = await core.planRecycleTrash(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      trashOnly: trashOnly,
+    final plan = await core.prepareRecycleAction(
+      hostHandle: BigInt.from(session.host), sessionHandle: BigInt.from(session.handle),
+      epoch: BigInt.from(session.epoch), action: action, id: id, group: group,
+      trashOnly: trashOnly, canRenew: renew != null, isCurrent: isCurrent,
+      renew: () async {
+        try { return await renew!(); } catch (issue) { callbackError = issue; return false; }
+      },
+      choose: (revision) async {
+        try { return await choose(revision.toInt()); } catch (issue) { callbackError = issue; return null; }
+      },
     );
     if (!isCurrent()) return null;
-    if (plan.disposition == core.BridgeTrashDisposition.recycleDisabled) {
-      throw PlatformException(
-        code: 'recycle_disabled',
-        message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
-      );
-    }
+    if (callbackError != null) throw callbackError!;
     return plan;
-  } on core.BridgeReadError catch (error) {
-    throw PlatformException(
-      code: switch (error) {
-        core.BridgeReadError.invalidHandle || core.BridgeReadError.locked ||
-        core.BridgeReadError.staleEpoch => 'core_4',
-        _ => 'recycle_unavailable',
-      },
-      message: '无法确认回收站状态，请刷新后重试。',
-    );
+  } on core.BridgeRecyclePlanError catch (error) {
+    throw switch (error) {
+      core.BridgeRecyclePlanError.disabled => PlatformException(
+        code: 'recycle_disabled', message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
+      ),
+      core.BridgeRecyclePlanError.conflict => PlatformException(code: 'core_10', message: '密码库已改变，请重新选择条目或分组。'),
+      core.BridgeRecyclePlanError.stale => PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
+      core.BridgeRecyclePlanError.unavailable => PlatformException(code: 'recycle_unavailable', message: '无法确认回收站状态，请刷新后重试。'),
+    };
   }
 }
 
@@ -55,7 +60,7 @@ Widget recycleMutationDialog({
   required Future<MutationSaveResult> Function(bool Function()) confirm,
   required VoidCallback onConflict,
 }) {
-  var saving = false;
+  var saving = false, stopped = false;
   String? dialogError;
 
   return StatefulBuilder(
@@ -140,7 +145,7 @@ Widget recycleMutationDialog({
                     backgroundColor: Theme.of(dialog).colorScheme.error,
                   )
                 : null,
-            onPressed: saving || retryBlocked()
+            onPressed: saving || stopped || retryBlocked()
                 ? null
                 : () async {
                     if (!current()) return;
@@ -162,20 +167,18 @@ Widget recycleMutationDialog({
                       }
                     } on PlatformException catch (error) {
                       if (!current()) return;
-                      if (isStaged() && error.code == 'external_modification') {
-                        onConflict();
-                        Navigator.pop(dialog, false);
-                        return;
+                      switch (core.recycleFailureAction(accepted: isStaged(), blocked: retryBlocked(), code: error.code)) {
+                        case core.BridgeRecycleFailureAction.resolveConflict:
+                          onConflict();
+                          Navigator.pop(dialog, false);
+                        case core.BridgeRecycleFailureAction.stop:
+                          stopped = true;
+                          showFailure(error.message ?? unconfirmed);
+                        case core.BridgeRecycleFailureAction.retrySave:
+                          showFailure(error.message ?? retrySave);
+                        case core.BridgeRecycleFailureAction.retryOperation:
+                          showFailure(error.message ?? '无法完成操作，请重试');
                       }
-                      showFailure(
-                        retryBlocked()
-                            ? unconfirmed
-                            : isStaged()
-                            ? error.message ?? retrySave
-                            : const {'core_1', 'core_10', 'core_11'}.contains(error.code)
-                            ? '内容或回收站配置已改变，请取消后重新选择。'
-                            : error.message ?? '无法完成操作，请重试',
-                      );
                     }
                   },
             child: Text(

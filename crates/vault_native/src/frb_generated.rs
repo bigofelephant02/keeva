@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1621197085;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -135807091;
 
 // Section: executor
 
@@ -1959,6 +1959,42 @@ fn wire__crate__api__adopt_vault_source_impl(
                 )?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__apply_recycle_action_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "apply_recycle_action",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::BridgeSafeSaveRequest>::sse_decode(&mut deserializer);
+            let api_plan = <crate::api::BridgeRecycleActionPlan>::sse_decode(&mut deserializer);
+            let api_policy = <crate::api::BridgeSafeSavePolicy>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::BridgeSaveError>((move || {
+                    let output_ok =
+                        crate::api::apply_recycle_action(api_request, api_plan, api_policy)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -4738,6 +4774,31 @@ fn wire__crate__api__prepare_entry_website_impl(
         },
     )
 }
+fn wire__crate__api__prepare_recycle_action_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "prepare_recycle_action", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_host_handle = <u64>::sse_decode(&mut deserializer);
+let api_session_handle = <u64>::sse_decode(&mut deserializer);
+let api_epoch = <u64>::sse_decode(&mut deserializer);
+let api_action = <crate::api::BridgeRecycleAction>::sse_decode(&mut deserializer);
+let api_id = <Option<String>>::sse_decode(&mut deserializer);
+let api_group = <bool>::sse_decode(&mut deserializer);
+let api_trash_only = <bool>::sse_decode(&mut deserializer);
+let api_can_renew = <bool>::sse_decode(&mut deserializer);
+let api_renew = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_choose = decode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::BridgeRecyclePlanError>((move || async move {
+                         let output_ok = crate::api::prepare_recycle_action(api_host_handle, api_session_handle, api_epoch, api_action, api_id, api_group, api_trash_only, api_can_renew, api_renew, api_choose, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
+}
 fn wire__crate__api__prepare_totp_setup_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5890,6 +5951,42 @@ fn wire__crate__api__read_windows_backup_location_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__recycle_failure_action_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "recycle_failure_action",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_accepted = <bool>::sse_decode(&mut deserializer);
+            let api_blocked = <bool>::sse_decode(&mut deserializer);
+            let api_code = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::recycle_failure_action(
+                    api_accepted,
+                    api_blocked,
+                    api_code,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -8621,6 +8718,44 @@ fn decode_DartFn_Inputs_u_64_Output_bridge_submitted_save_result_AnyhowException
         ))
     }
 }
+fn decode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(u64) -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgeRecycleRestoreChoice>>
+{
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: u64,
+    ) -> Option<crate::api::BridgeRecycleRestoreChoice> {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <Option<crate::api::BridgeRecycleRestoreChoice>>::sse_decode(&mut deserializer),
+            ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: u64| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(u64) -> flutter_rust_bridge::DartFnFuture<()> {
@@ -10625,6 +10760,66 @@ impl SseDecode for crate::api::BridgeRecoveryUnlockError {
     }
 }
 
+impl SseDecode for crate::api::BridgeRecycleAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeRecycleAction::Trash,
+            1 => crate::api::BridgeRecycleAction::Restore,
+            2 => crate::api::BridgeRecycleAction::Delete,
+            3 => crate::api::BridgeRecycleAction::Empty,
+            _ => unreachable!("Invalid variant for BridgeRecycleAction: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecycleActionPlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_host = <u64>::sse_decode(deserializer);
+        let mut var_session = <u64>::sse_decode(deserializer);
+        let mut var_epoch = <u64>::sse_decode(deserializer);
+        let mut var_revision = <u64>::sse_decode(deserializer);
+        let mut var_action = <crate::api::BridgeRecycleAction>::sse_decode(deserializer);
+        let mut var_confirm = <bool>::sse_decode(deserializer);
+        let mut var_binDisabled = <bool>::sse_decode(deserializer);
+        let mut var_id = <Option<String>>::sse_decode(deserializer);
+        let mut var_group = <bool>::sse_decode(deserializer);
+        let mut var_destination = <Option<String>>::sse_decode(deserializer);
+        let mut var_restorePath = <Option<String>>::sse_decode(deserializer);
+        let mut var_restoreRoot = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeRecycleActionPlan {
+            host: var_host,
+            session: var_session,
+            epoch: var_epoch,
+            revision: var_revision,
+            action: var_action,
+            confirm: var_confirm,
+            bin_disabled: var_binDisabled,
+            id: var_id,
+            group: var_group,
+            destination: var_destination,
+            restore_path: var_restorePath,
+            restore_root: var_restoreRoot,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecycleFailureAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeRecycleFailureAction::ResolveConflict,
+            1 => crate::api::BridgeRecycleFailureAction::Stop,
+            2 => crate::api::BridgeRecycleFailureAction::RetryOperation,
+            3 => crate::api::BridgeRecycleFailureAction::RetrySave,
+            _ => unreachable!("Invalid variant for BridgeRecycleFailureAction: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgeRecycleOrigin {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -10633,6 +10828,20 @@ impl SseDecode for crate::api::BridgeRecycleOrigin {
         return crate::api::BridgeRecycleOrigin {
             path: var_path,
             available: var_available,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeRecyclePlanError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::BridgeRecyclePlanError::Disabled,
+            1 => crate::api::BridgeRecyclePlanError::Conflict,
+            2 => crate::api::BridgeRecyclePlanError::Stale,
+            3 => crate::api::BridgeRecyclePlanError::Unavailable,
+            _ => unreachable!("Invalid variant for BridgeRecyclePlanError: {}", inner),
         };
     }
 }
@@ -11962,6 +12171,19 @@ impl SseDecode for Option<crate::api::BridgeRecoveryUnlock> {
     }
 }
 
+impl SseDecode for Option<crate::api::BridgeRecycleActionPlan> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgeRecycleActionPlan>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::BridgeRecycleOrigin> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12306,151 +12528,153 @@ fn pde_ffi_dispatcher_primary_impl(
         }
         37 => wire__crate__api__abandon_recovery_unlock_impl(port, ptr, rust_vec_len, data_len),
         38 => wire__crate__api__abandon_vault_unlock_impl(port, ptr, rust_vec_len, data_len),
-        41 => {
+        41 => wire__crate__api__apply_recycle_action_impl(port, ptr, rust_vec_len, data_len),
+        42 => {
             wire__crate__api__authorize_clean_session_write_impl(port, ptr, rust_vec_len, data_len)
         }
-        42 => wire__crate__api__authorize_vault_editing_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__bridge_abi_version_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__cancel_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__cancel_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__change_backup_location_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__change_master_password_impl(port, ptr, rust_vec_len, data_len),
-        50 => {
+        43 => wire__crate__api__authorize_vault_editing_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__bridge_abi_version_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__cancel_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__cancel_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__change_backup_location_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__change_master_password_impl(port, ptr, rust_vec_len, data_len),
+        51 => {
             wire__crate__api__change_windows_backup_location_impl(port, ptr, rust_vec_len, data_len)
         }
-        60 => wire__crate__api__cleanup_saved_recovery_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__commit_entry_workspace_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__commit_workspace_draft_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__complete_created_source_handoff_impl(
+        61 => wire__crate__api__cleanup_saved_recovery_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__commit_entry_workspace_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__commit_workspace_draft_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__complete_created_source_handoff_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        67 => {
+        68 => {
             wire__crate__api__configure_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len)
         }
-        68 => {
+        69 => {
             wire__crate__api__confirm_editing_authorization_impl(port, ptr, rust_vec_len, data_len)
         }
-        69 => wire__crate__api__confirm_preferences_save_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__confirm_quick_unlock_change_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__copy_entry_totp_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__discard_staged_attachments_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__empty_recycle_bin_impl(port, ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__execute_structural_history_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__export_entry_attachment_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__finish_submitted_save_impl(port, ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__finish_window_lock_impl(port, ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__generate_draft_password_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__generate_passphrase_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__generate_password_impl(port, ptr, rust_vec_len, data_len),
-        90 => {
+        70 => wire__crate__api__confirm_preferences_save_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__confirm_quick_unlock_change_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__copy_entry_totp_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__discard_staged_attachments_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__empty_recycle_bin_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__execute_structural_history_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__export_entry_attachment_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__finish_submitted_save_impl(port, ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__finish_window_lock_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__generate_draft_password_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__generate_passphrase_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__generate_password_impl(port, ptr, rust_vec_len, data_len),
+        91 => {
             wire__crate__api__generate_standalone_passphrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        91 => {
+        92 => {
             wire__crate__api__generate_standalone_password_impl(port, ptr, rust_vec_len, data_len)
         }
-        94 => wire__crate__api__host_state_typed_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__mutate_entries_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__mutate_entry_content_impl(port, ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__mutate_group_impl(port, ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__mutate_metadata_impl(port, ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__name_recent_vault_impl(port, ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__open_document_source_impl(port, ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__plan_recycle_restore_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__plan_recycle_trash_impl(port, ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__prepare_credential_change_impl(port, ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__prepare_entry_website_impl(port, ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__prepare_totp_setup_impl(port, ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__prepare_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__prepare_workspace_mutation_impl(port, ptr, rust_vec_len, data_len),
-        117 => {
+        95 => wire__crate__api__host_state_typed_impl(port, ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__mutate_entries_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__mutate_entry_content_impl(port, ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__mutate_group_impl(port, ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__mutate_metadata_impl(port, ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__name_recent_vault_impl(port, ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__open_document_source_impl(port, ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__plan_recycle_restore_impl(port, ptr, rust_vec_len, data_len),
+        108 => wire__crate__api__plan_recycle_trash_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__prepare_credential_change_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__prepare_entry_website_impl(port, ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__prepare_recycle_action_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__prepare_totp_setup_impl(port, ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__prepare_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__prepare_workspace_mutation_impl(port, ptr, rust_vec_len, data_len),
+        119 => {
             wire__crate__api__probe_vault_session_connection_impl(port, ptr, rust_vec_len, data_len)
         }
-        118 => {
+        120 => {
             wire__crate__api__query_attachment_text_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        119 => wire__crate__api__query_clean_session_write_state_impl(
+        121 => wire__crate__api__query_clean_session_write_state_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => wire__crate__api__query_entry_attachments_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__query_entry_detail_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__query_entry_field_impl(port, ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__query_entry_history_page_impl(port, ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__query_entry_totp_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__query_history_detail_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__query_history_field_impl(port, ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__query_recovery_state_impl(port, ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__query_session_write_state_impl(port, ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
-        133 => wire__crate__api__query_tag_catalog_impl(port, ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__query_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__query_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__query_workspace_groups_impl(port, ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__quick_unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__read_recent_vault_history_impl(port, ptr, rust_vec_len, data_len),
-        140 => {
+        122 => wire__crate__api__query_entry_attachments_impl(port, ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__query_entry_detail_impl(port, ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__query_entry_field_impl(port, ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__query_entry_history_page_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__query_entry_page_impl(port, ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__query_entry_totp_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__query_group_page_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__query_history_detail_impl(port, ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__query_history_field_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__query_recovery_state_impl(port, ptr, rust_vec_len, data_len),
+        132 => wire__crate__api__query_save_state_impl(port, ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__query_session_write_state_impl(port, ptr, rust_vec_len, data_len),
+        134 => wire__crate__api__query_structural_history_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__query_tag_catalog_impl(port, ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__query_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__query_vault_quick_unlock_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__query_vault_settings_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__query_workspace_groups_impl(port, ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__quick_unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__read_recent_vault_history_impl(port, ptr, rust_vec_len, data_len),
+        142 => {
             wire__crate__api__read_windows_backup_location_impl(port, ptr, rust_vec_len, data_len)
         }
-        141 => wire__crate__api__reload_selected_source_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__remember_recent_vault_with_grant_impl(
+        144 => wire__crate__api__reload_selected_source_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__remember_recent_vault_with_grant_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        143 => wire__crate__api__remove_recent_vault_impl(port, ptr, rust_vec_len, data_len),
-        144 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
-        145 => wire__crate__api__retire_unlock_result_impl(port, ptr, rust_vec_len, data_len),
-        146 => {
+        146 => wire__crate__api__remove_recent_vault_impl(port, ptr, rust_vec_len, data_len),
+        147 => wire__crate__api__restore_vault_impl(port, ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__retire_unlock_result_impl(port, ptr, rust_vec_len, data_len),
+        149 => {
             wire__crate__api__retry_attachment_retirements_impl(port, ptr, rust_vec_len, data_len)
         }
-        147 => wire__crate__api__run_attachment_export_impl(port, ptr, rust_vec_len, data_len),
-        148 => wire__crate__api__run_document_editing_authorization_impl(
+        150 => wire__crate__api__run_attachment_export_impl(port, ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__run_document_editing_authorization_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        149 => wire__crate__api__run_editing_handoff_impl(port, ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__run_recent_startup_impl(port, ptr, rust_vec_len, data_len),
-        151 => wire__crate__api__run_save_conflict_exit_impl(port, ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__run_save_handoff_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__run_selected_editing_authorization_impl(
+        152 => wire__crate__api__run_editing_handoff_impl(port, ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__run_recent_startup_impl(port, ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__run_save_conflict_exit_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__run_save_handoff_impl(port, ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__run_selected_editing_authorization_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        154 => {
+        157 => {
             wire__crate__api__run_selected_source_handoff_impl(port, ptr, rust_vec_len, data_len)
         }
-        155 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
-        163 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
-        164 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
-        165 => {
+        158 => wire__crate__api__run_unlock_handoff_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__run_unlock_workflow_impl(port, ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__run_vault_creation_impl(port, ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__safe_save_impl(port, ptr, rust_vec_len, data_len),
+        166 => wire__crate__api__submit_creation_flow_impl(port, ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__unlock_vault_impl(port, ptr, rust_vec_len, data_len),
+        168 => {
             wire__crate__api__update_workspace_navigation_impl(port, ptr, rust_vec_len, data_len)
         }
-        166 => {
+        169 => {
             wire__crate__api__update_workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len)
         }
-        167 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
-        168 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
-        169 => wire__crate__api__with_write_scope_impl(port, ptr, rust_vec_len, data_len),
-        170 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
-        171 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
-        172 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
+        170 => wire__crate__api__validate_totp_uri_impl(port, ptr, rust_vec_len, data_len),
+        171 => wire__crate__api__vault_source_format_impl(port, ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__with_write_scope_impl(port, ptr, rust_vec_len, data_len),
+        173 => wire__crate__api__workspace_favorites_impl(port, ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__workspace_navigation_impl(port, ptr, rust_vec_len, data_len),
+        175 => wire__crate__api__workspace_pane_widths_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -12508,44 +12732,45 @@ fn pde_ffi_dispatcher_sync_impl(
         33 => wire__crate__api__BridgeSelectionRetirements_new_impl(ptr, rust_vec_len, data_len),
         39 => wire__crate__api__accepted_mutation_revision_impl(ptr, rust_vec_len, data_len),
         40 => wire__crate__api__adopt_vault_source_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__can_preview_attachment_text_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__can_resume_submitted_unlock_save_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__check_custom_field_name_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__check_draft_field_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__check_group_name_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__check_master_password_input_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__check_vault_metadata_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__check_vault_name_input_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__claim_unlock_attempt_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__classify_mutation_failure_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__classify_unlock_step_failure_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__clipboard_accepts_text_bytes_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__close_document_host_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__close_unlock_attempt_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__consume_save_conflict_exit_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__create_document_host_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__creation_flow_outcome_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__credential_retry_blocked_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__decode_preferences_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__document_snapshot_limit_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__editor_base_revision_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__entry_move_targets_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__entry_template_fields_impl(ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__group_move_targets_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__group_operation_allowed_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__idle_lock_remaining_ms_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__is_backup_failure_impl(ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__lock_vault_sessions_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__mutation_retry_action_impl(ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__observe_session_mutation_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__plan_unlock_recovery_impl(ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__preference_options_impl(ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__prepare_clipboard_window_impl(ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__prepare_unlock_attempt_impl(ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
-        160 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
-        161 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
-        162 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__can_preview_attachment_text_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__can_resume_submitted_unlock_save_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__check_custom_field_name_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__check_draft_field_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__check_group_name_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__check_master_password_input_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__check_vault_metadata_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__check_vault_name_input_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__claim_unlock_attempt_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__classify_mutation_failure_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__classify_unlock_step_failure_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__clipboard_accepts_text_bytes_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__close_document_host_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__close_unlock_attempt_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__consume_save_conflict_exit_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__create_document_host_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__creation_flow_outcome_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__credential_retry_blocked_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__decode_preferences_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__document_snapshot_limit_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__editor_base_revision_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__entry_move_targets_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__entry_template_fields_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__group_move_targets_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__group_operation_allowed_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__idle_lock_remaining_ms_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__is_backup_failure_impl(ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__lock_vault_sessions_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__mutation_retry_action_impl(ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__observe_session_mutation_impl(ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__plan_unlock_recovery_impl(ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__preference_options_impl(ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__prepare_clipboard_window_impl(ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__prepare_unlock_attempt_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__recycle_failure_action_impl(ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__save_failure_action_impl(ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__select_draft_tag_impl(ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__sensitive_field_reveal_seconds_impl(ptr, rust_vec_len, data_len),
+        165 => wire__crate__api__session_save_conflicted_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -15015,6 +15240,83 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecoveryUnlockError>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleAction {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Trash => 0.into_dart(),
+            Self::Restore => 1.into_dart(),
+            Self::Delete => 2.into_dart(),
+            Self::Empty => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecycleAction
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecycleAction>
+    for crate::api::BridgeRecycleAction
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecycleAction {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleActionPlan {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.host.into_into_dart().into_dart(),
+            self.session.into_into_dart().into_dart(),
+            self.epoch.into_into_dart().into_dart(),
+            self.revision.into_into_dart().into_dart(),
+            self.action.into_into_dart().into_dart(),
+            self.confirm.into_into_dart().into_dart(),
+            self.bin_disabled.into_into_dart().into_dart(),
+            self.id.into_into_dart().into_dart(),
+            self.group.into_into_dart().into_dart(),
+            self.destination.into_into_dart().into_dart(),
+            self.restore_path.into_into_dart().into_dart(),
+            self.restore_root.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecycleActionPlan
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecycleActionPlan>
+    for crate::api::BridgeRecycleActionPlan
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecycleActionPlan {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleFailureAction {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::ResolveConflict => 0.into_dart(),
+            Self::Stop => 1.into_dart(),
+            Self::RetryOperation => 2.into_dart(),
+            Self::RetrySave => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecycleFailureAction
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecycleFailureAction>
+    for crate::api::BridgeRecycleFailureAction
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecycleFailureAction {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleOrigin {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -15032,6 +15334,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecycleOrigin>
     for crate::api::BridgeRecycleOrigin
 {
     fn into_into_dart(self) -> crate::api::BridgeRecycleOrigin {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecyclePlanError {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Disabled => 0.into_dart(),
+            Self::Conflict => 1.into_dart(),
+            Self::Stale => 2.into_dart(),
+            Self::Unavailable => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeRecyclePlanError
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeRecyclePlanError>
+    for crate::api::BridgeRecyclePlanError
+{
+    fn into_into_dart(self) -> crate::api::BridgeRecyclePlanError {
         self
     }
 }
@@ -17769,11 +18094,83 @@ impl SseEncode for crate::api::BridgeRecoveryUnlockError {
     }
 }
 
+impl SseEncode for crate::api::BridgeRecycleAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeRecycleAction::Trash => 0,
+                crate::api::BridgeRecycleAction::Restore => 1,
+                crate::api::BridgeRecycleAction::Delete => 2,
+                crate::api::BridgeRecycleAction::Empty => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecycleActionPlan {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.host, serializer);
+        <u64>::sse_encode(self.session, serializer);
+        <u64>::sse_encode(self.epoch, serializer);
+        <u64>::sse_encode(self.revision, serializer);
+        <crate::api::BridgeRecycleAction>::sse_encode(self.action, serializer);
+        <bool>::sse_encode(self.confirm, serializer);
+        <bool>::sse_encode(self.bin_disabled, serializer);
+        <Option<String>>::sse_encode(self.id, serializer);
+        <bool>::sse_encode(self.group, serializer);
+        <Option<String>>::sse_encode(self.destination, serializer);
+        <Option<String>>::sse_encode(self.restore_path, serializer);
+        <bool>::sse_encode(self.restore_root, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecycleFailureAction {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeRecycleFailureAction::ResolveConflict => 0,
+                crate::api::BridgeRecycleFailureAction::Stop => 1,
+                crate::api::BridgeRecycleFailureAction::RetryOperation => 2,
+                crate::api::BridgeRecycleFailureAction::RetrySave => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::BridgeRecycleOrigin {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Option<String>>::sse_encode(self.path, serializer);
         <bool>::sse_encode(self.available, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgeRecyclePlanError {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::BridgeRecyclePlanError::Disabled => 0,
+                crate::api::BridgeRecyclePlanError::Conflict => 1,
+                crate::api::BridgeRecyclePlanError::Stale => 2,
+                crate::api::BridgeRecyclePlanError::Unavailable => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -18953,6 +19350,16 @@ impl SseEncode for Option<crate::api::BridgeRecoveryUnlock> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::BridgeRecoveryUnlock>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgeRecycleActionPlan> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgeRecycleActionPlan>::sse_encode(value, serializer);
         }
     }
 }

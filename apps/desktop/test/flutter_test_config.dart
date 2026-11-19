@@ -2126,6 +2126,83 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  frb.BridgeRecycleFailureAction crateApiRecycleFailureAction({
+    required bool accepted, required bool blocked, required String code,
+  }) {
+    final action = crateApiSaveFailureAction(accepted: accepted, code: code, context: frb.BridgeSaveFailureContext.mutation);
+    if (action == frb.BridgeSaveFailureAction.conflict) return frb.BridgeRecycleFailureAction.resolveConflict;
+    if (blocked || action == frb.BridgeSaveFailureAction.stop || const {'core_1', 'core_10', 'core_11'}.contains(code)) {
+      return frb.BridgeRecycleFailureAction.stop;
+    }
+    return accepted ? frb.BridgeRecycleFailureAction.retrySave : frb.BridgeRecycleFailureAction.retryOperation;
+  }
+
+  @override
+  Future<frb.BridgeRecycleActionPlan?> crateApiPrepareRecycleAction({
+    required BigInt hostHandle, required BigInt sessionHandle, required BigInt epoch,
+    required frb.BridgeRecycleAction action, String? id, required bool group,
+    required bool trashOnly, required bool canRenew,
+    required FutureOr<bool> Function() renew,
+    required FutureOr<frb.BridgeRecycleRestoreChoice?> Function(BigInt) choose,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return null;
+    final trash = action == frb.BridgeRecycleAction.trash
+        ? await crateApiPlanRecycleTrash(hostHandle: hostHandle, sessionHandle: sessionHandle,
+            epoch: epoch, trashOnly: trashOnly) : null;
+    if (trash?.disposition == frb.BridgeTrashDisposition.recycleDisabled) {
+      throw frb.BridgeRecyclePlanError.disabled;
+    }
+    final disabled = trash?.disposition == frb.BridgeTrashDisposition.confirmPermanentDeletion;
+    final effective = disabled ? frb.BridgeRecycleAction.delete : action;
+    final state = await crateApiAuthorizeCleanSessionWrite(hostHandle: hostHandle, sessionHandle: sessionHandle,
+        epoch: epoch, expectedRevision: trash?.revision, canRenew: canRenew, renew: renew, isCurrent: isCurrent);
+    if (state == null || !await isCurrent()) return null;
+    Future<frb.BridgeRecycleRestorePlan> restore(frb.BridgeRecycleRestoreChoice? choice) =>
+        crateApiPlanRecycleRestore(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+            expectedRevision: state.revision, id: id!, group: group, choice: choice);
+    frb.BridgeRecycleRestorePlan? location;
+    if (effective == frb.BridgeRecycleAction.restore) {
+      location = await restore(null);
+      if (location.chooseDestination) {
+        final choice = await choose(state.revision);
+        if (choice == null || !await isCurrent()) return null;
+        location = await restore(choice);
+      }
+    }
+    final empty = effective == frb.BridgeRecycleAction.empty;
+    return frb.BridgeRecycleActionPlan(
+      host: hostHandle, session: sessionHandle, epoch: epoch,
+      revision: state.revision, action: effective, group: group, id: id,
+      destination: location?.targetGroup, binDisabled: disabled, restoreRoot: location?.root ?? false,
+      restorePath: location?.path, confirm: empty || effective == frb.BridgeRecycleAction.delete ||
+        group && effective == frb.BridgeRecycleAction.trash,
+    );
+  }
+
+  @override
+  Future<frb.BridgeSaveState> crateApiApplyRecycleAction({
+    required frb.BridgeSafeSaveRequest request,
+    required frb.BridgeRecycleActionPlan plan,
+    required frb.BridgeSafeSavePolicy policy,
+  }) {
+    if (request.hostHandle != plan.host || request.sessionHandle != plan.session || request.epoch != plan.epoch) {
+      throw frb.BridgeSaveError.staleEpoch;
+    }
+    if (plan.action == frb.BridgeRecycleAction.empty) {
+      return crateApiEmptyRecycleBin(request: request, expectedRevision: plan.revision, policy: policy);
+    }
+    if (plan.group) {
+      return crateApiMutateGroup(request: request, expectedRevision: plan.revision, policy: policy,
+        mutation: frb.BridgeGroupMutation(kind: frb.BridgeGroupMutationKind.values.byName(plan.action.name),
+          id: plan.id, parent: plan.destination));
+    }
+    return crateApiMutateEntries(request: request, expectedRevision: plan.revision, policy: policy,
+      operations: [frb.BridgeEntryMutation(kind: frb.BridgeEntryMutationKind.values.byName(plan.action.name),
+        id: plan.id!, targetGroup: plan.destination, tags: const [])]);
+  }
+
+  @override
   Future<frb.BridgeTrashPlan> crateApiPlanRecycleTrash({
     required BigInt hostHandle,
     required BigInt sessionHandle,

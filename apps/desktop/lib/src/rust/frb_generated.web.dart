@@ -374,6 +374,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt)
+  dco_decode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<void> Function(BigInt)
   dco_decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(dynamic raw);
 
@@ -567,6 +573,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecoveryUnlock dco_decode_box_autoadd_bridge_recovery_unlock(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeRecycleActionPlan dco_decode_box_autoadd_bridge_recycle_action_plan(
     dynamic raw,
   );
 
@@ -1011,7 +1022,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecycleAction dco_decode_bridge_recycle_action(dynamic raw);
+
+  @protected
+  BridgeRecycleActionPlan dco_decode_bridge_recycle_action_plan(dynamic raw);
+
+  @protected
+  BridgeRecycleFailureAction dco_decode_bridge_recycle_failure_action(
+    dynamic raw,
+  );
+
+  @protected
   BridgeRecycleOrigin dco_decode_bridge_recycle_origin(dynamic raw);
+
+  @protected
+  BridgeRecyclePlanError dco_decode_bridge_recycle_plan_error(dynamic raw);
 
   @protected
   BridgeRecycleRestoreChoice dco_decode_bridge_recycle_restore_choice(
@@ -1362,6 +1387,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeRecoveryUnlock? dco_decode_opt_box_autoadd_bridge_recovery_unlock(
     dynamic raw,
   );
+
+  @protected
+  BridgeRecycleActionPlan?
+  dco_decode_opt_box_autoadd_bridge_recycle_action_plan(dynamic raw);
 
   @protected
   BridgeRecycleOrigin? dco_decode_opt_box_autoadd_bridge_recycle_origin(
@@ -1761,6 +1790,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecoveryUnlock sse_decode_box_autoadd_bridge_recovery_unlock(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleActionPlan sse_decode_box_autoadd_bridge_recycle_action_plan(
     SseDeserializer deserializer,
   );
 
@@ -2337,7 +2371,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecycleAction sse_decode_bridge_recycle_action(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleActionPlan sse_decode_bridge_recycle_action_plan(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleFailureAction sse_decode_bridge_recycle_failure_action(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecycleOrigin sse_decode_bridge_recycle_origin(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecyclePlanError sse_decode_bridge_recycle_plan_error(
     SseDeserializer deserializer,
   );
 
@@ -2792,6 +2846,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeRecoveryUnlock? sse_decode_opt_box_autoadd_bridge_recovery_unlock(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecycleActionPlan?
+  sse_decode_opt_box_autoadd_bridge_recycle_action_plan(
     SseDeserializer deserializer,
   );
 
@@ -3290,6 +3350,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void
+  sse_encode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(
+    FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_DartFn_Inputs_u_64_Output_unit_AnyhowException(
     FutureOr<void> Function(BigInt) self,
     SseSerializer serializer,
@@ -3558,6 +3625,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_recovery_unlock(
     BridgeRecoveryUnlock self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_recycle_action_plan(
+    BridgeRecycleActionPlan self,
     SseSerializer serializer,
   );
 
@@ -4276,8 +4349,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recycle_action(
+    BridgeRecycleAction self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recycle_action_plan(
+    BridgeRecycleActionPlan self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recycle_failure_action(
+    BridgeRecycleFailureAction self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recycle_origin(
     BridgeRecycleOrigin self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_recycle_plan_error(
+    BridgeRecyclePlanError self,
     SseSerializer serializer,
   );
 
@@ -4827,6 +4924,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_recovery_unlock(
     BridgeRecoveryUnlock? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_recycle_action_plan(
+    BridgeRecycleActionPlan? self,
     SseSerializer serializer,
   );
 

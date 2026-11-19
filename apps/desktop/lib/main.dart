@@ -1036,7 +1036,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.recycleSelection: CommandBinding(
               enabled: () => canRecycleEntrySelection,
-              execute: () => changeRecycle('trash_entry', trashOnly: true),
+              execute: () => changeRecycle(BridgeRecycleAction.trash, trashOnly: true),
             ),
             AppCommand.editEntry: CommandBinding(
               enabled: () => canEditEntry && !selectedRecycled,
@@ -1052,15 +1052,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             ),
             AppCommand.trashEntry: CommandBinding(
               enabled: () => canEditEntry && !selectedRecycled,
-              execute: () => changeRecycle('trash_entry'),
+              execute: () => changeRecycle(BridgeRecycleAction.trash),
             ),
             AppCommand.restoreEntry: CommandBinding(
               enabled: () => canEditEntry && selectedRecycled,
-              execute: () => changeRecycle('restore_entry'),
+              execute: () => changeRecycle(BridgeRecycleAction.restore),
             ),
             AppCommand.deleteEntry: CommandBinding(
               enabled: () => canEditEntry && selectedRecycled,
-              execute: () => changeRecycle('delete_entry'),
+              execute: () => changeRecycle(BridgeRecycleAction.delete),
             ),
             AppCommand.attachments: CommandBinding(
               enabled: () => canActOnEntry,
@@ -1179,10 +1179,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               if (request.operation == GroupOperation.move)
                 return moveItem(group: group, dropTarget: request.destination);
               return changeRecycle(switch (request.operation) {
-                GroupOperation.trash => 'trash_group',
-                GroupOperation.restore => 'restore_group',
-                GroupOperation.delete => 'delete_group',
-                GroupOperation.emptyRecycleBin => 'empty_recycle_bin',
+                GroupOperation.trash => BridgeRecycleAction.trash,
+                GroupOperation.restore => BridgeRecycleAction.restore,
+                GroupOperation.delete => BridgeRecycleAction.delete,
+                GroupOperation.emptyRecycleBin => BridgeRecycleAction.empty,
                 GroupOperation.move => throw StateError('handled above'),
               }, group: group);
             },
@@ -3396,12 +3396,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> changeRecycle(
-    String kind, {
+    BridgeRecycleAction intent, {
     Map<String, dynamic>? group,
     bool trashOnly = false,
   }) async {
     if (trashOnly &&
-        (kind != 'trash_entry' ||
+        (intent != BridgeRecycleAction.trash ||
             group != null ||
             selectedRecycled ||
             recycledGroup))
@@ -3411,7 +3411,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     if (current == null || access == null) return;
     final id = group?['id'] as String? ?? selected;
-    if (kind != 'empty_recycle_bin' && id == null) return;
+    if (intent != BridgeRecycleAction.empty && id == null) return;
     final selectionStamp = selectionRequest;
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
@@ -3423,97 +3423,44 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     bool matchesSelection() =>
         staged ||
         group != null ||
-        kind == 'empty_recycle_bin' ||
+        intent == BridgeRecycleAction.empty ||
         selected == id;
     if (!await mayLeave() || editing || busy || !valid() || !matchesSelection()) return;
-    final requestedTrash = kind.startsWith('trash_');
     setState(() => editing = true);
     try {
-      bool disabled = false;
-      final int confirmedRevision;
-      if (requestedTrash) {
-        final state = await readRecycleBinPolicy(
-          session: current,
-          isCurrent: () => valid() && matchesSelection(),
-          trashOnly: trashOnly,
-        );
-        if (state == null) return;
-        disabled = state.disposition == BridgeTrashDisposition.confirmPermanentDeletion;
-        confirmedRevision = state.revision.toInt();
-        if (disabled) kind = kind == 'trash_group' ? 'delete_group' : 'delete_entry';
-      } else {
-        confirmedRevision = (await access.documentCleanRevision()).toInt();
-        if (!valid() || !matchesSelection()) return;
-      }
-      if (!authorized) {
-        final granted = await authorizeWorkspaceEditing(current);
-        if (!valid() || granted != true || !matchesSelection()) return;
-        await refreshEditingState();
-        if (!valid() || !authorized || !matchesSelection()) return;
-      }
-      final permanent =
-          kind.startsWith('delete_') || kind == 'empty_recycle_bin';
-      final restoring = kind.startsWith('restore_');
+      bool currentAction() => valid() && matchesSelection();
       final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
-      String? restoreDestination;
-      String? restorePath;
-      if (restoring) {
-        bool currentRestore() => valid() && matchesSelection();
-        Future<BridgeRecycleRestorePlan> plan([WorkspaceGroupChoice? choice]) async {
-          try {
-            return await planRecycleRestore(
-              hostHandle: BigInt.from(current.host),
-              sessionHandle: BigInt.from(current.handle),
-              epoch: BigInt.from(current.epoch),
-              expectedRevision: BigInt.from(confirmedRevision),
-              id: id!,
-              group: group != null,
-              choice: choice == null ? null : BridgeRecycleRestoreChoice(group: choice.group),
-            );
-          } on BridgeReadError catch (failure) {
-            throw switch (failure) {
-              BridgeReadError.conflict => PlatformException(
-                code: 'core_10', message: '密码库已改变，请重新选择条目或分组。',
-              ),
-              BridgeReadError.invalidHandle || BridgeReadError.locked || BridgeReadError.staleEpoch =>
-                PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
-              _ => PlatformException(
-                code: 'restore_origin', message: '无法读取恢复位置，请刷新后重试。',
-              ),
-            };
-          }
-        }
-        var restore = await plan();
-        if (!currentRestore()) return;
-        if (restore.chooseDestination) {
-          if (!groupList.isAtRevision(confirmedRevision)) await loadGroups();
-          if (!currentRestore()) return;
+      final plan = await prepareRecyclePlan(
+        session: current, action: intent, id: id, group: group != null,
+        trashOnly: trashOnly, renew: access.authorizeWrite,
+        isCurrent: currentAction,
+        choose: (revision) async {
+          if (!groupList.isAtRevision(revision)) await loadGroups();
+          if (!currentAction()) return null;
           final choice = await draftDialogs.show<WorkspaceGroupChoice>(
             context,
             (_) => workspaceGroupPicker(
-              initial: null,
-              groups: () => groups,
-              isCurrent: currentRestore,
-              hasMore: () => groupList.hasMore,
-              loadMore: () => loadGroups(more: true),
+              initial: null, groups: () => groups, isCurrent: currentAction,
+              hasMore: () => groupList.hasMore, loadMore: () => loadGroups(more: true),
               restoreItem: itemTitle,
             ),
           );
-          if (choice == null || !currentRestore()) return;
-          restore = await plan(choice);
-          if (!currentRestore()) return;
-        }
-        restoreDestination = restore.targetGroup;
-        restorePath = restore.root ? '密码库根目录' : restore.path;
-      }
-      final label = kind == 'empty_recycle_bin'
+          return choice == null ? null : BridgeRecycleRestoreChoice(group: choice.group);
+        },
+      );
+      if (plan == null || !currentAction()) return;
+      final confirmedRevision = plan.revision.toInt();
+      final permanent = plan.action == BridgeRecycleAction.delete || plan.action == BridgeRecycleAction.empty;
+      final restoring = plan.action == BridgeRecycleAction.restore;
+      final restorePath = plan.restoreRoot ? '密码库根目录' : plan.restorePath;
+      final label = intent == BridgeRecycleAction.empty
           ? '清空回收站'
           : permanent
           ? '永久删除'
           : restoring
           ? '恢复'
           : '移入回收站';
-      final target = kind == 'empty_recycle_bin'
+      final target = intent == BridgeRecycleAction.empty
           ? ''
           : group == null
           ? '条目'
@@ -3531,38 +3478,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
-          submit: () => kind == 'empty_recycle_bin'
-              ? submitVaultMutation(current, (workspace, sessionCurrent) =>
-                  workspace.emptyRecycleBin(
-                    expectedRevision: confirmedRevision,
-                    isCurrent: sessionCurrent,
-                    isCommandCurrent: isCurrent,
-                    onCommitted: onCommitted,
-                  ), isCommandCurrent: isCurrent)
-              : group == null
-              ? submitEntryMutation(current, BridgeEntryMutation(
-                  kind: switch (kind) {
-                    'trash_entry' => BridgeEntryMutationKind.trash,
-                    'restore_entry' => BridgeEntryMutationKind.restore,
-                    'delete_entry' => BridgeEntryMutationKind.delete,
-                    _ => throw StateError('Unsupported entry operation: $kind'),
-                  },
-                  id: id!,
-                  targetGroup: restoreDestination,
-                  tags: const [],
-                ), expectedRevision: confirmedRevision,
-                  isCommandCurrent: isCurrent, onCommitted: onCommitted)
-              : submitGroupMutation(current, BridgeGroupMutation(
-                  kind: switch (kind) {
-                    'trash_group' => BridgeGroupMutationKind.trash,
-                    'restore_group' => BridgeGroupMutationKind.restore,
-                    'delete_group' => BridgeGroupMutationKind.delete,
-                    _ => throw StateError('Unsupported group operation: $kind'),
-                  },
-                  id: id,
-                  parent: restoreDestination,
-                ), expectedRevision: confirmedRevision,
-                  isCommandCurrent: isCurrent, onCommitted: onCommitted),
+          submit: () => submitVaultMutation(current, (workspace, sessionCurrent) =>
+              workspace.applyRecyclePlan(
+                plan, isCurrent: sessionCurrent, isCommandCurrent: isCurrent, onCommitted: onCommitted,
+              ), isCommandCurrent: isCurrent),
           save: (revision) => saveBoundSession(
             current,
             expectedRevision: revision,
@@ -3572,29 +3491,41 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
       }
 
-      final direct = restoring || group == null && !permanent;
+      var prompt = plan.confirm;
       var saved = false;
-      if (direct) {
+      if (!prompt) {
         try {
-          saved = await commit(() => valid() && matchesSelection()) == MutationSaveResult.saved;
-        } on PlatformException {
-          if (!staged) rethrow;
+          final result = await commit(currentAction);
+          saved = result == MutationSaveResult.saved;
+          if (result == MutationSaveResult.editUnconfirmed) {
+            throw PlatformException(code: 'mutation_unconfirmed', message: '无法确认修改结果，请重新打开密码库核对');
+          }
+        } on PlatformException catch (issue) {
+          switch (recycleFailureAction(accepted: staged, blocked: coordinator.retryBlocked, code: issue.code)) {
+            case BridgeRecycleFailureAction.resolveConflict:
+              conflict = true;
+            case BridgeRecycleFailureAction.retrySave:
+              prompt = true;
+            case BridgeRecycleFailureAction.stop:
+            case BridgeRecycleFailureAction.retryOperation:
+              rethrow;
+          }
         }
       }
-      if (!saved && (!direct || staged) && valid()) {
+      if (prompt && currentAction()) {
         late final DialogRoute<bool> route;
         final confirmation = recycleMutationDialog(
           title: '$label$target？',
-          subject: kind == 'empty_recycle_bin' ? null : itemTitle,
+          subject: intent == BridgeRecycleAction.empty ? null : itemTitle,
           label: label,
-          emptyBin: kind == 'empty_recycle_bin',
-          recycledEntryCount: kind == 'empty_recycle_bin'
+          emptyBin: intent == BridgeRecycleAction.empty,
+          recycledEntryCount: intent == BridgeRecycleAction.empty
               ? groupList.recycledEntryCountAt(confirmedRevision)
               : null,
           permanent: permanent,
           restoring: restoring,
           group: group != null,
-          recycleDisabled: disabled,
+          recycleDisabled: plan.binDisabled,
           isCurrent: () => valid() && matchesSelection() && route.isActive,
           isStaged: () => staged,
           retryBlocked: () => coordinator.retryBlocked,
@@ -3612,7 +3543,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         saved = await Navigator.of(context).push(route) ?? false;
         await route.completed;
       }
-      if (valid() && staged) {
+      if (valid() && staged && !conflict) {
         setState(() {
           clearSelection();
         });
@@ -3630,7 +3561,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           setState(() {
             recycleNotice = (
               session: current,
-              message: kind == 'empty_recycle_bin' ? '回收站已清空' :
+              message: intent == BridgeRecycleAction.empty ? '回收站已清空' :
                   restoring ? (restorePath == null
                       ? '已恢复「$itemTitle」'
                       : '已将「$itemTitle」恢复到 $restorePath') :

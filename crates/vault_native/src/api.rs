@@ -2751,6 +2751,240 @@ pub fn plan_recycle_restore(
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeRecycleAction {
+    Trash,
+    Restore,
+    Delete,
+    Empty,
+}
+
+pub enum BridgeRecycleFailureAction {
+    ResolveConflict,
+    Stop,
+    RetryOperation,
+    RetrySave,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn recycle_failure_action(
+    accepted: bool,
+    blocked: bool,
+    code: String,
+) -> BridgeRecycleFailureAction {
+    use BridgeRecycleFailureAction as A;
+    let action = save_failure_action(accepted, code.clone(), BridgeSaveFailureContext::Mutation);
+    if action == BridgeSaveFailureAction::Conflict {
+        return A::ResolveConflict;
+    }
+    if blocked
+        || action == BridgeSaveFailureAction::Stop
+        || matches!(code.as_str(), "core_1" | "core_10" | "core_11")
+    {
+        return A::Stop;
+    }
+    if accepted {
+        A::RetrySave
+    } else {
+        A::RetryOperation
+    }
+}
+
+pub struct BridgeRecycleActionPlan {
+    pub host: u64,
+    pub session: u64,
+    pub epoch: u64,
+    pub revision: u64,
+    pub action: BridgeRecycleAction,
+    pub confirm: bool,
+    pub bin_disabled: bool,
+    pub id: Option<String>,
+    pub group: bool,
+    pub destination: Option<String>,
+    pub restore_path: Option<String>,
+    pub restore_root: bool,
+}
+
+pub enum BridgeRecyclePlanError {
+    Disabled,
+    Conflict,
+    Stale,
+    Unavailable,
+}
+
+impl From<BridgeReadError> for BridgeRecyclePlanError {
+    fn from(value: BridgeReadError) -> Self {
+        match value {
+            BridgeReadError::Conflict => Self::Conflict,
+            BridgeReadError::Locked
+            | BridgeReadError::InvalidHandle
+            | BridgeReadError::StaleEpoch => Self::Stale,
+            _ => Self::Unavailable,
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn prepare_recycle_action(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    action: BridgeRecycleAction,
+    id: Option<String>,
+    group: bool,
+    trash_only: bool,
+    can_renew: bool,
+    renew: impl Fn() -> DartFnFuture<bool>,
+    choose: impl Fn(u64) -> DartFnFuture<Option<BridgeRecycleRestoreChoice>>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<Option<BridgeRecycleActionPlan>, BridgeRecyclePlanError> {
+    use BridgeRecycleAction::*;
+    if !is_current().await {
+        return Ok(None);
+    }
+    if action != Empty
+        && id
+            .as_ref()
+            .is_none_or(|id| id.is_empty() || id.len() > 256 || id.contains('\0'))
+        || trash_only && (group || action != Trash)
+    {
+        return Err(BridgeRecyclePlanError::Unavailable);
+    }
+    let mut effective = action;
+    let observed = if action == Trash {
+        let plan = plan_recycle_trash(host_handle, session_handle, epoch, trash_only)?;
+        match plan.disposition {
+            BridgeTrashDisposition::RecycleDisabled => {
+                return Err(BridgeRecyclePlanError::Disabled);
+            }
+            BridgeTrashDisposition::ConfirmPermanentDeletion => effective = Delete,
+            BridgeTrashDisposition::Recycle => (),
+        }
+        Some(plan.revision)
+    } else {
+        None
+    };
+    let Some(writable) = authorize_clean_session_write(
+        host_handle,
+        session_handle,
+        epoch,
+        observed,
+        can_renew,
+        renew,
+        &is_current,
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let revision = writable.revision;
+    let mut restore_path = None;
+    let mut restore_root = false;
+    let mut destination = None;
+    if effective == Restore {
+        let plan = |choice| {
+            plan_recycle_restore(
+                host_handle,
+                session_handle,
+                epoch,
+                revision,
+                id.clone().ok_or(BridgeReadError::InvalidArgument)?,
+                group,
+                choice,
+            )
+        };
+        let mut restore = plan(None)?;
+        if restore.choose_destination {
+            if !is_current().await {
+                return Ok(None);
+            }
+            let choice = choose(revision).await;
+            if !is_current().await {
+                return Ok(None);
+            }
+            let Some(choice) = choice else {
+                return Ok(None);
+            };
+            restore = plan(Some(choice))?;
+        }
+        restore_path = restore.path;
+        restore_root = restore.root;
+        destination = restore.target_group;
+    }
+    if !is_current().await {
+        return Ok(None);
+    }
+    query_clean_session_write_state(host_handle, session_handle, epoch, Some(revision), true)?;
+    Ok(Some(BridgeRecycleActionPlan {
+        host: host_handle,
+        session: session_handle,
+        epoch,
+        revision,
+        action: effective,
+        confirm: matches!(effective, Delete | Empty) || group && effective == Trash,
+        bin_disabled: effective == Delete && action == Trash,
+        id,
+        group,
+        destination,
+        restore_root,
+        restore_path,
+    }))
+}
+
+pub fn apply_recycle_action(
+    request: BridgeSafeSaveRequest,
+    plan: BridgeRecycleActionPlan,
+    policy: BridgeSafeSavePolicy,
+) -> Result<BridgeSaveState, BridgeSaveError> {
+    use BridgeRecycleAction::*;
+    if (request.host_handle, request.session_handle, request.epoch)
+        != (plan.host, plan.session, plan.epoch)
+    {
+        return Err(BridgeSaveError::StaleEpoch);
+    }
+    if plan.action == Empty {
+        return empty_recycle_bin(request, plan.revision, policy);
+    }
+    let id = plan.id.ok_or(BridgeSaveError::InvalidArgument)?;
+    if plan.group {
+        let kind = match plan.action {
+            Trash => BridgeGroupMutationKind::Trash,
+            Restore => BridgeGroupMutationKind::Restore,
+            Delete => BridgeGroupMutationKind::Delete,
+            Empty => unreachable!(),
+        };
+        mutate_group(
+            request,
+            plan.revision,
+            BridgeGroupMutation {
+                kind,
+                id: Some(id),
+                parent: plan.destination,
+                name: None,
+            },
+            policy,
+        )
+    } else {
+        let kind = match plan.action {
+            Trash => BridgeEntryMutationKind::Trash,
+            Restore => BridgeEntryMutationKind::Restore,
+            Delete => BridgeEntryMutationKind::Delete,
+            Empty => unreachable!(),
+        };
+        mutate_entries(
+            request,
+            plan.revision,
+            vec![BridgeEntryMutation {
+                kind,
+                id,
+                target_group: plan.destination,
+                tags: vec![],
+            }],
+            policy,
+        )
+    }
+}
+
 pub struct BridgeGroupSliceRequest {
     pub epoch: u64,
     pub count: u64,
