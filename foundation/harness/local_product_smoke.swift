@@ -65,6 +65,37 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
 }
 private func host() throws -> UInt64 { var host: UInt64 = 0; try check(kl_host_create(&host) == KL_OK); return host }
 private func scopedSelection(_ encrypted: Data) throws {
+    try check(kl_scoped_created_location(0, 0, 0, { _, _ in
+        fatalError("an invalid creation receipt must not borrow a file grant")
+    }, nil) != KL_OK)
+    // Withdrawing one previously revoked result only detaches its native view.
+    try check(kl_scoped_window_lock(0, false, { _, step in
+        switch step {
+        case UInt32(KL_LOCK_RECOVERY_CLEANUP), UInt32(KL_LOCK_ORDINARY_UNLOCK),
+             UInt32(KL_LOCK_RECOVERY_READ), UInt32(KL_LOCK_EDITING_AUTHORIZATION),
+             UInt32(KL_LOCK_ATTACHMENT_READ), UInt32(KL_LOCK_ATTACHMENT_OUTPUT),
+             UInt32(KL_LOCK_HIDE_SESSION), UInt32(KL_LOCK_CLIPBOARD):
+            return UInt32(KL_OK)
+        default: return UInt32(KL_INTERNAL)
+        }
+    }, nil) == KL_OK)
+    var hidAfterFailure = false
+    let partial = kl_scoped_window_lock(0, false, { context, step in
+        if step == UInt32(KL_LOCK_RECOVERY_READ) { return UInt32(KL_INTERNAL) }
+        if step == UInt32(KL_LOCK_HIDE_SESSION) { context?.assumingMemoryBound(to: Bool.self).pointee = true }
+        return UInt32(KL_OK)
+    }, &hidAfterFailure)
+    try check(partial == KL_INTERNAL && hidAfterFailure)
+    try check(kl_scoped_release_status(UInt32(KL_INVALID_HANDLE)) == KL_OK)
+    try check(kl_scoped_authority_release_status(UInt32(KL_STALE_EPOCH)) == KL_OK)
+    var initial: UInt64 = 0, next: UInt64 = 0
+    try check(kl_scoped_selection_begin(&initial) == KL_OK)
+    try check(kl_scoped_replace_selection(initial, initial, { _, step in
+        step == UInt32(KL_SELECTION_DROP_GRANTS) ? UInt32(KL_INTERNAL) : UInt32(KL_OK)
+    }, nil, &next) == KL_INTERNAL && next == 0)
+    try check(kl_scoped_replace_selection(initial, initial, { _, _ in UInt32(KL_OK) }, nil, &next) == KL_OK)
+    try check(kl_scoped_prepared_selection(next, true, { _, _ in UInt32(KL_OK) }, nil) == KL_STALE_EPOCH)
+    try check(kl_scoped_selection_revoke(next) == KL_OK)
     let previous = try host()
     defer { _ = kl_host_destroy(previous) }
     let identity = Array(repeating: UInt8(1), count: 32)
@@ -73,6 +104,12 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_begin(&revoked) == KL_OK)
     defer { _ = kl_scoped_selection_revoke(revoked) }
     try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, 0, &cancelledHost) == KL_CONFLICT)
+    // A short header must fail before a stable locator can be requested.
+    let malformed = kl_scoped_selection_inspect(revoked, nil, { _, _, count in
+        count?.pointee = 0
+        return true
+    }, { _, _, _ in preconditionFailure("unexpected lookup") }, nil)
+    try check(malformed != KL_OK)
     try identity.withUnsafeBufferPointer { actual in
         try wrong.withUnsafeBufferPointer { expected in
             try check(kl_scoped_selection_ready(revoked, actual.baseAddress, expected.baseAddress) == KL_CONFLICT)
@@ -83,7 +120,16 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_prepare(revoked, previous, 0, 0, 0, &cancelledHost) == KL_OK)
     let cancelledSource = try source(cancelledHost, encrypted)
     try check(kl_scoped_selection_revoke(revoked) == KL_OK)
-    try check(kl_scoped_selection_commit(revoked, cancelledSource, previous) == KL_STALE_EPOCH)
+    let lateActivation = kl_scoped_selection_activate(revoked, previous, true, 0, 0, 0, { _, step, _, facts in
+        if [UInt32(KL_SELECTION_DROP_GRANTS), UInt32(KL_SELECTION_CLOSE_CREATION), UInt32(KL_SELECTION_RETIRED)].contains(step) { return UInt32(KL_OK) }
+        guard step == UInt32(KL_SELECTION_CURRENT), let facts else { return UInt32(KL_INTERNAL) }
+        facts.pointee.available = true
+        return UInt32(KL_OK)
+    }, nil)
+    try check(lateActivation == KL_STALE_EPOCH)
+    try check(kl_scoped_selection_publish(revoked, cancelledSource, previous, { _, _ in
+        fatalError("stale candidate must not release another source's grants")
+    }, nil) == KL_STALE_EPOCH)
     var unused: UInt64 = 0
     try check(kl_source_create(cancelledHost, &unused) == KL_INVALID_HANDLE)
     try check(kl_source_create(previous, &unused) == KL_OK)
@@ -97,7 +143,8 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_prepare(adopted, previous, 0, 0, 0, &candidate) == KL_OK)
     let prepared = try source(candidate, encrypted)
     try check(kl_scoped_selection_commit(adopted, prepared, 0) == KL_STALE_EPOCH)
-    try check(kl_scoped_selection_commit(adopted, prepared, previous) == KL_OK)
+    try check(kl_scoped_selection_publish(adopted, prepared, previous, { _, _ in UInt32(KL_INTERNAL) }, nil) == KL_INTERNAL)
+    try check(kl_scoped_selection_publish(adopted, prepared, previous, { _, _ in UInt32(KL_OK) }, nil) == KL_OK)
     try check(kl_scoped_selection_discard(adopted) == KL_OK)
     try check(kl_source_create(previous, &unused) == KL_INVALID_HANDLE)
     try check(kl_source_create(candidate, &unused) == KL_OK)
@@ -107,6 +154,23 @@ private func scopedSelection(_ encrypted: Data) throws {
         try check(kl_scoped_source_retry_retirement(candidate, selection.baseAddress, selection.count, 1) == KL_NOT_FOUND)
     }
     try check(kl_scoped_source_retry_retirement(candidate, nil, 0, 0) == KL_OK)
+    // Source retirement can succeed while a single native grant fails. Retry
+    // must still know that old selection after the window has dropped its label.
+    let departing = try host()
+    defer { _ = kl_host_destroy(departing) }
+    var notify = false
+    try identity.withUnsafeBufferPointer { id in
+        try check(kl_scoped_source_departure(departing, id.baseAddress, id.count, UInt32(KL_DEPART_RELEASE),
+            { _, step in step == UInt32(KL_LOCK_RECOVERY_READ) ? UInt32(KL_INTERNAL) : UInt32(KL_OK) }, nil, &notify) == KL_INTERNAL)
+        try check(notify)
+        var calls = 0
+        try check(kl_scoped_source_departure(departing, id.baseAddress, id.count, UInt32(KL_DEPART_RETRY),
+            { raw, step in
+                raw?.assumingMemoryBound(to: Int.self).pointee += 1
+                return step == UInt32(KL_LOCK_RECOVERY_READ) ? UInt32(KL_OK) : UInt32(KL_INTERNAL)
+            }, &calls, &notify) == KL_OK)
+        try check(calls == 1 && !notify)
+    }
     var retiredTicket = KlSourceReadTicket()
     try check(kl_source_read_begin(candidate, prepared, &retiredTicket) == KL_INVALID_HANDLE)
 }

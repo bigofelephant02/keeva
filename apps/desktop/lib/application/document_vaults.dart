@@ -64,9 +64,9 @@ abstract interface class VaultEntryUseCase implements Listenable {
     String password, {
     bool Function()? formIsCurrent,
   });
-  void cancelCreation();
+  FutureOr<void> cancelCreation();
   Future<bool> unlock(String password);
-  PlatformException? retire({bool retainSelection = true});
+  FutureOr<PlatformException?> retire({bool retainSelection = true});
   void dispose();
 }
 
@@ -176,11 +176,12 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         beforeDestination: _sourceOwner.retry,
         unlock: (password, retained) async {
           try {
-            await _unlock(password, retained);
+            return await _unlock(password, retained);
           } on UnimplementedError {
             rethrow;
           } catch (failure) {
             if (retained()) _reportOperationFailure(failure);
+            return null;
           }
         },
       );
@@ -209,7 +210,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       if (vaultOpenFlow.opening) _clearOperationFeedback();
       notifyListeners();
     },
-    onSelectionStarted: cancelCreation,
+    onSelectionStarted: () { _creation = null; },
+    releaseCreation: _releaseCreation,
+    sourceOwner: _sourceOwner,
     onOpenFailure: _reportOperationFailure,
     onReleaseFailure: (message) {
       if (_disposed) return;
@@ -304,16 +307,24 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     CommitVaultSelection commit,
   ) async {
     try {
-      final revokeClipboard = _windowSession.value.session != null;
-      final source = await _sourceOwner.adopt(
+      Object? presentationError;
+      StackTrace? presentationTrace;
+      await _sourceOwner.adopt(
         path: selected.encryptedPath,
+        hasClipboard: content.clipboard != null, clear: _clearClipboard, release: _releaseRetired, releaseCreation: _releaseCreation,
         selection: selected.id,
-        current: () async => isCurrent(),
+        current: isCurrent,
+        present: () {
+          try {
+            return commit();
+          } catch (error, trace) {
+            presentationError = error;
+            presentationTrace = trace;
+            return false;
+          }
+        },
       );
-      if (source != null &&
-          !commit(revokeCapabilities: revokeClipboard ? _revokeClipboard : null)) {
-        _sourceOwner.close(host: source.host);
-      }
+      if (presentationError != null) Error.throwWithStackTrace(presentationError!, presentationTrace!);
     } on core.BridgeReadError catch (failure) {
       if (failure != core.BridgeReadError.notFound) rethrow;
       throw const PlatformFailure.reselectVault(
@@ -336,7 +347,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         final message = result?.error;
         if (active() && message != null) error = message;
       } finally {
-        if (!active() && identical(_creation, flow)) cancelCreation();
+        if (!active() && identical(_creation, flow)) await cancelCreation();
       }
     });
     return result;
@@ -375,7 +386,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     return completed && unlocked;
   }
 
-  Future<void> _unlock(
+  Future<PublishedVaultUnlock?> _unlock(
     String? password,
     bool Function() isCurrent, {
     Future<bool> Function(String selection, bool Function() isCurrent)?
@@ -409,7 +420,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       );
     };
     final initialize = initializeWorkspace;
-    await _windowSession.unlockWorkspace(
+    return _windowSession.unlockWorkspace(
       usingPassword: password != null,
       isCurrent: isCurrent,
       refreshSource: refreshSource,
@@ -493,81 +504,70 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   );
 
   @override
-  void cancelCreation() {
+  Future<void> cancelCreation() async {
     final creation = _creation;
     _creation = null;
-    if (creation == null) return;
-    final generation = _generation;
-    creation.cancel((failure) {
-      _reportCleanupFailure(failure, generation);
-    });
+    await creation?.close();
   }
 
-  void _revokeClipboard() {
-    final transport = content.clipboard;
-    if (transport != null) {
-      final generation = _generation;
-      unawaited(transport.clearOwned().catchError(
-        (Object failure) => _reportCleanupFailure(failure, generation),
-        test: (error) => error is Exception,
-      ));
-    }
-  }
-
-  void _reportCleanupFailure(Object failure, int generation) {
-    if (_disposed || generation != _generation) return;
-    error ??= _message(failure);
-    notifyListeners();
-  }
-
-  void _retireDocumentSources({required bool retainSelection}) {
+  Future<bool> _releaseCreation(String ticket) async {
     try {
-      _sourceOwner.retire(retain: retainSelection);
-    } finally {
-      cancelCreation();
+      await requireVaultCreationAccess(creationAccess).close(ticket);
+      return true;
+    } catch (_) {
+      return false;
     }
+  }
+
+  Future<bool> _clearClipboard() async {
+    try {
+      await content.clipboard!.clearOwned();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _releaseRetired(String selection) async {
+    try {
+      return await vaultOpenFlow.releaseUnretainedSelection(selection);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<PlatformException?> _retireWindow(bool retainSelection) async {
+    _creation = null;
+    final retirement = _sourceOwner.retire(
+      retain: retainSelection, selection: selectedSource, hasClipboard: content.clipboard != null,
+      clear: _clearClipboard, release: _releaseRetired, releaseCreation: _releaseCreation,
+    );
+    // Rust has already fenced every source and creation ticket synchronously.
+    PlatformException? issue;
+    try {
+      _windowSession.retireSession(retainSelection: retainSelection);
+      _operationBusy = false;
+      if (!_disposed) notifyListeners();
+    } finally {
+      try {
+        await retirement.confirmation();
+      } on core.BridgeReadError {
+        issue = PlatformException(code: 'vault_revocation_unconfirmed', message: '无法确认密码库已锁定，请重新打开密码库。');
+      }
+    }
+    return issue;
   }
 
   @override
-  PlatformException? retire({bool retainSelection = true}) {
+  Future<PlatformException?> retire({bool retainSelection = true}) {
     _clearOperationFeedback();
-    final selection = selectedSource;
-    PlatformException? unconfirmed;
-    try {
-      _windowSession.retireSession(
-        retainSelection: retainSelection,
-        closeSource: () => _retireDocumentSources(retainSelection: retainSelection),
-        onSourceRevocationFailure: (failure) {
-          unconfirmed = failure;
-          error = failure.message;
-        },
-        revokeCapabilities: _revokeClipboard,
-      );
-    } finally {
-      if (!retainSelection && selection != null) {
-        unawaited(vaultOpenFlow.releaseUnretainedSelection(selection));
-      }
-      _operationBusy = false;
-      notifyListeners();
-    }
-    return unconfirmed;
+    return _retireWindow(retainSelection);
   }
 
   @override
   void dispose() {
     _disposed = true;
-    final selection = selectedSource;
-    try {
-      _windowSession.retireSession(
-        retainSelection: false,
-        closeSource: () => _retireDocumentSources(retainSelection: false),
-        revokeCapabilities: _revokeClipboard,
-      );
-    } finally {
-      if (selection != null) {
-        unawaited(vaultOpenFlow.releaseUnretainedSelection(selection));
-      }
-      super.dispose();
-    }
+    unawaited(_retireWindow(false));
+    super.dispose();
   }
 }

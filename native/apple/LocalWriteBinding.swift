@@ -584,7 +584,8 @@ private final class LocalHandle: @unchecked Sendable {
         ownershipMutex.lock(); let close = ownsContext; ownershipMutex.unlock()
         if close { _ = kl_local_close(host, context) }
     }
-    func revoke(_ authority: UInt64) { _ = kl_local_revoke(host, context, authority) }
+    @discardableResult
+    func revoke(_ authority: UInt64) -> UInt32 { kl_local_revoke(host, context, authority) }
 }
 
 struct NativeWriterTransportIdentity: Sendable {
@@ -671,7 +672,8 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             handle: owner.token.handle, epoch: owner.token.epoch, authority: boundAuthority)
     }
     func claimEditingOwnership() { owner.claimContextOwnership() }
-    func revokeBoundAuthority() { owner.revoke(boundAuthority) }
+    @discardableResult
+    func revokeBoundAuthority() -> UInt32 { owner.revoke(boundAuthority) }
     #if KEEPLUNE_LEGACY_HARNESS
     static func adoptEditing(host: UInt64, token: KlSessionToken, context: UInt64, authority: UInt64,
                              previous: NativeLocalWriteBinding?,

@@ -113,7 +113,7 @@ fn reference(app: &Path) -> Result<Vec<u8>, Status> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use futures::executor::block_on;
     #[test]
     fn selected_destination_is_shared_by_settings_and_active_save_leases() {
         let app = tempfile::tempdir().unwrap();

@@ -101,10 +101,12 @@ final class NativeUnlockAttemptRegistration: @unchecked Sendable {
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
     }
     deinit { close() }
-    func close() {
-        mutex.lock()
-        guard !closed else { mutex.unlock(); return }
-        closed = true; mutex.unlock()
-        _ = kl_unlock_attempt_close(host, source, registration)
+    @discardableResult
+    func close() -> UInt32 {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !closed else { return UInt32(KL_INVALID_HANDLE) }
+        let status = kl_unlock_attempt_close(host, source, registration)
+        closed = kl_scoped_release_status(status) == KL_OK
+        return status
     }
 }

@@ -94,6 +94,55 @@ pub unsafe extern "C" fn kl_scoped_selection_begin(out_ticket: *mut u64) -> u32 
     })
 }
 
+/// Probe a selected capability before creating a host. Core decides whether a
+/// durable identity may be created; a stored reference is strictly lookup-only.
+/// Callbacks run outside the intent mutex so OS publication can use its fence.
+///
+/// # Safety
+/// The header callback fills at most 12 bytes and sets their length. The
+/// identity callback fills exactly 32 bytes. Both borrow context synchronously.
+/// expected, when present, is readable for 32 bytes until this call returns.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_selection_inspect(
+    ticket: u64,
+    expected: *const [u8; 32],
+    header: Option<unsafe extern "C" fn(*mut c_void, *mut u8, *mut usize) -> bool>,
+    identify: Option<unsafe extern "C" fn(*mut c_void, bool, *mut u8) -> bool>,
+    context: *mut c_void,
+) -> u32 {
+    guard(|| {
+        let available = |state: &mut Intent| {
+            if state.finished || state.source_ready {
+                Err(Status::Conflict)
+            } else {
+                Ok(())
+            }
+        };
+        let header = header.ok_or(Status::InvalidArgument)?;
+        let identify = identify.ok_or(Status::InvalidArgument)?;
+        with_intent(ticket, available)?;
+        let mut bytes = [0; 12];
+        let mut count = 0;
+        if !unsafe { header(context, bytes.as_mut_ptr(), &mut count) } {
+            return Err(Status::StorageUnavailable);
+        }
+        vault_kdbx::check_supported_version(bytes.get(..count).ok_or(Status::InvalidArgument)?)?;
+        with_intent(ticket, available)?;
+        let mut identity = [0; 32];
+        if !unsafe { identify(context, expected.is_null(), identity.as_mut_ptr()) } {
+            return Err(Status::StorageUnavailable);
+        }
+        with_intent(ticket, |state| {
+            available(state)?;
+            if unsafe { expected.as_ref() }.is_some_and(|id| *id != identity) {
+                return Err(Status::Conflict);
+            }
+            state.source_ready = true;
+            Ok(())
+        })
+    })
+}
+
 /// # Safety
 /// source must name 32 readable bytes. If non-null, expected must also name 32.
 #[unsafe(no_mangle)]
@@ -162,6 +211,442 @@ pub unsafe extern "C" fn kl_scoped_selection_prepare(
     })
 }
 
+#[repr(C)]
+#[derive(Default)]
+pub struct AccessFacts {
+    source: u64,
+    available: bool,
+    writable: bool,
+}
+
+// Mirrors the borrowed capability callbacks in keeplune.h.
+#[repr(u32)]
+enum AccessStep {
+    Current = 1,
+    ReleaseCreation,
+    Source,
+    ReadLocation,
+    StoreLocation,
+    AttachAuth,
+    RestoreWriter,
+    ProbeScoped,
+    ProbeDirect,
+    Publish,
+    CloseCreation,
+    DropGrants,
+    Retired,
+}
+
+type AccessEffect = unsafe extern "C" fn(*mut c_void, u32, u64, *mut AccessFacts) -> u32;
+
+#[repr(u32)]
+enum CreatedEffect {
+    Lookup = 1,
+    Bookmark,
+    Bind,
+    Inspect,
+    Publish,
+    Withdraw,
+}
+
+/// Returns a prepared read reference for this exact creation or borrows the
+/// native capabilities to prepare one. Lost replies reuse the same reference.
+/// No Core or window mutex is held across a platform callback.
+///
+/// # Safety
+/// Each effect borrows context synchronously. It may hop onto the owning
+/// window thread to exchange native handles, but cannot unwind or retain it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_created_location(
+    host: u64,
+    request: u64,
+    registration: u64,
+    effect: Option<unsafe extern "C" fn(*mut c_void, u32) -> u32>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(effect) = effect else {
+            return Status::InvalidArgument as u32;
+        };
+        let call = |step: CreatedEffect| unsafe { effect(context, step as u32) };
+        let verify =
+            || crate::local::vault_creation::verify_created_receipt(host, request, registration);
+        if let Err(error) = verify() {
+            return error as u32;
+        }
+        match call(CreatedEffect::Lookup) {
+            0 => return 0,
+            missing if missing == Status::NotFound as u32 => (),
+            error => return error,
+        }
+        let result = (|| {
+            let perform = |step| match call(step) {
+                0 => Ok(()),
+                status => Err(status),
+            };
+            perform(CreatedEffect::Bookmark)?;
+            verify().map_err(|status| status as u32)?;
+            perform(CreatedEffect::Bind)?;
+            perform(CreatedEffect::Inspect)?;
+            verify().map_err(|status| status as u32)?;
+            perform(CreatedEffect::Publish)
+        })();
+        match result {
+            Ok(()) => 0,
+            Err(primary) => {
+                let cleanup = call(CreatedEffect::Withdraw);
+                if cleanup == 0 || cleanup == Status::InvalidHandle as u32 {
+                    primary
+                } else {
+                    Status::CommitUncertain as u32
+                }
+            }
+        }
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
+// These steps correspond to the borrowed native handles in keeplune.h.
+#[derive(Clone, Copy)]
+#[repr(u32)]
+enum LockEffect {
+    Selection = 1,
+    RecoveryCleanup,
+    InvalidateWork,
+    RestoreScope,
+    CreationScope,
+    HideSession,
+    ClearClipboard,
+    OrdinaryUnlock,
+    RecoveryRead,
+    EditingAuthorization,
+    AttachmentRead,
+    AttachmentOutput,
+    DropSource,
+}
+
+type LockCallback = unsafe extern "C" fn(*mut c_void, u32) -> u32;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_scoped_release_status(status: u32) -> u32 {
+    if status == Status::InvalidHandle as u32 {
+        0
+    } else {
+        status
+    }
+}
+
+/// A stale exact write authority was superseded; it cannot authorize its writer.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_scoped_authority_release_status(status: u32) -> u32 {
+    if status == Status::StaleEpoch as u32 {
+        0
+    } else {
+        kl_scoped_release_status(status)
+    }
+}
+
+fn session_grants(run: &mut impl FnMut(LockEffect)) {
+    for effect in [
+        LockEffect::RecoveryCleanup,
+        LockEffect::OrdinaryUnlock,
+        LockEffect::RecoveryRead,
+        LockEffect::EditingAuthorization,
+        LockEffect::AttachmentRead,
+        LockEffect::AttachmentOutput,
+    ] {
+        run(effect);
+    }
+}
+
+fn collect_effects(
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+    perform: impl FnOnce(&mut dyn FnMut(LockEffect)),
+) -> u32 {
+    let Some(effect) = effect else {
+        return Status::InvalidArgument as u32;
+    };
+    let mut failure = 0;
+    perform(&mut |step| {
+        let status = unsafe { effect(context, step as u32) };
+        if failure == 0 {
+            failure = status;
+        }
+    });
+    failure
+}
+
+/// # Safety
+/// Same synchronous owner-thread callback contract as kl_scoped_window_lock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_close_source_grants(
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        collect_effects(effect, context, |mut run| {
+            session_grants(&mut run);
+            run(LockEffect::RestoreScope);
+        })
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
+/// Retire only the previous source attached to the current candidate, then
+/// commit the new one on its native window thread. Exact grants that failed
+/// withdrawal remain available, and the source is not replaced.
+///
+/// # Safety
+/// Same synchronous owner-thread callback contract as kl_scoped_window_lock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_selection_publish(
+    ticket: u64,
+    source: u64,
+    current: u64,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+) -> u32 {
+    let admission = guard(|| {
+        with_intent(ticket, |intent| {
+            let candidate = intent.candidate.as_ref().ok_or(Status::StaleEpoch)?;
+            if candidate.previous != (current != 0).then_some(current) {
+                return Err(Status::StaleEpoch);
+            }
+            Ok(())
+        })
+    });
+    if admission != 0 {
+        return admission;
+    }
+    let withdrawal = unsafe { kl_scoped_close_source_grants(effect, context) };
+    if withdrawal != 0 {
+        return withdrawal;
+    }
+    let clipboard = collect_effects(effect, context, |run| run(LockEffect::ClearClipboard));
+    if clipboard != 0 {
+        return clipboard;
+    }
+    kl_scoped_selection_commit(ticket, source, current)
+}
+
+/// A full lock fences every in-flight selection and clears all sessions. An
+/// exact unlock withdrawal has already retired its Rust receipt and must leave
+/// unrelated newer selections and creations alone. Always attempt all required
+/// withdrawals, including Core lock, before reporting the first failure.
+///
+/// # Safety
+/// effect runs synchronously on the owner thread. It cannot unwind or retain
+/// context beyond this call. Native effects may enter their individual Core
+/// registration leases. The coordinator holds no Core mutex across a callback.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_window_lock(
+    host: u64,
+    full: bool,
+    effect: Option<unsafe extern "C" fn(*mut c_void, u32) -> u32>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let withdrawal = collect_effects(effect, context, |mut run| {
+            if full {
+                run(LockEffect::Selection);
+            }
+            session_grants(&mut run);
+            if full {
+                run(LockEffect::InvalidateWork);
+                run(LockEffect::RestoreScope);
+                run(LockEffect::CreationScope);
+            }
+            run(LockEffect::HideSession);
+            run(LockEffect::ClearClipboard);
+        });
+        let locked = if full && host != 0 {
+            crate::kl_host_lock_sessions(host)
+        } else {
+            0
+        };
+        kl_scoped_withdrawal_outcome(locked, withdrawal, 0)
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
+/// Combine a primary outcome with two already attempted resource withdrawals.
+/// An unconfirmed cleanup takes precedence even if the primary operation failed.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_scoped_withdrawal_outcome(primary: u32, first: u32, second: u32) -> u32 {
+    [first, second]
+        .into_iter()
+        .find(|s| *s != 0)
+        .unwrap_or(primary)
+}
+
+fn finish_selection(ticket: u64, result: u32, mut release: impl FnMut(AccessStep) -> u32) -> u32 {
+    let creation = release(AccessStep::CloseCreation);
+    let grants = release(AccessStep::DropGrants);
+    let candidate = kl_scoped_selection_discard(ticket);
+    if let Some(error) = [creation, grants, candidate]
+        .into_iter()
+        .find(|s| *s != 0 && *s != Status::StaleEpoch as u32)
+    {
+        return error;
+    }
+    let acknowledged = release(AccessStep::Retired);
+    if acknowledged == 0 {
+        result
+    } else {
+        acknowledged
+    }
+}
+
+type CandidateRelease = unsafe extern "C" fn(*mut c_void, u32) -> u32;
+
+/// # Safety
+/// The out-ticket is writable. When a candidate is supplied, release and
+/// context borrow that exact candidate synchronously for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_replace_selection(
+    previous: u64, candidate: u64, release: Option<CandidateRelease>,
+    context: *mut c_void, out_ticket: *mut u64,
+) -> u32 {
+    if out_ticket.is_null() || candidate != 0 && release.is_none() {
+        return Status::InvalidArgument as u32;
+    }
+    unsafe { out_ticket.write(0) };
+    let revoked = kl_scoped_selection_revoke(previous);
+    let cleanup = if candidate == 0 { 0 } else {
+        unsafe { kl_scoped_selection_finish(candidate, 0, release, context) }
+    };
+    let status = kl_scoped_withdrawal_outcome(revoked, cleanup, 0);
+    if status != 0 { return status; }
+    unsafe { kl_scoped_selection_begin(out_ticket) }
+}
+
+/// # Safety
+/// The callback borrows only the indicated candidate. On a failed native
+/// observation OK confirms withdrawal and permits forwarding its original error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_prepared_selection(
+    ticket: u64, prepared: bool, release: Option<CandidateRelease>, context: *mut c_void,
+) -> u32 {
+    let result = if prepared {
+        guard(|| with_intent(ticket, |state| {
+            if state.source_ready && !state.finished { Ok(()) } else { Err(Status::StaleEpoch) }
+        }))
+    } else { 0 };
+    if prepared && result == 0 { return 0; }
+    unsafe { kl_scoped_selection_finish(ticket, result, release, context) }
+}
+
+/// # Safety
+/// Release synchronously closes the exact borrowed candidate's resources;
+/// it cannot unwind or retain context beyond this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_selection_finish(
+    ticket: u64,
+    result: u32,
+    release: Option<unsafe extern "C" fn(*mut c_void, u32) -> u32>,
+    context: *mut c_void,
+) -> u32 {
+    let Some(release) = release else {
+        return Status::InvalidArgument as u32;
+    };
+    std::panic::catch_unwind(|| {
+        finish_selection(ticket, result, |step| unsafe {
+            release(context, step as u32)
+        })
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
+/// # Safety
+/// effect borrows context only during this synchronous call. Run it off the
+/// platform owner thread. PUBLISH synchronously re-enters commit on that
+/// thread with the exact active host, then transfers the live OS handles.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_selection_activate(
+    ticket: u64,
+    previous: u64,
+    capacity: bool,
+    creation_host: u64,
+    request: u64,
+    registration: u64,
+    effect: Option<AccessEffect>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(effect) = effect else {
+            return Status::InvalidArgument as u32;
+        };
+        let call = |step, host, writable| {
+            let mut facts = AccessFacts {
+                writable,
+                ..Default::default()
+            };
+            match unsafe { effect(context, step as u32, host, &mut facts) } {
+                0 => Ok(facts),
+                status => Err(status),
+            }
+        };
+        let writable = std::cell::Cell::new(false);
+        let flow = crate::document_source_handoff::replace_source(
+            || {
+                std::future::ready(
+                    call(AccessStep::Current, 0, false).is_ok_and(|fact| fact.available),
+                )
+            },
+            || {
+                if !capacity {
+                    return Err(Status::ResourceLimit as u32);
+                }
+                let mut host = 0;
+                let status = unsafe {
+                    kl_scoped_selection_prepare(
+                        ticket,
+                        previous,
+                        creation_host,
+                        request,
+                        registration,
+                        &mut host,
+                    )
+                };
+                if status == 0 { Ok(host) } else { Err(status) }
+            },
+            |host| {
+                call(AccessStep::ReleaseCreation, host, false)?;
+                let source = call(AccessStep::Source, host, false)?.source;
+                let saved_writer = call(AccessStep::ReadLocation, host, false)?.available;
+                call(AccessStep::StoreLocation, host, false)?;
+                call(AccessStep::AttachAuth, host, false)?;
+                let has_writer = creation_host != 0
+                    || (saved_writer && call(AccessStep::RestoreWriter, host, false)?.available);
+                let scoped = if has_writer {
+                    Some(call(AccessStep::ProbeScoped, host, false)?)
+                } else {
+                    None
+                };
+                let can_write = match scoped {
+                    Some(result) if result.available => result.writable,
+                    _ => call(AccessStep::ProbeDirect, host, false)?.writable,
+                };
+                writable.set(can_write);
+                Ok(source)
+            },
+            |host, _source| call(AccessStep::Publish, host, writable.get()).map(|_| Some(())),
+            // The same finalizer also runs after publication or failed admission.
+            |_| Ok(()),
+        );
+        let result = match futures::executor::block_on(flow) {
+            Ok(Some(())) => 0,
+            Ok(None) => Status::StaleEpoch as u32,
+            Err(s) => s,
+        };
+        finish_selection(ticket, result, |step| {
+            call(step, 0, false).err().unwrap_or(0)
+        })
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_scoped_selection_commit(ticket: u64, source: u64, current: u64) -> u32 {
     guard(|| {
@@ -227,28 +712,24 @@ pub unsafe extern "C" fn kl_scoped_selection_effect(
     })
 }
 
-// A failed full revocation stays associated with the exact host and selection.
-// A delayed close for another selection must never revoke a more recent host.
-static PENDING_RETIREMENTS: Mutex<BTreeMap<u64, Option<String>>> = Mutex::new(BTreeMap::new());
+// Each failed native withdrawal remains tied to its original source, even
+// after the presentation and the Core host have both been cleared.
+#[derive(Clone)]
+struct Departure {
+    selection: Option<String>,
+    effects: Vec<LockEffect>,
+    core: bool,
+    busy: bool,
+}
+static PENDING_RETIREMENTS: Mutex<BTreeMap<u64, Departure>> = Mutex::new(BTreeMap::new());
 
 pub(crate) fn forget_host(host: u64) {
     PENDING_RETIREMENTS
         .lock()
-        .unwrap_or_else(|error| error.into_inner())
+        .unwrap_or_else(|e| e.into_inner())
         .remove(&host);
 }
 
-fn revoke_source(pending: &mut BTreeMap<u64, Option<String>>, host: u64) -> Result<(), Status> {
-    if crate::kl_host_lock_all(host) == Status::Ok as u32 {
-        pending.remove(&host);
-        Ok(())
-    } else {
-        Err(Status::CommitUncertain)
-    }
-}
-
-/// # Safety
-/// A non-null selection must be readable for `len` bytes for the call.
 unsafe fn selection_id(selection: *const u8, len: usize) -> Result<Option<String>, Status> {
     if len == 0 {
         return Ok(None);
@@ -257,31 +738,140 @@ unsafe fn selection_id(selection: *const u8, len: usize) -> Result<Option<String
         return Err(Status::InvalidArgument);
     }
     std::str::from_utf8(unsafe { std::slice::from_raw_parts(selection, len) })
-        .map(|selection| Some(selection.to_owned()))
+        .map(|s| Some(s.to_owned()))
         .map_err(|_| Status::InvalidArgument)
 }
 
+fn retire_source(
+    host: u64,
+    selected: Option<String>,
+    retry: bool,
+    native: bool,
+    mut effect: impl FnMut(LockEffect) -> u32,
+) -> Result<u32, Status> {
+    let mut attempt = {
+        let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
+        if let Some(entry) = pending.get_mut(&host) {
+            if selected.is_some() && entry.selection != selected {
+                return Err(Status::NotFound);
+            }
+            if entry.busy || (!native && !entry.effects.is_empty()) {
+                return Err(Status::CommitUncertain);
+            }
+            entry.busy = true;
+            entry.clone()
+        } else {
+            if retry {
+                return if selected.is_some() {
+                    Err(Status::NotFound)
+                } else {
+                    Ok(0)
+                };
+            }
+            let mut effects = Vec::new();
+            if native {
+                effects.extend([LockEffect::Selection, LockEffect::CreationScope]);
+                session_grants(&mut |step| effects.push(step));
+                effects.extend([
+                    LockEffect::RestoreScope,
+                    LockEffect::InvalidateWork,
+                    LockEffect::HideSession,
+                    LockEffect::ClearClipboard,
+                    LockEffect::DropSource,
+                ]);
+            }
+            let entry = Departure {
+                selection: selected,
+                effects,
+                core: host != 0,
+                busy: true,
+            };
+            pending.insert(host, entry.clone());
+            entry
+        }
+    };
+    let mut failure = 0;
+    attempt.effects.retain(|step| {
+        let status = effect(*step);
+        if failure == 0 {
+            failure = status;
+        }
+        status != 0
+    });
+    if attempt.core {
+        let status = crate::kl_host_lock_all(host);
+        attempt.core = status != 0;
+        if failure == 0 && attempt.core {
+            failure = Status::CommitUncertain as u32;
+        }
+    }
+    let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
+    if failure == 0 {
+        pending.remove(&host);
+    } else if let Some(entry) = pending.get_mut(&host) {
+        attempt.busy = false;
+        *entry = attempt;
+    }
+    Ok(failure)
+}
+
+/// Run native and Core withdrawal as one operation. Retry only failed effects
+/// for the exact old host. Notification describes loss of the previous source.
 /// # Safety
-/// A non-null selection must be readable for `len` bytes for the call.
+/// selection is a borrowed UTF-8 reference. notify is writable, and the effect
+/// follows the synchronous owner-thread contract of kl_scoped_window_lock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_source_departure(
+    host: u64,
+    selection: *const u8,
+    len: usize,
+    mode: u32,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+    notify: *mut bool,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(effect) = effect else {
+            return Status::InvalidArgument as u32;
+        };
+        if notify.is_null() || mode > 3 {
+            return Status::InvalidArgument as u32;
+        }
+        unsafe { notify.write(false) };
+        let selection = match unsafe { selection_id(selection, len) } {
+            Ok(id) => id,
+            Err(e) => return e as u32,
+        };
+        let has_selection = selection.is_some();
+        let result = retire_source(host, selection, mode == 3, true, |step| unsafe {
+            effect(context, step as u32)
+        })
+        .unwrap_or_else(|e| e as u32);
+        unsafe { notify.write(has_selection && (mode == 1 || (mode == 2 && result != 0))) };
+        result
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
+// Host-only callers retain their ABI. They cannot acknowledge pending native grants.
+/// # Safety
+/// selection must be readable for len bytes unless len is zero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_scoped_source_retire(
     host: u64,
     selection: *const u8,
     len: usize,
 ) -> u32 {
-    guard(|| {
-        if host == 0 {
-            return Ok(());
-        }
-        let selection = unsafe { selection_id(selection, len)? };
-        let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
-        pending.entry(host).or_insert(selection);
-        revoke_source(&mut pending, host)
+    std::panic::catch_unwind(|| {
+        unsafe { selection_id(selection, len) }
+            .and_then(|id| retire_source(host, id, false, false, |_| 0))
+            .unwrap_or_else(|e| e as u32)
     })
+    .unwrap_or(Status::Internal as u32)
 }
 
 /// # Safety
-/// A non-null selection must be readable for `len` bytes for the call.
+/// selection must be readable for len bytes unless len is zero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_scoped_source_retry_retirement(
     host: u64,
@@ -289,22 +879,23 @@ pub unsafe extern "C" fn kl_scoped_source_retry_retirement(
     len: usize,
     platform_idle: u8,
 ) -> u32 {
-    guard(|| {
-        let selection = unsafe { selection_id(selection, len)? };
-        let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
-        let existing = pending.get(&host);
-        if selection
-            .as_ref()
-            .is_some_and(|expected| existing.and_then(Option::as_ref) != Some(expected))
-        {
-            return Err(Status::NotFound);
-        }
-        if existing.is_none() {
-            return Ok(());
-        }
+    std::panic::catch_unwind(|| {
+        let id = match unsafe { selection_id(selection, len) } {
+            Ok(id) => id,
+            Err(e) => return e as u32,
+        };
         if platform_idle != 1 {
-            return Err(Status::CommitUncertain);
+            let Ok(pending) = PENDING_RETIREMENTS.lock() else {
+                return Status::Internal as u32;
+            };
+            if let Some(entry) = pending.get(&host) {
+                if id.is_some() && entry.selection != id {
+                    return Status::NotFound as u32;
+                }
+                return Status::CommitUncertain as u32;
+            }
         }
-        revoke_source(&mut pending, host)
+        retire_source(host, id, true, false, |_| 0).unwrap_or_else(|e| e as u32)
     })
+    .unwrap_or(Status::Internal as u32)
 }

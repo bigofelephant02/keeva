@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
 
+import '../src/rust/api.dart' show BridgeCreationGrantSource;
+export '../src/rust/api.dart' show BridgeCreationGrantSource;
+
 import 'contracts.dart' show VaultLocation;
 
 typedef VaultCreationScope = ({
@@ -55,6 +58,7 @@ abstract interface class VaultCreationAccess {
   });
 
   Future<VaultCreationScope?> renew({
+    required BridgeCreationGrantSource source,
     required int host,
     required int request,
     required String attempt,
@@ -102,11 +106,13 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
 
   @override
   Future<VaultCreationScope?> renew({
+    required BridgeCreationGrantSource source,
     required int host,
     required int request,
     required String attempt,
   }) async => _decodeScope(
     await _invoke('renewCreationScope', {
+      'source': source.name,
       'host': host,
       'request': request,
       'attempt': attempt,

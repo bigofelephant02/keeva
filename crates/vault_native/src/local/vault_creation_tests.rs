@@ -524,7 +524,7 @@ fn shared_creation_flow_keeps_created_candidate_when_opening_is_retried() {
                     error: Some("unexpected_prepare".into()),
                 })
             },
-            |_, _, _| {
+            |_, _, _, _| {
                 std::future::ready(BridgeCreationScopeReply {
                     scope: None,
                     error: Some("unexpected_renew".into()),

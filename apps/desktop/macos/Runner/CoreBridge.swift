@@ -65,13 +65,16 @@ class CoreBridge {
         private var closed = false
         @discardableResult
         func close() -> UInt32 {
-            closeMutex.lock()
-            guard !closed else { closeMutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
-            closed = true
-            let revoke = !transferred
-            closeMutex.unlock()
-            let status = scope?.close() ?? UInt32(KL_OK)
-            if revoke { candidate?.revokeBoundAuthority(); writes.revoke(grant) }
+            closeMutex.lock(); defer { closeMutex.unlock() }
+            guard !closed else { return UInt32(KL_INVALID_HANDLE) }
+            let scopeStatus = kl_scoped_release_status(scope?.close() ?? UInt32(KL_OK))
+            var authorityStatus = UInt32(KL_OK)
+            if !transferred {
+                authorityStatus = kl_scoped_authority_release_status(candidate?.revokeBoundAuthority() ?? UInt32(KL_OK))
+                writes.revoke(grant)
+            }
+            let status = kl_scoped_withdrawal_outcome(scopeStatus, authorityStatus, UInt32(KL_OK))
+            closed = status == KL_OK
             return status
         }
         deinit { close() }
@@ -105,7 +108,12 @@ class CoreBridge {
             self.ticket = ticket; self.selection = selection; self.source = source
             self.generation = generation; self.attempt = attempt; self.scope = scope
         }
-        func close() { scope?.close(); attempt.close() }
+        @discardableResult
+        func close() -> UInt32 {
+            let scopeStatus = kl_scoped_release_status(scope?.close() ?? UInt32(KL_OK))
+            let attemptStatus = kl_scoped_release_status(attempt.close())
+            return kl_scoped_withdrawal_outcome(scopeStatus, attemptStatus, UInt32(KL_OK))
+        }
         deinit { close() }
     }
     private var unlockEditingSelection: UnlockEditingSelection?
@@ -145,8 +153,9 @@ class CoreBridge {
         func close(replacedByRust: Bool = false) -> UInt32 {
             mutex.lock()
             guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
-            closed = true; mutex.unlock()
             let status = scope.close(replacedByRust: replacedByRust)
+            closed = status == KL_OK || status == KL_INVALID_HANDLE
+            mutex.unlock()
             if !transferred { location.access.shutdown() }
             return status
         }
@@ -206,12 +215,6 @@ class CoreBridge {
         let id: Data
     }
 
-    private struct OpenFileAccess {
-        let source: NativeReadSourceBinding
-        let writable: Bool
-        let restoredWriter: RestoredSelectionWriter?
-    }
-
     // A restored grant stays owned by the in-flight selection until it is
     // published. Cancellation discards it without touching the live grant.
     private final class RestoredSelectionWriter {
@@ -248,45 +251,77 @@ class CoreBridge {
             var error: Error?
             init(_ action: @escaping () throws -> Void) { self.action = action }
         }
-        private let ticket: UInt64
+        let ticket: UInt64
+        let status: UInt32
 
         init() {
             var ticket: UInt64 = 0
-            _ = kl_scoped_selection_begin(&ticket)
+            status = kl_scoped_selection_begin(&ticket)
             self.ticket = ticket
         }
 
-        func ready(source: Data, expected: Data?) throws {
-            guard source.count == 32, expected == nil || expected?.count == 32 else {
-                throw FileAccessFailure.invalidGrant
+        init(ticket: UInt64) { self.ticket = ticket; self.status = UInt32(KL_OK) }
+
+        private final class Probe {
+            let candidate: OpenCandidate
+            var snapshot: EncryptedFileRead?
+            var workspace: NativeRecoveryWorkspace?
+            var identity: Data?
+            var failure: Error?
+            init(_ candidate: OpenCandidate) { self.candidate = candidate }
+
+            func readHeader(_ header: UnsafeMutablePointer<UInt8>, _ count: UnsafeMutablePointer<Int>) throws {
+                let value = try candidate.readAccess.read(candidate.readCapability)
+                count.pointee = min(value.bytes.count, 12)
+                value.bytes.copyBytes(to: header, count: count.pointee)
+                snapshot = value
             }
-            let status = source.withUnsafeBytes { identity in
-                let source = identity.bindMemory(to: UInt8.self).baseAddress
-                guard let expected else { return kl_scoped_selection_ready(ticket, source, nil) }
-                return expected.withUnsafeBytes {
-                    kl_scoped_selection_ready(ticket, source, $0.bindMemory(to: UInt8.self).baseAddress)
-                }
+
+            func identify(_ create: Bool, _ output: UnsafeMutablePointer<UInt8>) throws {
+                let store = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let id = try store.resolveIdentity(candidate.url, create: create, publication: candidate.intent.publish)
+                guard id.count == 32 else { throw FileAccessFailure.invalidGrant }
+                id.copyBytes(to: output, count: 32)
+                workspace = store
+                identity = id
             }
+        }
+
+        func inspect(_ candidate: OpenCandidate, expected: Data?) throws -> PreparedOpen {
+            guard expected == nil || expected?.count == 32 else { throw FileAccessFailure.invalidGrant }
+            let probe = Probe(candidate)
+            func inspect(_ expected: UnsafePointer<UInt8>?) -> UInt32 {
+                kl_scoped_selection_inspect(ticket, expected, { raw, header, count in
+                    guard let raw, let header, let count else { return false }
+                    let probe = Unmanaged<Probe>.fromOpaque(raw).takeUnretainedValue()
+                    do { try probe.readHeader(header, count); return true }
+                    catch { probe.failure = error; return false }
+                }, { raw, create, output in
+                    guard let raw, let output else { return false }
+                    let probe = Unmanaged<Probe>.fromOpaque(raw).takeUnretainedValue()
+                    do { try probe.identify(create, output); return true }
+                    catch { probe.failure = error; return false }
+                }, Unmanaged.passUnretained(probe).toOpaque())
+            }
+            let status = expected?.withUnsafeBytes { inspect($0.bindMemory(to: UInt8.self).baseAddress) } ?? inspect(nil)
+            if let failure = probe.failure { throw failure }
             if status == KL_CONFLICT { throw FileAccessFailure.conflict }
             if status == KL_STALE_EPOCH { throw FileAccessFailure.revoked }
             guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            guard let snapshot = probe.snapshot, let workspace = probe.workspace, let id = probe.identity else {
+                throw FileAccessFailure.unavailable
+            }
+            return PreparedOpen(snapshot: snapshot, workspace: workspace, id: id)
         }
 
-        func prepare(previous: UInt64, creationHost: UInt64,
-                     creationRequest: UInt64, registration: UInt64) throws -> UInt64 {
-            var host: UInt64 = 0
-            let status = kl_scoped_selection_prepare(ticket, previous, creationHost, creationRequest, registration, &host)
-            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-            return host
-        }
-
-        func commit(source: UInt64, current: UInt64) throws {
-            let status = kl_scoped_selection_commit(ticket, source, current)
+        func commit(source: UInt64, replacing owner: CoreBridge) throws {
+            let status = kl_scoped_selection_publish(ticket, source, owner.host, CoreBridge.lockEffect,
+                Unmanaged.passUnretained(owner).toOpaque())
             guard status == KL_OK else { throw NativeCoreFailure(status: status) }
         }
 
         func discard() -> UInt32 { kl_scoped_selection_discard(ticket) }
-        func revoke() { _ = kl_scoped_selection_revoke(ticket) }
+        @discardableResult func revoke() -> UInt32 { kl_scoped_selection_revoke(ticket) }
 
         func publish(_ action: () throws -> Void) throws {
             try publish(candidateHost: 0, action)
@@ -329,7 +364,8 @@ class CoreBridge {
     private var pending = 0
     private let clipboard = NativeProtectedClipboard()
     private var clipboardContext = UUID().uuidString
-    private func clearClipboard() { clipboard.clear() }
+    @discardableResult
+    private func clearClipboard() -> Bool { clipboard.clear() }
     private func revokePrivacyContext() {
         clipboardContext = UUID().uuidString
         revokeInputs()
@@ -367,9 +403,7 @@ class CoreBridge {
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
         clearClipboard()
-        closeSessionScopes()
-        closeRestoreUnlockScope()
-        closeAttachmentScopes()
+        withdrawPreviousScopes()
         closeCreationScope()
         closeSourceCapabilities()
         _ = kl_host_destroy(host)
@@ -435,9 +469,10 @@ class CoreBridge {
 
     private enum FlutterUnlockScopeError: Error { case recoveryPermission }
 
-    private func retireUnlockScopes() {
-        closeRestoreUnlockScope()
-        closeOrdinaryUnlockScope()
+    private func retireUnlockScopes() throws {
+        let restore = closeRestoreUnlockScope()
+        let ordinary = closeOrdinaryUnlockScope()
+        try requireWithdrawal(kl_scoped_withdrawal_outcome(restore, ordinary, UInt32(KL_OK)))
     }
 
     private func originalFileAccess(sourceID: Data, requireWritable: Bool) -> NativeVaultWriteAccess? {
@@ -543,43 +578,54 @@ class CoreBridge {
         return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
     }
 
-    @discardableResult
-    private func replaceLocationIntent() -> LocationIntent {
-        locationIntent.revoke()
-        let discarded = openCandidate
-        let intent = LocationIntent()
+    private func replaceLocationIntent() throws -> LocationIntent {
+        let release = openCandidate.map { CandidateRelease(self, $0) }
+        var ticket: UInt64 = 0
+        let status = withExtendedLifetime(release) {
+            kl_scoped_replace_selection(locationIntent.ticket, openCandidate?.intent.ticket ?? 0,
+                Self.releaseCandidate, release.map { Unmanaged.passUnretained($0).toOpaque() }, &ticket)
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        let intent = LocationIntent(ticket: ticket)
         locationIntent = intent
-        openCandidate = nil
-        if let discarded { discardOpenCandidate(discarded) }
         return intent
     }
 
-    private enum SelectionRetirement {
-        case termination, release, windowClose
+    private func invalidateLocationIntent() -> UInt32 {
+        do { _ = try replaceLocationIntent(); return UInt32(KL_OK) }
+        catch let error as NativeCoreFailure { return error.status }
+        catch { return UInt32(KL_INTERNAL) }
     }
 
     @discardableResult
-    private func reset(_ retirement: SelectionRetirement = .termination) -> UInt32 {
-        let previousSelection = selectionID
-        replaceLocationIntent()
-        retirePlatformSelection()
-        let status = retireSource(previousSelection)
-        if let previousSelection,
-           retirement == .release || (retirement == .windowClose && status != KL_OK) {
-            channel?.invokeMethod("sourceInvalidated", arguments: [
-                "selection": previousSelection, "preserveTransfer": false,
-            ])
+    private func reset(_ mode: UInt32 = UInt32(KL_DEPART_TERMINATE)) -> UInt32 {
+        sourceDeparture(selectionID, mode)
+    }
+
+    private func sourceDeparture(_ selection: String?, _ mode: UInt32) -> UInt32 {
+        var notify = false
+        let status = Array((selection ?? "").utf8).withUnsafeBufferPointer {
+            kl_scoped_source_departure(host, $0.baseAddress, $0.count, mode,
+                Self.lockEffect, Unmanaged.passUnretained(self).toOpaque(), &notify)
+        }
+        if notify, let selection {
+            channel?.invokeMethod("sourceInvalidated", arguments: ["selection": selection, "preserveTransfer": false])
         }
         return status
     }
 
-    private func retirePlatformSelection() {
-        closeSessionScopes()
+    @discardableResult
+    private func withdrawPreviousScopes() -> UInt32 {
+        kl_scoped_close_source_grants(Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    private func clearPlatformSelection() {
         generation += 1
-        closeRestoreUnlockScope()
         clearSessionPresentation()
-        closeCreationScope()
-        clearClipboard()
+        dropSource()
+    }
+
+    private func dropSource() {
         closeSourceCapabilities()
         vaultURL = nil; readCapability = nil; readBookmark = nil; local = nil; selectionID = nil
     }
@@ -590,17 +636,8 @@ class CoreBridge {
         workspace?.recoveryAccess.shutdown(); workspace = nil; sourceID = nil
     }
 
-    private func retireSource(_ selection: String?) -> UInt32 {
-        Array((selection ?? "").utf8).withUnsafeBufferPointer {
-            kl_scoped_source_retire(host, $0.baseAddress, $0.count)
-        }
-    }
-
     private func retrySourceRetirement(_ selection: String?) -> UInt32 {
-        let idle = openCandidate == nil && creationSelection == nil
-        return Array((selection ?? "").utf8).withUnsafeBufferPointer {
-            kl_scoped_source_retry_retirement(host, $0.baseAddress, $0.count, idle ? 1 : 0)
-        }
+        sourceDeparture(selection, UInt32(KL_DEPART_RETRY))
     }
 
     private func finishPendingSelectionRevocation() throws {
@@ -608,33 +645,33 @@ class CoreBridge {
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
 
-    private func closeSessionScopes() {
-        recoveryCleanupCapability = nil
-        closeOrdinaryUnlockScope()
-        recoveryReadScope?.close(); recoveryReadScope = nil
-        editingAuthorizationSelection?.close(); editingAuthorizationSelection = nil
+    /// A failed unregister keeps its exact native owner available to retry.
+    private func withdraw<T>(_ resource: inout T?, _ close: (T) -> UInt32) -> UInt32 {
+        guard let value = resource else { return UInt32(KL_OK) }
+        let status = kl_scoped_release_status(close(value))
+        if status == KL_OK { resource = nil }
+        return status
+    }
+
+    private func requireWithdrawal(_ status: UInt32) throws {
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
     }
 
     @discardableResult
     private func closeRestoreUnlockScope() -> UInt32 {
-        let choice = restoreUnlockSelection
-        restoreUnlockSelection = nil
-        return choice?.scope.close() ?? UInt32(KL_OK)
+        withdraw(&restoreUnlockSelection) { $0.scope.close() }
     }
 
-    private func closeOrdinaryUnlockScope() {
-        let choice = unlockEditingSelection
-        unlockEditingSelection = nil
-        choice?.close()
+    @discardableResult
+    private func closeOrdinaryUnlockScope() -> UInt32 {
+        withdraw(&unlockEditingSelection) { $0.close() }
     }
 
-    private func closeCreationScope() {
-        creationSelection?.close(); creationSelection = nil
-    }
-
-    private func closeAttachmentScopes() {
-        attachmentRead?.shutdown(); attachmentRead = nil
-        attachmentExportScope?.close(); attachmentExportScope = nil
+    @discardableResult
+    private func closeCreationScope() -> UInt32 {
+        guard let choice = creationSelection else { return UInt32(KL_OK) }
+        let status = endCreation(choice)
+        return status == KL_INVALID_HANDLE ? UInt32(KL_OK) : status
     }
 
     private func clearSessionPresentation() {
@@ -645,27 +682,35 @@ class CoreBridge {
         clearHistoryPresentation()
         activeSession = nil
         displayVaultName = nil
-        closeAttachmentScopes()
     }
 
     // Locking hides the session but keeps the selected source, read bookmark,
     // and write authorization available for a same-file unlock. Exact receipt
     // withdrawal must leave a separate create-location intent alone.
-    private func revokeSessionPresentation(invalidatePending: Bool = true) {
-        if invalidatePending { replaceLocationIntent() }
-        closeSessionScopes()
-        if invalidatePending {
-            generation += 1
-            closeRestoreUnlockScope()
-            closeCreationScope()
-        }
-        clearSessionPresentation()
-        clearClipboard()
-        local = nil
+    private func sessionLock(full: Bool = true) -> UInt32 {
+        kl_scoped_window_lock(host, full, Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
     }
-    private func sessionLock() -> UInt32 {
-        revokeSessionPresentation()
-        return host == 0 ? UInt32(KL_OK) : kl_host_lock_sessions(host)
+
+    private static let lockEffect: KlWindowLockEffect = { raw, step in
+        guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+        let owner = Unmanaged<CoreBridge>.fromOpaque(raw).takeUnretainedValue()
+        switch step {
+        case UInt32(KL_LOCK_SELECTION): return owner.invalidateLocationIntent()
+        case UInt32(KL_LOCK_RECOVERY_CLEANUP): return owner.withdraw(&owner.recoveryCleanupCapability) { $0.scope.close() }
+        case UInt32(KL_LOCK_ORDINARY_UNLOCK): return owner.closeOrdinaryUnlockScope()
+        case UInt32(KL_LOCK_RECOVERY_READ): return owner.withdraw(&owner.recoveryReadScope) { $0.close() }
+        case UInt32(KL_LOCK_EDITING_AUTHORIZATION): return owner.withdraw(&owner.editingAuthorizationSelection) { $0.close() }
+        case UInt32(KL_LOCK_ATTACHMENT_READ): owner.attachmentRead?.shutdown(); owner.attachmentRead = nil
+        case UInt32(KL_LOCK_ATTACHMENT_OUTPUT): return owner.withdraw(&owner.attachmentExportScope) { $0.close() }
+        case UInt32(KL_LOCK_INVALIDATE_WORK): owner.generation += 1
+        case UInt32(KL_LOCK_RESTORE_SCOPE): return owner.closeRestoreUnlockScope()
+        case UInt32(KL_LOCK_CREATION_SCOPE): return owner.closeCreationScope()
+        case UInt32(KL_LOCK_HIDE_SESSION): owner.clearSessionPresentation(); owner.local = nil
+        case UInt32(KL_LOCK_CLIPBOARD): return owner.clearClipboard() ? UInt32(KL_OK) : UInt32(KL_COMMIT_UNCERTAIN)
+        case UInt32(KL_LOCK_DROP_SOURCE): owner.dropSource()
+        default: return UInt32(KL_INVALID_ARGUMENT)
+        }
+        return UInt32(KL_OK)
     }
 
     private enum DeferredResult { case pending }
@@ -708,7 +753,7 @@ class CoreBridge {
         }
         do {
             try finishPendingSelectionRevocation()
-            let intent = replaceLocationIntent()
+            let intent = try replaceLocationIntent()
             let started = generation
             let panel = NSOpenPanel()
             panel.title = "打开密码库"
@@ -722,31 +767,61 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
+    private final class CandidateRelease {
+        let owner: CoreBridge
+        let candidate: OpenCandidate
+        init(_ owner: CoreBridge, _ candidate: OpenCandidate) { self.owner = owner; self.candidate = candidate }
+
+        func perform(_ step: UInt32) -> UInt32 {
+            switch step {
+            case UInt32(KL_SELECTION_CLOSE_CREATION):
+                guard let choice = candidate.creation?.choice, owner.creationSelection === choice else { return UInt32(KL_OK) }
+                return owner.endCreation(choice)
+            case UInt32(KL_SELECTION_DROP_GRANTS):
+                candidate.revoke()
+                return UInt32(KL_OK)
+            case UInt32(KL_SELECTION_RETIRED):
+                if owner.openCandidate === candidate { owner.openCandidate = nil }
+                return UInt32(KL_OK)
+            default: return UInt32(KL_INVALID_ARGUMENT)
+            }
+        }
+    }
+
+    private static let releaseCandidate: @convention(c) (UnsafeMutableRawPointer?, UInt32) -> UInt32 = { raw, step in
+        guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+        return Unmanaged<CandidateRelease>.fromOpaque(raw).takeUnretainedValue().perform(step)
+    }
+
     @discardableResult
     private func discardOpenCandidate(_ candidate: OpenCandidate) -> UInt32 {
-        if openCandidate === candidate { openCandidate = nil }
-        if let choice = candidate.creation?.choice, creationSelection === choice { endCreation(choice) }
-        candidate.revoke()
-        return candidate.intent.discard()
+        let release = CandidateRelease(self, candidate)
+        return withExtendedLifetime(release) {
+            kl_scoped_selection_finish(candidate.intent.ticket, UInt32(KL_OK), Self.releaseCandidate, Unmanaged.passUnretained(release).toOpaque())
+        }
     }
 
     @discardableResult
     private func endCreation(_ choice: CreationSelection) -> UInt32 {
-        if creationSelection === choice { creationSelection = nil }
-        return choice.close()
+        let status = choice.close()
+        if (status == KL_OK || status == KL_INVALID_HANDLE), creationSelection === choice { creationSelection = nil }
+        return status
     }
 
     private func prepareLocation(url: URL, bookmark: Data, expectedSource: Data? = nil,
-                                 creation: (choice: CreationSelection, request: UInt64)? = nil,
                                  intent: LocationIntent,
                                  result: @escaping FlutterResult) {
         do {
-            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: creation, intent: intent)
+            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: nil, intent: intent)
             guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
             openCandidate = candidate
             let finish: FlutterResult = { value in
-                if value is FlutterError { self.discardOpenCandidate(candidate) }
-                result(value)
+                let release = CandidateRelease(self, candidate)
+                let status = withExtendedLifetime(release) {
+                    kl_scoped_prepared_selection(intent.ticket, !(value is FlutterError),
+                        Self.releaseCandidate, Unmanaged.passUnretained(release).toOpaque())
+                }
+                result(status == KL_OK ? value : self.failure(NativeCoreFailure(status: status)))
             }
             work(finish, publish: { payload in
                 guard self.locationIntent === intent, self.openCandidate === candidate else {
@@ -756,120 +831,165 @@ class CoreBridge {
                 candidate.prepared = prepared
                 return candidate.transport
             }) {
-                let snapshot = try candidate.readAccess.read(candidate.readCapability)
-                let checked = snapshot.bytes.withUnsafeBytes {
-                    kl_vault_check_header($0.bindMemory(to: UInt8.self).baseAddress, min($0.count, 12))
-                }
-                guard checked == KL_OK else { throw NativeCoreFailure(status: checked) }
-                // Verify the bookmark still names the recent record before replacing any selection.
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                let id = try workspace.sourceIdentity(forVaultAt: url, publication: intent.publish)
-                try intent.ready(source: id, expected: expectedSource)
-                return PreparedOpen(snapshot: snapshot, workspace: workspace, id: id)
+                try intent.inspect(candidate, expected: expectedSource)
             }
         } catch {
             result(failure(error))
         }
     }
 
+    private final class SelectionAccess {
+        let owner: CoreBridge
+        let candidate: OpenCandidate
+        let prepared: PreparedOpen
+        let previousHost: UInt64
+        let previousSelection: String?
+        var source: NativeReadSourceBinding?
+        var previous: NativeRecoveryWorkspace.LocationSnapshot?
+        var restored: RestoredSelectionWriter?
+        var restoredLocation: NewLocation?
+        var failure: (status: UInt32, error: Error)?
+
+        init(owner: CoreBridge, candidate: OpenCandidate, prepared: PreparedOpen) {
+            self.owner = owner
+            self.candidate = candidate
+            self.prepared = prepared
+            previousHost = owner.host
+            previousSelection = owner.selectionID
+        }
+
+        private var current: Bool {
+            owner.openCandidate === candidate && owner.locationIntent === candidate.intent &&
+                owner.host == previousHost
+        }
+
+        private func probe() -> Bool {
+            candidate.readAccess.canOpenForWriting(candidate.readCapability, matching: prepared.snapshot.observation)
+        }
+
+        func perform(_ step: UInt32, host: UInt64, facts: UnsafeMutablePointer<KlSelectionAccessFacts>) throws {
+            let workspace = prepared.workspace
+            switch step {
+            case UInt32(KL_SELECTION_CLOSE_CREATION), UInt32(KL_SELECTION_DROP_GRANTS), UInt32(KL_SELECTION_RETIRED):
+                let status = DispatchQueue.main.sync { CandidateRelease(owner, candidate).perform(step) }
+                guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            case UInt32(KL_SELECTION_CURRENT):
+                facts.pointee.available = DispatchQueue.main.sync { current }
+            case UInt32(KL_SELECTION_RELEASE_CREATION):
+                try DispatchQueue.main.sync {
+                    guard current else { throw FileAccessFailure.revoked }
+                    if let choice = candidate.creation?.choice, owner.creationSelection !== choice {
+                        throw FileAccessFailure.revoked
+                    }
+                    let status = owner.closeCreationScope()
+                    guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+                }
+            case UInt32(KL_SELECTION_SOURCE):
+                let binding = try NativeReadSourceBinding(host: host, access: candidate.readAccess, capability: candidate.readCapability)
+                _ = try binding.publishInitialSnapshot(prepared.snapshot)
+                source = binding
+                facts.pointee.source = binding.source
+            case UInt32(KL_SELECTION_READ_LOCATION):
+                previous = try workspace.location(sourceID: prepared.id)
+                facts.pointee.available = previous?.location.writeDirectoryBookmark != nil
+            case UInt32(KL_SELECTION_STORE_LOCATION):
+                try workspace.rememberSelection(.init(sourceID: prepared.id, filename: candidate.url.lastPathComponent,
+                    readBookmark: candidate.bookmark, writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData()
+                        ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version,
+                    publication: { try self.candidate.intent.publish(candidateHost: host, $0) })
+            case UInt32(KL_SELECTION_ATTACH_AUTH):
+                guard let source else { throw FileAccessFailure.invalidGrant }
+                try NativeQuickPlatformBinding.attach(host: host, source: source.source, identity: prepared.id, workspace: workspace)
+            case UInt32(KL_SELECTION_RESTORE_WRITER):
+                guard let data = previous?.location.writeDirectoryBookmark else { throw FileAccessFailure.invalidGrant }
+                restoredLocation = try? CoreBridge.restoreSelectionWriter(data, for: candidate.url)
+                restored = restoredLocation.map(RestoredSelectionWriter.init)
+                facts.pointee.available = restoredLocation != nil
+            case UInt32(KL_SELECTION_PROBE_SCOPED):
+                guard let writer = candidate.selectedWrites ?? restoredLocation else { throw FileAccessFailure.invalidGrant }
+                let observed = try? writer.access.withDirectory(writer.capability) { _ in self.probe() }
+                facts.pointee.available = observed != nil
+                facts.pointee.writable = observed ?? false
+            case UInt32(KL_SELECTION_PROBE_DIRECT):
+                facts.pointee.writable = probe()
+            case UInt32(KL_SELECTION_PUBLISH):
+                let writable = facts.pointee.writable
+                try DispatchQueue.main.sync {
+                    guard current, let source else { throw FileAccessFailure.revoked }
+                    try candidate.intent.commit(source: source.source, replacing: owner)
+                    owner.clearPlatformSelection()
+                    owner.host = host
+                    owner.selectionID = candidate.selection
+                    candidate.transferGrants()
+                    owner.access = candidate.readAccess
+                    owner.binding = source
+                    owner.readCapability = candidate.readCapability
+                    owner.vaultURL = candidate.url
+                    owner.readBookmark = candidate.bookmark
+                    let writes = candidate.selectedWrites ?? restored?.take()
+                    if writable, let writes {
+                        owner.writeAccess = writes.access
+                        owner.writeCapability = writes.capability
+                    } else {
+                        writes?.access.shutdown()
+                        owner.writeAccess = NativeWriteDirectoryAccess()
+                        owner.writeCapability = nil
+                    }
+                    owner.selectedFileWritable = writable
+                    owner.workspace = workspace
+                    owner.sourceID = prepared.id
+                    if let previousSelection {
+                        owner.channel?.invokeMethod("sourceInvalidated", arguments: [
+                            "selection": previousSelection, "preserveTransfer": true,
+                        ])
+                    }
+                }
+            default:
+                throw FileAccessFailure.invalidGrant
+            }
+        }
+
+        func activate(capacity: Bool) -> UInt32 {
+            let creation = candidate.creation
+            return kl_scoped_selection_activate(candidate.intent.ticket, previousHost, capacity,
+                creation?.choice.scope.host ?? 0, creation?.request ?? 0, creation?.choice.scope.registration ?? 0,
+                { raw, step, host, facts in
+                    guard let raw, let facts else { return UInt32(KL_INVALID_ARGUMENT) }
+                    let access = Unmanaged<SelectionAccess>.fromOpaque(raw).takeUnretainedValue()
+                    do {
+                        try access.perform(step, host: host, facts: facts)
+                        return UInt32(KL_OK)
+                    } catch {
+                        let status = (error as? NativeCoreFailure)?.status ?? UInt32(KL_STORAGE_UNAVAILABLE)
+                        access.failure = (status, error)
+                        return status
+                    }
+                }, Unmanaged.passUnretained(self).toOpaque())
+        }
+    }
+
     private func commitSelection(_ selection: String, _ result: @escaping FlutterResult) {
         guard let candidate = openCandidate, candidate.selection == selection,
               let prepared = candidate.prepared else { result(false); return }
-        guard pending < 4 else {
-            discardOpenCandidate(candidate)
-            result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
-            return
-        }
-        let intent = candidate.intent
-        let candidateHost: UInt64
-        do {
-            if let creation = candidate.creation, creationSelection !== creation.choice {
-                throw FileAccessFailure.revoked
-            }
-            candidateHost = try intent.prepare(
-                previous: host, creationHost: candidate.creation?.choice.scope.host ?? 0,
-                creationRequest: candidate.creation?.request ?? 0,
-                registration: candidate.creation?.choice.scope.registration ?? 0)
-            if let creation = candidate.creation {
-                let status = endCreation(creation.choice)
-                guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-            }
-        } catch {
-            discardOpenCandidate(candidate)
-            result(failure(error))
-            return
-        }
+        let capacity = pending < 4
         candidate.prepared = nil
-        let finish: FlutterResult = { value in
-            let cleanup = self.discardOpenCandidate(candidate)
-            if cleanup == KL_OK || cleanup == KL_STALE_EPOCH {
-                result(value)
-            } else {
-                result(self.failure(NativeCoreFailure(status: cleanup)))
-            }
-        }
-        let previousSelection = selectionID
-        work(finish, publish: { payload in
-            guard self.locationIntent === intent, self.openCandidate === candidate else {
-                throw FileAccessFailure.revoked
-            }
-            guard let fileAccess = payload as? OpenFileAccess else { throw FileAccessFailure.unavailable }
-            try intent.commit(source: fileAccess.source.source, current: self.host)
-            self.retirePlatformSelection()
-            self.host = candidateHost
-            if let previousSelection {
-                self.channel?.invokeMethod("sourceInvalidated", arguments: [
-                    "selection": previousSelection, "preserveTransfer": true,
-                ])
-            }
-            let writes = candidate.selectedWrites ?? fileAccess.restoredWriter?.take()
-            self.selectionID = selection
-            candidate.transferGrants()
-            self.access = candidate.readAccess; self.binding = fileAccess.source
-            self.readCapability = candidate.readCapability
-            self.vaultURL = candidate.url; self.readBookmark = candidate.bookmark
-            if fileAccess.writable, let writes {
-                self.writeAccess = writes.access
-                self.writeCapability = writes.capability
-            } else {
-                writes?.access.shutdown()
-                self.writeAccess = NativeWriteDirectoryAccess()
-                self.writeCapability = nil
-            }
-            self.selectedFileWritable = fileAccess.writable
-            self.workspace = prepared.workspace; self.sourceID = prepared.id
-            return true
-        }) {
-            let source = try NativeReadSourceBinding(host: candidateHost, access: candidate.readAccess,
-                                                     capability: candidate.readCapability)
-            _ = try source.publishInitialSnapshot(prepared.snapshot)
-            let workspace = prepared.workspace, id = prepared.id
-            let previous = try workspace.location(sourceID: id)
-            try workspace.rememberSelection(.init(sourceID: id, filename: candidate.url.lastPathComponent, readBookmark: candidate.bookmark,
-                writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData() ?? previous?.location.writeDirectoryBookmark,
-                lastOpened: Date()), replacing: previous?.version,
-                publication: { try intent.publish(candidateHost: candidateHost, $0) })
-            try NativeQuickPlatformBinding.attach(host: source.host, source: source.source, identity: id, workspace: workspace)
-            let restored = candidate.selectedWrites == nil
-                ? previous?.location.writeDirectoryBookmark.flatMap {
-                    try? Self.restoreSelectionWriter($0, for: candidate.url)
+        let access = SelectionAccess(owner: self, candidate: candidate, prepared: prepared)
+        pending += 1
+        queue.async {
+            let status = access.activate(capacity: capacity)
+            DispatchQueue.main.async {
+                self.pending -= 1
+                if status == KL_OK {
+                    result(self.selectionID == selection)
+                } else if !capacity && status == KL_RESOURCE_LIMIT {
+                    result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+                } else if status == KL_STALE_EPOCH {
+                    result(self.failure(FileAccessFailure.revoked))
+                } else {
+                    let error = access.failure.flatMap { $0.status == status ? $0.error : nil }
+                    result(self.failure(error ?? NativeCoreFailure(status: status)))
                 }
-                : nil
-            let writer = candidate.selectedWrites ?? restored
-            func probe() -> Bool {
-                candidate.readAccess.canOpenForWriting(candidate.readCapability,
-                                                       matching: prepared.snapshot.observation)
             }
-            // Older saved locations use a read-only file bookmark. Include an
-            // already effective directory scope when checking those files.
-            let writable: Bool
-            if let writer {
-                writable = (try? writer.access.withDirectory(writer.capability) { _ in probe() }) ?? probe()
-            } else {
-                writable = probe()
-            }
-            return OpenFileAccess(source: source, writable: writable,
-                                  restoredWriter: restored.map(RestoredSelectionWriter.init))
         }
     }
 
@@ -945,7 +1065,7 @@ class CoreBridge {
                 self.generation == started && self.locationIntent === intent &&
                 self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
             guard allowed else { completion(false); return }
-            let status = self.reset(.windowClose)
+            let status = self.reset(UInt32(KL_DEPART_WINDOW_CLOSE))
             if status != KL_OK {
                 channel.invokeMethod("lockRevocationFailed", arguments: nil)
             }
@@ -1076,11 +1196,13 @@ class CoreBridge {
         guard let complete = args["complete"] as? Bool else {
             result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
         }
-        if complete {
+        if complete && !choice.transferred {
             guard let token = choice.token, let candidate = choice.candidate, local === choice.previous,
                   selectionID == choice.selection, binding?.source == choice.source,
                   attachmentSessionIsCurrent(token.handle, token.epoch) else {
-                choice.close(); editingAuthorizationSelection = nil; result(false); return
+                let status = withdraw(&editingAuthorizationSelection) { $0.close() }
+                if status == KL_OK { result(false) } else { respondScopeWithdrawal(status, result) }
+                return
             }
             candidate.claimEditingOwnership()
             local = candidate
@@ -1088,9 +1210,7 @@ class CoreBridge {
             choice.transferred = true
             if let old = choice.previousGrant, old != choice.grant { choice.writes.revoke(old) }
         }
-        editingAuthorizationSelection = nil
-        let status = choice.close()
-        if complete && status == KL_INVALID_HANDLE { result(true); return }
+        let status = withdraw(&editingAuthorizationSelection) { $0.close() }
         respondScopeWithdrawal(status, result)
     }
 
@@ -1126,14 +1246,17 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
     private func renewCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["host", "request", "attempt"]),
+        guard Set(args.keys) == Set(["host", "request", "attempt", "source"]), let source = args["source"] as? String,
               let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
               args["attempt"] as? String == choice.attempt,
               let request = args["request"] as? UInt64, request != 0,
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
         }
-        if choice.location.access.isCurrent(choice.location.capability) { result(creationTransport(choice)); return }
+        if source == "current" {
+            result(choice.location.access.isCurrent(choice.location.capability) ? creationTransport(choice) : nil)
+            return
+        }
         do {
             func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
                 let writes = NativeWriteDirectoryAccess()
@@ -1145,9 +1268,21 @@ class CoreBridge {
                 } catch { writes.shutdown(); throw error }
             }
             let location: NewLocation
-            if let restored = try? open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) {
-                location = restored
-            } else {
+            switch source {
+            case "saved":
+                do { location = try open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) }
+                catch let error as FileAccessFailure {
+                    let code: String
+                    switch error {
+                    case .invalidGrant: code = "bookmark_invalid"
+                    case .staleBookmark: code = "bookmark_stale"
+                    case .permissionDenied: code = "bookmark_denied"
+                    case .notFound: code = "bookmark_missing"
+                    default: throw error
+                    }
+                    result(FlutterError(code: code, message: nil, details: nil)); return
+                }
+            case "selectedDirectory":
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
                 let panel = NSOpenPanel(); panel.title = "允许保存密码库"
                 panel.message = "重新选择密码库所在文件夹，以便继续保存。"
@@ -1157,6 +1292,7 @@ class CoreBridge {
                 guard let directory = panel.url else { throw FileAccessFailure.unavailable }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                 location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
+            default: throw FileAccessFailure.invalidGrant
             }
             do {
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
@@ -1171,51 +1307,102 @@ class CoreBridge {
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
+    /// Borrows the picker grant and marshals window-owned handles onto main.
+    /// Rust verifies the published file and drives lookup, preparation and withdrawal.
+    private final class CreatedReadAccess {
+        let owner: CoreBridge
+        let choice: CreationSelection
+        let request: UInt64
+        var bookmark: Data?
+        var candidate: OpenCandidate?
+        var prepared: PreparedOpen?
+        var reply: [String: String]?
+
+        init(owner: CoreBridge, choice: CreationSelection, request: UInt64) {
+            self.owner = owner
+            self.choice = choice
+            self.request = request
+        }
+
+        private var current: Bool {
+            owner.creationSelection === choice && choice.selection == owner.selectionID &&
+                choice.generation == owner.generation
+        }
+
+        func perform(_ step: UInt32) throws -> UInt32 {
+            switch step {
+            case UInt32(KL_CREATED_LOOKUP):
+                return DispatchQueue.main.sync {
+                    guard current else { return UInt32(KL_STALE_EPOCH) }
+                    guard choice.transferred else { return UInt32(KL_NOT_FOUND) }
+                    guard let found = owner.openCandidate, found.creation?.choice === choice,
+                          found.creation?.request == request, found.prepared != nil else {
+                        return UInt32(KL_STALE_EPOCH)
+                    }
+                    reply = found.transport
+                    return UInt32(KL_OK)
+                }
+            case UInt32(KL_CREATED_BOOKMARK):
+                bookmark = try choice.location.access.withDirectory(choice.location.capability) { lease in
+                    try lease.withDescriptor { _ in
+                        try SecurityScopedBookmarks.bookmarkForReadSelection(choice.location.url)
+                    }
+                }
+            case UInt32(KL_CREATED_BIND):
+                try DispatchQueue.main.sync {
+                    guard current, !choice.transferred, let bookmark else { throw FileAccessFailure.revoked }
+                    let intent = try owner.replaceLocationIntent()
+                    let opened = try OpenCandidate(url: choice.location.url, bookmark: bookmark,
+                        creation: (choice, request), intent: intent)
+                    candidate = opened
+                    owner.openCandidate = opened
+                    choice.transferred = true
+                }
+            case UInt32(KL_CREATED_INSPECT):
+                guard let candidate else { throw FileAccessFailure.revoked }
+                prepared = try candidate.intent.inspect(candidate, expected: nil)
+            case UInt32(KL_CREATED_PUBLISH):
+                try DispatchQueue.main.sync {
+                    guard current, let candidate, owner.openCandidate === candidate,
+                          candidate.intent === owner.locationIntent, let prepared else { throw FileAccessFailure.revoked }
+                    candidate.prepared = prepared
+                    reply = candidate.transport
+                }
+            case UInt32(KL_CREATED_WITHDRAW):
+                return DispatchQueue.main.sync {
+                    if let candidate { return owner.discardOpenCandidate(candidate) }
+                    return owner.endCreation(choice)
+                }
+            default:
+                return UInt32(KL_INVALID_ARGUMENT)
+            }
+            return UInt32(KL_OK)
+        }
+
+        func resolve() throws -> [String: String] {
+            let status = kl_scoped_created_location(choice.scope.host, request, choice.scope.registration, { raw, step in
+                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                do { return try Unmanaged<CreatedReadAccess>.fromOpaque(raw).takeUnretainedValue().perform(step) }
+                catch let error as NativeCoreFailure { return error.status }
+                catch FileAccessFailure.revoked { return UInt32(KL_STALE_EPOCH) }
+                catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
+            }, Unmanaged.passUnretained(self).toOpaque())
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            guard let reply else { throw FileAccessFailure.unavailable }
+            return reply
+        }
+    }
+
     private func activateCreatedVault(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard Set(args.keys) == Set(["host", "request", "registration", "attempt"]),
               let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
               args["attempt"] as? String == choice.attempt,
               args["registration"] as? UInt64 == choice.scope.registration,
-              let request = args["request"] as? UInt64, request != 0,
-              choice.selection == selectionID, choice.generation == generation else {
+              let request = args["request"] as? UInt64, request != 0 else {
             result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        if choice.transferred {
-            // A lost preparation reply may be retried for this exact request.
-            guard let candidate = openCandidate, candidate.creation?.choice === choice,
-                  candidate.creation?.request == request, candidate.prepared != nil,
-                  choice.scope.created(request: request) else {
-                result(FlutterError(code: "stale", message: nil, details: nil)); return
-            }
-            result(candidate.transport)
-            return
-        }
-        let intent = replaceLocationIntent()
-        work(result, publish: { payload in
-            guard let bookmark = payload as? Data, self.creationSelection === choice,
-                  self.locationIntent === intent,
-                  choice.selection == self.selectionID, choice.generation == self.generation,
-                  choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
-            choice.transferred = true
-            self.prepareLocation(url: choice.location.url, bookmark: bookmark,
-                creation: (choice: choice, request: request), intent: intent) { value in
-                if value is FlutterError {
-                    self.endCreation(choice)
-                    result(FlutterError(code: "created_not_opened", message: nil, details: nil))
-                } else {
-                    result(value)
-                }
-            }
-            return DeferredResult.pending
-        }) {
-            guard choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
-            return try choice.location.access.withDirectory(choice.location.capability) { lease in
-                try lease.withDescriptor { _ in
-                    guard choice.scope.created(request: request) else { throw FileAccessFailure.revoked }
-                    return try SecurityScopedBookmarks.bookmarkForReadSelection(choice.location.url)
-                }
-            }
-        }
+        let access = CreatedReadAccess(owner: self, choice: choice, request: request)
+        work(result) { try access.resolve() }
     }
     private func attachmentSessionIsCurrent(_ handle: UInt64, _ epoch: UInt64) -> Bool {
         Self.sessionIsCurrent(host: host, handle: handle, epoch: epoch)
@@ -1460,7 +1647,8 @@ class CoreBridge {
                   activeSession == nil, local == nil, let source = binding else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
             }
-            recoveryReadScope?.close(); recoveryReadScope = nil
+            let withdrawn = withdraw(&recoveryReadScope) { $0.close() }
+            guard withdrawn == KL_OK else { respondScopeWithdrawal(withdrawn, result); return }
             guard let workspace, let sourceID else {
                 result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
                 return
@@ -1478,8 +1666,7 @@ class CoreBridge {
         case "closeRecoveryReadScope":
             guard let registration = args["registration"] as? UInt64,
                   let scope = recoveryReadScope, scope.registration == registration else { result(false); return }
-            recoveryReadScope = nil
-            respondScopeWithdrawal(scope.close(), result)
+            respondScopeWithdrawal(withdraw(&recoveryReadScope) { $0.close() }, result)
         case "entryMetadata":
             guard args["host"] as? UInt64 == host,
                   args["selection"] as? String == selectionID,
@@ -1511,12 +1698,9 @@ class CoreBridge {
                 result(FlutterError(code: "invalid", message: "文件选择无效", details: nil)); return
             }
             if let candidate = openCandidate, candidate.selection == selection {
-                let status = candidate.intent.discard()
-                guard status == KL_OK || status == KL_STALE_EPOCH else {
-                    result(failure(NativeCoreFailure(status: status))); return
-                }
-                replaceLocationIntent()
-                result(true); return
+                let status = invalidateLocationIntent()
+                if status == KL_OK { result(true) } else { result(failure(NativeCoreFailure(status: status))) }
+                return
             }
             let pendingStatus = retrySourceRetirement(selection)
             if pendingStatus != KL_NOT_FOUND {
@@ -1527,7 +1711,7 @@ class CoreBridge {
             guard selection == selectionID else {
                 result(false); return
             }
-            let status = reset(.release)
+            let status = reset(UInt32(KL_DEPART_RELEASE))
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "vaultMetadataDirectory":
@@ -1592,7 +1776,8 @@ class CoreBridge {
             }
             do { try finishPendingSelectionRevocation() }
             catch { result(failure(error)); return }
-            let intent = replaceLocationIntent()
+            let intent: LocationIntent
+            do { intent = try replaceLocationIntent() } catch { result(failure(error)); return }
             work(result, publish: { payload in
                 guard self.locationIntent === intent else { throw FileAccessFailure.revoked }
                 guard let read = payload as? NativeRecoveryWorkspace.RecentReadSelection else { throw FileAccessFailure.invalidGrant }
@@ -1612,13 +1797,13 @@ class CoreBridge {
                   let choice = creationSelection, choice.attempt == attempt else { result(false); return }
             let status = endCreation(choice)
             if openCandidate?.creation?.choice === choice {
-                replaceLocationIntent()
+                let withdrawal = invalidateLocationIntent()
+                if withdrawal != KL_OK { result(failure(NativeCoreFailure(status: withdrawal))); return }
             }
             respondScopeWithdrawal(status, result)
         case "clearSensitiveClipboard":
             revokePrivacyContext()
-            clearClipboard()
-            result(true)
+            result(clearClipboard())
         case "openPreparedWebsite":
             guard Set(args.keys) == Set(["host", "handle", "epoch", "ticket"]),
                   args["host"] as? UInt64 == host,
@@ -1644,8 +1829,7 @@ class CoreBridge {
         case "closeAttachmentExportScope":
             guard let scope = attachmentExportScope, args["host"] as? UInt64 == host,
                   args["registration"] as? UInt64 == scope.registration else { result(false); return }
-            let status = scope.close()
-            attachmentExportScope = nil
+            let status = withdraw(&attachmentExportScope) { $0.close() }
             respondScopeWithdrawal(status, result)
         case "selectVaultWriteScope": selectVaultWriteScope(args, result)
         case "adoptEditingAuthorization": adoptEditingAuthorization(args, result)
@@ -1698,7 +1882,8 @@ class CoreBridge {
                   let original = originalFileAccess(sourceID: sourceID, requireWritable: false) else {
                 result(FlutterError(code: "stale", message: "请重新打开密码库后重试", details: nil)); return
             }
-            recoveryCleanupCapability = nil
+            let withdrawn = withdraw(&recoveryCleanupCapability) { $0.scope.close() }
+            guard withdrawn == KL_OK else { respondScopeWithdrawal(withdrawn, result); return }
             work(result, publish: { payload in
                 guard let capability = payload as? RecoveryCleanupCapability else { throw FileAccessFailure.unavailable }
                 self.recoveryCleanupCapability = capability
@@ -1715,8 +1900,7 @@ class CoreBridge {
                   args["registration"] as? UInt64 == capability.scope.registration else {
                 result(false); return
             }
-            recoveryCleanupCapability = nil
-            respondScopeWithdrawal(capability.scope.close(), result)
+            respondScopeWithdrawal(withdraw(&recoveryCleanupCapability) { $0.scope.close() }, result)
         case "requestQuit":
             guard let delegate = NSApp.delegate as? AppDelegate else {
                 result(FlutterMethodNotImplemented); return
@@ -1739,8 +1923,8 @@ class CoreBridge {
                   epoch == activeSession.epoch else { result(false); return }
             // Rust has revoked this exact result. Clear only its platform view;
             // do not lock other sessions that may have been created meanwhile.
-            revokeSessionPresentation(invalidatePending: false)
-            result(true)
+            let status = sessionLock(full: false)
+            if status == KL_OK { result(true) } else { result(failure(NativeCoreFailure(status: status))) }
         case "endRestoreUnlockScope":
             let keys = Set(args.keys)
             guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
@@ -1755,7 +1939,7 @@ class CoreBridge {
             respondScopeWithdrawal(closeRestoreUnlockScope(), result)
         case "prepareUnlock":
             withUnlockFileScope(args, result) { selection, source, ticket, register in
-                self.retireUnlockScopes()
+                try self.retireUnlockScopes()
                 // The attempt owns a Rust receipt even without a write grant.
                 let attempt = try NativeUnlockAttemptRegistration(host: self.host, source: source)
                 let scope = try register?()
@@ -1770,7 +1954,7 @@ class CoreBridge {
                 guard let register else {
                     throw FlutterUnlockScopeError.recoveryPermission
                 }
-                self.retireUnlockScopes()
+                try self.retireUnlockScopes()
                 let scope = try register()
                 self.restoreUnlockSelection = RestoreUnlockSelection(ticket: ticket, selection: selection, scope: scope)
                 return ["registration": scope.registration]
@@ -1811,8 +1995,7 @@ class CoreBridge {
                     (args["registration"] as? UInt64).map({ $0 == choice.scope?.registration }) == true else {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
-            closeOrdinaryUnlockScope()
-            result(true)
+            respondScopeWithdrawal(closeOrdinaryUnlockScope(), result)
         case "activateUnlocked":
             guard let ticket = args["ticket"] as? String,
                   let selection = args["selection"] as? String, selectionID == selection,

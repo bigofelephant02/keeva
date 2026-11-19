@@ -163,7 +163,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         }
     }
 
-    private func resolveIdentity(_ url: URL, create: Bool, publication: LocationPublication?) throws -> Data {
+    func resolveIdentity(_ url: URL, create: Bool, publication: LocationPublication?) throws -> Data {
         guard url.isFileURL, url.host == nil || url.host == "" || url.host == "localhost" else {
             throw FileAccessFailure.invalidGrant
         }

@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply() {
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::{cell::Cell, future::ready};
 
         for live_at_start in [false, true] {
@@ -384,7 +384,7 @@ where
 mod credential_tests {
     use super::prepare_credentials;
     use crate::api::{BridgeCredentialPreparationError as Error, BridgeSavePhase, BridgeSaveState};
-    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use futures::executor::block_on;
     use std::{cell::Cell, future::ready};
 
     #[test]

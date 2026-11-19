@@ -243,6 +243,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     session: sessionController,
     isWindowActive: () => mounted,
     files: vaultLocations,
+    releaseCreation: (ticket) async {
+      final access = ref.read(platformServicesProvider).vaultCreationAccess;
+      if (access == null) throw UnimplementedError('Missing creation grant release');
+      await access.close(ticket);
+      return true;
+    },
     history: ref.read(platformServicesProvider).recentHistory,
     resolveCreated: (created) async => created,
     prepareReplacement: prepareVaultReplacement,
@@ -1485,19 +1491,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   void dispatchWindowEvent(VaultWindowEvent event) {
     if (!mounted) return;
-    if (event == VaultWindowEvent.connectionInterrupted ||
-        event == VaultWindowEvent.lockUnconfirmed) {
-      sessionController.requireReopeningAfterConnectionLoss();
-    }
     switch (event) {
       case VaultWindowEvent.systemLock:
-        unawaited(_lockWindow(inspectRecovery: true));
+        unawaited(_lockWindow(inspectRecovery: true, hostReceipt: true));
       case VaultWindowEvent.sessionRetired:
+        unawaited(_lockWindow(inspectRecovery: false));
       case VaultWindowEvent.connectionInterrupted:
-        retireToAuthentication();
       case VaultWindowEvent.lockUnconfirmed:
-        retireToAuthentication();
-        setState(() => error = sessionController.unconfirmedLock().message);
+        unawaited(_lockWindow(inspectRecovery: false, hostReceipt: false));
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
@@ -1662,7 +1663,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     await sessionController.submitPassword(() => _vaultEntry.unlock(secret));
   }
 
-  Future<void> _unlockScopedWithPassword(String password) {
+  Future<PublishedVaultUnlock?> _unlockScopedWithPassword(String password) {
     late final access = ref.read(platformServicesProvider).requireVaultUnlockAccess();
     return unlockScopedVault(
       usingPassword: true,
@@ -1681,12 +1682,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Future<void> unlockScopedVault({
+  Future<PublishedVaultUnlock?> unlockScopedVault({
     required bool usingPassword,
     required VaultAuthentication authenticate,
     required VaultAuthentication? authenticateRecovery,
   }) async {
-    if (!sessionController.canAuthenticateSelection) return;
+    if (!sessionController.canAuthenticateSelection) return null;
     final selection = sourceSelection;
     final started = sessionController.advanceKeepingWorkspace();
     try {
@@ -1746,12 +1747,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 : null,
           ),
         );
-        if (result == null) return;
+        if (result == null) return null;
         final message = result.recoveredSave
             ?.messageAfterInitialization(recoveryEditingReadFailure);
         if (result.isCurrent() && message != null) {
           setState(() => error = message);
         }
+        return result;
       } on RecoveredWorkspaceInitializationFailure catch (issue) {
         if (issue.isCurrent()) setState(() => error = issue.message);
       } on PlatformException catch (issue) {
@@ -2123,7 +2125,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  PlatformException? retireToAuthentication() {
+  FutureOr<PlatformException?> retireToAuthentication() {
     try {
       return _vaultEntry.retirement.retire(retainSelection: true);
     } finally {
@@ -2145,10 +2147,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> _lockWindow({
     required bool inspectRecovery,
+    bool? hostReceipt,
     Future<void> Function()? revoke,
   }) async {
     await sessionController.finishLock(
       retire: retireToAuthentication,
+      hostReceipt: hostReceipt,
       isWindowActive: () => mounted,
       revoke: revoke,
       onRevoking: (revoking) => setState(() => busy = revoking),

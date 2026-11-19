@@ -1184,7 +1184,7 @@ pub async fn retry_attachment_retirements(
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
     owner:
-        flutter_rust_bridge::for_generated::futures::lock::Mutex<super::attachment_handoff::Owner>,
+        futures::lock::Mutex<super::attachment_handoff::Owner>,
 }
 
 impl BridgeAttachmentHandoff {
@@ -1994,7 +1994,7 @@ pub enum BridgePreferenceEffect {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgePreferencePresentation {
-    state: flutter_rust_bridge::for_generated::futures::lock::Mutex<
+    state: futures::lock::Mutex<
         super::app_preferences::Presentation,
     >,
 }
@@ -3733,7 +3733,7 @@ mod tests {
     #[test]
     fn unlock_refresh_failure_does_not_prepare_or_authenticate() {
         use super::{BridgeUnlockPreflight as Preflight, BridgeUnlockWorkflowResult as Outcome};
-        let result = flutter_rust_bridge::for_generated::futures::executor::block_on(
+        let result = futures::executor::block_on(
             super::run_unlock_workflow(
                 true,
                 || Box::pin(async { Preflight::Failed }),
@@ -4807,7 +4807,17 @@ pub struct BridgeDocumentSource {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeDocumentSourceOwner {
-    owner: super::document_source_handoff::Owner,
+    owner: std::sync::Arc<super::document_source_handoff::Owner>,
+}
+
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeDocumentRetirement {
+    result: futures::future::Shared<futures::future::BoxFuture<'static, Result<(), BridgeReadError>>>,
+}
+impl BridgeDocumentRetirement {
+    pub async fn confirmation(&self) -> Result<(), BridgeReadError> {
+        self.result.clone().await
+    }
 }
 
 impl BridgeDocumentSourceOwner {
@@ -4816,6 +4826,11 @@ impl BridgeDocumentSourceOwner {
         Self {
             owner: Default::default(),
         }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn creation_form(&self) -> Result<BridgeCreationForm, BridgeReadError> {
+        Ok(BridgeCreationForm { owner: self.owner.creation_form()? })
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -4834,17 +4849,44 @@ impl BridgeDocumentSourceOwner {
     }
 
     #[flutter_rust_bridge::frb(sync)]
-    pub fn retire(&self, retain: bool) -> Result<(), BridgeReadError> {
-        self.owner.retire(retain)
+    pub fn retire(
+        &self, retain: bool, selection: Option<String>, has_clipboard: bool,
+        clear: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+        release: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
+        release_creation: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
+    ) -> BridgeDocumentRetirement {
+        use futures::FutureExt;
+        let owner = self.owner.clone();
+        let retired = owner.retire(retain, selection);
+        let result = async move {
+            owner.finish_withdrawal(has_clipboard, false, retired.is_ok(), clear, release, release_creation).await
+        }.boxed().shared();
+        BridgeDocumentRetirement { result }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn selection_retirements(&self) -> BridgeSelectionRetirements {
+        BridgeSelectionRetirements { creation_owner: self.owner.clone(), ..BridgeSelectionRetirements::new() }
     }
 
     pub async fn adopt(
         &self,
         path: String,
+        has_clipboard: bool, clear: impl Fn() -> DartFnFuture<bool>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+        release_creation: impl Fn(String) -> DartFnFuture<bool>,
         selection: String,
         current: impl Fn() -> DartFnFuture<bool>,
-    ) -> Result<Option<BridgeDocumentSource>, BridgeReadError> {
-        self.owner.adopt(path, selection, current).await
+        present: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<(), BridgeReadError> {
+        if !current().await { return Ok(()) }
+        self.owner.finish_withdrawal(has_clipboard, true, true, clear, release, release_creation).await?;
+        if let Some(binding) = self.owner.adopt(path, selection, &current).await?
+            && (!current().await || !present().await)
+        {
+            self.owner.withdraw_active(binding.host)?;
+        }
+        Ok(())
     }
 }
 
@@ -5111,6 +5153,7 @@ pub enum BridgeCreationOutcome {
     SelectAnother,
     OpenCreated,
     CheckDestination,
+    CreatedNeedsOpen,
 }
 #[derive(Clone)]
 pub struct BridgeCreationScope {
@@ -5119,6 +5162,9 @@ pub struct BridgeCreationScope {
     pub selection: Option<String>,
     pub ticket: String,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeCreationGrantSource { Current, Saved, SelectedDirectory }
+
 pub struct BridgeCreationScopeReply {
     pub scope: Option<BridgeCreationScope>,
     pub error: Option<String>,
@@ -5146,7 +5192,7 @@ pub async fn submit_creation_flow(
     title: String,
     password: String,
     open: impl Fn(String, String) -> DartFnFuture<BridgeCreationScopeReply>,
-    renew: impl Fn(u64, u64, String) -> DartFnFuture<BridgeCreationScopeReply>,
+    renew: impl Fn(u64, u64, String, BridgeCreationGrantSource) -> DartFnFuture<BridgeCreationScopeReply>,
     activate: impl Fn(BridgeVaultCreationReceipt, String) -> DartFnFuture<BridgeCreatedLocationReply>,
     close: impl Fn(String) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
@@ -5158,6 +5204,7 @@ pub async fn submit_creation_flow(
 }
 pub struct BridgeCreationFormSelection {
     pub selection: Option<String>,
+    pub failure: Option<String>,
 }
 #[derive(Clone)]
 pub struct BridgeCreationFormAttempt {
@@ -5168,7 +5215,7 @@ pub struct BridgeCreationFormAttempt {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeCreationForm {
-    owner: crate::creation_flow::FormOwner,
+    owner: std::sync::Arc<crate::creation_flow::FormOwner>,
 }
 impl BridgeCreationForm {
     #[flutter_rust_bridge::frb(sync)]
@@ -5197,9 +5244,10 @@ impl BridgeCreationForm {
         submit: impl Fn(BridgeCreationFormAttempt) -> DartFnFuture<BridgeCreationOutcome>,
         release: impl Fn(String) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
+        transfer: impl Fn() -> DartFnFuture<Option<String>>,
     ) -> Result<Option<BridgeCreationOutcome>, BridgeVaultCreationError> {
         self.owner
-            .run(can_resume, prepare, submit, release, is_current)
+            .run(can_resume, prepare, submit, release, is_current, transfer)
             .await
     }
 }
@@ -5778,26 +5826,6 @@ pub enum BridgeWindowLockOutcome {
     Unconfirmed,
 }
 
-pub async fn finish_window_lock(
-    local_revoked: bool,
-    requires_host_confirmation: bool,
-    revoke_host: impl Fn() -> DartFnFuture<bool>,
-    is_current: impl Fn() -> DartFnFuture<bool>,
-) -> BridgeWindowLockOutcome {
-    use BridgeWindowLockOutcome::*;
-    if !is_current().await {
-        return Revoked;
-    }
-    if !local_revoked {
-        return Unconfirmed;
-    }
-    let confirmed = !requires_host_confirmation || revoke_host().await;
-    if !is_current().await {
-        return Revoked;
-    }
-    if confirmed { Locked } else { Unconfirmed }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BridgeSubmittedSaveResult {
     Complete,
@@ -5807,24 +5835,38 @@ pub enum BridgeSubmittedSaveResult {
 }
 
 pub async fn finish_submitted_save(
-    host: u64,
-    session: u64,
-    epoch: u64,
+    scope: Option<BridgeEditingSessionIdentity>,
+    workspace_available: bool,
     expected_revision: Option<u64>,
     observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
     save: impl Fn(u64) -> DartFnFuture<BridgeSubmittedSaveResult>,
+    conflict: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeSubmittedSaveResult, BridgeReadError> {
-    super::save_handoff::finish_submitted(
-        host,
-        session,
-        epoch,
+    use BridgeSubmittedSaveResult as Outcome;
+    if !is_current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    let Some(scope) = scope else {
+        return Ok(Outcome::Complete);
+    };
+    if !workspace_available {
+        return Ok(Outcome::Cancelled);
+    }
+    let result = super::save_handoff::finish_submitted(
+        scope.host,
+        scope.session,
+        scope.epoch,
         expected_revision,
         observe,
         save,
-        is_current,
+        &is_current,
     )
-    .await
+    .await?;
+    if result == Outcome::Conflict && is_current().await && conflict().await {
+        return Ok(Outcome::Cancelled);
+    }
+    Ok(result)
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -5888,19 +5930,292 @@ pub struct BridgeSourceAdoption {
     pub previous: Option<String>,
 }
 
+/// Session-scoped OS-grant ownership. A UI label is never evidence of a grant.
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeWindowSelection {
+    state: std::sync::Mutex<Option<(String, bool)>>,
+    lock: std::sync::Mutex<crate::document_source_handoff::WindowLock>,
+}
+
+impl BridgeWindowSelection {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self {
+            state: Default::default(),
+            lock: Default::default(),
+        }
+    }
+
+    fn lock_state(&self) -> std::sync::MutexGuard<'_, crate::document_source_handoff::WindowLock> {
+        self.lock.lock().unwrap_or_else(|err| err.into_inner())
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn connection_interrupted(&self) -> bool {
+        self.lock_state().interrupted()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn permits_authentication(&self) -> bool {
+        let permits = self.lock_state().permits_authentication();
+        permits && self.selected().is_some()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn record_lock_receipt(&self, confirmed: bool) {
+        self.lock_state().observe(Some(confirmed));
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn begin_lock(&self, host_receipt: Option<bool>) -> Result<u64, BridgeReadError> {
+        self.lock_state().begin(host_receipt)
+    }
+
+    pub async fn finish_lock(
+        &self, ticket: u64, host_receipt: Option<bool>, requires_host_confirmation: bool,
+        retire: impl Fn() -> DartFnFuture<bool>,
+        revoke_host: impl Fn() -> DartFnFuture<bool>,
+        inspect: impl Fn() -> DartFnFuture<()>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> BridgeWindowLockOutcome {
+        use BridgeWindowLockOutcome::*;
+        if !self.lock_state().owns(ticket) { return Revoked; }
+        let local = retire().await;
+        if !is_current().await || !self.lock_state().owns(ticket) { return Revoked; }
+        let confirmed = match host_receipt {
+            Some(receipt) => receipt,
+            None => !requires_host_confirmation || revoke_host().await,
+        };
+        if !is_current().await { return Revoked; }
+        let outcome = self.lock_state().finish(ticket, local && confirmed);
+        if outcome == Locked { inspect().await; }
+        outcome
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn selected(&self) -> Option<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .as_ref()
+            .map(|(id, _)| id.clone())
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn retained(&self) -> Option<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .as_ref()
+            .filter(|(_, owned)| *owned)
+            .map(|(id, _)| id.clone())
+    }
+
+    /// Record a transport observation without granting ownership. Reset clears an
+    /// invalidated reference; a repeated observation preserves its existing grant.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn observe(&self, selection: Option<String>) {
+        let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        if selection.is_none() { self.lock_state().reopened(); }
+        if state.as_ref().map(|(id, _)| id) != selection.as_ref() {
+            *state = selection.map(|id| (id, false));
+        }
+    }
+
+    /// Publication follows successful native adoption. Refresh can only
+    /// reaffirm an existing grant and cannot adopt another candidate.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn publish(&self, selection: String, refresh: bool) -> Result<(), BridgeReadError> {
+        let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        if selection.is_empty() {
+            return Err(BridgeReadError::InvalidArgument);
+        }
+        if refresh
+            && !state
+                .as_ref()
+                .is_some_and(|(id, owned)| *owned && id == &selection)
+        {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        if !refresh { self.lock_state().reopened(); }
+        *state = Some((selection, true));
+        Ok(())
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn release_observed(&self, selection: String) -> bool {
+        let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        if !state
+            .as_ref()
+            .is_some_and(|(id, owned)| !*owned && id == &selection)
+        {
+            return false;
+        }
+        *state = None;
+        true
+    }
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeSelectionRetirements {
+    creation_owner: std::sync::Arc<super::document_source_handoff::Owner>,
+    intents: std::sync::Mutex<super::document_source_handoff::SelectionIntents>,
     pending: std::sync::Mutex<std::collections::BTreeSet<String>>,
-    serial: flutter_rust_bridge::for_generated::futures::lock::Mutex<()>,
+    serial: futures::lock::Mutex<()>,
 }
 
 impl BridgeSelectionRetirements {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
         Self {
+            creation_owner: Default::default(),
+            intents: Default::default(),
             pending: Default::default(),
             serial: Default::default(),
         }
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn creation_form(&self) -> Result<BridgeCreationForm, BridgeReadError> {
+        Ok(BridgeCreationForm { owner: self.creation_owner.creation_form()? })
+    }
+
+    fn intents(
+        &self,
+    ) -> std::sync::MutexGuard<'_, super::document_source_handoff::SelectionIntents> {
+        self.intents
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn start_restore(&self, window: i64) -> Result<u64, BridgeReadError> {
+        let mut state = self.intents();
+        state.startup = state
+            .startup
+            .checked_add(1)
+            .ok_or(BridgeReadError::ResourceLimit)?;
+        state.startup_manual = state.manual;
+        state.startup_window = window;
+        Ok(state.startup)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn latest_restore(&self, ticket: u64) -> bool {
+        self.intents().startup == ticket
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn restore_current(&self, ticket: u64) -> bool {
+        self.intents().owns_startup(ticket)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn can_restore(
+        &self,
+        ticket: u64,
+        window: i64,
+        active: bool,
+        retained: bool,
+        can_reopen: bool,
+    ) -> bool {
+        let state = self.intents();
+        state.owns_startup(ticket)
+            && active
+            && state.startup_window == window
+            && !retained
+            && can_reopen
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn selection_intent(
+        &self,
+        resume: bool,
+        previous: Option<u64>,
+        startup: Option<u64>,
+    ) -> Result<Option<u64>, BridgeReadError> {
+        let mut state = self.intents();
+        if let Some(ticket) = startup {
+            return Ok((!resume && state.owns_startup(ticket)).then_some(state.manual));
+        }
+        if resume {
+            return Ok(previous.filter(|&id| id != 0 && id == state.manual));
+        }
+        state.manual = state
+            .manual
+            .checked_add(1)
+            .ok_or(BridgeReadError::ResourceLimit)?;
+        Ok(Some(state.manual))
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn selection_current(&self, intent: u64, startup: Option<u64>) -> bool {
+        let state = self.intents();
+        state.manual == intent && startup.is_none_or(|ticket| state.owns_startup(ticket))
+    }
+
+    /// Both a picker and a stored reference enter the same open sequence.
+    /// Only the exact unretained late grant is eligible for retirement.
+    pub async fn open_replacement(
+        &self,
+        intent: u64,
+        startup: Option<u64>,
+        current: impl Fn() -> DartFnFuture<bool>,
+        retained: impl Fn(String) -> DartFnFuture<bool>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+        prepare: impl Fn() -> DartFnFuture<bool>,
+        release_creation: impl Fn(String) -> DartFnFuture<bool>,
+        choose: impl Fn() -> DartFnFuture<Option<String>>,
+        adopt: impl Fn(String) -> DartFnFuture<bool>,
+    ) -> Result<bool, BridgeReadError> {
+        if !self
+            .prepare_replacement(intent, startup, &current, &retained, &release, prepare)
+            .await?
+        {
+            return Ok(false);
+        }
+        let withdrawn = self.creation_owner.withdraw_creation(release_creation).await;
+        if !self.selection_current(intent, startup) || !current().await {
+            return Ok(false);
+        }
+        withdrawn?;
+        let Some(selection) = choose().await else {
+            return Ok(false);
+        };
+        if !self.selection_current(intent, startup) || !current().await {
+            if self.release(selection, retained, release).await == Some(false) {
+                return Err(BridgeReadError::RetirementUnconfirmed);
+            }
+            return Ok(false);
+        }
+        // The selected-source handoff owns retirement once adoption starts.
+        Ok(adopt(selection).await && self.selection_current(intent, startup) && current().await)
+    }
+
+    pub async fn prepare_replacement(
+        &self,
+        intent: u64,
+        startup: Option<u64>,
+        current: impl Fn() -> DartFnFuture<bool>,
+        retained: impl Fn(String) -> DartFnFuture<bool>,
+        release: impl Fn(String) -> DartFnFuture<bool>,
+        prepare: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<bool, BridgeReadError> {
+        if !self.selection_current(intent, startup) || !current().await {
+            return Ok(false);
+        }
+        let retired = self
+            .retry(intent, startup, &current, retained, release)
+            .await;
+        if !self.selection_current(intent, startup) || !current().await {
+            return Ok(false);
+        }
+        match retired {
+            Some(true) => (),
+            Some(false) => return Err(BridgeReadError::RetirementUnconfirmed),
+            None => return Ok(false),
+        }
+        Ok(prepare().await && self.selection_current(intent, startup) && current().await)
     }
 
     pub async fn release(
@@ -5920,8 +6235,10 @@ impl BridgeSelectionRetirements {
         self.release_one(selection, &retained, &release).await
     }
 
-    pub async fn retry(
+    async fn retry(
         &self,
+        intent: u64,
+        startup: Option<u64>,
         current: impl Fn() -> DartFnFuture<bool>,
         retained: impl Fn(String) -> DartFnFuture<bool>,
         release: impl Fn(String) -> DartFnFuture<bool>,
@@ -5933,14 +6250,14 @@ impl BridgeSelectionRetirements {
             .unwrap_or_else(|error| error.into_inner())
             .clone();
         for selection in pending {
-            if !current().await {
+            if !self.selection_current(intent, startup) || !current().await {
                 return None;
             }
             if self.release_one(selection, &retained, &release).await == Some(false) {
                 return Some(false);
             }
         }
-        current().await.then_some(true)
+        (self.selection_current(intent, startup) && current().await).then_some(true)
     }
 
     async fn release_one(
@@ -5986,26 +6303,27 @@ pub async fn reload_selected_source(
     adopt: impl Fn() -> DartFnFuture<bool>,
     release: impl Fn(String) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
-) -> BridgeSourceReloadOutcome {
+) -> Result<BridgeSourceReloadOutcome, BridgeReadError> {
     use BridgeSourceReloadOutcome::*;
 
     let current = is_current().await;
     let Some(selection) = selection.filter(|selection| !selection.is_empty()) else {
-        return if current {
+        return Ok(if current {
             MissingSelection
         } else {
             NotAdopted
-        };
+        });
     };
+    let mut retired = true;
     let outcome = if current {
         match read(selection.clone()).await {
             Some(actual) if actual == selection => {
                 // The adoption entry owns an exact candidate, including the
                 // release when its UI or source has already been withdrawn.
-                return if adopt().await { Adopted } else { NotAdopted };
+                return Ok(if adopt().await { Adopted } else { NotAdopted });
             }
             Some(actual) => {
-                release(actual).await;
+                retired = release(actual).await;
                 if is_current().await {
                     DifferentSelection
                 } else {
@@ -6018,9 +6336,13 @@ pub async fn reload_selected_source(
         NotAdopted
     };
     if owns_selection {
-        release(selection).await;
+        retired &= release(selection).await;
     }
-    outcome
+    if retired {
+        Ok(outcome)
+    } else {
+        Err(BridgeReadError::RetirementUnconfirmed)
+    }
 }
 
 pub async fn run_selected_source_handoff(
@@ -6030,32 +6352,60 @@ pub async fn run_selected_source_handoff(
     release: impl Fn(String) -> DartFnFuture<bool>,
     remember: impl Fn() -> DartFnFuture<bool>,
     should_remember: bool,
+    refresh: bool,
+    retained: impl Fn() -> DartFnFuture<Option<String>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
-) -> bool {
+) -> Result<bool, BridgeReadError> {
+    if refresh && is_current().await && retained().await.as_deref() != Some(selection.as_str()) {
+        return Err(if release(selection).await {
+            BridgeReadError::StaleEpoch
+        } else {
+            BridgeReadError::RetirementUnconfirmed
+        });
+    }
+    let mut retired = true;
     let accepted = if is_current().await && prepare().await && is_current().await {
         let result = adopt().await;
         if let Some(previous) = result.previous.filter(|previous| previous != &selection) {
-            release(previous).await;
+            retired = release(previous).await;
         }
-        if result.committed && should_remember && is_current().await {
+        if result.committed && retired && should_remember && is_current().await {
             remember().await;
         }
         result.committed
     } else {
         false
     };
-    release(selection).await;
-    accepted && is_current().await
+    if !release(selection).await || !retired {
+        return Err(BridgeReadError::RetirementUnconfirmed);
+    }
+    Ok(accepted && is_current().await)
+}
+
+/// A previous source may disappear during the exact post-creation transfer.
+#[flutter_rust_bridge::frb(sync)]
+pub fn created_selection_current(
+    original: Option<String>,
+    observed: Option<String>,
+    created: String,
+) -> bool {
+    observed.is_none() || observed == original || observed.as_deref() == Some(&created)
+}
+
+pub struct BridgeCreatedAuthentication {
+    pub selection: String,
+    pub unlock: BridgeVaultUnlock,
 }
 
 pub async fn complete_created_source_handoff(
+    selection: String,
     adopt: impl Fn() -> DartFnFuture<bool>,
     close: impl Fn() -> DartFnFuture<bool>,
-    unlock: impl Fn() -> DartFnFuture<bool>,
+    unlock: impl Fn() -> DartFnFuture<Option<BridgeCreatedAuthentication>>,
     retained: impl Fn() -> DartFnFuture<bool>,
     selected: impl Fn() -> DartFnFuture<bool>,
-) -> bool {
-    super::creation_flow::complete_handoff(adopt, close, unlock, retained, selected).await
+) -> Result<bool, BridgeReadError> {
+    super::creation_flow::complete_handoff(&selection, adopt, close, unlock, retained, selected).await
 }
 
 /// Presentation metadata only; the selected reference and active leases remain

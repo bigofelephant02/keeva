@@ -62,11 +62,11 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
     deinit { close() }
     @discardableResult
     func close() -> UInt32 {
-        mutex.lock()
-        guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
-        closed = true
-        mutex.unlock()
-        return kl_restore_scope_unregister(host, registration)
+        mutex.lock(); defer { mutex.unlock() }
+        guard !closed else { return UInt32(KL_INVALID_HANDLE) }
+        let status = kl_restore_scope_unregister(host, registration)
+        closed = kl_scoped_release_status(status) == KL_OK
+        return status
     }
     private func requireOpen() throws {
         mutex.lock(); defer { mutex.unlock() }

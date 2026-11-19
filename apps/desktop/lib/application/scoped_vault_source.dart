@@ -15,13 +15,13 @@ VaultEntryBinding bindScopedVaultEntry({
   required PlatformServices Function() services,
   required bool Function() isWindowActive,
   required void Function() revokePresentation,
-  required Future<void> Function(String) unlock,
+  required Future<PublishedVaultUnlock?> Function(String) unlock,
   required void Function(PlatformException) onCreationFailure,
 }) => (
   opening: opening,
   busy: () => false,
   feedback: () => null,
-  unlock: unlock,
+  unlock: (password) async { await unlock(password); },
   unlockQuick: null,
   quickUnlockContext: null,
   prepareCreation: () async {

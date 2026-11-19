@@ -638,63 +638,14 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     Future<void> Function(bool Function() isCurrent)? onSaveConflict,
   }) async {
     bool current() => active && isCommandCurrent();
-    Object? failure;
-    try {
-      final outcome = await core.finishSubmittedSave(
-        host: BigInt.from(session.host),
-        session: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        expectedRevision: expectedRevision == null ? null : BigInt.from(expectedRevision),
-        isCurrent: () async => current(),
-        observe: (state) async {
-          if (!current()) return false;
-          onObserved?.call(state);
-          return true;
-        },
-        save: (revision) async {
-          try {
-            if (saveRevision != null) {
-              return await saveRevision(revision.toInt())
-                  ? core.BridgeSubmittedSaveResult.complete
-                  : core.BridgeSubmittedSaveResult.cancelled;
-            }
-            await saveWorkspace(
-              expectedRevision: revision.toInt(),
-              isCommandCurrent: current,
-            );
-            return core.BridgeSubmittedSaveResult.complete;
-          } catch (error) {
-            failure = error;
-            if (error is PlatformException && error.code == 'external_modification') {
-              return core.BridgeSubmittedSaveResult.conflict;
-            }
-            return core.BridgeSubmittedSaveResult.failed;
-          }
-        },
-      );
-      switch (outcome) {
-        case core.BridgeSubmittedSaveResult.complete:
-          return current();
-        case core.BridgeSubmittedSaveResult.cancelled:
-          return false;
-        case core.BridgeSubmittedSaveResult.conflict:
-          if (onSaveConflict == null) throw failure!;
-          if (current()) await onSaveConflict(current);
-          return false;
-        case core.BridgeSubmittedSaveResult.failed:
-          throw failure!;
-      }
-    } on core.BridgeReadError catch (error) {
-      throw switch (error) {
-        core.BridgeReadError.conflict =>
-          PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试'),
-        core.BridgeReadError.recoveryRequired =>
-          PlatformException(code: 'core_14', message: '上次修改仍需恢复，请锁定后重新解锁密码库。'),
-        core.BridgeReadError.commitUncertain =>
-          PlatformException(code: 'core_15', message: '无法确认修改已保存，请重新打开核对。'),
-        _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),
-      };
-    }
+    return finishSubmittedWindowSave(
+      session: session, workspaceAvailable: true, current: current, expectedRevision: expectedRevision,
+      observe: onObserved, conflict: onSaveConflict,
+      save: saveRevision ?? (revision) async {
+        await saveWorkspace(expectedRevision: revision, isCommandCurrent: current);
+        return true;
+      },
+    );
   }
 
   Future<core.BridgeSaveState> saveWorkspace({

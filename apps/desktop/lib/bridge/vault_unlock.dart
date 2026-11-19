@@ -41,11 +41,13 @@ class VaultUnlockReceipt {
   const VaultUnlockReceipt(
     this.session, {
     this.vaultName,
+    this.verifiedUnlock,
     this.writer,
     this.authority,
   });
 
   final BridgeUnlockState session;
+  final frb.BridgeVaultUnlock? verifiedUnlock;
   final String? vaultName;
   final int? writer, authority;
 }
@@ -544,6 +546,7 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
         editable: result.unlock.editable,
         selection: selection,
       ),
+      verifiedUnlock: result.unlock,
       vaultName: result.unlock.vaultName,
       writer: result.writer?.toInt(),
       authority: result.authority?.toInt(),

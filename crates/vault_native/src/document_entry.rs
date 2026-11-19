@@ -387,7 +387,7 @@ fn windows_transaction_preserves_an_external_write_after_the_final_read() {
 #[cfg(all(test, windows))]
 fn persisted_windows_recent(path: &std::path::Path) -> String {
     use crate::api;
-    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use futures::executor::block_on;
     use std::cell::RefCell;
 
     let store = tempfile::tempdir().unwrap();

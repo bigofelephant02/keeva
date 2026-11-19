@@ -571,6 +571,12 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
         const auto request = ReadIntegerArgument(call.arguments(), "request");
         if (host == selected.host && request == selected.registration) {
           if (call.method_name() == "renewCreationScope") {
+            const auto* source = StringArgument(call.arguments(), "source");
+            if (!source || *source != "current") {
+              // TODO: Supply a renewed directory grant for this destination.
+              result->NotImplemented();
+              return;
+            }
             result->Success(CreationScope(selected, *attempt));
             return;
           }

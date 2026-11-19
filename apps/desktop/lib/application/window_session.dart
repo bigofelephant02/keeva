@@ -12,10 +12,10 @@ import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
-    BridgeReadError, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
+    BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
     BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit, finishWindowLock, probeVaultSessionConnection,
+    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit,  probeVaultSessionConnection,
     runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
@@ -100,7 +100,7 @@ typedef WorkspaceAccessFactory = RustVaultWorkspaceAccess Function(
 /// Retires local state. A host confirmation identifies a source whose native
 /// window owns final revocation during application termination.
 typedef VaultSessionRetirement = ({
-  PlatformException? Function({required bool retainSelection}) retire,
+  FutureOr<PlatformException?> Function({required bool retainSelection}) retire,
   Future<void> Function()? confirmHost,
   RecoveryDirectoryAccess? Function()? readLockedRecovery,
 });
@@ -153,6 +153,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   @override
   void dispose() {
     _disposed = true;
+    _selection?.observe();
     super.dispose();
   }
 
@@ -176,19 +177,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   /// Opaque selection identity and its file label, retained while locked.
-  ({String id, String? filename})? _selection;
-  String? get selectedSource => _selection?.id;
-  String? get selectedFilename => _selection?.filename;
-  String? get retainedSelection =>
-      !_disposed && selectedFilename != null ? selectedSource : null;
+  BridgeWindowSelection? _selection;
+  String? _filename;
+  String? get selectedSource => _selection?.selected();
+  String? get selectedFilename => _filename;
+  String? get retainedSelection => _selection?.retained();
 
-  bool _connectionInterrupted = false;
-  bool get connectionInterrupted => _connectionInterrupted;
+  bool get connectionInterrupted => _selection?.connectionInterrupted() ?? false;
   bool get canAuthenticateSelection =>
-      !_disposed && !_connectionInterrupted && selectedSource != null;
+      !_disposed && (_selection?.permitsAuthentication() ?? false);
 
   void requireReopeningAfterConnectionLoss() {
-    _connectionInterrupted = true;
+    (_selection ??= BridgeWindowSelection()).recordLockReceipt(confirmed: false);
   }
 
   PlatformException unconfirmedLock() {
@@ -200,22 +200,41 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   Future<void> finishLock({
-    required PlatformException? Function() retire,
+    required FutureOr<PlatformException?> Function() retire,
+    bool? hostReceipt,
     required bool Function() isWindowActive,
     required Future<void> Function()? revoke,
     required void Function(bool) onRevoking,
     required void Function(PlatformException) onFailure,
     required Future<void> Function()? inspectRecovery,
   }) async {
-    final failure = retire();
-    final locked = value;
+    final owner = _selection ??= BridgeWindowSelection();
+    final ticket = owner.beginLock(hostReceipt: hostReceipt);
+    var locked = value;
     bool current() => !_disposed && isWindowActive() && identical(value, locked);
+    PlatformException? failure;
     Object? capabilityError;
     StackTrace? capabilityTrace;
-    final outcome = await finishWindowLock(
-      localRevoked: failure == null,
+    final outcome = await owner.finishLock(
+      ticket: ticket,
+      hostReceipt: hostReceipt,
       requiresHostConfirmation: revoke != null,
-      isCurrent: () async => current(),
+      isCurrent: current,
+      retire: () async {
+        if (!current()) return false;
+        try {
+          final reply = retire();
+          locked = value;
+          failure = await reply;
+          return failure == null;
+        } catch (error, trace) {
+          locked = value;
+          capabilityError = error;
+          capabilityTrace = trace;
+          return false;
+        }
+      },
+      inspect: () async { if (current()) await inspectRecovery?.call(); },
       revokeHost: () async {
         if (!current()) return false;
         onRevoking(true);
@@ -237,12 +256,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return;
       case BridgeWindowLockOutcome.unconfirmed:
         if (capabilityError is UnimplementedError) {
-          requireReopeningAfterConnectionLoss();
           Error.throwWithStackTrace(capabilityError!, capabilityTrace!);
         }
-        onFailure(failure ?? unconfirmedLock());
+        onFailure(failure ?? PlatformException(code: 'vault_revocation_unconfirmed',
+            message: '无法确认密码库已锁定，请重新打开密码库。'));
       case BridgeWindowLockOutcome.locked:
-        await inspectRecovery?.call();
+        return;
     }
   }
 
@@ -367,7 +386,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         isCurrent: () async => current(),
         confirm: () => platform(() => current() ? confirmExit(current) : Future.value(false)),
         retire: () => platform(() async {
-          final error = retirement.retire(retainSelection: false);
+          final error = await retirement.retire(retainSelection: false);
           if (error != null) throw error;
           return true;
         }),
@@ -429,15 +448,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     if (_disposed || !isCurrent()) return false;
     final window = value;
-    if (window.session == null) return true;
     final access = workspace;
-    if (access == null) return false;
-    return access.finishSubmittedChanges(
-      isCommandCurrent: () => !_disposed && isCurrent() && identical(value, window),
-      expectedRevision: expectedRevision,
-      onObserved: onObserved,
-      saveRevision: saveRevision,
-      onSaveConflict: onSaveConflict,
+    bool current() => !_disposed && isCurrent() && identical(value, window);
+    return finishSubmittedWindowSave(
+      session: window.session, workspaceAvailable: access != null,
+      current: current, expectedRevision: expectedRevision, observe: onObserved, conflict: onSaveConflict,
+      save: saveRevision ?? (revision) async {
+        await access!.saveWorkspace(expectedRevision: revision, isCommandCurrent: current);
+        return current();
+      },
     );
   }
 
@@ -854,11 +873,9 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     bool refreshing = false,
     VoidCallback? revokeCapabilities,
   }) {
+    (_selection ??= BridgeWindowSelection()).publish(selection: location.selection, refresh: refreshing);
     final selection = (id: location.selection, filename: location.name);
     if (refreshing) {
-      if (selectedSource != location.selection) {
-        throw StateError('A source refresh must retain the current selection');
-      }
       clearSession(
         selection: selection,
         preserveVaultTitle: true,
@@ -866,7 +883,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       );
       return;
     }
-    _connectionInterrupted = false;
     _clearSessionAndNavigation(selection: selection, revokeCapabilities: revokeCapabilities);
   }
 
@@ -892,8 +908,8 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }
 
   void clearReleasedCandidate(String selection) {
-    if (!_disposed && selectedSource == selection &&
-        selectedFilename == null && value.session == null) {
+    if (!_disposed && value.session == null &&
+        _selection?.releaseObserved(selection: selection) == true) {
       clearSession(selection: (id: null, filename: null));
     }
   }
@@ -936,7 +952,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         }
       }
     } finally {
-      if (!retainSelection) _connectionInterrupted = false;
       _clearSessionAndNavigation(
         revokePending: true,
         preserveVaultTitle: retainSelection,
@@ -957,7 +972,12 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) {
     if (selection != null) {
       final id = selection.id;
-      _selection = id == null ? null : (id: id, filename: selection.filename);
+      if (id != null) {
+        (_selection ??= BridgeWindowSelection()).observe(selection: id);
+      } else {
+        _selection?.observe();
+      }
+      _filename = selection.filename;
     }
     if (!preserveVaultTitle) _vaultTitle = null;
     _initializedWorkspace = null;

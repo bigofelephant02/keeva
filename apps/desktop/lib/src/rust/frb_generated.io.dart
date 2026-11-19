@@ -30,6 +30,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationFormPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_BridgeDocumentRetirementPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirementPtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_BridgeDocumentSourceOwnerPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwnerPtr;
 
@@ -49,6 +53,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   get rust_arc_decrement_strong_count_BridgeSelectionRetirementsPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirementsPtr;
 
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_BridgeWindowSelectionPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelectionPtr;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
@@ -61,6 +69,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeCreationForm
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeDocumentRetirement
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
     dynamic raw,
   );
 
@@ -95,6 +109,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeWindowSelection
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    dynamic raw,
+  );
+
+  @protected
   BridgeAttachmentHandoff
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
     dynamic raw,
@@ -103,6 +123,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeCreationForm
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeDocumentRetirement
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
     dynamic raw,
   );
 
@@ -133,6 +159,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeSelectionRetirements
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeWindowSelection
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
     dynamic raw,
   );
 
@@ -233,6 +265,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeCreatedAuthentication?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_created_authentication_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeQuickUnlockObservation?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     dynamic raw,
@@ -287,6 +325,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<BigInt> Function()
   dco_decode_DartFn_Inputs__Output_u_64_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<void> Function()
+  dco_decode_DartFn_Inputs__Output_unit_AnyhowException(dynamic raw);
 
   @protected
   FutureOr<BridgeCreationFormSelection?> Function(bool)
@@ -396,8 +438,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs_u_64_u_64_Output_bool_AnyhowException(dynamic raw);
 
   @protected
-  FutureOr<BridgeCreationScopeReply> Function(BigInt, BigInt, String)
-  dco_decode_DartFn_Inputs_u_64_u_64_String_Output_bridge_creation_scope_reply_AnyhowException(
+  FutureOr<BridgeCreationScopeReply> Function(
+    BigInt,
+    BigInt,
+    String,
+    BridgeCreationGrantSource,
+  )
+  dco_decode_DartFn_Inputs_u_64_u_64_String_bridge_creation_grant_source_Output_bridge_creation_scope_reply_AnyhowException(
     dynamic raw,
   );
 
@@ -413,6 +460,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeCreationForm
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeDocumentRetirement
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
     dynamic raw,
   );
 
@@ -447,6 +500,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeWindowSelection
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    dynamic raw,
+  );
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
@@ -476,6 +535,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeBackupLocationResult
   dco_decode_box_autoadd_bridge_backup_location_result(dynamic raw);
+
+  @protected
+  BridgeCreatedAuthentication
+  dco_decode_box_autoadd_bridge_created_authentication(dynamic raw);
 
   @protected
   BridgeCreatedLocation dco_decode_box_autoadd_bridge_created_location(
@@ -734,6 +797,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCreatedAuthentication dco_decode_bridge_created_authentication(
+    dynamic raw,
+  );
+
+  @protected
   BridgeCreatedLocation dco_decode_bridge_created_location(dynamic raw);
 
   @protected
@@ -748,6 +816,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationFormSelection dco_decode_bridge_creation_form_selection(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeCreationGrantSource dco_decode_bridge_creation_grant_source(
     dynamic raw,
   );
 
@@ -1339,6 +1412,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_bridge_backup_location_result(dynamic raw);
 
   @protected
+  BridgeCreatedAuthentication?
+  dco_decode_opt_box_autoadd_bridge_created_authentication(dynamic raw);
+
+  @protected
   BridgeCreatedLocation? dco_decode_opt_box_autoadd_bridge_created_location(
     dynamic raw,
   );
@@ -1535,6 +1612,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeDocumentRetirement
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeDocumentSourceOwner
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwner(
     SseDeserializer deserializer,
@@ -1565,6 +1648,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeWindowSelection
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeAttachmentHandoff
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
     SseDeserializer deserializer,
@@ -1573,6 +1662,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeCreationForm
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeDocumentRetirement
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
     SseDeserializer deserializer,
   );
 
@@ -1607,6 +1702,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeWindowSelection
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Object sse_decode_DartOpaque(SseDeserializer deserializer);
 
   @protected
@@ -1618,6 +1719,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeCreationForm
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeDocumentRetirement
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
     SseDeserializer deserializer,
   );
 
@@ -1648,6 +1755,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeSelectionRetirements
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeWindowSelection
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
     SseDeserializer deserializer,
   );
 
@@ -1685,6 +1798,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeBackupLocationResult
   sse_decode_box_autoadd_bridge_backup_location_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeCreatedAuthentication
+  sse_decode_box_autoadd_bridge_created_authentication(
     SseDeserializer deserializer,
   );
 
@@ -2011,6 +2130,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCreatedAuthentication sse_decode_bridge_created_authentication(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeCreatedLocation sse_decode_bridge_created_location(
     SseDeserializer deserializer,
   );
@@ -2027,6 +2151,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationFormSelection sse_decode_bridge_creation_form_selection(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeCreationGrantSource sse_decode_bridge_creation_grant_source(
     SseDeserializer deserializer,
   );
 
@@ -2812,6 +2941,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCreatedAuthentication?
+  sse_decode_opt_box_autoadd_bridge_created_authentication(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeCreatedLocation? sse_decode_opt_box_autoadd_bridge_created_location(
     SseDeserializer deserializer,
   );
@@ -3054,6 +3189,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    BridgeDocumentRetirement self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwner(
     BridgeDocumentSourceOwner self,
     SseSerializer serializer,
@@ -3089,6 +3231,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    BridgeWindowSelection self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeAttachmentHandoff(
     BridgeAttachmentHandoff self,
     SseSerializer serializer,
@@ -3098,6 +3247,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
     BridgeCreationForm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    BridgeDocumentRetirement self,
     SseSerializer serializer,
   );
 
@@ -3133,6 +3289,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements(
     BridgeSelectionRetirements self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    BridgeWindowSelection self,
     SseSerializer serializer,
   );
 
@@ -3249,6 +3412,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_created_authentication_AnyhowException(
+    FutureOr<BridgeCreatedAuthentication?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     FutureOr<BridgeQuickUnlockObservation?> Function() self,
     SseSerializer serializer,
@@ -3311,6 +3481,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs__Output_u_64_AnyhowException(
     FutureOr<BigInt> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs__Output_unit_AnyhowException(
+    FutureOr<void> Function() self,
     SseSerializer serializer,
   );
 
@@ -3447,8 +3623,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
-  sse_encode_DartFn_Inputs_u_64_u_64_String_Output_bridge_creation_scope_reply_AnyhowException(
-    FutureOr<BridgeCreationScopeReply> Function(BigInt, BigInt, String) self,
+  sse_encode_DartFn_Inputs_u_64_u_64_String_bridge_creation_grant_source_Output_bridge_creation_scope_reply_AnyhowException(
+    FutureOr<BridgeCreationScopeReply> Function(
+      BigInt,
+      BigInt,
+      String,
+      BridgeCreationGrantSource,
+    )
+    self,
     SseSerializer serializer,
   );
 
@@ -3466,6 +3648,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeCreationForm(
     BridgeCreationForm self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    BridgeDocumentRetirement self,
     SseSerializer serializer,
   );
 
@@ -3505,6 +3694,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    BridgeWindowSelection self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
@@ -3540,6 +3736,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_backup_location_result(
     BridgeBackupLocationResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_created_authentication(
+    BridgeCreatedAuthentication self,
     SseSerializer serializer,
   );
 
@@ -3916,6 +4118,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_created_authentication(
+    BridgeCreatedAuthentication self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_created_location(
     BridgeCreatedLocation self,
     SseSerializer serializer,
@@ -3936,6 +4144,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_creation_form_selection(
     BridgeCreationFormSelection self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_creation_grant_source(
+    BridgeCreationGrantSource self,
     SseSerializer serializer,
   );
 
@@ -4921,6 +5135,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_created_authentication(
+    BridgeCreatedAuthentication? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_created_location(
     BridgeCreatedLocation? self,
     SseSerializer serializer,
@@ -5250,6 +5470,40 @@ class RustLibWire implements BaseWire {
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirementPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_keeplune_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirementPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirementPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_keeplune_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirement =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentRetirementPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwner(
     ffi.Pointer<ffi.Void> ptr,
   ) {
@@ -5417,5 +5671,39 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirementsPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelectionPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_keeplune_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelectionPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelectionPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_keeplune_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelectionPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 }

@@ -233,7 +233,7 @@ mod tests {
     use super::*;
     #[test]
     fn history_save_retry_cannot_change_the_accepted_target() {
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::future::ready;
         let receipt = Receipt::default();
         let target = crate::api::BridgeHistoryMutationTarget {
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn failure_before_acceptance_cannot_request_a_save_retry() {
         use crate::api::{BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome};
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::future::{Ready, ready};
         let receipt = Receipt::default();
         let result = block_on(receipt.retry_confirmed(
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn failed_save_retries_only_the_accepted_draft_revision() {
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::{cell::Cell, future::ready};
 
         let receipt = Receipt::default();

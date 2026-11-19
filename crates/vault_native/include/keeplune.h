@@ -178,18 +178,78 @@ uint32_t kl_adopt_vault_source(uint64_t candidate, uint64_t source, uint64_t pre
  * this selection API, and must not retain the supplied context. */
 typedef uint32_t (*KlScopedSelectionEffect)(void *context);
 uint32_t kl_scoped_selection_begin(uint64_t *out_ticket);
+/* Scoped probe callbacks borrow context synchronously and do not unwind.
+ * header writes at most 12 bytes and sets count. identify writes 32 bytes.
+ * A stored expected identity forbids creating a missing locator record.
+ * Revocation between steps rejects the candidate. */
+typedef bool (*KlSelectionHeader)(void *, uint8_t *header, size_t *count);
+typedef bool (*KlSelectionIdentity)(void *, bool create, uint8_t *identity);
+uint32_t kl_scoped_selection_inspect(uint64_t ticket, const uint8_t *expected,
+    KlSelectionHeader header, KlSelectionIdentity identify, void *context);
 /* source and optional expected are 32-byte stable locator identities. */
 uint32_t kl_scoped_selection_ready(uint64_t ticket, const uint8_t *source, const uint8_t *expected);
 /* An optional creation receipt belongs to its own host, distinct from previous. */
 uint32_t kl_scoped_selection_prepare(uint64_t ticket, uint64_t previous,
     uint64_t creation_host, uint64_t creation_request,
     uint64_t creation_registration, uint64_t *out_host);
+/* Execute on a worker. Effects synchronously borrow their context; the
+ * adapter schedules CURRENT, RELEASE_CREATION and PUBLISH on its owner thread.
+ * SOURCE returns the registered handle. READ_LOCATION/RESTORE_WRITER report
+ * availability. Scoped probes distinguish an unavailable scope from read-only.
+ * PUBLISH compares the current host in kl_scoped_selection_commit before
+ * transferring the OS handles; its writable input is decided by Core. */
+typedef struct { uint64_t source; bool available; bool writable; } KlSelectionAccessFacts;
+enum { KL_SELECTION_CURRENT = 1, KL_SELECTION_RELEASE_CREATION, KL_SELECTION_SOURCE,
+    KL_SELECTION_READ_LOCATION, KL_SELECTION_STORE_LOCATION, KL_SELECTION_ATTACH_AUTH,
+    KL_SELECTION_RESTORE_WRITER, KL_SELECTION_PROBE_SCOPED, KL_SELECTION_PROBE_DIRECT,
+    KL_SELECTION_PUBLISH, KL_SELECTION_CLOSE_CREATION, KL_SELECTION_DROP_GRANTS, KL_SELECTION_RETIRED };
+typedef uint32_t (*KlSelectionAccessEffect)(void *, uint32_t, uint64_t, KlSelectionAccessFacts *);
+/* Cleanup attempts every withdrawal, even after failed admission, and
+ * returns the first unconfirmed withdrawal before the original outcome. */
+/* Lock all sessions, or detach only the native presentation of an already
+ * revoked exact unlock. All required effects are attempted synchronously on
+ * the owner thread, even after a cleanup error. The callback borrows context. */
+enum { KL_LOCK_SELECTION = 1, KL_LOCK_RECOVERY_CLEANUP, KL_LOCK_INVALIDATE_WORK,
+    KL_LOCK_RESTORE_SCOPE, KL_LOCK_CREATION_SCOPE, KL_LOCK_HIDE_SESSION, KL_LOCK_CLIPBOARD,
+    KL_LOCK_ORDINARY_UNLOCK, KL_LOCK_RECOVERY_READ, KL_LOCK_EDITING_AUTHORIZATION,
+    KL_LOCK_ATTACHMENT_READ, KL_LOCK_ATTACHMENT_OUTPUT, KL_LOCK_DROP_SOURCE };
+typedef uint32_t (*KlWindowLockEffect)(void *, uint32_t step);
+/* A missing exact registration is already retired. Other failures are retryable. */
+uint32_t kl_scoped_release_status(uint32_t status);
+uint32_t kl_scoped_authority_release_status(uint32_t status);
+uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t current,
+    KlWindowLockEffect effect, void *context);
+uint32_t kl_scoped_close_source_grants(KlWindowLockEffect effect, void *context);
+uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
+uint32_t kl_scoped_withdrawal_outcome(uint32_t primary, uint32_t first, uint32_t second);
+typedef uint32_t (*KlSelectionRelease)(void *, uint32_t step);
+/* Synchronous borrowed candidate effects. Failed replacement leaves out_ticket zero.
+ * A failed preparation is forwarded only after its exact resources are withdrawn. */
+uint32_t kl_scoped_replace_selection(uint64_t previous, uint64_t candidate, KlSelectionRelease release,
+    void *context, uint64_t *out_ticket);
+uint32_t kl_scoped_prepared_selection(uint64_t ticket, bool prepared, KlSelectionRelease release, void *context);
+uint32_t kl_scoped_selection_finish(uint64_t ticket, uint32_t result,
+    KlSelectionRelease release, void *context);
+/* Borrowed synchronous effects for an already published creation.
+ * LOOKUP returns OK for an identical prepared reference, NOT_FOUND for a
+ * fresh grant, STALE_EPOCH for an incompatible one. All other effects return
+ * status only. On failure, withdraw only capabilities for this receipt. */
+enum { KL_CREATED_LOOKUP = 1, KL_CREATED_BOOKMARK, KL_CREATED_BIND,
+       KL_CREATED_INSPECT, KL_CREATED_PUBLISH, KL_CREATED_WITHDRAW };
+uint32_t kl_scoped_created_location(uint64_t host, uint64_t request, uint64_t registration,
+    uint32_t (*effect)(void *, uint32_t), void *context);
+uint32_t kl_scoped_selection_activate(uint64_t ticket, uint64_t previous, bool capacity,
+    uint64_t creation_host, uint64_t creation_request, uint64_t registration,
+    KlSelectionAccessEffect effect, void *context);
 uint32_t kl_scoped_selection_commit(uint64_t ticket, uint64_t source, uint64_t current);
 uint32_t kl_scoped_selection_discard(uint64_t ticket);
 uint32_t kl_scoped_selection_revoke(uint64_t ticket);
 /* Full source withdrawal. A non-empty opaque selection matches an exact failed
  * release; no identifier allows retrying this host's pending withdrawal.
  * Exact retry returns KL_NOT_FOUND if the pending selection differs. */
+enum { KL_DEPART_TERMINATE, KL_DEPART_RELEASE, KL_DEPART_WINDOW_CLOSE, KL_DEPART_RETRY };
+uint32_t kl_scoped_source_departure(uint64_t host, const uint8_t *selection, size_t len,
+    uint32_t mode, KlWindowLockEffect effect, void *context, bool *notify);
 uint32_t kl_scoped_source_retire(uint64_t host, const uint8_t *selection, size_t len);
 uint32_t kl_scoped_source_retry_retirement(uint64_t host, const uint8_t *selection,
     size_t len, uint8_t platform_idle);

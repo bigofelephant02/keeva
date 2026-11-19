@@ -25,6 +25,7 @@ class _Files implements VaultCreationAccess {
 
   @override
   Future<VaultCreationScope?> renew({
+    required BridgeCreationGrantSource source,
     required int host,
     required int request,
     required String attempt,
@@ -61,6 +62,7 @@ class _Api extends SyntheticRustApi {
       BigInt,
       BigInt,
       String,
+      frb.BridgeCreationGrantSource,
     ) renew,
     required FutureOr<frb.BridgeCreatedLocationReply> Function(
       frb.BridgeVaultCreationReceipt,

@@ -295,8 +295,8 @@ pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(
 
 // Serialize OS grant operations across window presentations in this process.
 // The journal is persisted under the existing file lock before any release.
-pub(crate) static GRANTS: flutter_rust_bridge::for_generated::futures::lock::Mutex<()> =
-    flutter_rust_bridge::for_generated::futures::lock::Mutex::new(());
+pub(crate) static GRANTS: futures::lock::Mutex<()> =
+    futures::lock::Mutex::new(());
 
 pub(crate) async fn finish_retirements<F, R>(directory: &Path, release: F) -> Result<(), Error>
 where
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn failed_grant_release_retries_only_the_unconfirmed_reference() {
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::{cell::RefCell, future::ready};
 
         let root = tempfile::tempdir().unwrap();

@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn failed_platform_effect_is_retried_without_replaying_completed_effects() {
         use crate::api::BridgePreferenceEffect::*;
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::sync::atomic::{AtomicUsize, Ordering};
         let mut presentation = Presentation::default();
         let value = Preferences::default();

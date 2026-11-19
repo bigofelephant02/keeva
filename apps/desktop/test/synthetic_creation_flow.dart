@@ -16,7 +16,7 @@ class SyntheticCreationFlows {
   }
 
   core.BridgeCreationOutcome outcome(BigInt? flow, String? failure) {
-    if (['core_15', 'created_not_opened', 'creation_retirement_unconfirmed'].contains(failure)) {
+    if (['core_15', 'created_not_opened', 'creation_retirement_unconfirmed', 'retirementUnconfirmed'].contains(failure)) {
       return core.BridgeCreationOutcome.checkDestination;
     }
     final state = states[flow];
@@ -29,17 +29,18 @@ class SyntheticCreationFlows {
   }
 
   Future<void> close(BigInt flow, FutureOr<bool> Function(String) close) async {
-    final state = states.remove(flow);
+    final state = states[flow];
     if (state == null) return;
     final receipt = state.receipt;
     if (receipt != null) await api.crateApiCancelVaultCreation(hostHandle: receipt.host, request: receipt.request);
-    await close(state.ticket);
+    if (!await close(state.ticket)) throw core.BridgeVaultCreationError.commitUncertain;
+    states.remove(flow);
   }
 
   Future<core.BridgeCreationSubmission> submit({
     required BigInt flow, required String title, required String password,
     required FutureOr<core.BridgeCreationScopeReply> Function(String, String) open,
-    required FutureOr<core.BridgeCreationScopeReply> Function(BigInt, BigInt, String) renew,
+    required FutureOr<core.BridgeCreationScopeReply> Function(BigInt, BigInt, String, core.BridgeCreationGrantSource) renew,
     required FutureOr<core.BridgeCreatedLocationReply> Function(core.BridgeVaultCreationReceipt, String) activate,
     required FutureOr<bool> Function(String) close,
     required FutureOr<bool> Function() isCurrent,
@@ -104,6 +105,7 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
   core.BridgeCreationFormAttempt? _attempt;
   final _pending = <BigInt>{};
   bool _closed = false;
+  core.BridgeCreationOutcome? _terminal;
 
   @override
   void withdraw({required bool shuttingDown}) {
@@ -131,17 +133,28 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
   @override
   Future<core.BridgeCreationOutcome?> run({
     required bool canResume,
+    required FutureOr<String?> Function() transfer,
     required FutureOr<core.BridgeCreationFormSelection?> Function(bool) prepare,
     required FutureOr<core.BridgeCreationOutcome> Function(core.BridgeCreationFormAttempt) submit,
     required FutureOr<bool> Function(String) release,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (_closed || !await isCurrent()) return null;
+    if (_terminal != null) return _terminal;
+    if (!canResume && _attempt != null && flows.outcome(_attempt!.flow, null) == core.BridgeCreationOutcome.openCreated) {
+      await finish(release: release);
+      return _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
+    }
     final resume = canResume && _attempt != null;
     if (!resume) withdraw(shuttingDown: false);
     await _drain(release);
     final prepared = await prepare(resume);
     if (prepared == null || _closed || !await isCurrent()) return null;
+    if (prepared.failure != null) {
+      final outcome = flows.outcome(_attempt?.flow, prepared.failure);
+      if (outcome == core.BridgeCreationOutcome.checkDestination) _terminal = outcome;
+      return outcome;
+    }
     final host = _attempt?.host ?? api.crateApiCreateDocumentHost();
     final attempt = _attempt ??= core.BridgeCreationFormAttempt(
       host: host,
@@ -157,7 +170,18 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
     }.contains(result)) {
       await finish(release: release);
     }
-    return live ? result : null;
+    if (!live) return null;
+    if (result != core.BridgeCreationOutcome.opened) return result;
+    _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
+    final issue = await transfer();
+    await finish(release: release);
+    if (_closed) return null;
+    return _terminal = switch (issue) {
+      null => core.BridgeCreationOutcome.opened,
+      'retirementUnconfirmed' || 'creation_retirement_unconfirmed' || 'core_15' =>
+        core.BridgeCreationOutcome.checkDestination,
+      _ => core.BridgeCreationOutcome.createdNeedsOpen,
+    };
   }
 
   @override

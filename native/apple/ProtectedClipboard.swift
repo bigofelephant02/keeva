@@ -44,12 +44,17 @@ final class NativeProtectedClipboard {
     }
     init(board: NSPasteboard = .general) { self.board = board }
     deinit { clear() }
-    func clear() {
+    @discardableResult
+    func clear() -> Bool {
         cleared = false
         ticket = UUID()
         timer?.invalidate(); timer = nil
-        if let count, board.changeCount == count { board.clearContents() }
+        if let count, board.changeCount == count {
+            board.clearContents()
+            guard board.changeCount != count else { return false }
+        }
         count = nil
+        return true
     }
     fileprivate func expire(_ current: UUID) {
         guard current == ticket else { return }

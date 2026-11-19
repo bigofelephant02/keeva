@@ -477,10 +477,10 @@ fn editing_revision(
 pub(crate) async fn selected_editing(
     selection: Option<String>,
     session: Option<BridgeEditingSessionIdentity>,
-    select: impl Fn(String) -> flutter_rust_bridge::DartFnFuture<Option<BridgeSelectedEditingScope>>,
-    adopt: impl Fn(String, BridgeEditingAuthorization) -> flutter_rust_bridge::DartFnFuture<bool>,
-    close: impl Fn(u64, bool) -> flutter_rust_bridge::DartFnFuture<bool>,
-    current: impl Fn() -> flutter_rust_bridge::DartFnFuture<bool>,
+    select: impl Fn(String) -> futures::future::BoxFuture<'static, Option<BridgeSelectedEditingScope>>,
+    adopt: impl Fn(String, BridgeEditingAuthorization) -> futures::future::BoxFuture<'static, bool>,
+    close: impl Fn(u64, bool) -> futures::future::BoxFuture<'static, bool>,
+    current: impl Fn() -> futures::future::BoxFuture<'static, bool>,
 ) -> Result<bool, BridgeEditingAuthorizationError> {
     use BridgeEditingAuthorizationError as Error;
 
@@ -537,9 +537,9 @@ pub(crate) async fn document_editing(
     session: BridgeEditingSessionIdentity,
     source: u64,
     editable: bool,
-    open: impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<u64>>,
-    close: impl Fn(u64) -> flutter_rust_bridge::DartFnFuture<bool>,
-    current: impl Fn() -> flutter_rust_bridge::DartFnFuture<bool>,
+    open: impl Fn() -> futures::future::BoxFuture<'static, Option<u64>>,
+    close: impl Fn(u64) -> futures::future::BoxFuture<'static, bool>,
+    current: impl Fn() -> futures::future::BoxFuture<'static, bool>,
 ) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
     use BridgeEditingAuthorizationError as Error;
     use std::sync::atomic::{AtomicBool, Ordering};

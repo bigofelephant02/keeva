@@ -526,6 +526,12 @@ void creation_output(FlMethodCall* call, GtkWindow* window, const gchar* method)
     }
   } else if (!prepare && matches && host == target->host && request != 0) {
     if (g_strcmp0(method, "renewCreationScope") == 0) {
+      if (g_strcmp0(string_argument(args, "source"), "current") != 0) {
+        dlclose(library);
+        // TODO: Supply a saved or reselected directory when the live grant expires.
+        fl_method_call_respond_not_implemented(call, nullptr);
+        return;
+      }
       uint64_t registration = 0;
       if (register_scope(host, request,
           reinterpret_cast<const uint8_t*>(target->basename.data()), target->basename.size(),

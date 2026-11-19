@@ -33,15 +33,15 @@ class VaultCreationFlow<T extends VaultLocation> {
     required this.session,
     required this.unlock,
     this.beforeDestination,
-  });
+  }) : _form = openFlow.creationForm();
 
   final VaultCreationAccess access;
   final VaultOpenFlow<T> openFlow;
   final WindowSessionController session;
-  final Future<void> Function(String, bool Function()) unlock;
+  final Future<PublishedVaultUnlock?> Function(String, bool Function()) unlock;
   final VoidCallback? beforeDestination;
-  late final _form = core.BridgeCreationForm();
-  bool Function()? _selectionFence;
+  final core.BridgeCreationForm _form;
+  VaultSelectionFence? _selectionFence;
 
   Future<bool> _release(String ticket) async {
     try {
@@ -75,12 +75,6 @@ class VaultCreationFlow<T extends VaultLocation> {
     await _finish();
   }
 
-  void cancel(void Function(PlatformException) onFailure) {
-    unawaited(close().onError<PlatformException>((failure, _) {
-      onFailure(failure);
-    }));
-  }
-
   Future<VaultCreationSubmission?> submit(
     String title,
     String password, {
@@ -89,7 +83,7 @@ class VaultCreationFlow<T extends VaultLocation> {
   }) async {
     if (!isCurrent()) return null;
     final previous = _selectionFence;
-    bool Function()? selected;
+    VaultSelectionFence? selected;
     VaultLocation? location;
     String? originalSelection;
     String? message;
@@ -103,6 +97,7 @@ class VaultCreationFlow<T extends VaultLocation> {
           try {
             final current = await openFlow.prepareSelectionChange(
               isCurrent: isCurrent,
+              retry: resume,
               resume: resume ? previous : null,
             );
             if (current == null || !current()) return null;
@@ -113,10 +108,20 @@ class VaultCreationFlow<T extends VaultLocation> {
             return core.BridgeCreationFormSelection(
               selection: openFlow.currentSelection,
             );
-          } catch (error, stack) {
+          } on UnimplementedError catch (error, stack) {
             failure = error;
             trace = stack;
             return null;
+          } on PlatformFailure catch (error) {
+            message = error.message;
+            return core.BridgeCreationFormSelection(failure: error.code);
+          } on PlatformException catch (error) {
+            message = error.message;
+            return core.BridgeCreationFormSelection(failure: error.code);
+          } on core.BridgeReadError catch (error) {
+            return core.BridgeCreationFormSelection(failure: error.name);
+          } catch (_) {
+            return const core.BridgeCreationFormSelection(failure: 'core_15');
           }
         },
         submit: (managed) async {
@@ -147,34 +152,60 @@ class VaultCreationFlow<T extends VaultLocation> {
             );
           }
         },
+        transfer: () async {
+          final created = location;
+          if (created == null) return 'missing_location';
+          try {
+            final adopted = await openFlow.adoptCreated(
+              created, originalSelection: originalSelection,
+              isCurrent: () => selected?.call() == true,
+              finishTransfer: _finish,
+              afterAdoption: (retained) async {
+                final published = await session.submitPassword(() => unlock(password, retained));
+                final proof = published?.receipt.verifiedUnlock;
+                if (published == null || !published.isCurrent() || proof == null) return null;
+                return core.BridgeCreatedAuthentication(
+                  selection: published.receipt.session.selection,
+                  unlock: proof,
+                );
+              },
+            );
+            return adopted ? null : 'not_adopted';
+          } on core.BridgeReadError catch (error) {
+            return error.name;
+          } on PlatformException catch (error) {
+            return error.code;
+          } on PlatformFailure catch (error) {
+            return error.code;
+          } on UnimplementedError catch (error, stack) {
+            failure = error;
+            trace = stack;
+            return 'unavailable';
+          } catch (_) {
+            return 'unknown';
+          }
+        },
         release: _release,
         isCurrent: () => isCurrent() && (selected?.call() ?? true),
       );
       if (failure != null) Error.throwWithStackTrace(failure!, trace!);
       if (outcome == null) return null;
-      final created = location;
-      if (created == null) return (outcome: outcome, error: message);
-
-      final adopted = await openFlow.adoptCreated(
-        created,
-        originalSelection: originalSelection,
-        isCurrent: () => selected?.call() == true,
-        finishTransfer: _finish,
-        afterAdoption: (retained) async {
-          await session.submitPassword(() => unlock(password, retained));
-        },
-      );
       if (!canOpen()) return null;
-      if (adopted) return (outcome: VaultCreationOutcome.opened, error: null);
-      if (selected?.call() == true) throw vaultCreatedNotOpened();
-      return null;
+      return (
+        outcome: outcome,
+        error: message ?? (switch (outcome) {
+          VaultCreationOutcome.createdNeedsOpen => vaultCreatedNotOpened().message,
+          VaultCreationOutcome.checkDestination => '请先检查保存位置，再打开密码库。',
+          _ => null,
+        }),
+      );
     } on PlatformFailure catch (error) {
       return isCurrent()
-          ? (outcome: VaultCreationOutcome.retry, error: error.message)
+          ? (outcome: core.creationFlowOutcome(failure: error.code), error: error.message)
           : null;
-    } on core.BridgeReadError {
+    } on core.BridgeReadError catch (error) {
       return isCurrent()
-          ? (outcome: VaultCreationOutcome.retry, error: '无法准备新建密码库。')
+          ? (outcome: core.creationFlowOutcome(failure: error.name), error: '无法准备新建密码库。')
           : null;
     } on core.BridgeVaultCreationError catch (error) {
       if (!isCurrent()) return null;
@@ -200,7 +231,7 @@ VaultCreationFormSession bindVaultCreationForm({
   required VaultOpenFlow<VaultLocation> openFlow,
   required WindowSessionController session,
   required bool Function() isWindowActive,
-  required Future<void> Function(String password) onAdopted,
+  required Future<PublishedVaultUnlock?> Function(String password) onAdopted,
   required ValueChanged<PlatformException> onFailure,
 }) {
   var operation = session.value.operation;

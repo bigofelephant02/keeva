@@ -121,20 +121,6 @@ class SyntheticRustApi implements RustLibApi {
     _ => frb.BridgeUnlockStepResult.failed,
   };
 
-  @override
-  Future<frb.BridgeWindowLockOutcome> crateApiFinishWindowLock({
-    required bool localRevoked,
-    required bool requiresHostConfirmation,
-    required FutureOr<bool> Function() revokeHost,
-    required FutureOr<bool> Function() isCurrent,
-  }) async {
-    if (!await isCurrent()) return frb.BridgeWindowLockOutcome.revoked;
-    if (!localRevoked) return frb.BridgeWindowLockOutcome.unconfirmed;
-    final confirmed = !requiresHostConfirmation || await revokeHost();
-    if (!await isCurrent()) return frb.BridgeWindowLockOutcome.revoked;
-    return confirmed ? frb.BridgeWindowLockOutcome.locked : frb.BridgeWindowLockOutcome.unconfirmed;
-  }
-
   (BigInt, BigInt, BigInt)? _approvedConflictExit;
 
   @override
@@ -202,6 +188,9 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  frb.BridgeWindowSelection crateApiBridgeWindowSelectionNew() => _SyntheticWindowSelection();
+
+  @override
   frb.BridgeDocumentSourceOwner crateApiBridgeDocumentSourceOwnerNew() =>
       _SyntheticDocumentSourceOwner(this);
 
@@ -211,7 +200,7 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   frb.BridgeSelectionRetirements crateApiBridgeSelectionRetirementsNew() =>
-      _SyntheticSelectionRetirements();
+      _SyntheticSelectionRetirements(_SyntheticDocumentSourceOwner(this));
 
   @override
   List<String> crateApiEntryMoveTargets({
@@ -460,7 +449,7 @@ class SyntheticRustApi implements RustLibApi {
   Future<frb.BridgeCreationSubmission> crateApiSubmitCreationFlow({
     required BigInt flow, required String title, required String password,
     required FutureOr<frb.BridgeCreationScopeReply> Function(String, String) open,
-    required FutureOr<frb.BridgeCreationScopeReply> Function(BigInt, BigInt, String) renew,
+    required FutureOr<frb.BridgeCreationScopeReply> Function(BigInt, BigInt, String, frb.BridgeCreationGrantSource) renew,
     required FutureOr<frb.BridgeCreatedLocationReply> Function(frb.BridgeVaultCreationReceipt, String) activate,
     required FutureOr<bool> Function(String) close,
     required FutureOr<bool> Function() isCurrent,
@@ -3079,15 +3068,18 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<frb.BridgeSubmittedSaveResult> crateApiFinishSubmittedSave({
-    required BigInt host,
-    required BigInt session,
-    required BigInt epoch,
+    frb.BridgeEditingSessionIdentity? scope,
+    required bool workspaceAvailable,
+    required FutureOr<bool> Function() conflict,
     BigInt? expectedRevision,
     required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
     required FutureOr<frb.BridgeSubmittedSaveResult> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (!await isCurrent()) return frb.BridgeSubmittedSaveResult.cancelled;
+    if (scope == null) return frb.BridgeSubmittedSaveResult.complete;
+    if (!workspaceAvailable) return frb.BridgeSubmittedSaveResult.cancelled;
+    final host = scope.host, session = scope.session, epoch = scope.epoch;
     final state = await crateApiQuerySessionWriteState(
       hostHandle: host, sessionHandle: session, epoch: epoch,
     );
@@ -3110,6 +3102,7 @@ class SyntheticRustApi implements RustLibApi {
         throw frb.BridgeReadError.commitUncertain;
       }
     }
+    if (result == frb.BridgeSubmittedSaveResult.conflict && await conflict()) return frb.BridgeSubmittedSaveResult.cancelled;
     return result;
   }
 
@@ -3134,9 +3127,10 @@ class SyntheticRustApi implements RustLibApi {
           ? frb.BridgeSourceReloadOutcome.adopted
           : frb.BridgeSourceReloadOutcome.notAdopted;
     }
-    if (actual != null) await release(actual);
+    var retired = actual == null || await release(actual);
     final different = actual != null && await isCurrent();
-    if (ownsSelection) await release(selection);
+    if (ownsSelection) retired = await release(selection) && retired;
+    if (!retired) throw frb.BridgeReadError.retirementUnconfirmed;
     return different
         ? frb.BridgeSourceReloadOutcome.differentSelection
         : frb.BridgeSourceReloadOutcome.notAdopted;
@@ -3150,32 +3144,45 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function(String) release,
     required FutureOr<bool> Function() remember,
     required bool shouldRemember,
+    required bool refresh,
+    required FutureOr<String?> Function() retained,
     required FutureOr<bool> Function() isCurrent,
   }) async {
+    if (refresh && await isCurrent() && await retained() != selection) {
+      if (!await release(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
+      throw frb.BridgeReadError.staleEpoch;
+    }
     var committed = false;
+    var retired = true;
     if (await isCurrent() && await prepare() && await isCurrent()) {
       final result = await adopt();
       final previous = result.previous;
-      if (previous != null && previous != selection) await release(previous);
+      if (previous != null && previous != selection) retired = await release(previous);
       committed = result.committed;
-      if (committed && shouldRemember && await isCurrent()) await remember();
+      if (committed && retired && shouldRemember && await isCurrent()) await remember();
     }
-    await release(selection);
+    if (!await release(selection) || !retired) throw frb.BridgeReadError.retirementUnconfirmed;
     return committed && await isCurrent();
   }
+
+  @override
+  bool crateApiCreatedSelectionCurrent({String? original, String? observed, required String created}) =>
+      observed == null || observed == original || observed == created;
 
   @override
   Future<bool> crateApiCompleteCreatedSourceHandoff({
     required FutureOr<bool> Function() adopt,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function() unlock,
+    required String selection,
+    required FutureOr<frb.BridgeCreatedAuthentication?> Function() unlock,
     required FutureOr<bool> Function() retained,
     required FutureOr<bool> Function() selected,
   }) async {
     final adopted = await adopt() && await retained();
-    final retired = await close();
-    return adopted && retired && await retained() &&
-        await unlock() && await selected();
+    if (!await close()) throw frb.BridgeReadError.retirementUnconfirmed;
+    if (!adopted || !await retained()) return false;
+    final receipt = await unlock();
+    return receipt != null && receipt.selection == selection && await selected();
   }
 
   @override
@@ -3728,8 +3735,134 @@ class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
+  BigInt _ticket = BigInt.zero;
+  bool _pending = false;
+  @override
+  bool permitsAuthentication() => !_pending && !_interrupted && _selected != null;
+  @override
+  BigInt beginLock({bool? hostReceipt}) {
+    _pending = true;
+    _interrupted |= hostReceipt == false;
+    return _ticket += BigInt.one;
+  }
+
+  @override
+  Future<frb.BridgeWindowLockOutcome> finishLock({
+    required BigInt ticket, bool? hostReceipt, required bool requiresHostConfirmation,
+    required FutureOr<bool> Function() retire, required FutureOr<bool> Function() revokeHost,
+    required FutureOr<void> Function() inspect, required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!_pending || ticket != _ticket) return frb.BridgeWindowLockOutcome.revoked;
+    final local = await retire();
+    if (!await isCurrent() || !_pending || ticket != _ticket) return frb.BridgeWindowLockOutcome.revoked;
+    final host = hostReceipt ?? (!requiresHostConfirmation || await revokeHost());
+    if (!await isCurrent() || ticket != _ticket || !_pending) return frb.BridgeWindowLockOutcome.revoked;
+    _pending = false;
+    _interrupted |= !local || !host;
+    if (_interrupted) return frb.BridgeWindowLockOutcome.unconfirmed;
+    await inspect();
+    return frb.BridgeWindowLockOutcome.locked;
+  }
+  bool _interrupted = false;
+  @override
+  bool connectionInterrupted() => _interrupted;
+  @override
+  void recordLockReceipt({required bool confirmed}) { if (!confirmed) _interrupted = true; }
+  String? _selected, _retained;
+  @override
+  String? selected() => _selected;
+  @override
+  String? retained() => _retained;
+  @override
+  void observe({String? selection}) {
+    if (selection == null) { _interrupted = false; _pending = false; }
+    if (selection != _selected) _retained = null;
+    _selected = selection;
+  }
+  @override
+  void publish({required String selection, required bool refresh}) {
+    if (refresh && _retained != selection) throw frb.BridgeReadError.staleEpoch;
+    if (!refresh) { _interrupted = false; _pending = false; }
+    _selected = _retained = selection;
+  }
+  @override
+  bool releaseObserved({required String selection}) {
+    if (_selected != selection || _retained != null) return false;
+    _selected = null;
+    return true;
+  }
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _SyntheticSelectionRetirements implements frb.BridgeSelectionRetirements {
+  _SyntheticSelectionRetirements(this.owner);
+  final _SyntheticDocumentSourceOwner owner;
+  @override
+  frb.BridgeCreationForm creationForm() => owner.creationForm();
   final _pending = <String>{};
+
+  BigInt _intent = BigInt.zero, _startup = BigInt.zero, _startupIntent = BigInt.zero;
+  int _window = 0;
+  @override
+  BigInt startRestore({required int window}) {
+    _window = window;
+    _startupIntent = _intent;
+    return _startup += BigInt.one;
+  }
+  @override
+  bool latestRestore({required BigInt ticket}) => _startup == ticket;
+  @override
+  bool restoreCurrent({required BigInt ticket}) => _startup == ticket && _intent == _startupIntent;
+  @override
+  bool canRestore({required BigInt ticket, required int window, required bool active,
+    required bool retained, required bool canReopen}) =>
+      restoreCurrent(ticket: ticket) && window == _window && active && !retained && canReopen;
+  @override
+  BigInt? selectionIntent({required bool resume, BigInt? previous, BigInt? startup}) {
+    if (startup != null) return !resume && restoreCurrent(ticket: startup) ? _intent : null;
+    if (resume) return previous == _intent ? previous : null;
+    return _intent += BigInt.one;
+  }
+  @override
+  bool selectionCurrent({required BigInt intent, BigInt? startup}) =>
+    intent == _intent && (startup == null || restoreCurrent(ticket: startup));
+  @override
+  Future<bool> openReplacement({
+    required BigInt intent, BigInt? startup,
+    required FutureOr<bool> Function() current, required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release, required FutureOr<bool> Function() prepare,
+    required FutureOr<bool> Function(String) releaseCreation,
+    required FutureOr<String?> Function() choose, required FutureOr<bool> Function(String) adopt,
+  }) async {
+    if (!await prepareReplacement(intent: intent, startup: startup, current: current,
+        retained: retained, release: release, prepare: prepare)) return false;
+    await owner.withdrawCreation(release: releaseCreation);
+    if (!selectionCurrent(intent: intent, startup: startup) || !await current()) return false;
+    final selection = await choose();
+    if (selection == null) return false;
+    if (!await current()) {
+      if (await this.release(selection: selection, retained: retained, release: release) == false) {
+        throw frb.BridgeReadError.retirementUnconfirmed;
+      }
+      return false;
+    }
+    return await adopt(selection) && await current();
+  }
+
+  @override
+  Future<bool> prepareReplacement({
+    required BigInt intent, BigInt? startup,
+    required FutureOr<bool> Function() current, required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release, required FutureOr<bool> Function() prepare,
+  }) async {
+    if (!selectionCurrent(intent: intent, startup: startup) || !await current()) return false;
+    final retired = await _retry(current: current, retained: retained, release: release);
+    if (!selectionCurrent(intent: intent, startup: startup) || !await current()) return false;
+    if (retired == false) throw frb.BridgeReadError.retirementUnconfirmed;
+    return retired == true && await prepare() && selectionCurrent(intent: intent, startup: startup) && await current();
+  }
 
   @override
   Future<bool?> release({
@@ -3755,8 +3888,7 @@ class _SyntheticSelectionRetirements implements frb.BridgeSelectionRetirements {
     return await retained(selection) ? null : false;
   }
 
-  @override
-  Future<bool?> retry({
+  Future<bool?> _retry({
     required FutureOr<bool> Function() current,
     required FutureOr<bool> Function(String) retained,
     required FutureOr<bool> Function(String) release,
@@ -3772,6 +3904,16 @@ class _SyntheticSelectionRetirements implements frb.BridgeSelectionRetirements {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _SyntheticDocumentRetirement implements frb.BridgeDocumentRetirement {
+  _SyntheticDocumentRetirement(this._confirm);
+  final Future<void> Function() _confirm;
+  late final _result = _confirm();
+  @override
+  Future<void> confirmation() => _result;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
   _SyntheticDocumentSourceOwner(this.api);
 
@@ -3779,14 +3921,66 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
   frb.BridgeDocumentSource? _active;
   ({Object attempt, BigInt host})? _opening;
   final _pending = <BigInt>{};
+  SyntheticCreationForm? _creation;
+  final _retiredForms = <SyntheticCreationForm>{};
 
   @override
-  Future<frb.BridgeDocumentSource?> adopt({
+  frb.BridgeCreationForm creationForm() {
+    _withdrawCreation();
+    return _creation = SyntheticCreationForm(api, api._creationFlows);
+  }
+
+  void _withdrawCreation() {
+    final form = _creation;
+    if (form == null) return;
+    _retiredForms.add(form);
+    _creation = null;
+    form.withdraw(shuttingDown: true);
+  }
+
+  bool _clipboardPending = false;
+  final _retiredLocations = <String>{};
+
+  @override
+  frb.BridgeSelectionRetirements selectionRetirements() => _SyntheticSelectionRetirements(this);
+
+  Future<void> withdrawCreation({required FutureOr<bool> Function(String) release}) async {
+    _withdrawCreation();
+    for (final form in _retiredForms.toList()) {
+      await form.finish(release: release);
+      _retiredForms.remove(form);
+    }
+  }
+
+  Future<void> _finishRetirement({required bool hasClipboard, required bool sourceRetired, required FutureOr<bool> Function() clear, required FutureOr<bool> Function(String) release, required FutureOr<bool> Function(String) releaseCreation}) async {
+    for (final form in _retiredForms.toList()) {
+      await form.finish(release: releaseCreation);
+      _retiredForms.remove(form);
+    }
+    for (final selection in _retiredLocations.toList()) {
+      if (!await release(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
+      _retiredLocations.remove(selection);
+    }
+    if (!sourceRetired) throw frb.BridgeReadError.retirementUnconfirmed;
+    if (!_clipboardPending) return;
+    if (hasClipboard && !await clear()) throw frb.BridgeReadError.retirementUnconfirmed;
+    _clipboardPending = false;
+  }
+
+  @override
+  Future<void> adopt({
     required String path,
+    required bool hasClipboard, required FutureOr<bool> Function() clear,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function(String) releaseCreation,
     required String selection,
     required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function() present,
   }) async {
-    if (!await current()) return null;
+    if (!await current()) return;
+    _clipboardPending |= _active != null;
+    await _finishRetirement(hasClipboard: hasClipboard, sourceRetired: true, clear: clear, release: release, releaseCreation: releaseCreation);
+    if (!await current()) return;
     retry();
     _cancelOpening();
     final candidate = (attempt: Object(), host: api.crateApiCreateDocumentHost());
@@ -3796,18 +3990,19 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
         hostHandle: candidate.host,
         encryptedPath: path,
       );
-      if (!await current() || _opening != candidate) return null;
+      if (!await current() || _opening != candidate) return;
       api.crateApiAdoptVaultSource(
         candidateHost: candidate.host,
         candidateSource: source,
         previousHost: _active?.host,
       );
       _opening = null;
-      return _active = frb.BridgeDocumentSource(
+      _active = frb.BridgeDocumentSource(
         host: candidate.host,
         source: source,
         selection: selection,
       );
+      if ((!await current() || !await present()) && _active?.host == candidate.host) close(host: candidate.host);
     } finally {
       if (_opening == candidate) _cancelOpening();
     }
@@ -3835,7 +4030,22 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
   frb.BridgeDocumentSource? current() => _active;
 
   @override
-  void retire({required bool retain}) {
+  frb.BridgeDocumentRetirement retire({
+    required bool retain, String? selection, required bool hasClipboard,
+    required FutureOr<bool> Function() clear, required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function(String) releaseCreation,
+  }) {
+    var confirmed = true;
+    try { _retireSource(retain, selection); } catch (_) { confirmed = false; }
+    return _SyntheticDocumentRetirement(() => _finishRetirement(hasClipboard: hasClipboard,
+        sourceRetired: confirmed, clear: clear, release: release, releaseCreation: releaseCreation));
+  }
+
+  void _retireSource(bool retain, String? selection) {
+    _withdrawCreation();
+    final old = _active?.selection ?? selection;
+    if (!retain && old != null) _retiredLocations.add(old);
+    _clipboardPending = true;
     try {
       retry();
     } finally {

@@ -48,11 +48,10 @@ final class NativeOutputScopeRegistration: @unchecked Sendable {
     // Attachment export owns this grant for the lifetime of its registration.
     @discardableResult
     func close() -> UInt32 {
-        mutex.lock()
-        guard !closed else { mutex.unlock(); return UInt32(KL_INVALID_HANDLE) }
-        closed = true
-        mutex.unlock()
+        mutex.lock(); defer { mutex.unlock() }
+        guard !closed else { return UInt32(KL_INVALID_HANDLE) }
         let status = kl_output_scope_unregister(host, registration)
+        closed = kl_scoped_release_status(status) == KL_OK
         provider.access.shutdown()
         return status
     }

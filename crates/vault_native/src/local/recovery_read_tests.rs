@@ -305,7 +305,7 @@ fn recovery_workflow_validates_the_post_cleanup_epoch_and_grant_withdrawal() {
         BridgeRecoveryDirectoryBorrow as Borrow, BridgeRecoveryDirectoryError as Error,
         BridgeRecoveryDirectoryGrant as Grant, BridgeRecoveryDirectoryTask as Task,
     };
-    use flutter_rust_bridge::for_generated::futures::executor::block_on;
+    use futures::executor::block_on;
     use std::{cell::Cell, future::ready};
     let _gate = crate::ABI_TEST_GATE
         .lock()
@@ -358,7 +358,7 @@ fn stale_recovery_refresh_cannot_acquire_a_directory() {
     };
     use std::{cell::Cell, future::ready};
     let live = Cell::new(true);
-    let result = flutter_rust_bridge::for_generated::futures::executor::block_on(
+    let result = futures::executor::block_on(
         crate::recovery_directory::run(
             Task::Inspect,
             Some("synthetic".into()),

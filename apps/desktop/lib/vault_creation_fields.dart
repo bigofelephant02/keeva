@@ -153,7 +153,7 @@ class VaultCreationFormResult {
       VaultCreationOutcome.retrySameDestination => VaultCreationFormStep.retry,
       VaultCreationOutcome.selectAnother => VaultCreationFormStep.chooseAnother,
       VaultCreationOutcome.openCreated => VaultCreationFormStep.open,
-      VaultCreationOutcome.checkDestination =>
+      VaultCreationOutcome.createdNeedsOpen || VaultCreationOutcome.checkDestination =>
         VaultCreationFormStep.checkDestination,
       VaultCreationOutcome.opened => throw StateError(
         'Creation already completed',

@@ -1,7 +1,7 @@
 use crate::api::{
     BridgeAttachmentRetirementScope as Scope, BridgeReadError, BridgeStagedAttachment,
 };
-use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
+use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use std::{
     collections::BTreeSet,
     sync::{Arc, Mutex},
@@ -68,8 +68,8 @@ impl Owner {
     }
 }
 
-type Discard = Box<dyn Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync>;
-type Close = Box<dyn Fn() -> DartFnFuture<bool> + Send + Sync>;
+type Discard = Box<dyn Fn(Vec<String>) -> BoxFuture<'static, bool> + Send + Sync>;
+type Close = Box<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
 
 struct Effects {
     tokens: Vec<String>,
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn failed_close_keeps_the_receipt_without_replaying_discard() {
-        use flutter_rust_bridge::for_generated::futures::executor::block_on;
+        use futures::executor::block_on;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         let discards = Arc::new(AtomicUsize::new(0));

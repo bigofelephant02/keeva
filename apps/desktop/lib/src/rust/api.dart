@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `prepare_workspace_submission`, `project_host_state`, `release_one`
+// These functions are ignored because they are not marked as `pub`: `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -1346,7 +1346,12 @@ Future<BridgeCreationSubmission> submitCreationFlow({
   required String title,
   required String password,
   required FutureOr<BridgeCreationScopeReply> Function(String, String) open,
-  required FutureOr<BridgeCreationScopeReply> Function(BigInt, BigInt, String)
+  required FutureOr<BridgeCreationScopeReply> Function(
+    BigInt,
+    BigInt,
+    String,
+    BridgeCreationGrantSource,
+  )
   renew,
   required FutureOr<BridgeCreatedLocationReply> Function(
     BridgeVaultCreationReceipt,
@@ -1488,33 +1493,21 @@ Future<BridgeQuickUnlockConfirmation> confirmQuickUnlockChange({
   isCurrent: isCurrent,
 );
 
-Future<BridgeWindowLockOutcome> finishWindowLock({
-  required bool localRevoked,
-  required bool requiresHostConfirmation,
-  required FutureOr<bool> Function() revokeHost,
-  required FutureOr<bool> Function() isCurrent,
-}) => RustLib.instance.api.crateApiFinishWindowLock(
-  localRevoked: localRevoked,
-  requiresHostConfirmation: requiresHostConfirmation,
-  revokeHost: revokeHost,
-  isCurrent: isCurrent,
-);
-
 Future<BridgeSubmittedSaveResult> finishSubmittedSave({
-  required BigInt host,
-  required BigInt session,
-  required BigInt epoch,
+  BridgeEditingSessionIdentity? scope,
+  required bool workspaceAvailable,
   BigInt? expectedRevision,
   required FutureOr<bool> Function(BridgeSessionWriteState) observe,
   required FutureOr<BridgeSubmittedSaveResult> Function(BigInt) save,
+  required FutureOr<bool> Function() conflict,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiFinishSubmittedSave(
-  host: host,
-  session: session,
-  epoch: epoch,
+  scope: scope,
+  workspaceAvailable: workspaceAvailable,
   expectedRevision: expectedRevision,
   observe: observe,
   save: save,
+  conflict: conflict,
   isCurrent: isCurrent,
 );
 
@@ -1583,6 +1576,8 @@ Future<bool> runSelectedSourceHandoff({
   required FutureOr<bool> Function(String) release,
   required FutureOr<bool> Function() remember,
   required bool shouldRemember,
+  required bool refresh,
+  required FutureOr<String?> Function() retained,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiRunSelectedSourceHandoff(
   selection: selection,
@@ -1591,16 +1586,31 @@ Future<bool> runSelectedSourceHandoff({
   release: release,
   remember: remember,
   shouldRemember: shouldRemember,
+  refresh: refresh,
+  retained: retained,
   isCurrent: isCurrent,
 );
 
+/// A previous source may disappear during the exact post-creation transfer.
+bool createdSelectionCurrent({
+  String? original,
+  String? observed,
+  required String created,
+}) => RustLib.instance.api.crateApiCreatedSelectionCurrent(
+  original: original,
+  observed: observed,
+  created: created,
+);
+
 Future<bool> completeCreatedSourceHandoff({
+  required String selection,
   required FutureOr<bool> Function() adopt,
   required FutureOr<bool> Function() close,
-  required FutureOr<bool> Function() unlock,
+  required FutureOr<BridgeCreatedAuthentication?> Function() unlock,
   required FutureOr<bool> Function() retained,
   required FutureOr<bool> Function() selected,
 }) => RustLib.instance.api.crateApiCompleteCreatedSourceHandoff(
+  selection: selection,
   adopt: adopt,
   close: close,
   unlock: unlock,
@@ -1673,29 +1683,51 @@ abstract class BridgeCreationForm implements RustOpaqueInterface {
     submit,
     required FutureOr<bool> Function(String) release,
     required FutureOr<bool> Function() isCurrent,
+    required FutureOr<String?> Function() transfer,
   });
 
   void withdraw({required bool shuttingDown});
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeDocumentRetirement>>
+abstract class BridgeDocumentRetirement implements RustOpaqueInterface {
+  Future<void> confirmation();
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeDocumentSourceOwner>>
 abstract class BridgeDocumentSourceOwner implements RustOpaqueInterface {
-  Future<BridgeDocumentSource?> adopt({
+  Future<void> adopt({
     required String path,
+    required bool hasClipboard,
+    required FutureOr<bool> Function() clear,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function(String) releaseCreation,
     required String selection,
     required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function() present,
   });
 
   void close({required BigInt host});
+
+  BridgeCreationForm creationForm();
 
   BridgeDocumentSource? current();
 
   factory BridgeDocumentSourceOwner() =>
       RustLib.instance.api.crateApiBridgeDocumentSourceOwnerNew();
 
-  void retire({required bool retain});
+  BridgeDocumentRetirement retire({
+    required bool retain,
+    String? selection,
+    required bool hasClipboard,
+    required FutureOr<bool> Function() clear,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function(String) releaseCreation,
+  });
 
   void retry();
+
+  BridgeSelectionRetirements selectionRetirements();
 }
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeMutationCoordinator>>
@@ -1794,8 +1826,43 @@ abstract class BridgeRecentOpenState implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>>
 abstract class BridgeSelectionRetirements implements RustOpaqueInterface {
+  bool canRestore({
+    required BigInt ticket,
+    required PlatformInt64 window,
+    required bool active,
+    required bool retained,
+    required bool canReopen,
+  });
+
+  BridgeCreationForm creationForm();
+
+  bool latestRestore({required BigInt ticket});
+
   factory BridgeSelectionRetirements() =>
       RustLib.instance.api.crateApiBridgeSelectionRetirementsNew();
+
+  /// Both a picker and a stored reference enter the same open sequence.
+  /// Only the exact unretained late grant is eligible for retirement.
+  Future<bool> openReplacement({
+    required BigInt intent,
+    BigInt? startup,
+    required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function() prepare,
+    required FutureOr<bool> Function(String) releaseCreation,
+    required FutureOr<String?> Function() choose,
+    required FutureOr<bool> Function(String) adopt,
+  });
+
+  Future<bool> prepareReplacement({
+    required BigInt intent,
+    BigInt? startup,
+    required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function(String) retained,
+    required FutureOr<bool> Function(String) release,
+    required FutureOr<bool> Function() prepare,
+  });
 
   Future<bool?> release({
     required String selection,
@@ -1803,11 +1870,55 @@ abstract class BridgeSelectionRetirements implements RustOpaqueInterface {
     required FutureOr<bool> Function(String) release,
   });
 
-  Future<bool?> retry({
-    required FutureOr<bool> Function() current,
-    required FutureOr<bool> Function(String) retained,
-    required FutureOr<bool> Function(String) release,
+  bool restoreCurrent({required BigInt ticket});
+
+  bool selectionCurrent({required BigInt intent, BigInt? startup});
+
+  BigInt? selectionIntent({
+    required bool resume,
+    BigInt? previous,
+    BigInt? startup,
   });
+
+  BigInt startRestore({required PlatformInt64 window});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeWindowSelection>>
+abstract class BridgeWindowSelection implements RustOpaqueInterface {
+  BigInt beginLock({bool? hostReceipt});
+
+  bool connectionInterrupted();
+
+  Future<BridgeWindowLockOutcome> finishLock({
+    required BigInt ticket,
+    bool? hostReceipt,
+    required bool requiresHostConfirmation,
+    required FutureOr<bool> Function() retire,
+    required FutureOr<bool> Function() revokeHost,
+    required FutureOr<void> Function() inspect,
+    required FutureOr<bool> Function() isCurrent,
+  });
+
+  factory BridgeWindowSelection() =>
+      RustLib.instance.api.crateApiBridgeWindowSelectionNew();
+
+  /// Record a transport observation without granting ownership. Reset clears an
+  /// invalidated reference; a repeated observation preserves its existing grant.
+  void observe({String? selection});
+
+  bool permitsAuthentication();
+
+  /// Publication follows successful native adoption. Refresh can only
+  /// reaffirm an existing grant and cannot adopt another candidate.
+  void publish({required String selection, required bool refresh});
+
+  void recordLockReceipt({required bool confirmed});
+
+  bool releaseObserved({required String selection});
+
+  String? retained();
+
+  String? selected();
 }
 
 class BridgeAppPreferences {
@@ -2161,6 +2272,27 @@ class BridgeConfirmedMutationAttempt {
 
 enum BridgeConfirmedMutationOutcome { saved, revoked, conflict, failed }
 
+class BridgeCreatedAuthentication {
+  final String selection;
+  final BridgeVaultUnlock unlock;
+
+  const BridgeCreatedAuthentication({
+    required this.selection,
+    required this.unlock,
+  });
+
+  @override
+  int get hashCode => selection.hashCode ^ unlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeCreatedAuthentication &&
+          runtimeType == other.runtimeType &&
+          selection == other.selection &&
+          unlock == other.unlock;
+}
+
 class BridgeCreatedLocation {
   final String selection;
   final String name;
@@ -2223,19 +2355,23 @@ class BridgeCreationFormAttempt {
 
 class BridgeCreationFormSelection {
   final String? selection;
+  final String? failure;
 
-  const BridgeCreationFormSelection({this.selection});
+  const BridgeCreationFormSelection({this.selection, this.failure});
 
   @override
-  int get hashCode => selection.hashCode;
+  int get hashCode => selection.hashCode ^ failure.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is BridgeCreationFormSelection &&
           runtimeType == other.runtimeType &&
-          selection == other.selection;
+          selection == other.selection &&
+          failure == other.failure;
 }
+
+enum BridgeCreationGrantSource { current, saved, selectedDirectory }
 
 enum BridgeCreationOutcome {
   opened,
@@ -2244,6 +2380,7 @@ enum BridgeCreationOutcome {
   selectAnother,
   openCreated,
   checkDestination,
+  createdNeedsOpen,
 }
 
 class BridgeCreationScope {

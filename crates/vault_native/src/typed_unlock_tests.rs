@@ -760,34 +760,20 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use std::cell::Cell;
 
     let current = Cell::new(true);
+    let window = crate::api::BridgeWindowSelection::new();
     let status = |acknowledged| {
-        ready_future(crate::api::finish_window_lock(
-            true,
-            true,
-            || Box::pin(async move { acknowledged }),
-            || {
-                let live = current.get();
-                Box::pin(async move { live })
-            },
-        ))
+        let ticket = window.begin_lock(None).unwrap();
+        ready_future(window.finish_lock(ticket, None, true, || Box::pin(async { true }),
+            || Box::pin(async move { acknowledged }), || Box::pin(async {}),
+            || Box::pin(std::future::ready(current.get()))))
     };
-    assert!(matches!(
-        status(false),
-        BridgeWindowLockOutcome::Unconfirmed
-    ));
+    assert!(matches!(status(false), BridgeWindowLockOutcome::Unconfirmed));
+    window.publish("fresh-selection".into(), false).unwrap();
     assert!(matches!(status(true), BridgeWindowLockOutcome::Locked));
-    let late = ready_future(crate::api::finish_window_lock(
-        true,
-        true,
-        || {
-            current.set(false);
-            Box::pin(async { true })
-        },
-        || {
-            let live = current.get();
-            Box::pin(async move { live })
-        },
-    ));
+    let ticket = window.begin_lock(None).unwrap();
+    let late = ready_future(window.finish_lock(ticket, None, true, || Box::pin(async { true }),
+        || { current.set(false); Box::pin(async { true }) }, || Box::pin(async {}),
+        || Box::pin(std::future::ready(current.get()))));
     assert!(matches!(late, BridgeWindowLockOutcome::Revoked));
 }
 
