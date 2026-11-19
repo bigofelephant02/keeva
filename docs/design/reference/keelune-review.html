@@ -164,12 +164,12 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .nav-item { position:relative; width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 6px; border-radius:11px; text-align:left; white-space:nowrap; }
 .nav-item:hover { background:var(--hover); }
 .nav-item[aria-pressed=true] { background:var(--selection); color:var(--blue); }
-.nav-icon,.group-monogram,.badge { display:grid; place-items:center; flex:none; background:var(--icon-container); color:var(--icon-ink); }
+.nav-icon,.badge { display:grid; place-items:center; flex:none; background:var(--icon-container); color:var(--icon-ink); }
 .sky { --icon-container:var(--icon-blue-container); --icon-ink:var(--icon-on-blue-container); }
 .rose { --icon-container:var(--icon-rose-container); --icon-ink:var(--icon-on-rose-container); }
 .mint { --icon-container:var(--icon-teal-container); --icon-ink:var(--icon-on-teal-container); }
 .amber { --icon-container:var(--icon-orange-container); --icon-ink:var(--icon-on-orange-container); }
-.sidebar .nav-icon,.sidebar .group-monogram { width:28px; height:28px; border-radius:50%; }
+.sidebar .nav-icon { width:28px; height:28px; border-radius:50%; }
 .sidebar .nav-icon { background:var(--nav-icon-fill); color:var(--icon-on-fill); }
 .sidebar .nav-icon.tonal { background:var(--icon-container); color:var(--icon-ink); }
 .sidebar .nav-icon svg { width:var(--icon-command-size); height:var(--icon-command-size); stroke-width:1.8; }
@@ -186,12 +186,11 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-add:hover { background:var(--hover); color:var(--ink); }
 .group-add[data-pointer-focus]:focus-visible { outline:none; }
 .group-add svg { width:17px; height:17px; }
-.group-monogram { font-size:13px; font-weight:650; line-height:1; }
 .group-list { flex:0 1 auto; min-height:0; overflow-y:auto; overflow-x:clip; }
 .group-list .nav-item { margin-bottom:6px; }
 .group-list .nav-item:last-child { margin-bottom:0; }
 .group-list .nav-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.sidebar > [data-nav=recycle] { flex:none; margin-top:4px; }
+.sidebar > [data-nav=recycle] { flex:none; margin-top:12px; }
 .footer { flex:none; margin-top:auto; padding:16px 2px 0; }
 .icon-button { width:36px; height:36px; border-radius:10px; background:var(--action); display:inline-grid; place-items:center; flex:none; }
 .icon-button:hover { background:var(--hover); }
@@ -1453,9 +1452,8 @@ function renderGroups(){
    button.title=group.name;
    button.setAttribute('aria-pressed',String(state.section===group.id));
    button.setAttribute('aria-label',`分组：${group.name}`);
-   button.innerHTML='<span class="group-monogram" aria-hidden="true"></span><span class="nav-label"></span>';
+   button.innerHTML='<span class="nav-icon tonal" aria-hidden="true">'+svg('folder')+'</span><span class="nav-label"></span>';
    button.firstElementChild.classList.add(group.tone);
-   button.firstElementChild.textContent=Array.from(group.name)[0];
    button.lastElementChild.textContent=group.name;
    return button;
  });
