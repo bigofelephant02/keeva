@@ -1161,7 +1161,7 @@ reset('many');
         <button type="button" id="vault-info-trigger" class="icon-button vault-info-trigger" aria-label="密码库信息" aria-expanded="false" aria-controls="vault-info-panel" title="密码库信息"><svg aria-hidden="true"><use href="#icon-info"/></svg></button>
       </div>
       <nav class="navigation" aria-label="密码库导航">
-        <button class="nav-item sky" data-nav="all" aria-label="全部条目" aria-pressed="true" data-tip="全部条目"><span class="nav-icon" data-icon="vault"></span><span class="nav-label">全部条目</span><span class="count" id="all-count"></span></button>
+        <button class="nav-item sky" data-nav="all" aria-label="全部" aria-pressed="true" data-tip="全部"><span class="nav-icon" data-icon="vault"></span><span class="nav-label">全部</span><span class="count" id="all-count"></span></button>
         <button class="nav-item rose" data-nav="favorite" aria-label="收藏" aria-pressed="false" data-tip="收藏"><span class="nav-icon" data-icon="star"></span><span class="nav-label">收藏</span><span class="count" id="favorite-count"></span></button>
         <button class="nav-item mint" data-nav="tags" aria-label="标签" aria-pressed="false" data-tip="标签"><span class="nav-icon" data-icon="tag"></span><span class="nav-label">标签</span></button>
       </nav>
@@ -1182,7 +1182,7 @@ reset('many');
     <section class="list" aria-label="条目列表">
       <div class="list-heading">
         <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
-        <h1 id="list-title" hidden></h1>
+        <h1 id="list-title">全部</h1>
         <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
         <div class="recycle-actions" id="recycle-actions" hidden>
           <button class="text-action" id="empty-recycle" type="button">清空回收站…</button>
@@ -1497,8 +1497,7 @@ function render(){
  const group=groups.find(g=>g.id===state.section);
  const listTitle = $('#list-title');
  listTitle.textContent = inRecycle ? recycleLocationName(state.section) :
-   (group?.name ?? {all:'',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
- listTitle.hidden = state.section === 'all';
+   (group?.name ?? {all:'全部',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
  listTitle.title = listTitle.textContent;
  const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
  const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
