@@ -162,13 +162,14 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                   Size(0, design.profile.touch ? 44 : 36),
                 ),
                 padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: KSpace.md, vertical: KSpace.xs),
+                  EdgeInsets.symmetric(horizontal: KSpace.sm, vertical: KSpace.xs),
                 ),
-                backgroundColor: WidgetStatePropertyAll(design.background),
-                foregroundColor: WidgetStatePropertyAll(design.text),
-                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                backgroundColor: open
+                    ? WidgetStatePropertyAll(design.background)
+                    : null,
+                foregroundColor: WidgetStatePropertyAll(design.secondary),
                 textStyle: WidgetStatePropertyAll(
-                  design.typography.control.copyWith(fontWeight: FontWeight.w600),
+                  design.typography.control.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
               child: Row(
@@ -181,7 +182,7 @@ class _VaultSwitchMenuState extends State<VaultSwitchMenu> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: KSpace.sm),
+                  const SizedBox(width: KSpace.iconLabel),
                   Icon(open ? Icons.expand_less : Icons.expand_more, size: 16),
                 ],
               ),

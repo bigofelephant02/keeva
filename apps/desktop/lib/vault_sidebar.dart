@@ -24,7 +24,6 @@ class VaultSidebarPane extends StatelessWidget {
     this.footer = const [],
     this.heading,
     this.compact = false,
-    this.groupCount,
     this.groupAction,
     this.onGenerate,
   });
@@ -53,7 +52,6 @@ class VaultSidebarPane extends StatelessWidget {
   }) => VaultSidebarPane(
     key: const Key('sidebar-pane'),
     compact: compact,
-    groupCount: groups.where((group) => group.parent != null && !group.recycled && !group.recycleBin).length,
     onEntries: onEntries,
     sections: VaultSidebarSections(
       section: location.section,
@@ -108,7 +106,6 @@ class VaultSidebarPane extends StatelessWidget {
   final List<Widget> groups, footer;
   final VoidCallback? onEntries, onGenerate;
   final bool compact;
-  final int? groupCount;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -160,50 +157,41 @@ class VaultSidebarPane extends StatelessWidget {
                 onTap: generate,
               ),
             ],
-            SizedBox(
-              height: 45,
-              child: compact
-                  ? Center(
-                      child:
-                          groupAction ??
-                          SizedBox(
-                            width: 24,
-                            child: Divider(
-                              color: KDesign.of(context)
-                                  .palette[KColorRole.border],
-                            ),
-                          ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        children: [
-                          Text(
+            if (compact)
+              SizedBox(
+                height: 45,
+                child: Center(
+                  child: groupAction ??
+                      SizedBox(
+                        width: 24,
+                        child: Divider(color: KDesign.of(context).separator),
+                      ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, KSpace.xs, 6, 0),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
                             '分组',
                             style: KDesign.of(context)
                                 .typography
                                 .workspaceListSection
                                 .copyWith(color: KDesign.of(context).secondary),
                           ),
-                          const Spacer(),
-                          if (groupCount case final count?)
-                            Text(
-                              '$count',
-                              style: KDesign.of(context)
-                                  .typography
-                                  .workspaceListSection
-                                  .copyWith(
-                                    color: KDesign.of(context).secondary,
-                                  ),
-                            ),
-                          if (groupAction case final action?) ...[
-                            const SizedBox(width: 8),
-                            action,
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-            ),
+                      if (groupAction case final action?) action,
+                    ],
+                  ),
+                ),
+              ),
           ];
           final minimumHeight = MediaQuery.textScalerOf(context).scale(400);
           if (bounds.maxHeight < minimumHeight) {
