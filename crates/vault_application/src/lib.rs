@@ -46,7 +46,6 @@ use vault_domain::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionWriteState {
     pub status: WriteStatus,
-    pub can_edit_group_tags: bool,
     pub dirty: bool,
     pub needs_recovery: bool,
 }
@@ -83,10 +82,6 @@ pub trait QuickUnlockMaterial: Send {
 }
 
 pub trait VaultDocument: Send {
-    fn supports_group_tags(&self) -> bool {
-        false
-    }
-
     fn has_quick_unlock_material(&self) -> bool {
         false
     }
@@ -294,9 +289,6 @@ pub trait VaultDocument: Send {
     }
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
-    }
-    fn entry_inherited_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
-        Ok(Vec::new())
     }
     fn entry_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
         Ok(Vec::new())
@@ -1080,17 +1072,13 @@ impl CoreHost {
         let document = self.document(token)?;
         // Model work never holds the host lifecycle mutex. Encoding will use
         // this same model mutex; lock/revoke must remain able to advance epochs.
-        let (restrictions, writer, supports_group_tags) = {
+        let (restrictions, writer) = {
             let model = document.lock().map_err(|_| CoreError::Internal)?;
             #[cfg(feature = "local-write")]
             let writer = model.supports_recovery_save();
             #[cfg(not(feature = "local-write"))]
             let writer = false;
-            (
-                model.format_restrictions(),
-                writer,
-                model.supports_group_tags(),
-            )
+            (model.format_restrictions(), writer)
         };
         let state = self.state()?;
         let session = state
@@ -1145,7 +1133,6 @@ impl CoreHost {
                 can_save,
                 read_only_reasons: reasons,
             },
-            can_edit_group_tags: can_save && supports_group_tags,
             dirty,
             needs_recovery,
         })
@@ -1428,20 +1415,16 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         self.query_document(token, |model, revision| {
-            // Project tag ownership once for every UI. Preserve source order and
-            // raw document tags; a direct tag takes precedence over inheritance.
+            // Deduplicate entry tags for every UI while preserving source order.
             let mut seen = std::collections::HashSet::new();
             let mut tags = model.entry_tags(id)?;
             tags.retain(|tag| seen.insert(tag.clone()));
-            let mut inherited_tags = model.entry_inherited_tags(id)?;
-            inherited_tags.retain(|tag| seen.insert(tag.clone()));
             Ok(vault_domain::EntryDetail {
                 epoch: token.epoch,
                 revision,
                 id: id.to_owned(),
                 fields: model.entry_fields(id)?,
                 tags,
-                inherited_tags,
                 location: model.entry_location(id)?,
                 icon: model.entry_icon(id)?,
             })

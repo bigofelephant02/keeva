@@ -55,9 +55,17 @@ private func groups(_ host: UInt64, _ token: KlSessionToken) throws -> [[String:
               let id = deepest["id"] as? String, (deepest["depth"] as? Int) == 80,
               let duplicate = projected.first(where: { ($0["depth"] as? Int) == 40 }),
               let duplicateName = duplicate["name"] as? String else { throw Failed.invariant(#line) }
+        do {
+            try binding.mutate(try JSONSerialization.data(withJSONObject: [
+                "kind": "rename_group", "id": id, "name": duplicateName,
+                "tags": ["unsupported-tag"],
+            ]))
+            throw Failed.invariant(#line)
+        } catch let failure as NativeCoreFailure {
+            try check(failure.status == KL_INVALID_ARGUMENT)
+        }
         try binding.mutate(try JSONSerialization.data(withJSONObject: [
             "kind": "rename_group", "id": id, "name": duplicateName,
-            "tags": ["deep-tag", "group-tag"],
         ]))
         let renamed = try groups(host, token)
         let duplicates = renamed.filter { $0["name"] as? String == duplicateName }

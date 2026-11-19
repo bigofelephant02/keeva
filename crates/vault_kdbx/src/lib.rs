@@ -372,12 +372,6 @@ impl KdbxDocument {
     }
 }
 impl VaultDocument for KdbxDocument {
-    #[cfg(feature = "local-write")]
-    fn supports_group_tags(&self) -> bool {
-        session_codec::WriteVersion::from_header(&self.database.config.version)
-            .is_ok_and(session_codec::WriteVersion::supports_group_tags)
-    }
-
     fn has_quick_unlock_material(&self) -> bool {
         self.authentication.material.is_some()
     }
@@ -634,30 +628,6 @@ impl VaultDocument for KdbxDocument {
     fn entry_fields(&self, id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         history::fields(self.selected_entry(id)?)
     }
-    fn entry_inherited_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
-        let parent = self.selected_entry(id)?.parent().id();
-        let root = self.database.root().id();
-        let mut current = parent;
-        let mut tags = Vec::new();
-        let mut seen = std::collections::BTreeSet::new();
-        loop {
-            let (next, group_tags) = {
-                let group = self.database.group(current).ok_or(CoreError::Internal)?;
-                (group.parent().map(|parent| parent.id()), group.tags.clone())
-            };
-            for tag in group_tags {
-                if !tag.is_empty() && seen.insert(tag.clone()) {
-                    tags.push(tag);
-                }
-            }
-            if current == root {
-                break;
-            }
-            current = next.ok_or(CoreError::Internal)?;
-        }
-        Ok(tags)
-    }
-
     fn entries_by_tag(
         &self,
         tag: &str,
@@ -847,7 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn inherited_tags_follow_ancestors_without_modifying_entry_tags() {
+    fn legacy_group_tags_do_not_match_entry_filters() {
         let mut db = Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
         db.root_mut().tags = vec!["root-tag".into(), "shared".into()];
@@ -857,7 +827,7 @@ mod tests {
             group.name = "Child".into();
             group.tags = vec!["group-tag".into(), "shared".into()];
             let mut entry = group.add_entry();
-            entry.tags = vec!["direct".into()];
+            entry.tags = vec!["direct".into(), "shared".into()];
             entry.id().uuid().to_string()
         };
         let mut encrypted = Vec::new();
@@ -874,14 +844,60 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(
-            document.entry_inherited_tags(&entry_id).unwrap(),
-            vec!["group-tag", "shared", "root-tag"]
-        );
-        assert_eq!(document.entry_tags(&entry_id).unwrap(), vec!["direct"]);
-        assert_eq!(document.entries_by_tag("direct", 0, 10).unwrap().0, 1);
-        assert_eq!(document.entries_by_tag("shared", 0, 10).unwrap().0, 1);
-        assert_eq!(document.entries_by_tag("missing", 0, 10).unwrap().0, 0);
+        assert_eq!(document.entry_tags(&entry_id).unwrap(), ["direct", "shared"]);
+        assert_eq!(document.tag_catalog().unwrap(), ["direct", "shared"]);
+        for tag in ["direct", "shared"] {
+            assert_eq!(document.entries_by_tag(tag, 0, 10).unwrap().0, 1);
+        }
+        for tag in ["group-tag", "root-tag"] {
+            assert_eq!(document.entries_by_tag(tag, 0, 10).unwrap().0, 0);
+        }
+    }
+
+    #[cfg(feature = "local-write")]
+    #[test]
+    fn renaming_group_preserves_legacy_tags_in_a_saved_kdbx() {
+        let mut db = Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.root_mut().tags = vec!["root-tag".into()];
+        let group_id = {
+            let mut root = db.root_mut();
+            let mut group = root.add_group();
+            group.name = "Child".into();
+            group.tags = vec!["group-tag".into()];
+            group.id()
+        };
+        let mut encrypted = Vec::new();
+        db.save(
+            &mut encrypted,
+            DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
+        let credentials = UnlockCredentials {
+            password: Some("fixture-only"),
+            keyfile: None,
+        };
+        let key = session_codec::SessionKey::new(&credentials).unwrap();
+        let mut document = decode_document(&encrypted, credentials).unwrap();
+        document.session_key = Some(key);
+        let renamed = document
+            .stage_mutation(vault_domain::VaultMutation::RenameGroup {
+                id: &group_id.uuid().to_string(),
+                name: "Renamed child",
+            })
+            .unwrap();
+        let reopened = decode_document(
+            &renamed.encrypted,
+            UnlockCredentials {
+                password: Some("fixture-only"),
+                keyfile: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(reopened.database.root().tags, ["root-tag"]);
+        let group = reopened.database.group(group_id).unwrap();
+        assert_eq!(group.name, "Renamed child");
+        assert_eq!(group.tags, ["group-tag"]);
     }
 
     #[test]

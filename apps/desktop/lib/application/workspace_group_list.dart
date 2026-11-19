@@ -20,7 +20,6 @@ class WorkspaceGroupList {
             'parent': group.parent,
             'name': group.name,
             'path': group.path,
-            'tags': group.tags,
             'depth': group.depth,
             'has_children': group.hasChildren,
             'entries': group.entries.toInt(),

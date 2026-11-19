@@ -20,7 +20,6 @@ void main() {
       id: 'remembered',
       name: 'Remembered',
       path: 'Remembered',
-      tags: const [],
       depth: 1,
       hasChildren: false,
       entries: BigInt.one,

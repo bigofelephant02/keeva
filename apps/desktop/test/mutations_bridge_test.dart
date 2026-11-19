@@ -185,7 +185,6 @@ void main() {
           frb.BridgeGroupMutationKind.create || frb.BridgeGroupMutationKind.rename => 'Name',
           _ => null,
         },
-        tags: kind == frb.BridgeGroupMutationKind.rename ? ['group-tag'] : null,
       );
       await mutateGroup(mutation);
       expect(api.endpoint, 'group');

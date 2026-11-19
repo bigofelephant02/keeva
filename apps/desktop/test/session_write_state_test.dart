@@ -58,7 +58,6 @@ class StateApi extends SyntheticRustApi {
       revision: BigInt.from(7),
       dirty: dirty,
       canSave: save,
-      canEditGroupTags: save,
       needsRecovery: false,
       readOnlyReasons: [frb.BridgeReadOnlyReason.writePermissionRequired],
     );

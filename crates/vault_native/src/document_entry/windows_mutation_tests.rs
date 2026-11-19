@@ -57,7 +57,6 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
                 name: Some("Synthetic Windows group".into()),
                 id: None,
                 parent: None,
-                tags: None,
             },
             policy(),
         )
@@ -97,7 +96,6 @@ fn windows_shared_commands_save_and_open_in_an_independent_client() {
                     name: Some("Synthetic renewed group".into()),
                     id: None,
                     parent: None,
-                    tags: None,
                 },
                 policy(),
             )

@@ -1,5 +1,4 @@
 import 'package:keeplune/save_conflict_dialog.dart';
-import 'package:keeplune/group_editor_dialog.dart';
 import 'package:keeplune/keelune_theme.dart';
 import 'package:keeplune_ui/keeplune_ui.dart' show KButton, KCheckRow, KDetailHeader, KEntryFields, KEntryMetadata, KPrimaryAction, KSlider;
 import 'dart:async';
@@ -79,7 +78,6 @@ class SyntheticCore {
   int appliedAttachments = 0;
   List<String> entryTags = [];
   final Map<String, List<String>> entryTagsById = {};
-  List<String> inheritedTags = [];
   int fieldEdits = 0;
   Completer<Object?>? generationCompletion;
   bool entryRecycled = false, entryDeleted = false;
@@ -755,7 +753,6 @@ class SyntheticCore {
           'revision': historyRevision,
           'icon': selectedIcon,
           'tags': entryTagsById[args['id']] ?? entryTags,
-          'inheritedTags': inheritedTags,
           'location': {
             'group': entryRecycled ? 'bin' : entryGroupId,
             'name': entryRecycled
@@ -6308,14 +6305,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('detail distinguishes direct and inherited tags', (tester) async {
-    final core = SyntheticCore()
-      ..entryTags = ['direct']
-      ..inheritedTags = ['direct', 'group'];
+  testWidgets('detail shows the entry tags', (tester) async {
+    final core = SyntheticCore()..entryTags = ['direct'];
     await prepare(tester, core);
     expect(find.text('direct'), findsOneWidget);
-    expect(find.byKey(const Key('inherited-tag-group')), findsOneWidget);
-    expect(find.text('group · 继承自分组'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -6348,7 +6341,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('group rename can update group tags', (tester) async {
+  testWidgets('group rename submits only the name', (tester) async {
     final core = SyntheticCore()..groupItems.add({
       'id': 'synthetic-child',
       'parent': 'root',
@@ -6361,53 +6354,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('重命名'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('group-tags')),
-      'GroupTag, Other',
-    );
+    await tester.enterText(find.byKey(const Key('new-name')), 'Renamed group');
     await tester.pump();
     await tester.tap(find.byKey(const Key('apply-create')));
     await tester.pumpAndSettle();
     expect(core.lastMutation?['kind'], 'rename_group');
-    expect(core.lastMutation?['tags'], ['GroupTag', 'Other']);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets('group rename hides tags when the format cannot store them', (
-    tester,
-  ) async {
-    final name = TextEditingController(text: 'Synthetic group');
-    final tags = TextEditingController();
-    addTearDown(name.dispose);
-    addTearDown(tags.dispose);
-    for (final supported in [false, true]) {
-      await tester.pumpWidget(
-        KeeluneAppShell(
-          home: GroupEditorDialog(
-            creating: false,
-            canEditTags: supported,
-            name: name,
-            tags: tags,
-            saving: false,
-            staged: false,
-            error: null,
-            onSave: () {},
-            onCancel: () {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('group-tags')),
-        supported ? findsOneWidget : findsNothing,
-      );
-      expect(find.byKey(const Key('new-name')), findsOneWidget);
-    }
+    expect(core.lastMutation?['name'], 'Renamed group');
+    expect(core.lastMutation?.containsKey('tags'), isFalse);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('tag filter queries entries by tag', (tester) async {
-    final core = SyntheticCore()..tagCatalog = ['GroupTag'];
+    final core = SyntheticCore()..tagCatalog = ['EntryTag'];
     await prepare(tester, core);
     final trigger = find.byKey(const Key('tag-filter'));
     await tester.tap(trigger);
@@ -6415,10 +6373,10 @@ void main() {
     final panel = find.byKey(const Key('tag-filter-dialog'));
     expect(tester.getTopLeft(panel).dx, greaterThan(tester.getTopRight(trigger).dx));
     expect(find.byKey(const Key('tag-filter-query')), findsNothing);
-    await tester.tap(find.text('GroupTag'));
+    await tester.tap(find.text('EntryTag'));
     await tester.pumpAndSettle();
-    expect(core.lastTag, 'GroupTag');
-    expect(find.text('标签：GroupTag'), findsWidgets);
+    expect(core.lastTag, 'EntryTag');
+    expect(find.text('标签：EntryTag'), findsWidgets);
     expect(find.text('Synthetic title'), findsWidgets);
     await tester.tap(trigger);
     await tester.pumpAndSettle();
@@ -6426,7 +6384,7 @@ void main() {
     await tester.tap(find.text('取消筛选'));
     await tester.pumpAndSettle();
     expect(find.text('全部'), findsWidgets);
-    expect(find.text('标签：GroupTag'), findsNothing);
+    expect(find.text('标签：EntryTag'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

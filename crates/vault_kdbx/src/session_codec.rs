@@ -93,13 +93,6 @@ impl WriteVersion {
             _ => Err(CoreError::UnsupportedFormat),
         }
     }
-
-    pub(super) fn supports_group_tags(self) -> bool {
-        match self {
-            Self::V4_0 => false,
-            Self::V4_1 => true,
-        }
-    }
 }
 
 impl VaultCodec for EditableKdbxCodec {
@@ -304,37 +297,6 @@ mod tests {
             EditableKdbxCodec.unlock(&unknown, "synthetic-session-password"),
             Err(CoreError::UnsupportedFormat)
         ));
-    }
-    #[test]
-    fn group_tag_capability_matches_staged_write() {
-        for minor in [0, 1] {
-            let encrypted = fixture(0, DatabaseVersion::KDB4(minor));
-            let model = EditableKdbxCodec
-                .unlock(&encrypted, "synthetic-session-password")
-                .unwrap();
-            let (_, groups) = model.groups(0, 1).unwrap();
-            let id = &groups[0].id;
-            let with_tags = model.stage_mutation(vault_domain::VaultMutation::RenameGroup {
-                id,
-                name: "Renamed group",
-                tags: Some(&["synthetic tag".into()]),
-            });
-            assert_eq!(model.supports_group_tags(), minor == 1);
-            if minor == 0 {
-                assert!(matches!(with_tags, Err(CoreError::UnsupportedFormat)));
-            } else {
-                assert!(with_tags.is_ok());
-            }
-            assert!(
-                model
-                    .stage_mutation(vault_domain::VaultMutation::RenameGroup {
-                        id,
-                        name: "Renamed group",
-                        tags: None,
-                    })
-                    .is_ok()
-            );
-        }
     }
     fn setup_edit(
         mode: u8,

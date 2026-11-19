@@ -246,47 +246,30 @@ class EntryDetailMoreMenu extends StatelessWidget {
 }
 
 class _ReadingEntryTags extends StatelessWidget {
-  const _ReadingEntryTags({required this.direct, required this.inherited});
+  const _ReadingEntryTags({required this.tags});
 
-  final List<String> direct, inherited;
+  final List<String> tags;
 
   @override
   Widget build(BuildContext context) {
     final design = KDesign.of(context);
-    Widget label(String tag, {required bool fromGroup}) => Container(
-      key: fromGroup ? Key('inherited-tag-$tag') : null,
+    Widget label(String tag) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: fromGroup
-            ? design.palette[KColorRole.workspaceActionSurface]
-            : design.palette[KColorRole.workspaceMint],
+        color: design.palette[KColorRole.workspaceMint],
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text.rich(
-        TextSpan(
-          text: tag,
-          children: [
-            if (fromGroup)
-              TextSpan(
-                text: ' · 继承自分组',
-                style: design.typography.caption.copyWith(fontSize: 11),
-              ),
-          ],
-        ),
+      child: Text(
+        tag,
         style: design.typography.caption.copyWith(
-          color: fromGroup
-              ? design.secondary
-              : design.palette[KColorRole.onWorkspaceMint],
+          color: design.palette[KColorRole.onWorkspaceMint],
         ),
       ),
     );
     return Wrap(
       spacing: KSpace.xs,
       runSpacing: KSpace.xs,
-      children: [
-        for (final tag in direct) label(tag, fromGroup: false),
-        for (final tag in inherited) label(tag, fromGroup: true),
-      ],
+      children: [for (final tag in tags) label(tag)],
     );
   }
 }
@@ -314,7 +297,6 @@ class EntryDetailReadingPane extends StatelessWidget {
   const EntryDetailReadingPane._({
     required this.header,
     this.tags = const [],
-    this.inheritedTags = const [],
     this.notice,
     this.totp,
     required this.fields,
@@ -395,7 +377,6 @@ class EntryDetailReadingPane extends StatelessWidget {
         editTooltip: editTooltip,
       ),
       tags: detail.tags,
-      inheritedTags: detail.inheritedTags,
       notice: notice,
       totp: access == null
           ? null
@@ -431,7 +412,7 @@ class EntryDetailReadingPane extends StatelessWidget {
   }
 
   final EntryDetailHeader header;
-  final List<String> tags, inheritedTags;
+  final List<String> tags;
   final Widget? notice, totp;
   final List<BridgeEntryField> fields;
   final Widget Function(BridgeEntryField) buildField;
@@ -459,9 +440,7 @@ class EntryDetailReadingPane extends StatelessWidget {
       KEntryReadingMetadata(
         groupLabel: originalLocation == null ? '分组' : '原位置',
         group: originalLocation ?? groupName,
-        tags: tags.isEmpty && inheritedTags.isEmpty
-            ? null
-            : _ReadingEntryTags(direct: tags, inherited: inheritedTags),
+        tags: tags.isEmpty ? null : _ReadingEntryTags(tags: tags),
       ),
       const SizedBox(height: KSpace.lg),
       if (totp != null) totp!,

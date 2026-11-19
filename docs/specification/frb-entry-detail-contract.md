@@ -8,7 +8,7 @@
 | session_handle / epoch | 同一解锁会话；沿用 Core query_document 的前后身份、revision 和撤销校验 |
 | entry_id | 非空；Core 保留原有 UTF-8 256 字节上限和适配器条目身份校验 |
 
-响应保留 epoch、revision、条目 ID、字段名/protected/empty、直接和继承标签、父分组 ID/名称/回收状态、可选原生图标。图标使用类型化 kind 与互斥 index/base64，保持既有 BuiltIn/CustomPng 语义；KDBX 适配器仍限制自定义 PNG 为 128 KiB。响应没有字段 value、主密码、TOTP URI、附件字节或可操作的文件能力。
+响应保留 epoch、revision、条目 ID、字段名/protected/empty、条目标签、父分组 ID/名称/回收状态、可选原生图标。图标使用类型化 kind 与互斥 index/base64，保持既有 BuiltIn/CustomPng 语义；KDBX 适配器仍限制自定义 PNG 为 128 KiB。响应没有字段 value、主密码、TOTP URI、附件字节或可操作的文件能力。
 
 Dart `readEntryDetail` 校验请求 ID、epoch/revision、字段个数和名字字节数、唯一字段名、可选父分组及图标形状；不将失败结果回退到 MethodChannel。业务错误沿用 BridgeReadError，所有非预期传输异常变成固定用户文案，不暴露上游诊断。调用者仍须在每次 await 后核对窗口 operation、selectionRequest 与当前会话，不能仅凭 epoch 相同发布旧选择。
 

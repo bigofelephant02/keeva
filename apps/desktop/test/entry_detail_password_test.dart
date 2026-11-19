@@ -46,7 +46,7 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
     required bool Function() isCommandCurrent,
   }) async => BridgeSessionWriteState(
     epoch: BigInt.one, revision: BigInt.one, dirty: false, canSave: false,
-    canEditGroupTags: false, needsRecovery: false, readOnlyReasons: const [],
+    needsRecovery: false, readOnlyReasons: const [],
   );
 
   @override
@@ -117,8 +117,7 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
       location: recycled
           ? const BridgeEntryLocation(group: 'trash', name: '回收站', recycled: true)
           : null,
-      tags: const [],
-      inheritedTags: recycled ? const ['工作'] : const [],
+      tags: recycled ? const ['工作'] : const [],
     );
   }
 
@@ -187,7 +186,6 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
             depth: index == 0 ? 0 : 1,
             hasChildren: index == 0,
             entries: BigInt.zero,
-            tags: const [],
             recycleBin: false,
             recycled: false,
           ),
@@ -510,7 +508,7 @@ void main() {
     expect(find.text('生成密码'), findsNothing);
   });
 
-  testWidgets('shows inherited tags without loading TOTP for a recycled entry', (
+  testWidgets('shows entry tags without loading TOTP for a recycled entry', (
     tester,
   ) async {
     final access = _UsernameOnlyAccess(recycled: true);
@@ -528,7 +526,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('edit-entry-workspace')), findsNothing);
 
-    expect(find.text('工作 · 继承自分组'), findsOneWidget);
+    expect(find.text('工作'), findsOneWidget);
     expect(find.text('无标签'), findsNothing);
     expect(find.text('暂时无法加载验证码。'), findsNothing);
     expect(access.reads, ['UserName']);

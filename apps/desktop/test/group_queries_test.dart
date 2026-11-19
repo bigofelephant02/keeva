@@ -40,7 +40,6 @@ void main() {
             'parent': 'root',
             'name': 'child',
             'path': 'root/child',
-            'tags': ['tag'],
             'depth': 1,
             'has_children': true,
             'entries': 3,
@@ -55,7 +54,6 @@ void main() {
     expect(page.offset, BigInt.from(7));
     final group = page.groups.single;
     expect(group.parent, 'root');
-    expect(group.tags, ['tag']);
     expect(group.hasChildren && group.recycled && !group.recycleBin, isTrue);
   });
 

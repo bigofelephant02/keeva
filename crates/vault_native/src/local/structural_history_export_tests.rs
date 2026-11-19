@@ -563,7 +563,6 @@ fn stage(f: &Fixture, targets: &Targets, case: &str) -> u64 {
                 id,
                 parent,
                 name,
-                tags: (case == "group_rename").then(|| vec!["undo-group".into()]),
             },
             policy(),
         )

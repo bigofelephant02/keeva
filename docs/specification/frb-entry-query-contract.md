@@ -17,7 +17,7 @@
 - All 沿用现有 `CoreHost.search("")` 的默认列表语义。
 - Search 沿用现有搜索语义和 4096 字节请求上限，不隐式叠加当前分组/标签条件。
 - Group 沿用 `page_in_group` 的直接条目语义，ID 上限 256 字节。
-- Tag 沿用 `VaultDocument.entries_by_tag` 的标签/继承语义。`CoreHost.page_by_tag` 在同一次 query_document 中捕获 revision，标签非空且最多 128 字节；limit 必须为 1–100。旧 Native C ABI 的 tuple 返回由 `entries_by_tag` 包装保留。
+- Tag 沿用 `VaultDocument.entries_by_tag` 的条目标签精确匹配语义。`CoreHost.page_by_tag` 在同一次 query_document 中捕获 revision，标签非空且最多 128 字节；limit 必须为 1–100。旧 Native C ABI 的 tuple 返回由 `entries_by_tag` 包装保留。
 - 收藏/最近元数据仍是本地应用状态；库内摘要扫描复用 All/Search，不把收藏写进 KDBX，也不复制解密库模型到 Flutter。
 
 Rust 的 query_document 在读取前后校验会话 epoch、文档身份及 revision，lock/shutdown 或并发变更不能发布迟到结果。Flutter 另按窗口 operation/searchRequest/会话 epoch 拒绝过期发布；无效类型化投影或传输故障没有 MethodChannel 列表回退。
@@ -28,6 +28,6 @@ FRB 绑定由仓库固定的 2.13.0 生成器与 flutter_rust_bridge.yaml 同步
 
 ## 分组树分页
 
-query_group_page / queryGroupPage 与条目查询共用显式 host/session/epoch/offset、MAX_PAGE_SIZE=100 和 CoreHost.query_document 的撤销及 revision 检查。响应包含 epoch/revision/offset/total，每项完整保留 id、parent、name、path、tags、depth、has_children、entries、recycle_bin、recycled，不传递解密模型或 Protected 字段。
+query_group_page / queryGroupPage 与条目查询共用显式 host/session/epoch/offset、MAX_PAGE_SIZE=100 和 CoreHost.query_document 的撤销及 revision 检查。响应包含 epoch/revision/offset/total，每项完整保留 id、parent、name、path、depth、has_children、entries、recycle_bin、recycled，不传递解密模型或 Protected 字段。
 
 Flutter readGroupPage 拒绝 epoch/offset 不匹配、空 ID、过大分页及无法表示的计数；loadGroups 额外检查窗口 operation 与 groupRequest，含错误结果也不能覆盖后续请求。分组元数据在现有展示边界转换为 Map，未建立第二个业务状态源，没有 MethodChannel 异常回退。旧 Native C ABI 分组入口仍保留；分组写入与详情/字段迁移仍未完成。

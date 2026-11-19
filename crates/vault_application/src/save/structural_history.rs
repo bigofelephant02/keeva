@@ -502,11 +502,10 @@ mod tests {
             affected: 1,
             inverse: vec![StructuralInverse {
                 parents: vec![],
-                atoms: vec![StructuralInverseAtom::GroupMetadata {
+                atoms: vec![StructuralInverseAtom::GroupName {
                     id: "synthetic".into(),
                     expected: [0; 32],
                     name: value.to_string(),
-                    tags: vec![],
                 }],
             }],
         }
@@ -563,7 +562,7 @@ mod tests {
             let mut value = self.0;
             for step in &command.inverse {
                 for atom in &step.atoms {
-                    if let StructuralInverseAtom::GroupMetadata { name, .. } = atom {
+                    if let StructuralInverseAtom::GroupName { name, .. } = atom {
                         value = name.parse().map_err(|_| CoreError::InvalidArgument)?;
                     }
                 }

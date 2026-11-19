@@ -32,13 +32,8 @@ fn digest_strings<'a>(domain: &[u8], values: impl Iterator<Item = &'a str>) -> [
 fn tags_digest(tags: &[String]) -> [u8; 32] {
     digest_strings(b"structural-tags-v1", tags.iter().map(String::as_str))
 }
-fn group_metadata_digest(name: &str, tags: &[String]) -> [u8; 32] {
-    let mut hash = Sha256::new();
-    hash.update(b"structural-group-meta-v1");
-    hash.update((name.len() as u64).to_le_bytes());
-    hash.update(name.as_bytes());
-    hash.update(tags_digest(tags));
-    hash.finalize().into()
+fn group_name_digest(name: &str) -> [u8; 32] {
+    digest_strings(b"structural-group-name-v1", std::iter::once(name))
 }
 fn placement(db: &Database, kind: Kind, id: &str) -> Result<Placement, CoreError> {
     let (parent, slot, canonical_id, previous) = match kind {
@@ -162,13 +157,10 @@ fn metadata_precharge(db: &Database, mutation: M<'_>) -> Result<usize, CoreError
                     )?;
                 }
             }
-            M::RenameGroup { id, name, tags } => {
+            M::RenameGroup { id, name } => {
                 let group = db.group(group_id(id)?).ok_or(CoreError::NotFound)?;
                 add(bytes, group.name.len().saturating_mul(4))?;
                 add(bytes, name.len().saturating_mul(4))?;
-                for tag in group.tags.iter().chain(tags.unwrap_or(&[])) {
-                    add(bytes, tag.len().saturating_mul(4).saturating_add(128))?;
-                }
             }
             M::CreateGroup { name, .. } => add(bytes, name.len().saturating_mul(4))?,
             _ => {}
@@ -335,11 +327,10 @@ fn record(
             M::RenameGroup { id, .. } => {
                 let a = before.group(group_id(id)?).ok_or(CoreError::NotFound)?;
                 let b = after.group(group_id(id)?).ok_or(CoreError::NotFound)?;
-                atoms.push(Atom::GroupMetadata {
+                atoms.push(Atom::GroupName {
                     id: id.to_owned(),
-                    expected: group_metadata_digest(&b.name, &b.tags),
+                    expected: group_name_digest(&b.name),
                     name: a.name.clone(),
-                    tags: a.tags.clone(),
                 });
             }
             M::CreateGroup { .. } => {
@@ -430,7 +421,7 @@ fn check_step(db: &Database, step: &StructuralInverse) -> Result<(), CoreError> 
         let id = match atom {
             Atom::Place { target, .. } => &target.id,
             Atom::Tags { id, .. }
-            | Atom::GroupMetadata { id, .. }
+            | Atom::GroupName { id, .. }
             | Atom::RemoveCreatedEntry { id, .. }
             | Atom::RestoreCreatedEntry { id, .. }
             | Atom::RemoveCreatedGroup { id, .. }
@@ -472,9 +463,9 @@ fn check_step(db: &Database, step: &StructuralInverse) -> Result<(), CoreError> 
                     return Err(CoreError::Conflict);
                 }
             }
-            Atom::GroupMetadata { id, expected, .. } => {
+            Atom::GroupName { id, expected, .. } => {
                 let group = db.group(group_id(id)?).ok_or(CoreError::NotFound)?;
-                if group_metadata_digest(&group.name, &group.tags) != *expected {
+                if group_name_digest(&group.name) != *expected {
                     return Err(CoreError::Conflict);
                 }
             }
@@ -630,18 +621,15 @@ fn apply_step(db: &mut Database, step: &StructuralInverse) -> Result<StructuralI
                 }
                 next.push(tags_atom(id, &old, &changed));
             }
-            Atom::GroupMetadata { id, name, tags, .. } => {
+            Atom::GroupName { id, name, .. } => {
                 let mut group = db.group_mut(group_id(id)?).ok_or(CoreError::NotFound)?;
                 let old_name = group.name.clone();
-                let old_tags = group.tags.clone();
                 group.name = name.clone();
-                group.tags = tags.clone();
                 group.times.last_modification = Some(Times::now());
-                next.push(Atom::GroupMetadata {
+                next.push(Atom::GroupName {
                     id: id.clone(),
-                    expected: group_metadata_digest(name, tags),
+                    expected: group_name_digest(name),
                     name: old_name,
-                    tags: old_tags,
                 });
             }
             Atom::RemoveCreatedEntry {
@@ -798,7 +786,7 @@ pub(super) fn requires_snapshot(
                 &target.id
             }
             Atom::Tags { id, .. }
-            | Atom::GroupMetadata { id, .. }
+            | Atom::GroupName { id, .. }
             | Atom::RemoveCreatedEntry { id, .. }
             | Atom::RestoreCreatedEntry { id, .. }
             | Atom::RemoveCreatedGroup { id, .. }
@@ -918,6 +906,7 @@ mod tests {
             let mut parent = db.root_mut();
             let mut group = parent.add_group();
             group.name = "left".into();
+            group.tags = vec!["legacy-group-tag".into()];
             group.id()
         };
         let right = {
@@ -1199,13 +1188,12 @@ mod tests {
                 parent: &right,
             },
         );
-        let tags = vec!["changed".into(), "shared".into()];
+        let tags = &doc.database.group(group_id(&left).unwrap()).unwrap().tags;
         let (renamed, undo_name) = forward(
             &moved,
             M::RenameGroup {
                 id: &left,
                 name: "new group name",
-                tags: Some(&tags),
             },
         );
         let (old_name, redo_name) = inverse(&renamed, &undo_name);
@@ -1246,7 +1234,7 @@ mod tests {
                 .group(group_id(&left).unwrap())
                 .unwrap()
                 .tags
-                == tags
+                == *tags
         );
         for before in doc.database.iter_all_entries() {
             assert!(
@@ -1604,7 +1592,6 @@ mod tests {
             M::RenameGroup {
                 id: &id,
                 name: "later name",
-                tags: Some(&["new".into()]),
             },
         );
         let (name_back, _) = inverse(&renamed, &undo_rename);

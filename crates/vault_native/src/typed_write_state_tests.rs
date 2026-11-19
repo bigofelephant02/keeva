@@ -94,15 +94,14 @@ fn gate() -> std::sync::MutexGuard<'static, ()> {
 }
 #[cfg(feature = "local-product")]
 #[test]
-fn group_tag_capability_is_independent_of_versioned_file_write_access() {
+fn write_access_is_available_in_both_supported_kdbx_versions() {
     let _gate = gate();
     for minor in [0, 1] {
         let fixture = Fixture::with_minor(minor);
-        assert!(!fixture.query().unwrap().can_edit_group_tags);
+        assert!(!fixture.query().unwrap().can_save);
         fixture.attach();
         let state = fixture.query().unwrap();
         assert!(state.can_save);
-        assert_eq!(state.can_edit_group_tags, minor == 1);
     }
 }
 #[test]

@@ -273,8 +273,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .reading-meta-item dd { min-width:0; margin:0; overflow-wrap:anywhere; }
 .reading-meta-item .tag-values { display:flex; flex-wrap:wrap; gap:6px; }
 .entry-shell .tag-values > .reading-tag { flex:0 1 auto; white-space:normal; display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px; max-width:100%; padding:3px 7px; border-radius:6px; background:var(--icon-teal-container); color:var(--icon-on-teal-container); font-size:12px; overflow-wrap:anywhere; }
-.entry-shell .tag-values > .reading-tag.inherited { background:var(--action); color:var(--secondary); }
-.reading-tag small { font-size:11px; }
 @media(max-width:620px) {
   .editor-dialog.tag-filter-dialog::backdrop { background:#20283d33; }
   .tag-filter-dialog .filter-tags button,.tag-filter-dialog .tag-filter-close { min-height:44px; }
@@ -1344,7 +1342,7 @@ function drawIcons(root){
 drawIcons(document);
 // Independent synthetic fixtures; titleKey demonstrates the existing pinyin grouping.
 const groupTones=['sky','amber','mint','rose'];
-const groups=[{id:'work',name:'工作',tone:'sky'},{id:'empty',name:'空分组',tone:'amber'},{id:'infra',name:'运维',tone:'mint',tags:['基础设施']}];
+const groups=[{id:'work',name:'工作',tone:'sky'},{id:'empty',name:'空分组',tone:'amber'},{id:'infra',name:'运维',tone:'mint'}];
 const recycledGroups = [
  {id:'recycled-project', name:'归档项目', tone:'mint'},
  {id:'recycled-2026', parent:'recycled-project', name:'2026', tone:'sky'},
@@ -1376,9 +1374,6 @@ const recycledGroupFor = section => recycledGroups.find(group => group.id === se
 const isRecycleSection = section => section === 'recycle' || recycledGroupFor(section) != null;
 const recycleLocationName = section => ['回收站', recycledGroupFor(section)?.name].filter(Boolean).join(' › ');
 const hasRecycleContent = () => recycle.size > 0 || recycledGroups.length > 0;
-const inheritedTagsFor = entry => recycle.has(entry.id) ? [] :
-  (groups.find(group => group.id === entry.group)?.tags || []).filter(tag => !entry.tags.includes(tag));
-const effectiveTagsFor = entry => [...entry.tags,...inheritedTagsFor(entry)];
 let nextEntryId = Math.max(...entries.map(entry => entry.id)) + 1;
 let noticeTimer;
 const entryArt = {
@@ -1526,7 +1521,7 @@ function render(){
  listTitle.title = inRecycle ? recycleFullPath(state.section) : group ? groupPath(group, indexGroups(groups)).join(' › ') : title;
  listTitle.setAttribute('aria-label', listTitle.title);
  const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
- const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
+ const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||e.tags.includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
    const key=state.order==='title'?'titleKey':state.order;return (a[key].localeCompare(b[key])||a.titleKey.localeCompare(b.titleKey))*(state.descending?-1:1);
  });
  if(!list.some(e=>e.id===state.active))state.active=list[0]?.id??null;
@@ -1636,9 +1631,7 @@ function renderDetail() {
   };
   const group = groups.find(item => item.id === entry.group);
   const groupValue = recycled ? recycleOrigin(entry) : (group?.name || '密码库根目录');
-  const inherited = inheritedTagsFor(entry);
-  const tags = [...entry.tags.map(tag => '<span class="reading-tag">' + escapeText(tag) + '</span>'),
-    ...inherited.map(tag => '<span class="reading-tag inherited">' + escapeText(tag) + ' <small>继承自分组</small></span>')].join('');
+  const tags = entry.tags.map(tag => '<span class="reading-tag">' + escapeText(tag) + '</span>').join('');
   const metadata = document.createElement('dl');
   metadata.className = 'reading-metadata';
   metadata.innerHTML = '<div class="reading-meta-item"><dt>' + (recycled ? '原位置' : '分组') +
@@ -1713,7 +1706,7 @@ const draftButton = (action, label, className='editor-quiet') =>
   '<button type="button" class="' + className + '" data-action="' + action + '">' + label + '</button>';
 function chooseTag() {
   const trigger = $('.navigation [data-nav=tags]');
-  const tags = [...new Set(entries.filter(entry => !recycle.has(entry.id)).flatMap(effectiveTagsFor))]
+  const tags = [...new Set(entries.filter(entry => !recycle.has(entry.id)).flatMap(entry => entry.tags))]
     .sort((a,b) => a.localeCompare(b,'zh-CN'));
   const searchable = tags.length > 8;
   const current = state.section === 'tags' ? state.tag : null;
@@ -2106,7 +2099,7 @@ function editSelectedEntry(template) {
   }
   function tagsPanel() {
     const chosen = new Set(current.tags);
-    const tags = new Set([...entries.flatMap(entry => entry.tags),...current.tags,'常用','基础设施','家庭']);
+    const tags = new Set([...entries.flatMap(entry => entry.tags),...current.tags]);
     editorPanel('选择标签',
       '<label for="editor-tag-query">搜索或新建标签</label><input id="editor-tag-query" type="search" placeholder="搜索标签">' +
       '<div id="editor-selected-tags" class="selected-tags"></div><div id="editor-tag-list"></div>',

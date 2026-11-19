@@ -41,7 +41,6 @@ pub(crate) fn query(
         revision: status.revision,
         dirty: snapshot.dirty,
         can_save: status.can_save,
-        can_edit_group_tags: snapshot.can_edit_group_tags,
         needs_recovery: snapshot.needs_recovery,
         read_only_reasons: status
             .read_only_reasons

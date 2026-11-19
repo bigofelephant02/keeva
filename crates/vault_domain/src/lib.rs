@@ -146,8 +146,6 @@ pub struct EntryDetail {
     pub id: String,
     pub fields: Vec<EntryField>,
     pub tags: Vec<String>,
-    /// Tags inherited from ancestor groups; never written back to the entry.
-    pub inherited_tags: Vec<String>,
     pub location: Option<EntryLocation>,
     /// Selected entry icon only. Custom PNG data is bounded by the adapter.
     pub icon: Option<EntryIcon>,
@@ -327,7 +325,6 @@ pub enum VaultMutation<'a> {
     RenameGroup {
         id: &'a str,
         name: &'a str,
-        tags: Option<&'a [String]>,
     },
     CreateEntry {
         group: Option<&'a str>,
@@ -358,7 +355,6 @@ pub struct GroupSummary {
     pub name: String,
     /// Human-readable path from the root, e.g. `Root/Finance/Cards`.
     pub path: String,
-    pub tags: Vec<String>,
     pub depth: u32,
     pub has_children: bool,
     pub entries: u64,

@@ -138,13 +138,10 @@ pub(crate) fn mutate_group_typed(
     if let Some(name) = &input.name {
         text(name, 4096)?;
     }
-    if let Some(values) = &input.tags {
-        tags(values, true)?;
-    }
     let id = input.id.as_deref().unwrap_or_default();
     let mutation = match input.kind {
         Kind::Create => {
-            if input.id.is_some() || input.tags.is_some() {
+            if input.id.is_some() {
                 return Err(Status::InvalidArgument);
             }
             VaultMutation::CreateGroup {
@@ -159,11 +156,10 @@ pub(crate) fn mutate_group_typed(
             VaultMutation::RenameGroup {
                 id,
                 name: input.name.as_deref().ok_or(Status::InvalidArgument)?,
-                tags: input.tags.as_deref(),
             }
         }
         Kind::Move => {
-            if input.name.is_some() || input.tags.is_some() {
+            if input.name.is_some() {
                 return Err(Status::InvalidArgument);
             }
             VaultMutation::MoveGroup {
@@ -172,10 +168,7 @@ pub(crate) fn mutate_group_typed(
             }
         }
         kind => {
-            if (kind != Kind::Restore && input.parent.is_some())
-                || input.name.is_some()
-                || input.tags.is_some()
-            {
+            if (kind != Kind::Restore && input.parent.is_some()) || input.name.is_some() {
                 return Err(Status::InvalidArgument);
             }
             match kind {

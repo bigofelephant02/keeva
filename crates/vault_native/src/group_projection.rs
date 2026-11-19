@@ -105,7 +105,6 @@ mod tests {
                 parent: None,
                 name: "Synthetic".into(),
                 path: "Synthetic".into(),
-                tags: vec![],
                 depth: 0,
                 has_children: false,
                 entries: 0,

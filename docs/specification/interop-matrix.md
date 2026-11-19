@@ -15,14 +15,14 @@
 
 | 类别 | 独立来源 | Rust 读取 | 修改 | 加密写入 | 独立重开 | 结论 | 证据与缺口 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 深层分组（80 层） | KeePassXC 独立导入合成 4.1 | 通过 | 最深层重命名与分组标签编辑 | 通过 | KeePassXC 逐层重开 | **原样保留 + 修改成功** | A-03f/h：`verify_deep_groups.py`、`verify_deep_group_edit.py`，逐层核对与源文件不变；不宣称已穷尽深树移动/删除组合。 |
+| 深层分组（80 层） | KeePassXC 独立导入合成 4.1 | 通过 | 最深层重命名 | 通过 | KeePassXC 逐层重开 | **原样保留 + 修改成功** | A-03f/h：`verify_deep_groups.py`、`verify_deep_group_edit.py`，逐层核对与源文件不变；不宣称已穷尽深树移动/删除组合。 |
 | Protected 字段 | KeePass 官方引擎与 KeePassXC 合成 4.1 | 通过 | 六个字段 staged edit 通过 | 有界写盘 + 备份通过 | KeePass 精确比较、KeePassXC 重开 | **原样保留 + 修改成功** | `verify_keepass_preservation.py`、`verify_edited_preservation.py --staged-fields`、`verify_keepassxc_edit_preservation.py`：自定义 Protected 值、`ProtectInMemory` 与密码保护位保持。 |
 | 附件（当前与历史引用） | KeePass 官方引擎创建，KeePassXC 核对当前字节 | 通过 | 添加/删除/恢复通过 | 通过 | KeePass 精确比较、KeePassXC 导出字节 | **原样保留 + 修改成功** | `verify_attachments.py`、`verify_keepassxc_edit_preservation.py`：历史专用附件字节由 KeePass 比较，KeePassXC CLI 只导出当前附件。 |
 | 17 MiB 附件与预算拒绝 | KeePass 引擎创建基础富内容库，合成不可压缩附件 | 通过 | 原子字段/附件编辑，失败恢复 | 通过 | KeePass 全模型/历史/二进制比较及重存，XC 导出精确字节 | **预算内成功，超预算安全拒绝** | `verify_large_attachments.py`，AES-AES 四种凭据；33 MiB 输入拒绝、原库未变；另有 Release GUI 17 MiB 保存和 XC 字节核对。未宣称所有算法的大文件矩阵或 App Sandbox 完成。 |
 | 历史 | KeePass 官方引擎；KeePassXC 创建双上限 | 通过 | 字段编辑追加历史、上限裁剪通过 | 通过 | KeePass 顺序比较、KeePassXC 重开 | **原样保留 + 修改成功** | `verify_history_compatibility.py`、`verify_edited_preservation.py`、`verify_keepassxc_edit_preservation.py`。 |
 | TOTP URI | KeePassXC 导入含 `otp` 的合成 4.1 | 通过 | 编辑同一条目其他字段后仍保留 URI | 通过 | KeePassXC 重开并比较完整语义 | **原样保留（存储）** | `verify_preservation.py`、`verify_keepassxc_edit_preservation.py`。本行只证明 URI 存储；计算与 UI 的既有证据另见 TASKS 的 F-02，完整辅助功能验收仍归 B-06/G。 |
 | 回收站 | KeePassXC `rm` 产生真实回收站 | 通过 | 回收/恢复/永久删除由 Native 探针覆盖 | 通过 | KeePassXC 重开、KeePass 比较 | **原样保留 + 修改成功** | `verify_keepassxc_recycle.py` 证明独立来源 UUID/`PreviousParentGroup`；`verify_recycle.py` 覆盖产品操作。两者不是同一个 fixture，未合并证明“独立来源 + 产品操作”同时发生。 |
-| 标签（条目/分组） | KeePassXC 导入合成 4.1 | 通过 | 产品分组标签编辑，直接/继承标签筛选 | 通过 | KeePassXC 重开分组标签与语义 | **原样保留 + 修改成功** | A-03g–i、D-03：`verify_deep_group_edit.py` 与 Rust/Widget 证据；继承为只读投影，不扁平写回。完整 GUI/辅助功能矩阵仍归 G。 |
+| 既有 KDBX 4.1 分组标签 | KeePassXC 导入合成 4.1 | 已有基线 | 分组重命名只改名称 | 待复测 | KeePassXC 重开并核对原分组标签 | 待复测 | `verify_deep_group_edit.py` 检查兼容元数据的往返；产品只编辑、展示和筛选条目标签。 |
 | 未知扩展/歧义键 | KeePass 官方引擎认证的 17 类合成变体 | 只读打开通过 | 不适用 | **明确拒写** | KeePass/KeePassXC 读取状态逐项记录 | **安全拒写** | `verify_unknown_preservation.py`：元素、属性、注释、重复键、悬空引用等均在创建输出前拒绝，`can_save=false` 且原因匹配；源文件不变。拒写范围不等于所有未来 KDBX 扩展。 |
 
 ## 当前缺口（按优先级）

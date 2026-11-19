@@ -29,7 +29,6 @@ void main() {
         {'name': 'Synthetic empty', 'protected': false, 'empty': true},
       ],
       'tags': ['direct'],
-      'inherited_tags': ['parent'],
       'location': {'group': 'parent-id', 'name': '合成分组', 'recycled': true},
       'icon': {'kind': 'built_in', 'index': 17},
     };
@@ -71,7 +70,6 @@ void main() {
     expect(detail.fields[0].protected, isTrue);
     expect(detail.fields[1].empty, isTrue);
     expect(detail.tags, ['direct']);
-    expect(detail.inheritedTags, ['parent']);
     expect(detail.location!.group, 'parent-id');
     expect(detail.location!.name, '合成分组');
     expect(detail.location!.recycled, isTrue);

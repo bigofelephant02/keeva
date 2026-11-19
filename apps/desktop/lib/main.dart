@@ -266,7 +266,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   List<TextEditingController> historyControllers = [];
   bool dirty = false, authorized = false, editing = false, leaving = false;
   String? readOnlyReason;
-  bool canEditGroupTags = false;
   WindowNavigation get navigation => ref.read(windowNavigationProvider);
   WindowNavigationController get navigationController =>
       ref.read(windowNavigationProvider.notifier);
@@ -1485,7 +1484,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     dirty = false;
     authorized = false;
     readOnlyReason = null;
-    canEditGroupTags = false;
     recovery = VaultRecoveryStatus.none;
     entryList.reset();
     clearSelection();
@@ -2837,7 +2835,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       dirty = state.dirty;
       authorized = state.canSave && !state.needsRecovery;
       readOnlyReason = writeAccessExplanation(state);
-      canEditGroupTags = state.canEditGroupTags;
     });
   }
 
@@ -3228,10 +3225,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final controller = TextEditingController(
       text: group?['name'] as String? ?? '',
     );
-    final tagsController = TextEditingController(
-      text: ((group?['tags'] as List?)?.cast<String>() ?? []).join(', '),
-    );
-    structureControllers = [controller, tagsController];
+    structureControllers = [controller];
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
     void onStaged(bool _) {
@@ -3245,8 +3239,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       id: group?['id'] as String?,
       parent: parentID,
       name: controller,
-      tags: tagsController,
-      canEditTags: canEditGroupTags,
       isCurrent: () => mounted && started == operation && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,
@@ -3300,8 +3292,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       structureControllers = [];
       controller.clear();
       controller.dispose();
-      tagsController.clear();
-      tagsController.dispose();
       if (mounted) {
         setState(() => editing = false);
       } else {

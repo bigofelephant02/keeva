@@ -63,7 +63,6 @@ class SaveApi extends SyntheticRustApi {
       revision: BigInt.from(4),
       dirty: true,
       canSave: true,
-      canEditGroupTags: true,
       needsRecovery: false,
       readOnlyReasons: const [],
     );
@@ -129,7 +128,6 @@ class RecoverySaveApi extends SaveApi {
     revision: observedRevision,
     dirty: true,
     canSave: true,
-    canEditGroupTags: true,
     needsRecovery: false,
     readOnlyReasons: const [],
   );

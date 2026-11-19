@@ -88,7 +88,7 @@ def prepare():
              "gui_cases": {
                  "entry_move": "Move entry_primary to group_destination, save once; Undo/save then Redo/save",
                  "entry_tags_add": "Add shared and undo-added to entry_primary preserving all original tags; Undo/save then Redo/save",
-                 "group_rename": "Rename group_subject to SYNTHETIC_UNDO_RENAMED_GROUP and set tags to only undo-group; Undo/save then Redo/save"},
+                 "group_rename": "Rename group_subject to SYNTHETIC_UNDO_RENAMED_GROUP; Undo/save then Redo/save"},
              "limits": ["Each case begins independently from before.kdbx; no created UUIDs or workspace-field-save substitute",
                         "GUI execution and ciphertext capture are performed separately, not claimed by prepare"]}
     write_json(WORK / "state.json", state)

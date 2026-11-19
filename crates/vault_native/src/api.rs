@@ -42,7 +42,6 @@ pub struct BridgeGroupSummary {
     pub parent: Option<String>,
     pub name: String,
     pub path: String,
-    pub tags: Vec<String>,
     pub depth: u32,
     pub has_children: bool,
     pub entries: u64,
@@ -118,7 +117,6 @@ pub struct BridgeEntryDetail {
     pub id: String,
     pub fields: Vec<BridgeEntryField>,
     pub tags: Vec<String>,
-    pub inherited_tags: Vec<String>,
     pub location: Option<BridgeEntryLocation>,
     pub icon: Option<BridgeEntryIcon>,
 }
@@ -389,7 +387,6 @@ pub struct BridgeSessionWriteState {
     pub revision: u64,
     pub dirty: bool,
     pub can_save: bool,
-    pub can_edit_group_tags: bool,
     pub needs_recovery: bool,
     pub read_only_reasons: Vec<BridgeReadOnlyReason>,
 }
@@ -1631,7 +1628,6 @@ pub struct BridgeGroupMutation {
     pub id: Option<String>,
     pub parent: Option<String>,
     pub name: Option<String>,
-    pub tags: Option<Vec<String>>,
 }
 
 pub enum BridgeGroupNameCheck {
@@ -1652,10 +1648,6 @@ pub fn check_group_name(name: String) -> BridgeGroupNameCheck {
     }
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn parse_group_tags(input: String) -> Vec<String> {
-    vault_domain::group_edit::parse_tags(&input)
-}
 pub struct BridgeVaultMetadataMutation {
     pub name: Option<String>,
     pub history_max_items: Option<i64>,
@@ -2584,7 +2576,6 @@ pub fn query_entry_detail(
             })
             .collect(),
         tags: detail.tags,
-        inherited_tags: detail.inherited_tags,
         location: detail.location.map(|location| BridgeEntryLocation {
             group: location.group,
             name: location.name,
@@ -2750,7 +2741,6 @@ pub fn query_group_page(
                 parent: group.parent,
                 name: group.name,
                 path: group.path,
-                tags: group.tags,
                 depth: group.depth,
                 has_children: group.has_children,
                 entries: group.entries,
@@ -2969,13 +2959,6 @@ mod tests {
         fn entry_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
             Ok(vec!["direct".into(), "direct".into()])
         }
-        fn entry_inherited_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
-            Ok(vec![
-                "inherited".into(),
-                "direct".into(),
-                "inherited".into(),
-            ])
-        }
         fn entry_location(
             &self,
             _: &str,
@@ -3082,7 +3065,6 @@ mod tests {
             assert!(result.fields[0].protected && !result.fields[0].empty);
             assert!(!result.fields[1].protected && result.fields[1].empty);
             assert_eq!(result.tags, ["direct"]);
-            assert_eq!(result.inherited_tags, ["inherited"]);
             let location = result.location.unwrap();
             assert_eq!(
                 (location.group.as_str(), location.name.as_str()),
@@ -3271,7 +3253,6 @@ mod tests {
             parent: Some("root-id".into()),
             name: "group".into(),
             path: "root/group".into(),
-            tags: vec!["tag".into()],
             depth: 1,
             has_children: true,
             entries: 3,
@@ -3297,7 +3278,6 @@ mod tests {
         assert_eq!(group.id, "group-id");
         assert_eq!(group.parent.as_deref(), Some("root-id"));
         assert_eq!((&*group.name, &*group.path), ("group", "root/group"));
-        assert_eq!(group.tags, ["tag"]);
         assert_eq!((group.depth, group.entries), (1, 3));
         assert!(group.has_children && group.recycled && !group.recycle_bin);
         host.shutdown();

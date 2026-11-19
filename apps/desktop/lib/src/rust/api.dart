@@ -446,9 +446,6 @@ Future<BridgeSaveState> executeStructuralHistory({
 BridgeGroupNameCheck checkGroupName({required String name}) =>
     RustLib.instance.api.crateApiCheckGroupName(name: name);
 
-List<String> parseGroupTags({required String input}) =>
-    RustLib.instance.api.crateApiParseGroupTags(input: input);
-
 Future<BridgeSaveState> mutateEntries({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -2513,7 +2510,6 @@ class BridgeEntryDetail {
   final String id;
   final List<BridgeEntryField> fields;
   final List<String> tags;
-  final List<String> inheritedTags;
   final BridgeEntryLocation? location;
   final BridgeEntryIcon? icon;
 
@@ -2523,7 +2519,6 @@ class BridgeEntryDetail {
     required this.id,
     required this.fields,
     required this.tags,
-    required this.inheritedTags,
     this.location,
     this.icon,
   });
@@ -2535,7 +2530,6 @@ class BridgeEntryDetail {
       id.hashCode ^
       fields.hashCode ^
       tags.hashCode ^
-      inheritedTags.hashCode ^
       location.hashCode ^
       icon.hashCode;
 
@@ -2549,7 +2543,6 @@ class BridgeEntryDetail {
           id == other.id &&
           fields == other.fields &&
           tags == other.tags &&
-          inheritedTags == other.inheritedTags &&
           location == other.location &&
           icon == other.icon;
 }
@@ -3003,23 +2996,17 @@ class BridgeGroupMutation {
   final String? id;
   final String? parent;
   final String? name;
-  final List<String>? tags;
 
   const BridgeGroupMutation({
     required this.kind,
     this.id,
     this.parent,
     this.name,
-    this.tags,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^
-      id.hashCode ^
-      parent.hashCode ^
-      name.hashCode ^
-      tags.hashCode;
+      kind.hashCode ^ id.hashCode ^ parent.hashCode ^ name.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3029,8 +3016,7 @@ class BridgeGroupMutation {
           kind == other.kind &&
           id == other.id &&
           parent == other.parent &&
-          name == other.name &&
-          tags == other.tags;
+          name == other.name;
 }
 
 enum BridgeGroupMutationKind { create, rename, move, trash, restore, delete }
@@ -3143,7 +3129,6 @@ class BridgeGroupSummary {
   final String? parent;
   final String name;
   final String path;
-  final List<String> tags;
   final int depth;
   final bool hasChildren;
   final BigInt entries;
@@ -3157,7 +3142,6 @@ class BridgeGroupSummary {
     this.parent,
     required this.name,
     required this.path,
-    required this.tags,
     required this.depth,
     required this.hasChildren,
     required this.entries,
@@ -3173,7 +3157,6 @@ class BridgeGroupSummary {
       parent.hashCode ^
       name.hashCode ^
       path.hashCode ^
-      tags.hashCode ^
       depth.hashCode ^
       hasChildren.hashCode ^
       entries.hashCode ^
@@ -3191,7 +3174,6 @@ class BridgeGroupSummary {
           parent == other.parent &&
           name == other.name &&
           path == other.path &&
-          tags == other.tags &&
           depth == other.depth &&
           hasChildren == other.hasChildren &&
           entries == other.entries &&
@@ -4156,7 +4138,6 @@ class BridgeSessionWriteState {
   final BigInt revision;
   final bool dirty;
   final bool canSave;
-  final bool canEditGroupTags;
   final bool needsRecovery;
   final List<BridgeReadOnlyReason> readOnlyReasons;
 
@@ -4165,7 +4146,6 @@ class BridgeSessionWriteState {
     required this.revision,
     required this.dirty,
     required this.canSave,
-    required this.canEditGroupTags,
     required this.needsRecovery,
     required this.readOnlyReasons,
   });
@@ -4176,7 +4156,6 @@ class BridgeSessionWriteState {
       revision.hashCode ^
       dirty.hashCode ^
       canSave.hashCode ^
-      canEditGroupTags.hashCode ^
       needsRecovery.hashCode ^
       readOnlyReasons.hashCode;
 
@@ -4189,7 +4168,6 @@ class BridgeSessionWriteState {
           revision == other.revision &&
           dirty == other.dirty &&
           canSave == other.canSave &&
-          canEditGroupTags == other.canEditGroupTags &&
           needsRecovery == other.needsRecovery &&
           readOnlyReasons == other.readOnlyReasons;
 }

@@ -60,11 +60,10 @@ pub enum StructuralInverseAtom {
         remove: Vec<String>,
         insert: Vec<StructuralTagInsertion>,
     },
-    GroupMetadata {
+    GroupName {
         id: String,
         expected: [u8; 32],
         name: String,
-        tags: Vec<String>,
     },
     /// Payload excludes history/audit timestamps; includes the exact current
     /// copyable fields, protection, custom metadata, binary bytes and icon fallback.
@@ -200,10 +199,9 @@ impl StructuralReceipt {
                             add(&mut total, insertion.tag.capacity())?;
                         }
                     }
-                    StructuralInverseAtom::GroupMetadata { id, name, tags, .. } => {
+                    StructuralInverseAtom::GroupName { id, name, .. } => {
                         add(&mut total, id.capacity())?;
                         add(&mut total, name.capacity())?;
-                        strings(&mut total, tags)?;
                     }
                     StructuralInverseAtom::RemoveCreatedEntry { id, source, .. } => {
                         add(&mut total, id.capacity())?;

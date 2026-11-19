@@ -6,8 +6,7 @@ import 'src/rust/api.dart'
         BridgeGroupMutation,
         BridgeGroupMutationKind,
         BridgeGroupNameCheck,
-        checkGroupName,
-        parseGroupTags;
+        checkGroupName;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
@@ -17,9 +16,7 @@ class GroupEditorDialog extends StatelessWidget {
   const GroupEditorDialog({
     super.key,
     required this.creating,
-    required this.canEditTags,
     required this.name,
-    required this.tags,
     required this.saving,
     required this.staged,
     required this.error,
@@ -27,8 +24,8 @@ class GroupEditorDialog extends StatelessWidget {
     required this.onCancel,
   });
 
-  final bool creating, canEditTags, saving, staged;
-  final TextEditingController name, tags;
+  final bool creating, saving, staged;
+  final TextEditingController name;
   final String? error;
   final VoidCallback? onSave, onCancel;
 
@@ -107,22 +104,6 @@ class GroupEditorDialog extends StatelessWidget {
                       ),
               ),
             ),
-            if (!creating && canEditTags) ...[
-              const SizedBox(height: 12),
-              KTextInput(
-                key: const Key('group-tags'),
-                controller: tags,
-                enabled: !saving && !staged,
-                autofillHints: null,
-                enableIMEPersonalizedLearning: false,
-                enableSuggestions: false,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: '分组标签（逗号分隔）',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
             if (error != null)
               Padding(
                 padding: const EdgeInsets.only(top: KSpace.sm),
@@ -188,8 +169,6 @@ Widget groupEditorMutation({
   required String? id,
   required String? parent,
   required TextEditingController name,
-  required TextEditingController tags,
-  required bool canEditTags,
   required bool Function() isCurrent,
   required bool Function() isStaged,
   required bool Function() retryBlocked,
@@ -210,9 +189,7 @@ Widget groupEditorMutation({
       const unconfirmed = '无法确认修改结果，请关闭后重新打开密码库核对';
       return GroupEditorDialog(
         creating: id == null,
-        canEditTags: canEditTags,
         name: name,
-        tags: tags,
         saving: saving,
         staged: staged,
         error: error,
@@ -246,9 +223,6 @@ Widget groupEditorMutation({
                       id: id,
                       parent: id == null ? parent : null,
                       name: name.text,
-                      tags: id == null || !canEditTags
-                          ? null
-                          : parseGroupTags(input: tags.text),
                     ),
                     current,
                   );

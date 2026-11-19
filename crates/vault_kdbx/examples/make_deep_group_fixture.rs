@@ -15,6 +15,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut group = database.group_mut(parent).ok_or("parent missing")?;
         let mut child = group.add_group();
         child.name = format!("Synthetic depth {depth}");
+        if depth == 80 {
+            child.tags = vec!["legacy-deep-tag".into()];
+        }
         parent = child.id();
     }
     let mut file = OpenOptions::new()

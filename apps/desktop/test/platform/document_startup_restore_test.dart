@@ -249,7 +249,6 @@ class _ResumeCore extends _RecoveryCore {
     revision: BigInt.one,
     dirty: saves == 0,
     canSave: true,
-    canEditGroupTags: true,
     needsRecovery: false,
     readOnlyReasons: const [],
   );
@@ -484,7 +483,6 @@ class _ReadOnlyDetailCore extends _EditingCore {
     revision: BigInt.one,
     dirty: false,
     canSave: false,
-    canEditGroupTags: false,
     needsRecovery: false,
     readOnlyReasons: const [],
   );
@@ -526,7 +524,6 @@ class _ReadOnlyDetailCore extends _EditingCore {
       BridgeEntryField(name: 'URL', protected: false, empty: false),
     ],
     tags: const [],
-    inheritedTags: const [],
   );
 
   @override
@@ -617,7 +614,6 @@ class _WorkspaceSaveCore extends _EditingCore {
     id: entryId,
     fields: const [],
     tags: const [],
-    inheritedTags: const [],
   );
 
   @override
@@ -654,7 +650,6 @@ class _WorkspaceSaveCore extends _EditingCore {
     revision: BigInt.from(commits),
     dirty: commits != saves,
     canSave: authorized,
-    canEditGroupTags: authorized,
     needsRecovery: false,
     readOnlyReasons: const [],
   );

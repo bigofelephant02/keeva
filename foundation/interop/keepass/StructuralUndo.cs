@@ -44,7 +44,7 @@ partial class Program
         source.Entries.Remove(sentinel); source.Entries.Insert(1, sentinel);
         var destination = new PwGroup(true, true, "SYNTHETIC_UNDO_DESTINATION", PwIcon.Folder); StructuralStamp(destination); db.RootGroup.AddGroup(destination, true);
         destination.AddEntry(StructuralClone(primary, "SYNTHETIC_UNDO_DESTINATION_SENTINEL"), true);
-        var subject = new PwGroup(true, true, "SYNTHETIC_UNDO_SUBJECT", (PwIcon)0); StructuralStamp(subject); subject.CustomIconUuid = primary.CustomIconUuid; source.AddGroup(subject, true);
+        var subject = new PwGroup(true, true, "SYNTHETIC_UNDO_SUBJECT", (PwIcon)0); StructuralStamp(subject); subject.Tags.Add("legacy-group-tag"); subject.CustomIconUuid = primary.CustomIconUuid; source.AddGroup(subject, true);
         var descendant = new PwGroup(true, true, "SYNTHETIC_UNDO_DESCENDANT", PwIcon.Folder); StructuralStamp(descendant); subject.AddGroup(descendant, true);
         descendant.AddEntry(StructuralClone(primary, "SYNTHETIC_UNDO_DESCENDANT_ENTRY"), true);
         var recycled = bin.Entries.GetAt(0); recycled.PreviousParentGroup = source.Uuid;
@@ -68,7 +68,7 @@ partial class Program
         public readonly Dictionary<string,(PwUuid Parent, uint Slot)> Entries = new Dictionary<string,(PwUuid,uint)>();
         public readonly Dictionary<string,(PwUuid Parent, uint Slot)> Groups = new Dictionary<string,(PwUuid,uint)>();
         public readonly Dictionary<string,List<string>> Tags = new Dictionary<string,List<string>>();
-        public readonly string GroupName; public readonly List<string> GroupTags;
+        public readonly string GroupName;
         public readonly PwUuid EntryRestoreParent, GroupRestoreParent;
         public StructuralPlan(string work, string caseWork, PwDatabase before) {
             Targets = JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Path.Combine(work,"targets.json")));
@@ -89,7 +89,7 @@ partial class Program
                 var g = before.RootGroup.FindGroup(Id(key),true); StructuralCheck(g != null,203);
                 Groups[key] = (g.ParentGroup.Uuid, LogicalGroupSlot(before,g));
             }
-            var subject = before.RootGroup.FindGroup(Id("group_subject"),true); GroupName=subject.Name; GroupTags=subject.Tags.ToList();
+            var subject = before.RootGroup.FindGroup(Id("group_subject"),true); GroupName=subject.Name;
             var er = before.RootGroup.FindEntry(Id("entry_recycled"),true); var gr = before.RootGroup.FindGroup(Id("group_recycled"),true);
             EntryRestoreParent = (before.RootGroup.FindGroup(er.PreviousParentGroup,true) ?? before.RootGroup).Uuid;
             GroupRestoreParent = (before.RootGroup.FindGroup(gr.PreviousParentGroup,true) ?? before.RootGroup).Uuid;
@@ -198,7 +198,7 @@ partial class Program
         }
         if(action=="group_rename") {
             var group=expected.RootGroup.FindGroup(plan.Id("group_subject"),true);var observed=actual.RootGroup.FindGroup(group.Uuid,true);
-            group.Name=undo?plan.GroupName:"SYNTHETIC_UNDO_RENAMED_GROUP";group.Tags=undo?plan.GroupTags.ToList():new List<string>{"undo-group"};
+            group.Name=undo?plan.GroupName:"SYNTHETIC_UNDO_RENAMED_GROUP";
             group.LastModificationTime=StructuralClock(group.LastModificationTime,observed.LastModificationTime);return;
         }
         if(action=="group_move"||action=="group_trash"||action=="group_restore"||action=="disabled_bin_group_restore") {

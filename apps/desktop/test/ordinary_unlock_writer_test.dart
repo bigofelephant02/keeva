@@ -88,7 +88,6 @@ class OrdinaryUnlockApi extends SyntheticRustApi {
       revision: BigInt.from(7),
       dirty: false,
       canSave: false,
-      canEditGroupTags: false,
       needsRecovery: false,
       readOnlyReasons: const [],
     );

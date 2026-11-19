@@ -359,8 +359,8 @@ uint32_t kl_session_close(uint64_t host, uint64_t session);
  */
 uint32_t kl_entries_page(uint64_t host, KlSessionToken token, uint64_t offset, uint32_t limit,
                           uint8_t *buffer, size_t capacity, size_t *out_len);
-/* Same JSON/output contract as kl_entries_page, filtered by direct or inherited
- * group tag (exact UTF-8, <=128 bytes). */
+/* Same JSON/output contract as kl_entries_page, filtered by entry tag
+ * (exact UTF-8, <=128 bytes). */
 uint32_t kl_entries_by_tag(uint64_t host, KlSessionToken token,
                            const uint8_t *tag, size_t tag_len, uint64_t offset, uint32_t limit,
                            uint8_t *buffer, size_t capacity, size_t *out_len);

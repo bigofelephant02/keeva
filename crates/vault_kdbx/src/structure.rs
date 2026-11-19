@@ -41,7 +41,6 @@ pub(super) fn groups(
                 parent: g.parent().map(|p| p.id().uuid().to_string()),
                 name: g.name.clone(),
                 path: path.clone(),
-                tags: g.tags.clone(),
                 depth,
                 has_children: g.group_ids().next().is_some(),
                 entries: g.entry_ids().count() as u64,
@@ -73,32 +72,18 @@ pub(super) fn groups(
     }
     Ok((total, result))
 }
-/// Tags that can match the current entry filter, including inherited tags.
+/// Tags stored on entries.
 pub(super) fn tag_catalog(document: &KdbxDocument) -> Result<Vec<String>, CoreError> {
     let mut tags = std::collections::BTreeSet::new();
-    let mut visited = std::collections::HashSet::new();
-    let mut collect = |values: &[String]| {
-        for tag in values {
+    for id in &document.order {
+        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
+        for tag in &entry.tags {
             if !tag.is_empty() && tag.len() <= 128 {
                 tags.insert(tag.clone());
                 if tags.len() > 4096 {
                     return Err(CoreError::ResourceLimit);
                 }
             }
-        }
-        Ok(())
-    };
-    for id in &document.order {
-        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
-        collect(&entry.tags)?;
-        let mut current = Some(entry.parent().id());
-        while let Some(id) = current {
-            if !visited.insert(id) {
-                break;
-            }
-            let group = document.database.group(id).ok_or(CoreError::Internal)?;
-            collect(&group.tags)?;
-            current = group.parent().map(|parent| parent.id());
         }
     }
     Ok(tags.into_iter().collect())
@@ -114,22 +99,7 @@ pub(super) fn entries_by_tag(
     let mut entries = Vec::new();
     for id in &document.order {
         let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
-        let mut matched = entry.tags.iter().any(|value| value == tag);
-        if !matched {
-            let mut current = Some(entry.parent().id());
-            while let Some(group_id) = current {
-                let group = document
-                    .database
-                    .group(group_id)
-                    .ok_or(CoreError::Internal)?;
-                if group.tags.iter().any(|value| value == tag) {
-                    matched = true;
-                    break;
-                }
-                current = group.parent().map(|parent| parent.id());
-            }
-        }
-        if !matched {
+        if !entry.tags.iter().any(|value| value == tag) {
             continue;
         }
         if total >= offset && entries.len() < limit as usize {
@@ -413,20 +383,8 @@ fn stage_model_capturing_creation(
         VaultMutation::CreateGroup { parent, name } => {
             (group(document, *parent)?, checked_name(name)?)
         }
-        VaultMutation::RenameGroup { id, name, tags } => {
-            if let Some(tags) = tags {
-                if !tags.is_empty() && !document.supports_group_tags() {
-                    return Err(CoreError::UnsupportedFormat);
-                }
-                editing::checked_tags(tags)?;
-            }
-            (
-                group(document, Some(id))?,
-                checked_name(name)?
-                    + tags
-                        .map(|t| t.iter().map(|s| s.len() + 1).sum())
-                        .unwrap_or(0),
-            )
+        VaultMutation::RenameGroup { id, name } => {
+            (group(document, Some(id))?, checked_name(name)?)
         }
         VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
             let bytes = id.len()
@@ -702,15 +660,12 @@ fn stage_model_capturing_creation(
                 .add_group()
                 .name = name.to_owned();
         }
-        VaultMutation::RenameGroup { name, tags, .. } => {
+        VaultMutation::RenameGroup { name, .. } => {
             let mut g = staged
                 .database
                 .group_mut(target)
                 .ok_or(CoreError::NotFound)?;
             g.name = name.to_owned();
-            if let Some(tags) = tags {
-                g.tags = tags.to_vec();
-            }
             g.times.last_modification = Some(keepass::db::Times::now());
         }
         VaultMutation::AddTags { id, tags } => {
@@ -1344,7 +1299,6 @@ mod tests {
         let renamed = created
             .document
             .stage_mutation(VaultMutation::RenameGroup {
-                tags: None,
                 id,
                 name: "合成改名",
             })

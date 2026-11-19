@@ -880,13 +880,6 @@ class SyntheticRustApi implements RustLibApi {
       ? frb.BridgeGroupNameCheck.invalid
       : frb.BridgeGroupNameCheck.valid;
   @override
-  List<String> crateApiParseGroupTags({required String input}) => input
-      .split(RegExp(r'[,，]'))
-      .map((value) => value.trim())
-      .where((value) => value.isNotEmpty)
-      .toSet()
-      .toList();
-  @override
   frb.BridgeInputCheck crateApiCheckMasterPasswordInput({
     required int bytes,
     required bool confirmationMatches,
@@ -2028,7 +2021,6 @@ class SyntheticRustApi implements RustLibApi {
             parent: group['parent'] as String?,
             name: (group['name'] as String?) ?? '',
             path: (group['path'] as String?) ?? '',
-            tags: (group['tags'] as List? ?? []).cast<String>(),
             depth: (group['depth'] as int?) ?? 0,
             hasChildren:
                 (group['has_children'] as bool?) ??
@@ -2084,9 +2076,6 @@ class SyntheticRustApi implements RustLibApi {
           ),
       ],
       tags: (raw['tags'] as List? ?? []).cast<String>(),
-      inheritedTags:
-          ((raw['inherited_tags'] ?? raw['inheritedTags']) as List? ?? [])
-              .cast<String>(),
       location: location == null || location['group'] == null
           ? null
           : frb.BridgeEntryLocation(
@@ -2279,7 +2268,6 @@ class SyntheticRustApi implements RustLibApi {
         mutation.kind == frb.BridgeGroupMutationKind.create)
       'parent': mutation.parent,
     if (mutation.name != null) 'name': mutation.name,
-    if (mutation.tags != null) 'tags': mutation.tags,
   });
 
   @override
@@ -2895,7 +2883,6 @@ class SyntheticRustApi implements RustLibApi {
       revision: BigInt.from(state?['revision'] as int? ?? 0),
       dirty: state?['dirty'] == true,
       canSave: state?['authorized'] == true,
-      canEditGroupTags: state?['authorized'] == true,
       needsRecovery: state?['needsRecovery'] == true,
       readOnlyReasons: const [],
     );
