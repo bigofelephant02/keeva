@@ -326,6 +326,13 @@ uint32_t kl_source_read_begin(uint64_t host, uint64_t source, KlSourceReadTicket
 uint32_t kl_source_read_cancel(uint64_t host, KlSourceReadTicket ticket);
 uint32_t kl_source_read_publish(uint64_t host, KlSourceReadTicket ticket,
     const uint8_t *encrypted, size_t encrypted_len, uint64_t *out_version);
+/* Synchronous scoped read. Core begins the ticket before calling read once and
+ * cancels it on failure. The callback supplies immutable encrypted bytes valid
+ * until kl_source_refresh returns. Returning false is STORAGE_UNAVAILABLE.
+ * Revocation during the callback rejects publication. Failed output is zero. */
+typedef bool (*KlReadEncryptedSource)(void *context, const uint8_t **out_bytes, size_t *out_len);
+uint32_t kl_source_refresh(uint64_t host, uint64_t source, KlReadEncryptedSource read,
+    void *context, uint64_t *out_version);
 uint32_t kl_source_revoke(uint64_t host, uint64_t source);
 /* Native-known owner for one ordinary FRB unlock, including readonly/no-grant.
  * register captures host/source epoch and generation before dispatch. Every

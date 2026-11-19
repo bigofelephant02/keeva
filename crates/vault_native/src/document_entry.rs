@@ -2244,48 +2244,53 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
     let host = crate::hosts().get(owner).map_err(Error::from)?;
     let source = host.source_create().map_err(Error::from)?;
     let result = (|| {
-        let ticket = host.source_read_begin(source).map_err(Error::from)?;
-        let opened = open_regular_document(path);
-        #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-        let opened = match opened {
-            Err(Error::NotFound) => reopen_windows_document(path, &host, ticket),
-            result => result,
-        };
-        let mut file = opened?;
-        #[cfg(windows)]
-        let selected = SelectedDocument {
-            path: opened_document_path(&file)?,
-            stamp: document_stamp(&file),
-        };
-        let before = file.metadata().map_err(|_| Error::NotFound)?;
-        let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
-        if before.len() > maximum as u64 {
-            return Err(Error::ResourceLimit);
-        }
-        let mut bytes = Vec::new();
-        file.by_ref()
-            .take(maximum as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| Error::Internal)?;
-        if bytes.len() > maximum {
-            return Err(Error::ResourceLimit);
-        }
-        let after = file.metadata().map_err(|_| Error::Conflict)?;
-        if bytes.len() as u64 != before.len() || before.len() != after.len() {
-            return Err(Error::Conflict);
-        }
-        #[cfg(windows)]
-        if selected.stamp.is_some() && selected.stamp != document_stamp(&file) {
-            return Err(Error::Conflict);
-        }
-        #[cfg(unix)]
-        {
-            let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
-            if !same_document(&before, &after) || !same_document(&after, &selected) {
+        let (_, _resources) = super::source_snapshot::refresh(&host, source, |_ticket| {
+            let opened = open_regular_document(path);
+            #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+            let opened = match opened {
+                Err(Error::NotFound) => reopen_windows_document(path, &host, _ticket),
+                result => result,
+            };
+            let mut file = opened?;
+            #[cfg(windows)]
+            let selected = SelectedDocument {
+                path: opened_document_path(&file)?,
+                stamp: document_stamp(&file),
+            };
+            let before = file.metadata().map_err(|_| Error::NotFound)?;
+            let maximum = vault_application::storage::MAX_SNAPSHOT_BYTES;
+            if before.len() > maximum as u64 {
+                return Err(Error::ResourceLimit);
+            }
+            let mut bytes = Vec::new();
+            file.by_ref()
+                .take(maximum as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(|_| Error::Internal)?;
+            if bytes.len() > maximum {
+                return Err(Error::ResourceLimit);
+            }
+            let after = file.metadata().map_err(|_| Error::Conflict)?;
+            if bytes.len() as u64 != before.len() || before.len() != after.len() {
                 return Err(Error::Conflict);
             }
-        }
-        super::publish_kdbx_source(&host, ticket, &bytes).map_err(Error::from)?;
+            #[cfg(windows)]
+            if selected.stamp.is_some() && selected.stamp != document_stamp(&file) {
+                return Err(Error::Conflict);
+            }
+            #[cfg(unix)]
+            {
+                let selected = std::fs::metadata(path).map_err(|_| Error::Conflict)?;
+                if !same_document(&before, &after) || !same_document(&after, &selected) {
+                    return Err(Error::Conflict);
+                }
+            }
+            #[cfg(windows)]
+            let resources = (file, selected);
+            #[cfg(not(windows))]
+            let resources = file;
+            Ok::<_, Error>((bytes, resources))
+        })?;
         #[cfg(windows)]
         {
             let mut paths = SELECTED_PATHS.lock().map_err(|_| Error::Internal)?;
@@ -2301,7 +2306,7 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
                         .iter()
                         .any(|entry| entry.handle == *key_source)
             });
-            paths.insert((owner, source), selected);
+            paths.insert((owner, source), _resources.1);
         }
         Ok(source)
     })();

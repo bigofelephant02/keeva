@@ -80,6 +80,7 @@ mod recent_vaults;
 mod safe_save_flow;
 #[cfg(all(unix, feature = "local-product"))]
 mod scoped_source_handoff;
+mod source_snapshot;
 mod typed_generator;
 mod typed_history_reads;
 #[cfg(any(

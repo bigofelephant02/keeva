@@ -46,11 +46,22 @@ private func directory() throws -> URL {
     return root
 }
 private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
-    var source: UInt64 = 0, version: UInt64 = 0, ticket = KlSourceReadTicket()
+    var source: UInt64 = 0, version: UInt64 = 123
     try check(kl_source_create(host, &source) == KL_OK)
-    try check(kl_source_read_begin(host, source, &ticket) == KL_OK)
-    let code = encrypted.withUnsafeBytes { kl_source_read_publish(host, ticket, $0.bindMemory(to: UInt8.self).baseAddress, $0.count, &version) }
-    try check(code == KL_OK); return source
+    try check(kl_source_refresh(host, source, { _, _, _ in false }, nil, &version) == KL_STORAGE_UNAVAILABLE)
+    try check(version == 0)
+    let data = encrypted as NSData
+    let status = withExtendedLifetime(data) {
+        kl_source_refresh(host, source, { context, bytes, count in
+            guard let context, let bytes, let count else { return false }
+            let data = Unmanaged<NSData>.fromOpaque(context).takeUnretainedValue()
+            bytes.pointee = data.bytes.assumingMemoryBound(to: UInt8.self)
+            count.pointee = data.length
+            return true
+        }, Unmanaged.passUnretained(data).toOpaque(), &version)
+    }
+    try check(status == KL_OK)
+    return source
 }
 private func host() throws -> UInt64 { var host: UInt64 = 0; try check(kl_host_create(&host) == KL_OK); return host }
 private func scopedSelection(_ encrypted: Data) throws {

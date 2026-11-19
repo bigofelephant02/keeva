@@ -43,20 +43,38 @@ final class NativeReadSourceBinding: @unchecked Sendable {
         try publish { snapshot }
     }
 
-    private func publish(_ read: () throws -> EncryptedFileRead) throws -> UInt64 {
-        var ticket = KlSourceReadTicket(source: 0, request: 0)
-        let status = kl_source_read_begin(host, source, &ticket)
-        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-        defer { _ = kl_source_read_cancel(host, ticket) }
-        let snapshot = try read()
-        var version: UInt64 = 0
-        let published = snapshot.bytes.withUnsafeBytes {
-            kl_source_read_publish(host, ticket, $0.bindMemory(to: UInt8.self).baseAddress, snapshot.bytes.count, &version)
-        }
-        guard published == KL_OK else { throw NativeCoreFailure(status: published) }
-        return version
+    private final class EncryptedRead {
+        let read: () throws -> EncryptedFileRead
+        var owner: NSData?
+        var failure: Error?
+        init(_ read: @escaping () throws -> EncryptedFileRead) { self.read = read }
     }
 
+    private func publish(_ read: () throws -> EncryptedFileRead) throws -> UInt64 {
+        try withoutActuallyEscaping(read) { read in
+            let callback = EncryptedRead(read)
+            var version: UInt64 = 0
+            let status = withExtendedLifetime(callback) {
+                kl_source_refresh(host, source, { context, bytes, length in
+                    guard let context, let bytes, let length else { return false }
+                    let callback = Unmanaged<EncryptedRead>.fromOpaque(context).takeUnretainedValue()
+                    do {
+                        let encrypted = try callback.read().bytes as NSData
+                        callback.owner = encrypted
+                        bytes.pointee = encrypted.bytes.assumingMemoryBound(to: UInt8.self)
+                        length.pointee = encrypted.length
+                        return true
+                    } catch {
+                        callback.failure = error
+                        return false
+                    }
+                }, Unmanaged.passUnretained(callback).toOpaque(), &version)
+            }
+            if let failure = callback.failure { throw failure }
+            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            return version
+        }
+    }
 
 }
 
