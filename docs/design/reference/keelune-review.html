@@ -1533,8 +1533,8 @@ function render(){
  let current=null,html='';for(const e of list){const next=bucket(e);if(next!==current){if(current!==null)html+='</section>';html+=`<section class="list-section" aria-label="${next}"><h3 class="section-label">${next}</h3>`;current=next;}
  const title=escapeText(e.title);
  const favorite = !inRecycle && e.favorite;
- const subtitle = inRecycle ? '原位置：' + recycleOrigin(e) : e.username || '';
- html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span><small>${escapeText(subtitle)}</small></span>${favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
+ const subtitle = e.username ? '<small>' + escapeText(e.username) + '</small>' : '';
+ html+=`<button class="row" data-entry="${e.id}" aria-pressed="${e.id===state.active}" aria-label="${title}${favorite?'，已收藏':''}">${badge(e)}<span class="row-text"><span class="entry-title" title="${title}">${title}</span>${subtitle}</span>${favorite?`<span class="row-star" aria-label="已收藏">${svg('star')}</span>`:''}</button>`;}
  if(current!==null)html+='</section>';
  const emptyTitle = atRecycleRoot && !containsRecycledContent ? '回收站为空' : state.query ? '没有搜索结果' : state.section === 'favorite' ? '没有收藏条目' : '暂无条目';
  $('#rows').innerHTML=html||`<div class="empty">${svg('empty')}<strong>${emptyTitle}</strong>${state.query?'<p>试试其他名称或用户名</p>':''}</div>`;
