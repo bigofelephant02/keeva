@@ -162,8 +162,9 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .vault-lock svg { width:12px; height:12px; }
 .navigation { display:flex; flex-direction:column; gap:6px; }
 .nav-item { position:relative; width:100%; min-height:48px; display:flex; align-items:center; gap:10px; padding:6px 6px; border-radius:11px; text-align:left; white-space:nowrap; }
-.nav-item:hover { background:var(--hover); }
+.nav-item:hover { background:var(--row-hover); }
 .nav-item[aria-pressed=true] { background:var(--selection); color:var(--blue); }
+.sidebar[data-pointer-focus] [data-nav]:focus-visible { outline:none; }
 .nav-icon,.badge { display:grid; place-items:center; flex:none; background:var(--icon-container); color:var(--icon-ink); }
 .sky { --icon-container:var(--icon-blue-container); --icon-ink:var(--icon-on-blue-container); }
 .rose { --icon-container:var(--icon-rose-container); --icon-ink:var(--icon-on-rose-container); }
@@ -1181,7 +1182,7 @@ reset('many');
     <section class="list" aria-label="条目列表">
       <div class="list-heading">
         <button class="icon-button sidebar-toggle" id="toggle" aria-label="收起侧栏" aria-expanded="true" title="收起侧栏" data-icon="sidebar"></button>
-        <h1 id="list-title">全部条目</h1>
+        <h1 id="list-title">条目</h1>
         <button class="new" id="new-entry" disabled><span data-icon="plus"></span>新建</button>
         <div class="recycle-actions" id="recycle-actions" hidden>
           <button class="text-action" id="empty-recycle" type="button">清空回收站…</button>
@@ -1362,6 +1363,7 @@ const state={section:'all',tag:null,active:1,order:'title',descending:false,quer
 const recycle = new Map([[10,'recycle'],[11,'recycled-project']]);
 const recycledGroupFor = section => recycledGroups.find(group => group.id === section);
 const isRecycleSection = section => section === 'recycle' || recycledGroupFor(section) != null;
+const recycleLocationName = section => ['回收站', recycledGroupFor(section)?.name].filter(Boolean).join(' › ');
 const hasRecycleContent = () => recycle.size > 0 || recycledGroups.length > 0;
 const inheritedTagsFor = entry => recycle.has(entry.id) ? [] :
   (groups.find(group => group.id === entry.group)?.tags || []).filter(tag => !entry.tags.includes(tag));
@@ -1478,8 +1480,7 @@ function renderSort(){
 function bucket(e){if(state.order==='title')return /^[A-Z]/.test(e.titleKey)?e.titleKey[0]:'#';const [year,month]=e[state.order].split('-');return `${year}年${Number(month)}月`;}
 function render(){
  const atRecycleRoot = state.section === 'recycle';
- const recycledGroup = recycledGroupFor(state.section);
- const inRecycle = atRecycleRoot || recycledGroup != null;
+ const inRecycle = isRecycleSection(state.section);
  const containsRecycledContent = hasRecycleContent();
  const activeEntries = entries.filter(entry => !recycle.has(entry.id));
  $('#all-count').textContent=activeEntries.length;
@@ -1495,8 +1496,8 @@ function render(){
  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nav===state.section)));
  const group=groups.find(g=>g.id===state.section);
  const listTitle = $('#list-title');
- listTitle.textContent = atRecycleRoot ? '回收站' : recycledGroup ? `回收站 › ${recycledGroup.name}` :
-   state.query ? '搜索结果' : group ? group.name : ({all:'全部条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
+ listTitle.textContent = inRecycle ? recycleLocationName(state.section) :
+   (group?.name ?? {all:'条目',favorite:'收藏',tags:`标签：${state.tag}`}[state.section]);
  listTitle.title = listTitle.textContent;
  const scopedEntries = inRecycle ? entries.filter(entry => recycle.get(entry.id) === state.section) : activeEntries;
  const list=scopedEntries.filter(e=>(state.section!=='favorite'||e.favorite)&&(!group||e.group===group.id)&&(state.section!=='tags'||effectiveTagsFor(e).includes(state.tag))&&(`${e.title} ${e.username}`.toLowerCase().includes(state.query.toLowerCase()))).sort((a,b)=>{
@@ -1568,10 +1569,10 @@ function renderDetail() {
   title.hidden = false;
   title.textContent = entry.title;
   find('#editor-badge').innerHTML = badge(entry);
-  find('#editor-location').textContent = locationName(entry.group);
-  const recycled = recycle.has(entry.id);
+  const recycleSection = recycle.get(entry.id);
+  const recycled = recycleSection != null;
+  find('#editor-location').textContent = recycled ? recycleLocationName(recycleSection) : locationName(entry.group);
   const writable = state.access === 'write';
-  if (recycled) find('#editor-location').textContent = '回收站';
   find('.entry-actions').innerHTML =
     '<button type="button" class="icon-button mobile-back" id="back" aria-label="返回列表">' + svg('back') + '</button>' +
     (writable ? (recycled
@@ -2325,7 +2326,11 @@ function navigateSection(section) {
   $('#rows').scrollTop = 0;
   $('#workspace').classList.remove('show-detail');
 }
-$('.sidebar').addEventListener('click', event => {
+const sidebar = $('.sidebar');
+sidebar.addEventListener('pointerdown', event => {
+  if (event.target.closest('[data-nav]')) sidebar.setAttribute('data-pointer-focus','');
+}, true);
+sidebar.addEventListener('click', event => {
   const nav = event.target.closest('[data-nav]');
   if (!nav) return;
   if (nav.dataset.nav === 'tags') chooseTag();
@@ -2382,7 +2387,10 @@ const groupTrigger=$('#new-group');
 const markGroupPointerFocus=()=>groupTrigger.setAttribute('data-pointer-focus','');
 groupTrigger.addEventListener('pointerdown',markGroupPointerFocus);
 groupDialog.addEventListener('pointerdown',markGroupPointerFocus,true);
-document.addEventListener('keydown',()=>groupTrigger.removeAttribute('data-pointer-focus'),true);
+document.addEventListener('keydown', () => {
+  sidebar.removeAttribute('data-pointer-focus');
+  groupTrigger.removeAttribute('data-pointer-focus');
+}, true);
 groupTrigger.onclick=event=>{
  if (event.detail===0) groupTrigger.removeAttribute('data-pointer-focus');
  groupForm.reset();
