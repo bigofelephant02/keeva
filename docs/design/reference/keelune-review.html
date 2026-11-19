@@ -184,6 +184,7 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .group-heading-title { margin:0; color:var(--ink); font-size:13px; font-weight:600; }
 .group-add { display:grid; place-items:center; flex:none; width:28px; height:28px; padding:0; border-radius:8px; color:var(--secondary); }
 .group-add:hover { background:var(--hover); color:var(--ink); }
+.group-add[data-pointer-focus]:focus-visible { outline:none; }
 .group-add svg { width:17px; height:17px; }
 .group-monogram { font-size:13px; font-weight:650; line-height:1; }
 .group-list { flex:0 1 auto; min-height:0; overflow-y:auto; overflow-x:clip; }
@@ -261,7 +262,11 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .tag-filter-dialog .filter-tags .nav-icon { width:28px; height:28px; border-radius:50%; }
 .tag-filter-dialog .filter-tags .nav-icon svg { width:16px; height:16px; color:inherit; }
 .tag-filter-dialog #filter-tag-query { margin-top:2px; }
-.entry-shell .reading-select.tag-values { display:flex; flex-wrap:wrap; gap:6px; padding-block:6px; }
+.reading-metadata { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 20px; margin:0; font-size:13px; }
+.reading-meta-item { display:flex; align-items:baseline; gap:8px; max-width:100%; min-width:0; }
+.reading-meta-item dt { flex:none; color:var(--secondary); }
+.reading-meta-item dd { min-width:0; margin:0; overflow-wrap:anywhere; }
+.reading-meta-item .tag-values { display:flex; flex-wrap:wrap; gap:6px; }
 .entry-shell .tag-values > .reading-tag { flex:0 1 auto; white-space:normal; display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px; max-width:100%; padding:3px 7px; border-radius:6px; background:var(--icon-teal-container); color:var(--icon-on-teal-container); font-size:12px; overflow-wrap:anywhere; }
 .entry-shell .tag-values > .reading-tag.inherited { background:var(--action); color:var(--secondary); }
 .reading-tag small { font-size:11px; }
@@ -485,8 +490,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .entry-shell .reading-value.empty-value { color:var(--secondary); }
 .entry-shell .editor-choice .editor-label { padding:0; }
 .entry-shell .editor-select { min-height:40px; }
-.entry-shell .reading-select { background:var(--surface); }
-.entry-shell .reading-select span { white-space:normal; }
 .entry-shell .editor-associated { border-color:var(--editor-border); }
 .entry-shell .editor-associated .tinted-action { flex:none; }
 .entry-shell .editor-icon[data-action="generate"] { color:var(--icon-on-teal-container); }
@@ -1569,22 +1572,16 @@ function renderDetail() {
     button.setAttribute('aria-label',button.title);
   };
   const group = groups.find(item => item.id === entry.group);
-  const groupControl = document.createElement('div');
-  groupControl.className = 'editor-select reading-select';
-  const groupValue = document.createElement('span');
-  groupValue.textContent = recycled ? recycleOrigin(entry) : (group?.name || '密码库根目录');
-  groupControl.append(groupValue);
-  if (recycled) find('label[for=editor-group]').textContent = '原位置';
-  find('#editor-group').closest('.editor-select').replaceWith(groupControl);
-  const tags = document.createElement('div');
-  tags.className = 'editor-select reading-select tag-values';
+  const groupValue = recycled ? recycleOrigin(entry) : (group?.name || '密码库根目录');
   const inherited = inheritedTagsFor(entry);
-  tags.innerHTML = entry.tags.length || inherited.length
-    ? [...entry.tags.map(tag => '<span class="reading-tag">' + escapeText(tag) + '</span>'),
-       ...inherited.map(tag => '<span class="reading-tag inherited">' + escapeText(tag) + ' <small>继承自分组</small></span>')].join('')
-    : svg('tag') + '<span>无标签</span>';
-  find('[data-action=tags]').replaceWith(tags);
-  find('label[for=editor-group]').removeAttribute('for');
+  const tags = [...entry.tags.map(tag => '<span class="reading-tag">' + escapeText(tag) + '</span>'),
+    ...inherited.map(tag => '<span class="reading-tag inherited">' + escapeText(tag) + ' <small>继承自分组</small></span>')].join('');
+  const metadata = document.createElement('dl');
+  metadata.className = 'reading-metadata';
+  metadata.innerHTML = '<div class="reading-meta-item"><dt>' + (recycled ? '原位置' : '分组') +
+    '</dt><dd>' + escapeText(groupValue) + '</dd></div>' +
+    (tags ? '<div class="reading-meta-item"><dt>标签</dt><dd class="tag-values">' + tags + '</dd></div>' : '');
+  find('.editor-metadata').replaceWith(metadata);
   const otp = find('#editor-otp');
   otp.hidden = !entry.otp;
   if (entry.otp) otp.innerHTML = '<span class="nav-icon mint">' + svg('timer') +
@@ -2346,7 +2343,13 @@ $('#vault-generator').onclick = event => window.openKeeluneGenerator(event.curre
 $('#new-entry').onclick=newEditor;
 $('#empty-recycle').onclick=confirmEmptyRecycle;
 const groupDialog=$('#group-dialog'), groupForm=$('#group-form'), groupName=$('#group-name'), createGroup=$('#create-group');
-$('#new-group').onclick=()=>{
+const groupTrigger=$('#new-group');
+const markGroupPointerFocus=()=>groupTrigger.setAttribute('data-pointer-focus','');
+groupTrigger.addEventListener('pointerdown',markGroupPointerFocus);
+groupDialog.addEventListener('pointerdown',markGroupPointerFocus,true);
+document.addEventListener('keydown',()=>groupTrigger.removeAttribute('data-pointer-focus'),true);
+groupTrigger.onclick=event=>{
+ if (event.detail===0) groupTrigger.removeAttribute('data-pointer-focus');
  groupForm.reset();
  createGroup.disabled=true;
  groupDialog.showModal();
