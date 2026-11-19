@@ -97,7 +97,7 @@ impl Autofill {
             let mut candidates = Vec::new();
             loop {
                 // Normal search excludes descendants of the recycle bin.
-                let (total, page) = model.search("", offset, MAX_PAGE_SIZE)?;
+                let (total, page) = model.search("", None, offset, MAX_PAGE_SIZE)?;
                 if total > MAX_SCAN {
                     return Err(CoreError::ResourceLimit);
                 }

@@ -76,11 +76,15 @@ impl CoreHost {
             let mut entries = if favorites.as_ref().is_some_and(HashSet::is_empty) {
                 Vec::new()
             } else if let Some(group) = query.group {
-                bounded(model.page_in_group(group, 0, MAX_RESULTS)?)?
+                if query.search.is_empty() {
+                    bounded(model.page_in_group(group, 0, MAX_RESULTS)?)?
+                } else {
+                    bounded(model.search(query.search, Some(group), 0, MAX_RESULTS)?)?
+                }
             } else if let Some(tag) = query.tag {
                 bounded(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
             } else {
-                bounded(model.search(query.search, 0, MAX_RESULTS)?)?
+                bounded(model.search(query.search, None, 0, MAX_RESULTS)?)?
             };
             if let Some(favorites) = &favorites {
                 entries.retain(|entry| favorites.contains(entry.id.as_str()));
@@ -94,8 +98,8 @@ impl CoreHost {
                     .collect();
                 entries.retain(|entry| tagged.contains(&entry.id));
             }
-            if (query.group.is_some() || query.tag.is_some()) && !query.search.is_empty() {
-                let matching: HashSet<_> = bounded(model.search(query.search, 0, MAX_RESULTS)?)?
+            if query.group.is_none() && query.tag.is_some() && !query.search.is_empty() {
+                let matching: HashSet<_> = bounded(model.search(query.search, None, 0, MAX_RESULTS)?)?
                     .into_iter()
                     .map(|entry| entry.id)
                     .collect();

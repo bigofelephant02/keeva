@@ -334,7 +334,7 @@ mod tests {
             .unwrap();
         let document = reopened_database(&document.database);
         assert!(document.entry_location(&entry).unwrap().unwrap().recycled);
-        assert_eq!(document.search("", 0, 100).unwrap().0, 0);
+        assert_eq!(document.search("", None, 0, 100).unwrap().0, 0);
         assert!(structure::stage(&document, M::TrashEntry { id: &entry }).is_err());
         assert!(matches!(
             structure::stage(
@@ -422,7 +422,7 @@ mod tests {
         let trashed = changed(&original, M::TrashEntry { id: &id });
         assert!(!original.entry_location(&id).unwrap().unwrap().recycled);
         assert!(trashed.entry_location(&id).unwrap().unwrap().recycled);
-        assert_eq!(trashed.search("", 0, 100).unwrap().0, 0);
+        assert_eq!(trashed.search("", None, 0, 100).unwrap().0, 0);
         assert_eq!(trashed.page(0, 100).unwrap().0, 1); // Full reader remains explicit.
         let bin = bin(&trashed.database).unwrap();
         assert_eq!(
@@ -448,7 +448,7 @@ mod tests {
             restored.database.num_attachments(),
             original.database.num_attachments()
         );
-        assert_eq!(restored.search("active", 0, 100).unwrap().0, 1);
+        assert_eq!(restored.search("active", None, 0, 100).unwrap().0, 1);
     }
     #[test]
     fn group_trash_marks_descendants_restore_preserves_tree_and_rejects_root_container() {

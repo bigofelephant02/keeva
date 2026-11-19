@@ -697,24 +697,32 @@ impl VaultDocument for KdbxDocument {
     fn search(
         &self,
         query: &str,
+        group: Option<&str>,
         offset: u64,
         limit: u32,
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
+        let group = group.map(|id| structure::group(self, Some(id))).transpose()?;
+        let include_recycled = group.is_some_and(|id| recycle::is_recycled(&self.database, id));
         let query = query.to_lowercase();
         let matching_groups = if query.is_empty() {
             None
         } else {
-            Some(search_groups::matching(&self.database, &query)?)
+            Some(search_groups::matching(&self.database, &query, include_recycled)?)
         };
         let mut total = 0u64;
         let mut result = Vec::new();
         for id in &self.order {
             let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
-            if recycle::is_recycled(&self.database, entry.parent().id()) {
+            let parent = entry.parent().id();
+            let in_scope = match group {
+                Some(group) => parent == group,
+                None => !recycle::is_recycled(&self.database, parent),
+            };
+            if !in_scope {
                 continue;
             }
             let matches = query.is_empty()
-                || matching_groups.as_ref().is_some_and(|groups| groups.contains(entry.parent().id()))
+                || matching_groups.as_ref().is_some_and(|groups| groups.contains(parent))
                 || [fields::TITLE, fields::USERNAME, fields::URL].iter().any(|key| {
                 matches!(entry.fields.get(*key), Some(Value::Unprotected(value)) if value.to_lowercase().contains(&query))
             });

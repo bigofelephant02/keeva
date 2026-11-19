@@ -1,7 +1,7 @@
 //! Bounded group projections and private staged creation, no platform types.
 use super::*;
 use keepass::db::GroupId;
-fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
+pub(super) fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
     match id {
         None => Ok(document.database.root().id()),
         Some(value) => {

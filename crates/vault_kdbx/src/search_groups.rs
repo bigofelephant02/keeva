@@ -11,7 +11,11 @@ impl Matches {
         self.ids.contains(&id)
     }
 }
-pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, CoreError> {
+pub(super) fn matching(
+    database: &Database,
+    query: &str,
+    include_recycled: bool,
+) -> Result<Matches, CoreError> {
     // Pay before allocating traversal/index buckets or Unicode case conversions.
     // Factor four covers case expansion; 256/node covers simultaneous vector
     // growth and HashSet bucket rehashing with GroupId and traversal metadata.
@@ -38,7 +42,7 @@ pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, Core
         if visited > 100_000 {
             return Err(CoreError::ResourceLimit);
         }
-        if bin == Some(id) {
+        if !include_recycled && bin == Some(id) {
             continue;
         }
         let group = database.group(id).ok_or(CoreError::Internal)?;
@@ -54,6 +58,8 @@ pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, Core
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vault_application::workspace_entries::{EntryOrder, WorkspaceEntryQuery};
+
     #[test]
     fn group_path_search_covers_descendants_and_all_pages_but_never_recycle_or_secrets() {
         let mut db = Database::new();
@@ -88,10 +94,20 @@ mod tests {
             entry.set_protected(fields::USERNAME, "synthetic protected username");
             entry.set_unprotected(fields::NOTES, "synthetic private note");
         }
-        db.group_mut(bin)
-            .unwrap()
-            .add_entry()
-            .set_unprotected(fields::TITLE, "Finance deleted item");
+        let (deleted_entry, recycled_child, child_entry) = {
+            let mut bin = db.group_mut(bin).unwrap();
+            let mut entry = bin.add_entry();
+            entry.set_unprotected(fields::TITLE, "Finance deleted item");
+            let deleted_entry = entry.id().uuid().to_string();
+            let mut child = bin.add_group();
+            child.name = "Synthetic archive".into();
+            let recycled_child = child.id().uuid().to_string();
+            let mut entry = child.add_entry();
+            entry.set_unprotected(fields::TITLE, "Finance deleted child item");
+            entry.set_protected(fields::USERNAME, "synthetic protected username");
+            entry.set_protected(fields::PASSWORD, "synthetic secret query");
+            (deleted_entry, recycled_child, entry.id().uuid().to_string())
+        };
         db.group_mut(root)
             .unwrap()
             .add_entry()
@@ -118,7 +134,38 @@ mod tests {
         ] {
             assert_eq!(host.search(token, query, 0, 100).unwrap().total, 0);
         }
+        let bin = bin.uuid().to_string();
+        let active_group = child.uuid().to_string();
+        let workspace_search = |group, search| {
+            host.workspace_entries(
+                token,
+                0,
+                WorkspaceEntryQuery {
+                    search,
+                    group: Some(group),
+                    tag: None,
+                    favorites: None,
+                    order: EntryOrder::Title,
+                    descending: false,
+                },
+            )
+        };
+        let top = workspace_search(&bin, "DELETED").unwrap();
+        assert_eq!(top.total, 1);
+        assert_eq!(top.entries[0].id, deleted_entry);
+        let nested = workspace_search(&recycled_child, "Finance deleted").unwrap();
+        assert_eq!(nested.total, 1);
+        assert_eq!(nested.entries[0].id, child_entry);
+        assert!(nested.entries[0].recycle_origin.is_some());
+        assert_eq!(workspace_search(&active_group, "web").unwrap().total, 205);
+        for query in ["synthetic secret query", "synthetic protected username"] {
+            assert_eq!(workspace_search(&recycled_child, query).unwrap().total, 0);
+        }
         host.lock(token.handle).unwrap();
         assert!(host.search(token, "finance", 0, 100).is_err());
+        assert!(matches!(
+            workspace_search(&bin, "deleted"),
+            Err(CoreError::StaleEpoch)
+        ));
     }
 }

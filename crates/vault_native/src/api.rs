@@ -2892,7 +2892,7 @@ mod tests {
             offset: u64,
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
-            self.search("group", offset, limit)
+            self.search("group", None, offset, limit)
         }
         fn entries_by_tag(
             &self,
@@ -2900,10 +2900,16 @@ mod tests {
             offset: u64,
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
-            self.search("tag", offset, limit)
+            self.search("tag", None, offset, limit)
         }
 
-        fn search(&self, _: &str, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+        fn search(
+            &self,
+            _: &str,
+            _: Option<&str>,
+            _: u64,
+            _: u32,
+        ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             self.entered.wait();
             self.resume.wait();
             Ok((
@@ -3008,6 +3014,7 @@ mod tests {
         fn search(
             &self,
             value: &str,
+            _: Option<&str>,
             offset: u64,
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {

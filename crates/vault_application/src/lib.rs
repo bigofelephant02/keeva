@@ -318,6 +318,7 @@ pub trait VaultDocument: Send {
     fn search(
         &self,
         _query: &str,
+        _group: Option<&str>,
         _offset: u64,
         _limit: u32,
     ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
@@ -1474,7 +1475,7 @@ impl CoreHost {
             return Err(CoreError::InvalidArgument);
         }
         self.query_document(token, |model, revision| {
-            let (total, entries) = model.search(query, offset, limit)?;
+            let (total, entries) = model.search(query, None, offset, limit)?;
             Ok(EntryPage {
                 epoch: token.epoch,
                 revision,
