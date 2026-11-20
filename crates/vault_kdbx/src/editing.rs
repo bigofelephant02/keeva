@@ -230,25 +230,10 @@ pub(super) fn stage_entry(
         return Err(CoreError::ResourceLimit);
     }
     let destination = destination
-        .map(|value| {
-            let id = keepass::db::GroupId::from_uuid(
-                value.parse().map_err(|_| CoreError::InvalidArgument)?,
-            );
-            if document
-                .database
-                .iter_all_groups()
-                .all(|group| group.id() != id)
-            {
-                return Err(CoreError::NotFound);
-            }
-            if recycle::is_recycled(&document.database, id) {
-                return Err(CoreError::InvalidArgument);
-            }
-            Ok(id)
-        })
+        .map(|value| super::structure::group(document, Some(value)))
         .transpose()?;
-    if destination.is_some() && recycle::is_recycled(&document.database, entry.parent().id()) {
-        return Err(CoreError::InvalidArgument);
+    if let Some(destination) = destination {
+        recycle::check_move(&document.database, entry.parent().id(), destination)?;
     }
     if !remove_attachments.is_empty() {
         if remove_attachments.len() > 1024

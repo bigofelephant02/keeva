@@ -28,6 +28,21 @@ pub(super) fn is_recycled(database: &Database, id: GroupId) -> bool {
     bin(database).is_some_and(|bin| under(database, id, bin))
 }
 
+#[cfg(feature = "local-write")]
+/// Only the explicit trash and restore commands may cross this boundary.
+pub(super) fn check_move(
+    database: &Database,
+    source_group: GroupId,
+    destination: GroupId,
+) -> Result<(), CoreError> {
+    if bin(database).is_some_and(|bin| {
+        under(database, source_group, bin) || under(database, destination, bin)
+    }) {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 pub(super) fn entry_count(database: &Database) -> Result<u64, CoreError> {
     let recycle = bin(database).ok_or(CoreError::NotFound)?;
     let mut groups = vec![recycle];

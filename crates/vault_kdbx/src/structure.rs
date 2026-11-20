@@ -15,6 +15,40 @@ pub(super) fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId
         }
     }
 }
+
+#[cfg(feature = "local-write")]
+fn move_entry(
+    database: &mut Database,
+    id: EntryId,
+    destination: GroupId,
+) -> Result<(), CoreError> {
+    let parent = database.entry(id).ok_or(CoreError::NotFound)?.parent().id();
+    if parent == destination {
+        return Err(CoreError::InvalidArgument);
+    }
+    recycle::check_move(database, parent, destination)?;
+    let mut entry = database.entry_mut(id).ok_or(CoreError::NotFound)?;
+    entry
+        .move_to(destination)
+        .map_err(|_| CoreError::InvalidArgument)?;
+    entry.times.location_changed = Some(keepass::db::Times::now());
+    Ok(())
+}
+
+#[cfg(feature = "local-write")]
+fn move_group(database: &mut Database, id: GroupId, destination: GroupId) -> Result<(), CoreError> {
+    let source = database.group(id).ok_or(CoreError::NotFound)?;
+    if source.parent().is_none_or(|parent| parent.id() == destination) {
+        return Err(CoreError::InvalidArgument);
+    }
+    recycle::check_move(database, id, destination)?;
+    database
+        .group_mut(id)
+        .ok_or(CoreError::NotFound)?
+        .track_changes()
+        .move_to(destination)
+        .map_err(|_| CoreError::InvalidArgument)
+}
 pub(super) fn groups(
     document: &KdbxDocument,
     offset: u64,
@@ -251,11 +285,9 @@ fn stage_model_capturing_creation(
                 VaultMutation::MoveEntry {
                     group: destination, ..
                 } => {
-                    document.selected_entry(id)?;
+                    let entry = document.selected_entry(id)?;
                     let destination = group(document, Some(destination))?;
-                    if recycle::is_recycled(&document.database, destination) {
-                        return Err(CoreError::InvalidArgument);
-                    }
+                    recycle::check_move(&document.database, entry.parent().id(), destination)?;
                 }
                 VaultMutation::MoveGroup {
                     id: source, parent, ..
@@ -264,7 +296,8 @@ fn stage_model_capturing_creation(
                     if source == document.database.root().id() {
                         return Err(CoreError::InvalidArgument);
                     }
-                    group(document, Some(parent))?;
+                    let destination = group(document, Some(parent))?;
+                    recycle::check_move(&document.database, source, destination)?;
                 }
                 VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
                     document.selected_entry(id)?;
@@ -617,40 +650,12 @@ fn stage_model_capturing_creation(
         | VaultMutation::EmptyRecycleBin) => recycle::apply(&mut staged.database, command)?,
         VaultMutation::MoveEntry { id, .. } => {
             let id = document.selected_entry(id)?.id();
-            let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
-            if document
-                .database
-                .entry(id)
-                .ok_or(CoreError::NotFound)?
-                .parent()
-                .id()
-                == target
-            {
-                return Err(CoreError::InvalidArgument);
-            }
-            entry
-                .move_to(target)
-                .map_err(|_| CoreError::InvalidArgument)?;
-            entry.times.location_changed = Some(keepass::db::Times::now());
+            move_entry(&mut staged.database, id, target)?;
         }
         VaultMutation::CopyEntry { .. } => return Err(CoreError::InvalidArgument),
         VaultMutation::MoveGroup { id, .. } => {
             let id = group(document, Some(id))?;
-            let mut source = staged.database.group_mut(id).ok_or(CoreError::NotFound)?;
-            if document
-                .database
-                .group(id)
-                .ok_or(CoreError::NotFound)?
-                .parent()
-                .map(|p| p.id())
-                == Some(target)
-            {
-                return Err(CoreError::InvalidArgument);
-            }
-            source
-                .track_changes()
-                .move_to(target)
-                .map_err(|_| CoreError::InvalidArgument)?;
+            move_group(&mut staged.database, id, target)?;
         }
         VaultMutation::CreateGroup { name, .. } => {
             staged
@@ -736,21 +741,8 @@ fn stage_model_capturing_creation(
                         group: destination,
                     } => {
                         let id = document.selected_entry(id)?.id();
-                        let mut entry = staged.database.entry_mut(id).ok_or(CoreError::NotFound)?;
-                        if document
-                            .database
-                            .entry(id)
-                            .ok_or(CoreError::NotFound)?
-                            .parent()
-                            .id()
-                            == group(document, Some(destination))?
-                        {
-                            return Err(CoreError::InvalidArgument);
-                        }
-                        entry
-                            .move_to(group(document, Some(destination))?)
-                            .map_err(|_| CoreError::InvalidArgument)?;
-                        entry.times.location_changed = Some(keepass::db::Times::now());
+                        let destination = group(document, Some(destination))?;
+                        move_entry(&mut staged.database, id, destination)?;
                     }
                     VaultMutation::CopyEntry { id } => {
                         let source = document.selected_entry(id)?;
@@ -769,13 +761,7 @@ fn stage_model_capturing_creation(
                     VaultMutation::MoveGroup { id, parent } => {
                         let source = group(document, Some(id))?;
                         let destination = group(document, Some(parent))?;
-                        staged
-                            .database
-                            .group_mut(source)
-                            .ok_or(CoreError::NotFound)?
-                            .track_changes()
-                            .move_to(destination)
-                            .map_err(|_| CoreError::InvalidArgument)?;
+                        move_group(&mut staged.database, source, destination)?;
                     }
                     VaultMutation::AddTags { id, tags } => {
                         let entry_id = document.selected_entry(id)?.id();
@@ -1741,6 +1727,54 @@ mod tests {
         );
         assert_eq!(doc.database.entry(entry).unwrap().parent().id(), left);
     }
+
+    #[test]
+    fn ordinary_moves_cannot_enter_or_leave_the_recycle_tree() {
+        let (mut doc, left, right, child, entry) = movement_document();
+        let root = doc.database.root().id();
+        let right_id = right.uuid().to_string();
+        let child_id = child.uuid().to_string();
+        let entry_id = entry.uuid().to_string();
+        let operations = [
+            VaultMutation::MoveEntry {
+                id: &entry_id,
+                group: &right_id,
+            },
+            VaultMutation::MoveGroup {
+                id: &child_id,
+                parent: &right_id,
+            },
+        ];
+        for bin in [left, right] {
+            doc.database.meta.recyclebin_uuid = Some(bin.uuid());
+            doc.database.meta.recyclebin_enabled = Some(false);
+            for operation in operations {
+                assert!(matches!(
+                    stage(&doc, operation),
+                    Err(CoreError::InvalidArgument)
+                ));
+                assert!(matches!(
+                    stage(
+                        &doc,
+                        VaultMutation::Batch {
+                            operations: std::slice::from_ref(&operation),
+                        },
+                    ),
+                    Err(CoreError::InvalidArgument)
+                ));
+            }
+            assert_eq!(doc.database.entry(entry).unwrap().parent().id(), left);
+            assert_eq!(
+                doc.database.group(child).unwrap().parent().unwrap().id(),
+                left
+            );
+            assert_eq!(
+                doc.database.group(right).unwrap().parent().unwrap().id(),
+                root
+            );
+        }
+    }
+
     #[test]
     fn structure_clone_prepays_growth_and_refuses_original_budget_exhaustion() {
         let database = document();
