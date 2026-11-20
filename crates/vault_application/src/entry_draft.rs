@@ -18,6 +18,7 @@ pub struct EntryDraftBase {
     pub group: Option<String>,
     pub root: Option<String>,
     pub tags: Vec<String>,
+    pub field_names: HashSet<String>,
 }
 
 impl CoreHost {
@@ -28,12 +29,13 @@ impl CoreHost {
         id: Option<&str>,
         group: Option<&str>,
         removals: &[&str],
+        fields: &[vault_domain::FieldEditTarget<'_>],
     ) -> Result<(), CoreError> {
         self.query_document(token, |document, revision| {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);
             }
-            document.validate_entry_workspace_target(id, group, removals)
+            document.validate_entry_workspace_target(id, group, removals, fields)
         })
     }
 
@@ -51,8 +53,8 @@ impl CoreHost {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);
             }
-            let fields = document.entry_fields(id)?;
-            let protected: HashMap<_, _> = fields
+            let stored_fields = document.entry_fields(id)?;
+            let protected: HashMap<_, _> = stored_fields
                 .iter()
                 .map(|field| (field.name.as_str(), field.protected))
                 .collect();
@@ -93,6 +95,7 @@ impl CoreHost {
                 group,
                 root,
                 tags,
+                field_names: stored_fields.into_iter().map(|field| field.name).collect(),
             })
         })
     }

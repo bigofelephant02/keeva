@@ -194,6 +194,9 @@ class SyntheticRustApi implements RustLibApi {
         tooLong |= check == frb.BridgeDraftFieldCheck.tooLong;
         titleRequired |= check == frb.BridgeDraftFieldCheck.titleRequired;
         if (!creating && check == frb.BridgeDraftFieldCheck.omit) continue;
+        if (old != field.name && baseFields.containsKey(field.name)) {
+          return (workspace: null, failure: 'draft_field_exists');
+        }
       }
       final renamed = !creating && old != null && old != field.name;
       final protectionChanged = stored != null && field.protected != stored.protected;

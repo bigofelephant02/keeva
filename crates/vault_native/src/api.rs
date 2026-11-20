@@ -1231,9 +1231,13 @@ pub async fn run_draft_workspace_commit(
     }
     let validate_target = || {
         let removals: Vec<_> = workspace.remove_attachments.iter().map(String::as_str).collect();
+        let fields: Vec<_> = workspace.fields.iter().map(|field| vault_domain::FieldEditTarget {
+            name: &field.name,
+            remove: field.remove,
+        }).collect();
         crate::hosts().get(host)?.validate_entry_workspace_target(
             token, revision, workspace.id.as_deref(), workspace.group.as_deref(),
-            &removals,
+            &removals, &fields,
         )
     };
     if let Err(error) = validate_target() {

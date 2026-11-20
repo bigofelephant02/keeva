@@ -172,6 +172,7 @@ pub trait VaultDocument: Send {
         _id: Option<&str>,
         _group: Option<&str>,
         _removals: &[&str],
+        _fields: &[vault_domain::FieldEditTarget<'_>],
     ) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }

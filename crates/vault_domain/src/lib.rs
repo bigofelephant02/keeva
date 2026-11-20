@@ -199,6 +199,12 @@ pub struct FieldEdit {
     /// Remove an existing custom field in the same staged entry edit.
     pub remove: bool,
 }
+
+#[derive(Clone, Copy)]
+pub struct FieldEditTarget<'a> {
+    pub name: &'a str,
+    pub remove: bool,
+}
 impl Drop for FieldEdit {
     fn drop(&mut self) {
         use zeroize::Zeroize;

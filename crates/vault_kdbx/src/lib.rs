@@ -534,9 +534,11 @@ impl VaultDocument for KdbxDocument {
         id: Option<&str>,
         group: Option<&str>,
         removals: &[&str],
+        fields: &[vault_domain::FieldEditTarget<'_>],
     ) -> Result<(), CoreError> {
         if let Some(id) = id {
             let entry = self.entry_for_edit(id)?;
+            structure::validate_field_edit_targets(&entry, fields.iter().copied())?;
             for name in removals {
                 attachments::validate_removal(&entry, name)?;
             }

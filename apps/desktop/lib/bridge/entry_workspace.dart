@@ -112,6 +112,7 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
       'draft_attachment_limit' => '本次编辑添加的附件过多，请减少后重试。',
       'draft_field_too_long' => '内容过长，请缩短后重试',
       'draft_title_required' => '请输入标题',
+      'draft_field_exists' => '此字段名称已存在，请使用其他名称。',
       _ => '无法确认编辑结果，请重新打开密码库核对。',
     },
   );

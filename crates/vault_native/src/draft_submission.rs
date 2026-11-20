@@ -149,6 +149,11 @@ pub(crate) fn plan(
                 FieldCheck::Omit if !creating => continue,
                 FieldCheck::Keep | FieldCheck::Omit => (),
             }
+            if original.as_deref() != Some(field.name.as_str())
+                && base.as_ref().is_some_and(|base| base.field_names.contains(field.name.as_str()))
+            {
+                return Err(Error::Validation("draft_field_exists"));
+            }
         }
         let renamed = !creating && original.as_deref().is_some_and(|name| name != field.name);
         let protection_changed = stored.is_some_and(|stored| field.protected != stored.protected);

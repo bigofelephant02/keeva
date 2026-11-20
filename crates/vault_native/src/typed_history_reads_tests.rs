@@ -683,6 +683,49 @@ fn direct_attachment_removal_checks_the_name_and_revision_before_authorization()
 }
 
 #[test]
+fn draft_cannot_replace_an_occupied_field_by_adding_or_renaming() {
+    use crate::api::{
+        BridgeDraftMutationField, BridgeDraftWorkspaceSubmission, BridgeEditingSessionIdentity,
+        run_draft_workspace_commit,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::new();
+    for original_name in [None, Some("Notes".into())] {
+        let result = futures::executor::block_on(run_draft_workspace_commit(
+            BridgeEditingSessionIdentity {
+                host: fixture.owner,
+                session: fixture.token.handle,
+                epoch: fixture.token.epoch,
+            },
+            0,
+            BridgeDraftWorkspaceSubmission {
+                id: Some(fixture.id.clone()),
+                fields: vec![BridgeDraftMutationField {
+                    original_name,
+                    name: "Title".into(),
+                    value: "Synthetic replacement".into(),
+                    protected: false,
+                    remove: false,
+                }],
+                ..Default::default()
+            },
+            None,
+            Some("synthetic-selection".into()),
+            |_| panic!("an occupied field name must not request authorization"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("an occupied field name must not open a writer scope"),
+            || panic!("no writer scope to close"),
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result.failure.as_deref(), Some("draft_field_exists"));
+        assert!(result.receipt.is_none());
+    }
+    assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
+}
+
+#[test]
 fn group_name_edits_validate_target_and_revision_before_write_authority() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,

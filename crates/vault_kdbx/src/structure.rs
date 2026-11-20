@@ -32,6 +32,27 @@ pub(super) fn editable_group(document: &KdbxDocument, id: Option<&str>) -> Resul
     Ok(group)
 }
 
+pub(super) fn validate_field_edit_targets<'a>(
+    entry: &keepass::db::EntryRef<'_>,
+    fields: impl IntoIterator<Item = vault_domain::FieldEditTarget<'a>>,
+) -> Result<(), CoreError> {
+    let mut additions = 0;
+    let mut removals = 0;
+    for field in fields {
+        let exists = entry.fields.contains_key(field.name);
+        match (field.remove, exists) {
+            (true, false) => return Err(CoreError::NotFound),
+            (true, true) => removals += 1,
+            (false, false) => additions += 1,
+            (false, true) => (),
+        }
+    }
+    if entry.fields.len().saturating_sub(removals).saturating_add(additions) > 256 {
+        return Err(CoreError::ResourceLimit);
+    }
+    Ok(())
+}
+
 fn new_tags<'a>(existing: &'a [String], requested: &'a [String]) -> impl Iterator<Item = &'a String> {
     requested.iter().filter(move |tag| !existing.contains(tag))
 }
@@ -1783,6 +1804,23 @@ mod tests {
             let remove = VaultMutation::RemoveTags { id: &id, tags: &existing[..1] };
             assert!(stage(&doc, remove).is_ok());
         }
+    }
+
+    #[test]
+    fn field_edit_limit_counts_the_result_after_removals() {
+        let (mut doc, _, _, _, entry) = movement_document();
+        {
+            let mut entry = doc.database.entry_mut(entry).unwrap();
+            entry.fields.clear();
+            for index in 0..256 {
+                entry.set_unprotected(format!("Field {index}"), "Synthetic");
+            }
+        }
+        let entry = doc.database.entry(entry).unwrap();
+        let add = vault_domain::FieldEditTarget { name: "Replacement", remove: false };
+        let remove = vault_domain::FieldEditTarget { name: "Field 0", remove: true };
+        assert!(matches!(validate_field_edit_targets(&entry, [add]), Err(CoreError::ResourceLimit)));
+        assert!(validate_field_edit_targets(&entry, [remove, add]).is_ok());
     }
 
     #[test]

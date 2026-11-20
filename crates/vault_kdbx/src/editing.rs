@@ -153,19 +153,9 @@ pub(super) fn stage_entry(
             return Err(CoreError::Conflict);
         }
     }
-    if changes
-        .iter()
-        .any(|change| change.remove && !entry.fields.contains_key(&change.name))
-    {
-        return Err(CoreError::NotFound);
-    }
-    let additional_fields = changes
-        .iter()
-        .filter(|f| !f.remove && !entry.fields.contains_key(&f.name))
-        .count();
-    if entry.fields.len().saturating_add(additional_fields) > 256 {
-        return Err(CoreError::ResourceLimit);
-    }
+    super::structure::validate_field_edit_targets(&entry, changes.iter().map(|change| {
+        vault_domain::FieldEditTarget { name: &change.name, remove: change.remove }
+    }))?;
     let destination = destination
         .map(|value| super::structure::editable_group(document, Some(value)))
         .transpose()?;
