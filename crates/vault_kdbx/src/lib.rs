@@ -646,19 +646,10 @@ impl VaultDocument for KdbxDocument {
     }
     fn entry_tags(&self, id: &str) -> Result<Vec<String>, CoreError> {
         let entry = self.selected_entry(id)?;
-        if entry.tags.len() > 64 {
+        if entry.tags.iter().any(|tag| tag.is_empty() || tag.len() > vault_domain::input_policy::MAX_TAG_BYTES) {
             return Err(CoreError::ResourceLimit);
         }
-        let mut total = 0usize;
-        for tag in &entry.tags {
-            if tag.is_empty() || tag.len() > 128 {
-                return Err(CoreError::ResourceLimit);
-            }
-            total = total
-                .checked_add(tag.len() + 1)
-                .filter(|total| *total <= 2048)
-                .ok_or(CoreError::ResourceLimit)?;
-        }
+        vault_domain::input_policy::tag_payload(entry.tags.iter().map(String::as_str))?;
         Ok(entry.tags.clone())
     }
     fn field_value(&self, id: &str, field: &str) -> Result<String, CoreError> {

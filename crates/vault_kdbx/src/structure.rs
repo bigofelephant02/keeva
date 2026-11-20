@@ -115,7 +115,7 @@ pub(super) fn tag_catalog(document: &KdbxDocument) -> Result<Vec<String>, CoreEr
             continue;
         }
         for tag in &entry.tags {
-            if !tag.is_empty() && tag.len() <= 128 {
+            if !tag.is_empty() && tag.len() <= vault_domain::input_policy::MAX_TAG_BYTES {
                 tags.insert(tag.clone());
                 if tags.len() > 4096 {
                     return Err(CoreError::ResourceLimit);
@@ -495,7 +495,7 @@ fn stage_model_capturing_creation(
             }
             (
                 group(document, *parent)?,
-                bytes + editing::checked_tags(tags)?,
+                bytes + vault_domain::input_policy::checked_tags(tags)?,
             )
         }
     };
@@ -699,6 +699,9 @@ fn stage_model_capturing_creation(
                 if additions.is_empty() {
                     false
                 } else {
+                    vault_domain::input_policy::tag_payload(
+                        entry.tags.iter().chain(&additions).map(String::as_str),
+                    )?;
                     let history = entry.history.take();
                     let previous = (*entry).clone();
                     entry.history = history;
@@ -788,6 +791,9 @@ fn stage_model_capturing_creation(
                         if additions.is_empty() {
                             continue;
                         }
+                        vault_domain::input_policy::tag_payload(
+                            entry.tags.iter().chain(&additions).map(String::as_str),
+                        )?;
                         let history = entry.history.take();
                         let previous = (*entry).clone();
                         entry.history = history;
@@ -902,25 +908,10 @@ fn stage_model_capturing_creation(
 }
 #[cfg(feature = "local-write")]
 fn check_tags(tags: &[String]) -> Result<(), CoreError> {
-    if tags.is_empty() || tags.len() > 64 {
+    if tags.is_empty() || tags.len() > vault_domain::input_policy::MAX_ENTRY_TAGS {
         return Err(CoreError::InvalidArgument);
     }
-    let mut seen = std::collections::BTreeSet::new();
-    let mut total = 0usize;
-    for tag in tags {
-        if vault_domain::input_policy::tag(tag) != vault_domain::input_policy::Check::Valid
-            || !seen.insert(tag.as_str())
-        {
-            return Err(CoreError::InvalidArgument);
-        }
-        total = total
-            .checked_add(tag.len() + 1)
-            .ok_or(CoreError::ResourceLimit)?;
-    }
-    if total > 2048 {
-        return Err(CoreError::ResourceLimit);
-    }
-    Ok(())
+    vault_domain::input_policy::checked_tags(tags).map(|_| ())
 }
 #[cfg(feature = "local-write")]
 fn checked_name(name: &str) -> Result<usize, CoreError> {
@@ -1783,6 +1774,25 @@ mod tests {
                 doc.database.group(right).unwrap().parent().unwrap().id(),
                 root
             );
+        }
+    }
+
+    #[test]
+    fn single_and_batch_tag_additions_respect_existing_entry_limits() {
+        let by_count = (0..64).map(|index| format!("tag-{index}")).collect::<Vec<_>>();
+        let by_bytes = (0..16).map(|index| format!("{index:02}{}", "a".repeat(125))).collect::<Vec<_>>();
+        for existing in [by_count, by_bytes] {
+            let (mut doc, _, _, _, entry) = movement_document();
+            doc.database.entry_mut(entry).unwrap().tags = existing.clone();
+            let id = entry.uuid().to_string();
+            let addition = ["next".to_owned()];
+            let add = VaultMutation::AddTags { id: &id, tags: &addition };
+            for operation in [add, VaultMutation::Batch { operations: std::slice::from_ref(&add) }] {
+                assert!(matches!(stage(&doc, operation), Err(CoreError::ResourceLimit)));
+            }
+            assert_eq!(doc.database.entry(entry).unwrap().tags, existing);
+            let remove = VaultMutation::RemoveTags { id: &id, tags: &existing[..1] };
+            assert!(stage(&doc, remove).is_ok());
         }
     }
 

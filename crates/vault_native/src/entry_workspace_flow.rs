@@ -36,13 +36,8 @@ pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<F
     if let Some(group) = &input.group {
         identifier(group)?;
     }
-    if let Some(tags) = &input.tags
-        && (tags.len() > 64
-            || tags
-                .iter()
-                .any(|s| s.trim().is_empty() || s.len() > 4096 || s.contains('\0')))
-    {
-        return Err(Status::InvalidArgument);
+    if let Some(tags) = &input.tags {
+        vault_domain::input_policy::checked_tags(tags).map_err(Status::from)?;
     }
     let mut names = std::collections::BTreeSet::new();
     let mut fields = Vec::with_capacity(input.fields.len());

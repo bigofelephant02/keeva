@@ -1,4 +1,5 @@
 //! Product form rules shared across UI implementations.
+use crate::CoreError;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
     Valid,
@@ -12,6 +13,9 @@ pub enum Check {
 }
 
 pub const MAX_PASSWORD_BYTES: usize = 4096;
+pub const MAX_ENTRY_TAGS: usize = 64;
+pub const MAX_TAG_BYTES: usize = 128;
+const MAX_TAG_PAYLOAD: usize = 2048;
 
 pub fn password(bytes: u32, confirmation_matches: bool) -> Check {
     if bytes == 0 {
@@ -66,13 +70,36 @@ pub fn custom_field(name: &str, existing: &[String]) -> Check {
 pub fn tag(name: &str) -> Check {
     if name.is_empty() {
         Check::Required
-    } else if name.len() > 128 {
+    } else if name.len() > MAX_TAG_BYTES {
         Check::TooLong
     } else if name.contains(';') || name.chars().any(char::is_control) {
         Check::Invalid
     } else {
         Check::Valid
     }
+}
+
+/// Count the original raw tags without rewriting legacy metadata.
+pub fn tag_payload<'a>(tags: impl IntoIterator<Item = &'a str>) -> Result<usize, CoreError> {
+    let mut bytes = 0usize;
+    for (index, tag) in tags.into_iter().enumerate() {
+        if index >= MAX_ENTRY_TAGS {
+            return Err(CoreError::ResourceLimit);
+        }
+        bytes = bytes.checked_add(tag.len() + 1)
+            .filter(|total| *total <= MAX_TAG_PAYLOAD)
+            .ok_or(CoreError::ResourceLimit)?;
+    }
+    Ok(bytes)
+}
+
+pub fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
+    let bytes = tag_payload(tags.iter().map(String::as_str))?;
+    let mut seen = std::collections::BTreeSet::new();
+    if tags.iter().any(|name| tag(name) != Check::Valid || !seen.insert(name.as_str())) {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(bytes)
 }
 
 pub fn select_tag(mut selected: Vec<String>, name: String, choose: bool) -> (Vec<String>, Check) {
@@ -87,9 +114,7 @@ pub fn select_tag(mut selected: Vec<String>, name: String, choose: bool) -> (Vec
     if selected.contains(&name) {
         return (selected, Check::Valid);
     }
-    if selected.len() >= 64
-        || selected.iter().map(|tag| tag.len() + 1).sum::<usize>() + name.len() + 1 > 2048
-    {
+    if tag_payload(selected.iter().map(String::as_str).chain(std::iter::once(name.as_str()))).is_err() {
         return (selected, Check::Limit);
     }
     selected.push(name);

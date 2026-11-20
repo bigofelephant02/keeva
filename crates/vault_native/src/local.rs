@@ -954,9 +954,7 @@ pub unsafe extern "C" fn kl_local_edit_with_tags(
             serde_json::from_slice(bytes(tags_json, tags_json_len, 4096)?)
                 .map_err(|_| Status::InvalidArgument)?
         };
-        if tags.len() > 64 {
-            return Err(Status::ResourceLimit);
-        }
+        vault_domain::input_policy::checked_tags(&tags).map_err(Status::from)?;
         edit_staged(
             host_handle,
             handle,
@@ -1001,9 +999,7 @@ pub unsafe extern "C" fn kl_local_edit_with_removals(
             serde_json::from_slice(bytes(tags_json, tags_json_len, 4096)?)
                 .map_err(|_| Status::InvalidArgument)?
         };
-        if tags.len() > 64 {
-            return Err(Status::ResourceLimit);
-        }
+        vault_domain::input_policy::checked_tags(&tags).map_err(Status::from)?;
         let removals: Vec<String> = if removals_json_len == 0 {
             return Err(Status::InvalidArgument);
         } else {

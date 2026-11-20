@@ -1,29 +1,6 @@
 //! Shared model edit implementation, no fixture credentials or platform state.
 use super::*;
 
-pub(super) fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
-    if tags.len() > 64 {
-        return Err(CoreError::ResourceLimit);
-    }
-    let mut total = 0usize;
-    let mut seen = std::collections::BTreeSet::new();
-    for tag in tags {
-        if tag.is_empty()
-            || tag.len() > 128
-            || tag.contains(';')
-            || tag.chars().any(char::is_control)
-            || !seen.insert(tag.as_str())
-        {
-            return Err(CoreError::InvalidArgument);
-        }
-        total = total
-            .checked_add(tag.len() + 1)
-            .filter(|total| *total <= 2048)
-            .ok_or(CoreError::ResourceLimit)?;
-    }
-    Ok(total)
-}
-
 pub(super) fn entry_for_edit<'a>(
     document: &'a KdbxDocument,
     id: &str,
@@ -155,25 +132,7 @@ pub(super) fn stage_entry(
         return Err(CoreError::InvalidArgument);
     }
     if let Some(tags) = tags {
-        if tags.len() > 64 {
-            return Err(CoreError::ResourceLimit);
-        }
-        let mut total = 0usize;
-        let mut seen = std::collections::BTreeSet::new();
-        for tag in tags {
-            if tag.is_empty()
-                || tag.len() > 128
-                || tag.contains(';')
-                || tag.chars().any(char::is_control)
-                || !seen.insert(tag.as_str())
-            {
-                return Err(CoreError::InvalidArgument);
-            }
-            total = total
-                .checked_add(tag.len() + 1)
-                .filter(|total| *total <= 2048)
-                .ok_or(CoreError::ResourceLimit)?;
-        }
+        vault_domain::input_policy::checked_tags(tags)?;
     }
     let mut names = std::collections::BTreeSet::new();
     let mut bytes = 0usize;
