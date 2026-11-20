@@ -233,6 +233,7 @@ where
         Err(Error::CommitUncertain | Error::Internal) => Some("core_15".into()),
         _ if !current().await => Some("core_4".into()),
         Err(Error::Conflict) => Some("core_10".into()),
+        Err(Error::ExternalModification) => Some("external_modification".into()),
         _ if issue.is_some() => issue,
         Ok(true) => None,
         Ok(false) => Some("denied".into()),

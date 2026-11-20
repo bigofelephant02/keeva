@@ -159,6 +159,10 @@ PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
           code: 'core_10',
           message: '文件或密码库状态已改变，请重新打开核对；保留的修改不会被清空',
         ),
+      frb.BridgeEditingAuthorizationError.externalModification => PlatformException(
+          code: 'external_modification',
+          message: '密码库文件已改变，请重新打开核对。保留的修改不会被清空。',
+        ),
       frb.BridgeEditingAuthorizationError.unsupportedFormat =>
         PlatformException(code: 'core_7', message: '当前密码库不支持安全编辑，请保留原文件'),
       frb.BridgeEditingAuthorizationError.notFound => PlatformException(

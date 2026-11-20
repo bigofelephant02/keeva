@@ -4917,6 +4917,7 @@ pub enum BridgeEditingAuthorizationError {
     StaleEpoch,
     UnsupportedFormat,
     Conflict,
+    ExternalModification,
     NotFound,
     ResourceLimit,
     StorageUnavailable,
@@ -4951,6 +4952,7 @@ pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuth
         Status::StaleEpoch => BridgeEditingAuthorizationError::StaleEpoch,
         Status::UnsupportedFormat => BridgeEditingAuthorizationError::UnsupportedFormat,
         Status::Conflict => BridgeEditingAuthorizationError::Conflict,
+        Status::ExternalModification => BridgeEditingAuthorizationError::ExternalModification,
         Status::NotFound => BridgeEditingAuthorizationError::NotFound,
         Status::ResourceLimit | Status::BufferTooSmall => {
             BridgeEditingAuthorizationError::ResourceLimit

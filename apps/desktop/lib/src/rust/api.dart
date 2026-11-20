@@ -3000,6 +3000,7 @@ enum BridgeEditingAuthorizationError {
   staleEpoch,
   unsupportedFormat,
   conflict,
+  externalModification,
   notFound,
   resourceLimit,
   storageUnavailable,

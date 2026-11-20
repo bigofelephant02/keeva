@@ -785,7 +785,11 @@ class SyntheticRustApi implements RustLibApi {
             if (error == frb.BridgeEditingAuthorizationError.commitUncertain) {
               issue = 'core_15';
             } else {
-              issue ??= error == frb.BridgeEditingAuthorizationError.conflict ? 'core_10' : 'core_4';
+              issue ??= switch (error) {
+                frb.BridgeEditingAuthorizationError.conflict => 'core_10',
+                frb.BridgeEditingAuthorizationError.externalModification => 'external_modification',
+                _ => 'core_4',
+              };
             }
           }
         }
@@ -997,6 +1001,10 @@ class SyntheticRustApi implements RustLibApi {
       }
       if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
     }
+    if (session != null && crateApiSessionSaveConflicted(
+        host: session.host, session: session.session, epoch: session.epoch)) {
+      throw frb.BridgeEditingAuthorizationError.externalModification;
+    }
     final revision = session == null ? null : (await crateApiQuerySessionWriteState(
       hostHandle: session.host,
       sessionHandle: session.session,
@@ -1060,6 +1068,12 @@ class SyntheticRustApi implements RustLibApi {
     if (!editable || source == BigInt.zero || !await isCurrent()) {
       throw frb.BridgeEditingAuthorizationError.staleEpoch;
     }
+    if (crateApiSessionSaveConflicted(host: session.host, session: session.session, epoch: session.epoch)) {
+      throw frb.BridgeEditingAuthorizationError.externalModification;
+    }
+    final state = await crateApiQuerySessionWriteState(
+      hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+    );
     final registration = await open();
     if (registration == null || registration == BigInt.zero) {
       throw frb.BridgeEditingAuthorizationError.storageUnavailable;
@@ -1072,6 +1086,7 @@ class SyntheticRustApi implements RustLibApi {
         registration: registration,
         session: session.session,
         epoch: session.epoch,
+        expectedRevision: state.revision,
         adopt: (_) => true,
         claim: (_) {
           closing = true;
@@ -1206,6 +1221,12 @@ class SyntheticRustApi implements RustLibApi {
   }) async {
     if (!await isCurrent())
       throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    void checkConflict() {
+      if (crateApiSessionSaveConflicted(host: host, session: session, epoch: epoch)) {
+        throw frb.BridgeEditingAuthorizationError.externalModification;
+      }
+    }
+    checkConflict();
     final BigInt revision;
     try {
       revision = (await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch)).revision;
@@ -1225,6 +1246,7 @@ class SyntheticRustApi implements RustLibApi {
     try {
       if (!await isCurrent() || !await adopt(value))
         throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      checkConflict();
       await crateApiConfirmEditingAuthorization(
         hostHandle: host,
         sourceHandle: source,
@@ -1237,6 +1259,7 @@ class SyntheticRustApi implements RustLibApi {
       if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
       if (!await claim(value)) throw frb.BridgeEditingAuthorizationError.commitUncertain;
       if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      checkConflict();
       published = true;
       return value;
     } on frb.BridgeEditingAuthorizationError { rethrow; }

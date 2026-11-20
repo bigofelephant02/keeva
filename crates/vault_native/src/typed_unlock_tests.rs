@@ -826,6 +826,71 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
 }
 
 #[test]
+fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
+    use crate::api::{
+        BridgeEditingAuthorizationError, BridgeEditingScope, BridgeEditingSessionIdentity,
+        BridgeSelectedEditingScope, run_document_editing_authorization,
+        run_selected_editing_authorization,
+    };
+    use std::future::ready;
+
+    let _gate = gate();
+    for late in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let identity = BridgeEditingSessionIdentity {
+            host: fixture.owner,
+            session: token.handle,
+            epoch: token.epoch,
+        };
+        let revision = fixture.host.session_revision(token).unwrap();
+        if !late {
+            fixture.host.record_save_conflict(token).unwrap();
+        }
+        let closes = AtomicUsize::new(0);
+        let result = ready_future(run_selected_editing_authorization(
+            Some("synthetic-selection".into()),
+            Some(identity.clone()),
+            Some(revision),
+            |_| {
+                assert!(late, "an existing conflict must not open a selector");
+                fixture.host.record_save_conflict(token).unwrap();
+                Box::pin(ready(Some(BridgeSelectedEditingScope {
+                    session: Some(BridgeEditingScope {
+                        source: fixture.source,
+                        registration: 61,
+                        ticket: "synthetic-ticket".into(),
+                        previous_writer: None,
+                        previous_authority: None,
+                    }),
+                })))
+            },
+            |_, _| panic!("a conflicted writer must not be adopted"),
+            |registration, complete| {
+                assert_eq!(registration, 61);
+                assert!(!complete);
+                closes.fetch_add(1, Ordering::SeqCst);
+                Box::pin(ready(true))
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(result, Err(BridgeEditingAuthorizationError::ExternalModification)));
+        assert_eq!(closes.load(Ordering::SeqCst), usize::from(late));
+
+        let document = ready_future(run_document_editing_authorization(
+            identity,
+            fixture.source,
+            true,
+            || panic!("the document path must stop before borrowing authority"),
+            |_| panic!("no document grant to release"),
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(document, Err(BridgeEditingAuthorizationError::ExternalModification)));
+    }
+}
+
+#[test]
 fn history_command_waits_for_the_previous_write_scope_to_close() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeHistoryMutationTarget, BridgeMutationCoordinator,

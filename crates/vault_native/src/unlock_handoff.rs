@@ -484,19 +484,27 @@ impl Drop for AuthorizationGuard {
     }
 }
 
-fn editing_revision(
-    host: &BridgeEditingSessionIdentity,
+fn editable_revision(
+    host: &vault_application::CoreHost,
+    token: vault_application::SessionToken,
 ) -> Result<u64, BridgeEditingAuthorizationError> {
     use BridgeEditingAuthorizationError as Error;
-    let token = vault_application::SessionToken {
-        handle: host.session,
-        epoch: host.epoch,
-    };
-    crate::hosts()
-        .get(host.host)
-        .map_err(|_| Error::InvalidHandle)?
-        .session_revision(token)
-        .map_err(|_| Error::StaleEpoch)
+    if host.session_save_conflicted(token).map_err(|_| Error::StaleEpoch)? {
+        return Err(Error::ExternalModification);
+    }
+    host.session_revision(token).map_err(|_| Error::StaleEpoch)
+}
+
+fn editing_revision(
+    session: &BridgeEditingSessionIdentity,
+) -> Result<u64, BridgeEditingAuthorizationError> {
+    let host = crate::hosts()
+        .get(session.host)
+        .map_err(|_| BridgeEditingAuthorizationError::InvalidHandle)?;
+    editable_revision(&host, vault_application::SessionToken {
+        handle: session.session,
+        epoch: session.epoch,
+    })
 }
 
 pub(crate) async fn selected_editing<S, SF, A, AF, C, CF, L, LF>(
@@ -594,6 +602,7 @@ pub(crate) async fn document_editing(
     if !editable || source == 0 || !current().await {
         return Err(Error::StaleEpoch);
     }
+    let revision = editing_revision(&session)?;
     let registration = open()
         .await
         .filter(|value| *value != 0)
@@ -605,7 +614,7 @@ pub(crate) async fn document_editing(
         registration,
         session.session,
         session.epoch,
-        None,
+        Some(revision),
         None,
         None,
         |_| std::future::ready(true),
@@ -649,10 +658,8 @@ where
         return Err(Error::StaleEpoch);
     }
     let live = crate::hosts().get(host).map_err(|_| Error::InvalidHandle)?;
-    let read_revision = || live.session_revision(vault_application::SessionToken {
-        handle: session,
-        epoch,
-    }).map_err(|_| Error::StaleEpoch);
+    let token = vault_application::SessionToken { handle: session, epoch };
+    let read_revision = || editable_revision(&live, token);
     let current_revision = read_revision()?;
     if revision.is_some_and(|revision| revision != current_revision) {
         return Err(Error::Conflict);
