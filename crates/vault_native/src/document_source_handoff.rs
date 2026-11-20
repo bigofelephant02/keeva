@@ -4,7 +4,25 @@ use crate::api::{
     create_document_host, lock_vault_sessions, open_document_source,
 };
 use crate::creation_flow::{CreationWindow, FormOwner, drain_retired};
-use std::{collections::BTreeSet, future::Future, sync::{Arc, Mutex}};
+use std::{collections::BTreeSet, future::Future, marker::PhantomData, sync::{Arc, Mutex}};
+
+struct PendingSource<E, W: FnOnce(u64) -> Result<(), E>> {
+    host: u64,
+    withdraw: Option<W>,
+    _error: PhantomData<fn() -> E>,
+}
+
+impl<E, W: FnOnce(u64) -> Result<(), E>> PendingSource<E, W> {
+    fn withdraw(&mut self) -> Result<(), E> {
+        self.withdraw.take().map_or(Ok(()), |withdraw| withdraw(self.host))
+    }
+}
+
+impl<E, W: FnOnce(u64) -> Result<(), E>> Drop for PendingSource<E, W> {
+    fn drop(&mut self) {
+        let _ = self.withdraw();
+    }
+}
 
 /// Own one replacement from admission through publication. Every adapter
 /// supplies a candidate host and a source capability; only the owner may
@@ -20,6 +38,7 @@ pub(crate) async fn replace_source<T, E, F: Future<Output = bool>, P: Future<Out
         return Ok(None);
     }
     let candidate = reserve()?;
+    let mut pending = PendingSource { host: candidate, withdraw: Some(withdraw), _error: PhantomData };
     let source = load(candidate);
     let result = if current().await {
         match source {
@@ -29,8 +48,10 @@ pub(crate) async fn replace_source<T, E, F: Future<Output = bool>, P: Future<Out
     } else {
         Ok(None)
     };
-    if !matches!(result, Ok(Some(_))) {
-        withdraw(candidate)?;
+    if matches!(result, Ok(Some(_))) {
+        pending.withdraw = None;
+    } else {
+        pending.withdraw()?;
     }
     result
 }
@@ -135,17 +156,16 @@ impl Owner {
         Ok(())
     }
 
-    pub(crate) fn withdraw_active(&self, host: u64) -> Result<(), BridgeReadError> {
+    fn withdraw_candidate(&self, host: u64) -> Result<(), BridgeReadError> {
         let mut state = self.state()?;
-        if state
-            .active
-            .as_ref()
-            .is_some_and(|active| active.host == host)
-        {
+        if state.opening == Some(host) {
+            state.opening = None;
+        } else if state.active.as_ref().is_some_and(|active| active.host == host) {
             state.active = None;
-            state.close(host)?;
+        } else {
+            return Ok(());
         }
-        Ok(())
+        state.close(host)
     }
 
     pub(crate) fn retry(&self) -> Result<(), BridgeReadError> {
@@ -232,18 +252,21 @@ impl Owner {
         }
     }
 
-    pub(crate) async fn adopt<F, Fut, W, WFut>(
+    pub(crate) async fn adopt<F, Fut, W, WFut, P, PFut>(
         &self,
         path: String,
         selection: String,
         current: F,
         withdraw: W,
+        present: P,
     ) -> Result<Option<BridgeDocumentSource>, BridgeReadError>
     where
         F: Fn() -> Fut,
         Fut: Future<Output = bool>,
         W: FnOnce(u64) -> WFut,
         WFut: Future<Output = Result<(), BridgeReadError>>,
+        P: FnOnce() -> PFut,
+        PFut: Future<Output = bool>,
     {
         let current = &current;
         replace_source(
@@ -267,30 +290,25 @@ impl Owner {
                 };
                 withdraw(candidate).await?;
                 if !current().await { return Ok(None); }
-                let mut state = self.state()?;
-                if state.opening != Some(candidate)
-                    || state.active.as_ref().map(|binding| binding.host) != previous
-                {
+                let binding = {
+                    let mut state = self.state()?;
+                    if state.opening != Some(candidate)
+                        || state.active.as_ref().map(|binding| binding.host) != previous
+                    {
+                        return Ok(None);
+                    }
+                    adopt_vault_source(candidate, source, previous)?;
+                    let binding = BridgeDocumentSource { host: candidate, source, selection };
+                    state.active = Some(binding.clone());
+                    state.opening = None;
+                    binding
+                };
+                if !current().await || !present().await || !current().await {
                     return Ok(None);
                 }
-                adopt_vault_source(candidate, source, previous)?;
-                let binding = BridgeDocumentSource {
-                    host: candidate,
-                    source,
-                    selection,
-                };
-                state.active = Some(binding.clone());
-                state.opening = None;
-                Ok(Some(binding))
+                Ok((self.state()?.active.as_ref() == Some(&binding)).then_some(binding))
             },
-            |candidate| {
-                let mut state = self.state()?;
-                if state.opening != Some(candidate) {
-                    return Ok(());
-                }
-                state.opening = None;
-                state.close(candidate)
-            },
+            |candidate| self.withdraw_candidate(candidate),
         )
         .await
     }
@@ -354,12 +372,48 @@ mod tests {
             || std::future::ready(true), |_| -> std::future::Ready<Result<(), BridgeReadError>> {
                 panic!("a failed read cannot withdraw the active source's grants")
             },
+            || ready(true),
         ));
         assert!(result.is_err());
         assert!(owner.current().unwrap().as_ref() == Some(&selected));
         assert!(owner.state().unwrap().opening.is_none());
         assert!(crate::hosts().get(previous).is_ok());
         close_document_host(previous).unwrap();
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn cancelled_adoption_withdraws_its_host_before_or_during_presentation() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("synthetic.kdbx");
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.save(&mut std::fs::File::create(&path).unwrap(),
+            keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+
+        for cancel_before_publish in [true, false] {
+            let owner = Owner::default();
+            let candidate = Cell::new(None);
+            let mut adoption = Box::pin(owner.adopt(
+                path.to_str().unwrap().into(), "synthetic".into(), || ready(true),
+                |host| {
+                    candidate.set(Some(host));
+                    async {
+                        if cancel_before_publish { pending::<()>().await; }
+                        Ok(())
+                    }
+                },
+                pending::<bool>,
+            ));
+            assert!(adoption.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            let host = candidate.get().unwrap();
+            assert!(crate::hosts().get(host).is_ok());
+            assert_eq!(owner.current().unwrap().is_none(), cancel_before_publish);
+            drop(adoption);
+            assert!(crate::hosts().get(host).is_err());
+            assert!(owner.current().unwrap().is_none());
+            assert!(owner.state().unwrap().opening.is_none());
+        }
     }
 
     #[test]

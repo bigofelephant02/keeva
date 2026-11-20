@@ -5463,11 +5463,7 @@ impl BridgeDocumentSourceOwner {
         let withdraw = |candidate| self.owner.finish_withdrawal(
             has_clipboard, Some(candidate), true, clear, release, release_creation,
         );
-        if let Some(binding) = self.owner.adopt(path, selection, &current, withdraw).await?
-            && (!current().await || !present().await)
-        {
-            self.owner.withdraw_active(binding.host)?;
-        }
+        self.owner.adopt(path, selection, current, withdraw, present).await?;
         Ok(())
     }
 }

@@ -5045,7 +5045,9 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
         source: source,
         selection: selection,
       );
-      if ((!await current() || !await present()) && _active?.host == candidate.host) _closeActive(candidate.host);
+      if ((!await current() || !await present() || !await current()) && _active?.host == candidate.host) {
+        _closeActive(candidate.host);
+      }
     } finally {
       if (_opening == candidate) _cancelOpening();
     }
