@@ -9,7 +9,6 @@ import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
-import 'package:keeplune/platform/session_lock_events.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
 
 void main() {
@@ -20,21 +19,28 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('system lock activation failure reaches the stream listener', () async {
-    messenger.setMockMethodCallHandler(channel, (call) async {
+  test('Android system lock failure reaches the stream listener', () async {
+    const lockChannel = MethodChannel('dev.keeplune/session-lock');
+    messenger.setMockMethodCallHandler(lockChannel, (call) async {
       if (call.method == 'listen') {
-        throw PlatformException(code: 'session_lock_unavailable');
+        await messenger.handlePlatformMessage(
+          lockChannel.name,
+          const StandardMethodCodec().encodeErrorEnvelope(code: 'system_lock_unavailable'),
+          (_) {},
+        );
+        return null;
       }
       expect(call.method, 'cancel');
       return null;
     });
+    addTearDown(() => messenger.setMockMethodCallHandler(lockChannel, null));
     await expectLater(
-      receiveSessionLockEvents(channel).first,
+      createPlatformServices(TargetPlatform.android).systemLockEvents!.first,
       throwsA(
         isA<PlatformException>().having(
           (error) => error.code,
           'code',
-          'session_lock_unavailable',
+          'system_lock_unavailable',
         ),
       ),
     );
@@ -170,7 +176,7 @@ void main() {
   test('Android omits unavailable platform capabilities', () {
     final services = createPlatformServices(TargetPlatform.android);
     expect(services.clipboard, isNull);
-    expect(services.systemLockEvents, isNull);
+    expect(services.systemLockEvents, isNotNull);
     expect(services.backupLocationAccess, isNull);
   });
 

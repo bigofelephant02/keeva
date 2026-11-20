@@ -11,9 +11,15 @@ class MainActivity : FlutterActivity() {
     private var documents: VaultDocuments? = null
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        // TODO: Bind native secure input and direct Rust system-lock retirement.
+        // TODO: Bind native secure input when its revocable clipboard is available.
+        SystemLockEvents.bind(engine.dartExecutor.binaryMessenger)
         ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
         documents = VaultDocuments(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/documents"))
+    }
+
+    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        SystemLockEvents.unbind(engine.dartExecutor.binaryMessenger)
+        super.cleanUpFlutterEngine(engine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
@@ -21,6 +27,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        SystemLockEvents.start(applicationContext)
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
@@ -37,5 +44,15 @@ class MainActivity : FlutterActivity() {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
+    }
+
+    override fun onResume() {
+        SystemLockEvents.observeDevice(this)
+        super.onResume()
+    }
+
+    override fun onStop() {
+        SystemLockEvents.observeDevice(this)
+        super.onStop()
     }
 }

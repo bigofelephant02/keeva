@@ -195,8 +195,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         identifyFileReference: files.identifyFileReference,
         releaseFileReference: files.releaseFileReference,
       ),
-      // TODO(Android): Rebind native secure input when its revocable clipboard
-      // context and direct system lock retirement are available.
+      // TODO(Android): Rebind native secure input when its revocable clipboard is available.
+      systemLockEventsAvailable: true,
       metadataChannel: _contentChannel,
       preferences: const JsonPreferenceReader(_contentChannel),
     );

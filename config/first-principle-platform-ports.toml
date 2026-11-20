@@ -82,6 +82,7 @@ os_content = ["openPreparedWebsite"]
 private_storage_and_legacy_reads = ["entryMetadataDirectory", "readLastOpened", "readPreferences", "readPaneWidths"]
 
 [android]
+system_lock = ["Java_dev_keeplune_keeplune_SystemLockEvents_retireSessions"]
 file_reference = [
   "choose", "identifyFileReference", "retainFileReference", "releaseFileReference",
   "reopenFileReference", "describeFileReference", "refresh", "release",

@@ -2,6 +2,18 @@
 #include <dlfcn.h>
 #include "keeplune.h"
 
+extern "C" JNIEXPORT jint JNICALL
+Java_dev_keeplune_keeplune_SystemLockEvents_retireSessions(JNIEnv*, jobject) {
+  // Resolve the same library as FRB. Rust verifies whether any hosts exist.
+  void* library = dlopen("libvault_native.so", RTLD_NOW | RTLD_LOCAL);
+  if (!library) return KL_STORAGE_UNAVAILABLE;
+  const auto retire = reinterpret_cast<decltype(&kl_system_lock_sessions)>(
+      dlsym(library, "kl_system_lock_sessions"));
+  const uint32_t status = retire ? retire() : static_cast<uint32_t>(KL_STORAGE_UNAVAILABLE);
+  dlclose(library);
+  return static_cast<jint>(status);
+}
+
 // The existing Rust image owns authority and clears URL bytes after this
 // synchronous callback. No vault/URL cache or second Rust image is created.
 // A negative result identifies missing native wiring, outside the Rust status space.
