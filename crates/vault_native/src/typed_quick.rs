@@ -191,25 +191,51 @@ struct Operation {
     state: Mutex<State>,
 }
 type OperationMap = BTreeMap<(u64, u64), Arc<Operation>>;
+type CancelledThrough = BTreeMap<(u64, u64), u64>;
 static OPERATIONS: OnceLock<Mutex<OperationMap>> = OnceLock::new();
-static CANCELLED: OnceLock<Mutex<std::collections::BTreeSet<(u64, u64, u64)>>> = OnceLock::new();
-fn cancelled() -> &'static Mutex<std::collections::BTreeSet<(u64, u64, u64)>> {
+static CANCELLED: OnceLock<Mutex<CancelledThrough>> = OnceLock::new();
+fn cancelled() -> &'static Mutex<CancelledThrough> {
     CANCELLED.get_or_init(Mutex::default)
 }
 fn operations() -> &'static Mutex<OperationMap> {
     OPERATIONS.get_or_init(Mutex::default)
 }
+fn check_start(
+    all: &OperationMap,
+    key: (u64, u64),
+    ticket: u64,
+) -> Result<Option<Arc<Operation>>, Error> {
+    if cancelled()
+        .lock()
+        .map_err(|_| Error::Internal)?
+        .get(&key)
+        .is_some_and(|through| ticket <= *through)
+    {
+        return Err(Error::Cancelled);
+    }
+    let previous = all.get(&key);
+    if let Some(old) = previous {
+        let state = old.state.lock().map_err(|_| Error::Internal)?;
+        if !state.done || old.ticket >= ticket {
+            return Err(Error::Conflict);
+        }
+    } else if all.len() >= 64 {
+        return Err(Error::ResourceLimit);
+    }
+    Ok(previous.cloned())
+}
+
 fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> {
     if ticket == 0 {
         return Err(Error::InvalidArgument);
     }
+    let key = (owner, source);
+    let previous = {
+        let all = operations().lock().map_err(|_| Error::Internal)?;
+        check_start(&all, key, ticket)?
+    };
     let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let host = crate::hosts().get(owner).map_err(error)?;
-    let previous = operations()
-        .lock()
-        .map_err(|_| Error::Internal)?
-        .get(&(owner, source))
-        .cloned();
     if let Some(previous) = previous {
         let state = previous.state.lock().map_err(|_| Error::Internal)?;
         let retry = state.done && !state.accepted;
@@ -235,22 +261,8 @@ fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> 
         }),
     });
     let mut all = operations().lock().map_err(|_| Error::Internal)?;
-    if cancelled()
-        .lock()
-        .map_err(|_| Error::Internal)?
-        .contains(&(owner, source, ticket))
-    {
-        return Err(Error::Cancelled);
-    }
-    if let Some(old) = all.get(&(owner, source)) {
-        let state = old.state.lock().map_err(|_| Error::Internal)?;
-        if !state.done || old.ticket == ticket {
-            return Err(Error::Conflict);
-        }
-    } else if all.len() >= 64 {
-        return Err(Error::ResourceLimit);
-    }
-    all.insert((owner, source), op.clone());
+    check_start(&all, key, ticket)?;
+    all.insert(key, op.clone());
     Ok(op)
 }
 fn current(op: &Operation) -> Result<(), Error> {
@@ -289,10 +301,12 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
     }
     let op = {
         let all = operations().lock().map_err(|_| Error::Internal)?;
-        let op = all
-            .get(&(owner, source))
-            .filter(|op| op.ticket == ticket)
-            .cloned();
+        let key = (owner, source);
+        let existing = all.get(&key);
+        if existing.is_some_and(|op| op.ticket > ticket) {
+            return Ok(());
+        }
+        let op = existing.filter(|op| op.ticket == ticket).cloned();
         let mut state = op
             .as_ref()
             .map(|op| op.state.lock().map_err(|_| Error::Internal))
@@ -305,11 +319,14 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
                 return Err(Error::Uncertain);
             }
         }
-        let mut tombstones = cancelled().lock().map_err(|_| Error::Internal)?;
-        if tombstones.len() >= 128 && !tombstones.contains(&(owner, source, ticket)) {
+        let mut cancelled = cancelled().lock().map_err(|_| Error::Internal)?;
+        if cancelled.len() >= 128 && !cancelled.contains_key(&key) {
             return Err(Error::ResourceLimit);
         }
-        tombstones.insert((owner, source, ticket));
+        // Tickets increase within a source. Older queued starts cannot overtake
+        // this cancellation, but an already running operation is matched exactly.
+        let through = cancelled.entry(key).or_default();
+        *through = (*through).max(ticket);
         if let Some(state) = state.as_mut() {
             state.cancelled = true;
         }
@@ -323,8 +340,8 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
 }
 pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
     let removed = if let Ok(mut all) = operations().lock() {
-        if let Ok(mut tombstones) = cancelled().lock() {
-            tombstones.retain(|(h, s, _)| {
+        if let Ok(mut cancelled) = cancelled().lock() {
+            cancelled.retain(|(h, s), _| {
                 !(owner.is_none_or(|v| v == *h) && source.is_none_or(|v| v == *s))
             });
         }
@@ -991,5 +1008,28 @@ mod tests {
                 .unwrap_or_else(|_| panic!("queued query"))
                 .can_enable
         );
+    }
+
+    #[test]
+    fn repeated_quick_cancellations_leave_one_fence_and_allow_newer_configuration() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let (owner, source, token) = (f.owner, f.source, f.token);
+        for ticket in 2..=256 {
+            cancel(owner, source, ticket).unwrap();
+        }
+        assert_eq!(cancelled().lock().unwrap().get(&(owner, source)), Some(&256));
+        for ticket in [1, 127, 256] {
+            assert!(matches!(
+                enable(owner, source, token.handle, token.epoch, ticket),
+                Err(Error::Cancelled)
+            ));
+        }
+        let enabled = enable(owner, source, token.handle, token.epoch, 257).unwrap();
+        assert!(enabled.enabled);
+        cancel(owner, source, 127).unwrap();
+        assert!(query(owner, source, Some(token.handle), Some(token.epoch))
+            .unwrap()
+            .enabled);
     }
 }

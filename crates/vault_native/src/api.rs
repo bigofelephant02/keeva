@@ -5023,6 +5023,7 @@ pub fn query_vault_quick_unlock(
         Err(BridgeQuickUnlockError::Unavailable)
     }
 }
+/// Operation numbers increase within each host/source lifecycle.
 pub fn configure_vault_quick_unlock(
     host_handle: u64,
     source_handle: u64,
@@ -5099,6 +5100,7 @@ pub fn configure_vault_quick_unlock(
     }
 }
 
+/// A cancellation retires this operation and supersedes older queued starts.
 pub fn cancel_vault_quick_unlock(
     host_handle: u64,
     source_handle: u64,

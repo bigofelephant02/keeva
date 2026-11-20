@@ -1180,6 +1180,7 @@ Future<BridgeQuickUnlockState> queryVaultQuickUnlock({
   epoch: epoch,
 );
 
+/// Operation numbers increase within each host/source lifecycle.
 Future<BridgeQuickUnlockState> configureVaultQuickUnlock({
   required BigInt hostHandle,
   required BigInt sourceHandle,
@@ -1198,6 +1199,7 @@ Future<BridgeQuickUnlockState> configureVaultQuickUnlock({
   authenticatorAvailable: authenticatorAvailable,
 );
 
+/// A cancellation retires this operation and supersedes older queued starts.
 Future<void> cancelVaultQuickUnlock({
   required BigInt hostHandle,
   required BigInt sourceHandle,
