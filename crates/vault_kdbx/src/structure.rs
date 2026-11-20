@@ -246,6 +246,36 @@ pub(super) fn stage_create_entry(
     ))
 }
 #[cfg(feature = "local-write")]
+pub(super) fn batch_targets<'a>(operations: &[vault_domain::VaultMutation<'a>]) -> Result<Vec<&'a str>, CoreError> {
+    use vault_domain::VaultMutation as Mutation;
+    if operations.is_empty() || operations.len() > 100 {
+        return Err(CoreError::InvalidArgument);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    operations.iter().map(|operation| {
+        let id = match *operation {
+            Mutation::TrashEntry { id }
+            | Mutation::RestoreEntry { id, .. }
+            | Mutation::DeleteEntry { id }
+            | Mutation::TrashGroup { id }
+            | Mutation::RestoreGroup { id, .. }
+            | Mutation::DeleteGroup { id }
+            | Mutation::MoveEntry { id, .. }
+            | Mutation::CopyEntry { id }
+            | Mutation::MoveGroup { id, .. }
+            | Mutation::AddTags { id, .. }
+            | Mutation::RemoveTags { id, .. } => id,
+            _ => return Err(CoreError::InvalidArgument),
+        };
+        let identity = keepass::db::EntryId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?).uuid();
+        if !seen.insert(identity) {
+            return Err(CoreError::InvalidArgument);
+        }
+        Ok(id)
+    }).collect()
+}
+
+#[cfg(feature = "local-write")]
 fn stage_model_capturing_creation(
     document: &KdbxDocument,
     mutation: vault_domain::VaultMutation<'_>,
@@ -256,28 +286,7 @@ fn stage_model_capturing_creation(
         return Err(CoreError::UnsupportedFormat);
     }
     if let VaultMutation::Batch { operations } = &mutation {
-        if operations.is_empty() || operations.len() > 100 {
-            return Err(CoreError::InvalidArgument);
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        for operation in *operations {
-            let id = match operation {
-                VaultMutation::TrashEntry { id }
-                | VaultMutation::RestoreEntry { id, .. }
-                | VaultMutation::DeleteEntry { id }
-                | VaultMutation::TrashGroup { id }
-                | VaultMutation::RestoreGroup { id, .. }
-                | VaultMutation::DeleteGroup { id }
-                | VaultMutation::MoveEntry { id, .. }
-                | VaultMutation::CopyEntry { id }
-                | VaultMutation::MoveGroup { id, .. }
-                | VaultMutation::AddTags { id, .. }
-                | VaultMutation::RemoveTags { id, .. } => id,
-                _ => return Err(CoreError::InvalidArgument),
-            };
-            if !seen.insert(*id) {
-                return Err(CoreError::InvalidArgument);
-            }
+        for (operation, id) in operations.iter().zip(batch_targets(operations)?) {
             match operation {
                 VaultMutation::TrashEntry { .. }
                 | VaultMutation::RestoreEntry { .. }

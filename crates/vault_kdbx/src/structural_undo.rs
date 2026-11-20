@@ -122,26 +122,8 @@ fn metadata_precharge(db: &Database, mutation: M<'_>) -> Result<usize, CoreError
         add(bytes, 2048)?;
         match mutation {
             M::Batch { operations } => {
-                let mut identities = BTreeSet::new();
+                structure::batch_targets(operations)?;
                 for operation in operations {
-                    let id = match operation {
-                        M::MoveEntry { id, .. }
-                        | M::CopyEntry { id }
-                        | M::TrashEntry { id }
-                        | M::RestoreEntry { id, .. }
-                        | M::AddTags { id, .. }
-                        | M::RemoveTags { id, .. }
-                        | M::MoveGroup { id, .. }
-                        | M::TrashGroup { id }
-                        | M::RestoreGroup { id, .. }
-                        | M::RenameGroup { id, .. } => id,
-                        _ => return Err(CoreError::InvalidArgument),
-                    };
-                    // Different accepted UUID spellings still identify one node.
-                    // Never accept a forward batch whose inverse has duplicates.
-                    if !identities.insert(entry_id(id)?.uuid()) {
-                        return Err(CoreError::InvalidArgument);
-                    }
                     one(db, *operation, bytes)?;
                 }
             }
@@ -1087,6 +1069,10 @@ mod tests {
                     operations: &operations
                 }
             ),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert!(matches!(
+            structure::stage_model(&doc, M::Batch { operations: &operations }),
             Err(CoreError::InvalidArgument)
         ));
         assert!(doc.database == original);
