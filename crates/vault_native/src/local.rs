@@ -1226,7 +1226,7 @@ fn inspect_recovery_record(
     id: RecoveryId,
     observed: &[u8],
 ) -> Result<(crate::api::BridgeRecoveryDisposition, Option<RecoveryBlob>), Status> {
-    crate::recovery_inspection::inspect(store.read(), id, observed)
+    crate::recovery_inspection::inspect(store.read(), id, observed, || Ok(()))
 }
 
 #[cfg(any(test, feature = "legacy-write-harness"))]

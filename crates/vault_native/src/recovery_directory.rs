@@ -5,6 +5,15 @@ use BridgeRecoveryDirectoryError as Error;
 use BridgeRecoveryDirectoryTask as Task;
 use std::future::Future;
 
+#[cfg(any(windows, all(unix, feature = "local-product")))]
+pub(crate) struct ScopedSourceIdentity {
+    pub owner: u64,
+    pub source: u64,
+    pub registration: u64,
+    pub epoch: u64,
+    pub generation: u64,
+}
+
 impl From<BridgeRecoveryCleanupError> for Error {
     fn from(error: BridgeRecoveryCleanupError) -> Self {
         use BridgeRecoveryCleanupError as Cleanup;

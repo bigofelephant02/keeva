@@ -1,6 +1,7 @@
 //! Private recovery metadata reads bound to Core's encrypted source snapshot.
 use super::*;
 use crate::api::{BridgeRecoveryDisposition, BridgeRecoveryState, BridgeRecoveryStateError};
+use crate::{recovery_directory::ScopedSourceIdentity, recovery_inspection};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type ReadAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
 #[repr(C)]
@@ -170,6 +171,7 @@ pub extern "C" fn kl_recovery_read_scope_unregister(owner: u64, id: u64) -> u32 
 }
 struct Call<'a> {
     reg: &'a Registration,
+    observed: &'a [u8],
     thread: std::thread::ThreadId,
     count: AtomicUsize,
     result: Mutex<Option<Result<BridgeRecoveryDisposition, Status>>>,
@@ -184,25 +186,12 @@ unsafe extern "C" fn action(raw: *mut c_void, recovery: KlLocalScope) -> u32 {
         }
         let result = (|| {
             validate(call.reg)?;
-            call.reg
-                .host
-                .with_source_snapshot(
-                    call.reg.source,
-                    call.reg.epoch,
-                    call.reg.generation,
-                    |cipher| {
-                        let (fd, fence) = unsafe { scope(recovery)? };
-                        let state =
-                            RecoveryFileState::new(fd, call.reg.id, &fence).map_err(storage)?;
-                        let store = state.bind(fd, &fence).map_err(storage)?;
-                        let (disposition, _) =
-                            inspect_recovery_record(&store, call.reg.id, cipher)?;
-                        fence.check().map_err(|_| Status::StaleEpoch)?;
-                        validate(call.reg)?;
-                        Ok(disposition)
-                    },
-                )
-                .map_err(Status::from)?
+            let (fd, fence) = unsafe { scope(recovery)? };
+            let state = RecoveryFileState::new(fd, call.reg.id, &fence).map_err(storage)?;
+            let store = state.bind(fd, &fence).map_err(storage)?;
+            let (disposition, _) = inspect_recovery_record(&store, call.reg.id, call.observed)?;
+            fence.check().map_err(|_| Status::StaleEpoch)?;
+            Ok(disposition)
         })();
         let status = result.as_ref().map(|_| ()).map_err(|e| *e);
         *call.result.lock().map_err(|_| Status::Internal)? = Some(result);
@@ -214,20 +203,21 @@ pub(crate) fn query_recovery_state_typed(
     source: u64,
     registration: u64,
 ) -> Result<BridgeRecoveryState, BridgeRecoveryStateError> {
-    let run = || {
-        let reg = PORTS
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .get(&registration)
-            .cloned()
-            .ok_or(Status::InvalidHandle)?;
-        if reg.owner != owner || reg.source != source {
-            return Err(Status::InvalidHandle);
-        }
-        validate(&reg)?;
-        let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+    let reg = PORTS
+        .lock()
+        .map_err(|_| BridgeRecoveryStateError::Internal)?
+        .get(&registration)
+        .filter(|reg| reg.owner == owner && reg.source == source)
+        .cloned()
+        .ok_or(BridgeRecoveryStateError::InvalidHandle)?;
+    let _operation = reg.operation.try_lock().map_err(|_| BridgeRecoveryStateError::Conflict)?;
+    let scope = ScopedSourceIdentity {
+        owner, source, registration, epoch: reg.epoch, generation: reg.generation,
+    };
+    recovery_inspection::query(&reg.host, scope, || validate(&reg), |observed| {
         let call = Call {
             reg: &reg,
+            observed,
             thread: std::thread::current().id(),
             count: AtomicUsize::new(0),
             result: Mutex::new(None),
@@ -239,35 +229,10 @@ pub(crate) fn query_recovery_state_typed(
                 std::ptr::from_ref(&call).cast_mut().cast(),
             )
         };
-        validate(&reg)?;
         raw_status(outer)?;
         if call.count.load(Ordering::SeqCst) != 1 {
             return Err(Status::InvalidArgument);
         }
-        let disposition = call
-            .result
-            .into_inner()
-            .map_err(|_| Status::Internal)?
-            .ok_or(Status::InvalidArgument)??;
-        validate(&reg)?;
-        Ok(BridgeRecoveryState {
-            host: owner,
-            source,
-            source_epoch: reg.epoch,
-            registration,
-            disposition,
-        })
-    };
-    run().map_err(|e| match e {
-        Status::InvalidArgument => BridgeRecoveryStateError::InvalidArgument,
-        Status::InvalidHandle => BridgeRecoveryStateError::InvalidHandle,
-        Status::Locked => BridgeRecoveryStateError::Locked,
-        Status::StaleEpoch => BridgeRecoveryStateError::StaleEpoch,
-        Status::Conflict => BridgeRecoveryStateError::Conflict,
-        Status::NotFound => BridgeRecoveryStateError::NotFound,
-        Status::ResourceLimit | Status::BufferTooSmall => BridgeRecoveryStateError::ResourceLimit,
-        Status::StorageUnavailable => BridgeRecoveryStateError::StorageUnavailable,
-        Status::RecoveryRequired => BridgeRecoveryStateError::RecoveryRequired,
-        _ => BridgeRecoveryStateError::Internal,
+        call.result.into_inner().map_err(|_| Status::Internal)?.ok_or(Status::InvalidArgument)?
     })
 }

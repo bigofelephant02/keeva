@@ -2,14 +2,7 @@
 use crate::{Status, api::{BridgeRecoveryCleanupError as Error, BridgeRecoveryCleanupResult}};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vault_application::{CoreHost, recovery_retirement::RecoveryRetirementTicket};
-
-pub(crate) struct Scope {
-    pub owner: u64,
-    pub source: u64,
-    pub registration: u64,
-    pub epoch: u64,
-    pub generation: u64,
-}
+pub(crate) use crate::recovery_directory::ScopedSourceIdentity as Scope;
 
 struct Reservation<'a> {
     host: &'a CoreHost,

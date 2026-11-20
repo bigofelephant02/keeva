@@ -202,60 +202,46 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         .cloned()
         .ok_or(Error::InvalidHandle)?;
     let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
-    let original = crate::document_entry::open_checked_path(owner, source, &lease.original)
-        .map_err(|error| match error {
-            Status::Conflict => Error::Conflict,
-            _ => Error::Internal,
-        })?;
-    let disposition = host
-        .with_source_snapshot(source, lease.epoch, lease.generation, |observed| {
+    let scope = crate::recovery_directory::ScopedSourceIdentity {
+        owner, source, registration, epoch: lease.epoch, generation: lease.generation,
+    };
+    crate::recovery_inspection::query(
+        &host,
+        scope,
+        || {
+            if !Arc::ptr_eq(&host, &hosts().get(owner)?) {
+                return Err(Status::InvalidHandle);
+            }
+            let leases = LEASES.lock().map_err(|_| Status::Internal)?;
+            if !leases.get(&registration).is_some_and(|current| Arc::ptr_eq(current, &lease)) {
+                return Err(Status::InvalidHandle);
+            }
+            if !*lease.active.lock().map_err(|_| Status::Internal)? {
+                return Err(Status::StaleEpoch);
+            }
+            Ok(())
+        },
+        |observed| {
+            let original = crate::document_entry::open_checked_path(owner, source, &lease.original)?;
             let directory = vault_storage::windows_recovery::RecoveryDirectory {
                 directory: &lease.directory,
                 id: lease.id,
             };
-            let record =
-                RecoveryBlob::read(&directory, &lease.id.file_name()).map(|(blob, _)| blob);
-            if record.is_ok() && !matches_snapshot(&original, observed)? {
-                return Err(Error::Conflict);
-            }
-            crate::recovery_inspection::inspect(record, lease.id, observed)
-                .map(|(disposition, _)| disposition)
-                .map_err(|status| match status {
-                    Status::ResourceLimit => Error::ResourceLimit,
-                    Status::RecoveryRequired => Error::RecoveryRequired,
-                    Status::Conflict => Error::Conflict,
-                    _ => Error::StorageUnavailable,
-                })
-        })
-        .map_err(|failure| match failure {
-            vault_domain::CoreError::InvalidHandle => Error::InvalidHandle,
-            vault_domain::CoreError::StaleEpoch => Error::StaleEpoch,
-            vault_domain::CoreError::Conflict => Error::Conflict,
-            vault_domain::CoreError::NotFound => Error::NotFound,
-            vault_domain::CoreError::ResourceLimit => Error::ResourceLimit,
-            _ => Error::Internal,
-        })?;
-    if hosts().get(owner).is_err()
-        || !LEASES
-            .lock()
-            .map_err(|_| Error::Internal)?
-            .contains_key(&registration)
-    {
-        return Err(Error::InvalidHandle);
-    }
-    Ok(BridgeRecoveryState {
-        host: owner,
-        source,
-        source_epoch: lease.epoch,
-        registration,
-        disposition: disposition?,
-    })
+            let record = RecoveryBlob::read(&directory, &lease.id.file_name()).map(|(blob, _)| blob);
+            crate::recovery_inspection::inspect(record, lease.id, observed, || {
+                if !matches_snapshot(&original, observed)? {
+                    return Err(Status::Conflict);
+                }
+                Ok(())
+            }).map(|(disposition, _)| disposition)
+        },
+    )
 }
 
-fn matches_snapshot(mut file: &std::fs::File, observed: &[u8]) -> Result<bool, Error> {
+fn matches_snapshot(mut file: &std::fs::File, observed: &[u8]) -> Result<bool, Status> {
     if file
         .metadata()
-        .map_err(|_| Error::StorageUnavailable)?
+        .map_err(|_| Status::StorageUnavailable)?
         .len()
         != observed.len() as u64
     {
@@ -265,7 +251,7 @@ fn matches_snapshot(mut file: &std::fs::File, observed: &[u8]) -> Result<bool, E
     for expected in observed.chunks(buffer.len()) {
         let actual = &mut buffer[..expected.len()];
         file.read_exact(actual)
-            .map_err(|_| Error::StorageUnavailable)?;
+            .map_err(|_| Status::StorageUnavailable)?;
         if actual != expected {
             return Ok(false);
         }
