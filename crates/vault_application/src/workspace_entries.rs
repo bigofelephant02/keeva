@@ -6,6 +6,25 @@ use crate::{CoreHost, SessionToken};
 
 const MAX_RESULTS: u32 = 50_000;
 
+fn complete_candidates(
+    (total, entries): (u64, Vec<EntrySummary>),
+) -> Result<Vec<EntrySummary>, CoreError> {
+    if total > u64::from(MAX_RESULTS) {
+        return Err(CoreError::ResourceLimit);
+    }
+    if entries.len() as u64 != total {
+        return Err(CoreError::Conflict);
+    }
+    let mut ids = HashSet::with_capacity(entries.len());
+    if entries
+        .iter()
+        .any(|entry| entry.id.is_empty() || !ids.insert(entry.id.as_str()))
+    {
+        return Err(CoreError::Conflict);
+    }
+    Ok(entries)
+}
+
 #[derive(Clone, Copy)]
 pub enum EntryOrder {
     Title,
@@ -63,13 +82,6 @@ impl CoreHost {
             return Err(CoreError::InvalidArgument);
         }
         self.query_document(token, |model, revision| {
-            let bounded = |(total, entries): (u64, Vec<EntrySummary>)| {
-                if total > u64::from(MAX_RESULTS) {
-                    Err(CoreError::ResourceLimit)
-                } else {
-                    Ok(entries)
-                }
-            };
             let favorites = query
                 .favorites
                 .map(|ids| ids.iter().map(String::as_str).collect::<HashSet<_>>());
@@ -77,14 +89,14 @@ impl CoreHost {
                 Vec::new()
             } else if let Some(group) = query.group {
                 if query.search.is_empty() {
-                    bounded(model.page_in_group(group, 0, MAX_RESULTS)?)?
+                    complete_candidates(model.page_in_group(group, 0, MAX_RESULTS)?)?
                 } else {
-                    bounded(model.search(query.search, Some(group), 0, MAX_RESULTS)?)?
+                    complete_candidates(model.search(query.search, Some(group), 0, MAX_RESULTS)?)?
                 }
             } else if let Some(tag) = query.tag {
-                bounded(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
+                complete_candidates(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
             } else {
-                bounded(model.search(query.search, None, 0, MAX_RESULTS)?)?
+                complete_candidates(model.search(query.search, None, 0, MAX_RESULTS)?)?
             };
             if let Some(favorites) = &favorites {
                 entries.retain(|entry| favorites.contains(entry.id.as_str()));
@@ -92,17 +104,19 @@ impl CoreHost {
             if query.group.is_some()
                 && let Some(tag) = query.tag
             {
-                let tagged: HashSet<_> = bounded(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
-                    .into_iter()
-                    .map(|entry| entry.id)
-                    .collect();
+                let tagged: HashSet<_> =
+                    complete_candidates(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
+                        .into_iter()
+                        .map(|entry| entry.id)
+                        .collect();
                 entries.retain(|entry| tagged.contains(&entry.id));
             }
             if query.group.is_none() && query.tag.is_some() && !query.search.is_empty() {
-                let matching: HashSet<_> = bounded(model.search(query.search, None, 0, MAX_RESULTS)?)?
-                    .into_iter()
-                    .map(|entry| entry.id)
-                    .collect();
+                let matching: HashSet<_> =
+                    complete_candidates(model.search(query.search, None, 0, MAX_RESULTS)?)?
+                        .into_iter()
+                        .map(|entry| entry.id)
+                        .collect();
                 entries.retain(|entry| matching.contains(&entry.id));
             }
             let mut ordered: Vec<_> = entries
@@ -163,5 +177,42 @@ impl CoreHost {
                     .collect::<Result<_, CoreError>>()?,
             })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn summary(id: &str) -> EntrySummary {
+        EntrySummary {
+            id: id.into(),
+            title: None,
+            username: None,
+            icon_index: None,
+            entry_type: None,
+            created_at: None,
+            modified_at: None,
+            recycle_origin: None,
+        }
+    }
+
+    #[test]
+    fn workspace_rejects_incomplete_or_ambiguous_candidates_before_filtering() {
+        assert!(complete_candidates((2, vec![summary("a"), summary("b")])).is_ok());
+        for entries in [
+            vec![summary("a")],
+            vec![summary("a"), summary("a")],
+            vec![summary("a"), summary("")],
+        ] {
+            assert_eq!(
+                complete_candidates((2, entries)).err(),
+                Some(CoreError::Conflict)
+            );
+        }
+        assert_eq!(
+            complete_candidates((u64::from(MAX_RESULTS) + 1, Vec::new())).err(),
+            Some(CoreError::ResourceLimit)
+        );
     }
 }

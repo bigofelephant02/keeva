@@ -43,10 +43,7 @@ class BridgeEntryPage {
         page.offset > maxInt ||
         page.total < BigInt.zero ||
         page.total > maxInt ||
-        page.revision < BigInt.zero || page.revision > maxInt ||
-        page.entries.length > 100 ||
-        page.entries.map((entry) => entry.id).toSet().length != page.entries.length ||
-        page.entries.any((entry) => entry.id.isEmpty)) {
+        page.revision < BigInt.zero || page.revision > maxInt) {
       return null;
     }
     return BridgeEntryPage(
