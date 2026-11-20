@@ -3518,7 +3518,7 @@ fn validate_recycle_plan_target(
 
 pub(crate) fn revalidate_recycle_plan(plan: &BridgeRecycleActionPlan) -> Result<(), BridgeSaveError> {
     validate_recycle_plan_target(plan).map(|_| ()).map_err(|error| {
-        save_error_from_code(Status::from(error) as u32)
+        save_error_from_code(super::Status::from(error) as u32)
     })
 }
 

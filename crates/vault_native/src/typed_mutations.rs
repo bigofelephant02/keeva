@@ -1,15 +1,9 @@
 //! Shared typed mutation conversion and risk classification.
+use crate::mutation_flow::{group_mutation, text};
 use crate::{Status, api::*};
 use vault_application::save::SaveStatus;
 use vault_domain::VaultMutation;
 
-fn text(value: &str, maximum: usize) -> Result<(), Status> {
-    if value.trim().is_empty() || value.len() > maximum || value.contains('\0') {
-        Err(Status::InvalidArgument)
-    } else {
-        Ok(())
-    }
-}
 fn tags(values: &[String], allow_empty: bool) -> Result<(), Status> {
     if values.len() > 64 || (!allow_empty && values.is_empty()) {
         return Err(Status::InvalidArgument);
@@ -163,66 +157,6 @@ pub(crate) fn mutate_entries_typed(
         entry_high_risk(input),
     )
 }
-pub(crate) fn group_mutation(input: &BridgeGroupMutation) -> Result<VaultMutation<'_>, Status> {
-    use BridgeGroupMutationKind as Kind;
-    if input.kind != Kind::Create && input.id.is_none() {
-        return Err(Status::InvalidArgument);
-    }
-    if let Some(id) = &input.id {
-        text(id, 256)?;
-    }
-    if let Some(parent) = &input.parent {
-        text(parent, 256)?;
-    }
-    if let Some(name) = &input.name {
-        text(name, 4096)?;
-    }
-    let id = input.id.as_deref().unwrap_or_default();
-    Ok(match input.kind {
-        Kind::Create => {
-            if input.id.is_some() {
-                return Err(Status::InvalidArgument);
-            }
-            VaultMutation::CreateGroup {
-                parent: input.parent.as_deref(),
-                name: input.name.as_deref().ok_or(Status::InvalidArgument)?,
-            }
-        }
-        Kind::Rename => {
-            if input.parent.is_some() {
-                return Err(Status::InvalidArgument);
-            }
-            VaultMutation::RenameGroup {
-                id,
-                name: input.name.as_deref().ok_or(Status::InvalidArgument)?,
-            }
-        }
-        Kind::Move => {
-            if input.name.is_some() {
-                return Err(Status::InvalidArgument);
-            }
-            VaultMutation::MoveGroup {
-                id,
-                parent: input.parent.as_deref().ok_or(Status::InvalidArgument)?,
-            }
-        }
-        kind => {
-            if (kind != Kind::Restore && input.parent.is_some()) || input.name.is_some() {
-                return Err(Status::InvalidArgument);
-            }
-            match kind {
-                Kind::Trash => VaultMutation::TrashGroup { id },
-                Kind::Restore => VaultMutation::RestoreGroup {
-                    id,
-                    destination: input.parent.as_deref(),
-                },
-                Kind::Delete => VaultMutation::DeleteGroup { id },
-                _ => unreachable!(),
-            }
-        }
-    })
-}
-
 pub(crate) fn mutate_group_typed(
     request: &BridgeSafeSaveRequest,
     expected_revision: u64,

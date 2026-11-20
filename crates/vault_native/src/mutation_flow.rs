@@ -54,6 +54,76 @@ impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
     }
 }
 
+pub(crate) fn text(value: &str, maximum: usize) -> Result<(), crate::Status> {
+    if value.trim().is_empty() || value.len() > maximum || value.contains('\0') {
+        Err(crate::Status::InvalidArgument)
+    } else {
+        Ok(())
+    }
+}
+pub(crate) fn group_mutation(
+    input: &BridgeGroupMutation,
+) -> Result<vault_domain::VaultMutation<'_>, crate::Status> {
+    use crate::{Status, api::BridgeGroupMutationKind as Kind};
+    use vault_domain::VaultMutation;
+    if input.kind != Kind::Create && input.id.is_none() {
+        return Err(Status::InvalidArgument);
+    }
+    if let Some(id) = &input.id {
+        text(id, 256)?;
+    }
+    if let Some(parent) = &input.parent {
+        text(parent, 256)?;
+    }
+    if let Some(name) = &input.name {
+        text(name, 4096)?;
+    }
+    let id = input.id.as_deref().unwrap_or_default();
+    Ok(match input.kind {
+        Kind::Create => {
+            if input.id.is_some() {
+                return Err(Status::InvalidArgument);
+            }
+            VaultMutation::CreateGroup {
+                parent: input.parent.as_deref(),
+                name: input.name.as_deref().ok_or(Status::InvalidArgument)?,
+            }
+        }
+        Kind::Rename => {
+            if input.parent.is_some() {
+                return Err(Status::InvalidArgument);
+            }
+            VaultMutation::RenameGroup {
+                id,
+                name: input.name.as_deref().ok_or(Status::InvalidArgument)?,
+            }
+        }
+        Kind::Move => {
+            if input.name.is_some() {
+                return Err(Status::InvalidArgument);
+            }
+            VaultMutation::MoveGroup {
+                id,
+                parent: input.parent.as_deref().ok_or(Status::InvalidArgument)?,
+            }
+        }
+        kind => {
+            if (kind != Kind::Restore && input.parent.is_some()) || input.name.is_some() {
+                return Err(Status::InvalidArgument);
+            }
+            match kind {
+                Kind::Trash => VaultMutation::TrashGroup { id },
+                Kind::Restore => VaultMutation::RestoreGroup {
+                    id,
+                    destination: input.parent.as_deref(),
+                },
+                Kind::Delete => VaultMutation::DeleteGroup { id },
+                _ => unreachable!(),
+            }
+        }
+    })
+}
+
 impl WorkspaceMutation {
     pub(crate) fn prepare(
         self,
@@ -77,7 +147,7 @@ impl WorkspaceMutation {
         let mut targets = Vec::new();
         match &self {
             Self::Group(group) if matches!(group.kind, GroupKind::Create | GroupKind::Rename) => {
-                let mutation = crate::typed_mutations::group_mutation(group).map_err(save_error)?;
+                let mutation = group_mutation(group).map_err(save_error)?;
                 let (target, name) = match mutation {
                     VaultMutation::CreateGroup { parent, name } => (parent, name),
                     VaultMutation::RenameGroup { id, name } => (Some(id), name),
