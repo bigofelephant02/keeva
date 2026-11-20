@@ -112,24 +112,6 @@ Future<BridgeSessionWriteState> queryCleanSessionWriteState({
   requireWriter: requireWriter,
 );
 
-Future<BridgeSessionWriteState?> authorizeCleanSessionWrite({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  BigInt? expectedRevision,
-  required bool canRenew,
-  required FutureOr<bool> Function() renew,
-  required FutureOr<bool> Function() isCurrent,
-}) => RustLib.instance.api.crateApiAuthorizeCleanSessionWrite(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  expectedRevision: expectedRevision,
-  canRenew: canRenew,
-  renew: renew,
-  isCurrent: isCurrent,
-);
-
 Future<BridgeWorkspaceWriteGrant> prepareWorkspaceMutation({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -842,8 +824,11 @@ Future<BridgeRecycleActionPlan?> prepareRecycleAction({
   String? id,
   required bool group,
   required bool trashOnly,
-  required bool canRenew,
-  required FutureOr<bool> Function() renew,
+  String? selection,
+  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  adoptGrant,
+  required FutureOr<String?> Function(BigInt, bool) closeGrant,
   required FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) choose,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareRecycleAction(
@@ -854,8 +839,10 @@ Future<BridgeRecycleActionPlan?> prepareRecycleAction({
   id: id,
   group: group,
   trashOnly: trashOnly,
-  canRenew: canRenew,
-  renew: renew,
+  selection: selection,
+  selectGrant: selectGrant,
+  adoptGrant: adoptGrant,
+  closeGrant: closeGrant,
   choose: choose,
   isCurrent: isCurrent,
 );
@@ -4490,7 +4477,16 @@ class BridgeRecycleOrigin {
           available == other.available;
 }
 
-enum BridgeRecyclePlanError { disabled, conflict, stale, unavailable }
+enum BridgeRecyclePlanError {
+  disabled,
+  conflict,
+  stale,
+  unavailable,
+  grantUnavailable,
+  grantUncertain,
+  externalModification,
+  recoveryRequired,
+}
 
 class BridgeRecycleRestoreChoice {
   final String? group;

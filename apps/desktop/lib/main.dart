@@ -66,7 +66,6 @@ import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
 import 'secure_input.dart';
 import 'entry_workspace.dart';
-import 'bridge/entry_workspace.dart' show requireEditorBaseRevision;
 import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
@@ -2215,25 +2214,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     });
   }
 
-  Future<bool> prepareWorkspaceRevision(
-    BridgeUnlockState current,
-    int started, {
+  Future<bool> prepareWorkspaceRevision({
+    required bool Function() isCurrent,
     int? observed,
   }) async {
-    bool valid() =>
-        mounted && started == operation && identical(current, token);
     try {
       final access = workspaceAccess;
       if (access == null) return false;
-      final state = await access.credentialState(isCommandCurrent: valid);
-      if (!valid()) return false;
-      workspaceBaseRevision = requireEditorBaseRevision(
-        current,
-        state,
-        observed: observed,
-        dirtyMessage: '密码库状态已改变，请重试打开编辑器',
-        changedMessage: '条目已改变，请重新选择条目后编辑',
+      final revision = await access.prepareEntryEditor(
+        observedRevision: observed,
+        isCommandCurrent: isCurrent,
       );
+      if (!isCurrent()) return false;
+      workspaceBaseRevision = revision;
       workspaceAttachmentTotal = 0;
       loadingMoreWorkspaceAttachments = false;
       workspaceReceipt = AcceptedMutationSaveCoordinator();
@@ -2241,7 +2234,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspaceSubmissionBlocked = false;
       return true;
     } on PlatformException catch (error) {
-      if (valid()) setState(() => failure(error));
+      if (isCurrent() && error.code != 'save_authorization') {
+        setState(() => failure(error));
+      }
       return false;
     }
   }
@@ -2271,13 +2266,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         selectionRequest == selectionStamp &&
         identical(detail, selectedDetail);
     if (!await mayLeave() || !valid()) return;
-    if (!authorized) {
-      await authorize();
-      if (!valid() || !authorized) return;
-    }
     if (!await prepareWorkspaceRevision(
-      current,
-      started,
+      isCurrent: valid,
       observed: detail.revision.toInt(),
     ))
       return;
@@ -2404,16 +2394,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         !identical(current, token) ||
         editing ||
         busy ||
-        leaving ||
-        !canWriteVault) {
+        leaving) {
       return;
     }
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
-    if (current == null || !await prepareWorkspaceRevision(current, started))
+    bool currentEditor() => mounted && started == operation &&
+        identical(current, token) && !busy && !editing && !leaving;
+    if (current == null || !await prepareWorkspaceRevision(isCurrent: currentEditor)) {
       return;
+    }
     final instance = draftLifecycleController.begin(creating: true);
     draftAttachmentsController.begin(instance);
     setState(() {
@@ -3150,10 +3138,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return;
     final started = operation, current = token;
     final parentID = parent ?? selectedGroup;
-    if (!authorized) {
-      await authorize();
-      if (!mounted || started != operation || !authorized) return;
-    }
     editing = true;
     final controller = TextEditingController(
       text: group?['name'] as String? ?? '',
@@ -3252,10 +3236,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         (group != null ||
             (selected == id && selectionStamp == selectionRequest));
     if (!await mayLeave() || !valid()) return;
-    if (!authorized) {
-      await authorize();
-      if (!valid() || !authorized) return;
-    }
     if (group != null && dropTarget != null) {
       final request = GroupOperationRequest(
         id,
@@ -3414,7 +3394,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
       final plan = await prepareRecyclePlan(
         session: current, action: intent, id: id, group: group != null,
-        trashOnly: trashOnly, renew: access.authorizeWrite,
+        trashOnly: trashOnly, grant: access.editingGrant,
         isCurrent: currentAction,
         choose: (revision) async {
           if (!groupList.isAtRevision(revision)) await loadGroups();

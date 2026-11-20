@@ -722,11 +722,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_bridge_selected_editing_scope(dynamic raw);
 
   @protected
-  BridgeSessionWriteState dco_decode_box_autoadd_bridge_session_write_state(
-    dynamic raw,
-  );
-
-  @protected
   BridgeStagedAttachment dco_decode_box_autoadd_bridge_staged_attachment(
     dynamic raw,
   );
@@ -1596,10 +1591,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_opt_box_autoadd_bridge_selected_editing_scope(dynamic raw);
 
   @protected
-  BridgeSessionWriteState?
-  dco_decode_opt_box_autoadd_bridge_session_write_state(dynamic raw);
-
-  @protected
   BridgeStagedAttachment? dco_decode_opt_box_autoadd_bridge_staged_attachment(
     dynamic raw,
   );
@@ -2050,11 +2041,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeSelectedEditingScope
   sse_decode_box_autoadd_bridge_selected_editing_scope(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeSessionWriteState sse_decode_box_autoadd_bridge_session_write_state(
     SseDeserializer deserializer,
   );
 
@@ -3178,12 +3164,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeSessionWriteState?
-  sse_decode_opt_box_autoadd_bridge_session_write_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeStagedAttachment? sse_decode_opt_box_autoadd_bridge_staged_attachment(
     SseDeserializer deserializer,
   );
@@ -4079,12 +4059,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_selected_editing_scope(
     BridgeSelectedEditingScope self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_box_autoadd_bridge_session_write_state(
-    BridgeSessionWriteState self,
     SseSerializer serializer,
   );
 
@@ -5456,12 +5430,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_selected_editing_scope(
     BridgeSelectedEditingScope? self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_opt_box_autoadd_bridge_session_write_state(
-    BridgeSessionWriteState? self,
     SseSerializer serializer,
   );
 

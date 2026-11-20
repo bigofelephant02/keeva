@@ -443,44 +443,6 @@ pub fn query_clean_session_write_state(
     }
     Ok(state)
 }
-pub async fn authorize_clean_session_write(
-    host_handle: u64,
-    session_handle: u64,
-    epoch: u64,
-    expected_revision: Option<u64>,
-    can_renew: bool,
-    renew: impl Fn() -> DartFnFuture<bool>,
-    is_current: impl Fn() -> DartFnFuture<bool>,
-) -> Result<Option<BridgeSessionWriteState>, BridgeReadError> {
-    if !is_current().await {
-        return Ok(None);
-    }
-    let state = query_clean_session_write_state(
-        host_handle,
-        session_handle,
-        epoch,
-        expected_revision,
-        !can_renew,
-    )?;
-    if !is_current().await {
-        return Ok(None);
-    }
-    if state.can_save {
-        return Ok(Some(state));
-    }
-    if !renew().await || !is_current().await {
-        return Ok(None);
-    }
-    query_clean_session_write_state(
-        host_handle,
-        session_handle,
-        epoch,
-        Some(state.revision),
-        true,
-    )
-    .map(Some)
-}
-
 pub struct BridgeWorkspaceWriteGrant {
     pub revision: u64,
     pub newly_observed_writable: Option<bool>,
@@ -2829,6 +2791,10 @@ pub enum BridgeRecyclePlanError {
     Conflict,
     Stale,
     Unavailable,
+    GrantUnavailable,
+    GrantUncertain,
+    ExternalModification,
+    RecoveryRequired,
 }
 
 impl From<BridgeReadError> for BridgeRecyclePlanError {
@@ -2852,8 +2818,10 @@ pub async fn prepare_recycle_action(
     id: Option<String>,
     group: bool,
     trash_only: bool,
-    can_renew: bool,
-    renew: impl Fn() -> DartFnFuture<bool>,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
     choose: impl Fn(u64) -> DartFnFuture<Option<BridgeRecycleRestoreChoice>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeRecycleActionPlan>, BridgeRecyclePlanError> {
@@ -2883,20 +2851,20 @@ pub async fn prepare_recycle_action(
     } else {
         None
     };
-    let Some(writable) = authorize_clean_session_write(
-        host_handle,
-        session_handle,
-        epoch,
-        observed,
-        can_renew,
-        renew,
-        &is_current,
-    )
-    .await?
-    else {
-        return Ok(None);
+    use BridgeRecyclePlanError as PlanError;
+    use BridgeWorkspaceGrantError as GrantError;
+    let revision = match prepare_workspace_mutation(
+        host_handle, session_handle, epoch, observed, true, selection,
+        select_grant, adopt_grant, close_grant, &is_current,
+    ).await {
+        Ok(writable) => writable.revision,
+        Err(GrantError::Denied | GrantError::Revoked) => return Ok(None),
+        Err(GrantError::Conflict) => return Err(PlanError::Conflict),
+        Err(GrantError::Unavailable) => return Err(PlanError::GrantUnavailable),
+        Err(GrantError::Uncertain) => return Err(PlanError::GrantUncertain),
+        Err(GrantError::ExternalModification) => return Err(PlanError::ExternalModification),
+        Err(GrantError::Recovery) => return Err(PlanError::RecoveryRequired),
     };
-    let revision = writable.revision;
     let mut restore_path = None;
     let mut restore_root = false;
     let mut destination = None;
