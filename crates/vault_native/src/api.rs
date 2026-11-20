@@ -1225,6 +1225,10 @@ pub async fn run_draft_workspace_commit(
             return result;
         }
     };
+    if let Err(status) = super::draft_submission::validate_workspace(&workspace) {
+        result.save_error = Some(save_error_from_code(status as u32));
+        return result;
+    }
     if !workspace.attachment_tokens.is_empty() && retained.is_none() {
         result.failure = Some("attachment_unavailable".into());
         return result;

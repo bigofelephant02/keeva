@@ -5,78 +5,14 @@ use vault_application::{
 };
 use vault_domain::{CoreError, EntryEdit, FieldEdit, NewAttachment, VaultMutation};
 
-fn identifier(value: &str) -> Result<(), Status> {
-    if value.is_empty() || value.len() > 256 || value.contains('\0') {
-        Err(Status::InvalidArgument)
-    } else {
-        Ok(())
-    }
-}
 pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<FieldEdit>, Status> {
-    if input.fields.len() > 256 || input.remove_attachments.len() > 1024 {
-        return Err(Status::ResourceLimit);
-    }
-    if let Some(id) = &input.id {
-        identifier(id)?;
-    }
-    if let Some(group) = &input.group {
-        identifier(group)?;
-    }
-    if let Some(tags) = &input.tags {
-        vault_domain::input_policy::checked_tags(tags).map_err(Status::from)?;
-    }
-    let mut names = std::collections::BTreeSet::new();
-    let mut fields = Vec::with_capacity(input.fields.len());
-    let mut total = 0usize;
-    let creating = input.id.is_none();
-    // Product creation requires an explicit supported type. Legacy entries can
-    // remain unclassified and are never rewritten merely by being opened.
-    if creating
-        && !input.fields.iter().any(|field| {
-            field.name == "Keeplune.Type"
-                && field.value == "login"
-                && field.protected != Some(true)
-                && !field.remove
-        })
-    {
-        return Err(Status::InvalidArgument);
-    }
-    for field in &mut input.fields {
-        if field.name.is_empty()
-            || field.name.len() > 4096
-            || field.name.contains('\0')
-            || !names.insert(field.name.clone())
-            || field.value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES
-            || (creating && field.remove)
-        {
-            return Err(Status::InvalidArgument);
-        }
-        total = total
-            .checked_add(field.name.len() + field.value.len())
-            .ok_or(Status::ResourceLimit)?;
-        if total > 4 * 1024 * 1024 {
-            return Err(Status::ResourceLimit);
-        }
-        if field.name == "otp" && !field.remove {
-            field.protected = Some(true);
-            if !field.value.trim().is_empty() {
-                vault_domain::totp::TotpConfig::parse(field.value.trim()).map_err(Status::from)?;
-            }
-        }
-        fields.push(FieldEdit {
-            name: std::mem::take(&mut field.name),
-            value: std::mem::take(&mut field.value),
-            protected: field.protected,
-            remove: field.remove,
-        });
-    }
-    for name in &input.remove_attachments {
-        vault_domain::input_policy::validate_attachment_name(name)?;
-    }
-    if input.id.is_none() && !input.remove_attachments.is_empty() {
-        return Err(Status::InvalidArgument);
-    }
-    Ok(fields)
+    crate::draft_submission::validate_workspace(input)?;
+    Ok(input.fields.iter_mut().map(|field| FieldEdit {
+        protected: (field.name == "otp" && !field.remove).then_some(true).or(field.protected),
+        name: std::mem::take(&mut field.name),
+        value: std::mem::take(&mut field.value),
+        remove: field.remove,
+    }).collect())
 }
 
 #[allow(clippy::too_many_arguments)]

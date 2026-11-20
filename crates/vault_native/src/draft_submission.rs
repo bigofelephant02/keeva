@@ -1,3 +1,4 @@
+use crate::Status;
 use crate::api::{
     BridgeDraftFieldCheck as FieldCheck, BridgeDraftWorkspaceSubmission, BridgeEntryFieldInput,
     BridgeEntryWorkspace, BridgeReadError,
@@ -14,6 +15,74 @@ impl From<BridgeReadError> for Error {
     fn from(error: BridgeReadError) -> Self {
         Self::Read(error)
     }
+}
+
+fn identifier(value: &str) -> Result<(), Status> {
+    if value.is_empty() || value.len() > 256 || value.contains('\0') {
+        Err(Status::InvalidArgument)
+    } else {
+        Ok(())
+    }
+}
+pub(crate) fn validate_workspace(input: &BridgeEntryWorkspace) -> Result<(), Status> {
+    if input.fields.len() > 256 || input.remove_attachments.len() > 1024 {
+        return Err(Status::ResourceLimit);
+    }
+    if let Some(id) = &input.id {
+        identifier(id)?;
+    }
+    if let Some(group) = &input.group {
+        identifier(group)?;
+    }
+    if let Some(tags) = &input.tags {
+        vault_domain::input_policy::checked_tags(tags).map_err(Status::from)?;
+    }
+    let mut names = std::collections::BTreeSet::new();
+    let mut total = 0usize;
+    let creating = input.id.is_none();
+    // Product creation requires an explicit supported type. Legacy entries can
+    // remain unclassified and are never rewritten merely by being opened.
+    if creating
+        && !input.fields.iter().any(|field| {
+            field.name == "Keeplune.Type"
+                && field.value == "login"
+                && field.protected != Some(true)
+                && !field.remove
+        })
+    {
+        return Err(Status::InvalidArgument);
+    }
+    for field in &input.fields {
+        if field.name.is_empty()
+            || field.name.len() > 4096
+            || field.name.contains('\0')
+            || !names.insert(field.name.as_str())
+            || field.value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES
+            || (field.remove && (creating || !field.value.is_empty() || field.protected.is_some()))
+        {
+            return Err(Status::InvalidArgument);
+        }
+        total = total
+            .checked_add(field.name.len() + field.value.len())
+            .ok_or(Status::ResourceLimit)?;
+        if total > 4 * 1024 * 1024 {
+            return Err(Status::ResourceLimit);
+        }
+        if field.name == "otp" && !field.remove && !field.value.trim().is_empty() {
+            vault_domain::totp::TotpConfig::parse(field.value.trim()).map_err(Status::from)?;
+        }
+    }
+    if input.id.is_none() && !input.remove_attachments.is_empty() {
+        return Err(Status::InvalidArgument);
+    }
+    let mut removals = std::collections::BTreeSet::new();
+    for name in &input.remove_attachments {
+        vault_domain::input_policy::validate_attachment_name(name)?;
+        if !removals.insert(name.as_str()) {
+            return Err(Status::InvalidArgument);
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn plan(
