@@ -17,16 +17,16 @@ impl From<BridgeReadError> for Error {
     }
 }
 
-pub(crate) fn validate_staged_attachments(
+pub(crate) fn staged_attachment_names(
     request: &crate::api::BridgeSafeSaveRequest,
     tokens: &[String],
-) -> Result<(), Status> {
+) -> Result<Vec<String>, Status> {
     #[cfg(any(
         all(unix, feature = "local-product"),
         all(windows, any(test, feature = "windows-local-write"))
     ))]
     {
-        crate::attachment_stage_store::check_available(request, tokens)
+        crate::attachment_stage_store::available_names(request, tokens)
     }
     #[cfg(not(any(
         all(unix, feature = "local-product"),

@@ -99,6 +99,17 @@ pub(super) fn validate_removal(entry: &keepass::db::EntryRef<'_>, name: &str) ->
     entry.attachment_data_by_name(name).map(|_| ()).ok_or(CoreError::NotFound)
 }
 
+pub(super) fn validate_addition(
+    entry: &keepass::db::EntryRef<'_>,
+    name: &str,
+    removals: &[&str],
+) -> Result<(), CoreError> {
+    if entry.attachment_data_by_name(name).is_some() && !removals.contains(&name) {
+        return Err(CoreError::Conflict);
+    }
+    Ok(())
+}
+
 #[cfg(feature = "local-write")]
 pub(super) fn fee(
     document: &KdbxDocument,
@@ -112,9 +123,7 @@ pub(super) fn fee(
     let entry = document.entry_for_edit(id)?;
     if let Some(data) = data {
         vault_domain::input_policy::validate_attachment_name(name)?;
-        if entry.attachment_data_by_name(name).is_some() {
-            return Err(CoreError::Conflict);
-        }
+        validate_addition(&entry, name, &[])?;
         let total =
             document
                 .database

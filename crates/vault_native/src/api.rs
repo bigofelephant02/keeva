@@ -1229,45 +1229,55 @@ pub async fn run_draft_workspace_commit(
         result.save_error = Some(save_error_from_code(status as u32));
         return result;
     }
+    let matching_scope = |request: &BridgeSafeSaveRequest| {
+        (request.host_handle, request.session_handle, request.epoch) == (host, session, epoch)
+            && request.writer != 0
+            && request.registration != 0
+    };
+    let additions = if workspace.attachment_tokens.is_empty() {
+        Vec::new()
+    } else {
+        let Some(request) = retained.as_ref().filter(|request| matching_scope(request)) else {
+            result.failure = Some("attachment_unavailable".into());
+            return result;
+        };
+        match super::draft_submission::staged_attachment_names(
+            request,
+            &workspace.attachment_tokens,
+        ) {
+            Ok(names) => names,
+            Err(
+                super::Status::InvalidArgument
+                | super::Status::InvalidHandle
+                | super::Status::Conflict,
+            ) => {
+                result.failure = Some("attachment_unavailable".into());
+                return result;
+            }
+            Err(status) => {
+                result.save_error = Some(save_error_from_code(status as u32));
+                return result;
+            }
+        }
+    };
     let validate_target = || {
         let removals: Vec<_> = workspace.remove_attachments.iter().map(String::as_str).collect();
         let fields: Vec<_> = workspace.fields.iter().map(|field| vault_domain::FieldEditTarget {
             name: &field.name,
             remove: field.remove,
         }).collect();
-        crate::hosts().get(host)?.validate_entry_workspace_target(
-            token, revision, workspace.id.as_deref(), workspace.group.as_deref(),
-            &removals, &fields,
-        )
+        let target = vault_domain::EntryWorkspaceTarget {
+            id: workspace.id.as_deref(),
+            group: workspace.group.as_deref(),
+            attachment_removals: &removals,
+            attachment_additions: &additions,
+            fields: &fields,
+        };
+        crate::hosts().get(host)?.validate_entry_workspace_target(token, revision, target)
     };
     if let Err(error) = validate_target() {
         result.save_error = Some(save_error_from_code(super::Status::from(error) as u32));
         return result;
-    }
-    let matching_scope = |request: &BridgeSafeSaveRequest| {
-        (request.host_handle, request.session_handle, request.epoch) == (host, session, epoch)
-            && request.writer != 0
-            && request.registration != 0
-    };
-    if !workspace.attachment_tokens.is_empty() {
-        let Some(request) = retained.as_ref().filter(|request| matching_scope(request)) else {
-            result.failure = Some("attachment_unavailable".into());
-            return result;
-        };
-        if let Err(status) = super::draft_submission::validate_staged_attachments(
-            request,
-            &workspace.attachment_tokens,
-        ) {
-            match status {
-                super::Status::InvalidArgument
-                | super::Status::InvalidHandle
-                | super::Status::Conflict => {
-                    result.failure = Some("attachment_unavailable".into());
-                }
-                status => result.save_error = Some(save_error_from_code(status as u32)),
-            }
-            return result;
-        }
     }
     if let Err(issue) = prepare_workspace_mutation(
         host,

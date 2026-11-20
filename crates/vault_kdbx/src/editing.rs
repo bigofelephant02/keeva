@@ -147,11 +147,7 @@ pub(super) fn stage_entry(
     let entry_id = entry.id();
     let added_charge = attachments::creation_charge(document, add_attachments)?;
     for attachment in add_attachments {
-        if entry.attachment_data_by_name(attachment.name).is_some()
-            && !remove_attachments.contains(&attachment.name)
-        {
-            return Err(CoreError::Conflict);
-        }
+        attachments::validate_addition(&entry, attachment.name, remove_attachments)?;
     }
     super::structure::validate_field_edit_targets(&entry, changes.iter().map(|change| {
         vault_domain::FieldEditTarget { name: &change.name, remove: change.remove }

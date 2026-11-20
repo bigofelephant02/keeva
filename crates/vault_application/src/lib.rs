@@ -169,10 +169,7 @@ pub trait VaultDocument: Send {
 
     fn validate_entry_workspace_target(
         &self,
-        _id: Option<&str>,
-        _group: Option<&str>,
-        _removals: &[&str],
-        _fields: &[vault_domain::FieldEditTarget<'_>],
+        _target: vault_domain::EntryWorkspaceTarget<'_>,
     ) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }

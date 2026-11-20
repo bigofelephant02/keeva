@@ -210,7 +210,52 @@ fn draft_attachment_tokens_are_checked_before_authorization() {
         assert!(result.receipt.is_none());
     }
     assert_eq!(revision(&f), base);
-    assert!(crate::attachment_stage_store::check_available(&request, &[token]).is_ok());
+    assert_eq!(crate::attachment_stage_store::available_names(&request, &[token]).unwrap(), ["synthetic.bin"]);
+}
+
+#[test]
+fn draft_attachment_name_collision_requires_an_explicit_replacement() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let entry = id(&f);
+    let name = "synthetic.bin";
+    let initial = stage(&f, name, &[1]);
+    let accepted = commit_staged_attachment(f.request(), revision(&f), entry.clone(), initial).unwrap();
+    save(&f, accepted.revision);
+    let request = f.request();
+    let replacement = stage(&f, name, &[2]);
+    let base = revision(&f);
+    let commit = |removed_attachments| futures::executor::block_on(run_draft_workspace_commit(
+        BridgeEditingSessionIdentity {
+            host: request.host_handle,
+            session: request.session_handle,
+            epoch: request.epoch,
+        },
+        base,
+        BridgeDraftWorkspaceSubmission {
+            id: Some(entry.clone()),
+            attachment_tokens: vec![replacement.clone()],
+            removed_attachments,
+            ..Default::default()
+        },
+        Some(request),
+        None,
+        |_| panic!("the retained scope must not request authorization"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to close"),
+        || panic!("the retained scope must not open a second writer"),
+        || panic!("the draft owns the retained writer"),
+        || Box::pin(async { true }),
+    ));
+    let conflict = commit(Vec::new());
+    assert_eq!(conflict.save_error, Some(BridgeSaveError::Conflict));
+    assert!(conflict.receipt.is_none());
+    assert_eq!(revision(&f), base);
+    assert!(contains_for_test(&replacement));
+
+    let replaced = commit(vec![name.into()]);
+    assert_eq!(replaced.receipt.unwrap().state.revision, base + 1);
+    assert!(!contains_for_test(&replacement));
 }
 
 #[test]

@@ -102,11 +102,11 @@ impl Drop for AttachmentLease {
         }
     }
 }
-fn check_tokens(
-    staged: &BTreeMap<String, Staged>,
+fn check_tokens<'a>(
+    staged: &'a BTreeMap<String, Staged>,
     request: &BridgeSafeSaveRequest,
     tokens: &[String],
-) -> Result<usize, Status> {
+) -> Result<(usize, std::collections::BTreeSet<&'a str>), Status> {
     let mut seen = std::collections::BTreeSet::new();
     let mut names = std::collections::BTreeSet::new();
     let mut bytes = 0usize;
@@ -118,22 +118,23 @@ fn check_tokens(
             .get(token)
             .filter(|s| matches(s, request))
             .ok_or(Status::InvalidHandle)?;
-        if item.in_use || item.discard_on_release || !names.insert(&item.name) {
+        if item.in_use || item.discard_on_release || !names.insert(item.name.as_str()) {
             return Err(Status::Conflict);
         }
         bytes = bytes
             .checked_add(item.bytes.len())
             .ok_or(Status::ResourceLimit)?;
     }
-    Ok(bytes)
+    Ok((bytes, names))
 }
 
-pub(crate) fn check_available(
+pub(crate) fn available_names(
     request: &BridgeSafeSaveRequest,
     tokens: &[String],
-) -> Result<(), Status> {
+) -> Result<Vec<String>, Status> {
     let staged = STAGED.lock().map_err(|_| Status::Internal)?;
-    check_tokens(&staged, request, tokens).map(|_| ())
+    let (_, names) = check_tokens(&staged, request, tokens)?;
+    Ok(names.into_iter().map(str::to_owned).collect())
 }
 
 pub(crate) fn borrow(
@@ -144,7 +145,7 @@ pub(crate) fn borrow(
     let _gate = ADMISSION.lock().map_err(|_| Status::Internal)?;
     validate()?;
     let mut staged = STAGED.lock().map_err(|_| Status::Internal)?;
-    let bytes = check_tokens(&staged, request, tokens)?;
+    let (bytes, _) = check_tokens(&staged, request, tokens)?;
     let working = WorkingPermit::reserve(bytes)?;
     let mut items = Vec::with_capacity(tokens.len());
     for token in tokens {

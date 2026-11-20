@@ -26,16 +26,13 @@ impl CoreHost {
         &self,
         token: SessionToken,
         expected_revision: u64,
-        id: Option<&str>,
-        group: Option<&str>,
-        removals: &[&str],
-        fields: &[vault_domain::FieldEditTarget<'_>],
+        target: vault_domain::EntryWorkspaceTarget<'_>,
     ) -> Result<(), CoreError> {
         self.query_document(token, |document, revision| {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);
             }
-            document.validate_entry_workspace_target(id, group, removals, fields)
+            document.validate_entry_workspace_target(target)
         })
     }
 

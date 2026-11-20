@@ -205,6 +205,14 @@ pub struct FieldEditTarget<'a> {
     pub name: &'a str,
     pub remove: bool,
 }
+
+pub struct EntryWorkspaceTarget<'a> {
+    pub id: Option<&'a str>,
+    pub group: Option<&'a str>,
+    pub attachment_removals: &'a [&'a str],
+    pub attachment_additions: &'a [String],
+    pub fields: &'a [FieldEditTarget<'a>],
+}
 impl Drop for FieldEdit {
     fn drop(&mut self) {
         use zeroize::Zeroize;

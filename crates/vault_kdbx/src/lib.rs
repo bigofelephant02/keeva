@@ -531,18 +531,25 @@ impl VaultDocument for KdbxDocument {
 
     fn validate_entry_workspace_target(
         &self,
-        id: Option<&str>,
-        group: Option<&str>,
-        removals: &[&str],
-        fields: &[vault_domain::FieldEditTarget<'_>],
+        target: vault_domain::EntryWorkspaceTarget<'_>,
     ) -> Result<(), CoreError> {
+        let vault_domain::EntryWorkspaceTarget {
+            id,
+            group,
+            fields,
+            attachment_removals,
+            attachment_additions,
+        } = target;
         if let Some(id) = id {
             let entry = self.entry_for_edit(id)?;
             structure::validate_field_edit_targets(&entry, fields.iter().copied())?;
-            for name in removals {
+            for name in attachment_removals {
                 attachments::validate_removal(&entry, name)?;
             }
-        } else if !removals.is_empty() {
+            for name in attachment_additions {
+                attachments::validate_addition(&entry, name, attachment_removals)?;
+            }
+        } else if !attachment_removals.is_empty() {
             return Err(CoreError::InvalidArgument);
         }
         if id.is_none() || group.is_some() {
