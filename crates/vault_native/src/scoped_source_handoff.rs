@@ -636,7 +636,7 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                 writable.set(can_write);
                 Ok(source)
             },
-            |host, _source| call(AccessStep::Publish, host, writable.get()).map(|_| Some(())),
+            |host, _source| std::future::ready(call(AccessStep::Publish, host, writable.get()).map(|_| Some(()))),
             // The same finalizer also runs after publication or failed admission.
             |_| Ok(()),
         );

@@ -5019,9 +5019,6 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
     required FutureOr<bool> Function() present,
   }) async {
     if (!await current()) return;
-    _clipboardPending |= _active != null;
-    await _finishRetirement(hasClipboard: hasClipboard, sourceRetired: true, clear: clear, release: release, releaseCreation: releaseCreation);
-    if (!await current()) return;
     retry();
     _cancelOpening();
     final candidate = (attempt: Object(), host: api.crateApiCreateDocumentHost());
@@ -5032,10 +5029,15 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
         encryptedPath: path,
       );
       if (!await current() || _opening != candidate) return;
+      final previous = _active?.host;
+      _clipboardPending |= previous != null;
+      await _finishRetirement(hasClipboard: hasClipboard, sourceRetired: true,
+          clear: clear, release: release, releaseCreation: releaseCreation);
+      if (!await current() || _opening != candidate || _active?.host != previous) return;
       api.crateApiAdoptVaultSource(
         candidateHost: candidate.host,
         candidateSource: source,
-        previousHost: _active?.host,
+        previousHost: previous,
       );
       _opening = null;
       _active = frb.BridgeDocumentSource(

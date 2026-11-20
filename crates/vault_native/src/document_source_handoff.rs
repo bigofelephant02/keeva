@@ -9,11 +9,11 @@ use std::{collections::BTreeSet, future::Future, sync::{Arc, Mutex}};
 /// Own one replacement from admission through publication. Every adapter
 /// supplies a candidate host and a source capability; only the owner may
 /// publish that pair. A stale read still withdraws its exact candidate.
-pub(crate) async fn replace_source<T, E, F: Future<Output = bool>>(
+pub(crate) async fn replace_source<T, E, F: Future<Output = bool>, P: Future<Output = Result<Option<T>, E>>>(
     current: impl Fn() -> F,
     reserve: impl FnOnce() -> Result<u64, E>,
     load: impl FnOnce(u64) -> Result<u64, E>,
-    publish: impl FnOnce(u64, u64) -> Result<Option<T>, E>,
+    publish: impl FnOnce(u64, u64) -> P,
     withdraw: impl FnOnce(u64) -> Result<(), E>,
 ) -> Result<Option<T>, E> {
     if !current().await {
@@ -22,7 +22,10 @@ pub(crate) async fn replace_source<T, E, F: Future<Output = bool>>(
     let candidate = reserve()?;
     let source = load(candidate);
     let result = if current().await {
-        source.and_then(|source| publish(candidate, source))
+        match source {
+            Ok(source) => publish(candidate, source).await,
+            Err(error) => Err(error),
+        }
     } else {
         Ok(None)
     };
@@ -167,7 +170,7 @@ impl Owner {
     pub(crate) async fn finish_withdrawal<F, Fut, R, RFut, C, CFut>(
         &self,
         available: bool,
-        replacing: bool,
+        replacement: Option<u64>,
         source_retired: bool,
         clear: F,
         release: R,
@@ -184,8 +187,9 @@ impl Owner {
         let _serial = self.clipboard.lock().await;
         let (clear_needed, locations) = {
             let mut state = self.state()?;
-            if replacing && state.active.is_some() {
-                state.clipboard_pending = true;
+            if let Some(candidate) = replacement {
+                if state.opening != Some(candidate) { return Ok(()); }
+                if state.active.is_some() { state.clipboard_pending = true; }
             }
             (
                 std::mem::take(&mut state.clipboard_pending),
@@ -211,16 +215,20 @@ impl Owner {
         }
     }
 
-    pub(crate) async fn adopt<F, Fut>(
+    pub(crate) async fn adopt<F, Fut, W, WFut>(
         &self,
         path: String,
         selection: String,
         current: F,
+        withdraw: W,
     ) -> Result<Option<BridgeDocumentSource>, BridgeReadError>
     where
         F: Fn() -> Fut,
         Fut: Future<Output = bool>,
+        W: FnOnce(u64) -> WFut,
+        WFut: Future<Output = Result<(), BridgeReadError>>,
     {
+        let current = &current;
         replace_source(
             current,
             || {
@@ -232,12 +240,22 @@ impl Owner {
                 Ok(host)
             },
             |candidate| open_document_source(candidate, path),
-            |candidate, source| {
+            |candidate, source| async move {
+                let previous = {
+                    let state = self.state()?;
+                    if state.opening != Some(candidate) { return Ok(None); }
+                    let previous = state.active.as_ref().map(|binding| binding.host);
+                    crate::hosts().check_source_adoption(candidate, source, previous)?;
+                    previous
+                };
+                withdraw(candidate).await?;
+                if !current().await { return Ok(None); }
                 let mut state = self.state()?;
-                if state.opening != Some(candidate) {
+                if state.opening != Some(candidate)
+                    || state.active.as_ref().map(|binding| binding.host) != previous
+                {
                     return Ok(None);
                 }
-                let previous = state.active.as_ref().map(|binding| binding.host);
                 adopt_vault_source(candidate, source, previous)?;
                 let binding = BridgeDocumentSource {
                     host: candidate,
@@ -264,6 +282,27 @@ impl Owner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unreadable_replacement_preserves_the_active_source_and_native_grants() {
+        let owner = Owner::default();
+        let previous = create_document_host().unwrap();
+        let selected = BridgeDocumentSource { host: previous, source: 9, selection: "synthetic".into() };
+        owner.state().unwrap().active = Some(selected.clone());
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("synthetic-missing.kdbx");
+        let result = futures::executor::block_on(owner.adopt(
+            missing.to_string_lossy().into_owned(), "replacement".into(),
+            || std::future::ready(true), |_| -> std::future::Ready<Result<(), BridgeReadError>> {
+                panic!("a failed read cannot withdraw the active source's grants")
+            },
+        ));
+        assert!(result.is_err());
+        assert!(owner.current().unwrap().as_ref() == Some(&selected));
+        assert!(owner.state().unwrap().opening.is_none());
+        assert!(crate::hosts().get(previous).is_ok());
+        close_document_host(previous).unwrap();
+    }
 
     #[test]
     fn failed_unlock_only_withdraws_the_exact_adopted_source() {

@@ -811,7 +811,7 @@ mod tests {
             ready(calls.len() > 1)
         };
         let finish = |owner: &Owner| block_on(owner.finish_withdrawal(
-            false, false, true, || ready(true), |_| ready(true), &release,
+            false, None, true, || ready(true), |_| ready(true), &release,
         ));
         assert!(matches!(finish(&first), Err(BridgeReadError::RetirementUnconfirmed)));
         assert!(finish(&first).is_ok());

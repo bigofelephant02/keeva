@@ -5440,7 +5440,7 @@ impl BridgeDocumentSourceOwner {
         let owner = self.owner.clone();
         let retired = owner.retire(retain, selection);
         let result = async move {
-            owner.finish_withdrawal(has_clipboard, false, retired.is_ok(), clear, release, release_creation).await
+            owner.finish_withdrawal(has_clipboard, None, retired.is_ok(), clear, release, release_creation).await
         }.boxed().shared();
         BridgeDocumentRetirement { result }
     }
@@ -5460,9 +5460,10 @@ impl BridgeDocumentSourceOwner {
         current: impl Fn() -> DartFnFuture<bool>,
         present: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<(), BridgeReadError> {
-        if !current().await { return Ok(()) }
-        self.owner.finish_withdrawal(has_clipboard, true, true, clear, release, release_creation).await?;
-        if let Some(binding) = self.owner.adopt(path, selection, &current).await?
+        let withdraw = |candidate| self.owner.finish_withdrawal(
+            has_clipboard, Some(candidate), true, clear, release, release_creation,
+        );
+        if let Some(binding) = self.owner.adopt(path, selection, &current, withdraw).await?
             && (!current().await || !present().await)
         {
             self.owner.withdraw_active(binding.host)?;
