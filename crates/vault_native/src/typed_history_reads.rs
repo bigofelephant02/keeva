@@ -1,5 +1,6 @@
 //! Revision-bound history/attachment projections; values are explicit single reads.
 use crate::api::*;
+use std::future::Future;
 use std::sync::Arc;
 use vault_application::{CoreHost, SessionToken};
 #[cfg(test)]
@@ -62,6 +63,29 @@ impl Read {
         }
         Ok(())
     }
+
+    fn field(
+        &self,
+        id: &str,
+        name: &str,
+        history_index: Option<u64>,
+    ) -> Result<vault_domain::FieldValue, BridgeReadError> {
+        if name.len() > 4096 || name.contains('\0') {
+            return Err(BridgeReadError::InvalidArgument);
+        }
+        let value = match history_index {
+            Some(index) => self.host.history_field(self.token, id, index, self.expected, name),
+            None => self.host.field_value(self.token, id, name),
+        }?;
+        if value.value.len() > MAX_FIELD_VALUE_BYTES {
+            return Err(BridgeReadError::ResourceLimit);
+        }
+        if value.epoch != self.token.epoch {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        self.finish(value.revision)?;
+        Ok(value)
+    }
 }
 pub(crate) const MAX_FIELD_VALUE_BYTES: usize = 8192;
 
@@ -83,29 +107,46 @@ pub(crate) fn entry_field(
     field: &str,
     expected: u64,
 ) -> Result<BridgeEntryFieldValue, BridgeReadError> {
-    if field.len() > 4096 || field.contains('\0') {
-        return Err(BridgeReadError::InvalidArgument);
-    }
     let read = Read::new(owner, session, epoch, id, expected)?;
-    let mut value = read
-        .host
-        .field_value(read.token, id, field)
-        .map_err(BridgeReadError::from)?;
-    // Core's FieldValue Drop also wipes failures inside query_document.
-    let mut guarded = zeroize::Zeroizing::new(BridgeEntryFieldValue {
+    let mut value = read.field(id, field, None)?;
+    Ok(BridgeEntryFieldValue {
         epoch: value.epoch,
         revision: value.revision,
         value: std::mem::take(&mut value.value),
-    });
-    if guarded.value.len() > MAX_FIELD_VALUE_BYTES {
-        return Err(BridgeReadError::ResourceLimit);
-    }
-    read.finish(guarded.revision)?;
-    Ok(BridgeEntryFieldValue {
-        epoch: guarded.epoch,
-        revision: guarded.revision,
-        value: std::mem::take(&mut guarded.value),
     })
+}
+
+pub(crate) async fn copy_field<C, CF, O, OF>(
+    session: BridgeEditingSessionIdentity,
+    id: &str,
+    name: &str,
+    history_index: Option<u64>,
+    expected: u64,
+    is_current: C,
+    copy: O,
+) -> Result<BridgeFieldCopyOutcome, BridgeReadError>
+where
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+    O: FnOnce(String) -> OF,
+    OF: Future<Output = bool>,
+{
+    use BridgeFieldCopyOutcome::*;
+    if !is_current().await {
+        return Ok(Revoked);
+    }
+    let read = Read::new(session.host, session.session, session.epoch, id, expected)?;
+    let mut value = read.field(id, name, history_index)?;
+    if !is_current().await {
+        return Ok(Revoked);
+    }
+    read.finish(value.revision)?;
+    let copied = copy(std::mem::take(&mut value.value)).await;
+    if !is_current().await {
+        return Ok(Revoked);
+    }
+    read.finish(value.revision)?;
+    Ok(if copied { Copied } else { Unavailable })
 }
 pub(crate) fn history_page(
     owner: u64,
@@ -169,29 +210,12 @@ pub(crate) fn history_field(
     expected: u64,
     field: &str,
 ) -> Result<BridgeHistoryField, BridgeReadError> {
-    if field.len() > 4096 || field.contains('\0') {
-        return Err(BridgeReadError::InvalidArgument);
-    }
     let read = Read::new(owner, session, epoch, id, expected)?;
-    // Domain FieldValue already has Drop, covering Core's own late-query failure.
-    let mut value = read
-        .host
-        .history_field(read.token, id, index, expected, field)
-        .map_err(BridgeReadError::from)?;
-    let mut guarded = zeroize::Zeroizing::new(BridgeHistoryField {
+    let mut value = read.field(id, field, Some(index))?;
+    Ok(BridgeHistoryField {
         epoch: value.epoch,
         revision: value.revision,
         value: std::mem::take(&mut value.value),
-    });
-    if guarded.value.len() > MAX_FIELD_VALUE_BYTES {
-        return Err(BridgeReadError::ResourceLimit);
-    }
-    read.finish(guarded.revision)?;
-    // Plain FRB success payload has no Drop; Dart owns display/copy lifetime.
-    Ok(BridgeHistoryField {
-        epoch: guarded.epoch,
-        revision: guarded.revision,
-        value: std::mem::take(&mut guarded.value),
     })
 }
 pub(crate) fn attachments(

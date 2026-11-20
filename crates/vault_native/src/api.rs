@@ -800,6 +800,34 @@ pub fn query_entry_field(
         expected_revision,
     )
 }
+
+pub enum BridgeFieldCopyOutcome {
+    Copied,
+    Unavailable,
+    Revoked,
+}
+
+pub async fn copy_workspace_field(
+    session: BridgeEditingSessionIdentity,
+    entry_id: String,
+    field_name: String,
+    history_index: Option<u64>,
+    expected_revision: u64,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+    copy: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<BridgeFieldCopyOutcome, BridgeReadError> {
+    super::typed_history_reads::copy_field(
+        session,
+        &entry_id,
+        &field_name,
+        history_index,
+        expected_revision,
+        is_current,
+        copy,
+    )
+    .await
+}
+
 pub struct BridgeHistorySummary {
     pub index: u64,
     pub modified: Option<String>,

@@ -433,3 +433,73 @@ fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disc
     zeroize::Zeroize::zeroize(&mut zeroized);
     assert!(zeroized.value.is_empty());
 }
+
+#[test]
+fn workspace_field_copy_fences_current_and_historical_values() {
+    use BridgeFieldCopyOutcome::*;
+    use futures::executor::block_on;
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    for index in [None, Some(0)] {
+        let f = Fixture::new();
+        let session = || BridgeEditingSessionIdentity {
+            host: f.owner,
+            session: f.token.handle,
+            epoch: f.token.epoch,
+        };
+        let expected = if index.is_some() {
+            "synthetic protected 0"
+        } else {
+            "synthetic protected 2"
+        };
+        let checks = std::cell::Cell::new(0);
+        let cancelled = block_on(crate::api::copy_workspace_field(
+            session(),
+            f.id.clone(),
+            "Password".into(),
+            index,
+            0,
+            || {
+                checks.set(checks.get() + 1);
+                Box::pin(std::future::ready(checks.get() == 1))
+            },
+            |_| panic!("a deselected field must not reach the clipboard"),
+        ));
+        assert!(matches!(cancelled, Ok(Revoked)));
+
+        for accepted in [false, true] {
+            let result = block_on(crate::api::copy_workspace_field(
+                session(),
+                f.id.clone(),
+                "Password".into(),
+                index,
+                0,
+                || Box::pin(std::future::ready(true)),
+                |value| {
+                    assert!(value == expected);
+                    Box::pin(std::future::ready(accepted))
+                },
+            ));
+            assert!(if accepted {
+                matches!(result, Ok(Copied))
+            } else {
+                matches!(result, Ok(Unavailable))
+            });
+        }
+        let late = block_on(crate::api::copy_workspace_field(
+            session(),
+            f.id.clone(),
+            "Password".into(),
+            index,
+            0,
+            || Box::pin(std::future::ready(true)),
+            |_| {
+                f.host.lock(f.token.handle).unwrap();
+                Box::pin(std::future::ready(true))
+            },
+        ));
+        assert!(matches!(
+            late,
+            Err(BridgeReadError::StaleEpoch | BridgeReadError::Locked)
+        ));
+    }
+}

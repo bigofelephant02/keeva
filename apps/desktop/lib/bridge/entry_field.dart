@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
+import 'history.dart' show historyReadError;
 
 PlatformException _error(frb.BridgeReadError error) => PlatformException(
   code: switch (error) {
@@ -77,25 +78,51 @@ Future<String> readEntryField(
   }
 }
 
-/// Read the exact revision at the copy gesture and hand it to the host only
-/// while the requesting selection and clipboard authority are still current.
-Future<bool> copyEntryField(
+Future<bool> copyWorkspaceField(
   BridgeUnlockState session,
   String id,
   String name,
   int revision, {
+  int? historyIndex,
   required bool Function() isCurrent,
   required Future<bool> Function(String) copy,
 }) async {
-  if (!isCurrent()) return false;
-  final value = await readEntryField(
-    session,
-    id,
-    name,
-    revision,
-    isCurrent: isCurrent,
-  );
-  if (!isCurrent()) return false;
-  final copied = await copy(value);
-  return isCurrent() && copied;
+  PlatformException error(frb.BridgeReadError code) => historyIndex == null
+      ? _error(code)
+      : historyReadError(code, field: true);
+  if (revision < 0 || (historyIndex != null && historyIndex < 0)) {
+    throw error(frb.BridgeReadError.invalidArgument);
+  }
+  Object? transportError;
+  StackTrace? transportTrace;
+  try {
+    final result = await frb.copyWorkspaceField(
+      session: frb.BridgeEditingSessionIdentity(
+        host: BigInt.from(session.host),
+        session: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+      ),
+      entryId: id,
+      fieldName: name,
+      historyIndex: historyIndex == null ? null : BigInt.from(historyIndex),
+      expectedRevision: BigInt.from(revision),
+      isCurrent: isCurrent,
+      copy: (value) async {
+        if (!isCurrent()) return false;
+        try {
+          return await copy(value);
+        } catch (error, trace) {
+          transportError = error;
+          transportTrace = trace;
+          return false;
+        }
+      },
+    );
+    if (result == frb.BridgeFieldCopyOutcome.unavailable && transportError != null) {
+      Error.throwWithStackTrace(transportError!, transportTrace!);
+    }
+    return result == frb.BridgeFieldCopyOutcome.copied;
+  } on frb.BridgeReadError catch (code) {
+    throw error(code);
+  }
 }

@@ -835,7 +835,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     final source = _copySource(id, entryFieldLabel(name));
     Future<bool> copy(bool Function() authorityIsCurrent) async {
       final lifetime = await _clipboardLifetime();
-      return copyEntryField(
+      return copyWorkspaceField(
         session,
         id,
         name,
@@ -895,13 +895,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
     final source = _copySource(id, '${entryFieldLabel(name)}（历史版本）');
     Future<bool> copy(bool Function() authorityIsCurrent) async {
-      bool current() => active && isSelected() && authorityIsCurrent();
       final lifetime = await _clipboardLifetime();
-      if (!current()) return false;
-      final value = await historyField(id, revision, index, name);
-      if (!current()) return false;
-      final copied = await _copyWithNotice(transport, value, lifetime, source);
-      return current() && copied;
+      return copyWorkspaceField(
+        session,
+        id,
+        name,
+        revision,
+        historyIndex: index,
+        isCurrent: () => active && isSelected() && authorityIsCurrent(),
+        copy: (value) => _copyWithNotice(transport, value, lifetime, source),
+      );
     }
     return await transport.withCopyAuthority(copy) == true;
   }

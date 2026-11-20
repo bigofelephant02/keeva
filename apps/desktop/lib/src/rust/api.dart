@@ -252,6 +252,24 @@ Future<BridgeEntryFieldValue> queryEntryField({
   expectedRevision: expectedRevision,
 );
 
+Future<BridgeFieldCopyOutcome> copyWorkspaceField({
+  required BridgeEditingSessionIdentity session,
+  required String entryId,
+  required String fieldName,
+  BigInt? historyIndex,
+  required BigInt expectedRevision,
+  required FutureOr<bool> Function() isCurrent,
+  required FutureOr<bool> Function(String) copy,
+}) => RustLib.instance.api.crateApiCopyWorkspaceField(
+  session: session,
+  entryId: entryId,
+  fieldName: fieldName,
+  historyIndex: historyIndex,
+  expectedRevision: expectedRevision,
+  isCurrent: isCurrent,
+  copy: copy,
+);
+
 Future<BridgeAttachmentTextPreview> queryAttachmentTextPreview({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -3537,6 +3555,8 @@ class BridgeFavoriteState {
           version == other.version &&
           favorites == other.favorites;
 }
+
+enum BridgeFieldCopyOutcome { copied, unavailable, revoked }
 
 /// Ephemeral success payload. Never Debug/cache/log generated values.
 class BridgeGeneratedPassword {

@@ -4025,6 +4025,43 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeFieldCopyOutcome> crateApiCopyWorkspaceField({
+    required frb.BridgeEditingSessionIdentity session,
+    required String entryId,
+    required String fieldName,
+    BigInt? historyIndex,
+    required BigInt expectedRevision,
+    required FutureOr<bool> Function() isCurrent,
+    required FutureOr<bool> Function(String) copy,
+  }) async {
+    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    final resolved = historyIndex == null
+        ? await crateApiQueryEntryField(
+            hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+            entryId: entryId, fieldName: fieldName, expectedRevision: expectedRevision,
+          )
+        : await crateApiQueryHistoryField(
+            hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+            entryId: entryId, index: historyIndex, fieldName: fieldName,
+            expectedRevision: expectedRevision,
+          );
+    final (epoch, revision, value) = switch (resolved) {
+      frb.BridgeEntryFieldValue f => (f.epoch, f.revision, f.value),
+      frb.BridgeHistoryField f => (f.epoch, f.revision, f.value),
+      _ => throw StateError('Unexpected synthetic field reply'),
+    };
+    if (epoch != session.epoch) throw frb.BridgeReadError.staleEpoch;
+    if (revision != expectedRevision) throw frb.BridgeReadError.conflict;
+    if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
+    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    final copied = await copy(value);
+    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    return copied
+        ? frb.BridgeFieldCopyOutcome.copied
+        : frb.BridgeFieldCopyOutcome.unavailable;
+  }
+
+  @override
   Future<frb.BridgeEntryFieldValue> crateApiQueryEntryField({
     required BigInt hostHandle,
     required BigInt sessionHandle,
