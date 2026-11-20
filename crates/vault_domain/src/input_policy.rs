@@ -41,6 +41,20 @@ pub fn vault_name(name: &str) -> Check {
     }
 }
 
+pub const MAX_ATTACHMENT_NAME_BYTES: usize = 255;
+
+pub fn validate_attachment_name(name: &str) -> Result<(), CoreError> {
+    if name.is_empty()
+        || name.len() > MAX_ATTACHMENT_NAME_BYTES
+        || matches!(name, "." | "..")
+        || name.contains(['/', '\\'])
+        || name.chars().any(char::is_control)
+    {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 pub fn custom_field(name: &str, existing: &[String]) -> Check {
     if name.is_empty() {
         Check::Required
@@ -124,6 +138,17 @@ pub fn select_tag(mut selected: Vec<String>, name: String, choose: bool) -> (Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attachment_names_use_the_utf8_bound_and_reject_path_components() {
+        let at_limit = "合".repeat(MAX_ATTACHMENT_NAME_BYTES / "合".len());
+        assert_eq!(at_limit.len(), MAX_ATTACHMENT_NAME_BYTES);
+        assert!(validate_attachment_name(&at_limit).is_ok());
+        assert!(validate_attachment_name(&(at_limit + "a")).is_err());
+        for invalid in ["", ".", "..", "sub/file", "sub\\file", "line\n"] {
+            assert!(validate_attachment_name(invalid).is_err());
+        }
+    }
+
     #[test]
     fn form_rules_cover_utf8_reserved_names_and_aggregate_tag_limit() {
         assert_eq!(password(4097, true), Check::TooLong);

@@ -61,7 +61,7 @@ pub(super) fn creation_charge(
         .checked_mul(1024)
         .ok_or(CoreError::ResourceLimit)?;
     for attachment in attachments {
-        checked_name(attachment.name)?;
+        vault_domain::input_policy::validate_attachment_name(attachment.name)?;
         if !names.insert(attachment.name) {
             return Err(CoreError::Conflict);
         }
@@ -96,21 +96,6 @@ pub(super) fn creation_charge(
 }
 
 #[cfg(feature = "local-write")]
-fn checked_name(name: &str) -> Result<(), CoreError> {
-    if name.is_empty()
-        || name.len() > 255
-        || name == "."
-        || name == ".."
-        || name
-            .chars()
-            .any(|c| c.is_control() || c == '/' || c == '\\')
-    {
-        return Err(CoreError::InvalidArgument);
-    }
-    Ok(())
-}
-
-#[cfg(feature = "local-write")]
 pub(super) fn fee(
     document: &KdbxDocument,
     mutation: &VaultMutation<'_>,
@@ -123,7 +108,7 @@ pub(super) fn fee(
     let entry = editing::entry_for_edit(document, id)?;
     let existing = entry.attachment_data_by_name(name).is_some();
     if let Some(data) = data {
-        checked_name(name)?;
+        vault_domain::input_policy::validate_attachment_name(name)?;
         if existing {
             return Err(CoreError::Conflict);
         }

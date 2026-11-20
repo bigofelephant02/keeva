@@ -194,7 +194,7 @@ pub(crate) fn stage(
     bytes: &[u8],
     validate: impl FnOnce() -> Result<(), Status>,
 ) -> Result<String, Status> {
-    crate::entry_workspace_flow::validate_attachment_name(name)?;
+    vault_domain::input_policy::validate_attachment_name(name)?;
     if bytes.len() > MAX_BYTES {
         return Err(Status::ResourceLimit);
     }

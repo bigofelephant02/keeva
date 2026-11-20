@@ -6,6 +6,7 @@ use std::{
     io::ErrorKind,
     os::{fd::BorrowedFd, unix::fs::FileExt},
 };
+use vault_domain::input_policy::{MAX_ATTACHMENT_NAME_BYTES, validate_attachment_name};
 use zeroize::Zeroizing;
 
 #[cfg(test)]
@@ -62,8 +63,8 @@ pub unsafe extern "C" fn kl_local_stage_attachment(
         unsafe { output.write(0) };
         let request = request(host, writer, session, epoch, registration);
         let r = exact_registration(&request)?;
-        let name = unsafe { text(name, name_len, 255)? };
-        crate::entry_workspace_flow::validate_attachment_name(name)?;
+        let name = unsafe { text(name, name_len, MAX_ATTACHMENT_NAME_BYTES)? };
+        validate_attachment_name(name)?;
         let bytes = unsafe { bytes(data, data_len, store::MAX_BYTES)? };
         let token = store::stage(&request, name, bytes, || validate(&r).map(|_| ()))?;
         unsafe {
@@ -105,8 +106,8 @@ pub unsafe extern "C" fn kl_local_stage_attachment_fd(
         let request = request(host, writer, session, epoch, registration);
         let registered = exact_registration(&request)?;
         validate(&registered)?;
-        let name = unsafe { text(name, name_len, 255)? };
-        crate::entry_workspace_flow::validate_attachment_name(name)?;
+        let name = unsafe { text(name, name_len, MAX_ATTACHMENT_NAME_BYTES)? };
+        validate_attachment_name(name)?;
 
         let borrowed = unsafe { BorrowedFd::borrow_raw(descriptor) };
         let owned = borrowed

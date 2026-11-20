@@ -12,20 +12,6 @@ fn identifier(value: &str) -> Result<(), Status> {
         Ok(())
     }
 }
-pub(crate) fn validate_attachment_name(name: &str) -> Result<(), Status> {
-    if name.is_empty()
-        || name.len() > 255
-        || name == "."
-        || name == ".."
-        || name
-            .chars()
-            .any(|c| c.is_control() || c == '/' || c == '\\')
-    {
-        Err(Status::InvalidArgument)
-    } else {
-        Ok(())
-    }
-}
 pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<FieldEdit>, Status> {
     if input.fields.len() > 256 || input.remove_attachments.len() > 1024 {
         return Err(Status::ResourceLimit);
@@ -85,7 +71,7 @@ pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<F
         });
     }
     for name in &input.remove_attachments {
-        validate_attachment_name(name)?;
+        vault_domain::input_policy::validate_attachment_name(name)?;
     }
     if input.id.is_none() && !input.remove_attachments.is_empty() {
         return Err(Status::InvalidArgument);

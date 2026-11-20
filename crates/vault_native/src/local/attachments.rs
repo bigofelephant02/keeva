@@ -79,7 +79,7 @@ unsafe fn borrowed_attachments<'a>(
         .iter()
         .map(|input| unsafe {
             Ok(vault_domain::NewAttachment {
-                name: text(input.name, input.name_len, 255)?,
+                name: text(input.name, input.name_len, vault_domain::input_policy::MAX_ATTACHMENT_NAME_BYTES)?,
                 data: bytes(input.data, input.data_len, vault_kdbx::MAX_DATABASE_BYTES)?,
             })
         })
@@ -247,7 +247,7 @@ pub unsafe extern "C" fn kl_local_attachment_add(
     guard(|| unsafe {
         let c = context(owner, context_handle)?;
         let id = text(id, id_len, 256)?;
-        let name = text(name, name_len, 255)?;
+        let name = text(name, name_len, vault_domain::input_policy::MAX_ATTACHMENT_NAME_BYTES)?;
         let data = bytes(data, data_len, vault_kdbx::MAX_DATABASE_BYTES)?;
         mutate_command(
             &c,

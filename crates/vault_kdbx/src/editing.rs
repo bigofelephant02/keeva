@@ -187,15 +187,8 @@ pub(super) fn stage_entry(
         }
         let mut seen = std::collections::BTreeSet::new();
         for name in remove_attachments {
-            if name.is_empty()
-                || name.len() > 255
-                || name.contains('/')
-                || name.contains('\\')
-                || name.chars().any(char::is_control)
-                || *name == "."
-                || *name == ".."
-                || !seen.insert(*name)
-            {
+            vault_domain::input_policy::validate_attachment_name(name)?;
+            if !seen.insert(*name) {
                 return Err(CoreError::InvalidArgument);
             }
             if entry.attachment_data_by_name(name).is_none() {
