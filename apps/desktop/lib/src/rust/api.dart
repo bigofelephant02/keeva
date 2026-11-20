@@ -802,14 +802,20 @@ Future<BridgeNavigationLocation?> workspaceNavigation({
   legacy: legacy,
 );
 
-Future<void> updateWorkspaceNavigation({
-  required String directory,
+BridgeNavigationWrite prepareWorkspaceNavigation({
   required BridgeMetadataScope scope,
   required BridgeNavigationLocation next,
-}) => RustLib.instance.api.crateApiUpdateWorkspaceNavigation(
-  directory: directory,
+}) => RustLib.instance.api.crateApiPrepareWorkspaceNavigation(
   scope: scope,
   next: next,
+);
+
+Future<void> updateWorkspaceNavigation({
+  required String directory,
+  required BridgeNavigationWrite intent,
+}) => RustLib.instance.api.crateApiUpdateWorkspaceNavigation(
+  directory: directory,
+  intent: intent,
 );
 
 Future<bool> confirmWorkspaceNavigation({
@@ -1985,6 +1991,9 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
     required FutureOr<bool> Function() isCurrent,
   });
 }
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeNavigationWrite>>
+abstract class BridgeNavigationWrite implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>
 abstract class BridgePreferencePresentation implements RustOpaqueInterface {

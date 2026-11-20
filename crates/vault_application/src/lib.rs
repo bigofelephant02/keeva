@@ -429,7 +429,7 @@ impl MutationLease<'_> {
 impl Drop for MutationLease<'_> {
     fn drop(&mut self) {
         if let Ok(mut state) = self.host.state()
-            && let Ok(session) = CoreHost::conflict_session(&mut state, self.token)
+            && let Ok(session) = CoreHost::active_session_mut(&mut state, self.token)
         {
             session.mutation_receipts.unconfirmed |= self.uncertain;
             session.mutation_receipts.in_flight = false;
@@ -445,6 +445,7 @@ pub struct MutationObservation {
 
 struct Session {
     mutation_receipts: MutationReceipts,
+    navigation_write: Option<u64>,
     save_conflict: Option<SaveConflict>,
     configuration_auth: Option<quick_unlock::configuration::AuthenticationConfigurationWitness>,
     epoch: u64,
@@ -585,6 +586,7 @@ impl CoreHost {
             handle,
             Session {
                 mutation_receipts: Default::default(),
+                navigation_write: None,
                 save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,
@@ -920,6 +922,7 @@ impl CoreHost {
                                 handle,
                                 Session {
                                     mutation_receipts: Default::default(),
+                                    navigation_write: None,
                                     save_conflict: None,
                                     configuration_auth: retained_configuration_auth.clone(),
                                     epoch: 1,
@@ -1010,19 +1013,46 @@ impl CoreHost {
         expected_revision: Option<u64>,
         publish: impl FnOnce() -> Result<T, E>,
     ) -> Result<T, E> {
-        let state = self.state()?;
-        let session = state
-            .sessions
-            .get(&token.handle)
-            .ok_or(CoreError::InvalidHandle)?;
-        if session.epoch != token.epoch {
-            return Err(CoreError::StaleEpoch.into());
-        }
-        if session.document.is_none() {
-            return Err(CoreError::Locked.into());
-        }
+        self.publish_metadata(token, expected_revision, None, publish)
+    }
+
+    /// Register the user's new destination before a caller waits on storage.
+    pub fn begin_navigation_write(&self, token: SessionToken) -> Result<u64, CoreError> {
+        let mut state = self.state()?;
+        let session = Self::active_session_mut(&mut state, token)?;
+        let write = allocate_handle()?;
+        session.navigation_write = Some(write);
+        Ok(write)
+    }
+
+    /// Consume the current intent at the atomic publication boundary.
+    pub fn publish_navigation_metadata<E: From<CoreError>>(
+        &self,
+        token: SessionToken,
+        revision: u64,
+        write: u64,
+        publish: impl FnOnce() -> Result<(), E>,
+    ) -> Result<(), E> {
+        self.publish_metadata(token, Some(revision), Some(write), publish)
+    }
+
+    fn publish_metadata<T, E: From<CoreError>>(
+        &self,
+        token: SessionToken,
+        expected_revision: Option<u64>,
+        navigation_write: Option<u64>,
+        publish: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        let mut state = self.state()?;
+        let session = Self::active_session_mut(&mut state, token)?;
         if expected_revision.is_some_and(|revision| revision != session.revision) {
             return Err(CoreError::Conflict.into());
+        }
+        if let Some(write) = navigation_write {
+            if session.navigation_write != Some(write) {
+                return Err(CoreError::Conflict.into());
+            }
+            session.navigation_write = None;
         }
         let result = publish();
         drop(state);
@@ -1045,14 +1075,14 @@ impl CoreHost {
     }
     pub fn session_save_conflicted(&self, token: SessionToken) -> Result<bool, CoreError> {
         let mut state = self.state()?;
-        Ok(Self::conflict_session(&mut state, token)?
+        Ok(Self::active_session_mut(&mut state, token)?
             .save_conflict
             .is_some())
     }
 
     pub fn record_save_conflict(&self, token: SessionToken) -> Result<(), CoreError> {
         let mut state = self.state()?;
-        let session = Self::conflict_session(&mut state, token)?;
+        let session = Self::active_session_mut(&mut state, token)?;
         if session.save_conflict.is_none() {
             session.save_conflict = Some(SaveConflict::default());
             state.changed()?;
@@ -1062,7 +1092,7 @@ impl CoreHost {
 
     pub fn begin_save_conflict_exit(&self, token: SessionToken) -> Result<Option<u64>, CoreError> {
         let mut state = self.state()?;
-        let conflict = Self::conflict_session(&mut state, token)?
+        let conflict = Self::active_session_mut(&mut state, token)?
             .save_conflict
             .get_or_insert_with(SaveConflict::default);
         if conflict.exit_request.is_some() {
@@ -1079,7 +1109,7 @@ impl CoreHost {
         request: u64,
     ) -> Result<(), CoreError> {
         let mut state = self.state()?;
-        let conflict = Self::conflict_session(&mut state, token)?
+        let conflict = Self::active_session_mut(&mut state, token)?
             .save_conflict
             .as_mut()
             .filter(|conflict| conflict.exit_request == Some(request))
@@ -1090,7 +1120,7 @@ impl CoreHost {
 
     pub fn consume_save_conflict_exit(&self, token: SessionToken) -> Result<bool, CoreError> {
         let mut state = self.state()?;
-        Ok(Self::conflict_session(&mut state, token)?
+        Ok(Self::active_session_mut(&mut state, token)?
             .save_conflict
             .as_mut()
             .is_some_and(|conflict| std::mem::take(&mut conflict.exit_approved)))
@@ -1098,7 +1128,7 @@ impl CoreHost {
 
     pub fn close_save_conflict_exit(&self, token: SessionToken, request: u64) {
         if let Ok(mut state) = self.state()
-            && let Ok(session) = Self::conflict_session(&mut state, token)
+            && let Ok(session) = Self::active_session_mut(&mut state, token)
             && let Some(conflict) = &mut session.save_conflict
             && conflict.exit_request == Some(request)
         {
@@ -1106,7 +1136,7 @@ impl CoreHost {
         }
     }
 
-    fn conflict_session(
+    fn active_session_mut(
         state: &mut HostState,
         token: SessionToken,
     ) -> Result<&mut Session, CoreError> {
@@ -1128,7 +1158,7 @@ impl CoreHost {
         token: SessionToken,
     ) -> Result<Option<MutationLease<'_>>, CoreError> {
         let mut state = self.state()?;
-        let receipts = &mut Self::conflict_session(&mut state, token)?.mutation_receipts;
+        let receipts = &mut Self::active_session_mut(&mut state, token)?.mutation_receipts;
         if receipts.unconfirmed {
             return Ok(None);
         }
@@ -1152,7 +1182,7 @@ impl CoreHost {
         mark_unconfirmed: bool,
     ) -> Result<MutationObservation, CoreError> {
         let mut state = self.state()?;
-        let session = Self::conflict_session(&mut state, token)?;
+        let session = Self::active_session_mut(&mut state, token)?;
         session.mutation_receipts.unconfirmed |= mark_unconfirmed;
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
         let pending = session.revision != session.saved_revision;
@@ -1689,6 +1719,7 @@ impl CoreHost {
             .ok_or(CoreError::InvalidHandle)?;
         session.epoch = next_epoch;
         session.document = None;
+        session.navigation_write = None;
         let status = SessionStatus {
             epoch: session.epoch,
             unlocked: false,

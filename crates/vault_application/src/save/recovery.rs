@@ -442,6 +442,7 @@ impl CoreHost {
             handle,
             crate::Session {
                 mutation_receipts: Default::default(),
+                navigation_write: None,
                 save_conflict: None,
                 configuration_auth: None,
                 epoch: 1,

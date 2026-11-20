@@ -2828,12 +2828,22 @@ pub async fn workspace_navigation(
     super::workspace_metadata::read_navigation(directory.as_ref(), scope, legacy).await
 }
 
-pub fn update_workspace_navigation(
-    directory: String,
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgeNavigationWrite(super::workspace_metadata::NavigationWrite);
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn prepare_workspace_navigation(
     scope: BridgeMetadataScope,
     next: BridgeNavigationLocation,
+) -> Result<BridgeNavigationWrite, BridgeReadError> {
+    super::workspace_metadata::prepare_navigation(scope, next).map(BridgeNavigationWrite)
+}
+
+pub fn update_workspace_navigation(
+    directory: String,
+    intent: &BridgeNavigationWrite,
 ) -> Result<(), BridgeReadError> {
-    super::workspace_metadata::write_navigation(directory.as_ref(), scope, next)
+    super::workspace_metadata::write_navigation(directory.as_ref(), &intent.0)
 }
 
 pub async fn confirm_workspace_navigation(

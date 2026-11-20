@@ -166,10 +166,17 @@ class RustWorkspaceMetadata
     VaultNavigationLocation location,
   ) =>
       _call(() async {
-        await core.updateWorkspaceNavigation(
-          directory: await directory(),
+        final intent = core.prepareWorkspaceNavigation(
           scope: _scope(session),
           next: _location(location),
         );
+        try {
+          await core.updateWorkspaceNavigation(
+            directory: await directory(),
+            intent: intent,
+          );
+        } finally {
+          intent.dispose();
+        }
       }, feature: '浏览位置');
 }

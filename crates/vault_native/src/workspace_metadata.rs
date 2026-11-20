@@ -33,6 +33,12 @@ pub(crate) struct Scope {
     revision: u64,
 }
 
+pub(crate) enum MetadataPublication<'a> {
+    Session(&'a Scope),
+    Document(&'a Scope),
+    Navigation(&'a Scope, u64),
+}
+
 impl Scope {
     fn open(request: BridgeMetadataScope) -> Result<Self, Error> {
         let host = crate::hosts().get(request.host)?;
@@ -102,7 +108,7 @@ pub(crate) fn persist(
     directory: &Path,
     name: &str,
     value: &impl Serialize,
-    scope: Option<(&Scope, Option<u64>)>,
+    scope: Option<MetadataPublication<'_>>,
 ) -> Result<(), Error> {
     let bytes = serde_json::to_vec(value).map_err(|_| Error::Internal)?;
     if bytes.len() as u64 > LIMIT {
@@ -117,10 +123,17 @@ pub(crate) fn persist(
             .map(|_| ())
             .map_err(|_| Error::Internal)
     };
-    if let Some((scope, revision)) = scope {
-        scope.host.publish_session_metadata(scope.token, revision, publish)?;
-    } else {
-        publish()?;
+    match scope {
+        Some(MetadataPublication::Session(scope)) => {
+            scope.host.publish_session_metadata(scope.token, None, publish)?;
+        }
+        Some(MetadataPublication::Document(scope)) => {
+            scope.host.publish_session_metadata(scope.token, Some(scope.revision), publish)?;
+        }
+        Some(MetadataPublication::Navigation(scope, write)) => {
+            scope.host.publish_navigation_metadata(scope.token, scope.revision, write, publish)?;
+        }
+        None => publish()?,
     }
     #[cfg(unix)]
     File::open(directory)
@@ -268,7 +281,12 @@ fn favorites(
         toggle_favorite(&mut state, id.to_owned())?
     }
     if needs_import || mutate {
-        persist(directory, &name, &state, Some((&scope, None)))?;
+        persist(
+            directory,
+            &name,
+            &state,
+            Some(MetadataPublication::Session(&scope)),
+        )?;
     }
     scope.check()?;
     Ok(Some(state))
@@ -394,12 +412,33 @@ pub(crate) async fn read_navigation(
     }
 }
 
-pub(crate) fn write_navigation(
-    directory: &Path,
+pub(crate) struct NavigationWrite {
     request: BridgeMetadataScope,
-    next: Location,
-) -> Result<(), Error> {
-    navigation(directory, request, None, Some(next)).map(|_| ())
+    location: Location,
+    write: u64,
+}
+
+pub(crate) fn prepare_navigation(
+    request: BridgeMetadataScope,
+    location: Location,
+) -> Result<NavigationWrite, Error> {
+    if !valid_location(&location) {
+        return Err(Error::InvalidArgument);
+    }
+    let host = crate::hosts().get(request.host)?;
+    let write = host.begin_navigation_write(SessionToken {
+        handle: request.session,
+        epoch: request.epoch,
+    })?;
+    Ok(NavigationWrite {
+        request,
+        location,
+        write,
+    })
+}
+
+pub(crate) fn write_navigation(directory: &Path, intent: &NavigationWrite) -> Result<(), Error> {
+    navigation(directory, intent.request.clone(), None, Some(intent)).map(|_| ())
 }
 
 pub(crate) fn confirm_navigation(
@@ -417,7 +456,7 @@ fn navigation(
     directory: &Path,
     request: BridgeMetadataScope,
     legacy: Option<Option<Location>>,
-    next: Option<Location>,
+    intent: Option<&NavigationWrite>,
 ) -> Result<NavigationRead, Error> {
     let scope = Scope::open(request)?;
     let _preferences = lock(directory, app_preferences::LOCK)?;
@@ -439,7 +478,7 @@ fn navigation(
         .map(|(_, location)| location.clone());
     let can_import =
         current.is_none() && index.import_legacy && !index.imported.contains(&scope.root);
-    let next = if can_import && next.is_none() {
+    let next = if can_import && intent.is_none() {
         let old = format!("{}.navigation.json", scope.root);
         let stored = read::<Location>(directory, &old, true)?;
         if stored.is_none() && legacy.is_none() {
@@ -456,7 +495,7 @@ fn navigation(
             })
             .filter(valid_location)
     } else {
-        next
+        intent.map(|intent| intent.location.clone())
     };
     if let Some(location) = next {
         if !valid_location(&location) {
@@ -471,9 +510,12 @@ fn navigation(
         if can_import {
             index.imported.insert(scope.root.clone());
         }
-        let witness = Some((&scope, Some(scope.revision)));
+        let witness = match intent {
+            Some(intent) => MetadataPublication::Navigation(&scope, intent.write),
+            None => MetadataPublication::Document(&scope),
+        };
         preferences.navigation = Some(index);
-        persist(directory, app_preferences::INDEX, &preferences, witness)?;
+        persist(directory, app_preferences::INDEX, &preferences, Some(witness))?;
         return Ok(NavigationRead::Value(Some(location)));
     }
     let current = current
@@ -591,13 +633,30 @@ mod tests {
             };
             let update = async {
                 entered.await.unwrap();
-                write_navigation(directory, scope.clone(), location.clone()).unwrap();
+                let write = prepare_navigation(scope.clone(), location.clone()).unwrap();
+                write_navigation(directory, &write).unwrap();
                 reply
                     .send(Some("invalid obsolete snapshot".into()))
                     .unwrap();
             };
             let (restored, ()) = join!(restored, update);
-            assert!(restored.unwrap() == Some(location));
+            assert!(restored.unwrap() == Some(location.clone()));
+
+            let all = Location {
+                section: "all".into(),
+                group: None,
+            };
+            let obsolete = prepare_navigation(scope.clone(), all.clone()).unwrap();
+            let latest = prepare_navigation(scope.clone(), location.clone()).unwrap();
+            assert_eq!(write_navigation(directory, &obsolete), Err(Error::Conflict));
+            write_navigation(directory, &latest).unwrap();
+            assert_eq!(write_navigation(directory, &obsolete), Err(Error::Conflict));
+            assert_eq!(write_navigation(directory, &latest), Err(Error::Conflict));
+            assert!(confirm_navigation(directory, scope.clone(), location).unwrap());
+
+            let pending = prepare_navigation(scope, all).unwrap();
+            crate::hosts().get(owner).unwrap().lock(token.handle).unwrap();
+            assert!(write_navigation(directory, &pending).is_err());
         });
         crate::api::close_document_host(owner).unwrap();
     }

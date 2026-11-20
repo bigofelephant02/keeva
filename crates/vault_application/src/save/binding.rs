@@ -192,7 +192,7 @@ impl CoreHost {
             .ok_or(CoreError::InvalidHandle)?;
         if binding.base != identity {
             let token = binding.token;
-            let session = Self::conflict_session(&mut state, token)?;
+            let session = Self::active_session_mut(&mut state, token)?;
             if session.save_conflict.is_none() {
                 session.save_conflict = Some(crate::SaveConflict::default());
                 state.changed()?;

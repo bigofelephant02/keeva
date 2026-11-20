@@ -104,7 +104,7 @@ void main() {
     expect(sort().descending, isFalse);
   });
 
-  test('queued navigation writes skip destinations already replaced', () async {
+  test('navigation sends each new destination while an earlier write is pending', () async {
     final container = ProviderContainer.test();
     final controller = container.read(windowNavigationProvider.notifier);
     final writes = <String?>[];
@@ -128,9 +128,9 @@ void main() {
     await entered.future;
     final second = remember('obsolete');
     final third = remember('current');
+    expect(writes, ['first', 'obsolete', 'current']);
     finish.complete();
     await Future.wait([first, second, third]);
-    expect(writes, ['first', 'current']);
   });
 
   test('a location rejected at confirmation is never displayed', () async {

@@ -60,8 +60,6 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   int get locationRevision => _locationRevision;
   WindowNavigation get current => state;
 
-  Future<void> _locationWrite = Future.value();
-
   Future<void> initializeWorkspace({
     required VaultWorkspaceAccess access,
     required WorkspaceGroupList groups,
@@ -121,20 +119,17 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   Future<void> rememberLocation({
     required Future<void> Function(VaultNavigationLocation) write,
     required bool Function() isCurrent,
-  }) {
+  }) async {
     final location = state.location;
     final revision = _locationRevision;
-    final pending = _locationWrite.then((_) async {
-      if (isCurrent() && revision == _locationRevision) {
-        await write(location);
+    if (!isCurrent()) return;
+    try {
+      await write(location);
+    } on Exception {
+      if (isCurrent() && revision == _locationRevision && kDebugMode) {
+        debugPrint('[navigation] location write failed');
       }
-    });
-    _locationWrite = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return pending.catchError((Object error, StackTrace stack) {
-      if (error is! Exception) Error.throwWithStackTrace(error, stack);
-      if (!isCurrent()) return;
-      if (kDebugMode) debugPrint('[navigation] location write failed');
-    });
+    }
   }
 
   @override
