@@ -6,6 +6,7 @@ use crate::{
     recent_vaults::lock,
     workspace_metadata::{persist, read, set_navigation_enabled},
 };
+use futures::future::BoxFuture;
 use std::path::Path;
 
 const INDEX: &str = "app-preferences-v1.json";
@@ -60,7 +61,7 @@ impl Presentation {
         apply: impl Fn(
             crate::api::BridgePreferenceEffect,
             Preferences,
-        ) -> flutter_rust_bridge::DartFnFuture<bool>,
+        ) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -208,7 +209,7 @@ mod tests {
             clear_legacy_navigation: true,
         });
         let observed = AtomicUsize::new(0);
-        let first = |effect, _| -> flutter_rust_bridge::DartFnFuture<bool> {
+        let first = |effect, _| -> BoxFuture<'static, bool> {
             observed.fetch_add(1, Ordering::SeqCst);
             Box::pin(std::future::ready(matches!(effect, ClearClipboard)))
         };
@@ -217,7 +218,7 @@ mod tests {
             Err(Error::StorageUnavailable)
         );
         assert_eq!(observed.load(Ordering::SeqCst), 2);
-        let next = |effect, _| -> flutter_rust_bridge::DartFnFuture<bool> {
+        let next = |effect, _| -> BoxFuture<'static, bool> {
             assert!(matches!(effect, PublishAndClearLegacyNavigation));
             Box::pin(std::future::ready(true))
         };

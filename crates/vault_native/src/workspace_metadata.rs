@@ -7,7 +7,7 @@ use crate::{
     },
     recent_vaults::{lock, private_options, require_private_file},
 };
-use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
+use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 #[cfg(unix)]
 use std::fs::File;
@@ -176,7 +176,7 @@ static FAVORITE_COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
 pub(crate) async fn favorite_command(
     directory: &Path,
     request: BridgeMetadataScope,
-    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
     toggle: Option<String>,
 ) -> Result<Favorites, Error> {
     let _command = FAVORITE_COMMANDS.lock().await;
@@ -293,7 +293,7 @@ enum NavigationRead {
 pub(crate) async fn read_navigation(
     directory: &Path,
     request: BridgeMetadataScope,
-    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
 ) -> Result<Option<Location>, Error> {
     match navigation(directory, request.clone(), None, None)? {
         NavigationRead::Value(location) => Ok(location),

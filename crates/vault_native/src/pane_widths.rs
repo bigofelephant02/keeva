@@ -4,7 +4,7 @@ use crate::{
     recent_vaults::lock,
     workspace_metadata::{persist, read},
 };
-use flutter_rust_bridge::{DartFnFuture, for_generated::futures::lock::Mutex as AsyncMutex};
+use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use std::path::Path;
 
 const INDEX: &str = "workspace-pane-widths-v1.json";
@@ -21,7 +21,7 @@ static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
 
 pub(crate) async fn read_widths(
     directory: &Path,
-    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
 ) -> Result<State, Error> {
     let _command = COMMANDS.lock().await;
     if let Some(state) = load(directory, None)? {
