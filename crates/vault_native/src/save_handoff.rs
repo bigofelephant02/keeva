@@ -104,6 +104,8 @@ where
         {
             return Err(Failure::Code("save_unconfirmed"));
         }
+        // Recent names are optional metadata and cannot turn a saved vault into a retry.
+        let _ = crate::recent_vaults::refresh_bound_title(host, vault_application::SessionToken { handle: session, epoch });
         if !current().await {
             return Err(Failure::Code("core_4"));
         }

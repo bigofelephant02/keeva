@@ -29,17 +29,19 @@ VaultFileReference _decode(BridgeRecentVault entry) => (
 );
 
 /// Translates the platform file reference into Rust's durable record.
-class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
+class RustRecentVaults implements VaultRecentHistory {
   RustRecentVaults({
     required this.directory,
     required this.files,
     this.identifyFileReference,
+    this.recentSource,
     this.releaseFileReference,
   });
 
   final Future<String> Function() directory;
   final VaultFileReferenceAccess files;
   final Future<String> Function(String)? identifyFileReference;
+  final Future<BridgeRecentSource> Function(String)? recentSource;
   final Future<void> Function(String)? releaseFileReference;
 
   Future<List<BridgeRecentVault>> _read(String path) async {
@@ -100,21 +102,14 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
   }
 
   @override
-  Future<void> name(String reference, String title) async {
-    try {
-      await nameRecentVault(directory: await directory(), reference: reference, title: title);
-    } on BridgeReadError {
-      throw const PlatformFailure('recent_history', '暂时无法更新密码库名称。');
-    }
-  }
-
-  @override
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) async {
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format, BridgeRecentSource? source}) async {
     Object? capabilityError;
     try {
       final path = await directory();
+      final observed = source ?? await recentSource?.call(selection.selection);
       final entry = await rememberRecentVaultWithGrant(
         directory: path,
+        source: observed,
         releasesGrants: releaseFileReference != null,
         format: format,
         legacy: () async {
@@ -126,6 +121,7 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
         },
         identify: () async {
           try {
+            if (observed?.reference case final reference?) return reference;
             final identify = identifyFileReference;
             if (identify == null) {
               // TODO: Bind an exact reference lookup on hosts with releasable grants.

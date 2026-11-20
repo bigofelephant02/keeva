@@ -92,10 +92,13 @@ class MacosVaultLocations
     );
   }
 
-  Future<String> identifyFileReference(String selection) async {
-    final id = await _call<String>('identifyFileReference', {'selection': selection});
-    if (id == null || id.isEmpty) throw const PlatformFailure.reselectVault();
-    return id;
+  Future<core.BridgeRecentSource> identifyRecentSource(String selection) async {
+    final raw = await _call<Object>('identifyFileReference', {'selection': selection});
+    if (raw case {'reference': final String reference, 'host': final int host, 'source': final int source}
+        when reference.isNotEmpty && host > 0 && source > 0) {
+      return core.BridgeRecentSource(host: BigInt.from(host), source: BigInt.from(source), reference: reference);
+    }
+    throw const PlatformFailure.reselectVault();
   }
 
   Future<void> releaseFileReference(String reference) async =>

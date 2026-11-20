@@ -1832,7 +1832,9 @@ class CoreBridge {
                 result(failure(FileAccessFailure.revoked)); return
             }
             let reference = sourceID.base64EncodedString()
-            if call.method == "identifyFileReference" { result(reference); return }
+            if call.method == "identifyFileReference" {
+                result(["reference": reference, "host": host, "source": binding.source]); return
+            }
             let record: [String: Any] = [
                 "reference": reference,
                 "host": binding.host,

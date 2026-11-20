@@ -1,4 +1,5 @@
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/src/rust/api.dart' show BridgeRecentSource;
 
 VaultFileReference syntheticFileReference(String id, [String? filename]) => (
   reference: id,
@@ -31,7 +32,7 @@ class SyntheticRecentHistory implements VaultRecentHistory {
   }
 
   @override
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format}) async {
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format, BridgeRecentSource? source}) async {
     await onRemember?.call(selection.selection);
     final previous = _loaded?.where((file) => file.filename == selection.name).firstOrNull;
     return _latest = previous ?? syntheticFileReference(selection.selection, selection.name);

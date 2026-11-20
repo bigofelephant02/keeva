@@ -3,6 +3,7 @@ import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
+import '../src/rust/api.dart' show BridgeRecentSource;
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'safe_write_access.dart';
@@ -109,12 +110,7 @@ abstract interface class VaultFileReferenceAccess {
 abstract interface class VaultRecentHistory {
   Future<List<VaultFileReference>> read();
   Future<void> remove(String reference);
-  Future<VaultFileReference> remember(VaultLocation selection, {String? format});
-}
-
-/// Optional public metadata updates do not reorder the history.
-abstract interface class VaultRecentNames {
-  Future<void> name(String reference, String title);
+  Future<VaultFileReference> remember(VaultLocation selection, {String? format, BridgeRecentSource? source});
 }
 
 VaultFileReference decodeVaultFileReference(Object? raw) {

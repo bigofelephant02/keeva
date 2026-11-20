@@ -1,16 +1,64 @@
 //! Persistent, cross-platform recent-vault metadata. Host references stay opaque.
-use crate::api::{BridgeReadError as Error, BridgeRecentVault as Entry};
+use crate::api::{BridgeMetadataScope, BridgeReadError as Error, BridgeRecentVault as Entry};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs::{File, OpenOptions},
     future::Future,
     io::{ErrorKind, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
+    sync::Mutex,
 };
+use vault_application::{CoreHost, SessionToken};
 
 const LIMIT: usize = 20;
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const INDEX: &str = "recent-vaults-v1.json";
+
+#[derive(Clone)]
+struct TitleBinding {
+    source: u64,
+    directory: PathBuf,
+    reference: String,
+}
+
+static TITLE_BINDINGS: Mutex<BTreeMap<u64, TitleBinding>> = Mutex::new(BTreeMap::new());
+
+/// Bind the file reference returned for an adopted source. Subsequent unlocks
+/// and saves resolve the title target from the Rust session, never from a row.
+pub(crate) fn bind_title_source(host: u64, source: u64, directory: &Path, reference: &str) -> Result<(), Error> {
+    if !valid_reference(reference) { return Err(Error::InvalidArgument); }
+    let mut bindings = TITLE_BINDINGS.lock().map_err(|_| Error::Internal)?;
+    let state = crate::hosts().get(host)?.host_snapshot()?;
+    if !state.sources.iter().any(|entry| entry.handle == source && entry.has_snapshot) {
+        return Err(Error::StaleEpoch);
+    }
+    if let Some(previous) = bindings.get(&host) {
+        if previous.source != source || previous.reference != reference || previous.directory.as_path() != directory {
+            return Err(Error::Conflict);
+        }
+        return Ok(());
+    }
+    bindings.insert(host, TitleBinding { source, directory: directory.to_owned(), reference: reference.to_owned() });
+    Ok(())
+}
+
+pub(crate) fn forget_title_source(host: u64) {
+    TITLE_BINDINGS.lock().unwrap_or_else(|error| error.into_inner()).remove(&host);
+}
+
+pub(crate) fn refresh_bound_title(host: u64, token: SessionToken) -> Result<(), Error> {
+    let binding = TITLE_BINDINGS.lock().map_err(|_| Error::Internal)?.get(&host).cloned();
+    let Some(binding) = binding else { return Ok(()); };
+    let owner = crate::hosts().get(host)?;
+    let state = owner.host_snapshot()?;
+    if !state.sessions.iter().any(|entry| entry.handle == token.handle && entry.epoch == token.epoch
+        && entry.unlocked && entry.source == Some(binding.source)) {
+        return Err(Error::StaleEpoch);
+    }
+    name_from_session(&binding.directory, &binding.reference, BridgeMetadataScope {
+        host, session: token.handle, epoch: token.epoch,
+    })
+}
 
 pub(crate) fn private_options() -> OpenOptions {
     let mut options = OpenOptions::new();
@@ -203,6 +251,14 @@ fn load(directory: &Path) -> Result<Option<Index>, Error> {
 }
 
 fn persist(directory: &Path, index: &Index) -> Result<(), Error> {
+    persist_guarded(directory, index, None)
+}
+
+fn persist_guarded(
+    directory: &Path,
+    index: &Index,
+    session: Option<(&CoreHost, SessionToken, u64)>,
+) -> Result<(), Error> {
     let bytes = serde_json::to_vec(index).map_err(|_| Error::Internal)?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(Error::ResourceLimit);
@@ -210,9 +266,12 @@ fn persist(directory: &Path, index: &Index) -> Result<(), Error> {
     let mut staged = tempfile::NamedTempFile::new_in(directory).map_err(|_| Error::Internal)?;
     staged.write_all(&bytes).map_err(|_| Error::Internal)?;
     staged.as_file().sync_all().map_err(|_| Error::Internal)?;
-    staged
-        .persist(directory.join(INDEX))
-        .map_err(|_| Error::Internal)?;
+    let publish = || staged.persist(directory.join(INDEX)).map(|_| ()).map_err(|_| Error::Internal);
+    if let Some((host, token, revision)) = session {
+        host.publish_session_metadata(token, Some(revision), publish)?;
+    } else {
+        publish()?;
+    }
     #[cfg(unix)]
     File::open(directory)
         .and_then(|file| file.sync_all())
@@ -315,7 +374,32 @@ pub(crate) fn remove(
     Ok(())
 }
 
-pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(), Error> {
+fn name_from_session(
+    directory: &Path,
+    reference: &str,
+    scope: BridgeMetadataScope,
+) -> Result<(), Error> {
+    let host = crate::hosts().get(scope.host)?;
+    let token = SessionToken { handle: scope.session, epoch: scope.epoch };
+    let revision = host.session_revision(token)?;
+    let state = host.session_write_state(token)?;
+    if state.dirty || state.needs_recovery {
+        return Ok(());
+    }
+    let Some(title) = host.vault_name(token)? else { return Ok(()); };
+    name(directory, reference, &title, Some((&host, token, revision)))
+}
+
+fn name(
+    directory: &Path,
+    reference: &str,
+    title: &str,
+    session: Option<(&CoreHost, SessionToken, u64)>,
+) -> Result<(), Error> {
+    let title = title.trim();
+    if title.is_empty() {
+        return Ok(());
+    }
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
     let Some(entry) = index
@@ -325,14 +409,14 @@ pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(
     else {
         return Ok(());
     };
-    if entry.title.as_deref() == Some(title.as_str()) {
+    if entry.title.as_deref() == Some(title) {
         return Ok(());
     }
-    entry.title = Some(title);
+    entry.title = Some(title.to_owned());
     if !valid(entry) {
         return Err(Error::InvalidArgument);
     }
-    persist(directory, &index)
+    persist_guarded(directory, &index, session)
 }
 
 // Serialize OS grant operations across window presentations in this process.
@@ -501,6 +585,52 @@ mod tests {
             format: None,
             read_only: false,
         }
+    }
+
+    #[test]
+    fn recent_title_rejects_publication_with_a_retired_session() {
+        use vault_application::{UnlockCredentials, VaultCodec, VaultDocument};
+        use vault_domain::{CoreError, EntrySummary};
+
+        struct NamedVault;
+        impl VaultCodec for NamedVault {
+            fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
+                Ok(Box::new(Self))
+            }
+        }
+        impl VaultDocument for NamedVault {
+            fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+                Ok((0, vec![]))
+            }
+            fn vault_name(&self) -> Option<&str> {
+                Some("  Current title  ")
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        remember(directory, entry("recent", "Test.kdbx")).unwrap();
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let credentials = || UnlockCredentials { password: Some("synthetic"), keyfile: None };
+        let source = || {
+            let id = host.source_create().unwrap();
+            host.source_read_publish(host.source_read_begin(id).unwrap(), b"synthetic").unwrap();
+            id
+        };
+        let adopted = source();
+        bind_title_source(owner, adopted, directory, "recent").unwrap();
+        let foreign = host.unlock_source(&NamedVault, source(), credentials()).unwrap();
+        assert!(matches!(refresh_bound_title(owner, foreign), Err(Error::StaleEpoch)));
+        assert!(load(directory).unwrap().unwrap().entries[0].title.is_none());
+        let token = host.unlock_source(&NamedVault, adopted, credentials()).unwrap();
+        refresh_bound_title(owner, token).unwrap();
+        let revision = host.session_revision(token).unwrap();
+        host.lock(token.handle).unwrap();
+        assert!(matches!(name(directory, "recent", "Stale title", Some((&host, token, revision))), Err(Error::StaleEpoch)));
+        crate::destroy_host(owner).unwrap();
+        name(directory, "recent", "  ", None).unwrap();
+        let index = load(directory).unwrap().unwrap();
+        assert_eq!(index.entries[0].title.as_deref(), Some("Current title"));
     }
 
     #[test]
@@ -736,7 +866,7 @@ mod tests {
             .unwrap();
         file.write_all(br#"[{"reference":"a","filename":"a.kdbx","directory":null},{"reference":"b","filename":"b.kdbx","directory":null}]"#).unwrap();
         drop(file);
-        name(root, "b", "Shared vault".into()).unwrap();
+        name(root, "b", "Shared vault", None).unwrap();
         let entries = read(root, None).unwrap().unwrap();
         assert_eq!(entries[0].reference, "a");
         assert_eq!(entries[1].title.as_deref(), Some("Shared vault"));

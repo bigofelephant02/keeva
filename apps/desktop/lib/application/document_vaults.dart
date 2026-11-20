@@ -194,6 +194,11 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     isWindowActive: () => !_disposed,
     files: files,
     history: recentHistory,
+    recentSource: (selected) {
+      final binding = _adoptedSource;
+      if (binding == null || binding.selection != selected.selection) return null;
+      return core.BridgeRecentSource(host: binding.host, source: binding.source);
+    },
     selectedFormat: (selected) async {
       final binding = _adoptedSource;
       if (binding == null || binding.selection != selected.selection) return null;

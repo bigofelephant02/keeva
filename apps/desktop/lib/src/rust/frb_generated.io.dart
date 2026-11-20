@@ -746,6 +746,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_bridge_quick_unlock_observation(dynamic raw);
 
   @protected
+  BridgeRecentSource dco_decode_box_autoadd_bridge_recent_source(dynamic raw);
+
+  @protected
   BridgeRecentVault dco_decode_box_autoadd_bridge_recent_vault(dynamic raw);
 
   @protected
@@ -1267,6 +1270,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeReadOnlyReason dco_decode_bridge_read_only_reason(dynamic raw);
 
   @protected
+  BridgeRecentSource dco_decode_bridge_recent_source(dynamic raw);
+
+  @protected
   BridgeRecentStartupOutcome dco_decode_bridge_recent_startup_outcome(
     dynamic raw,
   );
@@ -1755,6 +1761,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeQuickUnlockObservation?
   dco_decode_opt_box_autoadd_bridge_quick_unlock_observation(dynamic raw);
+
+  @protected
+  BridgeRecentSource? dco_decode_opt_box_autoadd_bridge_recent_source(
+    dynamic raw,
+  );
 
   @protected
   BridgeRecentVault? dco_decode_opt_box_autoadd_bridge_recent_vault(
@@ -2269,6 +2280,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeQuickUnlockObservation
   sse_decode_box_autoadd_bridge_quick_unlock_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecentSource sse_decode_box_autoadd_bridge_recent_source(
     SseDeserializer deserializer,
   );
 
@@ -2932,6 +2948,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeRecentSource sse_decode_bridge_recent_source(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeRecentStartupOutcome sse_decode_bridge_recent_startup_outcome(
     SseDeserializer deserializer,
   );
@@ -3560,6 +3581,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeQuickUnlockObservation?
   sse_decode_opt_box_autoadd_bridge_quick_unlock_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeRecentSource? sse_decode_opt_box_autoadd_bridge_recent_source(
     SseDeserializer deserializer,
   );
 
@@ -4568,6 +4594,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_recent_source(
+    BridgeRecentSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_recent_vault(
     BridgeRecentVault self,
     SseSerializer serializer,
@@ -5384,6 +5416,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_recent_source(
+    BridgeRecentSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_recent_startup_outcome(
     BridgeRecentStartupOutcome self,
     SseSerializer serializer,
@@ -6133,6 +6171,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_quick_unlock_observation(
     BridgeQuickUnlockObservation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_recent_source(
+    BridgeRecentSource? self,
     SseSerializer serializer,
   );
 

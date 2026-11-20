@@ -706,6 +706,7 @@ Future<void> removeRecentVault({
 
 Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   required String directory,
+  BridgeRecentSource? source,
   required bool releasesGrants,
   String? format,
   required FutureOr<List<BridgeRecentVault>?> Function() legacy,
@@ -714,6 +715,7 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   required FutureOr<bool> Function(String) release,
 }) => RustLib.instance.api.crateApiRememberRecentVaultWithGrant(
   directory: directory,
+  source: source,
   releasesGrants: releasesGrants,
   format: format,
   legacy: legacy,
@@ -724,16 +726,6 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
 
 int documentSnapshotLimit() =>
     RustLib.instance.api.crateApiDocumentSnapshotLimit();
-
-Future<void> nameRecentVault({
-  required String directory,
-  required String reference,
-  required String title,
-}) => RustLib.instance.api.crateApiNameRecentVault(
-  directory: directory,
-  reference: reference,
-  title: title,
-);
 
 BridgeClipboardWindow prepareClipboardWindow({
   required BigInt now,
@@ -4552,6 +4544,30 @@ enum BridgeReadOnlyReason {
   noStorageSource,
   readOnlySource,
   writePermissionRequired,
+}
+
+class BridgeRecentSource {
+  final BigInt host;
+  final BigInt source;
+  final String? reference;
+
+  const BridgeRecentSource({
+    required this.host,
+    required this.source,
+    this.reference,
+  });
+
+  @override
+  int get hashCode => host.hashCode ^ source.hashCode ^ reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeRecentSource &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          source == other.source &&
+          reference == other.reference;
 }
 
 enum BridgeRecentStartupOutcome {

@@ -64,6 +64,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required VaultSelectionAccess<T> files,
     VaultRecentHistory? history,
     Future<String?> Function(T)? selectedFormat,
+    handoff.BridgeRecentSource? Function(T)? recentSource,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function()) prepareReplacement,
     FutureOr<void> Function(T, bool Function(), CommitVaultSelection)? adopt,
@@ -79,7 +80,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   }) => VaultOpenFlow<T>(
     files: files,
     history: history,
-    selectedTitle: () => session.vaultTitle,
+    recentSource: recentSource,
     selectedFormat: selectedFormat,
     resolveCreated: resolveCreated,
     prepareReplacement: prepareReplacement,
@@ -107,7 +108,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required VaultSelectionAccess<T> files,
     VaultRecentHistory? history,
     Future<String?> Function(T)? selectedFormat,
-    String? Function()? selectedTitle,
+    handoff.BridgeRecentSource? Function(T)? recentSource,
     required Future<T> Function(VaultLocation) resolveCreated,
     required Future<bool> Function(bool Function() isCurrent) prepareReplacement,
     FutureOr<void> Function(
@@ -132,7 +133,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required void Function(String) onRememberFailure,
   }) : _files = files,
        _history = history,
-       _selectedTitle = selectedTitle,
+       _recentSource = recentSource,
        _selectedFormat = selectedFormat,
        _resolveCreated = resolveCreated,
        _prepareReplacement = prepareReplacement,
@@ -155,7 +156,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   final VaultSelectionAccess<T> _files;
   final VaultRecentHistory? _history;
-  final String? Function()? _selectedTitle;
+  final handoff.BridgeRecentSource? Function(T)? _recentSource;
   final Future<String?> Function(T)? _selectedFormat;
   final Future<T> Function(VaultLocation) _resolveCreated;
   final Future<bool> Function(bool Function()) _prepareReplacement;
@@ -199,16 +200,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     if (operation < 0) return;
     final request = ++_recentRequest;
     try {
-      final current = _currentRecent;
-      final title = _selectedTitle?.call();
-      if (history is VaultRecentNames && current != null &&
-          current.selection == _retainedSelection() && title != null && title.trim().isNotEmpty) {
-        try {
-          await (history as VaultRecentNames).name(current.file.reference, title.trim());
-        } on PlatformFailure {
-          // Still show the existing history if the metadata update fails.
-        }
-      }
       final files = await history.read();
       if (request != _recentRequest || operation != _windowOperation()) return;
       _publishRecent(files);
@@ -508,7 +499,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       if (history == null) return;
       final format = await _selectedFormat?.call(selected);
       if (!current()) return;
-      final file = await history.remember(selected, format: format);
+      final file = await history.remember(selected, format: format, source: _recentSource?.call(selected));
       if (current()) {
         _currentRecent = (selection: id, file: file);
         await refreshRecent();

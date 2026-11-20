@@ -247,7 +247,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         directory: () =>
             _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
         files: files,
-        identifyFileReference: files.identifyFileReference,
+        recentSource: files.identifyRecentSource,
         releaseFileReference: files.releaseFileReference,
       ),
       runtime: const MacosCoreRuntime(channel),

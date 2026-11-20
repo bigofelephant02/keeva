@@ -613,6 +613,7 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
 }
 
 fn retire_host_capabilities(handle: u64) {
+    recent_vaults::forget_title_source(handle);
     #[cfg(all(unix, feature = "local-product"))]
     scoped_source_handoff::forget_host(handle);
     attachment_handoff::revoke(handle, None);

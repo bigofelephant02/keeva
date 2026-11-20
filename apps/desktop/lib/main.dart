@@ -3626,6 +3626,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     staged: staged,
                   );
                 if (result == MutationSaveResult.saved) {
+                  unawaited(openingFlow.refreshRecent());
                   return const VaultSettingsSaveResult(
                     saved: true,
                     staged: true,

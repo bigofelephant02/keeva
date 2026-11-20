@@ -2660,6 +2660,12 @@ pub struct BridgeRecentVault {
     pub read_only: bool,
 }
 
+pub struct BridgeRecentSource {
+    pub host: u64,
+    pub source: u64,
+    pub reference: Option<String>,
+}
+
 pub enum BridgeLegacyReferenceFormat { LocalPaths, ContentUris }
 
 pub async fn import_legacy_file_references(
@@ -2710,6 +2716,7 @@ pub async fn remove_recent_vault(
 
 pub async fn remember_recent_vault_with_grant(
     directory: String,
+    source: Option<BridgeRecentSource>,
     releases_grants: bool,
     format: Option<String>,
     legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
@@ -2720,7 +2727,7 @@ pub async fn remember_recent_vault_with_grant(
     let path = std::path::Path::new(&directory);
     // A missing legacy index cannot prevent recording a new usable file.
     super::recent_vaults::read_with_legacy(path, legacy).await?;
-    super::recent_vaults::remember_with_grant(
+    let entry = super::recent_vaults::remember_with_grant(
         directory.as_ref(),
         identify,
         retain,
@@ -2728,20 +2735,19 @@ pub async fn remember_recent_vault_with_grant(
         releases_grants,
         format,
     )
-    .await
+    .await?;
+    if let Some(source) = source {
+        if source.reference.as_ref().is_some_and(|reference| reference != &entry.reference) {
+            return Err(BridgeReadError::Conflict);
+        }
+        super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)?;
+    }
+    Ok(entry)
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn document_snapshot_limit() -> u32 {
     vault_application::storage::MAX_SNAPSHOT_BYTES as u32
-}
-
-pub fn name_recent_vault(
-    directory: String,
-    reference: String,
-    title: String,
-) -> Result<(), BridgeReadError> {
-    super::recent_vaults::name(directory.as_ref(), &reference, title)
 }
 
 pub struct BridgeClipboardWindow {

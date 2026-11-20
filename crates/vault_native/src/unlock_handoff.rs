@@ -439,6 +439,9 @@ where
     }
     let state = owned.as_mut().ok_or(BridgeReadError::Internal)?;
     state.committed = true;
+    let _ = crate::recent_vaults::refresh_bound_title(host, vault_application::SessionToken {
+        handle: state.unlock.session_handle, epoch: state.unlock.epoch,
+    });
     Ok(state.result())
 }
 
