@@ -938,6 +938,7 @@ impl zeroize::Zeroize for BridgeDraftMutationField {
     }
 }
 
+#[derive(Default)]
 pub struct BridgeDraftWorkspaceSubmission {
     pub id: Option<String>,
     pub group: Option<String>,
@@ -950,7 +951,116 @@ pub struct BridgeDraftWorkspaceSubmission {
     pub removed_attachments: Vec<String>,
 }
 
-pub fn commit_workspace_draft(
+impl zeroize::Zeroize for BridgeDraftWorkspaceSubmission {
+    fn zeroize(&mut self) {
+        for field in &mut self.fields {
+            zeroize::Zeroize::zeroize(field);
+        }
+    }
+}
+
+pub struct BridgeDraftCommitResult {
+    pub receipt: Option<BridgeEntryWorkspaceResult>,
+    pub save_error: Option<BridgeSaveError>,
+    pub grant_error: Option<BridgeWorkspaceGrantError>,
+    pub failure: Option<String>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn run_draft_workspace_commit(
+    session: BridgeEditingSessionIdentity,
+    revision: u64,
+    draft: BridgeDraftWorkspaceSubmission,
+    retained: Option<BridgeSafeSaveRequest>,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+    current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeDraftCommitResult {
+    let mut draft = zeroize::Zeroizing::new(draft);
+    let mut result = BridgeDraftCommitResult {
+        receipt: None,
+        save_error: None,
+        grant_error: None,
+        failure: None,
+    };
+    if !current().await {
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+        return result;
+    }
+    if !draft.attachment_tokens.is_empty() && retained.is_none() {
+        result.failure = Some("attachment_unavailable".into());
+        return result;
+    }
+    let (host, session, epoch) = (session.host, session.session, session.epoch);
+    if let Err(issue) = prepare_workspace_mutation(
+        host,
+        session,
+        epoch,
+        Some(revision),
+        true,
+        selection,
+        select_grant,
+        adopt_grant,
+        close_grant,
+        &current,
+    )
+    .await
+    {
+        result.grant_error = Some(issue);
+        return result;
+    }
+    let retirement = BridgeAttachmentRetirementScope {
+        host,
+        session,
+        epoch,
+    };
+    if crate::attachment_handoff::retry(retirement).await.is_err() {
+        result.failure = Some("attachment_unavailable".into());
+        return result;
+    }
+    if !current().await {
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+        return result;
+    }
+    let opened = match retained {
+        Some(request) => BridgeSaveScopeReply {
+            request: Some(request),
+            failure: None,
+        },
+        None => open().await,
+    };
+    if !current().await {
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+    } else if let Some(issue) = opened.failure {
+        result.failure = Some(issue);
+    } else if let Some(request) = opened.request.filter(|request| {
+        (request.host_handle, request.session_handle, request.epoch) == (host, session, epoch)
+            && request.writer != 0
+            && request.registration != 0
+    }) {
+        match commit_workspace_draft(request, revision, std::mem::take(&mut *draft)) {
+            Ok(receipt) => result.receipt = Some(receipt),
+            Err(issue) => result.save_error = Some(issue),
+        }
+    } else {
+        result.failure = Some("save_scope_invalid".into());
+    }
+    if retained.is_none() && !close().await {
+        if crate::attachment_handoff::defer_close(retirement, Box::new(close)).is_err() {
+            let _ = observe_session_mutation(host, session, epoch, None, true);
+        }
+        result
+            .failure
+            .get_or_insert_with(|| "save_scope_unavailable".into());
+    }
+    result
+}
+
+fn commit_workspace_draft(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,
     draft: BridgeDraftWorkspaceSubmission,

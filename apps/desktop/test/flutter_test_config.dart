@@ -67,7 +67,46 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeEntryWorkspaceResult> crateApiCommitWorkspaceDraft({
+  Future<frb.BridgeDraftCommitResult> crateApiRunDraftWorkspaceCommit({
+    required frb.BridgeEditingSessionIdentity session,
+    required BigInt revision,
+    required frb.BridgeDraftWorkspaceSubmission draft,
+    frb.BridgeSafeSaveRequest? retained,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() current,
+  }) async {
+    if (!await current()) return const frb.BridgeDraftCommitResult(grantError: frb.BridgeWorkspaceGrantError.revoked);
+    if (draft.attachmentTokens.isNotEmpty && retained == null) {
+      return const frb.BridgeDraftCommitResult(failure: 'attachment_unavailable');
+    }
+    try {
+      await crateApiPrepareWorkspaceMutation(
+        hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+        expectedRevision: revision, requireClean: true, selection: selection,
+        selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: current,
+      );
+    } on frb.BridgeWorkspaceGrantError catch (error) {
+      return frb.BridgeDraftCommitResult(grantError: error);
+    }
+    try {
+      final scope = retained != null ? frb.BridgeSaveScopeReply(request: retained) : await open();
+      if (!await current()) return const frb.BridgeDraftCommitResult(grantError: frb.BridgeWorkspaceGrantError.revoked);
+      if (scope.request == null) return frb.BridgeDraftCommitResult(failure: scope.failure ?? 'save_scope_invalid');
+      final receipt = await _commitWorkspaceDraft(request: scope.request!, expectedRevision: revision, draft: draft);
+      return frb.BridgeDraftCommitResult(receipt: receipt);
+    } on frb.BridgeSaveError catch (error) {
+      return frb.BridgeDraftCommitResult(saveError: error);
+    } finally {
+      if (retained == null) await close();
+    }
+  }
+
+  Future<frb.BridgeEntryWorkspaceResult> _commitWorkspaceDraft({
     required frb.BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
     required frb.BridgeDraftWorkspaceSubmission draft,

@@ -4,6 +4,9 @@ import '../application/draft_submission.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
+import '../platform/editing_authorization_access.dart';
+import 'editing_authorization.dart' show WorkspaceGrantPort;
+import 'session_write_state.dart' show workspaceGrantException;
 import 'safe_save.dart';
 
 class WorkspaceCommitReceipt {
@@ -12,10 +15,6 @@ class WorkspaceCommitReceipt {
   final String entryId;
 }
 
-PlatformException _unconfirmed() => PlatformException(
-  code: 'workspace_unconfirmed',
-  message: '无法确认提交结果，请关闭后重新打开密码库核对',
-);
 void _current(bool Function() current) {
   if (!current())
     throw PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁');
@@ -51,33 +50,59 @@ Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   DraftSubmission submission, {
   required SafeWriteAccess access,
   required bool Function() isCurrent,
+  EditingAuthorizationAccess? editingGrant,
   SafeWriteScope? retainedScope,
   void Function(WorkspaceCommitReceipt)? onCommitted,
 }) async {
-  Future<WorkspaceCommitReceipt> submit() async {
-    final scope = retainedScope ?? await prepareSafeWriteScope(
-      session,
-      isCurrent: isCurrent,
-      access: access,
-    );
-    final receipt = await _commitEntryWorkspace(
-      session,
-      submit: () => frb.commitWorkspaceDraft(
-        request: scope.request,
-        expectedRevision: BigInt.from(expectedRevision),
-        draft: _workspacePayload(submission),
-      ),
-      scope: scope,
-      isCurrent: isCurrent,
-    );
-    if (isCurrent()) onCommitted?.call(receipt);
+  final grant = WorkspaceGrantPort(editingGrant, session);
+  Object? scopeFailure;
+  final result = await frb.runDraftWorkspaceCommit(
+    session: frb.BridgeEditingSessionIdentity(host: BigInt.from(session.host),
+        session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch)),
+    revision: BigInt.from(expectedRevision), draft: _workspacePayload(submission),
+    retained: retainedScope?.request,
+    selection: editingGrant == null ? null : session.selection,
+    selectGrant: grant.select, adoptGrant: grant.adopt, closeGrant: grant.close,
+    current: isCurrent,
+    open: () async {
+      try {
+        return frb.BridgeSaveScopeReply(request: (await access.scope(session)).request);
+      } catch (error) {
+        scopeFailure = error;
+        return frb.BridgeSaveScopeReply(failure: error is PlatformException
+            ? error.code : 'save_scope_unavailable');
+      }
+    },
+    close: () async {
+      try {
+        await access.close(session);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+  );
+  _current(isCurrent);
+  if (result.receipt case final accepted?) {
+    final receipt = WorkspaceCommitReceipt(accepted.state.revision.toInt(), accepted.entryId);
+    // Rust keeps an accepted revision when closing its borrowed scope fails.
+    onCommitted?.call(receipt);
     return receipt;
   }
-  final receipt = retainedScope != null
-      ? await submit()
-      : await withWriteAccess(session, access, submit);
-  _current(isCurrent);
-  return receipt;
+  if (result.grantError case final issue?) {
+    if (issue == frb.BridgeWorkspaceGrantError.unavailable && grant.unavailable != null) {
+      throw grant.unavailable!;
+    }
+    throw workspaceGrantException(issue, '密码库状态已改变，请重新打开后重试。');
+  }
+  if (result.saveError case final issue?) throw saveError(issue);
+  if (scopeFailure case final issue?) throw issue;
+  throw PlatformException(
+    code: result.failure ?? 'workspace_unconfirmed',
+    message: result.failure == 'attachment_unavailable'
+        ? '附件暂存授权已失效，请移除后重新添加附件。'
+        : '无法确认编辑结果，请重新打开密码库核对。',
+  );
 }
 
 frb.BridgeDraftWorkspaceSubmission _workspacePayload(DraftSubmission submission) {
@@ -103,27 +128,4 @@ frb.BridgeDraftWorkspaceSubmission _workspacePayload(DraftSubmission submission)
     attachmentTokens: submission.attachmentTokens,
     removedAttachments: submission.removedAttachments,
   );
-}
-
-Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
-  BridgeUnlockState session, {
-  required Future<frb.BridgeEntryWorkspaceResult> Function() submit,
-  required SafeWriteScope scope,
-  required bool Function() isCurrent,
-}) async {
-  _current(isCurrent);
-  scope.requireSession(session);
-  try {
-    final result = await submit();
-    _current(isCurrent);
-    return WorkspaceCommitReceipt(result.state.revision.toInt(), result.entryId);
-  } on frb.BridgeSaveError catch (error) {
-    throw saveError(error);
-  } on UnimplementedError {
-    rethrow;
-  } on PlatformException {
-    rethrow;
-  } catch (_) {
-    throw _unconfirmed();
-  }
 }
