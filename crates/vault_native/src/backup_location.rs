@@ -16,9 +16,21 @@ const INDEX: &str = "backup-location-v1";
 const LOCK: &str = "backup-location.lock";
 pub(crate) const MAX_REFERENCE: usize = 1024 * 1024 + 65536;
 
+#[cfg(any(windows, test))]
 pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
     load_locked(directory)
+}
+
+pub(crate) fn load_committed(directory: &Path) -> Result<Vec<u8>, Status> {
+    let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    load_committed_locked(directory)
+}
+
+fn load_committed_locked(directory: &Path) -> Result<Vec<u8>, Status> {
+    let reference = load_locked(directory)?;
+    sync_directory(directory)?;
+    Ok(reference)
 }
 
 /// Read a legacy platform reference only when the Rust record is missing.
@@ -26,14 +38,14 @@ pub(crate) fn open(
     directory: &Path,
     read_legacy: impl FnOnce() -> Result<Vec<u8>, Status>,
 ) -> Result<Vec<u8>, Status> {
-    match load(directory) {
+    match load_committed(directory) {
         Err(Status::NotFound) => {}
         result => return result,
     }
     // Do not hold a filesystem lock across a callback into the OS adapter.
     let legacy = read_legacy();
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
-    match load_locked(directory) {
+    match load_committed_locked(directory) {
         Err(Status::NotFound) => {}
         result => return result,
     }
@@ -90,11 +102,27 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
     staged
         .persist(path)
         .map_err(|_| Status::StorageUnavailable)?;
+    sync_directory(directory)?;
+    Ok(())
+}
+
+fn sync_directory(directory: &Path) -> Result<(), Status> {
+    #[cfg(all(test, unix))]
+    if FAIL_DIRECTORY_SYNC.with(|fail| fail.replace(false)) {
+        return Err(Status::CommitUncertain);
+    }
     #[cfg(unix)]
     File::open(directory)
         .and_then(|file| file.sync_all())
-        .map_err(|_| Status::StorageUnavailable)?;
+        .map_err(|_| Status::CommitUncertain)?;
+    #[cfg(not(unix))]
+    let _ = directory;
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+thread_local! {
+    static FAIL_DIRECTORY_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The selected directory cannot change while a save holds a lease. Hosts
@@ -307,7 +335,12 @@ fn select_locked(directory: &Path, reference: &[u8]) -> Result<(), Status> {
     let previous = read();
     let write = save_locked(directory, reference, false);
     match read() {
-        Ok(Some(actual)) if actual == reference => Ok(()),
+        Ok(Some(actual)) if actual == reference => {
+            if matches!(write, Err(Status::CommitUncertain)) {
+                return Err(Status::CommitUncertain);
+            }
+            Ok(())
+        }
         Ok(actual) if previous.as_ref().is_ok_and(|before| before == &actual) => {
             write.and(Err(Status::CommitUncertain))
         }
@@ -318,6 +351,33 @@ fn select_locked(directory: &Path, reference: &[u8]) -> Result<(), Status> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_visible_backup_location_stays_unconfirmed_until_directory_sync_succeeds() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let state = SelectionState::new();
+        select(directory, b"previous-reference", || Ok(())).unwrap();
+
+        FAIL_DIRECTORY_SYNC.with(|fail| fail.set(true));
+        assert_eq!(
+            state.change(|| select(directory, b"next-reference", || Ok(()))),
+            Err(Status::CommitUncertain)
+        );
+        assert_eq!(load(directory).unwrap(), b"next-reference");
+        assert_eq!(state.transition(4, 0, 0), Err(Status::CommitUncertain));
+
+        FAIL_DIRECTORY_SYNC.with(|fail| fail.set(true));
+        assert_eq!(
+            state.recover(|_| load_committed(directory).map(|_| ())),
+            Err(Status::CommitUncertain)
+        );
+        assert!(!state.can_change());
+        state.recover(|_| load_committed(directory).map(|_| ())).unwrap();
+        assert!(state.can_change());
+        assert_eq!(load_committed(directory).unwrap(), b"next-reference");
+    }
 
     #[test]
     fn uncertain_initial_import_reconciles_under_the_same_reservation() {

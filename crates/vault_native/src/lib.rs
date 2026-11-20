@@ -341,7 +341,7 @@ pub unsafe extern "C" fn kl_select_legacy_navigation(
     })
 }
 
-/// Read the selected directory reference. Zero bytes designate the default.
+/// Read the committed directory reference. Zero bytes designate the default.
 /// # Safety
 /// The directory must be readable UTF-8 and output storage must not alias it.
 #[unsafe(no_mangle)]
@@ -361,7 +361,7 @@ pub unsafe extern "C" fn kl_backup_location_read(
             || {
                 let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
                     .map_err(|_| Status::InvalidArgument)?;
-                backup_location::load(path.as_ref())
+                backup_location::load_committed(path.as_ref())
             },
         )
     })

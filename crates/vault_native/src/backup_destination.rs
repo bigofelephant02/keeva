@@ -71,7 +71,7 @@ fn reference(app: &Path) -> Result<Vec<u8>, Status> {
     }
 }
 fn reconcile(state: &SelectionState, app: &Path) -> Result<(), Status> {
-    state.recover(|_| backup_location::load(app).map(|_| ()))
+    state.recover(|_| backup_location::load_committed(app).map(|_| ()))
 }
 fn root(
     backend: &impl DestinationBackend,

@@ -276,6 +276,7 @@ uint32_t kl_select_legacy_navigation(const uint8_t *payload, size_t length,
     const uint8_t *source_id32, uint8_t *out, size_t capacity, size_t *out_len);
 /* Read/write the opaque backup location reference. An empty reference selects the
  * application default. KL_NOT_FOUND on read requests migration of a legacy store.
+ * KL_COMMIT_UNCERTAIN indicates that the reference's durability is unconfirmed.
  * migrate_only=1 never replaces an existing selection. Inputs and outputs may not alias. */
 uint32_t kl_backup_location_read(const uint8_t *directory, size_t directory_len,
                                  uint8_t *buffer, size_t capacity, size_t *out_len);
