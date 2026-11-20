@@ -4,6 +4,7 @@ import 'package:keeplune/platform/rust_pane_widths.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/platform/android_documents.dart';
 import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
@@ -347,12 +348,30 @@ void main() {
     },
   );
   test('release accepts an already retired exact selection', () async {
+    var macosReleased = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'closeSelection');
       expect(call.arguments, {'selection': 'old'});
-      return false;
+      final released = !macosReleased;
+      macosReleased = true;
+      return released;
     });
     await adapter.release('old');
+    await adapter.release('old');
+
+    const androidChannel = MethodChannel('dev.keeplune/documents');
+    const android = AndroidDocumentFiles();
+    var androidReleased = false;
+    messenger.setMockMethodCallHandler(androidChannel, (call) async {
+      expect(call.method, 'release');
+      expect(call.arguments, {'id': 'old'});
+      final released = !androidReleased;
+      androidReleased = true;
+      return released;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(androidChannel, null));
+    await android.release('old');
+    await android.release('old');
   });
   test(
     'macOS creation returns the same prepared location contract as opening',

@@ -61,7 +61,8 @@ abstract class PreparedVaultLocation extends VaultLocation {
   Future<void> adopt();
 }
 
-/// Both boolean replies confirm the exact selection is no longer owned.
+/// True confirms release. False confirms the exact selection is already absent.
+/// A failed or unconfirmed platform cleanup must surface as a channel error.
 void confirmSelectionRelease(Object? reply) {
   if (reply is! bool) {
     throw const PlatformFailure('invalid', '无法确认文件授权是否已释放');

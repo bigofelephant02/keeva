@@ -4205,6 +4205,60 @@ mod tests {
     }
 
     #[test]
+    fn cancelled_selection_release_preserves_the_exact_reference_before_admission() {
+        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+
+        let owner = super::BridgeSelectionRetirements::new();
+        for wait_for_serial in [true, false] {
+            let serial = wait_for_serial.then(|| futures::executor::block_on(owner.serial.lock()));
+            let mut release = Box::pin(owner.release(
+                "synthetic-reference".into(),
+                |_| Box::pin(pending()),
+                |_| panic!("retained-state admission has not finished"),
+            ));
+            assert!(release.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            drop(release);
+            drop(serial);
+            let intent = owner.selection_intent(false, None, None).unwrap().unwrap();
+            let calls = std::cell::Cell::new(0);
+            let retried = futures::executor::block_on(owner.prepare_replacement(
+                intent, None, || Box::pin(ready(true)), |_| Box::pin(ready(false)),
+                |reference| {
+                    assert_eq!(reference, "synthetic-reference");
+                    calls.set(calls.get() + 1);
+                    Box::pin(ready(true))
+                },
+                || Box::pin(ready(true)),
+            ));
+            assert_eq!(retried, Ok(true));
+            assert_eq!(calls.get(), 1);
+            assert!(owner.pending.lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn cancelled_replacement_queues_the_picker_reference_until_adoption_replies() {
+        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+
+        let owner = super::BridgeSelectionRetirements::new();
+        let intent = owner.selection_intent(false, None, None).unwrap().unwrap();
+        let mut open = Box::pin(owner.open_replacement(
+            intent, None, || Box::pin(ready(true)), |_| Box::pin(ready(false)),
+            |_| panic!("no reference to release before the picker"),
+            || Box::pin(ready(true)), |_| Box::pin(ready(true)),
+            || Box::pin(ready(Some("synthetic-picker".into()))),
+            |reference| {
+                assert_eq!(reference, "synthetic-picker");
+                Box::pin(pending())
+            },
+        ));
+        assert!(open.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        assert!(owner.pending.lock().unwrap().is_empty());
+        drop(open);
+        assert_eq!(owner.pending.lock().unwrap().iter().next().map(String::as_str), Some("synthetic-picker"));
+    }
+
+    #[test]
     fn typed_snapshot_resolves_explicit_host_and_rejects_removed_handle() {
         let first = super::super::hosts().create().unwrap();
         let second = super::super::hosts().create().unwrap();
@@ -7163,6 +7217,28 @@ pub struct BridgeSelectionRetirements {
     serial: futures::lock::Mutex<()>,
 }
 
+/// Keep an exact reference if its operation stops before transferring ownership
+/// or handing the release to the serialized retirement queue.
+struct PendingSelection<'a> {
+    owner: &'a BridgeSelectionRetirements,
+    selection: Option<&'a str>,
+}
+
+impl PendingSelection<'_> {
+    fn queue(&mut self) {
+        if let Some(selection) = self.selection.take() {
+            self.owner.pending.lock().unwrap_or_else(|error| error.into_inner())
+                .insert(selection.to_owned());
+        }
+    }
+
+    fn settle(&mut self) { self.selection = None; }
+}
+
+impl Drop for PendingSelection<'_> {
+    fn drop(&mut self) { self.queue(); }
+}
+
 impl BridgeSelectionRetirements {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
@@ -7281,14 +7357,19 @@ impl BridgeSelectionRetirements {
         let Some(selection) = choose().await else {
             return Ok(false);
         };
+        let mut pending = PendingSelection { owner: self, selection: Some(&selection) };
         if !self.selection_current(intent, startup) || !current().await {
-            if self.release(selection, retained, release).await == Some(false) {
+            let released = self.release(selection.clone(), retained, release).await;
+            pending.settle();
+            if released == Some(false) {
                 return Err(BridgeReadError::RetirementUnconfirmed);
             }
             return Ok(false);
         }
-        // The selected-source handoff owns retirement once adoption starts.
-        Ok(adopt(selection).await && self.selection_current(intent, startup) && current().await)
+        // A completed selected-source handoff has handled the exact reference.
+        let adopted = adopt(selection.clone()).await;
+        pending.settle();
+        Ok(adopted && self.selection_current(intent, startup) && current().await)
     }
 
     pub async fn prepare_replacement(
@@ -7323,15 +7404,15 @@ impl BridgeSelectionRetirements {
         retained: impl Fn(String) -> DartFnFuture<bool>,
         release: impl Fn(String) -> DartFnFuture<bool>,
     ) -> Option<bool> {
+        let pending = PendingSelection { owner: self, selection: Some(&selection) };
         let _guard = self.serial.lock().await;
+        let mut pending = pending;
         if retained(selection.clone()).await {
+            pending.settle();
             return None;
         }
-        self.pending
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .insert(selection.clone());
-        self.release_one(selection, &retained, &release).await
+        pending.queue();
+        self.release_one(selection.clone(), &retained, &release).await
     }
 
     async fn retry(
