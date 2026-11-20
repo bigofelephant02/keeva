@@ -1267,17 +1267,19 @@ class CoreBridge {
             } catch { location.access.shutdown(); throw error }
         } catch { result(failure(error)) }
     }
+    private enum CreationGrantSource: String {
+        case current, saved, selectedDirectory
+    }
+
     private func renewCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["host", "request", "attempt", "source"]), let source = args["source"] as? String,
+        guard Set(args.keys) == Set(["host", "request", "attempt", "source"]),
+              let rawSource = args["source"] as? String,
+              let source = CreationGrantSource(rawValue: rawSource),
               let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
               args["attempt"] as? String == choice.attempt,
               let request = args["request"] as? UInt64, request != 0,
               choice.selection == selectionID, choice.generation == generation else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
-        }
-        if source == "current" {
-            result(choice.location.access.isCurrent(choice.location.capability) ? creationTransport(choice) : nil)
-            return
         }
         do {
             func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
@@ -1291,7 +1293,10 @@ class CoreBridge {
             }
             let location: NewLocation
             switch source {
-            case "saved":
+            case .current:
+                result(choice.location.access.isCurrent(choice.location.capability) ? creationTransport(choice) : nil)
+                return
+            case .saved:
                 do { location = try open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) }
                 catch let error as FileAccessFailure {
                     let code: String
@@ -1304,7 +1309,7 @@ class CoreBridge {
                     }
                     result(FlutterError(code: code, message: nil, details: nil)); return
                 }
-            case "selectedDirectory":
+            case .selectedDirectory:
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
                 let panel = NSOpenPanel(); panel.title = "允许保存密码库"
                 panel.message = "重新选择密码库所在文件夹，以便继续保存。"
@@ -1314,7 +1319,6 @@ class CoreBridge {
                 guard let directory = panel.url else { throw FileAccessFailure.unavailable }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                 location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
-            default: throw FileAccessFailure.invalidGrant
             }
             do {
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
