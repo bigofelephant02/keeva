@@ -45,8 +45,10 @@ class AndroidDocumentFiles implements DocumentFiles, DocumentRecoveryAccess, Vau
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async =>
-      decodeVaultFileReference(await _invoke('retainFileReference', {'id': selection}));
+  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference}) async =>
+      decodeVaultFileReference(await _invoke('retainFileReference', {
+        'id': selection, 'reference': expectedReference,
+      }));
 
   @override
   Future<List<VaultFileReference>> legacyFileReferences() async =>

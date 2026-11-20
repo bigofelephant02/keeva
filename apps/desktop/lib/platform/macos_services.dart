@@ -66,9 +66,10 @@ class MacosVaultLocations
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async {
+  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference}) async {
     final raw = await _call<Object>('retainFileReference', {
       'selection': selection,
+      'reference': expectedReference,
     });
     final file = decodeVaultFileReference(raw);
     String? format;

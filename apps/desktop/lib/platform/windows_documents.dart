@@ -45,7 +45,7 @@ class WindowsDocumentFiles
   Future<void> release(String selection) async {}
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async {
+  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference}) async {
     final String reference;
     try {
       reference = await File(selection).resolveSymbolicLinks();

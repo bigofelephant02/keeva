@@ -1226,7 +1226,7 @@ abstract class RustLibApi extends BaseApi {
     String? format,
     required FutureOr<List<BridgeRecentVault>?> Function() legacy,
     required FutureOr<String?> Function() identify,
-    required FutureOr<BridgeRecentVault?> Function() retain,
+    required FutureOr<BridgeRecentVault?> Function(String?) retain,
     required FutureOr<bool> Function(String) release,
   });
 
@@ -9397,7 +9397,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     String? format,
     required FutureOr<List<BridgeRecentVault>?> Function() legacy,
     required FutureOr<String?> Function() identify,
-    required FutureOr<BridgeRecentVault?> Function() retain,
+    required FutureOr<BridgeRecentVault?> Function(String?) retain,
     required FutureOr<bool> Function(String) release,
   }) {
     return handler.executeNormal(
@@ -9419,7 +9419,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             identify,
             serializer,
           );
-          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+          sse_encode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
             retain,
             serializer,
           );
@@ -12311,42 +12311,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int)
-  encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-    FutureOr<BridgeRecentVault?> Function() raw,
-  ) {
-    return (callId) async {
-      Box<BridgeRecentVault?>? rawOutput;
-      Box<AnyhowException>? rawError;
-      try {
-        rawOutput = Box(await raw());
-      } catch (e, s) {
-        rawError = Box(AnyhowException("$e\n\n$s"));
-      }
-
-      final serializer = SseSerializer(generalizedFrbRustBinding);
-      assert((rawOutput != null) ^ (rawError != null));
-      if (rawOutput != null) {
-        serializer.buffer.putUint8(0);
-        sse_encode_opt_box_autoadd_bridge_recent_vault(
-          rawOutput.value,
-          serializer,
-        );
-      } else {
-        serializer.buffer.putUint8(1);
-        sse_encode_AnyhowException(rawError!.value, serializer);
-      }
-      final output = serializer.intoRaw();
-
-      generalizedFrbRustBinding.dartFnDeliverOutput(
-        callId: callId,
-        ptr: output.ptr,
-        rustVecLen: output.rustVecLen,
-        dataLen: output.dataLen,
-      );
-    };
-  }
-
-  Future<void> Function(int)
   encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
     FutureOr<BridgeRecoveryDisposition?> Function() raw,
   ) {
@@ -13140,6 +13104,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
         sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    FutureOr<BridgeRecentVault?> Function(String?) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_opt_String(rawArg0);
+
+      Box<BridgeRecentVault?>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_opt_box_autoadd_bridge_recent_vault(
+          rawOutput.value,
+          serializer,
+        );
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -14074,15 +14076,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  FutureOr<BridgeRecentVault?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    throw UnimplementedError('');
-  }
-
-  @protected
   FutureOr<BridgeRecoveryDisposition?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
     dynamic raw,
@@ -14282,6 +14275,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<bool> Function(List<String>)
   dco_decode_DartFn_Inputs_list_String_Output_bool_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<BridgeRecentVault?> Function(String?)
+  dco_decode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -23170,21 +23172,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-    FutureOr<BridgeRecentVault?> Function() self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_DartOpaque(
-      encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-        self,
-      ),
-      serializer,
-    );
-  }
-
-  @protected
-  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
     FutureOr<BridgeRecoveryDisposition?> Function() self,
     SseSerializer serializer,
@@ -23509,6 +23496,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs_list_String_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    FutureOr<BridgeRecentVault?> Function(String?) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+        self,
+      ),
       serializer,
     );
   }

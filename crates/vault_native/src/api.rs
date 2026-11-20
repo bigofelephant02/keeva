@@ -2712,7 +2712,7 @@ pub async fn remember_recent_vault_with_grant(
     format: Option<String>,
     legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
     identify: impl Fn() -> DartFnFuture<Option<String>>,
-    retain: impl Fn() -> DartFnFuture<Option<BridgeRecentVault>>,
+    retain: impl Fn(Option<String>) -> DartFnFuture<Option<BridgeRecentVault>>,
     release: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
 ) -> Result<BridgeRecentVault, BridgeReadError> {
     let path = std::path::Path::new(&directory);

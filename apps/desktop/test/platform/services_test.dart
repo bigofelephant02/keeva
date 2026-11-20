@@ -422,13 +422,17 @@ void main() {
   test('file reference capture rejects list payloads', () async {
     messenger.setMockMethodCallHandler(
       channel,
-      (_) async => [
-        {'id': 'same', 'name': 'Synthetic A'},
-        {'id': 'same', 'name': 'Synthetic B'},
-      ],
+      (call) async {
+        expect(call.method, 'retainFileReference');
+        expect(call.arguments, {'selection': 'synthetic-selection', 'reference': 'synthetic-reference'});
+        return [
+          {'id': 'same', 'name': 'Synthetic A'},
+          {'id': 'same', 'name': 'Synthetic B'},
+        ];
+      },
     );
     await expectLater(
-      adapter.retainFileReference('synthetic-selection'),
+      adapter.retainFileReference('synthetic-selection', expectedReference: 'synthetic-reference'),
       throwsA(isA<PlatformFailure>()),
     );
   });

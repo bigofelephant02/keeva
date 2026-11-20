@@ -335,12 +335,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  FutureOr<BridgeRecentVault?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-    dynamic raw,
-  );
-
-  @protected
   FutureOr<BridgeRecoveryDisposition?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
     dynamic raw,
@@ -472,6 +466,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<bool> Function(List<String>)
   dco_decode_DartFn_Inputs_list_String_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<BridgeRecentVault?> Function(String?)
+  dco_decode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    dynamic raw,
+  );
 
   @protected
   FutureOr<bool> Function(int)
@@ -4069,13 +4069,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
-    FutureOr<BridgeRecentVault?> Function() self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
     FutureOr<BridgeRecoveryDisposition?> Function() self,
     SseSerializer serializer,
@@ -4229,6 +4222,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs_list_String_Output_bool_AnyhowException(
     FutureOr<bool> Function(List<String>) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_opt_String_Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
+    FutureOr<BridgeRecentVault?> Function(String?) self,
     SseSerializer serializer,
   );
 

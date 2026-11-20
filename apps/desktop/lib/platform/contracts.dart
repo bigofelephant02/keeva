@@ -103,7 +103,7 @@ typedef VaultFileReference = ({
 /// Opaque access reference for an already accepted file. The host may retain a
 /// system grant here. List membership and ordering belong to the shared store.
 abstract interface class VaultFileReferenceAccess {
-  Future<VaultFileReference> retainFileReference(String selection);
+  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference});
   Future<List<VaultFileReference>> legacyFileReferences();
 }
 

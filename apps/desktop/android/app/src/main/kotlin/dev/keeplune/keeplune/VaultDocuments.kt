@@ -264,11 +264,13 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
             "retainFileReference" -> try {
                 val selection = selections[call.argument<String>("id")] ?: throw IllegalArgumentException()
                 val uri = selection.uri
+                val reference = uri.toString()
+                require(reference == call.argument<String>("reference"))
                 if (!hasReadGrant(uri)) {
                     activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 check(hasReadGrant(uri))
-                result.success(mapOf("reference" to uri.toString(), "filename" to selection.name, "readOnly" to true))
+                result.success(mapOf("reference" to reference, "filename" to selection.name, "readOnly" to true))
             } catch (_: Exception) { result.error("recent_history", "未能记住本次打开的密码库。", null) }
             "releaseFileReference" -> try {
                 releaseGrant(activity.applicationContext.contentResolver,

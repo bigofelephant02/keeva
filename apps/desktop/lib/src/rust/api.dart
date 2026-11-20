@@ -711,7 +711,7 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   String? format,
   required FutureOr<List<BridgeRecentVault>?> Function() legacy,
   required FutureOr<String?> Function() identify,
-  required FutureOr<BridgeRecentVault?> Function() retain,
+  required FutureOr<BridgeRecentVault?> Function(String?) retain,
   required FutureOr<bool> Function(String) release,
 }) => RustLib.instance.api.crateApiRememberRecentVaultWithGrant(
   directory: directory,

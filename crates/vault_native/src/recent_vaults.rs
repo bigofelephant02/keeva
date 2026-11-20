@@ -498,7 +498,7 @@ pub(crate) async fn remember_with_grant<I, IF, F, RF>(
 where
     I: Fn() -> IF,
     IF: std::future::Future<Output = Option<String>>,
-    F: Fn() -> RF,
+    F: FnOnce(Option<String>) -> RF,
     RF: std::future::Future<Output = Option<Entry>>,
 {
     let expected = if releases_grants {
@@ -519,7 +519,7 @@ where
         stage_grant(directory, reference)?;
     }
 
-    let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
+    let mut entry = retain(expected.clone()).await.ok_or(Error::StorageUnavailable)?;
     if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
         // Journal an unexpected receipt without touching a reference still used by history.
         stage_grant(directory, &entry.reference)?;
@@ -662,7 +662,7 @@ mod tests {
                 requested.send(()).unwrap();
                 async move { observed.await.unwrap() }
             },
-            || -> std::future::Ready<Option<Entry>> {
+            |_| -> std::future::Ready<Option<Entry>> {
                 panic!("retain must not run without an identified reference")
             },
             true,
@@ -674,7 +674,10 @@ mod tests {
             remember_with_grant(
                 directory,
                 || ready(None),
-                || ready(Some(entry("usable", "New.kdbx"))),
+                |expected| {
+                    assert_eq!(expected, None);
+                    ready(Some(entry("usable", "New.kdbx")))
+                },
                 false,
                 None,
                 |_| Ok(()),
@@ -769,7 +772,10 @@ mod tests {
             let mut unrelated = pin!(remember_with_grant(
                 directory,
                 || ready(Some("new".into())),
-                || ready(Some(entry("new", "New.kdbx"))),
+                |expected| {
+                    assert_eq!(expected.as_deref(), Some("new"));
+                    ready(Some(entry("new", "New.kdbx")))
+                },
                 true,
                 None,
                 |entry| { assert_eq!(entry.reference, "new"); Ok(()) },
@@ -778,7 +784,7 @@ mod tests {
             let mut same = pin!(remember_with_grant(
                 directory,
                 || ready(Some("old".into())),
-                || -> std::future::Ready<Option<Entry>> { panic!("an in-flight retirement owns this grant") },
+                |_| -> std::future::Ready<Option<Entry>> { panic!("an in-flight retirement owns this grant") },
                 true,
                 None,
                 |_| Ok(()),
@@ -805,7 +811,10 @@ mod tests {
             let result = block_on(remember_with_grant(
                 directory,
                 || ready(Some("expected".into())),
-                || ready(Some(entry("returned", "Candidate.kdbx"))),
+                |expected| {
+                    assert_eq!(expected.as_deref(), Some("expected"));
+                    ready(Some(entry("returned", "Candidate.kdbx")))
+                },
                 true,
                 None,
                 |_| Ok(()),

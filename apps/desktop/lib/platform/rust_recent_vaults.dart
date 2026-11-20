@@ -138,9 +138,9 @@ class RustRecentVaults implements VaultRecentHistory {
             return null;
           }
         },
-        retain: () async {
+        retain: (expected) async {
           try {
-            return _encode(await files.retainFileReference(selection.selection));
+            return _encode(await files.retainFileReference(selection.selection, expectedReference: expected));
           } catch (error) {
             capabilityError = error;
             return null;

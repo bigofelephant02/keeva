@@ -1826,14 +1826,19 @@ class CoreBridge {
         case "vaultMetadataDirectory":
             work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path }
         case "identifyFileReference", "retainFileReference":
-            guard Set(args.keys) == Set(["selection"]),
+            let identifying = call.method == "identifyFileReference"
+            let keys = identifying ? Set(["selection"]) : Set(["selection", "reference"])
+            guard Set(args.keys) == keys,
                   let selection = args["selection"] as? String, selection == selectionID,
                   let sourceID, let url = vaultURL, let binding, let workspace else {
                 result(failure(FileAccessFailure.revoked)); return
             }
             let reference = sourceID.base64EncodedString()
-            if call.method == "identifyFileReference" {
+            if identifying {
                 result(["reference": reference, "host": host, "source": binding.source]); return
+            }
+            guard args["reference"] as? String == reference else {
+                result(failure(FileAccessFailure.revoked)); return
             }
             let record: [String: Any] = [
                 "reference": reference,

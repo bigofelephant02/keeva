@@ -62,7 +62,7 @@ class LinuxDocumentFiles
   }
 
   @override
-  Future<VaultFileReference> retainFileReference(String selection) async =>
+  Future<VaultFileReference> retainFileReference(String selection, {String? expectedReference}) async =>
       _reference(selection);
 
   @override
