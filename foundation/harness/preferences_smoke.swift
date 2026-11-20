@@ -37,8 +37,8 @@ private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line)
             ["source": other.base64EncodedString(), "location": ["section": "recent"]],
         ]
         defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "KeepluneNavigation.v1")
-        try check(try navigation.load(source: source)?.group == groupID)
-        try check(try navigation.load(source: other)?.section == "recent")
+        try check(try navigation.load(source: source)?["group"] as? String == groupID)
+        try check(try navigation.load(source: other)?["section"] as? String == "recent")
         try check(try navigation.load(source: Data(repeating: 3, count: 32)) == nil)
         navigation.clearLegacy()
         try check(try navigation.load(source: source) == nil)

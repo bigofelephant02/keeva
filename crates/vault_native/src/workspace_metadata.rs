@@ -248,6 +248,26 @@ impl Default for Navigation {
     }
 }
 
+/// Select the current file's location from the retired macOS preference.
+pub(crate) fn select_legacy_navigation(payload: &[u8], source: &[u8; 32]) -> Result<Option<Location>, Error> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    #[derive(Deserialize)]
+    struct LegacyLocation {
+        source: String,
+        location: Location,
+    }
+    let records: Vec<LegacyLocation> = serde_json::from_slice(payload)
+        .map_err(|_| Error::InvalidDatabase)?;
+    let mut selected = None;
+    for record in records {
+        let identity = STANDARD.decode(record.source).map_err(|_| Error::InvalidDatabase)?;
+        if selected.is_none() && identity.as_slice() == source {
+            selected = Some(record.location);
+        }
+    }
+    Ok(selected)
+}
+
 fn valid_location(location: &Location) -> bool {
     match (location.section.as_str(), &location.group) {
         ("all" | "favorites", None) => true,

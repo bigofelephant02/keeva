@@ -1650,7 +1650,7 @@ class CoreBridge {
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
-            do { result(try navigationStore.load(source: sourceID)?.transport) }
+            do { result(try navigationStore.load(source: sourceID)) }
             catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取旧浏览位置", details: nil)) }
         case "showSettingsWindow":
             result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)

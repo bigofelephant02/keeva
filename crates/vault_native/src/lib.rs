@@ -284,6 +284,28 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
     })
 }
 
+/// # Safety
+/// Payload and 32-byte source are readable. Output buffers are disjoint.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_select_legacy_navigation(
+    payload: *const u8,
+    length: usize,
+    source: *const [u8; 32],
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, 8192, || {
+            let payload = bytes(payload, length, 8192)?;
+            let source = source.as_ref().ok_or(Status::InvalidArgument)?;
+            let location = workspace_metadata::select_legacy_navigation(payload, source)
+                .map_err(|_| Status::InvalidArgument)?;
+            serde_json::to_vec(&location).map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// Read the selected directory reference. Zero bytes designate the default.
 /// # Safety
 /// The directory must be readable UTF-8 and output storage must not alias it.

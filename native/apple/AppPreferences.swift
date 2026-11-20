@@ -1,5 +1,6 @@
 import Foundation
 import CoreFoundation
+import KeepluneNative
 
 /// Rust owns preferences; AppKit receives only values needed
 /// for native appearance, navigation privacy and clipboard revocation.
@@ -44,32 +45,33 @@ final class NativePreferencesStore {
 }
 enum PreferencesFailure: Error { case invalid }
 
-// Opaque routing identifiers only; never persist names, queries or entry content.
-// This is presentation state, not permission to open or unlock a vault.
-struct NativeNavigationLocation: Codable, Equatable {
-    let section: String
-    let group: String?
-    var transport: [String: Any] {
-        var value: [String: Any] = ["section": section]
-        if let group { value["group"] = group }
-        return value
-    }
-
-}
+// Read the opaque preference and translate Rust's selected record for Flutter.
 final class NativeNavigationStore {
-    private struct Record: Codable { let source: Data; let location: NativeNavigationLocation }
     private let defaults: UserDefaults
     private let key = "KeepluneNavigation.v1"
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-    private func records() throws -> [Record] {
-        guard let stored = defaults.object(forKey: key) else { return [] }
-        guard let data = stored as? Data, data.count <= 8192 else { throw PreferencesFailure.invalid }
-        let values = try JSONDecoder().decode([Record].self, from: data)
-        return values
-    }
-    func load(source: Data) throws -> NativeNavigationLocation? {
+
+    func load(source: Data) throws -> [String: Any]? {
         guard source.count == 32 else { throw PreferencesFailure.invalid }
-        return try records().first { $0.source == source }?.location
+        guard let stored = defaults.object(forKey: key) else { return nil }
+        guard let data = stored as? Data else { throw PreferencesFailure.invalid }
+        var output = Data(count: 8192)
+        var length = 0
+        let status = data.withUnsafeBytes { payload in
+            source.withUnsafeBytes { id in
+                output.withUnsafeMutableBytes { result in
+                    kl_select_legacy_navigation(payload.bindMemory(to: UInt8.self).baseAddress, payload.count,
+                        id.bindMemory(to: UInt8.self).baseAddress, result.bindMemory(to: UInt8.self).baseAddress,
+                        result.count, &length)
+                }
+            }
+        }
+        guard status == KL_OK, length <= output.count else { throw PreferencesFailure.invalid }
+        let reply = try JSONSerialization.jsonObject(with: output.prefix(length), options: [.fragmentsAllowed])
+        if reply is NSNull { return nil }
+        guard let location = reply as? [String: Any] else { throw PreferencesFailure.invalid }
+        return location
     }
+
     func clearLegacy() { defaults.removeObject(forKey: key) }
 }

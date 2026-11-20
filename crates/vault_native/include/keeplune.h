@@ -259,6 +259,10 @@ uint32_t kl_scoped_selection_effect(uint64_t ticket, uint64_t candidate_host,
 /* V29: set navigation availability for the app's private metadata directory.
  * Disabling atomically clears saved locations and retires old imports. */
 uint32_t kl_set_workspace_navigation_enabled(const uint8_t *directory, size_t len, uint32_t previous, uint32_t enabled, uint32_t *out_clear_legacy);
+/* Parse a historical macOS navigation snapshot and select the first matching
+ * source. Output is the JSON location or null. Input is bounded to 8192 bytes. */
+uint32_t kl_select_legacy_navigation(const uint8_t *payload, size_t length,
+    const uint8_t *source_id32, uint8_t *out, size_t capacity, size_t *out_len);
 /* Read/write the opaque backup location reference. An empty reference selects the
  * application default. KL_NOT_FOUND on read requests migration of a legacy store.
  * migrate_only=1 never replaces an existing selection. Inputs and outputs may not alias. */

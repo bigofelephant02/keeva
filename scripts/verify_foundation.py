@@ -125,6 +125,7 @@ def main() -> None:
         source = str(ROOT / "foundation/harness/native_smoke.swift")
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/AppPreferences.swift"), str(ROOT / "foundation/harness/preferences_smoke.swift"),
+            "-I", include, str(ROOT / "target/release/libvault_native.a"),
             "-o", str(work / "preferences"))
         run(str(work / "preferences"), timeout=60)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
