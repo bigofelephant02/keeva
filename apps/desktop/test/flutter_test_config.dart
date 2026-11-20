@@ -4650,6 +4650,14 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       failure: 'external_modification',
     );
     if (conflicted()) return externalChange;
+    if (revision == null) {
+      final page = await frb.queryEntryHistoryPage(
+        hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
+        entryId: target.entryId, expectedRevision: target.revision,
+        offset: BigInt.from(0x7fffffffffffffff), limit: 1,
+      );
+      if (target.index >= page.total) throw frb.BridgeReadError.notFound;
+    }
     this.target = target;
     final expected = revision ?? target.revision;
     Future<frb.BridgeSessionWriteState> state() async {

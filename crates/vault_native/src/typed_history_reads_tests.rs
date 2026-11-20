@@ -138,6 +138,42 @@ impl Drop for Fixture {
     }
 }
 #[test]
+fn a_missing_history_version_stops_before_saving_or_requesting_authority() {
+    use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let index = f.page(0, 1).unwrap().total;
+    for deleting in [false, true] {
+        let coordinator = BridgeMutationCoordinator::new();
+        let outcome = futures::executor::block_on(coordinator.run_history(
+            BridgeHistoryMutationTarget {
+                host: f.owner,
+                session: f.token.handle,
+                epoch: f.token.epoch,
+                entry_id: f.id.clone(),
+                revision: 0,
+                index,
+                deleting,
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("missing history must not request an editing grant"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to withdraw"),
+            || panic!("missing history must not open a save scope"),
+            || panic!("no save settings needed"),
+            || panic!("no save scope to close"),
+            |_| panic!("missing history must not attempt a save"),
+            |_| panic!("no mutation was accepted"),
+            |_| panic!("no write state needed for a missing target"),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(outcome, Err(BridgeReadError::NotFound)));
+        assert_eq!(f.page(0, 1).unwrap().total, index);
+    }
+}
+
+#[test]
 fn typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

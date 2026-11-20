@@ -6477,6 +6477,14 @@ impl BridgeMutationCoordinator {
             ResultKind::NeedsAuthorization
         });
         if pending.is_none() {
+            // Only the total is needed. View limits on historical field metadata
+            // must not prevent a user from deleting or restoring the version.
+            let page = super::typed_history_reads::history_page(
+                host, session, epoch, &target.entry_id, target.revision, u64::MAX, 1,
+            )?;
+            if target.index >= page.total {
+                return Err(BridgeReadError::NotFound);
+            }
             let save = &save;
             let outcome = super::save_handoff::finish_submitted(
                 host,
