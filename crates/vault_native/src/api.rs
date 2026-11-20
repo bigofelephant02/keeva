@@ -2322,7 +2322,10 @@ impl BridgePreferencePresentation {
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
         if super::app_preferences::load(directory, None)?.is_none() {
-            let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
+            let legacy = super::app_preferences::wait_for_observation(legacy())
+                .await
+                .flatten()
+                .ok_or(BridgeReadError::StorageUnavailable)?;
             super::app_preferences::load(directory, Some(&legacy))?
                 .ok_or(BridgeReadError::StorageUnavailable)?;
         }

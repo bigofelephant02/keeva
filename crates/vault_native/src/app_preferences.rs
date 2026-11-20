@@ -8,15 +8,51 @@ use crate::{
     recent_vaults::lock,
     workspace_metadata::{Navigation, clear_obsolete_navigation, persist, read},
 };
-use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
+use futures::{
+    channel::oneshot,
+    future::{BoxFuture, Either, select},
+    lock::Mutex as AsyncMutex,
+};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::{future::Future, path::Path, sync::mpsc, task::Poll, time::Duration};
 
 pub(crate) const INDEX: &str = "app-preferences-v1.json";
 pub(crate) const LOCK: &str = "app-preferences.lock";
 pub(crate) const IDLE_MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
 pub(crate) const BACKUP_LIMITS: [u32; 4] = [1, 3, 6, 12];
 pub(crate) static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
+const OBSERVATION_WAIT: Duration = Duration::from_secs(1);
+
+/// Bound read-only observations and notifications whose late completion cannot
+/// modify platform resources. Dropping the guard stops the timer thread.
+pub(crate) async fn wait_for_observation<T>(reply: impl Future<Output = T>) -> Option<T> {
+    wait_for_observation_with_deadline(reply, OBSERVATION_WAIT).await
+}
+
+async fn wait_for_observation_with_deadline<T>(
+    reply: impl Future<Output = T>,
+    limit: Duration,
+) -> Option<T> {
+    futures::pin_mut!(reply);
+    if let Poll::Ready(value) = futures::poll!(reply.as_mut()) {
+        return Some(value);
+    }
+    let (expired, deadline) = oneshot::channel();
+    let (guard, cancel) = mpsc::channel::<()>();
+    std::thread::Builder::new()
+        .spawn(move || {
+            if cancel.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
+                let _ = expired.send(());
+            }
+        })
+        .ok()?;
+    let result = match select(reply, deadline).await {
+        Either::Left((value, _)) => Some(value),
+        Either::Right(_) => None,
+    };
+    drop(guard);
+    result
+}
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct StoredPreferences {
@@ -214,7 +250,7 @@ impl Presentation {
             || read_stored(directory)
                 .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == expected))
         {
-            committed().await;
+            let _ = wait_for_observation(committed()).await;
         }
         let attempts = if saved { 2 } else { 1 };
         for _ in 0..attempts {
@@ -330,6 +366,19 @@ pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_observation_cannot_block_the_preferences_workflow() {
+        use futures::executor::block_on;
+        assert!(block_on(wait_for_observation_with_deadline(
+            std::future::pending::<()>(),
+            Duration::ZERO,
+        )).is_none());
+        assert_eq!(
+            block_on(wait_for_observation(std::future::ready("synthetic"))),
+            Some("synthetic"),
+        );
+    }
 
     #[test]
     fn failed_preference_publication_does_not_remove_navigation_files() {
