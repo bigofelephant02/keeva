@@ -9,11 +9,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstdlib>
-#include <cerrno>
 #include <cstring>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "keeplune.h"
 #ifdef GDK_WINDOWING_X11
@@ -365,8 +363,8 @@ void attachment_input(FlMethodCall* call, GtkWindow* window) {
     fl_method_call_respond_error(call, "stale", nullptr, nullptr, nullptr);
     return;
   }
-  auto stage = reinterpret_cast<decltype(&kl_local_stage_attachment)>(
-      dlsym(library, "kl_local_stage_attachment"));
+  auto stage = reinterpret_cast<decltype(&kl_local_stage_attachment_fd)>(
+      dlsym(library, "kl_local_stage_attachment_fd"));
   if (stage == nullptr) {
     dlclose(library);
     fl_method_call_respond_not_implemented(call, nullptr);
@@ -387,36 +385,13 @@ void attachment_input(FlMethodCall* call, GtkWindow* window) {
       : g_filename_to_utf8(basename, -1, nullptr, nullptr, nullptr);
   const int fd = path == nullptr ? -1
       : open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-  constexpr size_t maximum = 32 * 1024 * 1024;
-  struct stat before {};
-  uint32_t status = KL_STORAGE_UNAVAILABLE;
   size_t size = 0;
   uint8_t token[65] = {};
-  if (name != nullptr && strlen(name) <= 255 && fd >= 0 &&
-      fstat(fd, &before) == 0 && S_ISREG(before.st_mode) && before.st_size >= 0 &&
-      static_cast<uint64_t>(before.st_size) <= maximum) {
-    size = static_cast<size_t>(before.st_size);
-    std::vector<uint8_t> contents(size == 0 ? 1 : size);
-    size_t offset = 0;
-    while (offset < size) {
-      const auto count = read(fd, contents.data() + offset, size - offset);
-      if (count < 0 && errno == EINTR) continue;
-      if (count <= 0) break;
-      offset += static_cast<size_t>(count);
-    }
-    struct stat after {};
-    if (offset == size && fstat(fd, &after) == 0 &&
-        after.st_size == before.st_size &&
-        after.st_mtim.tv_sec == before.st_mtim.tv_sec &&
-        after.st_mtim.tv_nsec == before.st_mtim.tv_nsec &&
-        after.st_ctim.tv_sec == before.st_ctim.tv_sec &&
-        after.st_ctim.tv_nsec == before.st_ctim.tv_nsec) {
-      status = stage(host, writer, handle, epoch, registration,
-                     reinterpret_cast<const uint8_t*>(name), strlen(name),
-                     contents.data(), size, token, sizeof(token));
-    }
-    explicit_bzero(contents.data(), contents.size());
-  }
+  const uint32_t status = name != nullptr && fd >= 0
+      ? stage(host, writer, handle, epoch, registration,
+              reinterpret_cast<const uint8_t*>(name), strlen(name),
+              fd, token, sizeof(token), &size)
+      : KL_STORAGE_UNAVAILABLE;
   if (fd >= 0) close(fd);
   dlclose(library);
   if (status != KL_OK) {

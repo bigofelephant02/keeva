@@ -446,6 +446,37 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
     let samePort = try binding!.prepareSaveScopePort()
     try check(preparedPort.scopeIdentity.registration == samePort.scopeIdentity.registration)
     try check(preparedPort.scopeIdentity.handle == token.handle && preparedPort.scopeIdentity.epoch == token.epoch)
+    do {
+        let input = root.appendingPathComponent("synthetic-descriptor.bin")
+        try Data([9, 0, 253]).write(to: input, options: .withoutOverwriting)
+        let descriptor = input.withUnsafeFileSystemRepresentation { path in
+            path.map { Darwin.open($0, O_RDWR | O_CLOEXEC) } ?? -1
+        }
+        try check(descriptor >= 0)
+        defer { Darwin.close(descriptor) }
+        try check(lseek(descriptor, 1, SEEK_SET) == 1)
+        let scope = preparedPort.scopeIdentity
+        let filename = Array(input.lastPathComponent.utf8)
+        var outToken = [UInt8](repeating: 1, count: 65)
+        var outSize = -1
+        func stage(_ registration: UInt64) -> UInt32 {
+            filename.withUnsafeBufferPointer { name in
+                outToken.withUnsafeMutableBufferPointer { result in
+                    kl_local_stage_attachment_fd(scope.host, scope.writer, scope.handle,
+                        scope.epoch, registration, name.baseAddress, name.count,
+                        descriptor, result.baseAddress, result.count, &outSize)
+                }
+            }
+        }
+        try check(stage(scope.registration) == KL_OK)
+        try check(outSize == 3 && outToken[64] == 0 && lseek(descriptor, 0, SEEK_CUR) == 1)
+        try binding!.discardStagedAttachment(String(decoding: outToken.prefix(64), as: UTF8.self))
+        try check(stage(scope.registration + 1) == KL_STALE_EPOCH)
+        try check(outSize == 0 && outToken[0] == 0)
+        try check(ftruncate(descriptor, off_t(NativeFileAccess.maxSnapshotBytes + 1)) == 0)
+        try check(stage(scope.registration) == KL_RESOURCE_LIMIT)
+        try check(outSize == 0 && outToken[0] == 0)
+    }
     let stagedToken = try binding!.stageAttachment(name: "synthetic-stage.bin", data: Data([9, 0, 253]))
     try check(stagedToken.utf8.count == 64)
     try binding!.discardStagedAttachment(stagedToken)

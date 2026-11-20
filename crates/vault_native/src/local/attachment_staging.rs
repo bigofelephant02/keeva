@@ -1,6 +1,12 @@
 //! Unix attachment entrypoints; the staging lifecycle is shared.
 use super::*;
 use crate::{api::BridgeSafeSaveRequest, attachment_stage_store as store};
+use std::{
+    fs::File,
+    io::ErrorKind,
+    os::{fd::BorrowedFd, unix::fs::FileExt},
+};
+use zeroize::Zeroizing;
 
 #[cfg(test)]
 pub(super) use store::contains_for_test;
@@ -61,7 +67,7 @@ pub unsafe extern "C" fn kl_local_stage_attachment(
         let r = exact_registration(&request)?;
         let name = unsafe { text(name, name_len, 255)? };
         crate::entry_workspace_flow::validate_attachment_name(name)?;
-        let bytes = unsafe { bytes(data, data_len, vault_kdbx::MAX_DATABASE_BYTES)? };
+        let bytes = unsafe { bytes(data, data_len, store::MAX_BYTES)? };
         let token = store::stage(&request, name, bytes, || validate(&r).map(|_| ()))?;
         unsafe {
             std::ptr::copy_nonoverlapping(token.as_ptr(), output, 64);
@@ -70,6 +76,77 @@ pub unsafe extern "C" fn kl_local_stage_attachment(
         Ok(())
     })
 }
+/// # Safety
+/// The descriptor must remain open during this call. Name and output ranges
+/// must be valid for the call and not overlap. The size output must be aligned.
+/// No pointer or descriptor is retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_stage_attachment_fd(
+    host: u64,
+    writer: u64,
+    session: u64,
+    epoch: u64,
+    registration: u64,
+    name: *const u8,
+    name_len: usize,
+    descriptor: i32,
+    output: *mut u8,
+    capacity: usize,
+    out_size: *mut usize,
+) -> u32 {
+    guard(|| {
+        if output.is_null() || capacity < 65 || out_size.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe {
+            output.write(0);
+            out_size.write(0);
+        }
+        if descriptor < 0 {
+            return Err(Status::InvalidArgument);
+        }
+        let request = request(host, writer, session, epoch, registration);
+        let registered = exact_registration(&request)?;
+        validate(&registered)?;
+        let name = unsafe { text(name, name_len, 255)? };
+        crate::entry_workspace_flow::validate_attachment_name(name)?;
+
+        let borrowed = unsafe { BorrowedFd::borrow_raw(descriptor) };
+        let owned = borrowed
+            .try_clone_to_owned()
+            .map_err(|_| Status::StorageUnavailable)?;
+        let file = File::from(owned);
+        let before = file.metadata().map_err(|_| Status::StorageUnavailable)?;
+        if !before.is_file() {
+            return Err(Status::InvalidArgument);
+        }
+        let len = usize::try_from(before.len())
+            .ok()
+            .filter(|len| *len <= store::MAX_BYTES)
+            .ok_or(Status::ResourceLimit)?;
+        let mut data = Zeroizing::new(Vec::new());
+        data.try_reserve_exact(len)
+            .map_err(|_| Status::ResourceLimit)?;
+        data.resize(len, 0);
+        file.read_exact_at(&mut data, 0)
+            .map_err(|error| match error.kind() {
+                ErrorKind::UnexpectedEof => Status::Conflict,
+                _ => Status::StorageUnavailable,
+            })?;
+        let after = file.metadata().map_err(|_| Status::StorageUnavailable)?;
+        if !crate::document_entry::same_document(&before, &after) {
+            return Err(Status::Conflict);
+        }
+        let token = store::stage(&request, name, &data, || validate(&registered).map(|_| ()))?;
+        unsafe {
+            std::ptr::copy_nonoverlapping(token.as_ptr(), output, 64);
+            output.add(64).write(0);
+            out_size.write(data.len());
+        }
+        Ok(())
+    })
+}
+
 /// # Safety
 /// Token is borrowed bounded UTF-8; exact registration is required, no pointer retained.
 #[unsafe(no_mangle)]

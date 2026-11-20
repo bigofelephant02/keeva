@@ -5,7 +5,7 @@ use std::{
 };
 use zeroize::Zeroizing;
 const MAX_STAGED: usize = 1024;
-const MAX_BYTES: usize = vault_kdbx::MAX_DATABASE_BYTES;
+pub(crate) const MAX_BYTES: usize = vault_kdbx::MAX_DATABASE_BYTES;
 struct Staged {
     host: u64,
     writer: u64,

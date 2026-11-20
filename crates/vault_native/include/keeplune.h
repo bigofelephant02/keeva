@@ -680,6 +680,16 @@ uint32_t kl_local_save_port_unregister(uint64_t host, uint64_t writer,
 uint32_t kl_local_stage_attachment(uint64_t host,uint64_t writer,uint64_t session,
     uint64_t epoch,uint64_t registration,const uint8_t *name,size_t name_len,
     const uint8_t *data,size_t data_len,uint8_t *out_token,size_t out_token_capacity);
+/* The same staging operation from a borrowed, already-open Unix regular file.
+ * Rust bounds and reads the file from offset zero without changing the caller's
+ * offset. It verifies the same file metadata before and after the read. Keep
+ * the descriptor open until return; it is not retained or closed by Rust.
+ * out_size must be writable, aligned, and disjoint from all other buffers.
+ * On failure, out_size and the first token byte are zero after output validation.
+ */
+uint32_t kl_local_stage_attachment_fd(uint64_t host,uint64_t writer,uint64_t session,
+    uint64_t epoch,uint64_t registration,const uint8_t *name,size_t name_len,
+    int32_t descriptor,uint8_t *out_token,size_t out_token_capacity,size_t *out_size);
 uint32_t kl_local_discard_staged_attachment(uint64_t host,uint64_t writer,uint64_t session,
     uint64_t epoch,uint64_t registration,const uint8_t *token,size_t token_len);
 uint32_t kl_local_discard_all_staged_attachments(uint64_t host,uint64_t writer,

@@ -31,7 +31,7 @@ mkdir -p "$output"
                   kl_local_save_port_register \
                   kl_local_save_port_unregister kl_restore_scope_register \
                   kl_restore_scope_unregister kl_restore_scope_unlock_claim \
-                  kl_restore_scope_editing_claim kl_local_stage_attachment \
+                  kl_restore_scope_editing_claim kl_local_stage_attachment_fd \
                   kl_recovery_read_scope_register kl_recovery_read_scope_unregister; do
         if ! awk -v expected="$symbol" '$NF == expected {found=1} END {exit !found}' <<< "$symbols"; then
             echo "Linux Release 缺少文件授权接口：$symbol" >&2

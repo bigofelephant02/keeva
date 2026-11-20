@@ -318,7 +318,7 @@ pub unsafe extern "C" fn kl_windows_stage_attachment(
             path.to_str().ok_or(Status::InvalidArgument)?,
         )
         .map_err(|_| Status::StorageUnavailable)?;
-        let limit = vault_kdbx::MAX_DATABASE_BYTES as u64;
+        let limit = crate::attachment_stage_store::MAX_BYTES as u64;
         if file
             .metadata()
             .map_err(|_| Status::StorageUnavailable)?

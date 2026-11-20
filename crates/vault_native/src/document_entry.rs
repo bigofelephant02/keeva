@@ -2199,7 +2199,7 @@ pub(super) fn open_regular_document(path: &str) -> Result<std::fs::File, Error> 
 }
 
 #[cfg(unix)]
-fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
+pub(crate) fn same_document(before: &std::fs::Metadata, after: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::MetadataExt;
 
     after.is_file()
