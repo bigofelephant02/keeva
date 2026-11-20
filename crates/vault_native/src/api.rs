@@ -3343,6 +3343,8 @@ pub async fn prepare_recycle_action(
         return Err(BridgeRecyclePlanError::Unavailable);
     }
     let mut effective = action;
+    use BridgeRecyclePlanError as PlanError;
+    use BridgeWorkspaceGrantError as GrantError;
     let observed = if action == Trash {
         let plan = plan_recycle_trash(host_handle, session_handle, epoch, trash_only)?;
         match plan.disposition {
@@ -3353,27 +3355,21 @@ pub async fn prepare_recycle_action(
             BridgeTrashDisposition::Recycle => (),
         }
         Some(plan.revision)
+    } else if action == Restore {
+        let state = query_session_write_state(host_handle, session_handle, epoch)?;
+        if state.needs_recovery { return Err(PlanError::RecoveryRequired); }
+        if state.dirty { return Err(PlanError::Conflict); }
+        Some(state.revision)
     } else {
         None
-    };
-    use BridgeRecyclePlanError as PlanError;
-    use BridgeWorkspaceGrantError as GrantError;
-    let revision = match prepare_workspace_mutation(
-        host_handle, session_handle, epoch, observed, true, selection,
-        select_grant, adopt_grant, close_grant, &is_current,
-    ).await {
-        Ok(writable) => writable.revision,
-        Err(GrantError::Denied | GrantError::Revoked) => return Ok(None),
-        Err(GrantError::Conflict) => return Err(PlanError::Conflict),
-        Err(GrantError::Unavailable) => return Err(PlanError::GrantUnavailable),
-        Err(GrantError::Uncertain) => return Err(PlanError::GrantUncertain),
-        Err(GrantError::ExternalModification) => return Err(PlanError::ExternalModification),
-        Err(GrantError::Recovery) => return Err(PlanError::RecoveryRequired),
     };
     let mut restore_path = None;
     let mut restore_root = false;
     let mut destination = None;
     if effective == Restore {
+        // Resolve the user's destination before borrowing any write authority.
+        // The subsequent grant must belong to the exact revision used here.
+        let revision = observed.ok_or(PlanError::Unavailable)?;
         let plan = |choice| {
             plan_recycle_restore(
                 host_handle,
@@ -3403,6 +3399,18 @@ pub async fn prepare_recycle_action(
         restore_root = restore.root;
         destination = restore.target_group;
     }
+    let revision = match prepare_workspace_mutation(
+        host_handle, session_handle, epoch, observed, true, selection,
+        select_grant, adopt_grant, close_grant, &is_current,
+    ).await {
+        Ok(writable) => writable.revision,
+        Err(GrantError::Denied | GrantError::Revoked) => return Ok(None),
+        Err(GrantError::Conflict) => return Err(PlanError::Conflict),
+        Err(GrantError::Unavailable) => return Err(PlanError::GrantUnavailable),
+        Err(GrantError::Uncertain) => return Err(PlanError::GrantUncertain),
+        Err(GrantError::ExternalModification) => return Err(PlanError::ExternalModification),
+        Err(GrantError::Recovery) => return Err(PlanError::RecoveryRequired),
+    };
     let recycled_entry_count = if effective == Empty {
         let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
         let token = vault_application::SessionToken { handle: session_handle, epoch };
@@ -3610,6 +3618,39 @@ mod tests {
         assert!(state.unavailable().is_empty());
     }
 
+    #[test]
+    fn cancelled_or_late_restore_destination_never_requests_write_authority() {
+        use super::{BridgeRecycleAction, BridgeRecyclePlanError, BridgeRecycleRestoreChoice};
+        use std::cell::Cell;
+
+        for revoked in [false, true] {
+            let owner = crate::hosts().create().unwrap();
+            let host = crate::hosts().get(owner).unwrap();
+            let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+            let asked = Cell::new(false);
+            let result = futures::executor::block_on(super::prepare_recycle_action(
+                owner, token.handle, token.epoch, BridgeRecycleAction::Restore,
+                Some("synthetic-recycled".into()), false, false, Some("synthetic-selection".into()),
+                |_| Box::pin(async { panic!("no write grant before the destination is confirmed") }),
+                |_, _| Box::pin(async { panic!("no grant to adopt") }),
+                |_, _| Box::pin(async { panic!("no grant to close") }),
+                |_| {
+                    asked.set(true);
+                    if revoked { host.lock(token.handle).unwrap(); }
+                    Box::pin(async move { revoked.then_some(BridgeRecycleRestoreChoice { group: None }) })
+                },
+                || Box::pin(async { true }),
+            ));
+            assert!(asked.get());
+            if revoked {
+                assert!(matches!(result, Err(BridgeRecyclePlanError::Stale)));
+            } else {
+                assert!(matches!(result, Ok(None)));
+            }
+            crate::destroy_host(owner).unwrap();
+        }
+    }
+
     use std::sync::{Arc, Barrier};
     use vault_application::{VaultCodec, VaultDocument};
     use vault_domain::{CoreError, EntrySummary};
@@ -3773,13 +3814,16 @@ mod tests {
         }
         fn entry_location(
             &self,
-            _: &str,
+            id: &str,
         ) -> Result<Option<vault_domain::EntryLocation>, CoreError> {
             Ok(Some(vault_domain::EntryLocation {
                 group: "parent-id".into(),
                 name: "合成分组".into(),
                 recycled: true,
-                recycle_origin: None,
+                recycle_origin: (id == "synthetic-recycled").then_some(vault_domain::RecycleOrigin {
+                    path: None,
+                    available: false,
+                }),
             }))
         }
         fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
