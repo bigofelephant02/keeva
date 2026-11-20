@@ -120,15 +120,11 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
         legacy: () async {
           try {
             return (await files.legacyFileReferences()).map(_encode).toList();
-          } on PlatformFailure {
-            return null;
-          } catch (error) {
-            capabilityError = error;
+          } catch (_) {
             return null;
           }
         },
         identify: () async {
-          if (capabilityError != null) return null;
           try {
             final identify = identifyFileReference;
             if (identify == null) {
@@ -142,7 +138,6 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
           }
         },
         retain: () async {
-          if (capabilityError != null) return null;
           try {
             return _encode(await files.retainFileReference(selection.selection));
           } catch (error) {

@@ -402,17 +402,24 @@ where
     G: Fn(String) -> GF,
     GF: std::future::Future<Output = bool>,
 {
+    let expected = if releases_grants {
+        Some(
+            crate::app_preferences::wait_for_observation(identify())
+                .await
+                .flatten()
+                .ok_or(Error::StorageUnavailable)?,
+        )
+    } else {
+        None
+    };
+
     let _guard = GRANTS.lock().await;
     let _process_guard = lock_grants(directory)?;
     // Reject a damaged current index before obtaining another system grant.
     read(directory, None)?;
-    let expected = if releases_grants {
-        let reference = identify().await.ok_or(Error::StorageUnavailable)?;
-        stage_grant(directory, &reference)?;
-        Some(reference)
-    } else {
-        None
-    };
+    if let Some(reference) = expected.as_deref() {
+        stage_grant(directory, reference)?;
+    }
 
     let result = async {
         let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
@@ -500,6 +507,51 @@ mod tests {
         let entries = result.unwrap().unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].reference, "recent-new");
+    }
+
+    #[test]
+    fn a_pending_reference_observation_does_not_own_the_grant_queue() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::{cell::RefCell, future::ready};
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let (requested, entered) = oneshot::channel();
+        let (reply, observed) = oneshot::channel::<Option<String>>();
+        let observation = RefCell::new(Some((requested, observed)));
+        let interrupted = remember_with_grant(
+            directory,
+            || {
+                let (requested, observed) = observation.borrow_mut().take().unwrap();
+                requested.send(()).unwrap();
+                async move { observed.await.unwrap() }
+            },
+            || -> std::future::Ready<Option<Entry>> {
+                panic!("retain must not run without an identified reference")
+            },
+            |_| ready(true),
+            true,
+            None,
+        );
+        let independent = async {
+            entered.await.unwrap();
+            remember_with_grant(
+                directory,
+                || ready(None),
+                || ready(Some(entry("usable", "New.kdbx"))),
+                |_| ready(true),
+                false,
+                None,
+            )
+            .await
+            .unwrap();
+            reply.send(None).unwrap();
+        };
+        let (result, ()) = block_on(async { join!(interrupted, independent) });
+        assert!(matches!(result, Err(Error::StorageUnavailable)));
+        let index = load(directory).unwrap().unwrap();
+        assert_eq!(index.entries[0].reference, "usable");
+        assert!(index.retired.is_empty());
     }
 
     #[cfg(windows)]
