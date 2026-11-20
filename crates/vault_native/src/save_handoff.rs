@@ -24,7 +24,7 @@ where
     F: Fn(u64, u64) -> FF,
     FF: Future<Output = bool>,
     C: Fn() -> CF,
-    CF: Future<Output = bool>,
+    CF: Future<Output = Result<bool, BridgeReadError>>,
     L: Fn() -> LF,
     LF: Future<Output = bool>,
 {
@@ -122,6 +122,9 @@ where
         epoch,
     };
     let owner = crate::hosts().get(host);
+    if closed.is_err() && let Ok(owner) = &owner {
+        let _ = owner.observe_mutation(token, None, true);
+    }
     // Keep a real conflict on the live session even if the UI dismissed its command.
     if matches!(&result, Err(Failure::Save(BridgeSaveError::ExternalModification)))
         && let Ok(owner) = &owner
@@ -138,7 +141,12 @@ where
     }
     let publish = || {
         Ok(match result {
-            Ok(_) if !closed => BridgeSaveHandoffResult {
+            _ if closed.is_err() => BridgeSaveHandoffResult {
+                saved: None,
+                error: None,
+                failure: Some("save_grant_unconfirmed".into()),
+            },
+            Ok(_) if closed == Ok(false) => BridgeSaveHandoffResult {
                 saved: None,
                 error: None,
                 failure: Some("save_unconfirmed".into()),
@@ -352,7 +360,7 @@ mod tests {
                 |_, _| async { panic!("revoked save must not refresh") },
                 || {
                     closed.set(true);
-                    ready(true)
+                    ready(Ok(true))
                 },
                 || ready(live.get()),
             ));

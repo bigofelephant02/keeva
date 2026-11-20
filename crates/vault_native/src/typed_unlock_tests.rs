@@ -947,7 +947,7 @@ fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
             |_, _| async { panic!("no write was accepted") },
             || {
                 closed.fetch_add(1, Ordering::SeqCst);
-                std::future::ready(true)
+                std::future::ready(Ok(true))
             },
             || std::future::ready(true),
         ));
@@ -962,6 +962,43 @@ fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
         assert_eq!(renewals.load(Ordering::SeqCst), usize::from(!changed));
         assert_eq!(closed.load(Ordering::SeqCst), 1);
     }
+}
+
+#[test]
+fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
+    use crate::api::{BridgeReadError, BridgeSaveScopeReply, query_session_write_state};
+    use std::future::ready;
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", true).unwrap();
+    let read = || {
+        query_session_write_state(fixture.owner, session.session_handle, session.epoch).unwrap()
+    };
+    let before = read();
+    assert!(!before.needs_recovery);
+
+    let result = ready_future(crate::save_handoff::run(
+        fixture.owner,
+        session.session_handle,
+        session.epoch,
+        before.revision,
+        || ready(BridgeSaveScopeReply {
+            request: None,
+            failure: Some("save_scope_invalid".into()),
+        }),
+        || panic!("no scope to configure"),
+        |_| panic!("an invalid scope cannot request another grant"),
+        |_, _| panic!("nothing was saved"),
+        || ready(Err(BridgeReadError::Internal)),
+        || ready(true),
+    ));
+    assert_eq!(result.failure.as_deref(), Some("save_grant_unconfirmed"));
+    assert!(result.saved.is_none());
+    let after = read();
+    assert!(after.needs_recovery);
+    assert!(!after.can_save);
+    assert_eq!(after.revision, before.revision);
 }
 
 #[test]
@@ -989,7 +1026,7 @@ fn save_failure_cannot_publish_after_lock_during_scope_close() {
         |_, _| async { panic!("no write was accepted") },
         || {
             assert_eq!(crate::kl_host_lock_sessions(f.owner), 0);
-            std::future::ready(true)
+            std::future::ready(Ok(true))
         },
         || std::future::ready(true),
     ));

@@ -5705,11 +5705,10 @@ pub async fn run_save_handoff(
             let close = close.clone();
             async move {
                 if close().await {
-                    return true;
+                    return Ok(true);
                 }
-                let _ =
-                    super::attachment_handoff::defer_close(retirement, Box::new(move || close()));
-                false
+                super::attachment_handoff::defer_close(retirement, Box::new(move || close()))?;
+                Ok(false)
             }
         },
         &is_current,
