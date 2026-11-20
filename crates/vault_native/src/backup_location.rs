@@ -181,6 +181,23 @@ struct Selection {
 }
 
 impl SelectionState {
+    pub(crate) fn admit_lease<T>(
+        &self,
+        expected: u64,
+        only_when_idle: bool,
+        read_committed: impl FnOnce() -> Result<T, Status>,
+    ) -> Result<(u64, T), Status> {
+        let (generation, _) = self.transition(if only_when_idle { 5 } else { 4 }, expected, 0)?;
+        let selected = read_committed().and_then(|value| {
+            self.transition(6, generation, 0)?;
+            Ok((generation, value))
+        });
+        if selected.is_err() {
+            self.transition(7, generation, 1)?;
+        }
+        selected
+    }
+
     pub(crate) fn new() -> Self {
         Self(std::sync::Mutex::new(Selection {
             generation: 1,
@@ -643,12 +660,15 @@ impl SelectionState {
         })
     }
     pub(crate) fn lease(self: &std::sync::Arc<Self>) -> Result<SelectionLease, Status> {
-        let (generation, _) = self.transition(4, 0, 0)?;
-        Ok(SelectionLease {
+        self.lease_with_reference(|| Ok(())).map(|(lease, ())| lease)
+    }
+    pub(crate) fn lease_with_reference<T>(self: &std::sync::Arc<Self>, read: impl FnOnce() -> Result<T, Status>) -> Result<(SelectionLease, T), Status> {
+        let (generation, reference) = self.admit_lease(0, false, read)?;
+        Ok((SelectionLease {
             state: self.clone(),
             generation,
             observation: std::cell::Cell::new(0),
-        })
+        }, reference))
     }
 }
 #[cfg(any(windows, test))]

@@ -519,6 +519,24 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         }
     }
     private enum AvailabilityProbeSkipped: Error { case busy }
+
+    private final class CommittedReference {
+        let store: any NativeBackupLocationStore
+        var selection: Selection?
+        var failure: Error?
+
+        init(_ store: any NativeBackupLocationStore) { self.store = store }
+
+        func read() -> UInt32 {
+            do {
+                selection = try store.loadCommitted().map(NativeBackupLocationSelection.decode) ?? .appDefault
+                return UInt32(KL_OK)
+            } catch {
+                failure = error
+                return UInt32(KL_STORAGE_UNAVAILABLE)
+            }
+        }
+    }
     func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: nil, action)
     }
@@ -528,19 +546,27 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     }
     private func withSelectedDirectory<T>(onlyWhenIdle: Bool, expectedGeneration: UInt64?, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try recoverCommittedLocation()
-        let started: UInt64
-        let selected: Selection
+        let reference = CommittedReference(store)
+        var started: UInt64 = 0
+        let status = withExtendedLifetime(reference) {
+            kl_backup_selection_acquire_checked(state, expectedGeneration ?? 0, onlyWhenIdle, { raw in
+                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                return Unmanaged<CommittedReference>.fromOpaque(raw).takeUnretainedValue().read()
+            }, Unmanaged.passUnretained(reference).toOpaque(), &started)
+        }
+        if let failure = reference.failure { throw failure }
         do {
-            mutex.lock(); defer { mutex.unlock() }
-            let operation = onlyWhenIdle ? KL_BACKUP_SELECTION_ACQUIRE_IDLE : KL_BACKUP_SELECTION_ACQUIRE
-            started = try transition(UInt32(operation), expected: expectedGeneration ?? 0).generation
-            selected = selection
+            try checkStatus(status)
         } catch FileAccessFailure.conflict where onlyWhenIdle {
             throw AvailabilityProbeSkipped.busy
         }
         let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
         do {
+            guard let selected = reference.selection else { throw FileAccessFailure.unavailable }
             try checkGeneration(started)
+            mutex.lock()
+            selection = selected
+            mutex.unlock()
             switch selected {
             case .appDefault: pair = try backend.openDefault()
             case let .external(bookmark, _):

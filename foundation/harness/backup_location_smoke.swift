@@ -406,6 +406,17 @@ struct BackupLocationSmoke {
         try check(!restored.snapshot().isDefault && restored.snapshot().path == alternate.path)
         try probe(restored); try check(restored.snapshot().available && backend.balanced)
         try check(fresh.data(forKey: key) == previous)
+        let index = metadata.appendingPathComponent("backup-location-v1")
+        let displaced = metadata.appendingPathComponent("displaced-synthetic-location")
+        try FileManager.default.moveItem(at: index, to: displaced)
+        let beforeMissing = backend.counts
+        do { try probe(restored); throw ProbeError.failed }
+        catch let error as NativeCoreFailure { try check(error.status == KL_NOT_FOUND) }
+        try check(backend.counts == beforeMissing)
+        try check(!restored.snapshot().available && !restored.snapshot().isDefault)
+        try FileManager.default.moveItem(at: displaced, to: index)
+        try probe(restored)
+        try check(restored.snapshot().available && restored.snapshot().path == alternate.path)
         phase("legacy-location-import-end")
     }
 }

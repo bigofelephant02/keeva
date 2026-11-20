@@ -98,8 +98,7 @@ pub(crate) fn snapshot(backend: &impl DestinationBackend, app: &Path) -> Result<
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let state = state(backend, app)?;
     reconcile(&state, app)?;
-    let lease = state.lease()?;
-    let reference = reference(&state, app).inspect_err(|_| lease.observe(false))?;
+    let (lease, reference) = state.lease_with_reference(|| reference(&state, app))?;
     let selected = root(backend, app, &reference)?;
     lease.check()?;
     let available = backend.available(&selected);
@@ -163,9 +162,7 @@ pub(crate) fn ensure(
     let _application = backend.pin(app).map_err(|_| Status::BackupFailed)?;
     let state = state(backend, app).map_err(|_| Status::BackupFailed)?;
     reconcile(&state, app).map_err(|_| Status::BackupFailed)?;
-    let lease = state.lease()?;
-    let reference = reference(&state, app)
-        .inspect_err(|_| lease.observe(false))
+    let (lease, reference) = state.lease_with_reference(|| reference(&state, app))
         .map_err(|_| Status::BackupFailed)?;
     let selected = root(backend, app, &reference).map_err(|_| Status::BackupFailed)?;
     let directory = match backend.pin(&selected) {
