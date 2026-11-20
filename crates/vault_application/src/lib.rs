@@ -1755,10 +1755,29 @@ impl CoreHost {
         source: u64,
         previous: Option<&CoreHost>,
     ) -> Result<(), CoreError> {
+        let (mut candidate, previous) = self.source_adoption_states(source, previous)?;
+        if let Some(mut previous) = previous {
+            previous.retire();
+        }
+        candidate.adopted = true;
+        Ok(())
+    }
+
+    /// Check adoption before an adapter releases the previous source's grants.
+    /// The final adoption must validate the same conditions again.
+    pub fn check_source_adoption(&self, source: u64, previous: Option<&CoreHost>) -> Result<(), CoreError> {
+        self.source_adoption_states(source, previous).map(|_| ())
+    }
+
+    fn source_adoption_states<'a>(
+        &'a self,
+        source: u64,
+        previous: Option<&'a CoreHost>,
+    ) -> Result<(MutexGuard<'a, HostState>, Option<MutexGuard<'a, HostState>>), CoreError> {
         if previous.is_some_and(|host| std::ptr::eq(host, self)) {
             return Err(CoreError::InvalidArgument);
         }
-        let mut candidate = self.state()?;
+        let candidate = self.state()?;
         if candidate.adopted
             || candidate.sources.len() != 1
             || !candidate.sessions.is_empty()
@@ -1773,9 +1792,9 @@ impl CoreHost {
         if !source.has_snapshot || source.pending.is_some() {
             return Err(CoreError::Conflict);
         }
-        if let Some(previous) = previous {
-            let mut previous = previous.state()?;
-            #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        let previous = previous.map(CoreHost::state).transpose()?;
+        #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
+        if let Some(previous) = &previous {
             if previous.encoders_in_flight != 0
                 || previous.sessions.iter().any(|(&handle, session)| {
                     if session.document.is_none() {
@@ -1790,10 +1809,8 @@ impl CoreHost {
             {
                 return Err(CoreError::Conflict);
             }
-            previous.retire();
         }
-        candidate.adopted = true;
-        Ok(())
+        Ok((candidate, previous))
     }
 
     /// Lock every session while retaining source handles and their bounded

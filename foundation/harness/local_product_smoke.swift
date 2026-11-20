@@ -255,6 +255,15 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_prepare(adopted, previous, 0, 0, 0, &candidate) == KL_OK)
     let prepared = try source(candidate, encrypted)
     try check(kl_scoped_selection_commit(adopted, prepared, 0) == KL_STALE_EPOCH)
+    try check(kl_scoped_selection_publish(adopted, unused, previous, { _, _ in
+        fatalError("a foreign source must not release the previous source's grants")
+    }, nil) == KL_INVALID_HANDLE)
+    var pendingRead = KlSourceReadTicket()
+    try check(kl_source_read_begin(candidate, prepared, &pendingRead) == KL_OK)
+    try check(kl_scoped_selection_publish(adopted, prepared, previous, { _, _ in
+        fatalError("an unfinished source read must not release the previous source's grants")
+    }, nil) == KL_CONFLICT)
+    try check(kl_source_read_cancel(candidate, pendingRead) == KL_OK)
     try check(kl_scoped_selection_publish(adopted, prepared, previous, { _, _ in UInt32(KL_INTERNAL) }, nil) == KL_INTERNAL)
     try check(kl_scoped_selection_publish(adopted, prepared, previous, { _, _ in UInt32(KL_OK) }, nil) == KL_OK)
     try check(kl_scoped_selection_discard(adopted) == KL_OK)

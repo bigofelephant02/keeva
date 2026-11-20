@@ -53,14 +53,19 @@ impl Intent {
     }
 
     fn commit(&mut self, source: u64, current: Option<u64>) -> Result<(), Status> {
-        let candidate = self.candidate.as_ref().ok_or(Status::StaleEpoch)?;
-        if candidate.previous != current {
-            return Err(Status::StaleEpoch);
-        }
+        let candidate = self.admission(current)?;
         adopt_vault_source(candidate.host, source, candidate.previous).map_err(Status::from)?;
         self.candidate = None;
         self.finished = true;
         Ok(())
+    }
+
+    fn admission(&self, current: Option<u64>) -> Result<&Candidate, Status> {
+        let candidate = self.candidate.as_ref().ok_or(Status::StaleEpoch)?;
+        if candidate.previous != current {
+            return Err(Status::StaleEpoch);
+        }
+        Ok(candidate)
     }
 
     fn discard(&mut self) -> Result<(), Status> {
@@ -409,11 +414,8 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
 ) -> u32 {
     let admission = guard(|| {
         with_intent(ticket, |intent| {
-            let candidate = intent.candidate.as_ref().ok_or(Status::StaleEpoch)?;
-            if candidate.previous != (current != 0).then_some(current) {
-                return Err(Status::StaleEpoch);
-            }
-            Ok(())
+            let candidate = intent.admission((current != 0).then_some(current))?;
+            hosts().check_source_adoption(candidate.host, source, candidate.previous).map_err(Status::from)
         })
     });
     if admission != 0 {

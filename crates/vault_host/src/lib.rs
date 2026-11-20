@@ -64,19 +64,39 @@ impl HostRegistry {
         source: u64,
         previous: Option<u64>,
     ) -> Result<(), CoreError> {
-        if previous == Some(candidate) {
-            return Err(CoreError::InvalidArgument);
-        }
         let mut hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
-        let new_host = hosts.get(&candidate).ok_or(CoreError::InvalidHandle)?;
-        let old_host = previous
-            .map(|id| hosts.get(&id).ok_or(CoreError::InvalidHandle))
-            .transpose()?;
-        new_host.adopt_prepared_source(source, old_host.map(Arc::as_ref))?;
+        let (new_host, old_host) = Self::source_adoption_hosts(&hosts, candidate, previous)?;
+        new_host.adopt_prepared_source(source, old_host)?;
         if let Some(id) = previous {
             hosts.remove(&id);
         }
         Ok(())
+    }
+
+    pub fn check_source_adoption(
+        &self,
+        candidate: u64,
+        source: u64,
+        previous: Option<u64>,
+    ) -> Result<(), CoreError> {
+        let hosts = self.hosts.lock().map_err(|_| CoreError::Internal)?;
+        let (new_host, old_host) = Self::source_adoption_hosts(&hosts, candidate, previous)?;
+        new_host.check_source_adoption(source, old_host)
+    }
+
+    fn source_adoption_hosts(
+        hosts: &BTreeMap<u64, Arc<CoreHost>>,
+        candidate: u64,
+        previous: Option<u64>,
+    ) -> Result<(&CoreHost, Option<&CoreHost>), CoreError> {
+        if previous == Some(candidate) {
+            return Err(CoreError::InvalidArgument);
+        }
+        let new_host = hosts.get(&candidate).ok_or(CoreError::InvalidHandle)?;
+        let old_host = previous
+            .map(|id| hosts.get(&id).ok_or(CoreError::InvalidHandle))
+            .transpose()?;
+        Ok((new_host, old_host.map(Arc::as_ref)))
     }
 
     pub fn remove(&self, handle: u64) -> Result<Arc<CoreHost>, CoreError> {
@@ -116,6 +136,7 @@ mod tests {
         let new = registry.create().unwrap();
         let new_host = registry.get(new).unwrap();
         let source = new_host.source_create().unwrap();
+        assert_eq!(registry.check_source_adoption(new, source, Some(old)), Err(CoreError::Conflict));
         assert_eq!(
             registry.adopt_source(new, source, Some(old)),
             Err(CoreError::Conflict)
@@ -123,6 +144,8 @@ mod tests {
         assert!(registry.get(old).is_ok());
         let read = new_host.source_read_begin(source).unwrap();
         new_host.source_read_publish(read, b"synthetic").unwrap();
+        registry.check_source_adoption(new, source, Some(old)).unwrap();
+        assert!(registry.get(old).is_ok());
         registry.adopt_source(new, source, Some(old)).unwrap();
         assert!(registry.get(old).is_err());
         assert!(matches!(
