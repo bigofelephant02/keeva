@@ -53,17 +53,18 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
         registration > 0x7fffffffffffffff) {
       throw _invalidScope();
     }
-    final host = scope['host'], handle = scope['handle'], epoch = scope['epoch'];
-    Future<void> release() => _close(session.host, registration);
-    if (host is! int || handle is! int || epoch is! int) {
-      await release();
-      throw _invalidScope();
-    }
+    // Keep the addressable registration for Rust to retire even if its
+    // returned identity cannot match the current session.
     return (
-      host: host, handle: handle, epoch: epoch,
-      registration: registration, release: release,
+      host: _wireIdentifier(scope['host']),
+      handle: _wireIdentifier(scope['handle']),
+      epoch: _wireIdentifier(scope['epoch']),
+      registration: registration,
+      release: () => _close(session.host, registration),
     );
   }
+
+  int _wireIdentifier(Object? value) => value is int && value > 0 ? value : 0;
 
   PlatformException _invalidScope() => PlatformException(
     code: 'core_1',

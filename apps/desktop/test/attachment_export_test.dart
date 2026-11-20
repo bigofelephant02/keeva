@@ -131,7 +131,7 @@ void main() {
   });
   test('malformed scope closes the registration without exporting', () async {
     scope['handle'] = 'invalid';
-    await expectLater(export(), code('core_1'));
+    await expectLater(export(), code('core_4'));
     expect(api.calls, 0);
     expect(closes, 1);
   });
