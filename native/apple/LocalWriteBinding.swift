@@ -171,7 +171,9 @@ enum NativeBackupDirectory {
     }
     static func locationSnapshot() -> NativeBackupLocationSnapshot { selected.snapshot() }
     static var canChangeLocation: Bool { selected.canChange }
-    static func chooseLocation(_ url: URL) throws { try selected.choose(url) }
+    static func beginLocationChange() throws -> UInt64 { try selected.beginChange() }
+    static func cancelLocationChange(_ ticket: UInt64) { selected.cancelChange(ticket) }
+    static func chooseLocation(_ url: URL, ticket: UInt64) throws { try selected.choose(url, ticket: ticket) }
     static func useDefaultLocation() throws { try selected.useDefault() }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
@@ -201,10 +203,17 @@ struct NativeBackupLocationSnapshot: Sendable {
 }
 protocol NativeBackupLocationStore: Sendable {
     func load() throws -> Data?
-    // Must leave the preceding selection intact when persistence fails.
+    func loadCommitted() throws -> Data?
+    func loadForSelection(_ state: UnsafeMutableRawPointer?) throws -> Data?
+    // A failure after publication without exact readback is commit-uncertain.
     func save(_ value: Data?) throws
 }
-final class NativeBackupUserDefaultsStore: NativeBackupLocationStore, @unchecked Sendable {
+extension NativeBackupLocationStore {
+    func loadCommitted() throws -> Data? { try load() }
+    func loadForSelection(_ state: UnsafeMutableRawPointer?) throws -> Data? { try load() }
+}
+
+private final class LegacyBackupLocationPreference: @unchecked Sendable {
     static let selectionKey = "keeplune.backup.directory.selection.v1"
     private let defaults: UserDefaults
     init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
@@ -213,57 +222,70 @@ final class NativeBackupUserDefaultsStore: NativeBackupLocationStore, @unchecked
         guard let data = object as? Data else { throw FileAccessFailure.invalidGrant }
         return data
     }
-    func save(_ value: Data?) throws {
-        let preceding = defaults.object(forKey: Self.selectionKey)
-        if let value { defaults.set(value, forKey: Self.selectionKey) }
-        else { defaults.removeObject(forKey: Self.selectionKey) }
-        guard defaults.synchronize() else {
-            if let preceding { defaults.set(preceding, forKey: Self.selectionKey) }
-            else { defaults.removeObject(forKey: Self.selectionKey) }
-            _ = defaults.synchronize()
-            throw FileAccessFailure.unavailable
-        }
-    }
+
 }
 
 /// Rust persists the choice. AppKit serializes and resolves its opaque bookmark.
 struct RustBackupLocationStore: NativeBackupLocationStore {
-    private let legacy = NativeBackupUserDefaultsStore()
+    private let legacy: LegacyBackupLocationPreference
+    private let metadataDirectory: URL?
+
+    init(metadataDirectory: URL? = nil, defaults: UserDefaults = .standard) {
+        self.metadataDirectory = metadataDirectory
+        self.legacy = LegacyBackupLocationPreference(defaults)
+    }
 
     private func directory() throws -> [UInt8] {
-        Array(try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path.utf8)
+        let url = try metadataDirectory ?? NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory
+        return Array(url.path.utf8)
     }
 
-    func load() throws -> Data? {
+    func load() throws -> Data? { try loadForSelection(nil) }
+
+    func loadForSelection(_ state: UnsafeMutableRawPointer?) throws -> Data? {
         let path = try directory()
-        func read() throws -> (found: Bool, reference: Data?) {
-            var buffer = [UInt8](repeating: 0, count: NativeWriteDirectoryAccess.maxBookmarkBytes + 65536)
-            var length = 0
-            let status = path.withUnsafeBufferPointer { path in
+        var buffer = [UInt8](repeating: 0, count: NativeWriteDirectoryAccess.maxBookmarkBytes + 65536)
+        var length = 0
+        let status = withExtendedLifetime(legacy) {
+            path.withUnsafeBufferPointer { path in
                 buffer.withUnsafeMutableBufferPointer { buffer in
-                    kl_backup_location_read(path.baseAddress, path.count,
-                        buffer.baseAddress, buffer.count, &length)
+                    kl_backup_location_open(path.baseAddress, path.count, state, { raw, output, capacity, size in
+                        guard let raw, let output, let size else { return UInt32(KL_INVALID_ARGUMENT) }
+                        let store = Unmanaged<LegacyBackupLocationPreference>.fromOpaque(raw).takeUnretainedValue()
+                        do {
+                            let value = try store.load() ?? Data()
+                            guard value.count <= capacity else { return UInt32(KL_RESOURCE_LIMIT) }
+                            value.copyBytes(to: output, count: value.count)
+                            size.pointee = value.count
+                            return UInt32(KL_OK)
+                        } catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
+                    }, Unmanaged.passUnretained(legacy).toOpaque(), buffer.baseAddress, buffer.count, &length)
                 }
             }
-            if status == KL_NOT_FOUND { return (false, nil) }
-            guard status == KL_OK, length <= buffer.count else { throw NativeCoreFailure(status: status) }
-            return (true, length == 0 ? nil : Data(buffer.prefix(length)))
         }
-        let stored = try read()
-        if stored.found { return stored.reference }
-        try write(legacy.load(), in: path, migrate: true)
-        let migrated = try read()
-        guard migrated.found else { throw FileAccessFailure.unavailable }
-        return migrated.reference
+        guard status == KL_OK, length <= buffer.count else { throw NativeCoreFailure(status: status) }
+        return length == 0 ? nil : Data(buffer.prefix(length))
     }
 
-    func save(_ value: Data?) throws { try write(value, in: directory(), migrate: false) }
+    func loadCommitted() throws -> Data? {
+        let path = try directory()
+        var buffer = [UInt8](repeating: 0, count: NativeWriteDirectoryAccess.maxBookmarkBytes + 65536)
+        var length = 0
+        let status = path.withUnsafeBufferPointer { path in
+            buffer.withUnsafeMutableBufferPointer { buffer in
+                kl_backup_location_read(path.baseAddress, path.count, buffer.baseAddress, buffer.count, &length)
+            }
+        }
+        guard status == KL_OK, length <= buffer.count else { throw NativeCoreFailure(status: status) }
+        return length == 0 ? nil : Data(buffer.prefix(length))
+    }
 
-    private func write(_ value: Data?, in directory: [UInt8], migrate: Bool) throws {
-        let status = directory.withUnsafeBufferPointer { directory in
+    func save(_ value: Data?) throws {
+        let path = try directory()
+        let status = path.withUnsafeBufferPointer { directory in
             (value ?? Data()).withUnsafeBytes { reference in
                 kl_backup_location_write(directory.baseAddress, directory.count,
-                    reference.bindMemory(to: UInt8.self).baseAddress, reference.count, migrate ? 1 : 0)
+                    reference.bindMemory(to: UInt8.self).baseAddress, reference.count, 0)
             }
         }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
@@ -307,9 +329,14 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
          backend: any NativeBackupLocationBackend = NativeBackupSystemLocationBackend()) {
         self.store = store; self.backend = backend; self.defaultPath = backend.defaultDisplayPath
         var created: UnsafeMutableRawPointer?
-        self.state = kl_backup_selection_create(&created) == KL_OK ? created : nil
+        let initialized = kl_backup_selection_create(&created) == KL_OK ? created : nil
+        self.state = initialized
+        guard let initialized else {
+            self.selection = .invalidExternal(path: "")
+            return
+        }
         do {
-            if let data = try store.load() { self.selection = Self.decode(data) }
+            if let data = try store.loadForSelection(initialized) { self.selection = Self.decode(data) }
             else { self.selection = .appDefault }
         } catch { self.selection = .invalidExternal(path: "") }
     }
@@ -327,6 +354,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         switch status {
         case UInt32(KL_OK): return
         case UInt32(KL_STALE_EPOCH): throw FileAccessFailure.revoked
+        case UInt32(KL_COMMIT_UNCERTAIN): throw NativeCoreFailure(status: status)
         case UInt32(KL_CONFLICT): throw FileAccessFailure.conflict
         case UInt32(KL_RESOURCE_LIMIT): throw FileAccessFailure.resourceLimit
         default: throw FileAccessFailure.unavailable
@@ -351,6 +379,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         return .external(bookmark: bookmark, path: path)
     }
     func snapshot() -> NativeBackupLocationSnapshot {
+        try? recoverCommittedLocation()
         mutex.lock(); defer { mutex.unlock() }
         let available = (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).available) ?? false
         switch selection {
@@ -366,46 +395,84 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     private func checkGeneration(_ expected: UInt64) throws {
         _ = try transition(UInt32(KL_BACKUP_SELECTION_CHECK), expected: expected)
     }
-    private final class Preparation {
-        let run: () -> UInt32
-        init(_ run: @escaping () -> UInt32) { self.run = run }
+    func beginChange() throws -> UInt64 {
+        try recoverCommittedLocation()
+        return try transition(UInt32(KL_BACKUP_SELECTION_BEGIN_CHANGE)).generation
     }
-    private func change(_ prepare: @escaping () throws -> (Selection, Data?)) throws {
+
+    private func recoverCommittedLocation() throws {
         guard let state else { throw FileAccessFailure.unavailable }
-        var prepared: Selection?
-        var issue: Error?
-        // Protect the platform reference from the Rust publication through its
-        // local adoption. The mutex is acquired only after system I/O.
-        let callback = Preparation {
-            do {
-                let (value, data) = try prepare()
-                try self.store.save(data)
-                self.mutex.lock()
-                prepared = value
-                return UInt32(KL_OK)
-            } catch {
-                issue = error
-                return UInt32(KL_STORAGE_UNAVAILABLE)
-            }
-        }
-        let status = withExtendedLifetime(callback) {
-            kl_backup_selection_change(state, { raw in
+        mutex.lock(); defer { mutex.unlock() }
+        let status = withExtendedLifetime(self) {
+            kl_backup_selection_recover(state, { raw, initial in
                 guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
-                return Unmanaged<Preparation>.fromOpaque(raw).takeUnretainedValue().run()
-            }, Unmanaged.passUnretained(callback).toOpaque())
+                let current = Unmanaged<NativeBackupLocationSelection>.fromOpaque(raw).takeUnretainedValue()
+                do {
+                    let stored = try initial ? current.store.load() : current.store.loadCommitted()
+                    let selected = stored.map(NativeBackupLocationSelection.decode) ?? .appDefault
+                    if case .invalidExternal = selected { return UInt32(KL_INVALID_ARGUMENT) }
+                    current.selection = selected
+                    return UInt32(KL_OK)
+                } catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
+            }, Unmanaged.passUnretained(self).toOpaque())
         }
-        defer { if prepared != nil { mutex.unlock() } }
+        try checkStatus(status)
+    }
+
+    func cancelChange(_ ticket: UInt64) {
+        _ = try? transition(UInt32(KL_BACKUP_SELECTION_CANCEL_CHANGE), expected: ticket)
+    }
+
+    private final class ChangeEffects {
+        let prepare: () -> UInt32
+        let persist: () -> UInt32
+        init(prepare: @escaping () -> UInt32, persist: @escaping () -> UInt32) {
+            self.prepare = prepare; self.persist = persist
+        }
+    }
+
+    private func change(ticket: UInt64?, _ prepare: @escaping () throws -> (Selection, Data?)) throws {
+        guard let state else { throw FileAccessFailure.unavailable }
+        let ticket = try ticket ?? beginChange()
+        var candidate: (Selection, Data?)?
+        var issue: Error?
+        var publishing = false
+        let effects = ChangeEffects(prepare: {
+            do { candidate = try prepare(); return UInt32(KL_OK) }
+            catch { issue = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+        }, persist: {
+            guard let candidate else { return UInt32(KL_INVALID_ARGUMENT) }
+            do {
+                try self.store.save(candidate.1)
+                // Keep the opaque local reference aligned with Rust's published generation.
+                self.mutex.lock()
+                publishing = true
+                return UInt32(KL_OK)
+            } catch let failure as NativeCoreFailure where failure.status == KL_COMMIT_UNCERTAIN {
+                return UInt32(KL_COMMIT_UNCERTAIN)
+            } catch { issue = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+        })
+        let status = withExtendedLifetime(effects) {
+            kl_backup_selection_finish_change(state, ticket, { raw in
+                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().prepare()
+            }, { raw in
+                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().persist()
+            }, Unmanaged.passUnretained(effects).toOpaque())
+        }
+        defer { if publishing { mutex.unlock() } }
         if let issue { throw issue }
         try checkStatus(status)
-        guard let prepared else { throw FileAccessFailure.unavailable }
-        selection = prepared
+        guard let candidate, publishing else { throw FileAccessFailure.unavailable }
+        selection = candidate.0
     }
     private func validate(_ pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)) throws {
         defer { pair.0.shutdown() }
         try pair.0.withDirectory(pair.1) { lease in try lease.withDescriptor { _ in () } }
     }
-    func choose(_ url: URL) throws {
-        try change { [self] in
+    func choose(_ url: URL, ticket: UInt64? = nil) throws {
+        try change(ticket: ticket) { [self] in
             guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
             let path = Self.displayPath(url.standardizedFileURL.path)
             guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
@@ -418,7 +485,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         }
     }
     func useDefault() throws {
-        try change { [self] in
+        try change(ticket: nil) { [self] in
             try validate(backend.openDefault())
             return (.appDefault, nil)
         }
@@ -443,6 +510,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         return try withSelectedDirectory(onlyWhenIdle: false, expectedGeneration: expectedGeneration, action)
     }
     private func withSelectedDirectory<T>(onlyWhenIdle: Bool, expectedGeneration: UInt64?, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
+        try recoverCommittedLocation()
         let started: UInt64
         let selected: Selection
         do {

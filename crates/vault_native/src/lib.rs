@@ -332,6 +332,50 @@ pub unsafe extern "C" fn kl_backup_location_read(
     })
 }
 
+type KlLegacyBackupLocation = unsafe extern "C" fn(*mut std::ffi::c_void, *mut u8, usize, *mut usize) -> u32;
+
+/// # Safety
+/// The caller supplies disjoint valid buffers, and the optional legacy reader
+/// borrows its callback arguments synchronously. See keeplune.h.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_location_open(
+    directory: *const u8,
+    directory_len: usize,
+    selection_state: *mut std::ffi::c_void,
+    legacy: Option<KlLegacyBackupLocation>,
+    context: *mut std::ffi::c_void,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, backup_location::MAX_REFERENCE, || {
+            let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let load = || backup_location::open(path.as_ref(), || {
+                let read = legacy.ok_or(Status::NotFound)?;
+                let mut data = vec![0; backup_location::MAX_REFERENCE];
+                let mut size = 0;
+                let status = read(context, data.as_mut_ptr(), data.len(), &mut size);
+                match status {
+                    0 => {}
+                    code if code == Status::ResourceLimit as u32 => return Err(Status::ResourceLimit),
+                    _ => return Err(Status::StorageUnavailable),
+                }
+                if size > data.len() {
+                    return Err(Status::ResourceLimit);
+                }
+                data.truncate(size);
+                Ok(data)
+            });
+            match selection_state.cast::<backup_location::SelectionState>().as_ref() {
+                Some(state) => state.initialize(load),
+                None => load(),
+            }
+        })
+    })
+}
+
 /// Persist one opaque reference, or the default when the input is empty.
 /// # Safety
 /// Both inputs must reference readable storage for their stated lengths.
@@ -393,26 +437,47 @@ pub unsafe extern "C" fn kl_backup_selection_can_change(state: *const std::ffi::
 }
 
 /// # Safety
-/// State must be live. The synchronous callback and context must remain valid
-/// for this call. The callback must not reenter this selection's change method.
+/// State and callback context are borrowed until the synchronous call ends.
+/// The platform prepares and then persists the exact same capability.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_backup_selection_change(
+pub unsafe extern "C" fn kl_backup_selection_finish_change(
     state: *mut std::ffi::c_void,
+    ticket: u64,
     prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    persist: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
     context: *mut std::ffi::c_void,
 ) -> u32 {
     guard(|| {
-        if state.is_null() {
-            return Err(Status::InvalidArgument);
-        }
+        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
+            .ok_or(Status::InvalidArgument)?;
         let prepare = prepare.ok_or(Status::InvalidArgument)?;
-        let state = unsafe { &*state.cast::<backup_location::SelectionState>() };
-        state.change(|| {
-            if unsafe { prepare(context) } == Status::Ok as u32 {
-                Ok(())
-            } else {
-                Err(Status::StorageUnavailable)
-            }
+        let persist = persist.ok_or(Status::InvalidArgument)?;
+        let check = |status| match status {
+            0 => Ok(()),
+            code if code == Status::CommitUncertain as u32 => Err(Status::CommitUncertain),
+            _ => Err(Status::StorageUnavailable),
+        };
+        state.finish_change(ticket, || check(unsafe { prepare(context) }),
+            || check(unsafe { persist(context) }))
+    })
+}
+
+/// # Safety
+/// The state and synchronous callback context must remain live for the call.
+/// Readback must present the exact durable reference before returning success.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_recover(
+    state: *mut std::ffi::c_void,
+    readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    guard(|| {
+        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
+            .ok_or(Status::InvalidArgument)?;
+        let readback = readback.ok_or(Status::InvalidArgument)?;
+        state.recover(|initial| match unsafe { readback(context, initial) } {
+            0 => Ok(()),
+            _ => Err(Status::CommitUncertain),
         })
     })
 }
@@ -432,7 +497,7 @@ pub unsafe extern "C" fn kl_backup_selection_transition(
         if state.is_null()
             || generation.is_null()
             || available.is_null()
-            || (1..=3).contains(&action)
+            || !matches!(action, 0 | 1 | 3 | 4..=7)
         {
             return Err(Status::InvalidArgument);
         }

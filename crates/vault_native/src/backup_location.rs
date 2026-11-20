@@ -21,6 +21,30 @@ pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
     load_locked(directory)
 }
 
+/// Read a legacy platform reference only when the Rust record is missing.
+pub(crate) fn open(
+    directory: &Path,
+    read_legacy: impl FnOnce() -> Result<Vec<u8>, Status>,
+) -> Result<Vec<u8>, Status> {
+    match load(directory) {
+        Err(Status::NotFound) => {}
+        result => return result,
+    }
+    // Do not hold a filesystem lock across a callback into the OS adapter.
+    let legacy = read_legacy();
+    let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    match load_locked(directory) {
+        Err(Status::NotFound) => {}
+        result => return result,
+    }
+    let legacy = legacy?;
+    if legacy.len() > MAX_REFERENCE {
+        return Err(Status::ResourceLimit);
+    }
+    select_locked(directory, &legacy)?;
+    Ok(legacy)
+}
+
 fn load_locked(directory: &Path) -> Result<Vec<u8>, Status> {
     let file = match private_options().open(directory.join(INDEX)) {
         Ok(file) => file,
@@ -77,11 +101,19 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
 /// carry their own OS references and report availability for that generation.
 pub(crate) struct SelectionState(std::sync::Mutex<Selection>);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PendingReadback {
+    InitialImport,
+    ChangedReference,
+}
+
 struct Selection {
     generation: u64,
     next_generation: u64,
     active: u64,
     changing: Option<u64>,
+    finalizing: bool,
+    uncertain: Option<PendingReadback>,
     available: bool,
 }
 
@@ -92,28 +124,83 @@ impl SelectionState {
             next_generation: 1,
             active: 0,
             changing: None,
+            finalizing: false,
+            uncertain: None,
             available: false,
         }))
     }
 
     pub(crate) fn can_change(&self) -> bool {
-        self.0
-            .lock()
-            .is_ok_and(|state| state.active == 0 && state.changing.is_none())
+        self.0.lock().is_ok_and(|state| {
+            state.active == 0 && state.changing.is_none() && state.uncertain.is_none()
+        })
     }
 
+    #[cfg(test)]
     pub(crate) fn change(
         &self,
         prepare: impl FnOnce() -> Result<(), Status>,
     ) -> Result<(), Status> {
-        let (next, _) = self.transition(1, 0, 0)?;
-        match prepare() {
-            Ok(()) => self.transition(2, next, 0).map(|_| ()),
-            Err(error) => {
-                self.transition(3, next, 0)?;
-                Err(error)
-            }
+        let (ticket, _) = self.transition(1, 0, 0)?;
+        self.finish_change(ticket, prepare, || Ok(()))
+    }
+
+    pub(crate) fn finish_change(
+        &self,
+        ticket: u64,
+        prepare: impl FnOnce() -> Result<(), Status>,
+        persist: impl FnOnce() -> Result<(), Status>,
+    ) -> Result<(), Status> {
+        self.transition(8, ticket, 0)?;
+        let result = prepare().and_then(|()| persist());
+        let action = match result {
+            Ok(()) => 2,
+            Err(Status::CommitUncertain) => 10,
+            Err(_) => 9,
+        };
+        self.transition(action, ticket, 0)?;
+        result
+    }
+
+    pub(crate) fn initialize(
+        &self,
+        load: impl FnOnce() -> Result<Vec<u8>, Status>,
+    ) -> Result<Vec<u8>, Status> {
+        let result = load();
+        if matches!(result, Err(Status::CommitUncertain)) {
+            let mut state = self.0.lock().map_err(|_| Status::Internal)?;
+            state.uncertain = Some(PendingReadback::InitialImport);
+            state.available = false;
         }
+        result
+    }
+
+    /// Reconcile the authoritative reference before leasing or replacing it.
+    /// While the readback is unconfirmed, an old platform grant stays unusable.
+    pub(crate) fn recover(
+        &self,
+        readback: impl FnOnce(bool) -> Result<(), Status>,
+    ) -> Result<(), Status> {
+        let (ticket, initial) = {
+            let mut state = self.0.lock().map_err(|_| Status::Internal)?;
+            let Some(initial) = state.uncertain else {
+                return Ok(());
+            };
+            if state.changing.is_some() || state.active != 0 {
+                return Err(Status::CommitUncertain);
+            }
+            let ticket = state
+                .next_generation
+                .checked_add(1)
+                .ok_or(Status::ResourceLimit)?;
+            state.next_generation = ticket;
+            state.changing = Some(ticket);
+            state.finalizing = true;
+            (ticket, initial)
+        };
+        let result = readback(initial == PendingReadback::InitialImport);
+        self.transition(if result.is_ok() { 11 } else { 10 }, ticket, 0)?;
+        result.map_err(|_| Status::CommitUncertain)
     }
 
     pub(crate) fn transition(
@@ -127,6 +214,9 @@ impl SelectionState {
             0 => {} // Snapshot
             1 => {
                 // Begin change
+                if state.uncertain.is_some() {
+                    return Err(Status::CommitUncertain);
+                }
                 if state.changing.is_some() || state.active != 0 {
                     return Err(Status::Conflict);
                 }
@@ -138,19 +228,35 @@ impl SelectionState {
                 state.changing = Some(next);
                 return Ok((next, state.available));
             }
-            2 | 3 => {
-                // Publish or cancel change
-                if state.changing != Some(expected) {
+            2 | 3 | 9 | 10 | 11 => {
+                // Only the claimed command may publish or mark its own failure.
+                if state.changing != Some(expected) || state.finalizing != (action != 3) {
                     return Err(Status::StaleEpoch);
                 }
-                if action == 2 {
+                if action == 2 || action == 11 {
                     state.generation = expected;
-                    state.available = true;
+                    state.available = action == 2;
+                    state.uncertain = None;
+                } else if action == 10 {
+                    state.available = false;
+                    state
+                        .uncertain
+                        .get_or_insert(PendingReadback::ChangedReference);
                 }
                 state.changing = None;
+                state.finalizing = false;
+            }
+            8 => {
+                if state.changing != Some(expected) || state.finalizing {
+                    return Err(Status::StaleEpoch);
+                }
+                state.finalizing = true;
             }
             4 | 5 => {
                 // Acquire lease, optionally only when idle
+                if state.uncertain.is_some() {
+                    return Err(Status::CommitUncertain);
+                }
                 if expected != 0 && expected != state.generation {
                     return Err(Status::StaleEpoch);
                 }
@@ -189,17 +295,119 @@ pub(crate) fn select(
 ) -> Result<(), Status> {
     validate()?;
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    select_locked(directory, reference)
+}
+
+fn select_locked(directory: &Path, reference: &[u8]) -> Result<(), Status> {
+    let read = || match load_locked(directory) {
+        Ok(value) => Ok(Some(value)),
+        Err(Status::NotFound) => Ok(None),
+        Err(error) => Err(error),
+    };
+    let previous = read();
     let write = save_locked(directory, reference, false);
-    match load_locked(directory) {
-        Ok(actual) if actual == reference => Ok(()),
-        Ok(_) | Err(Status::NotFound) => write.and(Err(Status::CommitUncertain)),
-        Err(_) => Err(Status::CommitUncertain),
+    match read() {
+        Ok(Some(actual)) if actual == reference => Ok(()),
+        Ok(actual) if previous.as_ref().is_ok_and(|before| before == &actual) => {
+            write.and(Err(Status::CommitUncertain))
+        }
+        _ => Err(Status::CommitUncertain),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn uncertain_initial_import_reconciles_under_the_same_reservation() {
+        let state = SelectionState::new();
+        assert_eq!(
+            state.initialize(|| Err(Status::CommitUncertain)),
+            Err(Status::CommitUncertain)
+        );
+        assert!(!state.can_change());
+        assert_eq!(
+            state.recover(|initial| {
+                assert!(initial);
+                Err(Status::StorageUnavailable)
+            }),
+            Err(Status::CommitUncertain)
+        );
+        state
+            .recover(|initial| {
+                assert!(initial);
+                Ok(())
+            })
+            .unwrap();
+        assert!(state.can_change());
+    }
+
+    #[test]
+    fn uncertain_reference_blocks_leases_and_changes_until_readback_succeeds() {
+        let state = SelectionState::new();
+        let (ticket, _) = state.transition(1, 0, 0).unwrap();
+        assert_eq!(
+            state.finish_change(ticket, || Ok(()), || Err(Status::CommitUncertain)),
+            Err(Status::CommitUncertain)
+        );
+        assert!(!state.can_change());
+        assert_eq!(state.transition(4, 0, 0), Err(Status::CommitUncertain));
+        assert_eq!(state.transition(1, 0, 0), Err(Status::CommitUncertain));
+        assert_eq!(
+            state.recover(|_| Err(Status::StorageUnavailable)),
+            Err(Status::CommitUncertain)
+        );
+        assert!(!state.can_change());
+        state.recover(|_| Ok(())).unwrap();
+        assert!(state.can_change());
+        let (current, available) = state.transition(0, 0, 0).unwrap();
+        assert!(current > ticket && !available);
+    }
+
+    #[test]
+    fn cancelled_picker_cannot_prepare_or_persist_through_a_new_ticket() {
+        let state = SelectionState::new();
+        let (old, _) = state.transition(1, 0, 0).unwrap();
+        state.transition(3, old, 0).unwrap();
+        let (current, _) = state.transition(1, 0, 0).unwrap();
+        assert_eq!(
+            state.finish_change(
+                old,
+                || panic!("retired prepare"),
+                || panic!("retired persist")
+            ),
+            Err(Status::StaleEpoch)
+        );
+        assert_eq!(
+            state.finish_change(
+                current,
+                || Err(Status::StorageUnavailable),
+                || panic!("failed prepare")
+            ),
+            Err(Status::StorageUnavailable)
+        );
+        assert!(state.can_change());
+    }
+
+    #[test]
+    fn a_concurrent_selection_wins_over_the_old_backup_location() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let value = open(directory, || {
+            select(directory, b"new-choice", || Ok(()))?;
+            Ok(b"legacy-choice".to_vec())
+        })
+        .unwrap();
+        assert_eq!(value, b"new-choice");
+        assert_eq!(
+            open(directory, || panic!(
+                "a committed choice skips legacy reads"
+            ))
+            .unwrap(),
+            b"new-choice"
+        );
+    }
 
     #[test]
     fn backup_change_waits_for_leases_and_commits_only_after_preparation() {
@@ -273,8 +481,8 @@ impl SelectionChange {
         mut self,
         prepare: impl FnOnce() -> Result<(), Status>,
     ) -> Result<(), Status> {
-        prepare()?;
-        self.state.transition(2, self.generation, 0)?;
+        self.state
+            .finish_change(self.generation, prepare, || Ok(()))?;
         self.finished = true;
         Ok(())
     }

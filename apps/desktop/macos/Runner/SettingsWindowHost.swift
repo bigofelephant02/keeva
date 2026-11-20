@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import KeepluneNative
 
 // A native window and system-capability adapter. All settings content and
 // interaction live in Flutter; this engine never constructs a CoreBridge/Host.
@@ -136,6 +137,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
                              "path": location.path, "isDefault": location.isDefault]
       respondSnapshot(result, backupLocation: location.transport)
       return true
+    } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
+      result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
+      return false
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
       return false
@@ -145,6 +149,15 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func chooseBackupLocation(operation: String, result: @escaping FlutterResult) {
     guard backupLocationPanel == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
+    }
+    let ticket: UInt64
+    do { ticket = try NativeBackupDirectory.beginLocationChange() }
+    catch FileAccessFailure.conflict {
+      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+      return
+    } catch {
+      result(FlutterError(code: "backup_location_unavailable", message: "暂时无法修改备份位置。", details: nil))
+      return
     }
     let presentation = quickPresentationID
     let panel = NSOpenPanel()
@@ -160,6 +173,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
     publishSnapshot()
     panel.beginSheetModal(for: window) { [weak self] response in
+      defer {
+        NativeBackupDirectory.cancelLocationChange(ticket)
+        self?.publishSnapshot()
+      }
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
@@ -167,7 +184,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
       self.backupLocationPanel = nil
-      defer { self.publishSnapshot() }
       guard self.window.isVisible, self.quickPresentationID == presentation else {
         result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
@@ -180,7 +196,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       self.writeBackupLocation(operation, result: result,
           failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
-        try NativeBackupDirectory.chooseLocation(url)
+        try NativeBackupDirectory.chooseLocation(url, ticket: ticket)
       }
     }
   }

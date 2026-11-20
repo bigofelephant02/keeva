@@ -70,6 +70,9 @@ fn reference(app: &Path) -> Result<Vec<u8>, Status> {
         Err(error) => Err(error),
     }
 }
+fn reconcile(state: &SelectionState, app: &Path) -> Result<(), Status> {
+    state.recover(|_| backup_location::load(app).map(|_| ()))
+}
 fn root(
     backend: &impl DestinationBackend,
     app: &Path,
@@ -85,6 +88,7 @@ fn root(
 pub(crate) fn snapshot(backend: &impl DestinationBackend, app: &Path) -> Result<Location, Status> {
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let state = state(backend, app)?;
+    reconcile(&state, app)?;
     let lease = state.lease()?;
     let reference = reference(app)?;
     let selected = root(backend, app, &reference)?;
@@ -111,6 +115,7 @@ where
 {
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let selection = state(backend, app)?;
+    reconcile(&selection, app)?;
     let change = selection.begin_change()?;
     let reference = if use_default {
         Vec::new()
@@ -142,6 +147,7 @@ pub(crate) fn ensure(
 ) -> Result<(), Status> {
     let _application = backend.pin(app).map_err(|_| Status::BackupFailed)?;
     let state = state(backend, app).map_err(|_| Status::BackupFailed)?;
+    reconcile(&state, app).map_err(|_| Status::BackupFailed)?;
     let lease = state.lease()?;
     let selected = root(backend, app, &reference(app)?).map_err(|_| Status::BackupFailed)?;
     let directory = match backend.pin(&selected) {

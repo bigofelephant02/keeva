@@ -1,6 +1,7 @@
 import Foundation
 import Dispatch
 import Darwin
+import KeepluneNative
 
 private enum ProbeError: Error { case failed, business }
 private func check(_ value: @autoclosure () -> Bool) throws { if !value() { throw ProbeError.failed } }
@@ -16,10 +17,31 @@ private final class MemoryStore: NativeBackupLocationStore, @unchecked Sendable 
     private let mutex = NSLock()
     private var data: Data?
     private var failing = false
+    private var loseNextReceipt = false
+    private var readbackUnavailable = false
     func load() throws -> Data? { mutex.lock(); defer { mutex.unlock() }; return data }
+    func loadCommitted() throws -> Data? {
+        mutex.lock(); defer { mutex.unlock() }
+        guard !readbackUnavailable else { throw FileAccessFailure.unavailable }
+        return data
+    }
     func save(_ value: Data?) throws {
         mutex.lock(); defer { mutex.unlock() }
-        guard !failing else { throw FileAccessFailure.unavailable }; data = value
+        guard !failing else { throw FileAccessFailure.unavailable }
+        data = value
+        if loseNextReceipt {
+            loseNextReceipt = false
+            throw NativeCoreFailure(status: UInt32(KL_COMMIT_UNCERTAIN))
+        }
+    }
+    func loseReceipt() {
+        mutex.lock(); defer { mutex.unlock() }
+        loseNextReceipt = true
+        readbackUnavailable = true
+    }
+    func allowReadback() {
+        mutex.lock(); defer { mutex.unlock() }
+        readbackUnavailable = false
     }
     func fail(_ value: Bool) { mutex.lock(); failing = value; mutex.unlock() }
 }
@@ -97,6 +119,23 @@ struct BackupLocationSmoke {
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         }
         phase("fixtures-ready")
+        do {
+            let interrupted = MemoryStore()
+            let selection = NativeBackupLocationSelection(store: interrupted, backend: Backend(defaultURL))
+            try selection.choose(external)
+            let old = selection.currentGeneration
+            interrupted.loseReceipt()
+            do {
+                try selection.choose(alternate)
+                throw ProbeError.failed
+            } catch let issue as NativeCoreFailure {
+                try check(issue.status == KL_COMMIT_UNCERTAIN)
+            }
+            try check(!selection.canChange && !selection.snapshot().available)
+            interrupted.allowReadback()
+            try check(selection.snapshot().path == alternate.path && selection.canChange)
+            try check(selection.currentGeneration != old)
+        }
         // Generation is an opaque in-process authority, not display metadata.
         // Even reselecting the same directory/default revokes old tickets.
         do {
@@ -104,6 +143,13 @@ struct BackupLocationSmoke {
             let selection = NativeBackupLocationSelection(store: generationStore, backend: generationBackend)
             let initial = selection.currentGeneration
             try check(selection.canChange)
+            let retired = try selection.beginChange()
+            try check(!selection.canChange)
+            selection.cancelChange(retired)
+            let second = try selection.beginChange()
+            try refuses(.revoked) { try selection.choose(alternate, ticket: retired) }
+            selection.cancelChange(second)
+            try check(selection.canChange && selection.currentGeneration == initial)
             try selection.withSelectedDirectory(expectedGeneration: initial) { access, capability in
                 try access.withDirectory(capability) { lease in try lease.withDescriptor { _ in () } }
                 try check(!selection.canChange)
@@ -328,17 +374,28 @@ struct BackupLocationSmoke {
         try check(!unknown.snapshot().isDefault && !unknown.snapshot().available && unknown.snapshot().path.isEmpty)
         try refuses(.invalidGrant) { try probe(unknown) }
         phase("damaged-record-end")
-        phase("user-defaults-persistence-begin")
-        // Persist through a fresh UserDefaults object, in an isolated domain.
+        phase("legacy-location-import-begin")
         let suite = "dev.keeplune.synthetic.backup-location.\(UUID())"
         guard let defaults = UserDefaults(suiteName: suite) else { throw ProbeError.failed }
         defer { defaults.removePersistentDomain(forName: suite) }
-        let persistent = NativeBackupLocationSelection(store: NativeBackupUserDefaultsStore(defaults), backend: backend)
-        try persistent.choose(external)
+        let metadata = root.appendingPathComponent("metadata", isDirectory: true)
+        try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        let key = "keeplune.backup.directory.selection.v1"
+        let previous = try PropertyListSerialization.data(fromPropertyList: [
+            "version": 1, "path": external.path, "bookmark": backend.bookmark(forSelected: external)
+        ], format: .binary, options: 0)
+        defaults.set(previous, forKey: key)
+        let persistent = NativeBackupLocationSelection(
+            store: RustBackupLocationStore(metadataDirectory: metadata, defaults: defaults), backend: backend)
+        try check(!persistent.snapshot().isDefault && persistent.snapshot().path == external.path)
+        try persistent.choose(alternate)
         guard let fresh = UserDefaults(suiteName: suite) else { throw ProbeError.failed }
-        let restored = NativeBackupLocationSelection(store: NativeBackupUserDefaultsStore(fresh), backend: backend)
-        try check(!restored.snapshot().isDefault && restored.snapshot().path == external.path)
+        let restored = NativeBackupLocationSelection(
+            store: RustBackupLocationStore(metadataDirectory: metadata, defaults: fresh), backend: backend)
+        try check(!restored.snapshot().isDefault && restored.snapshot().path == alternate.path)
         try probe(restored); try check(restored.snapshot().available && backend.balanced)
-        phase("user-defaults-persistence-end")
+        try check(fresh.data(forKey: key) == previous)
+        phase("legacy-location-import-end")
     }
 }

@@ -268,6 +268,13 @@ uint32_t kl_select_legacy_navigation(const uint8_t *payload, size_t length,
  * migrate_only=1 never replaces an existing selection. Inputs and outputs may not alias. */
 uint32_t kl_backup_location_read(const uint8_t *directory, size_t directory_len,
                                  uint8_t *buffer, size_t capacity, size_t *out_len);
+/* Borrow the legacy OS preference only if no authoritative record exists.
+ * The callback fills at most capacity bytes and sets its length. Zero bytes
+ * with KL_OK is the previous default. An optional fresh selection_state tracks
+ * uncertainty from the first import. All borrows are synchronous. */
+typedef uint32_t (*KlLegacyBackupLocation)(void *, uint8_t *, size_t, size_t *);
+uint32_t kl_backup_location_open(const uint8_t *directory, size_t directory_len, void *selection_state,
+    KlLegacyBackupLocation legacy, void *context, uint8_t *out, size_t capacity, size_t *out_len);
 uint32_t kl_backup_location_write(const uint8_t *directory, size_t directory_len,
                                   const uint8_t *reference, size_t reference_len, uint32_t migrate_only);
 
@@ -276,6 +283,8 @@ uint32_t kl_backup_location_write(const uint8_t *directory, size_t directory_len
    Dispose only after all transitions have returned. */
 enum {
     KL_BACKUP_SELECTION_SNAPSHOT = 0,
+    KL_BACKUP_SELECTION_BEGIN_CHANGE = 1,
+    KL_BACKUP_SELECTION_CANCEL_CHANGE = 3,
     KL_BACKUP_SELECTION_ACQUIRE = 4,
     KL_BACKUP_SELECTION_ACQUIRE_IDLE = 5,
     KL_BACKUP_SELECTION_CHECK = 6,
@@ -283,11 +292,19 @@ enum {
 };
 uint32_t kl_backup_selection_create(void **state);
 void kl_backup_selection_dispose(void *state);
-/* Synchronous platform preparation; the callback lifetime ends with the call. */
-typedef uint32_t (*KlBackupSelectionPrepare)(void *context);
-/* Advisory availability. The change call checks the same lease atomically. */
+/* A live change ticket admits each synchronous callback once. Rust calls
+ * persist only after prepare confirms the exact directory and only publishes
+ * the generation after persistence succeeds. End an abandoned picker using
+ * CANCEL_CHANGE with its original ticket. Callbacks must not be retained. */
+typedef uint32_t (*KlBackupSelectionEffect)(void *context);
 uint8_t kl_backup_selection_can_change(const void *state);
-uint32_t kl_backup_selection_change(void *state, KlBackupSelectionPrepare prepare, void *context);
+uint32_t kl_backup_selection_finish_change(void *state, uint64_t ticket,
+    KlBackupSelectionEffect prepare, KlBackupSelectionEffect persist, void *context);
+/* No lease or new change may use an uncertain reference. If needed, Rust calls
+ * readback to adopt the exact durable reference and publish a fresh generation.
+ * A failed readback keeps the selection unavailable and is safe to retry. */
+typedef uint32_t (*KlBackupSelectionReadback)(void *context, bool initial_import);
+uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback readback, void *context);
 uint32_t kl_backup_selection_transition(void *state, uint32_t action,
     uint64_t expected, uint32_t observation, uint64_t *generation, uint32_t *available);
 
