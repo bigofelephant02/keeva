@@ -66,10 +66,14 @@ int main() {
   });
   opened.get_future().wait();
   assert(clipboard.HandleWindowEvent(owner, WM_CLOSE, 0));
+  assert(!clipboard.Notice(owner).has_value());
   release.set_value();
   peer.join();
   assert(clipboard.HandleWindowEvent(owner, WM_TIMER, Clipboard::kTimer));
   assert(!IsClipboardFormatAvailable(CF_UNICODETEXT));
+  assert(clipboard.Notice(owner) == 0);
+  assert(clipboard.HandleWindowEvent(owner, WM_TIMER, Clipboard::kTimer));
+  assert(clipboard.Notice(owner) == 0);
   assert(!clipboard.Copy(owner, original_context, "synthetic only", 0, expires(30)));
   assert(clipboard.Copy(owner, clipboard.Context(), "synthetic only", 0, expires(1)));
   Sleep(1250);
@@ -77,12 +81,19 @@ int main() {
   assert(PeekMessageW(&timer, owner, WM_TIMER, WM_TIMER, PM_REMOVE));
   assert(clipboard.HandleWindowEvent(owner, timer.message, timer.wParam));
   assert(!IsClipboardFormatAvailable(CF_UNICODETEXT));
-  assert(clipboard.Copy(owner, clipboard.Context(), "synthetic only", 0, expires(30)));
+  assert(clipboard.Notice(owner) == 0);
   HWND other = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 1, 1,
                                nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-  assert(other && OpenClipboard(other) && EmptyClipboard());
+  assert(other);
   constexpr wchar_t foreign[] = L"second synthetic copy";
-  assert(Clipboard::Publish(CF_UNICODETEXT, foreign, sizeof(foreign)) && CloseClipboard());
+  const auto publish_foreign = [&] {
+    assert(OpenClipboard(other) && EmptyClipboard());
+    assert(Clipboard::Publish(CF_UNICODETEXT, foreign, sizeof(foreign)) && CloseClipboard());
+  };
+  publish_foreign();
+  assert(!clipboard.Notice(owner).has_value());
+  assert(clipboard.Copy(owner, clipboard.Context(), "synthetic only", 0, expires(30)));
+  publish_foreign();
   assert(clipboard.Revoke(owner));
   assert(GetClipboardOwner() == other && IsClipboardFormatAvailable(CF_UNICODETEXT));
   assert(OpenClipboard(other) && EmptyClipboard() && CloseClipboard());

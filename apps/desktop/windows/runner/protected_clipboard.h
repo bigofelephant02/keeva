@@ -15,6 +15,7 @@ struct Clipboard {
   static constexpr UINT_PTR kTimer = 0x4b4c;
   bool copied_sensitive_text = false;
   uint64_t generation = 1;
+  std::optional<DWORD> expiry_clear_sequence;
 
   std::string Context() const { return std::to_string(generation); }
 
@@ -36,16 +37,32 @@ struct Clipboard {
   }
 
   std::optional<int64_t> Notice(HWND owner) const {
-    if (!OwnsCopy(owner)) return std::nullopt;
-    return static_cast<int64_t>(Remaining());
+    if (OwnsCopy(owner)) {
+      const auto remaining = Remaining();
+      if (remaining != 0) return static_cast<int64_t>(remaining);
+      return std::nullopt;
+    }
+    if (expiry_clear_sequence &&
+        GetClipboardSequenceNumber() == *expiry_clear_sequence) {
+      return 0;
+    }
+    return std::nullopt;
   }
 
-  bool Clear(HWND owner) {
+  bool Clear(HWND owner, bool expiry = false) {
+    expiry_clear_sequence.reset();
     if (OwnsCopy(owner)) {
       // Once withdrawn, a busy clipboard must be retried at the next tick.
       lifetime = 0;
       if (!OpenClipboard(owner)) return false;
-      const bool cleared = !OwnsCopy(owner) || EmptyClipboard();
+      bool cleared = true;
+      if (OwnsCopy(owner)) {
+        cleared = EmptyClipboard();
+        if (cleared && expiry) {
+          const DWORD sequence = GetClipboardSequenceNumber();
+          if (sequence != 0) expiry_clear_sequence = sequence;
+        }
+      }
       CloseClipboard();
       if (!cleared) return false;
     }
@@ -57,7 +74,9 @@ struct Clipboard {
   bool HandleWindowEvent(HWND owner, UINT message, WPARAM event) {
     if (message == WM_CLOSE) return !Revoke(owner);
     if (message == WM_TIMER && event == kTimer) {
-      if (!Remaining() || !OwnsCopy(owner)) Clear(owner);
+      if (copied_sensitive_text && (!Remaining() || !OwnsCopy(owner))) {
+        Clear(owner, true);
+      }
       return true;
     }
     if ((message == WM_WTSSESSION_CHANGE &&
@@ -107,6 +126,7 @@ struct Clipboard {
       const auto now = static_cast<uint64_t>(std::time(nullptr));
       if (within_window(now) && SetTimer(owner, kTimer, 250, nullptr)) {
         if (EmptyClipboard()) {
+          expiry_clear_sequence.reset();
           const DWORD disabled = 0;
           copied = Publish(RegisterClipboardFormatW(L"CanIncludeInClipboardHistory"),
                            &disabled, sizeof(disabled)) &&
