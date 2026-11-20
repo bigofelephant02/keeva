@@ -541,8 +541,10 @@ pub unsafe extern "C" fn kl_local_save_port_register(
             Ok(())
         });
         if let Err(error) = result {
-            let _ = remove_exact(host, writer, token, r.id);
-            return Err(error);
+            return match remove_exact(host, writer, token, r.id) {
+                Ok(()) | Err(Status::InvalidHandle | Status::StaleEpoch) => Err(error),
+                Err(_) => Err(Status::CommitUncertain),
+            };
         }
         unsafe { out.write(r.id) };
         Ok(())

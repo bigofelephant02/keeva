@@ -172,6 +172,7 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   final int writer;
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
+  bool _registrationRefused = false;
   Future<void>? _closing;
   bool _retired = false;
   Completer<void>? _released;
@@ -195,10 +196,15 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
         'selection': session.selection,
       });
     } on MissingPluginException {
+      _registrationRefused = true;
       // TODO: Register save scope preparation on Linux document hosts.
       throw UnimplementedError(
         'Linux document save scope preparation is not registered',
       );
+    } on PlatformException catch (issue) {
+      _registrationRefused = issue.code == 'file_access' &&
+          issue.details == 'save_scope_not_registered';
+      rethrow;
     }
   }
 
@@ -264,7 +270,10 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   Future<void> _close(BridgeUnlockState session) async {
     try {
-      final id = await _registration;
+      final id = await _registration?.onError((Object issue, StackTrace trace) {
+        if (!_registrationRefused) Error.throwWithStackTrace(issue, trace);
+        return null;
+      });
       if (id == null || id <= 0) return;
       final reply = await channel.invokeMethod<Object>(
         'closeDocumentSaveScope',

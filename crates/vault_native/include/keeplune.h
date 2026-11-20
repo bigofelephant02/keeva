@@ -658,6 +658,8 @@ typedef struct {
     uint32_t (*with_scopes)(void *context, uint32_t requested_scopes,
         KlSaveScopeAction action, void *action_context);
 } KlSaveScopePort;
+/* A failed preparation does not publish a registration unless its outcome is
+ * unconfirmed (KL_INTERNAL or KL_COMMIT_UNCERTAIN). */
 uint32_t kl_local_save_port_register(uint64_t host, uint64_t writer,
     KlSessionToken token, KlSaveScopePort port, uint64_t *out_registration);
 uint32_t kl_local_save_port_unregister(uint64_t host, uint64_t writer,

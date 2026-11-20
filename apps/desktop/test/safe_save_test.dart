@@ -443,6 +443,66 @@ void main() {
     expect(calls, ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
 
+  test('Linux can close a refused grant and open a fresh scope', () async {
+    const linux = MethodChannel('test/linux-document-scope-refused');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final pending = Completer<int>();
+    final started = Completer<void>();
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(linux, (call) async {
+      calls.add(call.method);
+      if (call.method == 'prepareDocumentSaveScope') {
+        if (!started.isCompleted) {
+          started.complete();
+          return pending.future;
+        }
+        return 24;
+      }
+      expect(call.method, 'closeDocumentSaveScope');
+      expect(call.arguments, {
+        'host': 2, 'handle': 1, 'epoch': 1, 'writer': 17, 'registration': 24,
+      });
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+
+    final refused = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final refusal = expectLater(
+      refused.scope(session),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'file_access')),
+    );
+    await started.future;
+    final closing = refused.close(session);
+    final fresh = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final next = fresh.scope(session);
+    pending.completeError(PlatformException(
+      code: 'file_access', details: 'save_scope_not_registered',
+    ));
+    await refusal;
+    await closing;
+    expect((await next).request.registration, BigInt.from(24));
+    await fresh.close(session);
+    expect(calls, [
+      'prepareDocumentSaveScope', 'prepareDocumentSaveScope', 'closeDocumentSaveScope',
+    ]);
+  });
+
+  test('Linux preserves an unconfirmed save-scope preparation failure', () async {
+    const linux = MethodChannel('test/linux-document-scope-unconfirmed');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(linux, (call) async {
+      expect(call.method, 'prepareDocumentSaveScope');
+      throw PlatformException(code: 'file_access');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
+    final access = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final unconfirmed = throwsA(
+      isA<PlatformException>().having((error) => error.code, 'code', 'file_access'),
+    );
+    await expectLater(access.scope(session), unconfirmed);
+    await expectLater(access.close(session), unconfirmed);
+  });
+
   for (final outcome in ['saved', 'uncertain', 'revoked', 'close-revoked', 'close-error', 'uncertain-close-error']) {
     test('Linux document save closes the exact registration after $outcome', () async {
       const linux = MethodChannel('test/linux-document-save');

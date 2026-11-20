@@ -334,9 +334,13 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
   const bool already_retired = !prepare &&
       (status == KL_INVALID_HANDLE || (save && status == KL_STALE_EPOCH));
   if ((!already_retired && status != KL_OK) || (prepare && registration == 0)) {
+    const bool confirmed_save_refusal = prepare && save && status != KL_OK &&
+        status != KL_INTERNAL && status != KL_COMMIT_UNCERTAIN;
+    g_autoptr(FlValue) details = confirmed_save_refusal
+        ? fl_value_new_string("save_scope_not_registered") : nullptr;
     fl_method_call_respond_error(call, "file_access",
         prepare ? "无法取得密码库目录授权。" : "无法撤销密码库目录授权。",
-        nullptr, nullptr);
+        details, nullptr);
     return;
   }
   g_autoptr(FlValue) value = prepare
