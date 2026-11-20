@@ -689,6 +689,7 @@ uint32_t kl_local_edit_with_attachments(uint64_t host, uint64_t context,
  */
 typedef struct { uint32_t phase; uint32_t reserved; uint64_t revision;
     uint64_t saved_revision; uint64_t authority; } KlLocalState;
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 uint32_t kl_local_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile,
     size_t keyfile_len, uint32_t flags, KlSessionToken *out_token);
@@ -698,6 +699,7 @@ uint32_t kl_local_source_unlock(uint64_t host, uint64_t source,
 uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
     KlLocalScope recovery, const uint8_t *name, size_t name_len,
     const uint8_t *source_id32, uint64_t *out_context, uint64_t *out_authority);
+#endif
 #ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 /* At most256 unique fields, value<=1MiB, total decoded names+values<=4MiB.
  * JSON<=5MiB: [{"name":"Title","value":"...","protected":null|true|false}].
@@ -754,6 +756,7 @@ uint32_t kl_local_revoke(uint64_t host, uint64_t context, uint64_t authority);
  * must lock/close the session separately and keep encrypted draft/file sidecars.
  */
 uint32_t kl_local_close(uint64_t host, uint64_t context);
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 /* Probe does not unlock. result:0 absent,1 unsaved,2 saved,3 different original.
  * Damaged envelope is14, not absence. Output zeroed on errors. Original input is
  * freshly obtained encrypted bytes, bounded32MiB. No plaintext is returned.
@@ -772,6 +775,7 @@ uint32_t kl_local_recovery_inspect(KlLocalScope recovery, const uint8_t *source_
  * exact envelope already reflected in those bytes. No original-file writes. */
 uint32_t kl_local_recovery_retire_saved(KlLocalScope recovery, const uint8_t *source_id32,
     const uint8_t *expected_fingerprint32, const uint8_t *observed, size_t observed_len);
+#endif
 /* Owned private recovery read capability, version1/reserved0. with_scope
  * borrows one private directory scope, synchronously exactly once on the calling
  * thread; never retain action/context. retain/release are thread-safe. Register
@@ -869,6 +873,7 @@ uint32_t kl_restore_scope_unlock_claim(uint64_t host, uint64_t source,
  uint64_t registration, KlSessionToken token, uint64_t writer, uint64_t authority);
 uint32_t kl_restore_scope_unregister(uint64_t host, uint64_t registration);
 
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 uint32_t kl_local_restore(uint64_t host, uint64_t source, KlLocalScope vault,
     KlLocalScope recovery, const uint8_t *name, size_t name_len, const uint8_t *source_id32,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
@@ -880,6 +885,7 @@ uint32_t kl_local_reconcile(uint64_t host, uint64_t context, KlLocalScope vault)
 uint32_t kl_local_reauthorize(uint64_t host, uint64_t context, KlLocalScope vault, uint64_t *out_authority);
 uint32_t kl_local_file_recover(KlLocalScope vault, const uint8_t *name, size_t name_len);
 uint32_t kl_local_draft_recover(KlLocalScope recovery, const uint8_t *source_id32);
+#endif
 
 /* Additive ABI6 paged group metadata and direct-group entry list, limit1..100.
  * Group JSON includes has_children (boolean) for paged tree disclosure.
@@ -987,6 +993,7 @@ uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
 #endif
 
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 /* Local ABI2 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation
  * and a one-use cancellation ticket; max64 pending requests. No secrets retained
  * by a request. Out request is zero on errors. Credentials never configure KDF:
@@ -1003,6 +1010,7 @@ uint32_t kl_local_new_create(uint64_t host, uint64_t request, KlLocalScope desti
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len, uint32_t flags);
 uint32_t kl_local_new_cancel(uint64_t host, uint64_t request);
 uint32_t kl_local_new_close(uint64_t host, uint64_t request);
+#endif
 
 /* Trusted platform-only protected store, callback version 1. Never pass through
  * Dart/FRB DTOs. context is non-NULL and thread-safe; all callbacks are required.

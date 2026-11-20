@@ -45,6 +45,7 @@ fn raw_status(value: u32) -> Result<(), Status> {
     }
 }
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 mod creation;
 #[cfg(any(test, feature = "legacy-write-harness"))]
 mod credentials;
@@ -124,6 +125,7 @@ pub(super) fn drain() {
     crate::creation_flow::clear(None);
     vault_creation::clear(None);
     restore_unlock::clear(None);
+    #[cfg(any(test, feature = "legacy-write-harness"))]
     creation::drain();
     CONTEXTS.lock().unwrap_or_else(|p| p.into_inner()).clear();
     platform_save_port::drain(None);
@@ -134,6 +136,7 @@ pub(super) fn remove_host(host: u64) {
     crate::creation_flow::clear(Some(host));
     vault_creation::clear(Some(host));
     restore_unlock::clear(Some(host));
+    #[cfg(any(test, feature = "legacy-write-harness"))]
     creation::remove_host(host);
     CONTEXTS
         .lock()
@@ -355,6 +358,7 @@ fn register(c: Context) -> Result<(u64, u64), Status> {
 
 /// # Safety
 /// Same borrowed inputs and zeroed output contract as kl_source_unlock.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_source_unlock(
     host_handle: u64,
@@ -389,7 +393,8 @@ pub unsafe extern "C" fn kl_local_source_unlock(
 }
 /// # Safety
 /// Scopes, UTF8 basename and source-ID32 are borrowed. Outputs must not alias.
-#[unsafe(no_mangle)]
+/// Called inside the typed editing-authorization flow. The C name is test-only.
+#[cfg_attr(any(test, feature = "legacy-write-harness"), unsafe(no_mangle))]
 pub unsafe extern "C" fn kl_local_bind(
     host_handle: u64,
     token: KlSessionToken,
@@ -1189,6 +1194,7 @@ pub extern "C" fn kl_local_close(host: u64, handle: u64) -> u32 {
 /// # Safety
 /// Live recovery lease and ID32; observed is borrowed encrypted bytes <=32MiB.
 /// out: 0 absent,1 unsaved,2 already saved,3 conflicting original. Zero on errors.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_recovery_probe(
     recovery: KlLocalScope,
@@ -1212,6 +1218,7 @@ pub unsafe extern "C" fn kl_local_recovery_probe(
     })
 }
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[repr(C)]
 #[derive(Default)]
 pub struct KlLocalRecoveryInfo {
@@ -1239,6 +1246,7 @@ fn require_saved_recovery(
     }
 }
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn recovery_inspection(
     recovery: KlLocalScope,
     id: *const u8,
@@ -1266,6 +1274,7 @@ unsafe fn recovery_inspection(
 
 /// # Safety
 /// Same scope/ID/observed contract as probe; out is writable, nonaliasing metadata.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_recovery_inspect(
     recovery: KlLocalScope,
@@ -1291,6 +1300,7 @@ pub unsafe extern "C" fn kl_local_recovery_inspect(
 
 /// # Safety
 /// Live private scope, borrowed ID32, fingerprint32 and bounded original bytes.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_recovery_retire_saved(
     recovery: KlLocalScope,
@@ -1322,7 +1332,8 @@ pub unsafe extern "C" fn kl_local_recovery_retire_saved(
 
 /// # Safety
 /// Same credential/borrowed scope contract as bind/unlock. All outputs cleared.
-#[unsafe(no_mangle)]
+/// Called inside the typed restore scope. The C name is test-only.
+#[cfg_attr(any(test, feature = "legacy-write-harness"), unsafe(no_mangle))]
 pub unsafe extern "C" fn kl_local_restore(
     host_handle: u64,
     source: u64,
@@ -1410,6 +1421,7 @@ pub unsafe extern "C" fn kl_local_restore(
 }
 /// # Safety
 /// Explicit IO recovery under a fresh scoped grant. Never uses an old save fence.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_reconcile(
     host_handle: u64,
@@ -1462,6 +1474,7 @@ unsafe fn reconcile_context(
 }
 /// # Safety
 /// Fresh Native grant must cover the same directory; preserves all dirty state.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_reauthorize(
     host_handle: u64,
@@ -1529,6 +1542,7 @@ unsafe fn reauthorize_context(
 /// # Safety
 /// Recover original sidecars before a new context/source is opened. Explicit user
 /// recovery only; fresh scope, exact basename, and no inference of save success.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_file_recover(
     vault: KlLocalScope,
@@ -1548,6 +1562,7 @@ pub unsafe extern "C" fn kl_local_file_recover(
 }
 /// # Safety
 /// Explicit recovery of the encrypted draft's IO journal, never the original.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_draft_recover(recovery: KlLocalScope, id: *const u8) -> u32 {
     guard(|| {

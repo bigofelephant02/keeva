@@ -15,6 +15,10 @@ LEGACY_WRITE_SYMBOLS = {
     'kl_local_edit', 'kl_local_edit_in_group', 'kl_local_edit_with_tags',
     'kl_local_edit_with_removals', 'kl_local_edit_with_attachments',
     'kl_local_create_with_attachments', 'kl_local_attachment_add', 'kl_attachment_export',
+    'kl_local_source_unlock', 'kl_local_bind', 'kl_local_restore', 'kl_local_reconcile',
+    'kl_local_reauthorize', 'kl_local_recovery_probe', 'kl_local_recovery_inspect',
+    'kl_local_recovery_retire_saved', 'kl_local_file_recover', 'kl_local_draft_recover',
+    'kl_local_new_begin', 'kl_local_new_create', 'kl_local_new_cancel', 'kl_local_new_close',
 }
 
 
