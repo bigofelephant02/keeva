@@ -495,6 +495,18 @@ where
     if !current().await {
         return Err(Error::StaleEpoch);
     }
+    if let Some(session) = session.as_ref() {
+        let scope = BridgeAttachmentRetirementScope {
+            host: session.host,
+            session: session.session,
+            epoch: session.epoch,
+        };
+        let cleanup = crate::attachment_handoff::retry(scope).await;
+        if !current().await {
+            return Err(Error::StaleEpoch);
+        }
+        cleanup.map_err(|_| Error::StorageUnavailable)?;
+    }
     let revision = session.as_ref().map(editing_revision).transpose()?;
     if expected_revision.is_some() && expected_revision != revision {
         return Err(Error::Conflict);

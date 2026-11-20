@@ -890,6 +890,19 @@ class SyntheticRustApi implements RustLibApi {
     if (selection == null || selection.isEmpty || !await isCurrent()) {
       throw frb.BridgeEditingAuthorizationError.staleEpoch;
     }
+    if (session != null) {
+      try {
+        await _retryAttachmentRetirements(frb.BridgeAttachmentRetirementScope(
+          host: session.host,
+          session: session.session,
+          epoch: session.epoch,
+        ));
+      } on frb.BridgeReadError {
+        if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+        throw frb.BridgeEditingAuthorizationError.storageUnavailable;
+      }
+      if (!await isCurrent()) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+    }
     final revision = session == null ? null : (await crateApiQuerySessionWriteState(
       hostHandle: session.host,
       sessionHandle: session.session,

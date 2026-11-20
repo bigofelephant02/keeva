@@ -758,6 +758,55 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
 }
 
 #[test]
+fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEditingAuthorizationError,
+        BridgeEditingSessionIdentity, run_selected_editing_authorization,
+    };
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: session.session_handle,
+        epoch: session.epoch,
+    };
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let close_attempts = attempts.clone();
+    crate::attachment_handoff::defer_close(scope, Box::new(move || {
+        let confirmed = close_attempts.fetch_add(1, Ordering::SeqCst) != 0;
+        Box::pin(async move { confirmed })
+    }))
+    .unwrap();
+
+    for ready in [false, true] {
+        let result = ready_future(run_selected_editing_authorization(
+            Some("synthetic-selection".into()),
+            Some(BridgeEditingSessionIdentity {
+                host: scope.host,
+                session: scope.session,
+                epoch: scope.epoch,
+            }),
+            None,
+            |_| {
+                assert!(ready);
+                assert_eq!(attempts.load(Ordering::SeqCst), 2);
+                Box::pin(async { None })
+            },
+            |_, _| panic!("no grant was selected"),
+            |_, _| panic!("no new scope was opened"),
+            || Box::pin(async { true }),
+        ));
+        if ready {
+            assert!(matches!(result, Ok(false)));
+        } else {
+            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StorageUnavailable)));
+        }
+    }
+}
+
+#[test]
 fn history_command_waits_for_the_previous_write_scope_to_close() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeHistoryMutationTarget, BridgeMutationCoordinator,
