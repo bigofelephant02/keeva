@@ -1460,6 +1460,7 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             assert_eq!(recovery.unwrap().registration, restore_registration);
             std::future::ready(true)
         },
+        |_| panic!("a committed recovery has no presentation to withdraw"),
         || std::future::ready(true),
         || std::future::ready(true),
     ));

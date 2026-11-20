@@ -224,13 +224,14 @@ impl Drop for Provisional {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn prepare_and_run<P, PF, X, XF, A, AF, W, WF, H, HF, C, CF, L, LF>(
+pub(crate) async fn prepare_and_run<P, PF, X, XF, A, AF, W, WF, H, HF, V, VF, C, CF, L, LF>(
     selection: String,
     prepare: P,
     cancel: X,
     authenticate: A,
     authorize: W,
     handoff: H,
+    withdraw_handoff: V,
     close: C,
     current: L,
 ) -> Result<BridgeUnlockHandoff, BridgeReadError>
@@ -245,6 +246,8 @@ where
     WF: Future<Output = Option<BridgeEditingAuthorization>>,
     H: Fn(BridgeUnlockHandoff, Option<BridgeRecoveryUnlock>) -> HF,
     HF: Future<Output = bool>,
+    V: Fn(BridgeVaultUnlock) -> VF,
+    VF: Future<Output = bool>,
     C: Fn() -> CF,
     CF: Future<Output = bool>,
     L: Fn() -> LF,
@@ -281,6 +284,7 @@ where
         || authenticate(scope.clone()),
         authorize,
         handoff,
+        withdraw_handoff,
         close,
         current,
     )
@@ -288,7 +292,7 @@ where
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn run<A, AF, W, WF, H, HF, C, CF, L, LF>(
+pub(crate) async fn run<A, AF, W, WF, H, HF, V, VF, C, CF, L, LF>(
     host: u64,
     source: u64,
     editable: bool,
@@ -298,6 +302,7 @@ pub(crate) async fn run<A, AF, W, WF, H, HF, C, CF, L, LF>(
     authenticate: A,
     authorize: W,
     handoff: H,
+    withdraw_handoff: V,
     close: C,
     current: L,
 ) -> Result<BridgeUnlockHandoff, BridgeReadError>
@@ -308,12 +313,15 @@ where
     WF: Future<Output = Option<BridgeEditingAuthorization>>,
     H: Fn(BridgeUnlockHandoff, Option<BridgeRecoveryUnlock>) -> HF,
     HF: Future<Output = bool>,
+    V: Fn(BridgeVaultUnlock) -> VF,
+    VF: Future<Output = bool>,
     C: Fn() -> CF,
     CF: Future<Output = bool>,
     L: Fn() -> LF,
     LF: Future<Output = bool>,
 {
     let mut owned: Option<Provisional> = None;
+    let mut handoff_attempted = false;
     let result = async {
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
@@ -377,6 +385,8 @@ where
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
+        // Even a failed channel reply may follow a native activation.
+        handoff_attempted = true;
         if !handoff(state.result(), authentication.recovery.clone()).await || !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
@@ -398,27 +408,33 @@ where
     }
     .await;
     // Always close the exact platform lease. A failed close cannot publish a session.
-    let closed = close().await;
-    if !closed || result.is_err() || !current().await {
+    let result = if !close().await {
+        Err(BridgeReadError::RetirementUnconfirmed)
+    } else if result.is_err() {
+        result
+    } else if !current().await {
+        Err(BridgeReadError::StaleEpoch)
+    } else {
+        // Host revocation takes precedence over a live presentation callback.
+        owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
+            crate::hosts().get(host)?.session_revision(vault_application::SessionToken {
+                handle: state.unlock.session_handle,
+                epoch: state.unlock.epoch,
+            })?;
+            Ok(())
+        })
+    };
+    if let Err(error) = result {
         if let Some(state) = owned.as_mut() {
-            state
-                .retire()
-                .map_err(|_| BridgeReadError::RetirementUnconfirmed)?;
+            let retired = state.retire().is_ok();
+            let withdrawn = !handoff_attempted || withdraw_handoff(state.unlock.clone()).await;
+            if !retired || !withdrawn {
+                return Err(BridgeReadError::RetirementUnconfirmed);
+            }
         }
-        return Err(if !closed {
-            BridgeReadError::RetirementUnconfirmed
-        } else {
-            result.err().unwrap_or(BridgeReadError::StaleEpoch)
-        });
+        return Err(error);
     }
     let state = owned.as_mut().ok_or(BridgeReadError::Internal)?;
-    // Host revocation is authoritative even if the UI's liveness signal is stale.
-    crate::hosts()
-        .get(host)?
-        .session_revision(vault_application::SessionToken {
-            handle: state.unlock.session_handle,
-            epoch: state.unlock.epoch,
-        })?;
     state.committed = true;
     Ok(state.result())
 }

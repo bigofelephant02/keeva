@@ -1402,6 +1402,7 @@ abstract class RustLibApi extends BaseApi {
     authorize,
     required FutureOr<bool> Function(BridgeUnlockHandoff, BridgeRecoveryUnlock?)
     handoff,
+    required FutureOr<bool> Function(BridgeVaultUnlock) withdrawHandoff,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -10530,6 +10531,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     authorize,
     required FutureOr<bool> Function(BridgeUnlockHandoff, BridgeRecoveryUnlock?)
     handoff,
+    required FutureOr<bool> Function(BridgeVaultUnlock) withdrawHandoff,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   }) {
@@ -10556,6 +10558,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_DartFn_Inputs_bridge_unlock_handoff_opt_box_autoadd_bridge_recovery_unlock_Output_bool_AnyhowException(
             handoff,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+            withdrawHandoff,
             serializer,
           );
           sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
@@ -10585,6 +10591,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           authenticate,
           authorize,
           handoff,
+          withdrawHandoff,
           close,
           isCurrent,
         ],
@@ -10602,6 +10609,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       "authenticate",
       "authorize",
       "handoff",
+      "withdrawHandoff",
       "close",
       "isCurrent",
     ],
@@ -12977,6 +12985,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeVaultUnlock) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_bridge_vault_unlock(rawArg0);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
   encode_DartFn_Inputs_bridge_vault_unlock_Output_opt_box_autoadd_bridge_editing_authorization_AnyhowException(
     FutureOr<BridgeEditingAuthorization?> Function(BridgeVaultUnlock) raw,
   ) {
@@ -14140,6 +14183,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     String,
   )
   dco_decode_DartFn_Inputs_bridge_vault_creation_receipt_String_Output_bridge_created_location_reply_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<bool> Function(BridgeVaultUnlock)
+  dco_decode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -23262,6 +23314,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs_bridge_vault_creation_receipt_String_Output_bridge_created_location_reply_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeVaultUnlock) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
         self,
       ),
       serializer,

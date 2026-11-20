@@ -882,6 +882,7 @@ class SyntheticRustApi implements RustLibApi {
       frb.BridgeRecoveryUnlock?,
     )
     handoff,
+    required FutureOr<bool> Function(frb.BridgeVaultUnlock) withdrawHandoff,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   }) async {
@@ -895,7 +896,7 @@ class SyntheticRustApi implements RustLibApi {
       throw frb.BridgeReadError.staleEpoch;
     }
     frb.BridgeUnlockHandoff? result;
-    var published = false, closed = false;
+    var published = false, closed = false, handoffAttempted = false;
     try {
       if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
       final auth = await authenticate(scope);
@@ -919,6 +920,7 @@ class SyntheticRustApi implements RustLibApi {
           authority: grant.authority,
         );
       }
+      handoffAttempted = true;
       if (!await handoff(result, auth.recovery) || !await isCurrent()) {
         throw frb.BridgeReadError.staleEpoch;
       }
@@ -940,13 +942,20 @@ class SyntheticRustApi implements RustLibApi {
     } finally {
       final closeConfirmed = closed || await close();
       if (!published && result != null) {
-        await crateApiRetireUnlockResult(
-          hostHandle: result.unlock.host,
-          sessionHandle: result.unlock.sessionHandle,
-          epoch: result.unlock.epoch,
-          writer: result.writer,
-          authority: result.authority,
-        );
+        var retired = true;
+        try {
+          await crateApiRetireUnlockResult(
+            hostHandle: result.unlock.host,
+            sessionHandle: result.unlock.sessionHandle,
+            epoch: result.unlock.epoch,
+            writer: result.writer,
+            authority: result.authority,
+          );
+        } catch (_) {
+          retired = false;
+        }
+        final withdrawn = !handoffAttempted || await withdrawHandoff(result.unlock);
+        if (!retired || !withdrawn) throw frb.BridgeReadError.retirementUnconfirmed;
       }
       if (!closeConfirmed) throw frb.BridgeReadError.retirementUnconfirmed;
     }

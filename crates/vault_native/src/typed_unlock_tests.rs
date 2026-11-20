@@ -579,11 +579,16 @@ fn ready_future<T>(future: impl std::future::Future<Output = T>) -> T {
 #[test]
 fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
     let _gate = gate();
-    for (adopt, close_ok) in [(true, true), (false, true), (true, false)] {
+    for (adopt, close_ok, withdraw_ok, revoke_on_close) in [
+        (true, true, true, false), (false, true, true, false),
+        (true, false, true, false), (false, true, false, false),
+        (true, true, true, true), (true, true, false, true),
+    ] {
         let f = Fixture::new("fixture-only");
         let attempt = register_attempt(&f);
         let token = Mutex::new(None);
         let close_calls = AtomicUsize::new(0);
+        let withdrawals = AtomicUsize::new(0);
         let result = ready_future(crate::unlock_handoff::run(
             f.owner,
             f.source,
@@ -608,9 +613,18 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
             },
             |_| std::future::ready(None),
             |_, _| std::future::ready(adopt),
+            |receipt| {
+                withdrawals.fetch_add(1, Ordering::SeqCst);
+                let token = token.lock().unwrap().unwrap();
+                assert_eq!((receipt.host, receipt.source, receipt.session_handle, receipt.epoch),
+                           (f.owner, f.source, token.handle, token.epoch));
+                assert!(f.host.session_revision(SessionToken { handle: token.handle, epoch: token.epoch }).is_err());
+                std::future::ready(withdraw_ok)
+            },
             || {
                 close_calls.fetch_add(1, Ordering::SeqCst);
                 attempts::kl_unlock_attempt_close(f.owner, f.source, attempt);
+                if revoke_on_close { f.host.lock(token.lock().unwrap().unwrap().handle).unwrap(); }
                 std::future::ready(close_ok)
             },
             || std::future::ready(true),
@@ -624,8 +638,13 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
                 epoch: token.epoch,
             })
             .is_ok();
-        assert_eq!(result.is_ok(), adopt && close_ok);
-        assert_eq!(live, adopt && close_ok);
+        let accepted = adopt && close_ok && !revoke_on_close;
+        assert_eq!(result.is_ok(), accepted);
+        assert_eq!(live, accepted);
+        assert_eq!(withdrawals.load(Ordering::SeqCst), usize::from(!accepted));
+        if !close_ok || !withdraw_ok {
+            assert!(matches!(result, Err(crate::api::BridgeReadError::RetirementUnconfirmed)));
+        }
     }
 }
 
@@ -1039,6 +1058,7 @@ fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
         },
         |_| std::future::ready(None),
         |_, _| std::future::ready(false),
+        |_| panic!("foreign preparation was not handed off"),
         || std::future::ready(true),
         || std::future::ready(true),
     ));

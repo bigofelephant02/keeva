@@ -454,6 +454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<bool> Function(BridgeVaultUnlock)
+  dco_decode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeEditingAuthorization?> Function(BridgeVaultUnlock)
   dco_decode_DartFn_Inputs_bridge_vault_unlock_Output_opt_box_autoadd_bridge_editing_authorization_AnyhowException(
     dynamic raw,
@@ -4167,6 +4173,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       String,
     )
     self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeVaultUnlock) self,
     SseSerializer serializer,
   );
 

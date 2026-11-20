@@ -477,9 +477,6 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
   ({VaultUnlockAccess access, String selection})? presentation,
 }) async {
   Object? callbackFailure;
-  frb.BridgeVaultUnlock? presentationReceipt;
-  frb.BridgeUnlockPreparation? preparedScope;
-  var completed = false;
   Future<T> transport<T>(Future<T> Function() action, T failed) async {
     try {
       return await action();
@@ -492,9 +489,9 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
   try {
     final result = await frb.runUnlockHandoff(
       selection: selection,
-      prepare: (ticket) => transport<frb.BridgeUnlockPreparation?>(() async {
-        return preparedScope = await prepare(ticket);
-      }, null),
+      prepare: (ticket) => transport<frb.BridgeUnlockPreparation?>(
+        () => prepare(ticket), null,
+      ),
       cancelPreparation: (ticket) => transport(() async {
         await cancelPreparation(ticket);
         return true;
@@ -502,7 +499,6 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
       isCurrent: () async => isCurrent(),
       authenticate: (scope) => transport(() async {
         final value = await authenticate(scope);
-        presentationReceipt = value.unlock;
         return frb.BridgeUnlockAuthentication(
           unlock: value.unlock,
           recovery: value.recovered,
@@ -532,12 +528,25 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
         )),
         false,
       ),
+      withdrawHandoff: (value) => transport(() async {
+        if (presentation == null) return true;
+        await revokePlatformVaultUnlock(
+          presentation.access,
+          VaultUnlockReceipt(BridgeUnlockState(
+            host: value.host.toInt(),
+            handle: value.sessionHandle.toInt(),
+            epoch: value.epoch.toInt(),
+            editable: value.editable,
+            selection: presentation.selection,
+          )),
+        );
+        return true;
+      }, false),
       close: () => transport(() async {
         await close();
         return true;
       }, false),
     );
-    completed = true;
     return VaultUnlockReceipt(
       BridgeUnlockState(
         host: result.unlock.host.toInt(),
@@ -567,28 +576,6 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
       throw failure;
     if (failure == frb.BridgeReadError.staleEpoch) throw _staleUnlock();
     throw _unlockFailure();
-  } finally {
-    // Only clear this presentation. Rust has retired the exact business result.
-    final value = presentationReceipt;
-    final prepared = preparedScope;
-    if (!completed &&
-        presentation != null &&
-        value != null &&
-        prepared != null &&
-        _matchesUnlockReceipt(value, prepared.host, prepared.source)) {
-      await revokePlatformVaultUnlock(
-        presentation.access,
-        VaultUnlockReceipt(
-          BridgeUnlockState(
-            host: prepared.host.toInt(),
-            handle: value.sessionHandle.toInt(),
-            epoch: value.epoch.toInt(),
-            editable: value.editable,
-            selection: selection,
-          ),
-        ),
-      );
-    }
   }
 }
 

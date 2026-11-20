@@ -1358,6 +1358,7 @@ Future<BridgeUnlockHandoff> runUnlockHandoff({
   authorize,
   required FutureOr<bool> Function(BridgeUnlockHandoff, BridgeRecoveryUnlock?)
   handoff,
+  required FutureOr<bool> Function(BridgeVaultUnlock) withdrawHandoff,
   required FutureOr<bool> Function() close,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiRunUnlockHandoff(
@@ -1367,6 +1368,7 @@ Future<BridgeUnlockHandoff> runUnlockHandoff({
   authenticate: authenticate,
   authorize: authorize,
   handoff: handoff,
+  withdrawHandoff: withdrawHandoff,
   close: close,
   isCurrent: isCurrent,
 );

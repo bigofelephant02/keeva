@@ -5594,6 +5594,7 @@ pub async fn run_unlock_handoff(
     authenticate: impl Fn(BridgeUnlockPreparation) -> DartFnFuture<BridgeUnlockAuthentication>,
     authorize: impl Fn(BridgeVaultUnlock) -> DartFnFuture<Option<BridgeEditingAuthorization>>,
     handoff: impl Fn(BridgeUnlockHandoff, Option<BridgeRecoveryUnlock>) -> DartFnFuture<bool>,
+    withdraw_handoff: impl Fn(BridgeVaultUnlock) -> DartFnFuture<bool>,
     close: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeUnlockHandoff, BridgeReadError> {
@@ -5604,6 +5605,7 @@ pub async fn run_unlock_handoff(
         authenticate,
         authorize,
         handoff,
+        withdraw_handoff,
         close,
         is_current,
     )

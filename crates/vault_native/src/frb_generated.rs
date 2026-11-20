@@ -8456,10 +8456,11 @@ let api_cancel_preparation = decode_DartFn_Inputs_String_Output_bool_AnyhowExcep
 let api_authenticate = decode_DartFn_Inputs_bridge_unlock_preparation_Output_bridge_unlock_authentication_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_authorize = decode_DartFn_Inputs_bridge_vault_unlock_Output_opt_box_autoadd_bridge_editing_authorization_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_handoff = decode_DartFn_Inputs_bridge_unlock_handoff_opt_box_autoadd_bridge_recovery_unlock_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_withdraw_handoff = decode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_close = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, crate::api::BridgeReadError>((move || async move {
-                         let output_ok = crate::api::run_unlock_handoff(api_selection, api_prepare, api_cancel_preparation, api_authenticate, api_authorize, api_handoff, api_close, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::run_unlock_handoff(api_selection, api_prepare, api_cancel_preparation, api_authenticate, api_authorize, api_handoff, api_withdraw_handoff, api_close, api_is_current).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -10650,6 +10651,41 @@ fn decode_DartFn_Inputs_bridge_vault_creation_receipt_String_Output_bridge_creat
             dart_opaque.clone(),
             arg0,
             arg1,
+        ))
+    }
+}
+fn decode_DartFn_Inputs_bridge_vault_unlock_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(crate::api::BridgeVaultUnlock) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: crate::api::BridgeVaultUnlock,
+    ) -> bool {
+        let args = vec![arg0.into_into_dart().into_dart()];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: crate::api::BridgeVaultUnlock| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
         ))
     }
 }
