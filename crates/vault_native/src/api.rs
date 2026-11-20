@@ -2300,26 +2300,23 @@ impl BridgePreferencePresentation {
         presents_preferences: bool,
         has_legacy_navigation: bool,
     ) -> Result<BridgeAppPreferences, BridgeReadError> {
+        let _command = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
-        let value = match super::app_preferences::load(directory, None)? {
-            Some(value) => value,
-            None => {
-                let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
-                super::app_preferences::load(directory, Some(&legacy))?
-                    .ok_or(BridgeReadError::StorageUnavailable)?
-            }
-        };
+        if super::app_preferences::load(directory, None)?.is_none() {
+            let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
+            super::app_preferences::load(directory, Some(&legacy))?
+                .ok_or(BridgeReadError::StorageUnavailable)?;
+        }
         presentation
             .flush(
-                &value,
+                directory,
                 apply,
                 manages_clipboard,
                 presents_preferences,
                 has_legacy_navigation,
             )
-            .await?;
-        Ok(value)
+            .await
     }
 
     pub async fn write(
@@ -2331,19 +2328,19 @@ impl BridgePreferencePresentation {
         presents_preferences: bool,
         has_legacy_navigation: bool,
     ) -> Result<BridgeAppPreferences, BridgeReadError> {
+        let _command = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
-        let update = super::app_preferences::save(directory.as_ref(), value)?;
-        presentation.schedule(&update);
+        let directory = std::path::Path::new(&directory);
+        super::app_preferences::save(directory, value)?;
         presentation
             .flush(
-                &update.value,
+                directory,
                 apply,
                 manages_clipboard,
                 presents_preferences,
                 has_legacy_navigation,
             )
-            .await?;
-        Ok(update.value)
+            .await
     }
 }
 

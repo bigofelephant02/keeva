@@ -1,12 +1,13 @@
 use crate::{
     api::{
-        BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgeReadError as Error,
+        BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgePreferenceEffect,
+        BridgeReadError as Error,
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
     workspace_metadata::{Navigation, clear_obsolete_navigation, persist, read},
 };
-use futures::future::BoxFuture;
+use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -14,6 +15,7 @@ pub(crate) const INDEX: &str = "app-preferences-v1.json";
 pub(crate) const LOCK: &str = "app-preferences.lock";
 pub(crate) const IDLE_MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
 pub(crate) const BACKUP_LIMITS: [u32; 4] = [1, 3, 6, 12];
+pub(crate) static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct StoredPreferences {
@@ -23,6 +25,39 @@ pub(crate) struct StoredPreferences {
     pub(crate) navigation: Option<Navigation>,
     #[serde(default)]
     navigation_cleanup_pending: bool,
+    #[serde(default)]
+    effects: PendingEffects,
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct PendingEffects {
+    sequence: u64,
+    clear_clipboard: Option<u64>,
+    clear_legacy_navigation: Option<u64>,
+}
+
+impl PendingEffects {
+    fn schedule(&mut self, clipboard: bool, legacy_navigation: bool) -> Result<(), Error> {
+        if clipboard || legacy_navigation {
+            self.sequence = self.sequence.checked_add(1).ok_or(Error::ResourceLimit)?;
+            if clipboard {
+                self.clear_clipboard = Some(self.sequence);
+            }
+            if legacy_navigation {
+                self.clear_legacy_navigation = Some(self.sequence);
+            }
+        }
+        Ok(())
+    }
+
+    fn next(&self) -> Option<(BridgePreferenceEffect, u64)> {
+        self.clear_clipboard
+            .map(|sequence| (BridgePreferenceEffect::ClearClipboard, sequence))
+            .or_else(|| {
+                self.clear_legacy_navigation
+                    .map(|sequence| (BridgePreferenceEffect::ClearLegacyNavigation, sequence))
+            })
+    }
 }
 
 /// The caller holds the preferences file lock.
@@ -44,70 +79,64 @@ fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
 
 #[derive(Default)]
 pub(crate) struct Presentation {
-    presented: bool,
-    clear_clipboard: bool,
-    clear_legacy_navigation: bool,
+    presented: Option<Preferences>,
+}
+
+fn acknowledge(
+    directory: &Path,
+    effect: BridgePreferenceEffect,
+    sequence: u64,
+) -> Result<(), Error> {
+    let _lock = lock(directory, LOCK)?;
+    let mut stored = read_stored(directory)?.ok_or(Error::NotFound)?;
+    let pending = match effect {
+        BridgePreferenceEffect::ClearClipboard => &mut stored.effects.clear_clipboard,
+        BridgePreferenceEffect::ClearLegacyNavigation => &mut stored.effects.clear_legacy_navigation,
+        BridgePreferenceEffect::Publish => return Err(Error::InvalidArgument),
+    };
+    if *pending == Some(sequence) {
+        *pending = None;
+        persist(directory, INDEX, &stored, None)?;
+    }
+    Ok(())
 }
 
 impl Presentation {
-    pub(crate) fn schedule(&mut self, update: &BridgeAppPreferencesUpdate) {
-        self.presented = false;
-        self.clear_clipboard |= update.clear_clipboard;
-        self.clear_legacy_navigation |= update.clear_legacy_navigation;
-    }
-
-    pub(crate) fn next(&self) -> Option<crate::api::BridgePreferenceEffect> {
-        use crate::api::BridgePreferenceEffect::*;
-        if self.clear_clipboard {
-            Some(ClearClipboard)
-        } else if self.clear_legacy_navigation {
-            Some(ClearLegacyNavigation)
-        } else if !self.presented {
-            Some(Publish)
-        } else {
-            None
-        }
-    }
-
-    pub(crate) fn acknowledge(&mut self, effect: crate::api::BridgePreferenceEffect) {
-        use crate::api::BridgePreferenceEffect::*;
-        if self.next() != Some(effect) {
-            return;
-        }
-        match effect {
-            ClearClipboard => self.clear_clipboard = false,
-            ClearLegacyNavigation => self.clear_legacy_navigation = false,
-            Publish => self.presented = true,
-        }
-    }
-
     pub(crate) async fn flush(
         &mut self,
-        value: &Preferences,
-        apply: impl Fn(
-            crate::api::BridgePreferenceEffect,
-            Preferences,
-        ) -> BoxFuture<'static, bool>,
+        directory: &Path,
+        apply: impl Fn(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
-    ) -> Result<(), Error> {
-        use crate::api::BridgePreferenceEffect::*;
-        while let Some(effect) = self.next() {
-            let requested = match effect {
-                ClearClipboard if manages_clipboard => Some(ClearClipboard),
-                Publish if presents_preferences => Some(Publish),
-                ClearLegacyNavigation if has_legacy_navigation => Some(ClearLegacyNavigation),
-                _ => None,
+    ) -> Result<Preferences, Error> {
+        use BridgePreferenceEffect::*;
+        loop {
+            let stored = {
+                let _lock = lock(directory, LOCK)?;
+                read_stored(directory)?.ok_or(Error::NotFound)?
             };
-            if let Some(requested) = requested
-                && !apply(requested, value.clone()).await
-            {
+            let value = stored.value;
+            if let Some((effect, sequence)) = stored.effects.next() {
+                let supported = match effect {
+                    ClearClipboard => manages_clipboard,
+                    ClearLegacyNavigation => has_legacy_navigation,
+                    Publish => false,
+                };
+                if supported && !apply(effect, value).await {
+                    return Err(Error::StorageUnavailable);
+                }
+                acknowledge(directory, effect, sequence)?;
+                continue;
+            }
+            if self.presented.as_ref() == Some(&value) {
+                return Ok(value);
+            }
+            if presents_preferences && !apply(Publish, value.clone()).await {
                 return Err(Error::StorageUnavailable);
             }
-            self.acknowledge(effect);
+            self.presented = Some(value);
         }
-        Ok(())
     }
 }
 
@@ -177,6 +206,7 @@ pub(crate) fn save_locked(
         stored.navigation_cleanup_pending = true;
     }
     let clear_clipboard = stored.value.clipboard_seconds != value.clipboard_seconds;
+    stored.effects.schedule(clear_clipboard, clear_legacy_navigation)?;
     stored.value = value;
     persist(directory, INDEX, &stored, None)?;
     finish_navigation_cleanup(directory, &mut stored);
@@ -254,56 +284,54 @@ mod tests {
     }
 
     #[test]
-    fn pending_effects_are_retried_until_acknowledged() {
-        use crate::api::BridgePreferenceEffect::*;
-        let mut presentation = Presentation::default();
-        assert!(matches!(presentation.next(), Some(Publish)));
-        presentation.schedule(&BridgeAppPreferencesUpdate {
-            value: Preferences::default(),
-            clear_clipboard: true,
-            clear_legacy_navigation: true,
-        });
-        presentation.acknowledge(Publish);
-        assert!(matches!(presentation.next(), Some(ClearClipboard)));
-        presentation.acknowledge(ClearClipboard);
-        assert!(matches!(
-            presentation.next(),
-            Some(ClearLegacyNavigation)
-        ));
-        presentation.acknowledge(ClearLegacyNavigation);
-        assert!(matches!(presentation.next(), Some(Publish)));
-        presentation.acknowledge(Publish);
-        assert!(presentation.next().is_none());
+    fn late_acknowledgement_does_not_remove_a_newer_effect() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        let value = load(path, Some("{}")).unwrap().unwrap();
+        let value = save(path, Preferences { clipboard_seconds: 15, ..value })
+            .unwrap()
+            .value;
+        let first = read_stored(path)
+            .unwrap()
+            .unwrap()
+            .effects
+            .clear_clipboard
+            .unwrap();
+        save(path, Preferences { clipboard_seconds: 60, ..value }).unwrap();
+        acknowledge(path, BridgePreferenceEffect::ClearClipboard, first).unwrap();
+        let pending = read_stored(path).unwrap().unwrap().effects.clear_clipboard;
+        assert!(pending.is_some_and(|sequence| sequence > first));
     }
 
     #[test]
     fn failed_platform_effect_is_retried_without_replaying_completed_effects() {
-        use crate::api::BridgePreferenceEffect::*;
+        use BridgePreferenceEffect::*;
         use futures::executor::block_on;
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        let mut presentation = Presentation::default();
-        let value = Preferences::default();
-        presentation.schedule(&BridgeAppPreferencesUpdate {
-            value: value.clone(),
-            clear_clipboard: true,
-            clear_legacy_navigation: true,
-        });
-        let observed = AtomicUsize::new(0);
+        use std::cell::RefCell;
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        load(path, Some(r#"{"restoreNavigation":true,"clipboardSeconds":15}"#)).unwrap();
+        save(path, Preferences::default()).unwrap();
+
+        let observed = RefCell::new(Vec::new());
         let first = |effect, _| -> BoxFuture<'static, bool> {
-            observed.fetch_add(1, Ordering::SeqCst);
-            Box::pin(std::future::ready(!matches!(effect, Publish)))
+            observed.borrow_mut().push(effect);
+            Box::pin(std::future::ready(!matches!(effect, ClearLegacyNavigation)))
         };
-        assert_eq!(
-            block_on(presentation.flush(&value, first, true, true, true)),
+        assert!(matches!(
+            block_on(Presentation::default().flush(path, first, true, true, true)),
             Err(Error::StorageUnavailable)
-        );
-        assert_eq!(observed.load(Ordering::SeqCst), 3);
+        ));
+        assert!(observed.borrow().as_slice() == [ClearClipboard, ClearLegacyNavigation]);
+        observed.borrow_mut().clear();
         let next = |effect, _| -> BoxFuture<'static, bool> {
-            assert!(matches!(effect, Publish));
+            observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(true))
         };
-        assert!(block_on(presentation.flush(&value, next, true, true, true)).is_ok());
-        assert!(presentation.next().is_none());
+        assert!(block_on(Presentation::default().flush(path, next, true, true, true)).is_ok());
+        assert!(observed.borrow().as_slice() == [ClearLegacyNavigation, Publish]);
+        assert!(read_stored(path).unwrap().unwrap().effects.next().is_none());
     }
 
     #[test]
