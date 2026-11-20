@@ -29,6 +29,7 @@ pub(crate) struct Scope {
     host: Arc<CoreHost>,
     token: SessionToken,
     root: String,
+    revision: u64,
 }
 
 impl Scope {
@@ -48,12 +49,22 @@ impl Scope {
         if !valid_root(&root) {
             return Err(Error::InvalidDatabase);
         }
-        Ok(Self { host, token, root })
+        Ok(Self {
+            host,
+            token,
+            root,
+            revision: page.revision,
+        })
     }
 
     fn check(&self) -> Result<(), Error> {
         self.host.session_revision(self.token)?;
         Ok(())
+    }
+
+    fn check_revision(&self) -> Result<(), Error> {
+        self.host
+            .publish_session_metadata(self.token, Some(self.revision), || Ok(()))
     }
 }
 
@@ -90,7 +101,7 @@ pub(crate) fn persist(
     directory: &Path,
     name: &str,
     value: &impl Serialize,
-    scope: Option<&Scope>,
+    scope: Option<(&Scope, Option<u64>)>,
 ) -> Result<(), Error> {
     let bytes = serde_json::to_vec(value).map_err(|_| Error::Internal)?;
     if bytes.len() as u64 > LIMIT {
@@ -105,8 +116,8 @@ pub(crate) fn persist(
             .map(|_| ())
             .map_err(|_| Error::Internal)
     };
-    if let Some(scope) = scope {
-        scope.host.publish_session_metadata(scope.token, publish)?;
+    if let Some((scope, revision)) = scope {
+        scope.host.publish_session_metadata(scope.token, revision, publish)?;
     } else {
         publish()?;
     }
@@ -240,7 +251,7 @@ fn favorites(
         toggle_favorite(&mut state, id.to_owned())?
     }
     if needs_import || mutate {
-        persist(directory, &name, &state, Some(&scope))?;
+        persist(directory, &name, &state, Some((&scope, None)))?;
     }
     scope.check()?;
     Ok(Some(state))
@@ -295,12 +306,11 @@ fn valid_location(location: &Location) -> bool {
 
 fn resolve_location(scope: &Scope, mut location: Location) -> Result<Location, Error> {
     if let Some(group) = location.group.as_ref() {
-        let revision = scope.host.session_revision(scope.token)?;
         let mut offset = 0;
         let mut found = false;
         loop {
             let page = scope.host.groups(scope.token, offset, 100)?;
-            if page.revision != revision {
+            if page.revision != scope.revision {
                 return Err(Error::Conflict);
             }
             found |= page.groups.iter().any(|item| &item.id == group);
@@ -367,6 +377,7 @@ fn navigation(
     let _lock = lock(directory, LOCK)?;
     let mut index: Navigation = read(directory, NAVIGATION, false)?.unwrap_or_default();
     if !index.enabled {
+        scope.check_revision()?;
         return Ok(NavigationRead::Value(None));
     }
     let current = index
@@ -380,7 +391,7 @@ fn navigation(
         let old = format!("{}.navigation.json", scope.root);
         let stored = read::<Location>(directory, &old, true)?;
         if stored.is_none() && legacy.is_none() {
-            scope.check()?;
+            scope.check_revision()?;
             return Ok(NavigationRead::NeedLegacy);
         }
         stored
@@ -408,13 +419,18 @@ fn navigation(
         if can_import {
             index.imported.insert(scope.root.clone());
         }
-        persist(directory, NAVIGATION, &index, Some(&scope))?;
+        persist(
+            directory,
+            NAVIGATION,
+            &index,
+            Some((&scope, Some(scope.revision))),
+        )?;
         return Ok(NavigationRead::Value(Some(location)));
     }
-    scope.check()?;
     let current = current
         .map(|location| resolve_location(&scope, location))
         .transpose()?;
+    scope.check_revision()?;
     Ok(NavigationRead::Value(current))
 }
 

@@ -167,7 +167,7 @@ where
         })
     };
     owner
-        .and_then(|owner| owner.publish_session_metadata(token, publish))
+        .and_then(|owner| owner.publish_session_metadata(token, None, publish))
         .unwrap_or_else(|_| revoked())
 }
 enum Failure {

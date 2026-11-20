@@ -1002,10 +1002,12 @@ impl CoreHost {
         Ok(model.supports_recovery_save())
     }
     /// Guard publication of nonsecret metadata against lock or source retirement.
+    /// Metadata derived from a document snapshot can also require its revision.
     /// Callers stage bytes first. The callback may perform only the final publish.
     pub fn publish_session_metadata<T, E: From<CoreError>>(
         &self,
         token: SessionToken,
+        expected_revision: Option<u64>,
         publish: impl FnOnce() -> Result<T, E>,
     ) -> Result<T, E> {
         let state = self.state()?;
@@ -1018,6 +1020,9 @@ impl CoreHost {
         }
         if session.document.is_none() {
             return Err(CoreError::Locked.into());
+        }
+        if expected_revision.is_some_and(|revision| revision != session.revision) {
+            return Err(CoreError::Conflict.into());
         }
         let result = publish();
         drop(state);
@@ -1923,6 +1928,31 @@ mod tests {
             host.history_detail(token, "valid", 2, 0).err(),
             Some(CoreError::Conflict)
         );
+    }
+
+    #[test]
+    fn revision_bound_metadata_cannot_publish_after_a_document_change() {
+        let host = CoreHost::default();
+        let token = host
+            .unlock(&Codec(Arc::new(AtomicUsize::new(0))), b"synthetic", "synthetic")
+            .unwrap();
+        let observed = host.session_revision(token).unwrap();
+        host.state()
+            .unwrap()
+            .sessions
+            .get_mut(&token.handle)
+            .unwrap()
+            .revision += 1;
+
+        assert_eq!(
+            host.publish_session_metadata::<(), CoreError>(token, Some(observed), || {
+                panic!("a stale metadata witness reached publication")
+            }),
+            Err(CoreError::Conflict)
+        );
+        assert!(host
+            .publish_session_metadata::<(), CoreError>(token, Some(observed + 1), || Ok(()))
+            .is_ok());
     }
 
     struct BlockingQueryCodec {
