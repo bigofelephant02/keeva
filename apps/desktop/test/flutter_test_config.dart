@@ -747,6 +747,9 @@ class SyntheticRustApi implements RustLibApi {
         final state = await crateApiQuerySessionWriteState(hostHandle: host, sessionHandle: session, epoch: epoch);
         if (state.needsRecovery) throw const PlatformExceptionFixture('core_14');
         if (state.revision != revision) throw const PlatformExceptionFixture('core_10');
+        if (crateApiSessionSaveConflicted(host: host, session: session, epoch: epoch)) {
+          throw frb.BridgeSaveError.externalModification;
+        }
         return state;
       }
       final state = await verifyRevision();
@@ -812,6 +815,7 @@ class SyntheticRustApi implements RustLibApi {
       }
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
       if (reply.failure case final issue?) {
+        if (issue == 'external_modification') throw frb.BridgeSaveError.externalModification;
         throw PlatformExceptionFixture(switch (issue) {
           'stale' || 'closed' || 'core_2' || 'core_3' || 'core_4' => 'core_4',
           'core_10' || 'core_14' || 'save_scope_invalid' => issue,
@@ -828,6 +832,7 @@ class SyntheticRustApi implements RustLibApi {
       final settings = await policy();
       if (settings == null) throw const PlatformExceptionFixture('preferences');
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
+      await verifyRevision();
       saved = await crateApiSafeSave(
         request: request,
         policy: settings,

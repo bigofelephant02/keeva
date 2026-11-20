@@ -31,9 +31,7 @@ struct Candidate {
 
 impl Admission {
     fn check(&self, flow: &SaveFlow<'_>) -> Result<Candidate, Status> {
-        if flow.host.session_save_conflicted(flow.token)? {
-            return Err(Status::ExternalModification);
-        }
+        crate::safe_save_flow::require_no_source_conflict(flow.host, flow.token)?;
         let state = flow.host.save_status(flow.binding)?;
         if state.revision != flow.revision {
             return Err(Status::Conflict);

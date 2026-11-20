@@ -145,12 +145,13 @@ Future<frb.BridgeSafeSaveRequest> openDraftAttachmentScope(
 Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
-  required SafeWriteAccess access,
+  required SafeWriteAccess Function() access,
   required ReadSavePolicy readPolicy,
   required int expectedRevision,
   EditingAuthorizationAccess? grant,
 }) async {
   Object? unavailable;
+  SafeWriteAccess? writer;
   final grants = WorkspaceGrantPort(grant, session);
   final result = await frb.runSaveHandoff(
     host: BigInt.from(session.host),
@@ -160,7 +161,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     scope: () async {
       try {
         return frb.BridgeSaveScopeReply(
-          request: (await access.scope(session)).request,
+          request: (await (writer ??= access()).scope(session)).request,
         );
       } on UnimplementedError catch (error) {
         unavailable = error;
@@ -187,13 +188,13 @@ Future<frb.BridgeSaveState> safeSaveVault(
     selectGrant: grants.select,
     adoptGrant: grants.adopt,
     closeGrant: grants.close,
-    refresh: (writer, revision) async {
-      final Object value = access;
+    refresh: (identity, revision) async {
+      final value = writer;
       if (value is! SavedLocationRefresh) return true;
       try {
         return await value.refresh(
           session,
-          writer: writer.toInt(),
+          writer: identity.toInt(),
           revision: revision.toInt(),
         );
       } catch (_) {
@@ -202,7 +203,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     },
     close: () async {
       try {
-        await access.close(session);
+        await writer?.close(session);
         return true;
       } catch (_) {
         return false;

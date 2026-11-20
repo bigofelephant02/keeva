@@ -859,7 +859,9 @@ fn clean_confirmation_rejects_external_cipher_change_and_newer_candidate() {
     let revision = stage(&f, &targets, "entry_move");
     f.save("confirmation", "forward", revision);
     let cursor = f.query().cursor;
-    fs::write(f.root.path().join("vault/synthetic.kdbx"), &bytes).unwrap();
+    let saved_cipher = f.bytes();
+    let original = f.root.path().join("vault/synthetic.kdbx");
+    fs::write(&original, &bytes).unwrap();
     assert!(matches!(
         crate::api::safe_save(f.request(), policy(), revision),
         Err(BridgeSaveError::ExternalModification)
@@ -868,7 +870,14 @@ fn clean_confirmation_rejects_external_cipher_change_and_newer_candidate() {
         f.bytes() == bytes,
         "clean confirmation overwrote external file"
     );
+    let context = f.owner();
+    assert!(context.host.session_save_conflicted(context.token).unwrap());
     assert_eq!(f.query().cursor, cursor);
+    fs::write(&original, &saved_cipher).unwrap();
+    assert!(matches!(
+        crate::api::safe_save(f.request(), policy(), revision),
+        Err(BridgeSaveError::ExternalModification)
+    ));
     let f = Fixture::new(&bytes);
     let revision = stage(&f, &targets, "entry_move");
     f.save("confirmation", "forward", revision);

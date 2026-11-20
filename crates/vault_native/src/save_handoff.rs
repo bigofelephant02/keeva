@@ -95,6 +95,7 @@ where
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
+        verify_revision(host, session, epoch, revision)?;
         let writer = request.writer;
         let saved = safe_save(request, policy, revision).map_err(Failure::Save)?;
         if saved.epoch != epoch
@@ -179,19 +180,23 @@ enum Failure {
     Code(&'static str),
 }
 fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result<BridgeSessionWriteState, Failure> {
-    let state = query_session_write_state(host, session, epoch).map_err(|error| {
+    let read_error = |error| {
         Failure::Code(match error {
             BridgeReadError::InvalidHandle
             | BridgeReadError::Locked
             | BridgeReadError::StaleEpoch => "core_4",
             _ => "save_unconfirmed",
         })
-    })?;
+    };
+    let state = query_session_write_state(host, session, epoch).map_err(read_error)?;
     if state.needs_recovery {
         return Err(Failure::Code("core_14"));
     }
     if state.revision != revision {
         return Err(Failure::Code("core_10"));
+    }
+    if session_save_conflicted(host, session, epoch).map_err(read_error)? {
+        return Err(Failure::Save(BridgeSaveError::ExternalModification));
     }
     Ok(state)
 }
@@ -290,6 +295,9 @@ fn renewable(code: &str) -> bool {
 }
 
 fn scope_failure(code: &str) -> Failure {
+    if code == "external_modification" {
+        return Failure::Save(BridgeSaveError::ExternalModification);
+    }
     Failure::Code(match code {
         code if revoked(code) => "core_4",
         "core_10" => "core_10",

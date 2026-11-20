@@ -1157,6 +1157,58 @@ fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
 }
 
 #[test]
+fn normal_save_reports_known_and_late_source_conflicts_without_publishing() {
+    use crate::api::{BridgeSafeSavePolicy, BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply};
+    use std::future::ready;
+
+    let _gate = gate();
+    for late in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let revision = fixture.host.session_revision(token).unwrap();
+        if !late {
+            fixture.host.record_save_conflict(token).unwrap();
+        }
+        let closed = AtomicUsize::new(0);
+        let result = ready_future(crate::save_handoff::run(
+            fixture.owner,
+            token.handle,
+            token.epoch,
+            revision,
+            || {
+                assert!(late, "a known conflict stops before opening a save scope");
+                ready(BridgeSaveScopeReply {
+                    request: Some(BridgeSafeSaveRequest {
+                        host_handle: fixture.owner,
+                        session_handle: token.handle,
+                        epoch: token.epoch,
+                        writer: 1,
+                        registration: 1,
+                    }),
+                    failure: None,
+                })
+            },
+            || {
+                fixture.host.record_save_conflict(token).unwrap();
+                ready(Some(BridgeSafeSavePolicy { automatic_enabled: false, retention_limit: 1 }))
+            },
+            |_| panic!("a conflicted save must not renew permission"),
+            |_, _| panic!("a conflicted save must not publish"),
+            || {
+                closed.fetch_add(1, Ordering::SeqCst);
+                ready(Ok(true))
+            },
+            || ready(true),
+        ));
+        assert!(matches!(result.error, Some(BridgeSaveError::ExternalModification)));
+        assert!(result.saved.is_none() && result.failure.is_none());
+        assert_eq!(fixture.host.session_revision(token).unwrap(), revision);
+        assert_eq!(closed.load(Ordering::SeqCst), 1);
+    }
+}
+
+#[test]
 fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
     use crate::api::{BridgeReadError, BridgeSaveScopeReply, query_session_write_state};
     use std::future::ready;

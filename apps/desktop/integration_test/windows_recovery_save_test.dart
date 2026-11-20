@@ -461,7 +461,7 @@ void main() {
       final saved = await safeSaveVault(
         unlocked.session,
         expectedRevision: 1,
-        access: access,
+        access: () => access,
         readPolicy: () => policy,
         isCurrent: () => true,
         grant: authorization,

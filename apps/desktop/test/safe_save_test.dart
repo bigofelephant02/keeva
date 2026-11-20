@@ -301,7 +301,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<frb.BridgeSaveState> save() =>
-      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
+      safeSaveVault(session, expectedRevision: 4, access: () => macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
   for (final revisionChanged in [false, true]) {
     test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
       final rust = _RenewalSaveApi();
@@ -351,7 +351,7 @@ void main() {
       final saving = safeSaveVault(
         session,
         expectedRevision: 4,
-        access: macosSafeWriteAccess,
+        access: () => macosSafeWriteAccess,
         readPolicy: readPolicy,
         isCurrent: () => current,
         grant: _RenewalGrant(() => fail('This scope error cannot request a new grant')),
@@ -481,7 +481,7 @@ void main() {
         session,
         expectedRevision: 4,
         isCurrent: () => current,
-        access: outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
+        access: () => outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
         readPolicy: () => policy,
       );
       if (!revoked && !uncertain && outcome != 'close-error') {
@@ -581,7 +581,7 @@ void main() {
       );
     }
     await expectLater(
-      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess,
+      safeSaveVault(session, expectedRevision: 4, access: () => macosSafeWriteAccess,
         readPolicy: readRevokedPolicy, isCurrent: () => current),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
     );
@@ -660,27 +660,28 @@ void main() {
     );
     expect(refreshed, 0);
   });
-  test('captured revision saves and refreshes without reading settings', () async {
-    await safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
+  test('captured revision is checked again before saving and refreshing', () async {
+    await safeSaveVault(session, expectedRevision: 4, access: () => macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
     expect(api.expected, BigInt.from(4));
-    expect(api.revisionReads, 0);
+    expect(api.revisionReads, 2);
     expect(refreshed, 1);
   });
   test(
-    'captured revision cannot acknowledge another committed candidate',
+    'stale captured revision stops before borrowing a writer',
     () async {
       await expectLater(
-        safeSaveVault(session, expectedRevision: 3, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current),
+        safeSaveVault(session, expectedRevision: 3, access: () => macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current),
         throwsA(
           isA<PlatformException>().having(
             (e) => e.code,
             'code',
-            'save_unconfirmed',
+            'core_10',
           ),
         ),
       );
-      expect(api.expected, BigInt.from(3));
-      expect(api.revisionReads, 0);
+      expect(api.expected, isNull);
+      expect(api.calls, 0);
+      expect(api.revisionReads, 1);
       expect(refreshed, 0);
     },
   );

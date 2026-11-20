@@ -14,6 +14,13 @@ pub(crate) fn validate_backup_retention(limit: u32) -> Result<(), Status> {
     Ok(())
 }
 
+pub(crate) fn require_no_source_conflict(host: &CoreHost, token: SessionToken) -> Result<(), Status> {
+    if host.session_save_conflicted(token)? {
+        return Err(Status::ExternalModification);
+    }
+    Ok(())
+}
+
 /// Only a confirmed publication permits a success receipt. Both transports
 /// carry the same recovery or conflict result up to the save coordinator.
 pub(crate) fn require_confirmed_commit(phase: SavePhase) -> Result<(), Status> {
@@ -88,6 +95,7 @@ impl SaveFlow<'_> {
             return Err(Status::Conflict);
         }
         let (original, scope) = read()?;
+        require_no_source_conflict(self.host, self.token)?;
         self.host
             .save_check_base(self.binding, &original)
             .map_err(|error| {
@@ -112,6 +120,7 @@ impl SaveFlow<'_> {
             backup(&scope, &original.bytes)?;
         }
         drop(original);
+        require_no_source_conflict(self.host, self.token)?;
         commit()?;
         Ok(None)
     }

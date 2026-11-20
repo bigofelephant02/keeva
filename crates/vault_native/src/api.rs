@@ -1772,20 +1772,28 @@ pub fn safe_save(
     policy: BridgeSafeSavePolicy,
     expected_revision: u64,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
     {
         run_save_state(request.epoch, || {
-            super::local::safe_save_typed(&request, &policy, expected_revision)
-        })
-    }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::save_from_request(
-                &request,
-                &policy,
-                expected_revision,
-            )
+            let owner = crate::hosts().get(request.host_handle)?;
+            let token = vault_application::SessionToken {
+                handle: request.session_handle,
+                epoch: request.epoch,
+            };
+            crate::safe_save_flow::require_no_source_conflict(&owner, token)?;
+            #[cfg(unix)]
+            let result = super::local::safe_save_typed(&request, &policy, expected_revision);
+            #[cfg(windows)]
+            let result = super::document_entry::windows_save_scope::save_from_request(
+                &request, &policy, expected_revision,
+            );
+            if matches!(result, Err(Status::ExternalModification)) {
+                let _ = owner.record_save_conflict(token);
+            }
+            result
         })
     }
     #[cfg(not(any(

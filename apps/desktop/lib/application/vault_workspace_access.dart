@@ -616,13 +616,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required int expectedRevision,
     bool Function()? isCommandCurrent,
   }) async {
-    final access = _requireWriteAccess();
     bool current() => active && (isCommandCurrent?.call() ?? true);
     final saved = await safeSaveVault(
       session,
       expectedRevision: expectedRevision,
       isCurrent: current,
-      access: access(),
+      access: _newWriter,
       readPolicy: _readPolicy,
       grant: editingGrant,
     );
