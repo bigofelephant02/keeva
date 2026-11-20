@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
-import '../bridge/safe_save.dart' show openPreparedWriteScope;
+import '../bridge/safe_save.dart' show openDraftAttachmentScope;
+import '../platform/editing_authorization_access.dart';
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart'
@@ -153,7 +154,6 @@ Future<void> closeAttachmentHandoff(
   BridgeAttachmentHandoff owner, {
   required AttachmentStagingAccess? staging,
   required BridgeUnlockState session,
-  required Future<void> Function() close,
   bool consumed = false,
 }) => owner.close(
   scope: attachmentRetirementScope(session),
@@ -161,7 +161,7 @@ Future<void> closeAttachmentHandoff(
   discard: (tokens) => staging == null
       ? Future.value(false)
       : _attachmentCleanupEffect(() => staging.discard(tokens)),
-  close: () => _attachmentCleanupEffect(close),
+  close: () async => true,
 );
 
 /// Metadata and opaque native tokens only; attachment bytes stay outside Dart.
@@ -237,31 +237,48 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
   Future<AttachmentStagingAccess?> staging(
     int instance,
     BridgeUnlockState session,
-    SafeWriteAccess Function()? createWriter,
-  ) async {
-    if (!_current(instance, editing: true)) return null;
+    SafeWriteAccess Function()? createWriter, {
+    required int revision,
+    EditingAuthorizationAccess? editingGrant,
+    required bool Function() isCurrent,
+  }) async {
+    if (!isCurrent() || !_current(instance, editing: true)) return null;
     if (_grant == null) {
       final writer = requireAttachmentWriteAccess(createWriter?.call());
       _owner = BridgeAttachmentHandoff();
       _grant = (writer: writer, session: session);
     }
-    final grant = _grant!;
+    final grant = _grant!, owner = _owner!;
     if (!identical(grant.session, session)) return null;
     if (_staging case final ready?) return ready;
-    bool current() => _current(instance, editing: true) && _grant == grant;
+    bool current() => isCurrent() && _current(instance, editing: true) && _grant == grant;
+    late AttachmentStagingAccess staging;
     try {
-      late AttachmentStagingAccess staging;
-      await openPreparedWriteScope(session, isCurrent: current, open: () async {
-        staging = await grant.writer.attachmentStaging(session);
-        return staging.request;
-      });
-      if (!current()) return null;
-      return _staging ??= staging;
+      await openDraftAttachmentScope(
+        session,
+        owner: owner,
+        revision: revision,
+        editingGrant: editingGrant,
+        isCurrent: current,
+        close: () => _attachmentCleanupEffect(() => grant.writer.close(session)),
+        open: () async {
+          staging = await grant.writer.attachmentStaging(session);
+          return staging.request;
+        },
+      );
     } catch (_) {
-      if (!_current(instance, editing: true) || _grant != grant) return null;
-      if (_staging == null) _release();
-      rethrow;
+      final report = current();
+      if (_grant == grant && _staging == null) {
+        _owner = null;
+        _grant = null;
+      }
+      if (report) rethrow;
+      return null;
     }
+    if (current()) return _staging ??= staging;
+    // The draft was withdrawn after the successful Rust reply crossed the bridge.
+    if (_grant == grant) _release();
+    return null;
   }
 
   void _release({bool consumed = false}) {
@@ -275,7 +292,6 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
         staging: staging,
         session: grant.session,
         consumed: consumed,
-        close: () => grant.writer.close(grant.session),
       ));
     }
   }

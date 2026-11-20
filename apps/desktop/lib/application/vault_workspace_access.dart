@@ -568,37 +568,19 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     }
   }
 
-  Future<int> prepareEntryEditor({
+  Future<int> readEntryEditorRevision({
     int? observedRevision,
     required bool Function() isCommandCurrent,
-  }) => _authorizeMutation(
-    observedRevision,
-    () => active && isCommandCurrent(),
-    requireCleanRevision: true,
-    conflictMessage: observedRevision == null
-        ? '密码库状态已改变，请重试打开编辑器'
-        : '条目已改变，请重新选择条目后编辑',
-  );
-
-  Future<int> _authorizeMutation(
-    int? revision,
-    bool Function() current, {
-    bool requireCleanRevision = false,
-    String conflictMessage = '密码库状态已改变，请重新打开后重试。',
   }) async {
-    final grant = await prepareWorkspaceMutation(
+    final state = await readCleanSessionWriteState(
       session,
-      isCurrent: current,
-      expectedRevision: revision == null ? null : BigInt.from(revision),
-      requireClean: requireCleanRevision,
-      grant: editingGrant,
-      conflictMessage: conflictMessage,
+      isCurrent: () => active && isCommandCurrent(),
+      expectedRevision: observedRevision == null ? null : BigInt.from(observedRevision),
+      conflictMessage: observedRevision == null
+          ? '密码库状态已改变，请重试打开编辑器'
+          : '条目已改变，请重新选择条目后编辑',
     );
-    if (!current()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    if (grant.newlyObservedWritable case final writable?) {
-      onWriteAuthorizationChanged?.call(writable);
-    }
-    return grant.revision.toInt();
+    return state.revision.toInt();
   }
 
   Future<core.BridgeSessionWriteState> writeState({

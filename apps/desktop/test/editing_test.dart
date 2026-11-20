@@ -3642,6 +3642,22 @@ void main() {
     expect(find.textContaining('· 未保存'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('opening an entry draft does not renew a stale write grant', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    final priorAuthorizations = core.authorizations;
+    // The UI still shows the editable state it observed on unlock.
+    core.authorized = false;
+    await startEdit(tester);
+    expect(core.authorizations, priorAuthorizations);
+    expect(core.saves, 0);
+
+    await apply(tester);
+    expect(core.authorizations, priorAuthorizations + 1);
+    expect(core.fieldEdits, 1);
+    expect(core.saves, 1);
+  });
+
   testWidgets('wide workspace commits two fields in one edit and one save', (
     tester,
   ) async {

@@ -41,6 +41,12 @@ void main() {
     host: 1, handle: 2, epoch: 3, editable: true, selection: 'synthetic',
   );
 
+  Object? stagingWriteState(MethodCall call) => switch (call.method) {
+    'writeStatus' => null,
+    'editingState' => <String, Object>{'authorized': true, 'revision': 0},
+    _ => fail('Unexpected call: ${call.method}'),
+  };
+
   MacosSafeWriteAccess stagingWriter(List<String> discarded) {
     const channel = MethodChannel('test/draft-staging-withdrawal');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -50,7 +56,7 @@ void main() {
       return {'host': 1, 'handle': 2, 'epoch': 3, 'writer': 4, 'registration': 5};
     });
     messenger.setMockMethodCallHandler(coreChannel, (call) async {
-      expect(call.method, 'syntheticDiscardStagedAttachments');
+      if (call.method != 'syntheticDiscardStagedAttachments') return stagingWriteState(call);
       discarded.addAll((call.arguments as Map)['tokens'].cast<String>());
       return null;
     });
@@ -143,7 +149,9 @@ void main() {
         17,
         channel: channel,
       );
-      final staging = attachments.staging(instance, session, () => writer);
+      messenger.setMockMethodCallHandler(coreChannel, (call) async => stagingWriteState(call));
+      addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
+      final staging = attachments.staging(instance, session, () => writer, revision: 0, isCurrent: () => true);
       await requested.future;
       if (retire) {
         lifecycle.close();
@@ -154,7 +162,7 @@ void main() {
         registration.complete(29);
         expect(await staging, isNotNull);
         expect(attachments.writer, same(writer));
-        expect(await attachments.staging(instance, session, () => fail('writer was already bound')), isNotNull);
+        expect(await attachments.staging(instance, session, () => fail('writer was already bound'), revision: 0, isCurrent: () => true), isNotNull);
         lifecycle.beginSave(instance);
         lifecycle.markStaged(instance);
         attachments.accepted(instance);
@@ -184,7 +192,7 @@ void main() {
     final attachments = container.read(draftAttachmentsProvider.notifier);
     final instance = lifecycle.begin(creating: true);
     attachments.begin(instance);
-    await attachments.staging(instance, session, () => stagingWriter(discarded));
+    await attachments.staging(instance, session, () => stagingWriter(discarded), revision: 0, isCurrent: () => true);
     expect(await attachments.pick(instance, isCurrent: () => true), isTrue);
     expect(await attachments.pick(instance, isCurrent: () => true), isFalse);
     lifecycle.beginSave(instance);
@@ -215,7 +223,7 @@ void main() {
       final attachments = container.read(draftAttachmentsProvider.notifier);
       final old = lifecycle.begin(creating: true);
       attachments.begin(old);
-      await attachments.staging(old, session, () => stagingWriter(discarded));
+      await attachments.staging(old, session, () => stagingWriter(discarded), revision: 0, isCurrent: () => true);
       await attachments.pick(old, isCurrent: () => true);
       lifecycle.close();
       final next = lifecycle.begin(creating: true);

@@ -466,7 +466,7 @@ pub fn query_clean_session_write_state(
     }
     Ok(state)
 }
-pub struct BridgeWorkspaceWriteGrant {
+struct WorkspaceWriteGrant {
     pub revision: u64,
     pub newly_observed_writable: Option<bool>,
 }
@@ -625,7 +625,7 @@ pub async fn run_workspace_mutation(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub async fn prepare_workspace_mutation(
+async fn prepare_workspace_mutation(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -636,7 +636,7 @@ pub async fn prepare_workspace_mutation(
     adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
     close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
-) -> Result<BridgeWorkspaceWriteGrant, BridgeWorkspaceGrantError> {
+) -> Result<WorkspaceWriteGrant, BridgeWorkspaceGrantError> {
     use BridgeWorkspaceGrantError as Error;
     if !is_current().await { return Err(Error::Revoked); }
     let mut state = query_session_write_state(host_handle, session_handle, epoch).map_err(Error::from)?;
@@ -658,7 +658,7 @@ pub async fn prepare_workspace_mutation(
             .map_err(Error::from)?;
     }
     if !is_current().await { return Err(Error::Revoked); }
-    Ok(BridgeWorkspaceWriteGrant { revision: state.revision, newly_observed_writable: can_renew.then_some(state.can_save) })
+    Ok(WorkspaceWriteGrant { revision: state.revision, newly_observed_writable: can_renew.then_some(state.can_save) })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1417,14 +1417,6 @@ pub struct BridgeAttachmentRetirementScope {
     pub epoch: u64,
 }
 
-pub async fn prepare_session_write_scope(
-    scope: BridgeAttachmentRetirementScope,
-    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
-    current: impl Fn() -> DartFnFuture<bool>,
-) -> BridgeSaveScopeReply {
-    super::attachment_handoff::prepare_write_scope(scope, open, current).await
-}
-
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
     owner:
@@ -1437,6 +1429,73 @@ impl BridgeAttachmentHandoff {
         Self {
             owner: Default::default(),
         }
+    }
+
+    /// Borrow and retain a writer only when the user asks to add a file.
+    pub async fn prepare_scope(
+        &self,
+        scope: BridgeAttachmentRetirementScope,
+        revision: u64,
+        selection: Option<String>,
+        select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+        adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+        close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+        open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+        close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+        current: impl Fn() -> DartFnFuture<bool>,
+    ) -> Result<BridgeSaveScopeReply, BridgeWorkspaceGrantError> {
+        use super::attachment_handoff::{defer_close, prepare_write_scope};
+
+        let mut owner = self.owner.lock().await;
+        owner.bind_scope(scope)?;
+        if owner.is_retired() || owner.scope_close.is_some() || !current().await {
+            return Err(BridgeWorkspaceGrantError::Revoked);
+        }
+        if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
+            return Err(BridgeWorkspaceGrantError::ExternalModification);
+        }
+        prepare_workspace_mutation(
+            scope.host,
+            scope.session,
+            scope.epoch,
+            Some(revision),
+            true,
+            selection,
+            select_grant,
+            adopt_grant,
+            close_grant,
+            &current,
+        )
+        .await?;
+
+        let mut reply = prepare_write_scope(scope, open, &current).await;
+        let confirmed = if reply.failure.is_none() && reply.request.is_some() {
+            (|| {
+                if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
+                    return Err(BridgeWorkspaceGrantError::ExternalModification);
+                }
+                query_clean_session_write_state(scope.host, scope.session, scope.epoch, Some(revision), true)?;
+                Ok(())
+            })()
+        } else {
+            Err(BridgeWorkspaceGrantError::Unavailable)
+        };
+        if confirmed.is_ok() {
+            owner.scope_close = Some(Box::new(close));
+        } else {
+            if !close().await {
+                defer_close(scope, Box::new(close))?;
+                return Ok(BridgeSaveScopeReply {
+                    request: None,
+                    failure: Some("attachment_unavailable".into()),
+                });
+            }
+            if reply.failure.is_none() {
+                confirmed?;
+            }
+            reply.request = None;
+        }
+        Ok(reply)
     }
 
     pub async fn pick(
@@ -1522,17 +1581,17 @@ impl BridgeAttachmentHandoff {
         discard: impl Fn(Vec<String>) -> DartFnFuture<bool> + Send + Sync + 'static,
         close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     ) -> Result<(), BridgeReadError> {
-        let tokens = {
+        let retirement = {
             let mut owner = self.owner.lock().await;
             owner.bind_scope(scope)?;
-            owner.retire(consumed)
+            owner.retire(consumed).map(|tokens| (tokens, owner.scope_close.take()))
         };
-        if let Some(tokens) = tokens {
+        if let Some((tokens, scope_close)) = retirement {
             super::attachment_handoff::enqueue(
                 scope,
                 tokens,
                 Box::new(discard),
-                Some(Box::new(close)),
+                scope_close.or_else(|| Some(Box::new(close))),
             )
             .await?;
         }
@@ -3665,6 +3724,34 @@ mod tests {
         let observed = super::query_session_write_state(owner, token.handle, token.epoch).unwrap();
         assert_eq!(observed.revision, state.revision);
         assert!(!observed.dirty && !observed.can_save);
+        crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
+    fn stale_attachment_draft_never_requests_a_writer_or_opens_scope() {
+        use super::{BridgeAttachmentRetirementScope, BridgeWorkspaceGrantError};
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let revision = host.session_revision(token).unwrap();
+
+        let result = futures::executor::block_on(super::BridgeAttachmentHandoff::new().prepare_scope(
+            BridgeAttachmentRetirementScope {
+                host: owner,
+                session: token.handle,
+                epoch: token.epoch,
+            },
+            revision + 1,
+            Some("synthetic-selection".into()),
+            |_| Box::pin(async { panic!("a stale draft cannot request write authority") }),
+            |_, _| Box::pin(async { panic!("there is no grant to adopt") }),
+            |_, _| Box::pin(async { panic!("there is no grant to close") }),
+            || Box::pin(async { panic!("a stale draft cannot open an attachment scope") }),
+            || Box::pin(async { panic!("there is no attachment scope to close") }),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
         crate::destroy_host(owner).unwrap();
     }
 

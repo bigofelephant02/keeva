@@ -2,8 +2,6 @@ import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
-import 'editing_authorization.dart' show WorkspaceGrantPort;
-import '../platform/editing_authorization_access.dart';
 
 Future<frb.BridgeSessionWriteState> readSessionWriteState(
   BridgeUnlockState session, {
@@ -85,35 +83,6 @@ String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}
     return '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。';
   }
   return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
-}
-
-/// Passes the current writer capability to the shared mutation preflight.
-Future<frb.BridgeWorkspaceWriteGrant> prepareWorkspaceMutation(
-  BridgeUnlockState session, {
-  required bool Function() isCurrent,
-  BigInt? expectedRevision,
-  required bool requireClean,
-  EditingAuthorizationAccess? grant,
-  required String conflictMessage,
-}) async {
-  final ports = WorkspaceGrantPort(grant, session);
-  try {
-    return await frb.prepareWorkspaceMutation(
-      hostHandle: BigInt.from(session.host),
-      sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch),
-      expectedRevision: expectedRevision,
-      requireClean: requireClean,
-      selection: grant == null ? null : session.selection,
-      selectGrant: ports.select,
-      adoptGrant: ports.adopt,
-      closeGrant: ports.close,
-      isCurrent: () async => isCurrent(),
-    );
-  } on frb.BridgeWorkspaceGrantError catch (error) {
-    if (error == frb.BridgeWorkspaceGrantError.unavailable && ports.unavailable != null) throw ports.unavailable!;
-    throw workspaceGrantException(error, conflictMessage);
-  }
 }
 
 PlatformException workspaceGrantException(frb.BridgeWorkspaceGrantError error, String conflictMessage) {

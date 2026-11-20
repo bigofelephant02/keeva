@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' as frb;
 import '../platform/safe_write_access.dart';
 import 'editing_state.dart';
+import 'session_write_state.dart' show workspaceGrantException;
 import 'editing_authorization.dart' show WorkspaceGrantPort;
 import '../platform/editing_authorization_access.dart';
 
@@ -76,38 +77,55 @@ PlatformException saveError(frb.BridgeSaveError error) => switch (error) {
   ),
 };
 
-/// Rust performs the save and backup transaction. Native only lends the exact
-/// existing scope identity and refreshes optional location metadata afterwards.
-/// An unavailable scope is known to precede the Rust save call. Unknown save
-/// results and invalid scope replies never qualify for automatic write retry.
-Future<frb.BridgeSafeSaveRequest> openPreparedWriteScope(
+/// Rust validates the draft revision, obtains any required authority and checks
+/// the exact attachment staging registration supplied by the platform.
+Future<frb.BridgeSafeSaveRequest> openDraftAttachmentScope(
   BridgeUnlockState session, {
+  required frb.BridgeAttachmentHandoff owner,
+  required int revision,
+  required EditingAuthorizationAccess? editingGrant,
   required bool Function() isCurrent,
   required Future<frb.BridgeSafeSaveRequest> Function() open,
+  required Future<bool> Function() close,
 }) async {
   UnimplementedError? unavailable;
-  final reply = await frb.prepareSessionWriteScope(
-    scope: attachmentRetirementScope(session),
-    current: isCurrent,
-    open: () async {
-      try {
-        return frb.BridgeSaveScopeReply(request: await open());
-      } on UnimplementedError catch (error) {
-        unavailable = error;
-        return const frb.BridgeSaveScopeReply(failure: 'unavailable');
-      } on MissingPluginException {
-        // TODO: Register a save scope provider on hosts with writable sessions.
-        unavailable = UnimplementedError(
-          'Save scope provider is not registered for this host',
-        );
-        return const frb.BridgeSaveScopeReply(failure: 'unavailable');
-      } on PlatformException catch (error) {
-        return frb.BridgeSaveScopeReply(failure: error.code);
-      } catch (_) {
-        return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
-      }
-    },
-  );
+  final ports = WorkspaceGrantPort(editingGrant, session);
+  final frb.BridgeSaveScopeReply reply;
+  try {
+    reply = await owner.prepareScope(
+      scope: attachmentRetirementScope(session),
+      revision: BigInt.from(revision),
+      selection: editingGrant == null ? null : session.selection,
+      selectGrant: ports.select,
+      adoptGrant: ports.adopt,
+      closeGrant: ports.close,
+      current: isCurrent,
+      close: close,
+      open: () async {
+        try {
+          return frb.BridgeSaveScopeReply(request: await open());
+        } on UnimplementedError catch (error) {
+          unavailable = error;
+          return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+        } on MissingPluginException {
+          // TODO: Register a save scope provider on hosts with writable sessions.
+          unavailable = UnimplementedError(
+            'Save scope provider is not registered for this host',
+          );
+          return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+        } on PlatformException catch (error) {
+          return frb.BridgeSaveScopeReply(failure: error.code);
+        } catch (_) {
+          return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+        }
+      },
+    );
+  } on frb.BridgeWorkspaceGrantError catch (error) {
+    if (error == frb.BridgeWorkspaceGrantError.unavailable && ports.unavailable != null) {
+      throw ports.unavailable!;
+    }
+    throw workspaceGrantException(error, '密码库已改变，请重新打开编辑器。');
+  }
   if (reply.request case final request?) return request;
   if (reply.failure == 'unavailable' && unavailable != null) throw unavailable!;
   throw switch (reply.failure) {
@@ -119,7 +137,7 @@ Future<frb.BridgeSafeSaveRequest> openPreparedWriteScope(
     ),
     _ => PlatformException(
       code: 'save_scope_unavailable',
-      message: '保存权限暂时不可用，修改仍保留，请重试保存。',
+      message: '暂时无法获得附件暂存权限，请重试添加。',
     ),
   };
 }

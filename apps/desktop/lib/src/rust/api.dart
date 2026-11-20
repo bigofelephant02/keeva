@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `close_failed_source`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `project_host_state`, `queue`, `release_one`, `retry`, `run_window_unlock_workflow`, `save_error_code`, `settle`, `validate_editor_base_revision`, `with_result`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `close_failed_source`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `queue`, `release_one`, `retry`, `run_window_unlock_workflow`, `save_error_code`, `settle`, `validate_editor_base_revision`, `with_result`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
@@ -152,31 +152,6 @@ Future<BridgeWorkspaceMutationResult> runWorkspaceMutation({
   close: close,
   current: current,
   canDispatch: canDispatch,
-);
-
-Future<BridgeWorkspaceWriteGrant> prepareWorkspaceMutation({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  BigInt? expectedRevision,
-  required bool requireClean,
-  String? selection,
-  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
-  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
-  adoptGrant,
-  required FutureOr<String?> Function(BigInt, bool) closeGrant,
-  required FutureOr<bool> Function() isCurrent,
-}) => RustLib.instance.api.crateApiPrepareWorkspaceMutation(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  expectedRevision: expectedRevision,
-  requireClean: requireClean,
-  selection: selection,
-  selectGrant: selectGrant,
-  adoptGrant: adoptGrant,
-  closeGrant: closeGrant,
-  isCurrent: isCurrent,
 );
 
 BigInt editorBaseRevision({
@@ -458,16 +433,6 @@ Future<void> discardStagedAttachments({
 }) => RustLib.instance.api.crateApiDiscardStagedAttachments(
   request: request,
   tokens: tokens,
-);
-
-Future<BridgeSaveScopeReply> prepareSessionWriteScope({
-  required BridgeAttachmentRetirementScope scope,
-  required FutureOr<BridgeSaveScopeReply> Function() open,
-  required FutureOr<bool> Function() current,
-}) => RustLib.instance.api.crateApiPrepareSessionWriteScope(
-  scope: scope,
-  open: open,
-  current: current,
 );
 
 /// Current save metadata from the exact existing writer; performs no FD IO.
@@ -1858,6 +1823,20 @@ abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
     required BridgeAttachmentRetirementScope scope,
     required FutureOr<BridgeStagedAttachment?> Function() select,
     required FutureOr<bool> Function(List<String>) discard,
+    required FutureOr<bool> Function() current,
+  });
+
+  /// Borrow and retain a writer only when the user asks to add a file.
+  Future<BridgeSaveScopeReply> prepareScope({
+    required BridgeAttachmentRetirementScope scope,
+    required BigInt revision,
+    String? selection,
+    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+    adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() current,
   });
 
@@ -6043,25 +6022,4 @@ class BridgeWorkspaceMutationResult {
           grantError == other.grantError &&
           saveError == other.saveError &&
           failure == other.failure;
-}
-
-class BridgeWorkspaceWriteGrant {
-  final BigInt revision;
-  final bool? newlyObservedWritable;
-
-  const BridgeWorkspaceWriteGrant({
-    required this.revision,
-    this.newlyObservedWritable,
-  });
-
-  @override
-  int get hashCode => revision.hashCode ^ newlyObservedWritable.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeWorkspaceWriteGrant &&
-          runtimeType == other.runtimeType &&
-          revision == other.revision &&
-          newlyObservedWritable == other.newlyObservedWritable;
 }

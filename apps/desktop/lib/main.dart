@@ -1941,7 +1941,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> stageWorkspaceAttachment() async {
     final current = token, id = selected, started = operation;
     final instance = workspaceInstance, access = workspaceAccess;
-    if (current == null || access == null ||
+    final revision = workspaceBaseRevision;
+    if (current == null || access == null || revision == null ||
         (!workspaceCreating && id == null) ||
         workspaceSaving || workspaceStaged || selectingWorkspaceAttachment) return;
     bool currentDraft() =>
@@ -1955,6 +1956,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final staging = await draftAttachmentsController.staging(
         instance, access.session, access.writeAccess,
+        revision: revision, editingGrant: access.editingGrant, isCurrent: currentDraft,
       );
       if (!currentDraft()) return;
       if (staging == null) {
@@ -2246,7 +2248,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final access = workspaceAccess;
       if (access == null) return false;
-      final revision = await access.prepareEntryEditor(
+      final revision = await access.readEntryEditorRevision(
         observedRevision: observed,
         isCommandCurrent: isCurrent,
       );
@@ -2259,7 +2261,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       workspaceSubmissionBlocked = false;
       return true;
     } on PlatformException catch (error) {
-      if (isCurrent() && error.code != 'save_authorization') {
+      if (isCurrent()) {
         setState(() => failure(error));
       }
       return false;

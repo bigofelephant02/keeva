@@ -19,6 +19,7 @@ pub(crate) struct Owner {
     tokens: BTreeSet<String>,
     scope: Option<Scope>,
     retired: bool,
+    pub(crate) scope_close: Option<Close>,
 }
 
 impl Owner {
@@ -70,7 +71,7 @@ impl Owner {
 }
 
 type Discard = Box<dyn Fn(Vec<String>) -> BoxFuture<'static, bool> + Send + Sync>;
-type Close = Box<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
+pub(crate) type Close = Box<dyn Fn() -> BoxFuture<'static, bool> + Send + Sync>;
 
 struct Effects {
     tokens: Vec<String>,

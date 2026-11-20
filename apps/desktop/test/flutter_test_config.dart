@@ -50,7 +50,7 @@ class SyntheticRustApi implements RustLibApi {
   }) async {
     var attempted = false, completed = false;
     try {
-      final reply = await crateApiPrepareSessionWriteScope(
+      final reply = await _prepareSessionWriteScope(
         scope: scope,
         current: current,
         open: () {
@@ -139,7 +139,7 @@ class SyntheticRustApi implements RustLibApi {
       return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.externalModification);
     }
     try {
-      await crateApiPrepareWorkspaceMutation(
+      await _prepareWorkspaceMutation(
         hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
         expectedRevision: revision, requireClean: true, selection: selection,
         selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: current,
@@ -328,8 +328,7 @@ class SyntheticRustApi implements RustLibApi {
 
   final _pendingAttachmentCleanup = <frb.BridgeAttachmentRetirementScope, List<Future<bool> Function()>>{};
 
-  @override
-  Future<frb.BridgeSaveScopeReply> crateApiPrepareSessionWriteScope({
+  Future<frb.BridgeSaveScopeReply> _prepareSessionWriteScope({
     required frb.BridgeAttachmentRetirementScope scope,
     required FutureOr<frb.BridgeSaveScopeReply> Function() open,
     required FutureOr<bool> Function() current,
@@ -1139,7 +1138,7 @@ class SyntheticRustApi implements RustLibApi {
     }
     Future<frb.BridgeSaveState> read(int ticket) async {
       try {
-        final opened = await crateApiPrepareSessionWriteScope(
+        final opened = await _prepareSessionWriteScope(
           scope: scope, open: () => open(ticket), current: isCurrent,
         );
         if (opened.failure != null) {
@@ -3854,7 +3853,7 @@ class SyntheticRustApi implements RustLibApi {
     if (outcome == frb.BridgeSubmittedSaveResult.cancelled) return frb.BridgeAttachmentChangeOutcome.cancelled;
     if (outcome != frb.BridgeSubmittedSaveResult.complete) return frb.BridgeAttachmentChangeOutcome.saveFailed;
     try {
-      await crateApiPrepareWorkspaceMutation(hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+      await _prepareWorkspaceMutation(hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
           expectedRevision: revision, requireClean: true, selection: selection, selectGrant: selectGrant,
           adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: isCurrent);
     } on frb.BridgeWorkspaceGrantError catch (error) {
@@ -4020,9 +4019,9 @@ class SyntheticRustApi implements RustLibApi {
         return const frb.BridgeWorkspaceMutationResult(failure: 'vault_settings_unavailable');
       }
     }
-    final frb.BridgeWorkspaceWriteGrant grant;
+    final ({BigInt revision, bool? newlyObservedWritable}) grant;
     try {
-      grant = await crateApiPrepareWorkspaceMutation(
+      grant = await _prepareWorkspaceMutation(
         hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
         expectedRevision: revision ?? expectedRevision,
         requireClean: recycle != null || metadata != null || structural != null || credential != null,
@@ -4036,7 +4035,7 @@ class SyntheticRustApi implements RustLibApi {
     frb.BridgeSaveError? error;
     String? failure;
     try {
-      final opened = await crateApiPrepareSessionWriteScope(scope: scope, open: open, current: dispatch);
+      final opened = await _prepareSessionWriteScope(scope: scope, open: open, current: dispatch);
       failure = opened.failure;
       if (const {'stale', 'closed', 'core_2', 'core_3', 'core_4'}.contains(failure)) failure = 'core_4';
       if (failure == null) {
@@ -4081,8 +4080,7 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
-  Future<frb.BridgeWorkspaceWriteGrant> crateApiPrepareWorkspaceMutation({
+  Future<({BigInt revision, bool? newlyObservedWritable})> _prepareWorkspaceMutation({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
@@ -4114,7 +4112,7 @@ class SyntheticRustApi implements RustLibApi {
       if (!granted) throw frb.BridgeWorkspaceGrantError.denied;
     }
     if (!await isCurrent()) throw frb.BridgeWorkspaceGrantError.revoked;
-    return frb.BridgeWorkspaceWriteGrant(revision: state.revision, newlyObservedWritable: selection == null ? null : true);
+    return (revision: state.revision, newlyObservedWritable: selection == null ? null : true);
   }
 
   @override
@@ -4345,6 +4343,50 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
   final _tokens = <String>{};
   bool _retired = false;
 
+  FutureOr<bool> Function()? _closeScope;
+
+  @override
+  Future<frb.BridgeSaveScopeReply> prepareScope({
+    required frb.BridgeAttachmentRetirementScope scope,
+    required BigInt revision,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() current,
+  }) async {
+    Future<bool> live() async => !_retired && await current();
+    if (_closeScope != null || !await live()) throw frb.BridgeWorkspaceGrantError.revoked;
+    if (api.crateApiSessionSaveConflicted(host: scope.host, session: scope.session, epoch: scope.epoch)) {
+      throw frb.BridgeWorkspaceGrantError.externalModification;
+    }
+    await api._prepareWorkspaceMutation(
+      hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+      expectedRevision: revision, requireClean: true, selection: selection,
+      selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: live,
+    );
+    final reply = await api._prepareSessionWriteScope(scope: scope, open: open, current: live);
+    if (reply.request != null && reply.failure == null) {
+      try {
+        await api.crateApiQueryCleanSessionWriteState(
+          hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+          expectedRevision: revision, requireWriter: true,
+        );
+        if (await live()) {
+          _closeScope = close;
+          return reply;
+        }
+      } on frb.BridgeReadError {
+        await api._enqueueAttachmentCleanup(scope, () async => await close());
+        throw frb.BridgeWorkspaceGrantError.conflict;
+      }
+    }
+    await api._enqueueAttachmentCleanup(scope, () async => await close());
+    return reply;
+  }
+
   @override
   Future<frb.BridgeStagedAttachment?> pick({
     required frb.BridgeAttachmentRetirementScope scope,
@@ -4401,12 +4443,14 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     _retired = true;
     final tokens = consumed ? <String>[] : _tokens.toList();
     _tokens.clear();
+    final release = _closeScope ?? close;
+    _closeScope = null;
     await api._enqueueAttachmentCleanup(scope, () async {
       if (tokens.isNotEmpty) {
         if (!await discard(tokens)) return false;
         tokens.clear();
       }
-      return await close();
+      return await release();
     });
   }
 
@@ -4617,7 +4661,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       staged: false,
       execute: () async {
         Future<String?> apply() async {
-          final opened = await api.crateApiPrepareSessionWriteScope(
+          final opened = await api._prepareSessionWriteScope(
             scope: scope, open: open, current: isCurrent,
           );
           if (opened.failure != null) return opened.failure;
