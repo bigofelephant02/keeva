@@ -304,7 +304,7 @@ pub(crate) struct Navigation {
 
 /// An intent exists only in the process that created it. Tag the ordering
 /// witness so a previous application's handles cannot reject new writes.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
 struct NavigationPolicyChange {
     process: [u8; 16],
     cutoff: u64,
@@ -402,24 +402,37 @@ fn resolve_location(scope: &Scope, mut location: Location) -> Result<Location, E
     Ok(location)
 }
 
-enum NavigationRead {
-    NeedLegacy,
-    Value(Option<Location>),
+#[derive(PartialEq, Eq)]
+struct NavigationSnapshot {
+    location: Location,
+    policy_change: Option<NavigationPolicyChange>,
+    revision: u64,
 }
 
-pub(crate) async fn read_navigation(
+enum NavigationRead {
+    NeedLegacy,
+    Value(Option<NavigationSnapshot>),
+}
+
+enum NavigationCommand<'a> {
+    Read(Option<Option<Location>>),
+    Confirm,
+    Write(&'a NavigationWrite),
+}
+
+async fn read_navigation(
     directory: &Path,
     request: BridgeMetadataScope,
     legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
-) -> Result<Option<Location>, Error> {
-    match navigation(directory, request.clone(), None, None)? {
+) -> Result<Option<NavigationSnapshot>, Error> {
+    match navigation(directory, request.clone(), NavigationCommand::Read(None))? {
         NavigationRead::Value(location) => Ok(location),
         NavigationRead::NeedLegacy => {
             let payload = app_preferences::wait_for_observation(legacy())
                 .await
                 .flatten();
             if let NavigationRead::Value(location) =
-                navigation(directory, request.clone(), None, None)?
+                navigation(directory, request.clone(), NavigationCommand::Read(None))?
             {
                 return Ok(location);
             }
@@ -429,11 +442,32 @@ pub(crate) async fn read_navigation(
             }
             let legacy = serde_json::from_str::<Option<Location>>(&payload)
                 .map_err(|_| Error::InvalidDatabase)?;
-            match navigation(directory, request, Some(legacy), None)? {
+            match navigation(directory, request, NavigationCommand::Read(Some(legacy)))? {
                 NavigationRead::Value(location) => Ok(location),
                 NavigationRead::NeedLegacy => Err(Error::Internal),
             }
         }
+    }
+}
+
+pub(crate) async fn restore_navigation<P>(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
+    prepare: impl FnOnce(Location) -> P,
+) -> Result<Option<Location>, Error>
+where
+    P: std::future::Future<Output = bool>,
+{
+    let Some(candidate) = read_navigation(directory, request.clone(), legacy).await? else {
+        return Ok(None);
+    };
+    if !prepare(candidate.location.clone()).await {
+        return Ok(None);
+    }
+    match navigation(directory, request, NavigationCommand::Confirm)? {
+        NavigationRead::Value(Some(current)) if current == candidate => Ok(Some(current.location)),
+        _ => Ok(None),
     }
 }
 
@@ -463,25 +497,13 @@ pub(crate) fn prepare_navigation(
 }
 
 pub(crate) fn write_navigation(directory: &Path, intent: &NavigationWrite) -> Result<(), Error> {
-    navigation(directory, intent.request.clone(), None, Some(intent)).map(|_| ())
-}
-
-pub(crate) fn confirm_navigation(
-    directory: &Path,
-    request: BridgeMetadataScope,
-    expected: Location,
-) -> Result<bool, Error> {
-    Ok(matches!(
-        navigation(directory, request, None, None)?,
-        NavigationRead::Value(Some(current)) if current == expected
-    ))
+    navigation(directory, intent.request.clone(), NavigationCommand::Write(intent)).map(|_| ())
 }
 
 fn navigation(
     directory: &Path,
     request: BridgeMetadataScope,
-    legacy: Option<Option<Location>>,
-    intent: Option<&NavigationWrite>,
+    command: NavigationCommand<'_>,
 ) -> Result<NavigationRead, Error> {
     let scope = Scope::open(request)?;
     let _preferences = lock(directory, app_preferences::LOCK)?;
@@ -495,7 +517,7 @@ fn navigation(
         Some(index) => index,
         None => read(directory, NAVIGATION, false)?.unwrap_or_default(),
     };
-    if let (Some(intent), Some(change)) = (intent, &index.policy_change)
+    if let (NavigationCommand::Write(intent), Some(change)) = (&command, &index.policy_change)
         && change.process == navigation_process()?
         && intent.write < change.cutoff
     {
@@ -509,7 +531,9 @@ fn navigation(
         .map(|(_, location)| location.clone());
     let can_import =
         current.is_none() && index.import_legacy && !index.imported.contains(&scope.root);
-    let next = if can_import && intent.is_none() {
+    let next = if let NavigationCommand::Read(legacy) = &command
+        && can_import
+    {
         let old = format!("{}.navigation.json", scope.root);
         let stored = read::<Location>(directory, &old, true)?;
         if stored.is_none() && legacy.is_none() {
@@ -517,7 +541,7 @@ fn navigation(
             return Ok(NavigationRead::NeedLegacy);
         }
         stored
-            .or(legacy.flatten())
+            .or_else(|| legacy.clone().flatten())
             .map(|mut location| {
                 if location.section == "recent" && location.group.is_none() {
                     location.section = "all".into();
@@ -526,7 +550,10 @@ fn navigation(
             })
             .filter(valid_location)
     } else {
-        intent.map(|intent| intent.location.clone())
+        match &command {
+            NavigationCommand::Write(intent) => Some(intent.location.clone()),
+            _ => None,
+        }
     };
     if let Some(location) = next {
         if !valid_location(&location) {
@@ -541,19 +568,28 @@ fn navigation(
         if can_import {
             index.imported.insert(scope.root.clone());
         }
-        let witness = match intent {
-            Some(intent) => MetadataPublication::Navigation(&scope, intent.write),
-            None => MetadataPublication::Document(&scope),
+        let witness = match command {
+            NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, intent.write),
+            _ => MetadataPublication::Document(&scope),
         };
+        let policy_change = index.policy_change.clone();
         preferences.navigation = Some(index);
         persist(directory, app_preferences::INDEX, &preferences, Some(witness))?;
-        return Ok(NavigationRead::Value(Some(location)));
+        return Ok(NavigationRead::Value(Some(NavigationSnapshot {
+            location,
+            policy_change,
+            revision: scope.revision,
+        })));
     }
     let current = current
         .map(|location| resolve_location(&scope, location))
         .transpose()?;
     scope.check_revision()?;
-    Ok(NavigationRead::Value(current))
+    Ok(NavigationRead::Value(current.map(|location| NavigationSnapshot {
+        location,
+        policy_change: index.policy_change,
+        revision: scope.revision,
+    })))
 }
 
 pub(crate) fn set_navigation_enabled(
@@ -593,6 +629,17 @@ pub(crate) fn set_navigation_enabled(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn restored_location(directory: &Path, scope: BridgeMetadataScope) -> Option<Location> {
+        restore_navigation(
+            directory,
+            scope,
+            || panic!("a persisted location needs no legacy observation"),
+            |_| std::future::ready(true),
+        )
+        .await
+        .unwrap()
+    }
 
     fn synthetic_scope() -> BridgeMetadataScope {
         let owner = crate::hosts().create().unwrap();
@@ -677,7 +724,7 @@ mod tests {
                     .unwrap();
             };
             let (restored, ()) = join!(restored, update);
-            assert!(restored.unwrap() == Some(location.clone()));
+            assert!(restored.unwrap().map(|snapshot| snapshot.location) == Some(location.clone()));
 
             let all = Location {
                 section: "all".into(),
@@ -689,7 +736,7 @@ mod tests {
             write_navigation(directory, &latest).unwrap();
             assert_eq!(write_navigation(directory, &obsolete), Err(Error::Conflict));
             assert_eq!(write_navigation(directory, &latest), Err(Error::Conflict));
-            assert!(confirm_navigation(directory, scope.clone(), location).unwrap());
+            assert!(restored_location(directory, scope.clone()).await == Some(location));
 
             let pending = prepare_navigation(scope, all).unwrap();
             crate::hosts().get(owner).unwrap().lock(session).unwrap();
@@ -733,6 +780,7 @@ mod tests {
 
     #[test]
     fn reenabled_navigation_rejects_intents_from_before_the_policy_change() {
+        use futures::executor::block_on;
         let scope = synthetic_scope();
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
@@ -750,12 +798,29 @@ mod tests {
         assert!(set_navigation_enabled(path, false, true).unwrap());
         assert_eq!(write_navigation(path, &delayed), Err(Error::Conflict));
         assert_eq!(write_navigation(path, &disabled), Err(Error::Conflict));
-        assert!(!confirm_navigation(path, scope.clone(), location.clone()).unwrap());
+        assert!(block_on(restored_location(path, scope.clone())).is_none());
 
         let fresh = prepare_navigation(scope.clone(), location.clone()).unwrap();
         assert!(!set_navigation_enabled(path, true, true).unwrap());
         write_navigation(path, &fresh).unwrap();
-        assert!(confirm_navigation(path, scope.clone(), location).unwrap());
+        assert!(block_on(restored_location(path, scope.clone())) == Some(location.clone()));
+
+        let obsolete = block_on(restore_navigation(
+            path,
+            scope.clone(),
+            || panic!("a persisted location needs no legacy observation"),
+            |candidate| {
+                assert!(candidate == location);
+                assert!(set_navigation_enabled(path, true, false).unwrap());
+                assert!(set_navigation_enabled(path, false, true).unwrap());
+                let replacement = prepare_navigation(scope.clone(), candidate).unwrap();
+                write_navigation(path, &replacement).unwrap();
+                std::future::ready(true)
+            },
+        ))
+        .unwrap();
+        assert!(obsolete.is_none());
+        assert!(block_on(restored_location(path, scope.clone())) == Some(location));
         crate::api::close_document_host(scope.host).unwrap();
     }
 }

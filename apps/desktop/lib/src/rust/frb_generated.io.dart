@@ -407,6 +407,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<bool> Function(BridgeNavigationLocation)
+  dco_decode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<bool> Function(BridgePreferenceEffect, BridgeAppPreferences)
   dco_decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
     dynamic raw,
@@ -4106,6 +4112,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException(
     FutureOr<bool> Function(BridgeMutationRetryNotice) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+    FutureOr<bool> Function(BridgeNavigationLocation) self,
     SseSerializer serializer,
   );
 

@@ -131,34 +131,41 @@ class RustWorkspaceMetadata
         group: location.group,
       );
 
-  @override
-  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) =>
-      _call(
-          () => _withLegacy('navigationLocation', session, (readLegacy) async {
-                final value = await core.workspaceNavigation(
-                  directory: await directory(),
-                  scope: _scope(session),
-                  legacy: readLegacy,
-                );
-                return value == null
-                    ? null
-                    : VaultNavigationLocation.parse({
-                        'section': value.section,
-                        'group': value.group,
-                      });
-              }),
-          feature: '浏览位置');
+  VaultNavigationLocation? _fromCore(core.BridgeNavigationLocation? value) =>
+      value == null ? null : VaultNavigationLocation.parse({
+        'section': value.section,
+        'group': value.group,
+      });
 
   @override
-  Future<bool> confirmLocation(
+  Future<VaultNavigationLocation?> restoreLocation(
     BridgeUnlockState session,
-    VaultNavigationLocation location,
+    Future<bool> Function(VaultNavigationLocation) prepare,
   ) =>
-      _call(() async => core.confirmWorkspaceNavigation(
-        directory: await directory(),
-        scope: _scope(session),
-        expected: _location(location),
-      ), feature: '浏览位置');
+      _call(() => _withLegacy('navigationLocation', session, (readLegacy) async {
+        Object? prepareError;
+        StackTrace? prepareTrace;
+        final value = await core.restoreWorkspaceNavigation(
+          directory: await directory(),
+          scope: _scope(session),
+          legacy: readLegacy,
+          prepare: (raw) async {
+            final candidate = _fromCore(raw);
+            if (candidate == null) return false;
+            try {
+              return await prepare(candidate);
+            } catch (error, trace) {
+              prepareError = error;
+              prepareTrace = trace;
+              return false;
+            }
+          },
+        );
+        if (prepareError != null) {
+          Error.throwWithStackTrace(prepareError!, prepareTrace!);
+        }
+        return _fromCore(value);
+      }), feature: '浏览位置');
 
   @override
   Future<void> writeLocation(

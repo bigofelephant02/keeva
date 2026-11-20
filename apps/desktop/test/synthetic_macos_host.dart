@@ -129,16 +129,22 @@ class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
   }) => RustWorkspaceMetadata(() async => 'synthetic', legacy: coreChannel)
       .favoriteEntries(session, offset, query: query, order: order, descending: descending);
 
-  @override
-  Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async =>
+  Future<VaultNavigationLocation?> _readLocation(BridgeUnlockState session) async =>
       VaultNavigationLocation.parse(await coreChannel.invokeMethod<Object>(
         'navigationLocation', _scope(session),
       ));
 
   @override
-  Future<bool> confirmLocation(BridgeUnlockState session, VaultNavigationLocation location) async {
-    final current = await readLocation(session);
-    return current?.section == location.section && current?.group == location.group;
+  Future<VaultNavigationLocation?> restoreLocation(
+    BridgeUnlockState session,
+    Future<bool> Function(VaultNavigationLocation) prepare,
+  ) async {
+    final candidate = await _readLocation(session);
+    if (candidate == null || !await prepare(candidate)) return null;
+    final current = await _readLocation(session);
+    return current?.section == candidate.section && current?.group == candidate.group
+        ? current
+        : null;
   }
 
   @override

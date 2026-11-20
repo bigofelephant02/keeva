@@ -136,13 +136,14 @@ void main() {
   test('a location rejected at confirmation is never displayed', () async {
     final container = ProviderContainer.test();
     final controller = container.read(windowNavigationProvider.notifier);
-    final location = Completer<VaultNavigationLocation?>();
-    var confirmedGroup = '';
+    final location = Completer<VaultNavigationLocation>();
+    var preparedGroup = '';
     final restoration = controller.restoreLocation(
-      read: () => location.future,
-      confirm: (candidate) async {
-        confirmedGroup = candidate.group!;
-        return false;
+      restore: (prepare) async {
+        final candidate = await location.future;
+        preparedGroup = candidate.group!;
+        await prepare(candidate);
+        return null;
       },
       isCurrent: () => true,
       hasGroup: (_) => true,
@@ -151,7 +152,7 @@ void main() {
     await restoration;
 
     expect(container.read(windowNavigationProvider).location.group, isNull);
-    expect(confirmedGroup, 'obsolete');
+    expect(preparedGroup, 'obsolete');
   });
 
   test('window routing does not leak between provider scopes', () {
@@ -249,12 +250,12 @@ class _RememberedWorkspace implements VaultWorkspaceAccess {
   bool get active => true;
 
   @override
-  Future<VaultNavigationLocation?> navigationLocation() async =>
-      VaultNavigationLocation.forGroup('remembered');
-
-  @override
-  Future<bool> confirmNavigationLocation(VaultNavigationLocation location) async =>
-      location.group == 'remembered';
+  Future<VaultNavigationLocation?> restoreNavigationLocation(
+    Future<bool> Function(VaultNavigationLocation) prepare,
+  ) async {
+    final candidate = VaultNavigationLocation.forGroup('remembered');
+    return await prepare(candidate) ? candidate : null;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

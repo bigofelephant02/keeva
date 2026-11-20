@@ -2820,12 +2820,13 @@ pub async fn workspace_favorites(
     super::workspace_metadata::favorite_command(directory.as_ref(), scope, legacy, toggle).await
 }
 
-pub async fn workspace_navigation(
+pub async fn restore_workspace_navigation(
     directory: String,
     scope: BridgeMetadataScope,
     legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    prepare: impl Fn(BridgeNavigationLocation) -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeNavigationLocation>, BridgeReadError> {
-    super::workspace_metadata::read_navigation(directory.as_ref(), scope, legacy).await
+    super::workspace_metadata::restore_navigation(directory.as_ref(), scope, legacy, prepare).await
 }
 
 #[flutter_rust_bridge::frb(opaque)]
@@ -2844,14 +2845,6 @@ pub fn update_workspace_navigation(
     intent: &BridgeNavigationWrite,
 ) -> Result<(), BridgeReadError> {
     super::workspace_metadata::write_navigation(directory.as_ref(), &intent.0)
-}
-
-pub async fn confirm_workspace_navigation(
-    directory: String,
-    scope: BridgeMetadataScope,
-    expected: BridgeNavigationLocation,
-) -> Result<bool, BridgeReadError> {
-    super::workspace_metadata::confirm_navigation(directory.as_ref(), scope, expected)
 }
 
 pub fn bridge_abi_version() -> u32 {

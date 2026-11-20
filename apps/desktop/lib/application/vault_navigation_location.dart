@@ -41,23 +41,18 @@ class VaultNavigationLocation {
   };
 }
 
-/// Resolve optional stored navigation against the current Rust group projection.
-Future<VaultNavigationLocation?> restoreVaultNavigation({
-  required Future<VaultNavigationLocation?> Function() read,
+/// Load sidebar rows needed to display the candidate supplied by Rust.
+Future<bool> prepareVaultNavigation(
+  VaultNavigationLocation candidate, {
   required bool Function() isCurrent,
   required bool Function(String) hasGroup,
   Future<bool> Function()? loadMoreGroups,
 }) async {
-  if (!isCurrent()) return null;
-  final location = await read();
-  if (!isCurrent() || location == null) return null;
-  final group = location.group;
-  if (group == null) return location;
-  while (!hasGroup(group) && loadMoreGroups != null) {
-    final loaded = await loadMoreGroups();
-    if (!isCurrent()) return null;
-    if (!loaded) break;
+  final group = candidate.group;
+  if (group != null && loadMoreGroups != null) {
+    while (isCurrent() && !hasGroup(group)) {
+      if (!await loadMoreGroups()) break;
+    }
   }
-  // Rust resolves missing groups; loading here only makes the selected row visible.
-  return location;
+  return isCurrent();
 }

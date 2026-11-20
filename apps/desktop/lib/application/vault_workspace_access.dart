@@ -55,8 +55,9 @@ abstract interface class VaultWorkspaceAccess {
   bool get active;
   bool get canCopy;
   bool get canManageEntryMetadata;
-  Future<VaultNavigationLocation?> navigationLocation();
-  Future<bool> confirmNavigationLocation(VaultNavigationLocation location);
+  Future<VaultNavigationLocation?> restoreNavigationLocation(
+    Future<bool> Function(VaultNavigationLocation) prepare,
+  );
   Future<void> rememberNavigation(VaultNavigationLocation location);
   Future<EntryMetadata> entryMetadata({String? toggle});
   Future<bool> exportAttachment(
@@ -179,19 +180,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       platformEntryMetadata ?? _missingPlatformCapability('EntryMetadataStore');
 
   @override
-  Future<VaultNavigationLocation?> navigationLocation() async {
+  Future<VaultNavigationLocation?> restoreNavigationLocation(
+    Future<bool> Function(VaultNavigationLocation) prepare,
+  ) async {
     _current();
     final store = vaultNavigationStore;
     if (store == null) _missingPlatformCapability('VaultNavigationStore');
-    return _read(() => store.readLocation(session));
-  }
-
-  @override
-  Future<bool> confirmNavigationLocation(VaultNavigationLocation location) async {
-    _current();
-    final store = vaultNavigationStore;
-    if (store == null) _missingPlatformCapability('VaultNavigationStore');
-    return _read(() => store.confirmLocation(session, location));
+    return _read(() => store.restoreLocation(session, prepare));
   }
 
   @override

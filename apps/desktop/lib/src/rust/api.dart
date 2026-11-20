@@ -792,14 +792,16 @@ Future<BridgeFavoriteState> workspaceFavorites({
   toggle: toggle,
 );
 
-Future<BridgeNavigationLocation?> workspaceNavigation({
+Future<BridgeNavigationLocation?> restoreWorkspaceNavigation({
   required String directory,
   required BridgeMetadataScope scope,
   required FutureOr<String?> Function() legacy,
-}) => RustLib.instance.api.crateApiWorkspaceNavigation(
+  required FutureOr<bool> Function(BridgeNavigationLocation) prepare,
+}) => RustLib.instance.api.crateApiRestoreWorkspaceNavigation(
   directory: directory,
   scope: scope,
   legacy: legacy,
+  prepare: prepare,
 );
 
 BridgeNavigationWrite prepareWorkspaceNavigation({
@@ -816,16 +818,6 @@ Future<void> updateWorkspaceNavigation({
 }) => RustLib.instance.api.crateApiUpdateWorkspaceNavigation(
   directory: directory,
   intent: intent,
-);
-
-Future<bool> confirmWorkspaceNavigation({
-  required String directory,
-  required BridgeMetadataScope scope,
-  required BridgeNavigationLocation expected,
-}) => RustLib.instance.api.crateApiConfirmWorkspaceNavigation(
-  directory: directory,
-  scope: scope,
-  expected: expected,
 );
 
 Future<int> bridgeAbiVersion() =>

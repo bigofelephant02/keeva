@@ -78,8 +78,7 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     await loadGroups();
     if (!current()) return;
     await restoreLocation(
-      read: access.navigationLocation,
-      confirm: access.confirmNavigationLocation,
+      restore: access.restoreNavigationLocation,
       isCurrent: automatic,
       hasGroup: (id) => groups.index.containsKey(id),
       loadMoreGroups: () => groups.loadMore(() => loadGroups(more: true)),
@@ -90,8 +89,9 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   }
 
   Future<void> restoreLocation({
-    required Future<VaultNavigationLocation?> Function() read,
-    required Future<bool> Function(VaultNavigationLocation) confirm,
+    required Future<VaultNavigationLocation?> Function(
+      Future<bool> Function(VaultNavigationLocation),
+    ) restore,
     required bool Function() isCurrent,
     required bool Function(String) hasGroup,
     Future<bool> Function()? loadMoreGroups,
@@ -100,13 +100,13 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     bool current() => isCurrent() && revision == _locationRevision;
     if (!current()) return;
     try {
-      final location = await restoreVaultNavigation(
-        read: read,
+      final location = await restore((candidate) => prepareVaultNavigation(
+        candidate,
         isCurrent: current,
         hasGroup: hasGroup,
         loadMoreGroups: loadMoreGroups,
-      );
-      if (location != null && current() && await confirm(location) && current()) {
+      ));
+      if (location != null && current()) {
         setLocation(location);
       }
     } on UnimplementedError {
