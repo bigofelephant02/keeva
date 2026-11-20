@@ -2713,6 +2713,7 @@ class SyntheticRustApi implements RustLibApi {
     }
     final location = raw['location'] as Map?, icon = raw['icon'] as Map?;
     return frb.BridgeEntryDetail(
+      historyMutationAllowed: location?['recycled'] != true,
       epoch: BigInt.from(raw['epoch'] as int),
       revision: BigInt.from((raw['revision'] as int?) ?? 0),
       id: (raw['id'] as String?) ?? entryId,
@@ -4651,6 +4652,12 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     );
     if (conflicted()) return externalChange;
     if (revision == null) {
+      final detail = await frb.queryEntryDetail(
+        hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
+        entryId: target.entryId,
+      );
+      if (detail.revision != target.revision) throw frb.BridgeReadError.conflict;
+      if (!detail.historyMutationAllowed) throw frb.BridgeReadError.invalidArgument;
       final page = await frb.queryEntryHistoryPage(
         hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
         entryId: target.entryId, expectedRevision: target.revision,

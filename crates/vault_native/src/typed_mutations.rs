@@ -97,10 +97,19 @@ fn perform(
     high_risk: bool,
 ) -> Result<SaveStatus, Status> {
     use crate::mutation_admission::{Admission, with_mutation_scope};
-    let admission = if high_risk {
-        Admission::HighRisk
-    } else {
-        Admission::Ordinary
+    let admission = match &mutation {
+        VaultMutation::RestoreHistory { id, index, .. } => Admission::History {
+            id: *id,
+            index: *index,
+            deleting: false,
+        },
+        VaultMutation::DeleteHistory { id, index, .. } => Admission::History {
+            id: *id,
+            index: *index,
+            deleting: true,
+        },
+        _ if high_risk => Admission::HighRisk,
+        _ => Admission::Ordinary,
     };
     with_mutation_scope(
         request,
@@ -297,7 +306,7 @@ pub(crate) fn mutate_entry_content_typed(
         expected_revision,
         policy,
         mutation,
-        input.kind == Kind::DeleteHistory,
+        false,
     )
 }
 pub(crate) fn empty_recycle_bin_typed(

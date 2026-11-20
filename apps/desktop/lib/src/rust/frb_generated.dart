@@ -15493,16 +15493,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 7)
-      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return BridgeEntryDetail(
       epoch: dco_decode_u_64(arr[0]),
       revision: dco_decode_u_64(arr[1]),
       id: dco_decode_String(arr[2]),
       fields: dco_decode_list_bridge_entry_field(arr[3]),
       tags: dco_decode_list_String(arr[4]),
-      location: dco_decode_opt_box_autoadd_bridge_entry_location(arr[5]),
-      icon: dco_decode_opt_box_autoadd_bridge_entry_icon(arr[6]),
+      historyMutationAllowed: dco_decode_bool(arr[5]),
+      location: dco_decode_opt_box_autoadd_bridge_entry_location(arr[6]),
+      icon: dco_decode_opt_box_autoadd_bridge_entry_icon(arr[7]),
     );
   }
 
@@ -19405,6 +19406,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_fields = sse_decode_list_bridge_entry_field(deserializer);
     var var_tags = sse_decode_list_String(deserializer);
+    var var_historyMutationAllowed = sse_decode_bool(deserializer);
     var var_location = sse_decode_opt_box_autoadd_bridge_entry_location(
       deserializer,
     );
@@ -19415,6 +19417,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       id: var_id,
       fields: var_fields,
       tags: var_tags,
+      historyMutationAllowed: var_historyMutationAllowed,
       location: var_location,
       icon: var_icon,
     );
@@ -24830,6 +24833,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_list_bridge_entry_field(self.fields, serializer);
     sse_encode_list_String(self.tags, serializer);
+    sse_encode_bool(self.historyMutationAllowed, serializer);
     sse_encode_opt_box_autoadd_bridge_entry_location(self.location, serializer);
     sse_encode_opt_box_autoadd_bridge_entry_icon(self.icon, serializer);
   }

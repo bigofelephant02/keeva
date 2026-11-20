@@ -117,6 +117,7 @@ pub struct BridgeEntryDetail {
     pub id: String,
     pub fields: Vec<BridgeEntryField>,
     pub tags: Vec<String>,
+    pub history_mutation_allowed: bool,
     pub location: Option<BridgeEntryLocation>,
     pub icon: Option<BridgeEntryIcon>,
 }
@@ -3183,6 +3184,7 @@ pub fn query_entry_detail(
             })
             .collect(),
         tags: detail.tags,
+        history_mutation_allowed: vault_domain::allows_history_mutation(detail.location.as_ref()),
         location: detail.location.map(|location| BridgeEntryLocation {
             group: location.group,
             name: location.name,
@@ -6477,14 +6479,12 @@ impl BridgeMutationCoordinator {
             ResultKind::NeedsAuthorization
         });
         if pending.is_none() {
-            // Only the total is needed. View limits on historical field metadata
-            // must not prevent a user from deleting or restoring the version.
-            let page = super::typed_history_reads::history_page(
-                host, session, epoch, &target.entry_id, target.revision, u64::MAX, 1,
+            crate::hosts().get(host)?.validate_history_mutation_target(
+                vault_application::SessionToken { handle: session, epoch },
+                &target.entry_id,
+                target.index,
+                target.revision,
             )?;
-            if target.index >= page.total {
-                return Err(BridgeReadError::NotFound);
-            }
             let save = &save;
             let outcome = super::save_handoff::finish_submitted(
                 host,

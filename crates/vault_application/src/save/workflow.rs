@@ -425,6 +425,11 @@ impl CoreHost {
         store: &dyn RecoveryStore,
         expected: Option<u64>,
     ) -> Result<SavePlan, CoreError> {
+        if let vault_domain::VaultMutation::RestoreHistory { id, index, revision }
+            | vault_domain::VaultMutation::DeleteHistory { id, index, revision } = &mutation
+        {
+            self.validate_history_mutation_target(token, id, *index, expected.unwrap_or(*revision))?;
+        }
         self.prepare_using_revision(
             token,
             id,

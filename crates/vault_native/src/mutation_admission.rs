@@ -12,10 +12,15 @@ use crate::document_entry::windows_save_scope::with_mutation_session;
 #[cfg(unix)]
 use crate::local::with_mutation_session;
 
-pub(crate) enum Admission {
+pub(crate) enum Admission<'a> {
     Ordinary,
     CleanWorkspace,
     HighRisk,
+    History {
+        id: &'a str,
+        index: u64,
+        deleting: bool,
+    },
     Structural {
         direction: StructuralDirection,
         cursor: u64,
@@ -29,7 +34,7 @@ struct Candidate {
     backup_required: bool,
 }
 
-impl Admission {
+impl Admission<'_> {
     fn check(&self, flow: &SaveFlow<'_>) -> Result<Candidate, Status> {
         crate::safe_save_flow::require_no_source_conflict(flow.host, flow.token)?;
         let state = flow.host.save_status(flow.binding)?;
@@ -49,12 +54,19 @@ impl Admission {
                 direction,
                 cursor,
             )?,
+            Self::History { id, index, deleting } => {
+                flow.host.validate_history_mutation_target(flow.token, id, index, flow.revision)?;
+                deleting
+            }
             Self::HighRisk => true,
             _ => false,
         };
         if matches!(
             self,
-            Self::CleanWorkspace | Self::HighRisk | Self::Structural { .. }
+            Self::CleanWorkspace
+                | Self::HighRisk
+                | Self::Structural { .. }
+                | Self::History { deleting: true, .. }
         ) && !state.is_clean_at(flow.revision)
         {
             return Err(Status::Conflict);
@@ -200,7 +212,7 @@ pub(crate) fn with_mutation_scope<T: Send>(
     request: &BridgeSafeSaveRequest,
     revision: u64,
     policy: Option<&BridgeSafeSavePolicy>,
-    admission: Admission,
+    admission: Admission<'_>,
     prepare: impl FnOnce(
         &SaveFlow<'_>,
         RecoveryId,

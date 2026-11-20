@@ -3110,6 +3110,7 @@ class BridgeEntryDetail {
   final String id;
   final List<BridgeEntryField> fields;
   final List<String> tags;
+  final bool historyMutationAllowed;
   final BridgeEntryLocation? location;
   final BridgeEntryIcon? icon;
 
@@ -3119,6 +3120,7 @@ class BridgeEntryDetail {
     required this.id,
     required this.fields,
     required this.tags,
+    required this.historyMutationAllowed,
     this.location,
     this.icon,
   });
@@ -3130,6 +3132,7 @@ class BridgeEntryDetail {
       id.hashCode ^
       fields.hashCode ^
       tags.hashCode ^
+      historyMutationAllowed.hashCode ^
       location.hashCode ^
       icon.hashCode;
 
@@ -3143,6 +3146,7 @@ class BridgeEntryDetail {
           id == other.id &&
           fields == other.fields &&
           tags == other.tags &&
+          historyMutationAllowed == other.historyMutationAllowed &&
           location == other.location &&
           icon == other.icon;
 }

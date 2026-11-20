@@ -850,6 +850,33 @@ fn verified_structural_commits_survive_transport_failure_and_same_revision_retry
 }
 
 #[test]
+fn typed_history_mutation_refuses_recycled_entries_without_backup_or_candidate() {
+    use crate::api::{BridgeEntryContentMutation, BridgeEntryContentMutationKind, mutate_entry_content};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let (bytes, targets) = seed();
+    let f = Fixture::new(&bytes);
+    for kind in [BridgeEntryContentMutationKind::RestoreHistory, BridgeEntryContentMutationKind::DeleteHistory] {
+        f.reset_mask();
+        let result = mutate_entry_content(
+            f.request(),
+            0,
+            BridgeEntryContentMutation {
+                kind,
+                id: targets.entry_recycled.clone(),
+                index: Some(0),
+                name: None,
+            },
+            policy(),
+        );
+        assert!(matches!(result, Err(BridgeSaveError::InvalidArgument)));
+        assert_eq!(f.requested_mask(), 0);
+        assert!(f.bytes() == bytes);
+    }
+    assert_eq!(crate::api::query_save_state(f.request()).unwrap().revision, 0);
+}
+
+#[test]
 fn pending_save_routes_external_conflict_without_attempting_to_write() {
     use crate::api::{BridgeEditingSessionIdentity, BridgeSubmittedSaveResult, finish_submitted_save};
 

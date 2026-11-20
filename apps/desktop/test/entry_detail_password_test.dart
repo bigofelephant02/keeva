@@ -102,6 +102,7 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
   Future<BridgeEntryDetail> detail(String id) async {
     if (failDetail) throw PlatformException(code: 'unavailable');
     return BridgeEntryDetail(
+      historyMutationAllowed: !recycled,
       epoch: BigInt.one,
       revision: BigInt.one,
       id: id,

@@ -10,13 +10,25 @@ struct Fixture {
 }
 impl Fixture {
     fn new() -> Self {
+        Self::with_recycle_state(false)
+    }
+
+    fn with_recycle_state(recycled: bool) -> Self {
         use keepass::db::Value;
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let parent = if recycled {
+            let bin = db.root_mut().add_group().id();
+            db.meta.recyclebin_enabled = Some(true);
+            db.meta.recyclebin_uuid = Some(bin.uuid());
+            bin
+        } else {
+            db.root().id()
+        };
         let id;
         {
-            let mut root = db.root_mut();
-            let mut entry = root.add_entry();
+            let mut group = db.group_mut(parent).unwrap();
+            let mut entry = group.add_entry();
             id = entry.id().uuid().to_string();
             entry.add_attachment("empty.bin", Value::Unprotected(Vec::new()));
             entry.add_attachment("seven.bin", Value::Unprotected(vec![0; 7]));
@@ -138,38 +150,53 @@ impl Drop for Fixture {
     }
 }
 #[test]
-fn a_missing_history_version_stops_before_saving_or_requesting_authority() {
+fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
-    let f = Fixture::new();
-    let index = f.page(0, 1).unwrap().total;
-    for deleting in [false, true] {
-        let coordinator = BridgeMutationCoordinator::new();
-        let outcome = futures::executor::block_on(coordinator.run_history(
-            BridgeHistoryMutationTarget {
-                host: f.owner,
-                session: f.token.handle,
-                epoch: f.token.epoch,
-                entry_id: f.id.clone(),
-                revision: 0,
-                index,
-                deleting,
-            },
-            Some("synthetic-selection".into()),
-            |_| panic!("missing history must not request an editing grant"),
-            |_, _| panic!("no grant to adopt"),
-            |_, _| panic!("no grant to withdraw"),
-            || panic!("missing history must not open a save scope"),
-            || panic!("no save settings needed"),
-            || panic!("no save scope to close"),
-            |_| panic!("missing history must not attempt a save"),
-            |_| panic!("no mutation was accepted"),
-            |_| panic!("no write state needed for a missing target"),
-            || Box::pin(async { true }),
-        ));
-        assert!(matches!(outcome, Err(BridgeReadError::NotFound)));
-        assert_eq!(f.page(0, 1).unwrap().total, index);
+    for recycled in [false, true] {
+        let f = Fixture::with_recycle_state(recycled);
+        let detail = crate::api::query_entry_detail(
+            f.owner,
+            f.token.handle,
+            f.token.epoch,
+            f.id.clone(),
+        ).unwrap();
+        assert_eq!(detail.history_mutation_allowed, !recycled);
+        let total = f.page(0, 1).unwrap().total;
+        let (index, expected) = if recycled {
+            assert!(f.detail(0).is_ok());
+            (0, BridgeReadError::InvalidArgument)
+        } else {
+            (total, BridgeReadError::NotFound)
+        };
+        for deleting in [false, true] {
+            let coordinator = BridgeMutationCoordinator::new();
+            let outcome = futures::executor::block_on(coordinator.run_history(
+                BridgeHistoryMutationTarget {
+                    host: f.owner,
+                    session: f.token.handle,
+                    epoch: f.token.epoch,
+                    entry_id: f.id.clone(),
+                    revision: 0,
+                    index,
+                    deleting,
+                },
+                Some("synthetic-selection".into()),
+                |_| panic!("an unavailable history target must not request an editing grant"),
+                |_, _| panic!("no grant to adopt"),
+                |_, _| panic!("no grant to withdraw"),
+                || panic!("an unavailable history target must not open a save scope"),
+                || panic!("no save settings needed"),
+                || panic!("no save scope to close"),
+                |_| panic!("an unavailable history target must not attempt a save"),
+                |_| panic!("no mutation was accepted"),
+                |_| panic!("no write state needed for a missing target"),
+                || Box::pin(async { true }),
+            ));
+            assert!(matches!(outcome, Err(error) if error == expected));
+            assert_eq!(f.page(0, 1).unwrap().total, total);
+        }
     }
 }
 

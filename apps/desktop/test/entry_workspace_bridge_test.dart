@@ -53,6 +53,7 @@ class WorkspaceApi extends SyntheticRustApi {
     required BigInt epoch,
     required String entryId,
   }) async => frb.BridgeEntryDetail(
+    historyMutationAllowed: true,
     epoch: epoch,
     revision: BigInt.from(7),
     id: entryId,

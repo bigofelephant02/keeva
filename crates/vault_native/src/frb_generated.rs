@@ -12178,6 +12178,7 @@ impl SseDecode for crate::api::BridgeEntryDetail {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_fields = <Vec<crate::api::BridgeEntryField>>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
+        let mut var_historyMutationAllowed = <bool>::sse_decode(deserializer);
         let mut var_location = <Option<crate::api::BridgeEntryLocation>>::sse_decode(deserializer);
         let mut var_icon = <Option<crate::api::BridgeEntryIcon>>::sse_decode(deserializer);
         return crate::api::BridgeEntryDetail {
@@ -12186,6 +12187,7 @@ impl SseDecode for crate::api::BridgeEntryDetail {
             id: var_id,
             fields: var_fields,
             tags: var_tags,
+            history_mutation_allowed: var_historyMutationAllowed,
             location: var_location,
             icon: var_icon,
         };
@@ -17177,6 +17179,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryDetail {
             self.id.into_into_dart().into_dart(),
             self.fields.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
+            self.history_mutation_allowed.into_into_dart().into_dart(),
             self.location.into_into_dart().into_dart(),
             self.icon.into_into_dart().into_dart(),
         ]
@@ -21319,6 +21322,7 @@ impl SseEncode for crate::api::BridgeEntryDetail {
         <String>::sse_encode(self.id, serializer);
         <Vec<crate::api::BridgeEntryField>>::sse_encode(self.fields, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
+        <bool>::sse_encode(self.history_mutation_allowed, serializer);
         <Option<crate::api::BridgeEntryLocation>>::sse_encode(self.location, serializer);
         <Option<crate::api::BridgeEntryIcon>>::sse_encode(self.icon, serializer);
     }

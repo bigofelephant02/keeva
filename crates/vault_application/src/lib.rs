@@ -1490,6 +1490,32 @@ impl CoreHost {
             })
         })
     }
+    pub fn validate_history_mutation_target(
+        &self,
+        token: SessionToken,
+        id: &str,
+        index: u64,
+        expected: u64,
+    ) -> Result<(), CoreError> {
+        if id.is_empty() || id.len() > 256 || id.contains('\0') {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |model, revision| {
+            if revision != expected {
+                return Err(CoreError::Conflict);
+            }
+            if !vault_domain::allows_history_mutation(model.entry_location(id)?.as_ref()) {
+                return Err(CoreError::InvalidArgument);
+            }
+            // Query the count without projecting historical field metadata.
+            let (total, _) = model.history_page(id, u64::MAX, 1)?;
+            if index >= total {
+                return Err(CoreError::NotFound);
+            }
+            Ok(())
+        })
+    }
+
     pub fn history_detail(
         &self,
         token: SessionToken,

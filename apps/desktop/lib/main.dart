@@ -4082,7 +4082,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           },
         );
 
-        final editable = canWriteVault;
+        final editable =
+            canWriteVault && selectedDetail?.historyMutationAllowed == true;
         return entryHistoryDialog(
           access: workspace,
           id: id,

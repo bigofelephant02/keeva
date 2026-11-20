@@ -368,11 +368,11 @@ fn stage_model_capturing_creation(
         VaultMutation::DeleteHistory { id, index, .. } => {
             // Validate original index before clone/IO. Deletion must not append
             // current history or enforce unrelated history limits.
+            let entry = editing::entry_for_edit(document, id)?;
             history::selected(document, id, *index)?;
-            history::prune_scratch_charge(&document.database, document.selected_entry(id)?.id())?
+            history::prune_scratch_charge(&document.database, entry.id())?
         }
-        VaultMutation::RestoreHistory { id, index, .. } => document
-            .selected_entry(id)?
+        VaultMutation::RestoreHistory { id, index, .. } => editing::entry_for_edit(document, id)?
             .history_restore_allocation_charge(
                 usize::try_from(*index).map_err(|_| CoreError::NotFound)?,
             )

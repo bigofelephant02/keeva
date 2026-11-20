@@ -83,6 +83,26 @@ Finder nextHistoryPage() => find.byWidgetPredicate(
 );
 
 void main() {
+  testWidgets('recycled entry history is readable without mutation actions', (tester) async {
+    final core = HistoryCore()..entryRecycled = true;
+    core.groupItems.add({
+      'id': 'bin',
+      'parent': 'root',
+      'name': '回收站',
+      'depth': 1,
+      'entries': 1,
+      'recycle_bin': true,
+      'recycled': true,
+    });
+    await prepare(tester, core);
+    await openHistory(tester);
+    expect(find.byType(HistoryDialog), findsOneWidget);
+    expect(find.byKey(const Key('restore-history')), findsNothing);
+    expect(find.byKey(const Key('delete-history')), findsNothing);
+    expect(core.mutations, 0);
+    await finish(tester);
+  });
+
   testWidgets(
     'restore confirmation saves once before closing and clears revealed history immediately',
     (tester) async {
