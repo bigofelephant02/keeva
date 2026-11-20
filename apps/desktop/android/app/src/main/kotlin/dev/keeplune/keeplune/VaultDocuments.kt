@@ -1,8 +1,11 @@
 package dev.keeplune.keeplune
 
 import android.app.Activity
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.Os
@@ -13,6 +16,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, private val channel: MethodChannel) {
     private external fun registerRecoveryRead(host: Long, source: Long, path: String, locator: ByteArray): Long
@@ -33,9 +37,14 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
         // Persisted SAF grants are shared by the application. Count active
         // selections and reads across adapters on the Activity thread.
         private val activeUriUses = mutableMapOf<Uri, Int>()
+        private val releasingUris = mutableSetOf<Uri>()
+        private val releaseWorker = Executors.newCachedThreadPool()
+        private val main = Handler(Looper.getMainLooper())
 
-        fun borrowUri(uri: Uri) {
+        fun borrowUri(uri: Uri): Boolean {
+            if (uri in releasingUris) return false
             activeUriUses[uri] = activeUriUses.getOrDefault(uri, 0) + 1
+            return true
         }
 
         fun returnUri(uri: Uri) {
@@ -43,7 +52,34 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
             if (count == 1) activeUriUses.remove(uri) else activeUriUses[uri] = count - 1
         }
 
-        fun uriInUse(uri: Uri): Boolean = uri in activeUriUses
+        fun hasReadGrant(resolver: ContentResolver, uri: Uri) =
+            resolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+
+        fun releaseGrant(resolver: ContentResolver, uri: Uri, result: MethodChannel.Result) {
+            if (uri in activeUriUses || !releasingUris.add(uri)) {
+                result.success(false)
+                return
+            }
+            try {
+                releaseWorker.execute {
+                    val confirmed = try {
+                        if (hasReadGrant(resolver, uri)) {
+                            resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        !hasReadGrant(resolver, uri)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    main.post {
+                        releasingUris.remove(uri)
+                        result.success(confirmed)
+                    }
+                }
+            } catch (_: RejectedExecutionException) {
+                releasingUris.remove(uri)
+                result.success(false)
+            }
+        }
 
         // Activity callbacks run on the main thread. A replacement adapter
         // must never reuse the code of a picker launched by an old adapter.
@@ -69,9 +105,7 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
         require(it.scheme == "content" && !it.authority.isNullOrBlank())
     }
 
-    private fun hasReadGrant(uri: Uri) = activity.contentResolver.persistedUriPermissions.any {
-        it.uri == uri && it.isReadPermission
-    }
+    private fun hasReadGrant(uri: Uri) = hasReadGrant(activity.contentResolver, uri)
 
     private fun displayName(uri: Uri): String =
         activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -79,7 +113,10 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
         }?.takeIf { it.isNotBlank() } ?: "密码库.kdbx"
 
     private fun legacyValue(result: MethodChannel.Result, uri: Uri? = null, read: () -> Any?) {
-        if (uri != null) borrowUri(uri)
+        if (uri != null && !borrowUri(uri)) {
+            result.error("recent_history", "暂时无法读取以前打开的密码库。", null)
+            return
+        }
         worker.execute {
             try {
                 val value = read()
@@ -95,14 +132,6 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
                 }
             }
         }
-    }
-
-    private fun releaseGrant(uri: Uri): Boolean {
-        if (!hasReadGrant(uri)) return true
-        // Rust retains and retries the removal when the system grant is busy.
-        if (uriInUse(uri)) return false
-        activity.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        return !hasReadGrant(uri)
     }
 
     private fun releaseSelection(id: String): Boolean {
@@ -242,11 +271,12 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
                 result.success(mapOf("reference" to uri.toString(), "filename" to selection.name, "readOnly" to true))
             } catch (_: Exception) { result.error("recent_history", "未能记住本次打开的密码库。", null) }
             "releaseFileReference" -> try {
-                result.success(releaseGrant(referenceUri(call.argument<String>("reference"))))
+                releaseGrant(activity.applicationContext.contentResolver,
+                    referenceUri(call.argument<String>("reference")), result)
             } catch (_: Exception) { result.success(false) }
             "reopenFileReference" -> try {
                 val uri = referenceUri(call.argument<String>("reference"))
-                if (hasReadGrant(uri)) readDocument(uri, result, maximumBytes(call)) else fail(result)
+                readDocument(uri, result, maximumBytes(call), requiresPersistedGrant = true)
             } catch (_: Exception) { fail(result) }
             "refresh" -> try {
                 val id = call.argument<String>("id")
@@ -283,8 +313,12 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
         readDocument(uri, result, chosen.maximumBytes)
         return true
     }
-    private fun readDocument(uri: Uri, result: MethodChannel.Result, maximumBytes: Long, refresh: Refresh? = null) {
-        borrowUri(uri)
+    private fun readDocument(uri: Uri, result: MethodChannel.Result, maximumBytes: Long,
+                             refresh: Refresh? = null, requiresPersistedGrant: Boolean = false) {
+        if (!borrowUri(uri)) {
+            fail(result, "busy")
+            return
+        }
         worker.execute {
             var temporary: File? = null
             try {
@@ -296,6 +330,7 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
                     return@execute
                 }
                 val resolver = activity.contentResolver
+                if (requiresPersistedGrant && !hasReadGrant(resolver, uri)) throw IllegalStateException()
                 val name = displayName(uri)
                 val stagingId = UUID.randomUUID().toString()
                 val dir = File(staging.value, stagingId).apply { check(mkdir()) }; temporary = dir
