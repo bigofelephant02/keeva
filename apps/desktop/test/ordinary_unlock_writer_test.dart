@@ -727,7 +727,7 @@ void main() {
   });
   test('end scope transport failure revokes the activated receipt', () async {
     endError = PlatformException(code: 'end');
-    await expectLater(unlock(), throwsA(failure('end')));
+    await expectLater(unlock(), throwsA(failure('unlock_retirement_unconfirmed')));
     expect(calls('native:end'), 1);
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);
@@ -736,7 +736,7 @@ void main() {
 
   test('a missing scope closure revokes the activated receipt', () async {
     endError = MissingPluginException();
-    await expectLater(unlock(), throwsA(isA<UnimplementedError>()));
+    await expectLater(unlock(), throwsA(failure('unlock_retirement_unconfirmed')));
     expect(calls('native:end'), 1);
     expect(calls('abandon-writer'), 1);
     expect(calls('abandon-token'), 1);

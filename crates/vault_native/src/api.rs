@@ -4731,7 +4731,7 @@ pub fn classify_unlock_step_failure(
     use BridgeUnlockStep::*;
     use BridgeUnlockStepResult::*;
     match (step, code.as_deref()) {
-        (_, Some("vault_revocation_unconfirmed")) => Interrupted,
+        (_, Some("vault_revocation_unconfirmed" | "unlock_retirement_unconfirmed")) => Interrupted,
         (RetireSavedRecovery, Some("core_15")) => Interrupted,
         (AuthenticateRecovery, Some("external_modification" | "core_10")) => Conflict,
         (PrepareQuickMetadata, Some("quick_unlock" | "file_access")) => MetadataUnavailable,

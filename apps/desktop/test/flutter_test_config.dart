@@ -243,7 +243,8 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeUnlockStep step,
     String? code,
   }) => switch ((step, code)) {
-    (_, 'vault_revocation_unconfirmed') => frb.BridgeUnlockStepResult.interrupted,
+    (_, 'vault_revocation_unconfirmed' || 'unlock_retirement_unconfirmed') =>
+      frb.BridgeUnlockStepResult.interrupted,
     (frb.BridgeUnlockStep.retireSavedRecovery, 'core_15') => frb.BridgeUnlockStepResult.interrupted,
     (frb.BridgeUnlockStep.authenticateRecovery, 'external_modification' || 'core_10') =>
       frb.BridgeUnlockStepResult.conflict,
@@ -811,7 +812,7 @@ class SyntheticRustApi implements RustLibApi {
     if (scope == null ||
         scope.ticket != ticket ||
         scope.selection != selection) {
-      await cancelPreparation(ticket);
+      if (!await cancelPreparation(ticket)) throw frb.BridgeReadError.retirementUnconfirmed;
       throw frb.BridgeReadError.staleEpoch;
     }
     frb.BridgeUnlockHandoff? result;
@@ -853,12 +854,12 @@ class SyntheticRustApi implements RustLibApi {
         );
       }
       closed = true;
-      if (!await close() || !await isCurrent())
-        throw frb.BridgeReadError.staleEpoch;
+      if (!await close()) throw frb.BridgeReadError.retirementUnconfirmed;
+      if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
       published = true;
       return result;
     } finally {
-      if (!closed) await close();
+      final closeConfirmed = closed || await close();
       if (!published && result != null) {
         await crateApiRetireUnlockResult(
           hostHandle: result.unlock.host,
@@ -868,6 +869,7 @@ class SyntheticRustApi implements RustLibApi {
           authority: result.authority,
         );
       }
+      if (!closeConfirmed) throw frb.BridgeReadError.retirementUnconfirmed;
     }
   }
 

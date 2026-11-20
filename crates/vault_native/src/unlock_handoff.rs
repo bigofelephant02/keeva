@@ -868,6 +868,31 @@ mod workflow_tests {
     }
 
     #[test]
+    fn unconfirmed_authentication_retirement_preserves_the_interruption() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+
+        for disposition in [
+            BridgeRecoveryDisposition::None,
+            BridgeRecoveryDisposition::Unsaved,
+        ] {
+            let (result, _) = advance(true, &[disposition], |step| {
+                let authentication = match step {
+                    Step::AuthorizeRecovery => return Reply::Done,
+                    Step::AuthenticateWithWriter => Step::AuthenticateWithWriter,
+                    Step::AuthenticateRecovery => Step::AuthenticateRecovery,
+                    _ => panic!("an unconfirmed retirement cannot publish or close the source"),
+                };
+                classify_unlock_step_failure(
+                    authentication,
+                    Some("unlock_retirement_unconfirmed".into()),
+                )
+            });
+            assert!(matches!(result, BridgeUnlockWorkflowResult::Failed));
+        }
+    }
+
+    #[test]
     fn uncertain_recovery_retirement_survives_unlock_invalidation() {
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
