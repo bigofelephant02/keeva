@@ -2351,7 +2351,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final items = await readMoreDraftAttachments(
         existing: draftAttachments.existing,
-        revision: revision,
         total: workspaceAttachmentTotal,
         read: (offset) => access.attachments(id, revision, offset),
         isCurrent: valid,

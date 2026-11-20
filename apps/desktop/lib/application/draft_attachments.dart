@@ -45,7 +45,6 @@ class DraftAttachment {
 
 Future<List<DraftAttachment>?> readMoreDraftAttachments({
   required List<DraftAttachment> existing,
-  required int revision,
   required int total,
   required Future<BridgeAttachmentPage> Function(int) read,
   required bool Function() isCurrent,
@@ -53,18 +52,6 @@ Future<List<DraftAttachment>?> readMoreDraftAttachments({
   if (!isCurrent() || existing.length >= total) return null;
   final page = await read(existing.length);
   if (!isCurrent()) return null;
-  final names = existing.map((item) => item.name).toSet();
-  if (page.revision != BigInt.from(revision) ||
-      page.offset != BigInt.from(existing.length) ||
-      page.total != BigInt.from(total) ||
-      page.attachments.isEmpty ||
-      existing.length + page.attachments.length > total ||
-      page.attachments.any((item) => !names.add(item.name))) {
-    throw PlatformException(
-      code: 'core_10',
-      message: '附件列表已改变，请关闭后重新打开编辑器',
-    );
-  }
   return [
     ...existing,
     for (final item in page.attachments)

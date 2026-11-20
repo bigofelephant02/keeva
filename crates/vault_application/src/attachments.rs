@@ -70,6 +70,28 @@ fn is_text_name(name: &str) -> bool {
     )
 }
 
+fn check_attachment_page(
+    total: u64,
+    offset: u64,
+    limit: u32,
+    attachments: &[vault_domain::AttachmentSummary],
+) -> Result<(), CoreError> {
+    let expected = total.saturating_sub(offset).min(u64::from(limit));
+    if attachments.len() as u64 != expected {
+        return Err(CoreError::Conflict);
+    }
+    let mut names = std::collections::HashSet::with_capacity(attachments.len());
+    for attachment in attachments {
+        if attachment.name.len() > 4096 {
+            return Err(CoreError::ResourceLimit);
+        }
+        if !names.insert(attachment.name.as_str()) {
+            return Err(CoreError::Conflict);
+        }
+    }
+    Ok(())
+}
+
 impl CoreHost {
     pub fn attachments(
         &self,
@@ -83,6 +105,7 @@ impl CoreHost {
         }
         self.query_document(token, |model, revision| {
             let (total, attachments) = model.attachments(id, offset, limit)?;
+            check_attachment_page(total, offset, limit, &attachments)?;
             Ok(vault_domain::AttachmentPage {
                 epoch: token.epoch,
                 revision,
@@ -174,11 +197,43 @@ mod tests {
         fn attachment_bytes(&self, _: &str, _: &str) -> Result<&[u8], CoreError> {
             Ok(&[7, 0, 9])
         }
+        fn attachments(
+            &self,
+            id: &str,
+            _: u64,
+            _: u32,
+        ) -> Result<(u64, Vec<vault_domain::AttachmentSummary>), CoreError> {
+            let names = match id {
+                "short" => vec!["first".to_owned()],
+                "duplicate" => vec!["first".to_owned(), "first".to_owned()],
+                "oversized" => vec!["a".repeat(4097), "second".to_owned()],
+                _ => return Err(CoreError::NotFound),
+            };
+            Ok((
+                2,
+                names
+                    .into_iter()
+                    .map(|name| vault_domain::AttachmentSummary { name, bytes: 0 })
+                    .collect(),
+            ))
+        }
     }
     struct Codec;
     impl VaultCodec for Codec {
         fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
             Ok(Box::new(Document))
+        }
+    }
+    #[test]
+    fn malformed_attachment_pages_are_rejected_by_the_shared_reader() {
+        let host = CoreHost::default();
+        let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
+        for (entry, error) in [
+            ("short", CoreError::Conflict),
+            ("duplicate", CoreError::Conflict),
+            ("oversized", CoreError::ResourceLimit),
+        ] {
+            assert_eq!(host.attachments(token, entry, 0, 2).err(), Some(error));
         }
     }
     struct Paused {

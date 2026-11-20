@@ -127,6 +127,8 @@ pub trait VaultDocument: Send {
     fn vault_name(&self) -> Option<&str> {
         None
     }
+    /// Page a single document snapshot in stable order. Attachment names are
+    /// unique across the entire entry and are the keys used for reads and edits.
     fn attachments(
         &self,
         _id: &str,

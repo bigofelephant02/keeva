@@ -33,17 +33,10 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
       throw revoked();
     if (page.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表');
-    final total = historyTransportInt(page.total);
-    if (historyTransportInt(page.offset) != offset ||
-        page.attachments.length > attachmentPageLimit ||
-        offset > total ||
-        page.attachments.length !=
-            (total - offset).clamp(0, attachmentPageLimit) ||
-        offset + page.attachments.length > total ||
-        page.attachments.map((x) => x.name).toSet().length !=
-            page.attachments.length ||
-        page.attachments.any((x) => utf8.encode(x.name).length > 4096))
-      throw StateError('Invalid bounded attachment page');
+    historyTransportInt(page.total);
+    if (historyTransportInt(page.offset) != offset) {
+      throw StateError('Attachment reply does not match the requested offset');
+    }
     for (final item in page.attachments) {
       historyTransportInt(item.bytes);
     }
@@ -59,7 +52,9 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
         frb.BridgeReadError.resourceLimit => 'core_9',
         _ => 'core_255',
       },
-      message: '无法读取附件列表，请刷新或重新打开条目',
+      message: e == frb.BridgeReadError.conflict
+          ? '条目已改变，请刷新附件列表'
+          : '无法读取附件列表，请刷新或重新打开条目',
     );
   } on UnimplementedError {
     rethrow;
