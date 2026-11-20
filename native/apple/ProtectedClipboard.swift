@@ -34,6 +34,7 @@ final class NativeProtectedClipboard {
     private static let clearRetryInterval: TimeInterval = 0.25
     private let board: NSPasteboard
     private let clearContents: (NSPasteboard) -> Void
+    private let writeItem: (NSPasteboard, NSPasteboardItem) -> Bool
     private var count: Int?
     private var ticket = UUID()
     private var deadline: Date?
@@ -46,11 +47,14 @@ final class NativeProtectedClipboard {
         }
         return cleared ? 0 : nil
     }
-    init(board: NSPasteboard = .general, clearContents: @escaping (NSPasteboard) -> Void = {
-        _ = $0.clearContents()
-    }) {
+    init(
+        board: NSPasteboard = .general,
+        clearContents: @escaping (NSPasteboard) -> Void = { _ = $0.clearContents() },
+        writeItem: @escaping (NSPasteboard, NSPasteboardItem) -> Bool = { $0.writeObjects([$1]) }
+    ) {
         self.board = board
         self.clearContents = clearContents
+        self.writeItem = writeItem
     }
     deinit {
         timer?.invalidate()
@@ -94,14 +98,17 @@ final class NativeProtectedClipboard {
         }
         guard window.contains(Date().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         let prepared = board.prepareForNewContents(with: .currentHostOnly)
-        guard board.writeObjects([item]) else {
+        guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
+        guard writeItem(board, item) else {
             if board.changeCount == prepared {
                 count = prepared
                 if !clear() { scheduleExpiry(after: Self.clearRetryInterval) }
             }
             throw FileAccessFailure.unavailable
         }
-        count = board.changeCount
+        // A later count may already belong to another application.
+        guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
+        count = prepared
         let deadline = Date(timeIntervalSince1970: Double(window.notAfterUnixSeconds))
         self.deadline = deadline
         scheduleExpiry(after: max(0, deadline.timeIntervalSinceNow))

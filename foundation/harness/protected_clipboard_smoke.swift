@@ -75,6 +75,20 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(attempts >= 4 && retryBoard.string(forType: .string) == nil)
   try check(retrying.noticeSeconds == 0)
 
+  let replaced = NativeProtectedClipboard(board: retryBoard, writeItem: { board, item in
+   guard board.writeObjects([item]) else { return false }
+   board.clearContents()
+   return board.setString("synthetic-other-owner", forType: .string)
+  })
+  do {
+   try replaced.write("synthetic-interrupted", window: window(15))
+   throw Failed.invariant(#line)
+  } catch let error as FileAccessFailure {
+   try check(error == .revoked)
+  }
+  try check(replaced.noticeSeconds == nil && replaced.clear())
+  try check(retryBoard.string(forType: .string) == "synthetic-other-owner")
+
   let firstWindow = window(15)
   try clipboard.write("synthetic-first",window:firstWindow)
   RunLoop.main.run(until:Date().addingTimeInterval(1))
