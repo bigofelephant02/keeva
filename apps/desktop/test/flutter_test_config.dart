@@ -172,6 +172,7 @@ class SyntheticRustApi implements RustLibApi {
     BigInt revision,
     frb.BridgeDraftWorkspaceSubmission draft,
   ) async {
+    if (draft.attachmentTokens.length > 8) return (workspace: null, failure: 'draft_attachment_limit');
     final id = draft.id;
     final creating = id == null;
     final base = id == null ? null : await crateApiQueryEntryDetail(
@@ -4394,20 +4395,25 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     required FutureOr<bool> Function(List<String>) discard,
     required FutureOr<bool> Function() current,
   }) async {
-    if (!await current()) return null;
+    const maximum = 8;
+    if (_retired || !await current()) return null;
+    if (_tokens.length >= maximum) throw frb.BridgeReadError.resourceLimit;
     final item = await select();
     if (item == null) return null;
     final live = await current(), token = item.token;
     if (_tokens.contains(token)) return null;
+    final atCapacity = _tokens.length >= maximum;
     if (live && !_retired && token != null && token.isNotEmpty &&
-        item.name != null && item.bytes != null) {
+        item.name != null && item.bytes != null && !atCapacity) {
       _tokens.add(token);
       return item;
     }
     if (token != null && token.isNotEmpty) {
       await api._enqueueAttachmentCleanup(scope, () async => await discard([token]));
     }
-    if (live) throw frb.BridgeReadError.invalidArgument;
+    if (live && !_retired) {
+      throw atCapacity ? frb.BridgeReadError.resourceLimit : frb.BridgeReadError.invalidArgument;
+    }
     return null;
   }
 

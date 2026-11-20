@@ -16,9 +16,6 @@ pub(crate) fn borrow(
     request: &BridgeSafeSaveRequest,
     tokens: &[String],
 ) -> Result<store::AttachmentLease, Status> {
-    if tokens.len() > 8 {
-        return Err(Status::ResourceLimit);
-    }
     let registered = exact_registration(request)?;
     store::borrow(request, tokens, || validate(&registered).map(|_| ()))
 }

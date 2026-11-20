@@ -165,6 +165,9 @@ pub(crate) fn commit(
 ) -> Result<(vault_application::save::SaveStatus, String), Status> {
     use crate::mutation_admission::{Admission, with_mutation_scope};
     let fields = workspace_fields(&mut input)?;
+    if !crate::attachment_handoff::workspace_attachment_count_allowed(input.attachment_tokens.len()) {
+        return Err(Status::ResourceLimit);
+    }
     #[cfg(unix)]
     let lease = crate::local::borrow_attachments(request, &input.attachment_tokens)?;
     #[cfg(windows)]

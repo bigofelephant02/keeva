@@ -87,9 +87,11 @@ Future<T> attachmentHandoff<T>(
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     throw PlatformException(
       code: 'attachment_unavailable',
-      message: error == BridgeReadError.invalidArgument
-          ? '无法读取附件信息，请重新选择文件'
-          : '无法确认附件暂存权限，请重试',
+      message: switch (error) {
+        BridgeReadError.invalidArgument => '无法读取附件信息，请重新选择文件',
+        BridgeReadError.resourceLimit => '本次编辑添加的附件数量已达上限，请先移除一项待添加的附件。',
+        _ => '无法确认附件暂存权限，请重试',
+      },
     );
   }
 }

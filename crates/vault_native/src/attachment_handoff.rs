@@ -8,10 +8,16 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub(crate) const MAX_WORKSPACE_ATTACHMENTS: usize = 8;
+
+pub(crate) fn workspace_attachment_count_allowed(count: usize) -> bool {
+    count <= MAX_WORKSPACE_ATTACHMENTS
+}
+
 pub(crate) enum Admission {
     Accepted,
     Duplicate,
-    Rejected,
+    Rejected(BridgeReadError),
 }
 
 #[derive(Default)]
@@ -33,16 +39,26 @@ impl Owner {
 
     pub(crate) fn admit(&mut self, item: &BridgeStagedAttachment, live: bool) -> Admission {
         let Some(token) = item.token.as_ref().filter(|token| !token.is_empty()) else {
-            return Admission::Rejected;
+            return Admission::Rejected(BridgeReadError::InvalidArgument);
         };
         if self.tokens.contains(token) {
             return Admission::Duplicate;
         }
         if self.retired || !live || item.name.is_none() || item.bytes.is_none() {
-            return Admission::Rejected;
+            return Admission::Rejected(BridgeReadError::InvalidArgument);
+        }
+        if let Err(error) = self.check_pick_capacity() {
+            return Admission::Rejected(error);
         }
         self.tokens.insert(token.clone());
         Admission::Accepted
+    }
+
+    pub(crate) fn check_pick_capacity(&self) -> Result<(), BridgeReadError> {
+        if !workspace_attachment_count_allowed(self.tokens.len() + 1) {
+            return Err(BridgeReadError::ResourceLimit);
+        }
+        Ok(())
     }
 
     pub(crate) fn owns(&self, token: &str) -> bool {
@@ -309,7 +325,7 @@ mod tests {
         assert_eq!(owner.retire(false), Some(vec!["remove".into()]));
         assert!(matches!(
             owner.admit(&attachment("late"), true),
-            Admission::Rejected
+            Admission::Rejected(BridgeReadError::InvalidArgument)
         ));
         assert_eq!(owner.retire(false), None);
     }

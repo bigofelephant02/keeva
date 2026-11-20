@@ -109,6 +109,7 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
     message: switch (result.failure) {
       'attachment_unavailable' => '附件暂存授权已失效，请移除后重新添加附件。',
       'draft_fields_limit' => '字段数量过多，请减少后重试。',
+      'draft_attachment_limit' => '本次编辑添加的附件过多，请减少后重试。',
       'draft_field_too_long' => '内容过长，请缩短后重试',
       'draft_title_required' => '请输入标题',
       _ => '无法确认编辑结果，请重新打开密码库核对。',

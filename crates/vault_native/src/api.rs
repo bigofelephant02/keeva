@@ -1514,6 +1514,7 @@ impl BridgeAttachmentHandoff {
             if owner.is_retired() {
                 return Ok(None);
             }
+            owner.check_pick_capacity()?;
         }
         if !current().await || !super::attachment_handoff::live(&scope) {
             return Ok(None);
@@ -1529,13 +1530,13 @@ impl BridgeAttachmentHandoff {
         match admission {
             super::attachment_handoff::Admission::Accepted => Ok(Some(item)),
             super::attachment_handoff::Admission::Duplicate => Ok(None),
-            super::attachment_handoff::Admission::Rejected => {
+            super::attachment_handoff::Admission::Rejected(error) => {
                 if let Some(token) = item.token.filter(|token| !token.is_empty()) {
                     super::attachment_handoff::enqueue(scope, vec![token], Box::new(discard), None)
                         .await?;
                 }
                 if live {
-                    Err(BridgeReadError::InvalidArgument)
+                    Err(error)
                 } else {
                     Ok(None)
                 }
@@ -3753,6 +3754,85 @@ mod tests {
         ));
         assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
         crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
+    fn full_attachment_draft_rejects_picker_and_releases_a_late_extra_token() {
+        use super::{BridgeAttachmentHandoff, BridgeAttachmentRetirementScope, BridgeReadError, BridgeStagedAttachment};
+        use crate::attachment_handoff::MAX_WORKSPACE_ATTACHMENTS;
+        use std::sync::Mutex;
+
+        fn attachment(index: usize) -> BridgeStagedAttachment {
+            BridgeStagedAttachment {
+                name: Some(format!("synthetic-{index}.bin")),
+                bytes: Some(0),
+                token: Some(format!("synthetic-token-{index}")),
+            }
+        }
+
+        let host_handle = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(host_handle).unwrap();
+        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let scope = BridgeAttachmentRetirementScope {
+            host: host_handle,
+            session: session.handle,
+            epoch: session.epoch,
+        };
+        let handoff = Arc::new(BridgeAttachmentHandoff::new());
+        let discarded = Arc::new(Mutex::new(Vec::new()));
+        futures::executor::block_on(async {
+            for index in 0..MAX_WORKSPACE_ATTACHMENTS - 1 {
+                assert!(handoff.pick(
+                    scope,
+                    move || Box::pin(async move { Some(attachment(index)) }),
+                    |_| Box::pin(async { panic!("accepted attachments are retained") }),
+                    || Box::pin(async { true }),
+                ).await.unwrap().is_some());
+            }
+
+            let last = handoff.clone();
+            let released = discarded.clone();
+            let late = handoff.pick(
+                scope,
+                move || {
+                    let last = last.clone();
+                    Box::pin(async move {
+                        assert!(last.pick(
+                            scope,
+                            || Box::pin(async { Some(attachment(MAX_WORKSPACE_ATTACHMENTS - 1)) }),
+                            |_| Box::pin(async { panic!("the last available slot is retained") }),
+                            || Box::pin(async { true }),
+                        ).await.unwrap().is_some());
+                        Some(attachment(MAX_WORKSPACE_ATTACHMENTS))
+                    })
+                },
+                move |tokens| {
+                    released.lock().unwrap().extend(tokens);
+                    Box::pin(async { true })
+                },
+                || Box::pin(async { true }),
+            ).await;
+            assert!(matches!(late, Err(BridgeReadError::ResourceLimit)));
+            assert_eq!(*discarded.lock().unwrap(), [format!("synthetic-token-{MAX_WORKSPACE_ATTACHMENTS}")]);
+
+            let full = handoff.pick(
+                scope,
+                || Box::pin(async { panic!("a full draft should not open the system picker") }),
+                |_| Box::pin(async { panic!("there is no new token to release") }),
+                || Box::pin(async { true }),
+            ).await;
+            assert!(matches!(full, Err(BridgeReadError::ResourceLimit)));
+
+            assert!(handoff.remove("synthetic-token-0".into(), |_| Box::pin(async { true }))
+                .await.unwrap());
+            assert!(handoff.pick(
+                scope,
+                || Box::pin(async { Some(attachment(MAX_WORKSPACE_ATTACHMENTS + 1)) }),
+                |_| Box::pin(async { panic!("removing an attachment makes room") }),
+                || Box::pin(async { true }),
+            ).await.unwrap().is_some());
+        });
+        crate::destroy_host(host_handle).unwrap();
     }
 
     use std::sync::{Arc, Barrier};

@@ -107,9 +107,6 @@ pub(crate) fn borrow(
     tokens: &[String],
     validate: impl FnOnce() -> Result<(), Status>,
 ) -> Result<AttachmentLease, Status> {
-    if tokens.len() > 8 {
-        return Err(Status::ResourceLimit);
-    }
     let _gate = ADMISSION.lock().map_err(|_| Status::Internal)?;
     validate()?;
     let mut staged = STAGED.lock().map_err(|_| Status::Internal)?;

@@ -25,6 +25,9 @@ pub(crate) fn plan(
     if draft.fields.len() > 256 {
         return Err(Error::Validation("draft_fields_limit"));
     }
+    if !crate::attachment_handoff::workspace_attachment_count_allowed(draft.attachment_tokens.len()) {
+        return Err(Error::Validation("draft_attachment_limit"));
+    }
     let creating = draft.id.is_none();
     let base = if let Some(id) = &draft.id {
         let comparisons: Vec<_> = draft
