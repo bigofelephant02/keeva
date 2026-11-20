@@ -185,6 +185,7 @@ where
         Err(task.borrow_error(&reply))
     };
     match (task, result) {
+        (_, Err(Error::Uncertain)) => Err(Error::Uncertain),
         (Task::RetireForUnlock, Err(_)) if !current().await => Err(Error::Stale),
         (Task::RetireForUnlock, Err(Error::Stale)) => Err(Error::Stale),
         (Task::RetireForUnlock, Err(_)) => Err(Error::UnlockUnavailable),

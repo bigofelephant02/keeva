@@ -244,6 +244,7 @@ class SyntheticRustApi implements RustLibApi {
     String? code,
   }) => switch ((step, code)) {
     (_, 'vault_revocation_unconfirmed') => frb.BridgeUnlockStepResult.interrupted,
+    (frb.BridgeUnlockStep.retireSavedRecovery, 'core_15') => frb.BridgeUnlockStepResult.interrupted,
     (frb.BridgeUnlockStep.authenticateRecovery, 'external_modification' || 'core_10') =>
       frb.BridgeUnlockStepResult.conflict,
     (frb.BridgeUnlockStep.prepareQuickMetadata, 'quick_unlock' || 'file_access') =>
@@ -1433,6 +1434,7 @@ class SyntheticRustApi implements RustLibApi {
           break;
         case frb.BridgeUnlockRecoveryAction.retireSavedRecord:
           final reply = await perform(frb.BridgeUnlockStep.retireSavedRecovery);
+          if (reply == interrupted) return frb.BridgeUnlockWorkflowResult.failed;
           if (!await isCurrent()) return cancelled;
           if (reply != done) return fail(reply);
         case frb.BridgeUnlockRecoveryAction.reportExternalConflict:
@@ -1820,7 +1822,7 @@ class SyntheticRustApi implements RustLibApi {
         if (!withdrawn) throw unavailable;
       }
     } on frb.BridgeRecoveryDirectoryError catch (issue) {
-      if (task == frb.BridgeRecoveryDirectoryTask.retireForUnlock) {
+      if (task == frb.BridgeRecoveryDirectoryTask.retireForUnlock && issue != uncertain) {
         if (!await current() || issue == stale) throw stale;
         throw frb.BridgeRecoveryDirectoryError.unlockUnavailable;
       }

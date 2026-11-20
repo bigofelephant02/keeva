@@ -310,16 +310,18 @@ fn recovery_workflow_validates_the_post_cleanup_epoch_and_grant_withdrawal() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
         .unwrap_or_else(|p| p.into_inner());
-    for (lock, confirm, expected) in [
-        (false, true, Ok(None)),
-        (true, true, Err(Error::Uncertain)),
-        (false, false, Err(Error::Uncertain)),
+    for (task, lock, confirm, expected) in [
+        (Task::Cleanup, false, true, Ok(None)),
+        (Task::Cleanup, true, true, Err(Error::Uncertain)),
+        (Task::Cleanup, false, false, Err(Error::Uncertain)),
+        (Task::RetireForUnlock, false, false, Err(Error::Uncertain)),
+        (Task::RetireForUnlock, true, true, Err(Error::Uncertain)),
     ] {
         let (f, source, _provider, registration) = prepared_mode(true);
         let host = f.request.host_handle;
         let returns = Cell::new(0);
         let result = block_on(crate::recovery_directory::run(
-            Task::Cleanup,
+            task,
             Some("synthetic".into()),
             false,
             |_| -> std::future::Ready<Borrow> { panic!("cleanup must keep its exact source") },

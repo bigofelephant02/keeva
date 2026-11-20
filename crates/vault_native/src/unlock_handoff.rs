@@ -69,6 +69,9 @@ where
             Action::Authenticate => false,
             Action::RetireSavedRecord => {
                 let reply = perform(Step::RetireSavedRecovery).await;
+                if reply == Reply::Interrupted {
+                    return Result::Failed;
+                }
                 if !current().await {
                     return Result::Cancelled;
                 }
@@ -862,6 +865,27 @@ mod workflow_tests {
                 Step::FinishPresentation
             ]
         ));
+    }
+
+    #[test]
+    fn uncertain_recovery_retirement_survives_unlock_invalidation() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        use std::cell::Cell;
+        let live = Cell::new(true);
+        let result = pin!(run_workflow(
+            true,
+            true,
+            || ready(Some(BridgeRecoveryDisposition::AlreadySaved)),
+            |step| {
+                assert!(matches!(step, Step::RetireSavedRecovery));
+                live.set(false);
+                ready(Reply::Interrupted)
+            },
+            || ready(live.get()),
+        ))
+        .poll(&mut Context::from_waker(Waker::noop()));
+        assert!(matches!(result, Poll::Ready(BridgeUnlockWorkflowResult::Failed)));
     }
 
     #[test]
