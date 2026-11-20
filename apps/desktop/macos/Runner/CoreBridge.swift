@@ -555,6 +555,7 @@ class CoreBridge {
         _ args: [String: Any], _ result: FlutterResult,
         prepare: (String, UInt64, String, (() throws -> NativeRestoreScopeRegistration)?) throws -> [String: Any]
     ) {
+        guard admitSessionGrants(result) else { return }
         guard Set(args.keys) == Set(["selection", "attempt"]),
               args["selection"] as? String == selectionID, let selectionID, let source = binding,
               let ticket = args["attempt"] as? String, !ticket.isEmpty, ticket.utf8.count <= 128,
@@ -748,8 +749,17 @@ class CoreBridge {
     // Locking hides the session but keeps the selected source, read bookmark,
     // and write authorization available for a same-file unlock. Exact receipt
     // withdrawal must leave a separate create-location intent alone.
-    private func sessionLock(full: Bool = true) -> UInt32 {
-        kl_scoped_window_lock(host, full, Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
+    private func sessionLock() -> UInt32 {
+        kl_scoped_window_lock(host, true, Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
+    }
+
+    private func admitSessionGrants(_ result: FlutterResult) -> Bool {
+        let status = kl_scoped_session_admission(host)
+        guard status == KL_OK else {
+            result(failure(NativeCoreFailure(status: status)))
+            return false
+        }
+        return true
     }
 
     private static let lockEffect: KlWindowLockEffect = { raw, step in
@@ -800,6 +810,7 @@ class CoreBridge {
     }
 
     private func publishUnlocked(_ value: UnlockPayload) throws {
+        try requireWithdrawal(kl_scoped_session_admission(host))
         guard attachmentSessionIsCurrent(value.token.handle, value.token.epoch) else { throw FileAccessFailure.revoked }
         local = value.local
         activeSession = value.token
@@ -1691,6 +1702,7 @@ class CoreBridge {
                 return true
             }) { try source.refresh() }
         case "prepareRecoveryReadScope":
+            guard admitSessionGrants(result) else { return }
             guard args["selection"] as? String == selectionID, let selectionID,
                   activeSession == nil, local == nil, let source = binding else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
@@ -1921,6 +1933,7 @@ class CoreBridge {
                 return bookmark
             }
         case "prepareCleanupRecoveryScope":
+            guard admitSessionGrants(result) else { return }
             guard args["selection"] as? String == selectionID, let selectionID,
                   activeSession == nil, local == nil,
                   let workspace, let sourceID, let url = vaultURL, let source = binding,
@@ -1960,13 +1973,12 @@ class CoreBridge {
                   let epoch = args["epoch"] as? UInt64, epoch != 0 else {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
-            guard selection == selectionID, requestedHost == host,
-                  let activeSession, handle == activeSession.handle,
-                  epoch == activeSession.epoch else { result(false); return }
-            // Rust has revoked this exact result. Clear only its platform view;
-            // do not lock other sessions that may have been created meanwhile.
-            let status = sessionLock(full: false)
-            if status == KL_OK { result(true) } else { result(failure(NativeCoreFailure(status: status))) }
+            guard requestedHost == host else { result(false); return }
+            let observed = selection == selectionID && handle == activeSession?.handle && epoch == activeSession?.epoch
+            var matched = false
+            let status = kl_scoped_session_withdraw(host, KlSessionToken(handle: handle, epoch: epoch), observed,
+                Self.lockEffect, Unmanaged.passUnretained(self).toOpaque(), &matched)
+            if status == KL_OK { result(matched) } else { result(failure(NativeCoreFailure(status: status))) }
         case "endRestoreUnlockScope":
             let keys = Set(args.keys)
             guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),

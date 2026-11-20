@@ -227,6 +227,13 @@ uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t 
     KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_close_source_grants(KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
+/* Gate installation of session grants on confirmed prior withdrawal. */
+uint32_t kl_scoped_session_admission(uint64_t host);
+/* Observed is the native fact that this exact session owns the active view.
+ * An admitted retry can match after the view has been hidden. Only failed
+ * effects are retried. Matched is false for an unrelated receipt. */
+uint32_t kl_scoped_session_withdraw(uint64_t host, KlSessionToken token, bool observed,
+    KlWindowLockEffect effect, void *context, bool *matched);
 /* Final disposal of a native window. Returns an unconfirmed withdrawal even
  * when the Core host was successfully destroyed. */
 uint32_t kl_scoped_window_destroy(uint64_t host, KlWindowLockEffect effect, void *context);

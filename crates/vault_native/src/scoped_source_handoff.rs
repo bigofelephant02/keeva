@@ -1,5 +1,5 @@
 //! Selection ownership for hosts that supply an OS-scoped file capability.
-use crate::{Status, adopt_vault_source, destroy_host, guard, hosts};
+use crate::{KlSessionToken, Status, adopt_vault_source, destroy_host, guard, hosts};
 use std::{
     collections::BTreeMap,
     ffi::c_void,
@@ -354,6 +354,83 @@ enum LockEffect {
 
 type LockCallback = unsafe extern "C" fn(*mut c_void, u32) -> u32;
 
+struct SessionWithdrawal {
+    token: (u64, u64),
+    remaining: Vec<LockEffect>,
+    busy: bool,
+}
+
+static SESSION_WITHDRAWALS: Mutex<BTreeMap<u64, SessionWithdrawal>> = Mutex::new(BTreeMap::new());
+
+fn confirm_session_withdrawal(host: u64) {
+    SESSION_WITHDRAWALS.lock().unwrap_or_else(|e| e.into_inner()).remove(&host);
+}
+
+/// Native handles belonging to a new session may be installed only after the
+/// previous withdrawal completed or the source was replaced with confirmation.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_scoped_session_admission(host: u64) -> u32 {
+    guard(|| {
+        if SESSION_WITHDRAWALS.lock().map_err(|_| Status::Internal)?.contains_key(&host) {
+            return Err(Status::CommitUncertain);
+        }
+        Ok(())
+    })
+}
+
+/// Release an already revoked Rust session's native effects. A retry uses the
+/// exact receipt even after the native view has been hidden.
+/// # Safety
+/// `matched` is writable. The effect uses the owner-thread contract of window lock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_session_withdraw(
+    host: u64, token: KlSessionToken, observed: bool, effect: Option<LockCallback>,
+    context: *mut c_void, matched: *mut bool,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(effect) = effect else { return Status::InvalidArgument as u32; };
+        if matched.is_null() || host == 0 || token.handle == 0 || token.epoch == 0 {
+            return Status::InvalidArgument as u32;
+        }
+        unsafe { matched.write(false) };
+        let token = (token.handle, token.epoch);
+        let mut remaining = {
+            let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else { return Status::Internal as u32; };
+            let entry = match pending.entry(host) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) if observed => {
+                    let mut effects = Vec::new();
+                    session_grants(&mut |step| effects.push(step));
+                    effects.extend([LockEffect::HideSession, LockEffect::ClearClipboard]);
+                    entry.insert(SessionWithdrawal { token, remaining: effects, busy: false })
+                }
+                std::collections::btree_map::Entry::Vacant(_) => return 0,
+            };
+            if entry.token != token { return 0; }
+            unsafe { matched.write(true) };
+            if entry.busy { return Status::CommitUncertain as u32; }
+            entry.busy = true;
+            std::mem::take(&mut entry.remaining)
+        };
+        let mut failure = 0;
+        remaining.retain(|step| {
+            let status = unsafe { effect(context, *step as u32) };
+            if failure == 0 { failure = status; }
+            status != 0
+        });
+        let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else { return Status::Internal as u32; };
+        if let Some(entry) = pending.get_mut(&host).filter(|entry| entry.token == token) {
+            if failure == 0 {
+                pending.remove(&host);
+            } else {
+                entry.remaining = remaining;
+                entry.busy = false;
+            }
+        }
+        failure
+    }).unwrap_or(Status::Internal as u32)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_scoped_release_status(status: u32) -> u32 {
     if status == Status::InvalidHandle as u32 {
@@ -451,7 +528,9 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
     if clipboard != 0 {
         return clipboard;
     }
-    kl_scoped_selection_commit(ticket, source, current)
+    let status = kl_scoped_selection_commit(ticket, source, current);
+    if status == 0 { confirm_session_withdrawal(current); }
+    status
 }
 
 /// A full lock fences every in-flight selection and clears all sessions. An
@@ -492,7 +571,9 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
             run(LockEffect::HideSession);
             run(LockEffect::ClearClipboard);
         });
-        kl_scoped_withdrawal_outcome(locked, withdrawal, 0)
+        let status = kl_scoped_withdrawal_outcome(locked, withdrawal, 0);
+        if full && status == 0 { confirm_session_withdrawal(host); }
+        status
     })
     .unwrap_or(Status::Internal as u32)
 }
@@ -759,6 +840,7 @@ struct Departure {
 static PENDING_RETIREMENTS: Mutex<BTreeMap<u64, Departure>> = Mutex::new(BTreeMap::new());
 
 pub(crate) fn forget_host(host: u64) {
+    confirm_session_withdrawal(host);
     PENDING_RETIREMENTS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -863,6 +945,7 @@ fn retire_source(
         attempt.busy = false;
         *entry = attempt;
     }
+    if failure == 0 && native { confirm_session_withdrawal(host); }
     Ok(failure)
 }
 

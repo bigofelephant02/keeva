@@ -219,6 +219,24 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_revoke(next) == KL_OK)
     let previous = try host()
     defer { _ = kl_host_destroy(previous) }
+    let receipt = KlSessionToken(handle: 1, epoch: 1)
+    var matched = false
+    var hidden = false
+    try check(kl_scoped_session_withdraw(previous, receipt, true, { context, step in
+        if step == UInt32(KL_LOCK_HIDE_SESSION) { context?.assumingMemoryBound(to: Bool.self).pointee = true }
+        return step == UInt32(KL_LOCK_CLIPBOARD) ? UInt32(KL_STORAGE_UNAVAILABLE) : UInt32(KL_OK)
+    }, &hidden, &matched) == KL_STORAGE_UNAVAILABLE && matched && hidden)
+    try check(kl_scoped_session_admission(previous) == KL_COMMIT_UNCERTAIN)
+    let unrelated = KlSessionToken(handle: receipt.handle, epoch: receipt.epoch + 1)
+    try check(kl_scoped_session_withdraw(previous, unrelated, false, { _, _ in
+        fatalError("an unrelated receipt cannot release pending effects")
+    }, nil, &matched) == KL_OK && !matched)
+    var retries = 0
+    try check(kl_scoped_session_withdraw(previous, receipt, false, { context, step in
+        context?.assumingMemoryBound(to: Int.self).pointee += 1
+        return step == UInt32(KL_LOCK_CLIPBOARD) ? UInt32(KL_OK) : UInt32(KL_INTERNAL)
+    }, &retries, &matched) == KL_OK && matched && retries == 1)
+    try check(kl_scoped_session_admission(previous) == KL_OK)
     let identity = Array(repeating: UInt8(1), count: 32)
     let wrong = Array(repeating: UInt8(2), count: 32)
     var revoked: UInt64 = 0, cancelledHost: UInt64 = 0
