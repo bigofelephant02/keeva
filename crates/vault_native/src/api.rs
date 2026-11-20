@@ -2313,7 +2313,10 @@ impl BridgePreferencePresentation {
         directory: String,
         purpose: BridgePreferenceReadPurpose,
         legacy: impl Fn() -> DartFnFuture<Option<String>>,
-        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
+        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>
+            + Send
+            + Sync
+            + 'static,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -2329,17 +2332,28 @@ impl BridgePreferencePresentation {
             super::app_preferences::load(directory, Some(&legacy))?
                 .ok_or(BridgeReadError::StorageUnavailable)?;
         }
+        let apply: super::app_preferences::ApplyEffect = std::sync::Arc::new(apply);
         let snapshot = presentation
             .flush(
                 directory,
                 &mut effects,
-                apply,
+                |effect, value| apply(effect, value),
                 manages_clipboard,
                 presents_preferences,
                 has_legacy_navigation,
             )
-            .await?;
-        snapshot.for_read(purpose)
+            .await;
+        if let Some(task) = effects.resume_after_reply(
+            directory.to_owned(),
+            presentation.clone(),
+            apply,
+            manages_clipboard,
+            presents_preferences,
+            has_legacy_navigation,
+        ) {
+            std::mem::drop(flutter_rust_bridge::spawn(task));
+        }
+        snapshot?.for_read(purpose)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2348,7 +2362,10 @@ impl BridgePreferencePresentation {
         directory: String,
         value: BridgeAppPreferences,
         committed: impl Fn() -> DartFnFuture<()>,
-        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
+        apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>
+            + Send
+            + Sync
+            + 'static,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -2356,18 +2373,30 @@ impl BridgePreferencePresentation {
         let mut effects = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
-        presentation
+        let apply: super::app_preferences::ApplyEffect = std::sync::Arc::new(apply);
+        let result = presentation
             .write(
                 directory,
                 &mut effects,
                 value,
                 committed,
-                apply,
+                |effect, value| apply(effect, value),
                 manages_clipboard,
                 presents_preferences,
                 has_legacy_navigation,
             )
-            .await
+            .await;
+        if let Some(task) = effects.resume_after_reply(
+            directory.to_owned(),
+            presentation.clone(),
+            apply,
+            manages_clipboard,
+            presents_preferences,
+            has_legacy_navigation,
+        ) {
+            std::mem::drop(flutter_rust_bridge::spawn(task));
+        }
+        result
     }
 }
 

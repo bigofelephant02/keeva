@@ -10,7 +10,7 @@ use crate::{
 };
 use futures::{
     channel::oneshot,
-    future::{BoxFuture, Either, select},
+    future::{BoxFuture, Either, FutureExt, Shared, select},
     lock::Mutex as AsyncMutex,
 };
 use serde::{Deserialize, Serialize};
@@ -148,7 +148,7 @@ fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Presentation {
     presented: Arc<Mutex<Option<Preferences>>>,
 }
@@ -160,7 +160,26 @@ pub(crate) struct PlatformEffects {
 
 struct InFlightEffect {
     operation: PlatformEffect,
-    reply: BoxFuture<'static, bool>,
+    reply: Shared<BoxFuture<'static, bool>>,
+    identity: Arc<()>,
+    resume: Option<Resume>,
+    watching: bool,
+}
+
+pub(crate) type ApplyEffect =
+    Arc<dyn Fn(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool> + Send + Sync>;
+
+struct Resume {
+    presentation: Presentation,
+    apply: ApplyEffect,
+    manages_clipboard: bool,
+    presents_preferences: bool,
+    has_legacy_navigation: bool,
+}
+
+struct Watch {
+    identity: Arc<()>,
+    reply: Shared<BoxFuture<'static, bool>>,
 }
 
 enum PlatformEffect {
@@ -185,8 +204,97 @@ impl PlatformEffects {
         operation: PlatformEffect,
         reply: BoxFuture<'static, bool>,
     ) {
-        self.active
-            .insert(directory.to_owned(), InFlightEffect { operation, reply });
+        self.active.insert(
+            directory.to_owned(),
+            InFlightEffect {
+                operation,
+                reply: reply.shared(),
+                identity: Arc::new(()),
+                resume: None,
+                watching: false,
+            },
+        );
+    }
+
+    fn watch(&mut self, directory: &Path, resume: Resume) -> Option<Watch> {
+        let active = self.active.get_mut(directory)?;
+        // Use the latest presentation and transport if a subsequent request
+        // arrived while the original platform call was still outstanding.
+        active.resume = Some(resume);
+        if active.watching {
+            return None;
+        }
+        active.watching = true;
+        Some(Watch {
+            identity: active.identity.clone(),
+            reply: active.reply.clone(),
+        })
+    }
+
+    pub(crate) fn resume_after_reply(
+        &mut self,
+        directory: PathBuf,
+        presentation: Presentation,
+        apply: ApplyEffect,
+        manages_clipboard: bool,
+        presents_preferences: bool,
+        has_legacy_navigation: bool,
+    ) -> Option<BoxFuture<'static, ()>> {
+        let watch = self.watch(
+            &directory,
+            Resume {
+                presentation,
+                apply,
+                manages_clipboard,
+                presents_preferences,
+                has_legacy_navigation,
+            },
+        )?;
+        Some(Box::pin(resume_pending(&COMMANDS, directory, watch)))
+    }
+}
+
+async fn resume_pending(
+    commands: &AsyncMutex<PlatformEffects>,
+    directory: PathBuf,
+    mut watch: Watch,
+) {
+    loop {
+        watch.reply.await;
+        let mut effects = commands.lock().await;
+        let Some(active) = effects
+            .active
+            .get_mut(&directory)
+            .filter(|active| Arc::ptr_eq(&active.identity, &watch.identity))
+        else {
+            return;
+        };
+        let Some(mut resume) = active.resume.take() else {
+            return;
+        };
+        let result = resume
+            .presentation
+            .flush(
+                &directory,
+                &mut effects,
+                |effect, value| (resume.apply)(effect, value),
+                resume.manages_clipboard,
+                resume.presents_preferences,
+                resume.has_legacy_navigation,
+            )
+            .await;
+        if result.is_err() {
+            // Leave the original in-flight operation available for a later
+            // command to reconcile after the storage error is cleared.
+            if let Some(active) = effects.active.get_mut(&directory) {
+                active.watching = false;
+            }
+            return;
+        }
+        let Some(next) = effects.watch(&directory, resume) else {
+            return;
+        };
+        watch = next;
     }
 }
 
@@ -238,10 +346,10 @@ impl Presentation {
                 read_stored(directory)?.ok_or(Error::NotFound)?
             };
             let value = stored.value;
-            if let Some(in_flight) = effects.active.get_mut(directory) {
+            if let Some(in_flight) = effects.active.get(directory) {
                 // Keep ownership of the original future after a timeout. No
                 // replacement can reach the platform until this reply settles.
-                let Some(confirmed) = wait_for_reply(in_flight.reply.as_mut(), effects.wait).await
+                let Some(confirmed) = wait_for_reply(in_flight.reply.clone(), effects.wait).await
                 else {
                     return Ok(BridgePreferenceSnapshot {
                         value,
@@ -723,6 +831,81 @@ mod tests {
         .unwrap();
         assert!(confirmed.confirmed);
         assert_eq!(calls.get(), 1);
+    }
+
+    #[test]
+    fn a_late_reply_resumes_the_latest_presentation_without_another_request() {
+        use futures::executor::block_on;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
+        save(path, Preferences::default()).unwrap();
+        let (settle, reply) = oneshot::channel();
+        let commands = AsyncMutex::new(PlatformEffects {
+            wait: Duration::ZERO,
+            ..PlatformEffects::new()
+        });
+        let calls = Arc::new(AtomicUsize::new(0));
+        block_on(async {
+            let mut effects = commands.lock().await;
+            effects.start(
+                path,
+                PlatformEffect::Cleanup(BridgePreferenceEffect::ClearClipboard, 1),
+                Box::pin(async move { reply.await.unwrap_or(false) }),
+            );
+            let watch = effects
+                .watch(
+                    path,
+                    Resume {
+                        presentation: Presentation::default(),
+                        apply: Arc::new(|_, _| panic!("old presentation must be superseded")),
+                        manages_clipboard: true,
+                        presents_preferences: false,
+                        has_legacy_navigation: false,
+                    },
+                )
+                .unwrap();
+
+            let latest = Preferences {
+                clipboard_seconds: 60,
+                ..Preferences::default()
+            };
+            save(path, latest).unwrap();
+            let counted = calls.clone();
+            assert!(
+                effects
+                    .watch(
+                        path,
+                        Resume {
+                            presentation: Presentation::default(),
+                            apply: Arc::new(move |effect, value| {
+                                assert!(matches!(effect, BridgePreferenceEffect::ClearClipboard));
+                                assert_eq!(value.clipboard_seconds, 60);
+                                counted.fetch_add(1, Ordering::Relaxed);
+                                Box::pin(std::future::ready(true))
+                            }),
+                            manages_clipboard: true,
+                            presents_preferences: false,
+                            has_legacy_navigation: false,
+                        }
+                    )
+                    .is_none()
+            );
+            drop(effects);
+            settle.send(true).unwrap();
+            resume_pending(&commands, path.to_owned(), watch).await;
+        });
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        assert!(
+            read_stored(path)
+                .unwrap()
+                .unwrap()
+                .effects
+                .clear_clipboard
+                .is_none()
+        );
     }
 
     #[test]
