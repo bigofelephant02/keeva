@@ -340,6 +340,22 @@ pub(crate) fn name(directory: &Path, reference: &str, title: String) -> Result<(
 pub(crate) static GRANTS: futures::lock::Mutex<()> =
     futures::lock::Mutex::new(());
 
+pub(crate) async fn retry_available_retirements<F, R>(directory: String, release: F)
+where
+    F: Fn(String) -> R,
+    R: Future<Output = bool>,
+{
+    let Some(_guard) = GRANTS.try_lock() else {
+        return;
+    };
+    let path = Path::new(&directory);
+    let Ok(_process_guard) = lock_grants(path) else {
+        return;
+    };
+    // Failed or unconfirmed cleanup stays in the durable journal.
+    let _ = finish_retirements(path, release).await;
+}
+
 pub(crate) async fn finish_retirements<F, R>(directory: &Path, release: F) -> Result<(), Error>
 where
     F: Fn(String) -> R,

@@ -2589,15 +2589,15 @@ pub async fn read_recent_vault_history(
     directory: String,
     releases_grants: bool,
     legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
-    release: impl Fn(String) -> DartFnFuture<bool>,
+    release: impl Fn(String) -> DartFnFuture<bool> + Send + 'static,
 ) -> Result<Vec<BridgeRecentVault>, BridgeReadError> {
-    let directory = std::path::Path::new(&directory);
     if releases_grants {
-        let _guard = super::recent_vaults::GRANTS.lock().await;
-        let _process_guard = super::recent_vaults::lock_grants(directory)?;
-        super::recent_vaults::finish_retirements(directory, release).await?;
+        // Listing the current index never needs an old grant's release receipt.
+        std::mem::drop(flutter_rust_bridge::spawn(
+            super::recent_vaults::retry_available_retirements(directory.clone(), release),
+        ));
     }
-    super::recent_vaults::read_with_legacy(directory, legacy)
+    super::recent_vaults::read_with_legacy(directory.as_ref(), legacy)
         .await?
         .ok_or(BridgeReadError::StorageUnavailable)
 }
