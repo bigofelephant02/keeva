@@ -101,19 +101,13 @@ Future<frb.BridgeHistoryPage> readHistoryPage(
     );
     _current(isCurrent);
     _identity(page.epoch, page.revision, session, revision);
-    final total = historyTransportInt(page.total);
-    if (historyTransportInt(page.offset) != offset ||
-        page.history.length > limit ||
-        offset > total ||
-        page.history.length != (total - offset).clamp(0, limit) ||
-        offset + page.history.length > total ||
-        page.history.map((x) => x.index).toSet().length != page.history.length)
-      throw StateError('Invalid bounded history page');
+    historyTransportInt(page.total);
+    if (historyTransportInt(page.offset) != offset) {
+      throw StateError('History reply does not match the requested offset');
+    }
     for (final item in page.history) {
-      if (historyTransportInt(item.index) >= total ||
-          historyTransportInt(item.fields) > 256 ||
-          (item.modified != null && utf8.encode(item.modified!).length > 4096))
-        throw StateError('Invalid history summary');
+      historyTransportInt(item.index);
+      historyTransportInt(item.fields);
       historyTransportInt(item.attachments);
     }
     return page;
@@ -141,12 +135,9 @@ Future<frb.BridgeHistoryDetail> readHistoryDetail(
     );
     _current(isCurrent);
     _identity(detail.epoch, detail.revision, session, revision);
-    if (detail.index != BigInt.from(index) ||
-        detail.fields.length > 256 ||
-        detail.fields.map((x) => x.name).toSet().length !=
-            detail.fields.length ||
-        detail.fields.any((x) => utf8.encode(x.name).length > 4096))
-      throw StateError('Invalid bounded history detail');
+    if (detail.index != BigInt.from(index)) {
+      throw StateError('History reply does not match the requested version');
+    }
     return detail;
   });
 }

@@ -14,10 +14,7 @@ import 'flutter_test_config.dart';
 
 class HistoryReadApi extends SyntheticRustApi {
   int epoch = 1, revision = 7;
-  bool badOffset = false,
-      badIndex = false,
-      badAttachment = false,
-      duplicate = false;
+  bool badOffset = false, badIndex = false, badAttachment = false;
   String value = 'synthetic protected history';
   String expectedFieldName = 'Password';
   frb.BridgeReadError? failure;
@@ -63,7 +60,7 @@ class HistoryReadApi extends SyntheticRustApi {
           i--
         )
           frb.BridgeHistorySummary(
-            index: BigInt.from(duplicate ? 2 : i),
+            index: BigInt.from(i),
             modified: null,
             fields: BigInt.two,
             attachments: BigInt.one,
@@ -330,9 +327,12 @@ void main() {
     api.badOffset = true;
     await expectLater(page(0), throwsA(isA<PlatformException>()));
   });
-  test('duplicate raw history indices are rejected', () async {
-    api.duplicate = true;
-    await expectLater(page(0), throwsA(isA<PlatformException>()));
+  test('Rust rejection of invalid history indices is shown as a conflict', () async {
+    api.failure = frb.BridgeReadError.conflict;
+    await expectLater(
+      page(0),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_10')),
+    );
   });
   test('different history detail index cannot leak another version', () async {
     api.badIndex = true;

@@ -270,6 +270,8 @@ pub trait VaultDocument: Send {
     fn encode(&self, _credentials: UnlockCredentials<'_>) -> Result<Vec<u8>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    /// Newest versions first. The stable index of each item is its position
+    /// in the underlying history, from zero for the oldest version.
     fn history_page(
         &self,
         _id: &str,
@@ -1425,6 +1427,23 @@ impl CoreHost {
         }
         self.query_document(token, |model, revision| {
             let (total, history) = model.history_page(id, offset, limit)?;
+            let remaining = total.saturating_sub(offset);
+            if history.len() as u64 != remaining.min(u64::from(limit)) {
+                return Err(CoreError::Conflict);
+            }
+            for (position, version) in history.iter().enumerate() {
+                if version.index != remaining - 1 - position as u64 {
+                    return Err(CoreError::Conflict);
+                }
+                if version.fields > 256
+                    || version
+                        .modified
+                        .as_ref()
+                        .is_some_and(|value| value.len() > 4096)
+                {
+                    return Err(CoreError::ResourceLimit);
+                }
+            }
             Ok(vault_domain::HistoryPage {
                 epoch: token.epoch,
                 revision,
@@ -1448,11 +1467,19 @@ impl CoreHost {
             if revision != expected {
                 return Err(CoreError::Conflict);
             }
+            let fields = model.history_fields(id, index)?;
+            if fields.len() > 256 || fields.iter().any(|field| field.name.len() > 4096) {
+                return Err(CoreError::ResourceLimit);
+            }
+            let mut names = std::collections::HashSet::with_capacity(fields.len());
+            if fields.iter().any(|field| !names.insert(field.name.as_str())) {
+                return Err(CoreError::Conflict);
+            }
             Ok(vault_domain::HistoryDetail {
                 epoch: token.epoch,
                 revision,
                 index,
-                fields: model.history_fields(id, index)?,
+                fields,
             })
         })
     }
@@ -1826,12 +1853,74 @@ mod tests {
         fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             Ok((0, vec![]))
         }
+
+        fn history_page(
+            &self,
+            id: &str,
+            _: u64,
+            _: u32,
+        ) -> Result<(u64, Vec<vault_domain::HistorySummary>), CoreError> {
+            let indices: &[u64] = match id {
+                "valid" => &[2, 1],
+                "short" => &[2],
+                "duplicate" => &[2, 2],
+                "skipped" => &[2, 0],
+                "reordered" => &[1, 2],
+                _ => return Err(CoreError::NotFound),
+            };
+            Ok((
+                3,
+                indices
+                    .iter()
+                    .map(|&index| vault_domain::HistorySummary {
+                        index,
+                        modified: None,
+                        fields: 1,
+                        attachments: 0,
+                    })
+                    .collect(),
+            ))
+        }
+
+        fn history_fields(&self, _: &str, _: u64) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+            Ok(vec![
+                vault_domain::EntryField {
+                    name: "Title".into(),
+                    protected: false,
+                    empty: false,
+                },
+                vault_domain::EntryField {
+                    name: "Title".into(),
+                    protected: false,
+                    empty: true,
+                },
+            ])
+        }
     }
     struct Codec(Arc<AtomicUsize>);
     impl VaultCodec for Codec {
         fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
             Ok(Box::new(Document(self.0.clone())))
         }
+    }
+
+    #[test]
+    fn history_rejects_inconsistent_version_pages_and_details_in_core() {
+        let host = CoreHost::default();
+        let token = host
+            .unlock(&Codec(Arc::new(AtomicUsize::new(0))), b"synthetic", "synthetic")
+            .unwrap();
+        assert!(host.history_page(token, "valid", 0, 2).is_ok());
+        for id in ["short", "duplicate", "skipped", "reordered"] {
+            assert_eq!(
+                host.history_page(token, id, 0, 2).err(),
+                Some(CoreError::Conflict)
+            );
+        }
+        assert_eq!(
+            host.history_detail(token, "valid", 2, 0).err(),
+            Some(CoreError::Conflict)
+        );
     }
 
     struct BlockingQueryCodec {
