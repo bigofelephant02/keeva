@@ -160,10 +160,13 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     this.platformEntryMetadata,
     this.vaultNavigationStore,
     SafeWriteAccess Function()? writeAccess,
+    ReadSavePolicy? readSavePolicy,
     Future<bool> Function(int?, bool Function())? authorizeWrite,
     this.editingGrant,
     this.onWriteAuthorizationChanged,
-  }) : _writeAccess = writeAccess, _authorizeWrite = authorizeWrite;
+  }) : _writeAccess = writeAccess,
+       _readSavePolicy = readSavePolicy,
+       _authorizeWrite = authorizeWrite;
   final EntryMetadataStore? platformEntryMetadata;
   final VaultNavigationStore? vaultNavigationStore;
 
@@ -197,6 +200,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   final SafeWriteAccess Function()? _writeAccess;
+  final ReadSavePolicy? _readSavePolicy;
   final EditingAuthorizationAccess? editingGrant;
   final Future<bool> Function(int?, bool Function())? _authorizeWrite;
   Future<bool> Function()? get authorizeWrite {
@@ -281,6 +285,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     session,
     mutation,
     access: _newWriter,
+    readPolicy: _readPolicy,
     expectedRevision: expectedRevision,
     grant: editingGrant,
     isCurrent: () => active && isCurrent(),
@@ -458,7 +463,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
         selection: editingGrant == null ? null : session.selection,
         grant: WorkspaceGrantPort(editingGrant, session),
         open: () => (writer ??= _requireWriteAccess()()).scope(session),
-        policy: () async => writer!.readPolicy(),
+        policy: () async => _readPolicy(),
         close: () async {
           await writer?.close(session);
         },
@@ -631,6 +636,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       expectedRevision: expectedRevision,
       isCurrent: current,
       access: access(),
+      readPolicy: _readPolicy,
       grant: editingGrant,
     );
     if (current()) onWriteAuthorizationChanged?.call(true);
@@ -748,6 +754,12 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       save: saveRevision,
       onAccepted: onAccepted,
     );
+  }
+
+  FutureOr<core.BridgeSafeSavePolicy> _readPolicy() {
+    final policy = _readSavePolicy;
+    if (policy == null) throw StateError('Save preferences are not bound to this workspace');
+    return policy();
   }
 
   SafeWriteAccess _newWriter() =>

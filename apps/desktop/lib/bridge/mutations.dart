@@ -5,13 +5,14 @@ import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_authorization.dart' show WorkspaceGrantPort;
 import 'editing_state.dart';
-import 'safe_save.dart' show saveError;
+import 'safe_save.dart' show ReadSavePolicy, saveError;
 import 'session_write_state.dart' show workspaceGrantException;
 
 Future<frb.BridgeSaveState> submitWorkspaceMutation(
   BridgeUnlockState session,
   frb.BridgeWorkspaceMutation mutation, {
   required SafeWriteAccess Function() access,
+  required ReadSavePolicy readPolicy,
   required bool Function() isCurrent,
   bool Function()? canDispatch,
   int? expectedRevision,
@@ -53,7 +54,7 @@ Future<frb.BridgeSaveState> submitWorkspaceMutation(
       },
       policy: () async {
         try {
-          return await writer!.readPolicy();
+          return await readPolicy();
         } on UnimplementedError catch (error) {
           unavailable = error;
           return null;

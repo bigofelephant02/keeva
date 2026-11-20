@@ -625,6 +625,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       platformEntryMetadata: services.entryMetadataStore,
       vaultNavigationStore: services.vaultNavigationStore,
       writeAccess: writeAccess,
+      readSavePolicy: preferences.readSavePolicy,
       editingGrant: services.editingAuthorizationAccess,
       authorizeWrite: (revision, commandCurrent) => authorizeSelectedEditing(
         expectedRevision: revision,
@@ -1699,7 +1700,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         error = null;
       });
       final services = ref.read(platformServicesProvider);
-      final preferences = ref.read(appPreferencesProvider.notifier);
       PlatformException? recoveryEditingReadFailure;
 
       try {
@@ -1709,7 +1709,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           prepareSource: (selected, _) => bindScopedUnlockSource(
             services: services,
             isCurrent: () => sourceSelection == selected,
-            readSavePolicy: preferences.readSavePolicy,
             bindWorkspace: (receipt, current, writeAccess) => createWorkspaceAccess(
               receipt.session,
               () => mounted && current(),

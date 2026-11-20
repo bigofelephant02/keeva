@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:keeplune/application/app_entry.dart';
-import 'package:keeplune/bridge/editing_authorization.dart';
+import 'package:keeplune/bridge/editing_state.dart' show BridgeUnlockState;
 import 'package:keeplune/bridge/safe_save.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
 import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
@@ -19,6 +19,7 @@ import 'package:keeplune/platform/contracts.dart' show VaultLocation;
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/core_runtime.dart';
 import 'package:keeplune/platform/document_files.dart';
+import 'package:keeplune/platform/editing_authorization_access.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
 
@@ -35,6 +36,33 @@ class _AttachmentChannel extends MethodChannel {
       'syntheticTarget': target,
     });
   }
+}
+
+class _ObservedAuthorization implements EditingAuthorizationAccess {
+  _ObservedAuthorization(this.access);
+
+  final EditingAuthorizationAccess access;
+  int selections = 0;
+
+  @override
+  Future<EditingAuthorizationSelection?> select(
+    String selection,
+    BridgeUnlockState? session,
+  ) {
+    selections++;
+    return access.select(selection, session);
+  }
+
+  @override
+  Future<bool> adopt(
+    String selection,
+    String ticket,
+    core.BridgeEditingAuthorization receipt,
+  ) => access.adopt(selection, ticket, receipt);
+
+  @override
+  Future<bool> close(int registration, {required bool complete}) =>
+      access.close(registration, complete: complete);
 }
 
 Future<void> _runClient(
@@ -223,7 +251,6 @@ void main() {
         );
         final access = platform.documentRecoverySaveAccess!(
           unlocked.writer!,
-          () => policy,
         ) as ChannelSafeWriteAccess;
         final request = (await access.scope(unlocked.session)).request;
         final backupRoot = await Directory(
@@ -369,7 +396,6 @@ void main() {
       );
       final access = platform.documentEditingSaveAccess!(
         unlocked.writer!,
-        () => policy,
       ) as ChannelSafeWriteAccess;
       final request = (await access.scope(unlocked.session)).request;
       final attachment = File('${appData.parent.path}/synthetic.bin');
@@ -419,7 +445,7 @@ void main() {
       );
       expect(draft.state.phase, core.BridgeSavePhase.dirty);
       expect(await file.readAsBytes(), original);
-      final authorization = platform.editingAuthorizationAccess!;
+      final authorization = _ObservedAuthorization(platform.editingAuthorizationAccess!);
       expect((await Process.run('attrib.exe', ['+R', file.path])).exitCode, 0);
       try {
         await expectLater(
@@ -432,23 +458,15 @@ void main() {
           0,
         );
       }
-      var renewals = 0;
       final saved = await safeSaveVault(
         unlocked.session,
         expectedRevision: 1,
         access: access,
+        readPolicy: () => policy,
         isCurrent: () => true,
-        renewAuthorization: (_) {
-          renewals++;
-          return authorizeVaultEditing(
-            access: authorization,
-            selection: file.path,
-            session: unlocked.session,
-            isCurrent: () => true,
-          );
-        },
+        grant: authorization,
       );
-      expect(renewals, 1);
+      expect(authorization.selections, 1);
       expect(saved.phase, core.BridgeSavePhase.clean);
       await expectLater(
         core.safeSave(

@@ -168,8 +168,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       backupLocation: WindowsBackupLocationAccess(
         directory: () => _entryMetadataDirectory(channel),
       ),
-      documentWriter: (writer, policy) =>
-          ChannelSafeWriteAccess(channel, policy, expectedWriter: writer),
+      documentWriter: (writer) =>
+          ChannelSafeWriteAccess(channel, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
       systemLockEventsAvailable: true,
       workspaceWindow: ChannelWorkspaceWindow(window),
@@ -277,8 +277,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       systemLockEvents: window.systemLockEvents,
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: channelTotpQrImages(channel, dropTarget: MacosQrDropTarget.new),
-      safeWriteAccess: (readPolicy) =>
-          MacosSafeWriteAccess(channel, readPolicy),
+      safeWriteAccess: () => MacosSafeWriteAccess(channel),
       vaultCreationAccess: ChannelVaultCreationAccess(
         channel,
         bindLocation: files.prepareCandidate,

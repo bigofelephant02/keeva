@@ -1,10 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
 import '../src/rust/api.dart' as core;
-import '../src/rust/api.dart' show BridgeSafeSavePolicy, BridgeSafeSaveRequest;
+import '../src/rust/api.dart' show BridgeSafeSaveRequest;
 import 'attachment_staging_access.dart';
 
 class SafeWriteScope {
@@ -63,8 +61,6 @@ core.BridgeAttachmentRetirementScope attachmentRetirementScope(
 
 /// The platform lends existing file authority to a Rust transaction.
 abstract interface class SafeWriteAccess {
-  ReadSavePolicy get readPolicy;
-
   Future<SafeWriteScope> scope(BridgeUnlockState session);
 
   /// Releases temporary authority owned by this access object. Session-owned
@@ -88,29 +84,20 @@ AttachmentWriteAccess requireAttachmentWriteAccess(SafeWriteAccess? access) {
   throw UnimplementedError('Attachment staging access is not configured for this host');
 }
 
-typedef ReadSavePolicy = FutureOr<BridgeSafeSavePolicy> Function();
-
-typedef DocumentSaveAccessFactory = SafeWriteAccess Function(
-  int writer,
-  ReadSavePolicy readPolicy,
-);
+typedef DocumentSaveAccessFactory = SafeWriteAccess Function(int writer);
 
 abstract interface class AttachmentWriteAccess implements SafeWriteAccess {
   Future<AttachmentStagingAccess> attachmentStaging(BridgeUnlockState session);
 }
 
-typedef SessionSaveAccessFactory = SafeWriteAccess Function(
-  ReadSavePolicy readPolicy,
-);
+typedef SessionSaveAccessFactory = SafeWriteAccess Function();
 
 class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefresh {
-  const ChannelSafeWriteAccess(this.channel, this.readPolicy, {this.expectedWriter});
+  const ChannelSafeWriteAccess(this.channel, {this.expectedWriter});
 
   final int? expectedWriter;
 
   final MethodChannel channel;
-  @override
-  final ReadSavePolicy readPolicy;
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {

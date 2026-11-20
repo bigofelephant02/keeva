@@ -164,15 +164,12 @@ class LinuxDocumentFiles
 /// Linux keeps the original path after replacement, with no bookmark refresh.
 class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
   LinuxDocumentSafeWriteAccess(
-    this.writer,
-    this.readPolicy, {
+    this.writer, {
     this.channel = LinuxDocumentFiles._channel,
   });
 
   final MethodChannel channel;
   final int writer;
-  @override
-  final ReadSavePolicy readPolicy;
   ({int host, int handle, int epoch, String selection})? _owner;
   Future<int?>? _registration;
   Future<void>? _closing;

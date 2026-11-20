@@ -433,7 +433,7 @@ void main() {
       const policy = core.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 4);
       final denied = isA<PlatformException>()
           .having((error) => error.code, 'code', 'write_unavailable');
-      final saveAccess = ChannelSafeWriteAccess(windows, () => policy, expectedWriter: 1);
+      final saveAccess = ChannelSafeWriteAccess(windows, expectedWriter: 1);
       final opened = BridgeUnlockState(
         host: host.toInt(), handle: session.sessionHandle.toInt(),
         epoch: session.epoch.toInt(), editable: false, selection: selection.id,
@@ -450,7 +450,7 @@ void main() {
             sessionHandle: session.sessionHandle, epoch: session.epoch,
             registration: BigInt.one,
           ),
-          policy: const core.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 4),
+          policy: policy,
           expectedRevision: BigInt.zero,
         ),
         throwsA(core.BridgeSaveError.invalidHandle),

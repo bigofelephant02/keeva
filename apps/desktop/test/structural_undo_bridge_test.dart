@@ -9,12 +9,13 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-final macosSafeWriteAccess = MacosSafeWriteAccess(
-  const MethodChannel('dev.keeplune/core'),
-  () async => const frb.BridgeSafeSavePolicy(
-    automaticEnabled: false,
-    retentionLimit: 6,
-  ),
+const macosSafeWriteAccess = MacosSafeWriteAccess(
+  MethodChannel('dev.keeplune/core'),
+);
+
+frb.BridgeSafeSavePolicy readPolicy() => const frb.BridgeSafeSavePolicy(
+  automaticEnabled: false,
+  retentionLimit: 6,
 );
 
 frb.BridgeStructuralHistory history({
@@ -131,6 +132,7 @@ void main() {
         ),
       ),
       access: () => macosSafeWriteAccess,
+      readPolicy: readPolicy,
       isCurrent: () => current,
     );
     return state.revision.toInt();

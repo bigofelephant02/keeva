@@ -8,12 +8,13 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-final macosSafeWriteAccess = MacosSafeWriteAccess(
-  const MethodChannel('dev.keeplune/core'),
-  () async => const frb.BridgeSafeSavePolicy(
-    automaticEnabled: false,
-    retentionLimit: 6,
-  ),
+const macosSafeWriteAccess = MacosSafeWriteAccess(
+  MethodChannel('dev.keeplune/core'),
+);
+
+frb.BridgeSafeSavePolicy readPolicy() => const frb.BridgeSafeSavePolicy(
+  automaticEnabled: false,
+  retentionLimit: 6,
 );
 
 class MutationApi extends SyntheticRustApi {
@@ -142,6 +143,7 @@ void main() {
         session,
         frb.BridgeWorkspaceMutation(entries: operations),
         access: () => macosSafeWriteAccess,
+        readPolicy: readPolicy,
         expectedRevision: 9,
         isCurrent: () => current,
       );
@@ -173,6 +175,7 @@ void main() {
         session,
         frb.BridgeWorkspaceMutation(group: mutation),
         access: () => macosSafeWriteAccess,
+        readPolicy: readPolicy,
         expectedRevision: 9,
         isCurrent: () => current,
       );
@@ -228,6 +231,7 @@ void main() {
           ),
         ),
         access: () => macosSafeWriteAccess,
+        readPolicy: readPolicy,
         expectedRevision: 4,
         isCurrent: () => current,
       );
@@ -255,6 +259,7 @@ void main() {
         session,
         frb.BridgeWorkspaceMutation(content: mutation),
         access: () => macosSafeWriteAccess,
+        readPolicy: readPolicy,
         expectedRevision: 3,
         isCurrent: () => current,
       );
@@ -281,6 +286,7 @@ void main() {
         ),
       ),
       access: () => macosSafeWriteAccess,
+      readPolicy: readPolicy,
       isCurrent: () => current,
     );
     expect(api.endpoint, 'empty');

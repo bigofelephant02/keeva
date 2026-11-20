@@ -15,20 +15,18 @@ import 'package:keeplune/src/rust/frb_generated.dart';
 
 import 'flutter_test_config.dart';
 
-final macosSafeWriteAccess = MacosSafeWriteAccess(
-  const MethodChannel('dev.keeplune/core'),
-  () async => const frb.BridgeSafeSavePolicy(
-    automaticEnabled: false,
-    retentionLimit: 6,
-  ),
+const macosSafeWriteAccess = MacosSafeWriteAccess(
+  MethodChannel('dev.keeplune/core'),
+);
+
+frb.BridgeSafeSavePolicy readPolicy() => const frb.BridgeSafeSavePolicy(
+  automaticEnabled: false,
+  retentionLimit: 6,
 );
 
 class _FailingClose implements SafeWriteAccess {
   _FailingClose(this.access);
   final SafeWriteAccess access;
-
-  @override
-  ReadSavePolicy get readPolicy => access.readPolicy;
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) =>
@@ -303,7 +301,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<frb.BridgeSaveState> save() =>
-      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, isCurrent: () => current);
+      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
   for (final revisionChanged in [false, true]) {
     test('workspace rechecks the revision after renewing write access: changed=$revisionChanged', () async {
       final rust = _RenewalSaveApi();
@@ -318,6 +316,7 @@ void main() {
         session,
         () => current,
         writeAccess: () => macosSafeWriteAccess,
+        readSavePolicy: readPolicy,
         editingGrant: _RenewalGrant(() {
           renewals++;
           if (revisionChanged) rust.observedRevision += BigInt.one;
@@ -406,7 +405,7 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-    final access = LinuxDocumentSafeWriteAccess(17, () => const frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12), channel: linux);
+    final access = LinuxDocumentSafeWriteAccess(17, channel: linux);
     final stale = throwsA(
       isA<PlatformException>().having((error) => error.code, 'code', 'stale'),
     );
@@ -453,7 +452,6 @@ void main() {
       final revoked = outcome.endsWith('revoked');
       final scope = LinuxDocumentSafeWriteAccess(
         17,
-        () => policy,
         channel: linux,
       );
       final saving = safeSaveVault(
@@ -461,6 +459,7 @@ void main() {
         expectedRevision: 4,
         isCurrent: () => current,
         access: outcome.endsWith('close-error') ? _FailingClose(scope) : scope,
+        readPolicy: () => policy,
       );
       if (!revoked && !uncertain && outcome != 'close-error') {
         expect((await saving).savedRevision, BigInt.from(4));
@@ -540,8 +539,7 @@ void main() {
           expect(call.arguments, {'host': 2, 'handle': 1, 'epoch': 1});
           return scope;
         });
-    const policy = frb.BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 6);
-    final access = ChannelSafeWriteAccess(channel, () => policy, expectedWriter: 17);
+    final access = ChannelSafeWriteAccess(channel, expectedWriter: 17);
     expect((await access.scope(session)).request.writer, BigInt.from(17));
     scope['writer'] = 18;
     await expectLater(
@@ -552,15 +550,16 @@ void main() {
   });
 
   test('revocation during settings read prevents the Rust save', () async {
-    final access = MacosSafeWriteAccess(channel, () async {
+    Future<frb.BridgeSafeSavePolicy> readRevokedPolicy() async {
       current = false;
       return const frb.BridgeSafeSavePolicy(
         automaticEnabled: true,
         retentionLimit: 6,
       );
-    });
+    }
     await expectLater(
-      safeSaveVault(session, expectedRevision: 4, access: access, isCurrent: () => current),
+      safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess,
+        readPolicy: readRevokedPolicy, isCurrent: () => current),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
     );
     expect(api.calls, 0);
@@ -639,7 +638,7 @@ void main() {
     expect(refreshed, 0);
   });
   test('captured revision saves and refreshes without reading settings', () async {
-    await safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, isCurrent: () => current);
+    await safeSaveVault(session, expectedRevision: 4, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current);
     expect(api.expected, BigInt.from(4));
     expect(api.revisionReads, 0);
     expect(refreshed, 1);
@@ -648,7 +647,7 @@ void main() {
     'captured revision cannot acknowledge another committed candidate',
     () async {
       await expectLater(
-        safeSaveVault(session, expectedRevision: 3, access: macosSafeWriteAccess, isCurrent: () => current),
+        safeSaveVault(session, expectedRevision: 3, access: macosSafeWriteAccess, readPolicy: readPolicy, isCurrent: () => current),
         throwsA(
           isA<PlatformException>().having(
             (e) => e.code,

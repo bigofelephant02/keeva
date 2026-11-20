@@ -7,6 +7,7 @@ import '../bridge/vault_unlock.dart' show unlockDocumentVault, unlockRecoveredDo
 import 'package:flutter/services.dart';
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart';
+import '../bridge/safe_save.dart' show ReadSavePolicy;
 import '../platform/vault_creation_access.dart';
 import 'vault_workspace_access.dart';
 import 'vault_open_flow.dart';
@@ -109,6 +110,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     this.creationAccess,
     this.recoverySaveAccess,
     this.editingSaveAccess,
+    this.readSavePolicy,
     this.editingAuthorizationAccess,
     required this.resolveConflict,
     this.initializeWorkspace,
@@ -126,9 +128,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     required Future<void> Function(RustVaultWorkspaceAccess) initializeWorkspace,
     required Future<bool> Function(bool Function()) prepareReplacement,
   }) {
-    SafeWriteAccess Function(int)? bind(DocumentSaveAccessFactory? factory) =>
-        factory == null ? null : (writer) => factory(writer, readSavePolicy);
-
     return DocumentVaults(
       files,
       windowSession: windowSession,
@@ -137,8 +136,9 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
       entryMetadataStore: services.entryMetadataStore,
       vaultNavigationStore: services.vaultNavigationStore,
       creationAccess: services.vaultCreationAccess,
-      recoverySaveAccess: bind(services.documentRecoverySaveAccess),
-      editingSaveAccess: bind(services.documentEditingSaveAccess),
+      recoverySaveAccess: services.documentRecoverySaveAccess,
+      editingSaveAccess: services.documentEditingSaveAccess,
+      readSavePolicy: readSavePolicy,
       editingAuthorizationAccess: services.editingAuthorizationAccess,
       resolveConflict: resolveConflict,
       initializeWorkspace: initializeWorkspace,
@@ -147,6 +147,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }
 
   final EditingAuthorizationAccess? editingAuthorizationAccess;
+  final ReadSavePolicy? readSavePolicy;
   final SafeWriteAccess Function(int writer)? recoverySaveAccess;
   final SafeWriteAccess Function(int writer)? editingSaveAccess;
   final Future<void> Function(bool Function() isCurrent) resolveConflict;
@@ -408,6 +409,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
         receipt.session,
         sessionCurrent,
         writeAccess: writeAccess,
+        readSavePolicy: readSavePolicy,
         editingGrant: authorization,
         authorizeWrite: authorization == null ? null : (revision, commandCurrent) => authorizeVaultEditing(
           expectedRevision: revision,

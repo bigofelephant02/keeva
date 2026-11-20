@@ -5,7 +5,7 @@ import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
 import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
-import 'package:keeplune/src/rust/api.dart' show BridgeAttachmentHandoff, BridgeSafeSavePolicy, BridgeSafeSaveRequest;
+import 'package:keeplune/src/rust/api.dart' show BridgeAttachmentHandoff, BridgeSafeSaveRequest;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/draft_attachments.dart';
@@ -56,10 +56,7 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     addTearDown(() => messenger.setMockMethodCallHandler(coreChannel, null));
-    return MacosSafeWriteAccess(
-      channel,
-      () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-    );
+    return MacosSafeWriteAccess(channel);
   }
 
   test('Linux picker and discard use the same session and registration', () async {
@@ -144,7 +141,6 @@ void main() {
       attachments.begin(instance);
       final writer = LinuxDocumentSafeWriteAccess(
         17,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
         channel: channel,
       );
       final staging = attachments.staging(instance, session, () => writer);

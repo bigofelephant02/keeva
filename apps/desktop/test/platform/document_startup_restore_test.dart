@@ -807,10 +807,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: false, retentionLimit: 5),
-      ),
+      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: false, retentionLimit: 5),
     );
     addTearDown(model.dispose);
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -867,10 +865,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-      ),
+      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -900,10 +896,8 @@ void main() {
       windowSession: controller,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => controller.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-      ),
+      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
 
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -969,11 +963,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-        channel: channel,
-      ),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel),
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
 
@@ -1013,8 +1004,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) =>
-          LinuxDocumentSafeWriteAccess(writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12)),
+      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1270,9 +1261,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      recoverySaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer, () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-      ),
+      recoverySaveAccess: LinuxDocumentSafeWriteAccess.new,
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
 
@@ -1438,11 +1428,8 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(
-        writer,
-        () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-        channel: channel,
-      ),
+      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel),
+      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
@@ -1602,7 +1589,7 @@ void main() {
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
         documentEditingSaveAccess: authorized
-            ? (writer, policy) => LinuxDocumentSafeWriteAccess(writer, policy, channel: channel)
+            ? (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel)
             : null,
       );
       await tester.pumpWidget(ProviderScope(

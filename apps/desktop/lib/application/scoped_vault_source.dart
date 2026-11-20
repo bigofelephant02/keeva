@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show PlatformException;
 
 import '../bridge/vault_unlock.dart' show revokePlatformVaultUnlock;
 import '../platform/contracts.dart' show PlatformServices, VaultLocation;
-import '../platform/safe_write_access.dart' show ReadSavePolicy;
 import '../platform/vault_creation_access.dart' show requireVaultCreationAccess;
 import 'vault_creation_form_session.dart';
 import 'vault_entry_binding.dart';
@@ -57,7 +56,6 @@ PreparedUnlockSource bindScopedUnlockSource({
   required VaultAuthentication authenticate,
   required VaultAuthentication? authenticateRecovery,
   required Future<bool> Function(String, bool Function()) authorizeRecovery,
-  required ReadSavePolicy readSavePolicy,
   required UnlockedWorkspaceFactory bindWorkspace,
 }) => (
   isCurrent: isCurrent,
@@ -72,7 +70,7 @@ PreparedUnlockSource bindScopedUnlockSource({
     if (receipt.writer == null || !receipt.session.editable || makeWriteAccess == null) {
       return null;
     }
-    return () => makeWriteAccess(readSavePolicy);
+    return makeWriteAccess;
   },
   bindWorkspace: bindWorkspace,
   authenticate: (selection, current, {required allowWriter}) =>

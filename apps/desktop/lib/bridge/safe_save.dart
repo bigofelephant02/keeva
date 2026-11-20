@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
@@ -5,6 +7,8 @@ import '../platform/safe_write_access.dart';
 import 'editing_state.dart';
 import 'editing_authorization.dart' show WorkspaceGrantPort;
 import '../platform/editing_authorization_access.dart';
+
+typedef ReadSavePolicy = FutureOr<frb.BridgeSafeSavePolicy> Function();
 
 const _maxTransportInteger = 0x7fffffffffffffff;
 
@@ -149,6 +153,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,
   required SafeWriteAccess access,
+  required ReadSavePolicy readPolicy,
   required int expectedRevision,
   EditingAuthorizationAccess? grant,
 }) async {
@@ -177,7 +182,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     },
     policy: () async {
       try {
-        return await access.readPolicy();
+        return await readPolicy();
       } on UnimplementedError catch (error) {
         unavailable = error;
         return null;
