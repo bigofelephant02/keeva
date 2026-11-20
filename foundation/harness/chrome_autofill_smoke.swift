@@ -32,7 +32,8 @@ enum ChromeAutofillSmoke {
 
         func exchange(_ action: String, document: String = "one", revision: UInt64 = 0,
                       witness: String = "synthetic-document", ticket: String? = nil,
-                      applied: Bool? = nil, token: KlSessionToken? = nil) throws -> Witness {
+                      applied: Bool? = nil, token: KlSessionToken? = nil,
+                      on peer: UnsafeMutableRawPointer? = nil) throws -> Witness {
             var arguments: [String: Any] = ["action": action, "origin": origin,
                                             "document": document, "revision": revision, "witness": witness]
             if let ticket { arguments["request"] = ticket; arguments["choice"] = 0 }
@@ -40,7 +41,7 @@ enum ChromeAutofillSmoke {
             let input = try JSONSerialization.data(withJSONObject: arguments)
             var witness: Witness?
             let result = input.withUnsafeBytes { request in
-                kl_chrome_fill_request(connection, owner, token ?? session,
+                kl_chrome_fill_request(peer ?? connection, owner, token ?? session,
                     request.bindMemory(to: UInt8.self).baseAddress, request.count, { context, bytes, count in
                         guard let context, let bytes else { return false }
                         let borrowed = Data(bytes: bytes, count: count)
@@ -80,9 +81,16 @@ enum ChromeAutofillSmoke {
                                           ticket: beforeDocumentChange.request)
         precondition(documentChange.reason == "changed" && !documentChange.expectedFields)
         let beforeLock = try exchange("prepare", document: "two")
+        let receiptConnection = kl_chrome_fill_connection()!
+        defer { kl_chrome_fill_close(receiptConnection) }
+        let beforeReceipt = try exchange("prepare", on: receiptConnection)
+        let delivered = try exchange("consume", ticket: beforeReceipt.request, on: receiptConnection)
+        precondition(delivered.status == "credential" && delivered.expectedFields)
         precondition(kl_host_lock_sessions(owner) == UInt32(KL_OK))
         let lock = try exchange("consume", document: "two", ticket: beforeLock.request)
         precondition(lock.reason == "revoked" && !lock.expectedFields)
-        print("PASS native Chrome ABI reused the Rust session and rejected replay, navigation, tab change and lock")
+        let lateReceipt = try exchange("finish", ticket: beforeReceipt.request, applied: true, on: receiptConnection)
+        precondition(lateReceipt.reason == "revoked" && !lateReceipt.expectedFields)
+        print("PASS native Chrome ABI rejected replay, navigation, tab changes and late lock receipts")
     }
 }

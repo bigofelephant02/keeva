@@ -234,11 +234,23 @@ mod macos {
                         Err(error) => denied(error),
                     }
                 }
-                Request::Finish { request, applied } => match flow.finish(request, applied) {
-                    Ok(true) => frame(Response::Filled),
-                    Ok(false) => frame(Response::TargetChanged),
-                    Err(error) => denied(error),
-                },
+                Request::Finish { request, applied } => {
+                    let mut response = None;
+                    match flow.finish(&self.host, self.token, request, applied, |applied| {
+                        response = Some(
+                            frame(if applied {
+                                Response::Filled
+                            } else {
+                                Response::TargetChanged
+                            })
+                            .map_err(|_| CoreError::Internal)?,
+                        );
+                        Ok(())
+                    }) {
+                        Ok(()) => response.ok_or(io::ErrorKind::InvalidData.into()),
+                        Err(error) => denied(error),
+                    }
+                }
             }
         }
     }

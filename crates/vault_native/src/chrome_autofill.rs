@@ -59,14 +59,6 @@ fn respond(
     request: Request,
     mut reply: impl FnMut(Response<'_>) -> Result<(), CoreError>,
 ) -> Result<(), CoreError> {
-    if let Request::Finish { request, applied } = &request {
-        let request = request.parse().map_err(|_| CoreError::InvalidArgument)?;
-        return reply(if flow.finish(request, *applied)? {
-            Response::Filled
-        } else {
-            Response::TargetChanged
-        });
-    }
     if owner == 0 || token.handle == 0 {
         *flow = Autofill::default();
         return Err(CoreError::Locked);
@@ -117,7 +109,16 @@ fn respond(
                 },
             )
         }
-        Request::Finish { .. } => unreachable!(),
+        Request::Finish { request, applied } => {
+            let request = request.parse().map_err(|_| CoreError::InvalidArgument)?;
+            flow.finish(&host, token, request, applied, |applied| {
+                reply(if applied {
+                    Response::Filled
+                } else {
+                    Response::TargetChanged
+                })
+            })
+        }
     }
 }
 

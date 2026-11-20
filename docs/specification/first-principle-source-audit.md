@@ -39,6 +39,12 @@ macOS 的动态事件补查包括 [12 个菜单命令](../../apps/desktop/macos/
 
 Android 的[原生事件接线](../../apps/desktop/android/app/src/main/kotlin/dev/keeplune/keeplune/SystemLockEvents.kt) 在进程内监听页面熄屏事件，并在 Activity 恢复及停止时检查设备当前锁定和交互状态。可确认的系统状态经 [JNI](../../apps/desktop/android/app/src/main/cpp/content_bridge.cpp) 进入同一 Rust 撤销入口，再向 Flutter 发送回执。系统可能延后向缓存进程投递动态广播，后台熄屏再唤醒的回执时序须在真机核查。[Android 广播投递说明](https://developer.android.com/develop/background-work/background-tasks/broadcasts)
 
+## macOS Chrome 自动填充
+
+V1 §4.6 的正式入口是 [扩展弹窗](../../apps/chrome/choose.js)。[扩展后台](../../apps/chrome/worker.js) 采集活动标签页、主文档和表单观察值，在获准的文档内核对观察值并执行写入。[签名宿主与沙箱监听器](../../apps/desktop/macos/Runner/ChromeAutofill.swift) 核对系统提供的对端身份，传输有界帧。[CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 转发当前库的会话凭证。[Rust C 接口](../../crates/vault_native/src/chrome_autofill.rs) 接收帧并进入 [Rust 填充流程](../../crates/vault_application/src/autofill.rs)，由后者决定来源匹配、过期、单次凭据发放以及完成回执是否仍属于同一会话和文档版本。
+
+原生连接断开后销毁该连接的 Rust 请求状态。Chrome 在原写入结果返回前等待上一条操作。锁定前发出的完成回执在发布时重新核对 Rust 会话。[C ABI 合成用例](../../foundation/harness/chrome_autofill_smoke.swift) 覆盖同一请求重复领取或确认、文档变化、标签页变化和锁定后的迟到回执。[独立 Chrome 合成探针](../../tools/chrome_autofill_probe/verify.mjs) 覆盖真实浏览器的写入和切换行为。这里的源码复核与用例定义不能代替签名 Release 的运行证据。
+
 ## 证据等级
 
 17 组的失败、取消、迟到回执和撤销失败重试见 [可执行回归清单](../../config/first-principle-regressions.toml)。每个用例的通过结果由 [本地门禁](../../scripts/verify_first_principle_regressions.py) 从测试进程核对。动态 macOS 菜单与锁定事件登记及其 Flutter 消费者由 [源码门禁](../../scripts/check_first_principle.py) 核对。平台 TODO、Windows 真机事务、独立 KeePassXC 互操作与共享自动化各需对应证据。

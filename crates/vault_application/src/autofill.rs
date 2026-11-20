@@ -89,12 +89,18 @@ struct Pending {
     expires: Instant,
 }
 
+struct Delivered {
+    request: u64,
+    token: SessionToken,
+    revision: u64,
+}
+
 /// One outstanding request per authenticated client connection. Dropping the
 /// connection retires its offer. Pending requests never contain passwords.
 #[derive(Default)]
 pub struct Autofill {
     pending: Option<Pending>,
-    delivered: Option<u64>,
+    delivered: Option<Delivered>,
 }
 
 impl Autofill {
@@ -220,19 +226,36 @@ impl Autofill {
         }
         let result = publish(credential);
         drop(state);
-        if result.is_ok() {
-            self.delivered = Some(request);
-        }
-        result
+        result?;
+        self.delivered = Some(Delivered {
+            request,
+            token,
+            revision: pending.revision,
+        });
+        Ok(())
     }
 
-    /// A browser receipt describes an already attempted write. It never grants
-    /// access to fields or authorizes another attempt, even if the vault locked.
-    pub fn finish(&mut self, request: u64, applied: bool) -> Result<bool, CoreError> {
-        if self.delivered != Some(request) {
+    /// A browser receipt describes an already attempted write. A receipt can
+    /// be published once, while the session and document revision still match.
+    pub fn finish(
+        &mut self,
+        host: &CoreHost,
+        token: SessionToken,
+        request: u64,
+        applied: bool,
+        publish: impl FnOnce(bool) -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
+        if self
+            .delivered
+            .as_ref()
+            .is_none_or(|receipt| receipt.request != request)
+        {
             return Err(CoreError::NotFound);
         }
-        self.delivered = None;
-        Ok(applied)
+        let receipt = self.delivered.take().ok_or(CoreError::NotFound)?;
+        if receipt.token != token {
+            return Err(CoreError::StaleEpoch);
+        }
+        host.publish_session_metadata(token, Some(receipt.revision), || publish(applied))
     }
 }

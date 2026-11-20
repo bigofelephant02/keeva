@@ -65,7 +65,8 @@ void kl_chrome_fill_close(void *connection);
 /* Prepare and consume include the browser observation revision and isolated
  * document witness alongside the origin and document. A change to either
  * observation invalidates the pending Rust offer. Finish acknowledges an
- * already delivered credential by request ID and reports whether it was applied. */
+ * already delivered credential by request ID, once. Rust publishes the
+ * receipt only if the original session and vault revision are still current. */
 uint32_t kl_chrome_fill_request(void *connection, uint64_t host, KlSessionToken token,
     const uint8_t *request, size_t length, KlChromeFillReply reply, void *context);
 #endif
