@@ -132,6 +132,34 @@ mod tests {
     }
 
     #[test]
+    fn losing_an_observed_backup_location_does_not_select_the_default() {
+        let app = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let destination = external.path().to_str().unwrap();
+        block_on(select(app.path(), false, || {
+            let destination = destination.to_owned();
+            Box::pin(async move { Some(destination) })
+        }))
+        .unwrap();
+        let record = app.path().join("backup-location-v1");
+        let unavailable = app.path().join("synthetic-held-record");
+        std::fs::rename(&record, &unavailable).unwrap();
+
+        assert_eq!(snapshot(app.path()).err(), Some(Status::StorageUnavailable));
+        assert_eq!(
+            block_on(select(app.path(), false, || panic!("a missing record must block the picker")))
+                .err(),
+            Some(Status::StorageUnavailable)
+        );
+        assert!(!app.path().join("Backups").exists());
+
+        std::fs::rename(unavailable, record).unwrap();
+        let restored = snapshot(app.path()).unwrap();
+        assert!(!restored.is_default);
+        assert_eq!(restored.path, destination);
+    }
+
+    #[test]
     fn selected_destination_is_shared_by_settings_and_active_save_leases() {
         let app = tempfile::tempdir().unwrap();
         let external = tempfile::tempdir().unwrap();

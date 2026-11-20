@@ -16,10 +16,30 @@ const INDEX: &str = "backup-location-v1";
 const LOCK: &str = "backup-location.lock";
 pub(crate) const MAX_REFERENCE: usize = 1024 * 1024 + 65536;
 
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
     load_locked(directory)
+}
+
+/// Preserve the distinction between a new store and loss of an observed
+/// selection. Order the observation with other readers of this store.
+#[cfg(any(windows, test))]
+pub(crate) fn load_for_selection(
+    directory: &Path,
+    selection: &SelectionState,
+) -> Result<Vec<u8>, Status> {
+    let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
+    let result = load_locked(directory);
+    let mut state = selection.0.lock().map_err(|_| Status::Internal)?;
+    match result {
+        Ok(_) => state.reference_observed = true,
+        Err(Status::NotFound) if state.reference_observed => {
+            return Err(Status::StorageUnavailable);
+        }
+        Err(_) => {}
+    }
+    result
 }
 
 pub(crate) fn load_committed(directory: &Path) -> Result<Vec<u8>, Status> {
@@ -157,6 +177,7 @@ struct Selection {
     finalizing: bool,
     uncertain: Option<PendingReadback>,
     available: bool,
+    reference_observed: bool,
 }
 
 impl SelectionState {
@@ -169,6 +190,7 @@ impl SelectionState {
             finalizing: false,
             uncertain: None,
             available: false,
+            reference_observed: false,
         }))
     }
 
@@ -209,10 +231,19 @@ impl SelectionState {
         load: impl FnOnce() -> Result<Vec<u8>, Status>,
     ) -> Result<Vec<u8>, Status> {
         let result = load();
-        if matches!(result, Err(Status::CommitUncertain)) {
-            let mut state = self.0.lock().map_err(|_| Status::Internal)?;
-            state.uncertain = Some(PendingReadback::InitialImport);
-            state.available = false;
+        match result {
+            Ok(_) => self.0.lock().map_err(|_| Status::Internal)?.reference_observed = true,
+            Err(Status::CommitUncertain) => {
+                let mut state = self.0.lock().map_err(|_| Status::Internal)?;
+                let recovery = if state.reference_observed {
+                    PendingReadback::ChangedReference
+                } else {
+                    PendingReadback::InitialImport
+                };
+                state.uncertain.get_or_insert(recovery);
+                state.available = false;
+            }
+            Err(_) => {}
         }
         result
     }
@@ -279,6 +310,7 @@ impl SelectionState {
                     state.generation = expected;
                     state.available = action == 2;
                     state.uncertain = None;
+                    state.reference_observed = true;
                 } else if action == 10 {
                     state.available = false;
                     state
@@ -571,6 +603,24 @@ mod tests {
         save(directory, b"", false).unwrap();
         save(directory, b"late-legacy", true).unwrap();
         assert!(load(directory).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_observed_location_record_cannot_turn_back_into_an_implicit_default() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let selection = SelectionState::new();
+        assert_eq!(load_for_selection(directory, &selection), Err(Status::NotFound));
+        select(directory, b"synthetic-reference", || Ok(())).unwrap();
+        assert_eq!(
+            load_for_selection(directory, &selection).unwrap(),
+            b"synthetic-reference"
+        );
+        std::fs::remove_file(directory.join(INDEX)).unwrap();
+        assert_eq!(
+            load_for_selection(directory, &selection),
+            Err(Status::StorageUnavailable)
+        );
     }
 }
 

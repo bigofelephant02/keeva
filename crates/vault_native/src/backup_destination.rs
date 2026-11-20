@@ -63,8 +63,8 @@ pub(crate) fn state(
         .or_insert_with(|| Arc::new(SelectionState::new()))
         .clone())
 }
-fn reference(app: &Path) -> Result<Vec<u8>, Status> {
-    match backup_location::load(app) {
+fn reference(state: &SelectionState, app: &Path) -> Result<Vec<u8>, Status> {
+    match backup_location::load_for_selection(app, state) {
         Ok(value) => Ok(value),
         Err(Status::NotFound) => Ok(Vec::new()),
         Err(error) => Err(error),
@@ -99,7 +99,7 @@ pub(crate) fn snapshot(backend: &impl DestinationBackend, app: &Path) -> Result<
     let state = state(backend, app)?;
     reconcile(&state, app)?;
     let lease = state.lease()?;
-    let reference = reference(app)?;
+    let reference = reference(&state, app).inspect_err(|_| lease.observe(false))?;
     let selected = root(backend, app, &reference)?;
     lease.check()?;
     let available = backend.available(&selected);
@@ -128,7 +128,7 @@ where
     let change = selection.begin_change()?;
     // Persist the implicit default before asking for a replacement. Later
     // readback of a change must find an actual record, never infer a fallback.
-    match backup_location::load(app) {
+    match backup_location::load_for_selection(app, &selection) {
         Err(Status::NotFound) => selection.initialize(|| open_reference(app)).map(drop),
         result => result.map(drop),
     }?;
@@ -164,7 +164,10 @@ pub(crate) fn ensure(
     let state = state(backend, app).map_err(|_| Status::BackupFailed)?;
     reconcile(&state, app).map_err(|_| Status::BackupFailed)?;
     let lease = state.lease()?;
-    let selected = root(backend, app, &reference(app)?).map_err(|_| Status::BackupFailed)?;
+    let reference = reference(&state, app)
+        .inspect_err(|_| lease.observe(false))
+        .map_err(|_| Status::BackupFailed)?;
+    let selected = root(backend, app, &reference).map_err(|_| Status::BackupFailed)?;
     let directory = match backend.pin(&selected) {
         Ok(directory) => directory,
         Err(_) => {
