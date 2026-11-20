@@ -5057,6 +5057,13 @@ pub fn configure_vault_quick_unlock(
         } else {
             super::typed_quick::disable
         };
+        let publish = |state| super::typed_quick::publish_configuration_result(
+            host_handle,
+            source_handle,
+            vault_application::SessionToken { handle: session_handle, epoch },
+            operation,
+            state,
+        );
         let failure = match action(host_handle, source_handle, session_handle, epoch, operation) {
             Ok(state) if state.enabled == enabled => return Ok(state),
             Err(
@@ -5069,7 +5076,7 @@ pub fn configure_vault_quick_unlock(
             Err(error) => error,
         };
         match query() {
-            Ok(state) if state.enabled == enabled => Ok(state),
+            Ok(state) if state.enabled == enabled => publish(state),
             Err(error @ (Error::InvalidHandle | Error::Locked | Error::StaleEpoch)) => Err(error),
             _ => Err(failure),
         }

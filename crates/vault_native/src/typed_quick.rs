@@ -177,6 +177,7 @@ impl vault_application::password::PasswordEntropy for Entropy {
 struct State {
     request: Option<EnrollmentRequest>,
     cancelled: bool,
+    committing_disable: bool,
     done: bool,
     accepted: bool,
 }
@@ -228,6 +229,7 @@ fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> 
         state: Mutex::new(State {
             request: None,
             cancelled: false,
+            committing_disable: false,
             done: false,
             accepted: false,
         }),
@@ -287,10 +289,20 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
     }
     let op = {
         let all = operations().lock().map_err(|_| Error::Internal)?;
-        if let Some(existing) = all.get(&(owner, source)).filter(|op| op.ticket == ticket) {
-            let state = existing.state.lock().map_err(|_| Error::Internal)?;
+        let op = all
+            .get(&(owner, source))
+            .filter(|op| op.ticket == ticket)
+            .cloned();
+        let mut state = op
+            .as_ref()
+            .map(|op| op.state.lock().map_err(|_| Error::Internal))
+            .transpose()?;
+        if let Some(state) = &state {
             if state.done && state.accepted {
                 return Ok(());
+            }
+            if state.committing_disable && !state.done {
+                return Err(Error::Uncertain);
             }
         }
         let mut tombstones = cancelled().lock().map_err(|_| Error::Internal)?;
@@ -298,20 +310,15 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
             return Err(Error::ResourceLimit);
         }
         tombstones.insert((owner, source, ticket));
-        all.get(&(owner, source))
-            .filter(|o| o.ticket == ticket)
-            .cloned()
+        if let Some(state) = state.as_mut() {
+            state.cancelled = true;
+        }
+        drop(state);
+        op
     };
     let Some(op) = op else {
         return Ok(());
     };
-    {
-        let mut state = op.state.lock().map_err(|_| Error::Internal)?;
-        if state.done && state.accepted {
-            return Ok(());
-        }
-        state.cancelled = true;
-    }
     abort(&op).map_err(|_| Error::Uncertain)
 }
 pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
@@ -424,13 +431,7 @@ pub(crate) fn enable(
         if !view.enabled {
             return Err(Error::Uncertain);
         }
-        let mut state = op.state.lock().map_err(|_| Error::Internal)?;
-        if state.cancelled {
-            return Err(Error::Cancelled);
-        }
-        state.done = true;
-        state.accepted = true;
-        Ok(view)
+        publish_configuration_result(owner, source, token, ticket, view)
     })();
     if result.is_err() {
         let cleanup = abort(&op);
@@ -451,28 +452,60 @@ pub(crate) fn disable(
     let op = start(owner, source, ticket)?;
     let result = (|| {
         current(&op)?;
-        op.host
-            .configuration_disable(
-                source,
-                SessionToken {
-                    handle: session,
-                    epoch,
-                },
-            )
-            .map_err(error)?;
-        let view = query(owner, source, Some(session), Some(epoch))?;
-        let mut state = op.state.lock().map_err(|_| Error::Internal)?;
-        if state.cancelled {
-            return Err(Error::Cancelled);
+        {
+            let mut state = op.state.lock().map_err(|_| Error::Internal)?;
+            if state.cancelled {
+                return Err(Error::Cancelled);
+            }
+            // Once the transaction starts, only its durable result can settle it.
+            state.committing_disable = true;
         }
-        state.done = true;
-        state.accepted = true;
-        Ok(view)
+        let token = SessionToken { handle: session, epoch };
+        op.host.configuration_disable(source, token).map_err(error)?;
+        let view = query(owner, source, Some(session), Some(epoch))?;
+        if view.enabled {
+            return Err(Error::Uncertain);
+        }
+        publish_configuration_result(owner, source, token, ticket, view)
     })();
     if result.is_err() {
         op.state.lock().map_err(|_| Error::Internal)?.done = true;
     }
     result
+}
+
+pub(crate) fn publish_configuration_result(
+    owner: u64,
+    source: u64,
+    token: SessionToken,
+    ticket: u64,
+    view: View,
+) -> Result<View, Error> {
+    #[cfg(test)]
+    if let Some(hook) = BEFORE_CONFIGURATION_RESULT.with(|hook| hook.borrow_mut().take()) {
+        hook()?;
+    }
+    crate::hosts().get(owner).map_err(error)?
+        .publish_session_metadata(token, None, || {
+            let all = operations().lock().map_err(|_| CoreError::Internal)?;
+            let op = all.get(&(owner, source))
+                .filter(|op| op.ticket == ticket)
+                .ok_or(CoreError::StaleEpoch)?;
+            let mut state = op.state.lock().map_err(|_| CoreError::Internal)?;
+            if state.cancelled {
+                return Err(CoreError::StaleEpoch);
+            }
+            state.done = true;
+            state.accepted = true;
+            Ok(view)
+        })
+        .map_err(error)
+}
+
+#[cfg(test)]
+thread_local! {
+    static BEFORE_CONFIGURATION_RESULT: std::cell::RefCell<Option<Box<dyn FnOnce() -> Result<(), Error>>>> =
+        const { std::cell::RefCell::new(None) };
 }
 struct FallbackCodec {
     editable: bool,
@@ -885,6 +918,65 @@ mod tests {
         disable(f.owner, f.source, f.token.handle, f.token.epoch, 14)
             .unwrap_or_else(|_| panic!("synthetic final disable"));
     }
+    #[test]
+    fn late_cancellation_does_not_change_committed_quick_unlock_disable() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let (owner, source, token) = (f.owner, f.source, f.token);
+        assert!(enable(owner, source, token.handle, token.epoch, 31)
+            .unwrap()
+            .enabled);
+
+        cancel(owner, source, 32).unwrap();
+        assert!(matches!(
+            disable(owner, source, token.handle, token.epoch, 32),
+            Err(Error::Cancelled)
+        ));
+        assert!(query(owner, source, Some(token.handle), Some(token.epoch))
+            .unwrap()
+            .enabled);
+
+        BEFORE_CONFIGURATION_RESULT.with(|hook| {
+            hook.replace(Some(Box::new(move || {
+                assert!(matches!(cancel(owner, source, 33), Err(Error::Uncertain)));
+                Ok(())
+            })));
+        });
+        let disabled = disable(owner, source, token.handle, token.epoch, 33).unwrap();
+        assert!(!disabled.enabled);
+        assert!(!query(owner, source, Some(token.handle), Some(token.epoch))
+            .unwrap()
+            .enabled);
+    }
+
+    #[test]
+    fn lock_rejects_recovered_disable_receipt_without_reverting_configuration() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let (owner, source, token) = (f.owner, f.source, f.token);
+        enable(owner, source, token.handle, token.epoch, 41).unwrap();
+        let workspace = workspace::get(owner, source).unwrap();
+
+        BEFORE_CONFIGURATION_RESULT.with(|hook| {
+            hook.replace(Some(Box::new(move || {
+                BEFORE_CONFIGURATION_RESULT.with(|hook| {
+                    hook.replace(Some(Box::new(move || {
+                        assert_eq!(crate::kl_host_lock_sessions(owner), 0);
+                        Ok(())
+                    })));
+                });
+                Err(Error::Uncertain)
+            })));
+        });
+        assert!(matches!(
+            crate::api::configure_vault_quick_unlock(
+                owner, source, token.handle, token.epoch, 42, false, true
+            ),
+            Err(Error::StaleEpoch | Error::InvalidHandle | Error::Locked)
+        ));
+        assert!(!workspace.configuration().is_enabled(workspace.stable_identity()).unwrap());
+    }
+
     #[test]
     fn cancelled_before_worker_start_ticket_cannot_enable_or_consume_primary() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
