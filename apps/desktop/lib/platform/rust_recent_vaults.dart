@@ -80,7 +80,7 @@ class RustRecentVaults implements VaultRecentHistory, VaultRecentNames {
     try {
       await releaseFileReference!(reference);
       return true;
-    } on PlatformFailure {
+    } catch (_) {
       return false;
     }
   }

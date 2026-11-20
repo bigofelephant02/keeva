@@ -441,6 +441,9 @@ where
             .as_deref()
             .is_some_and(|reference| reference != entry.reference)
         {
+            // The returned reference may already have been retained. Record
+            // its cleanup without touching a reference still used by history.
+            stage_grant(directory, &entry.reference)?;
             return Err(Error::Conflict);
         }
         if format.is_some() {
@@ -627,6 +630,42 @@ mod tests {
         let reopened = load(path).unwrap().unwrap();
         assert!(reopened.retired.is_empty());
         assert_eq!(reopened.entries[0].reference, "one");
+    }
+
+    #[test]
+    fn mismatched_retention_retires_only_references_without_a_live_record() {
+        use futures::executor::block_on;
+        use std::{cell::RefCell, future::ready};
+
+        for returned_is_live in [false, true] {
+            let root = tempfile::tempdir().unwrap();
+            let directory = root.path();
+            if returned_is_live {
+                remember(directory, entry("returned", "Existing.kdbx")).unwrap();
+            }
+            let released = RefCell::new(Vec::new());
+            let result = block_on(remember_with_grant(
+                directory,
+                || ready(Some("expected".into())),
+                || ready(Some(entry("returned", "Candidate.kdbx"))),
+                |reference| {
+                    released.borrow_mut().push(reference);
+                    ready(false)
+                },
+                true,
+                None,
+            ));
+            assert!(matches!(result, Err(Error::Conflict)));
+            let index = load(directory).unwrap().unwrap();
+            if returned_is_live {
+                assert_eq!(index.entries[0].filename, "Existing.kdbx");
+                assert_eq!(index.retired, ["expected"]);
+            } else {
+                assert!(index.entries.is_empty());
+                assert_eq!(index.retired, ["expected", "returned"]);
+            }
+            assert_eq!(released.into_inner(), index.retired);
+        }
     }
 
     #[test]
