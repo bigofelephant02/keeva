@@ -447,6 +447,9 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
     context: *mut c_void,
 ) -> u32 {
     std::panic::catch_unwind(|| {
+        if effect.is_none() {
+            return Status::InvalidArgument as u32;
+        }
         let locked = if full && host != 0 {
             crate::kl_host_lock_sessions(host)
         } else {
@@ -742,6 +745,16 @@ unsafe fn selection_id(selection: *const u8, len: usize) -> Result<Option<String
         .map_err(|_| Status::InvalidArgument)
 }
 
+fn departure_effects(run: &mut impl FnMut(LockEffect)) {
+    run(LockEffect::Selection);
+    run(LockEffect::CreationScope);
+    session_grants(run);
+    for step in [LockEffect::RestoreScope, LockEffect::InvalidateWork,
+                 LockEffect::HideSession, LockEffect::ClearClipboard, LockEffect::DropSource] {
+        run(step);
+    }
+}
+
 fn retire_source(
     host: u64,
     selected: Option<String>,
@@ -770,15 +783,7 @@ fn retire_source(
             }
             let mut effects = Vec::new();
             if native {
-                effects.extend([LockEffect::Selection, LockEffect::CreationScope]);
-                session_grants(&mut |step| effects.push(step));
-                effects.extend([
-                    LockEffect::RestoreScope,
-                    LockEffect::InvalidateWork,
-                    LockEffect::HideSession,
-                    LockEffect::ClearClipboard,
-                    LockEffect::DropSource,
-                ]);
+                departure_effects(&mut |step| effects.push(step));
             }
             let entry = Departure {
                 selection: selected,
@@ -812,6 +817,32 @@ fn retire_source(
         *entry = attempt;
     }
     Ok(failure)
+}
+
+/// Retire the window's source and native grants before finally destroying its
+/// host. A failed native effect cannot keep a dead window's Core host alive.
+/// # Safety
+/// The effect follows the synchronous owner-thread contract of window lock.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_window_destroy(
+    host: u64,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(effect) = effect else {
+            return Status::InvalidArgument as u32;
+        };
+        if host == 0 {
+            return collect_effects(Some(effect), context, |mut run| departure_effects(&mut run));
+        }
+        let withdrawal = retire_source(host, None, false, true, |step| unsafe {
+            effect(context, step as u32)
+        }).unwrap_or_else(|error| error as u32);
+        let destroyed = kl_scoped_release_status(crate::kl_host_destroy(host));
+        kl_scoped_withdrawal_outcome(destroyed, withdrawal, 0)
+    })
+    .unwrap_or(Status::Internal as u32)
 }
 
 /// Run native and Core withdrawal as one operation. Retry only failed effects

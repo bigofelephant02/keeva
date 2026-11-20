@@ -91,6 +91,10 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
     defer { _ = kl_host_destroy(owner) }
     let selected = try source(owner, encrypted)
     let first = try unlock(owner, selected, 0, editable: false)
+    try check(kl_scoped_window_lock(owner, true, nil, nil) == KL_INVALID_ARGUMENT)
+    try check(kl_scoped_window_destroy(owner, nil, nil) == KL_INVALID_ARGUMENT)
+    var status = KlSessionStatus()
+    try check(kl_session_status(owner, first.handle, &status) == KL_OK && status.unlocked == 1)
     var lock = LockWitness(host: owner, session: first.handle)
     try check(kl_scoped_window_lock(owner, true, observeLock, &lock) == KL_INTERNAL)
     try check(lock.revokedBeforeCleanup && lock.hidAfterFailure)
@@ -106,6 +110,15 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
     try check(kl_scoped_source_departure(owner, nil, 0, UInt32(KL_DEPART_RETRY),
         { _, step in step == UInt32(KL_LOCK_SELECTION) ? UInt32(KL_OK) : UInt32(KL_INTERNAL) },
         nil, &notify) == KL_OK)
+
+    let finalOwner = try host()
+    defer { _ = kl_host_destroy(finalOwner) }
+    let finalSource = try source(finalOwner, encrypted)
+    let last = try unlock(finalOwner, finalSource, 0, editable: false)
+    var disposal = LockWitness(host: finalOwner, session: last.handle)
+    try check(kl_scoped_window_destroy(finalOwner, observeLock, &disposal) == KL_INTERNAL)
+    try check(disposal.revokedBeforeCleanup && disposal.hidAfterFailure)
+    try check(kl_host_destroy(finalOwner) == KL_INVALID_HANDLE)
 }
 
 private struct SystemClipboardWithdrawal {

@@ -227,6 +227,9 @@ uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t 
     KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_close_source_grants(KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
+/* Final disposal of a native window. Returns an unconfirmed withdrawal even
+ * when the Core host was successfully destroyed. */
+uint32_t kl_scoped_window_destroy(uint64_t host, KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_withdrawal_outcome(uint32_t primary, uint32_t first, uint32_t second);
 typedef uint32_t (*KlSelectionRelease)(void *, uint32_t step);
 /* Synchronous borrowed candidate effects. Failed replacement leaves out_ticket zero.

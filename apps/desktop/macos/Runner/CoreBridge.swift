@@ -418,21 +418,14 @@ class CoreBridge {
     deinit {
         systemLockChannel.setStreamHandler(nil)
         systemLockStream.receipts.cancel()
-        chromeSession.replace(host: 0, token: nil)
-        locationIntent.revoke()
-        openCandidate?.revoke()
-        revokeInputs()
         sessionStatusTimer?.invalidate()
         if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
         if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
         if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
         if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
-        clearClipboard()
-        withdrawPreviousScopes()
-        closeCreationScope()
-        closeSourceCapabilities()
-        _ = kl_host_destroy(host)
+        _ = kl_scoped_window_destroy(host, Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
+        host = 0
     }
     private func applyAppearance() {
         switch preferences?.appearance {
@@ -679,11 +672,6 @@ class CoreBridge {
             channel?.invokeMethod("sourceInvalidated", arguments: ["selection": selection, "preserveTransfer": false])
         }
         return status
-    }
-
-    @discardableResult
-    private func withdrawPreviousScopes() -> UInt32 {
-        kl_scoped_close_source_grants(Self.lockEffect, Unmanaged.passUnretained(self).toOpaque())
     }
 
     private func clearPlatformSelection() {
