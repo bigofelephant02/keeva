@@ -12,7 +12,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
-  private var preferenceWrite: [String: String]?
   private var backupLocationWrite: [String: Any]?
   private var backupLocationPanel: NSOpenPanel?
 
@@ -54,15 +53,16 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
           result(FlutterError(code: "invalid_preferences", message: nil, details: nil)); return
         }
         let origin = self.quickPresentationID
-        main.requestPreferencesSave(value) { [weak self] reply in
+        main.requestPreferencesSave(value, presentation: origin, operation: operation) { [weak self] reply in
           guard let self, self.quickPresentationID == origin else {
             result(FlutterError(code: "stale", message: nil, details: nil)); return
           }
           guard let saved = reply as? [String: Any] else {
             result(FlutterError(code: "preferences_io", message: nil, details: nil)); return
           }
-          self.preferenceWrite = ["presentation": origin, "operation": operation]
-          result(["preferences": saved, "presentation": origin, "operation": operation])
+          var response: [String: Any] = ["preferences": saved, "presentation": origin]
+          response["operation"] = self.preferenceReceipt()?["operation"]
+          result(response)
           self.publishSnapshot()
         }
       case "quickUnlockAction":
@@ -104,9 +104,29 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   deinit {
+    _ = updatePreferenceWindow(visible: false)
     backupLocationPanel?.cancel(nil)
     channel.setMethodCallHandler(nil)
     engine.shutDownEngine()
+  }
+
+  private func updatePreferenceWindow(visible: Bool) -> Bool {
+    Array(quickPresentationID.utf8).withUnsafeBufferPointer { id in
+      kl_preferences_window_visibility(id.baseAddress, id.count, visible ? 1 : 0) == KL_OK
+    }
+  }
+
+  private func preferenceReceipt() -> [String: String]? {
+    var reply = [UInt8](repeating: 0, count: 128)
+    var length = 0
+    let status = Array(quickPresentationID.utf8).withUnsafeBufferPointer { id in
+      reply.withUnsafeMutableBufferPointer { output in
+        kl_preferences_window_receipt(id.baseAddress, id.count, output.baseAddress, output.count, &length)
+      }
+    }
+    guard status == KL_OK, length > 0, length <= reply.count,
+          let operation = String(bytes: reply.prefix(length), encoding: .utf8) else { return nil }
+    return ["presentation": quickPresentationID, "operation": operation]
   }
 
   private func refreshCapabilities() {
@@ -206,7 +226,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     var location = backupLocation ?? NativeBackupDirectory.locationSnapshot().transport
     location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPanel == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
-      "preferenceWrite": preferenceWrite as Any? ?? NSNull(),
+      "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
       "quickUnlock": state.quickUnlock,
       "quickUnlockAvailable": quickUnlockAvailable, "backupLocation": location]
@@ -229,9 +249,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   func show(_ sender: Any?) {
     if !window.isVisible && !window.isMiniaturized {
       quickPresentationID = UUID().uuidString
-      preferenceWrite = nil
       backupLocationWrite = nil
     }
+    guard updatePreferenceWindow(visible: true) else { return }
     refreshCapabilities()
     vaultWindow?.requestQuickUnlockEvent(.refresh)
     lastSnapshot = nil
@@ -250,6 +270,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    _ = updatePreferenceWindow(visible: false)
     backupLocationPanel?.cancel(nil)
     vaultWindow?.requestQuickUnlockEvent(.cancel, arguments: ["presentation": quickPresentationID])
   }

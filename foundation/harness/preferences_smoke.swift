@@ -1,4 +1,5 @@
 import Foundation
+import KeepluneNative
 private enum Check: Error { case failed(Int) }
 private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line) throws { if try !value() { throw Check.failed(line) } }
 @main struct Probe {
@@ -15,6 +16,17 @@ private func check(_ value: @autoclosure () throws -> Bool, _ line: Int = #line)
             return
         }
         let suite = "dev.keeplune.preferences-probe-" + UUID().uuidString
+        let presentation = Array("synthetic-settings-window".utf8)
+        var receipt = [UInt8](repeating: 0, count: 128)
+        var length = 0
+        try presentation.withUnsafeBufferPointer { id in
+            try check(kl_preferences_window_visibility(id.baseAddress, id.count, 1) == KL_OK)
+            try check(receipt.withUnsafeMutableBufferPointer { output in
+                kl_preferences_window_receipt(id.baseAddress, id.count, output.baseAddress, output.count, &length)
+            } == KL_OK)
+            try check(length == 0)
+            try check(kl_preferences_window_visibility(id.baseAddress, id.count, 0) == KL_OK)
+        }
         guard let defaults = UserDefaults(suiteName: suite) else { throw Check.failed(#line) }
         defer { defaults.removePersistentDomain(forName: suite); defaults.synchronize() }
         let store = NativePreferencesStore(defaults: defaults)

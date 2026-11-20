@@ -1582,11 +1582,15 @@ BridgeAppPreferences decodePreferences({required String raw}) =>
 
 Future<BridgeAppPreferences> confirmPreferencesSave({
   required String expected,
-  required FutureOr<String?> Function() write,
-  required FutureOr<String?> Function() readBack,
+  required String presentation,
+  required String operation,
+  required FutureOr<BridgePreferenceSaveReply?> Function() write,
+  required FutureOr<BridgePreferenceSaveReply?> Function() readBack,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiConfirmPreferencesSave(
   expected: expected,
+  presentation: presentation,
+  operation: operation,
   write: write,
   readBack: readBack,
   isCurrent: isCurrent,
@@ -1955,6 +1959,7 @@ abstract class BridgePreferencePresentation implements RustOpaqueInterface {
   Future<BridgeAppPreferences> write({
     required String directory,
     required BridgeAppPreferences value,
+    BridgePreferenceWriteIdentity? settings,
     required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -4248,6 +4253,68 @@ class BridgePreferenceOptions {
 
 enum BridgePreferenceReadPurpose { startup, clipboard }
 
+class BridgePreferenceSaveObservation {
+  final String presentation;
+  final String? receiptPresentation;
+  final String? receiptOperation;
+  final String preferences;
+
+  const BridgePreferenceSaveObservation({
+    required this.presentation,
+    this.receiptPresentation,
+    this.receiptOperation,
+    required this.preferences,
+  });
+
+  @override
+  int get hashCode =>
+      presentation.hashCode ^
+      receiptPresentation.hashCode ^
+      receiptOperation.hashCode ^
+      preferences.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgePreferenceSaveObservation &&
+          runtimeType == other.runtimeType &&
+          presentation == other.presentation &&
+          receiptPresentation == other.receiptPresentation &&
+          receiptOperation == other.receiptOperation &&
+          preferences == other.preferences;
+}
+
+class BridgePreferenceSaveReply {
+  final BridgePreferenceSaveObservation? direct;
+  final BridgePreferenceSaveObservation? pushed;
+  final int eventsAtRequest;
+  final int eventsAtReply;
+
+  const BridgePreferenceSaveReply({
+    this.direct,
+    this.pushed,
+    required this.eventsAtRequest,
+    required this.eventsAtReply,
+  });
+
+  @override
+  int get hashCode =>
+      direct.hashCode ^
+      pushed.hashCode ^
+      eventsAtRequest.hashCode ^
+      eventsAtReply.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgePreferenceSaveReply &&
+          runtimeType == other.runtimeType &&
+          direct == other.direct &&
+          pushed == other.pushed &&
+          eventsAtRequest == other.eventsAtRequest &&
+          eventsAtReply == other.eventsAtReply;
+}
+
 class BridgePreferenceSnapshot {
   final BridgeAppPreferences value;
   final bool confirmed;
@@ -4267,6 +4334,27 @@ class BridgePreferenceSnapshot {
           runtimeType == other.runtimeType &&
           value == other.value &&
           confirmed == other.confirmed;
+}
+
+class BridgePreferenceWriteIdentity {
+  final String presentation;
+  final String operation;
+
+  const BridgePreferenceWriteIdentity({
+    required this.presentation,
+    required this.operation,
+  });
+
+  @override
+  int get hashCode => presentation.hashCode ^ operation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgePreferenceWriteIdentity &&
+          runtimeType == other.runtimeType &&
+          presentation == other.presentation &&
+          operation == other.operation;
 }
 
 enum BridgeQuickUnlockConfirmation {

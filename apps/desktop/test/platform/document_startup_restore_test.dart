@@ -60,6 +60,7 @@ class _Preferences implements PreferenceStorage {
   Future<Map<String, dynamic>> write(
     Map<String, dynamic> value, {
     required void Function() onCommitted,
+    BridgePreferenceWriteIdentity? settings,
   }) async {
     onCommitted();
     return value;

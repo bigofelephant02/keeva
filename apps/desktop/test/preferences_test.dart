@@ -316,9 +316,13 @@ void main() {
     await tester.pumpAndSettle();
 
     await native('saveApplicationPreferences', {
-      ...backend.preferences,
-      'appearance': 'dark',
-      'listDensity': 'compact',
+      'presentation': 'synthetic-settings',
+      'operation': 'synthetic-save',
+      'preferences': {
+        ...backend.preferences,
+        'appearance': 'dark',
+        'listDensity': 'compact',
+      },
     });
     await tester.pumpAndSettle();
 

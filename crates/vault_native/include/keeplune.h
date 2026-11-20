@@ -274,6 +274,12 @@ uint32_t kl_select_legacy_favorites(KlLegacyFavoritesSnapshot, void *context,
  * source. Output is the JSON location or null. Input is bounded to 8192 bytes. */
 uint32_t kl_select_legacy_navigation(const uint8_t *payload, size_t length,
     const uint8_t *source_id32, uint8_t *out, size_t capacity, size_t *out_len);
+/* A visible settings window activates a presentation; closing retires only that
+ * presentation. The receipt is the UTF-8 operation for the latest confirmed
+ * write, or zero bytes. Inputs and outputs are disjoint and bounded to 128 bytes. */
+uint32_t kl_preferences_window_visibility(const uint8_t *presentation, size_t length, uint32_t visible);
+uint32_t kl_preferences_window_receipt(const uint8_t *presentation, size_t length,
+    uint8_t *out, size_t capacity, size_t *out_len);
 /* Read/write the opaque backup location reference. An empty reference selects the
  * application default. KL_NOT_FOUND on read requests migration of a legacy store.
  * KL_COMMIT_UNCERTAIN indicates that the reference's durability is unconfirmed.

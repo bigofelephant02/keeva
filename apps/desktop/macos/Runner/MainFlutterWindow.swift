@@ -48,9 +48,10 @@ class MainFlutterWindow: NSWindow {
   }
   var canUseCommands: Bool { core?.canUseCommands ?? false }
   var canSearch: Bool { core?.canSearch ?? false }
-  func requestPreferencesSave(_ value: NativeAppPreferences, result: @escaping FlutterResult) {
+  func requestPreferencesSave(_ value: NativeAppPreferences, presentation: String, operation: String,
+                              result: @escaping FlutterResult) {
     guard let core else { result(FlutterMethodNotImplemented); return }
-    core.requestPreferencesSave(value, result: result)
+    core.requestPreferencesSave(value, presentation: presentation, operation: operation, result: result)
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func historyMenuEnabled(redo: Bool) -> Bool { core?.historyMenuEnabled(redo: redo) ?? false }

@@ -1,9 +1,150 @@
-//! Shared confirmation of backup-location operations, including lost replies.
+//! Shared settings operation identity, revocation and lost-reply confirmation.
 use crate::api::{
     BridgeBackupLocation as Location, BridgeBackupLocationReply as Reply,
     BridgeBackupLocationResult as Outcome, BridgeBackupLocationWarning as Warning,
 };
 use std::future::Future;
+use std::sync::Mutex;
+
+use crate::api::{BridgeAppPreferences, BridgePreferenceWriteIdentity, BridgeReadError};
+
+struct PreferenceOperation {
+    operation: String,
+    expected: BridgeAppPreferences,
+    active: bool,
+    attempted: bool,
+    confirmed: bool,
+}
+struct PreferenceWindow {
+    presentation: String,
+    pending: Option<PreferenceOperation>,
+}
+// The application's dedicated settings window owns at most one autosave.
+static PREFERENCE_WINDOW: Mutex<Option<PreferenceWindow>> = Mutex::new(None);
+
+pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(), BridgeReadError> {
+    if presentation.is_empty() || presentation.len() > 128 {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+    let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
+    if visible && !matches {
+        *window = Some(PreferenceWindow { presentation: presentation.into(), pending: None });
+    } else if !visible && matches {
+        *window = None;
+    }
+    Ok(())
+}
+
+pub(crate) struct PreferenceWrite<'a>(&'a BridgePreferenceWriteIdentity);
+
+impl Drop for PreferenceWrite<'_> {
+    fn drop(&mut self) {
+        let _ = preference_operation(self.0, |pending| {
+            pending.active = false;
+            Ok(())
+        });
+    }
+}
+
+pub(crate) fn begin_preference_write<'a>(
+    identity: &'a BridgePreferenceWriteIdentity,
+    expected: &BridgeAppPreferences,
+) -> Result<PreferenceWrite<'a>, BridgeReadError> {
+    if identity.operation.is_empty() || identity.operation.len() > 128 {
+        return Err(BridgeReadError::InvalidArgument);
+    }
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+    let window = window.as_mut().filter(|window| window.presentation == identity.presentation)
+        .ok_or(BridgeReadError::StaleEpoch)?;
+    if window.pending.as_ref().is_some_and(|pending| {
+        pending.active || pending.operation == identity.operation
+    }) {
+        return Err(BridgeReadError::Conflict);
+    }
+    window.pending = Some(PreferenceOperation {
+        operation: identity.operation.clone(),
+        expected: expected.clone(),
+        active: true,
+        attempted: false,
+        confirmed: false,
+    });
+    Ok(PreferenceWrite(identity))
+}
+
+fn preference_operation<T>(
+    identity: &BridgePreferenceWriteIdentity,
+    action: impl FnOnce(&mut PreferenceOperation) -> Result<T, BridgeReadError>,
+) -> Result<T, BridgeReadError> {
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+    let pending = window.as_mut().filter(|window| window.presentation == identity.presentation)
+        .and_then(|window| window.pending.as_mut())
+        .filter(|pending| pending.operation == identity.operation)
+        .ok_or(BridgeReadError::StaleEpoch)?;
+    action(pending)
+}
+
+pub(crate) fn commit_preference_write(
+    identity: &BridgePreferenceWriteIdentity,
+    value: &BridgeAppPreferences,
+    commit: impl FnOnce() -> (bool, bool),
+) -> Result<(bool, bool), BridgeReadError> {
+    preference_operation(identity, |pending| {
+        if !pending.active || pending.attempted || pending.expected != *value {
+            return Err(BridgeReadError::Conflict);
+        }
+        pending.attempted = true;
+        // Close and replacement share this lock with persistence. The caller
+        // has already acquired the store lock, and no UI reply is awaited here.
+        Ok(commit())
+    })
+}
+
+pub(crate) fn confirm_preference_publication(identity: &BridgePreferenceWriteIdentity) -> Result<(), BridgeReadError> {
+    preference_operation(identity, |pending| {
+        if !pending.active || !pending.attempted {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        pending.confirmed = true;
+        Ok(())
+    })
+}
+
+pub(crate) fn preference_receipt(presentation: &str) -> Result<Option<String>, BridgeReadError> {
+    let window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+    Ok(window.as_ref().filter(|window| window.presentation == presentation)
+        .and_then(|window| window.pending.as_ref())
+        .filter(|pending| pending.confirmed)
+        .map(|pending| pending.operation.clone()))
+}
+
+pub(crate) fn preference_write_confirmed(identity: &BridgePreferenceWriteIdentity) -> Result<bool, BridgeReadError> {
+    preference_operation(identity, |pending| Ok(pending.confirmed))
+}
+
+pub(crate) fn confirm_preference_observation(
+    reply: crate::api::BridgePreferenceSaveReply,
+    presentation: &str,
+    operation: &str,
+    expected: &crate::api::BridgeAppPreferences,
+    readback: bool,
+) -> Option<crate::api::BridgeAppPreferences> {
+    let confirms = |snapshot: &crate::api::BridgePreferenceSaveObservation| {
+        snapshot.presentation == presentation
+            && snapshot.receipt_presentation.as_deref() == Some(presentation)
+            && snapshot.receipt_operation.as_deref() == Some(operation)
+    };
+    let snapshot = reply.pushed
+        .filter(|snapshot| {
+            reply.events_at_request != reply.events_at_reply
+                && snapshot.presentation == presentation
+                && (readback || confirms(snapshot))
+        })
+        .or(reply.direct)
+        .filter(confirms)?;
+    let saved = crate::app_preferences::decode(&snapshot.preferences).ok()?;
+    (saved == *expected).then_some(saved)
+}
 
 pub(crate) fn reconcile_observation(
     presentation: &str,
@@ -128,6 +269,108 @@ mod tests {
             can_change: true,
         }
     }
+    #[test]
+    fn preference_reconciliation_requires_the_latest_receipt_for_this_operation() {
+        use crate::api::{
+            BridgePreferencePresentation, BridgePreferenceSaveObservation,
+            BridgePreferenceSaveReply, confirm_preferences_save,
+        };
+        let reply = |operation: &str| BridgePreferenceSaveObservation {
+            presentation: "window".into(),
+            receipt_presentation: Some("window".into()),
+            receipt_operation: Some(operation.into()),
+            preferences: "{}".into(),
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let directory = directory.path().to_str().unwrap();
+        let path = std::path::Path::new(directory);
+        crate::app_preferences::load(path, Some("{}")).unwrap().unwrap();
+        let expected = BridgeAppPreferences {
+            appearance: "dark".into(),
+            ..BridgeAppPreferences::default()
+        };
+        let identity = BridgePreferenceWriteIdentity {
+            presentation: "window".into(),
+            operation: "closed-before-save".into(),
+        };
+        preference_window("window", true).unwrap();
+        let write = begin_preference_write(&identity, &expected).unwrap();
+        let overlapping = BridgePreferenceWriteIdentity {
+            presentation: "window".into(),
+            operation: "overlapping-save".into(),
+        };
+        assert!(matches!(
+            begin_preference_write(&overlapping, &expected),
+            Err(BridgeReadError::Conflict)
+        ));
+        preference_window("window", false).unwrap();
+        let revoked = futures::executor::block_on(BridgePreferencePresentation::create().write(
+            directory.into(),
+            expected,
+            Some(BridgePreferenceWriteIdentity {
+                presentation: identity.presentation.clone(),
+                operation: identity.operation.clone(),
+            }),
+            || panic!("a revoked write must not notify the presentation"),
+            |_, _| panic!("a revoked write must not publish effects"),
+            false, false, false,
+        ));
+        assert!(matches!(revoked, Err(BridgeReadError::StaleEpoch)));
+        assert!(
+            crate::app_preferences::load(path, None).unwrap()
+                == Some(BridgeAppPreferences::default())
+        );
+        drop(write);
+        for (operation, close) in [
+            ("superseding-save", false),
+            ("current-save", false),
+            ("current-save", true),
+        ] {
+            preference_window("window", true).unwrap();
+            let result = futures::executor::block_on(confirm_preferences_save(
+                "{}".into(),
+                "window".into(),
+                "current-save".into(),
+                || {
+                    let directory = directory.to_owned();
+                    Box::pin(async move {
+                        BridgePreferencePresentation::create()
+                            .write(
+                                directory,
+                                BridgeAppPreferences::default(),
+                                Some(BridgePreferenceWriteIdentity {
+                                    presentation: "window".into(),
+                                    operation: "current-save".into(),
+                                }),
+                                || Box::pin(async {}),
+                                |_, _| panic!("no platform effects are configured"),
+                                false, false, false,
+                            )
+                            .await
+                            .unwrap();
+                        None
+                    })
+                },
+                || {
+                    assert_eq!(preference_receipt("window").unwrap().as_deref(), Some("current-save"));
+                    if close {
+                        preference_window("window", false).unwrap();
+                    }
+                    Box::pin(std::future::ready(Some(BridgePreferenceSaveReply {
+                        direct: Some(reply("current-save")),
+                        pushed: Some(reply(operation)),
+                        events_at_request: 1,
+                        events_at_reply: 2,
+                    })))
+                },
+                || Box::pin(async { true }),
+            ));
+            assert_eq!(result.is_ok(), operation == "current-save" && !close);
+            preference_window("window", false).unwrap();
+            assert!(preference_receipt("window").unwrap().is_none());
+        }
+    }
+
     #[test]
     fn newer_native_observation_must_match_the_requested_write_to_confirm_it() {
         use crate::api::{BridgeBackupLocationObservation as Observation, BridgeBackupLocationWrite};

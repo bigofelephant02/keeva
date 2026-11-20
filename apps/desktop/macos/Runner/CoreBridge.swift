@@ -34,9 +34,12 @@ class CoreBridge {
     private let navigationStore = NativeNavigationStore()
     private var preferences: NativeAppPreferences?
     var currentPreferences: NativeAppPreferences? { preferences }
-    func requestPreferencesSave(_ value: NativeAppPreferences, result: @escaping FlutterResult) {
+    func requestPreferencesSave(_ value: NativeAppPreferences, presentation: String, operation: String,
+                                result: @escaping FlutterResult) {
         guard let channel else { result(FlutterMethodNotImplemented); return }
-        channel.invokeMethod("saveApplicationPreferences", arguments: value.transport, result: result)
+        channel.invokeMethod("saveApplicationPreferences", arguments: [
+            "preferences": value.transport, "presentation": presentation, "operation": operation
+        ], result: result)
     }
     private final class RecoveryCleanupCapability: @unchecked Sendable {
         let scope: NativeRestoreScopeRegistration

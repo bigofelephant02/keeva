@@ -434,23 +434,17 @@ impl Presentation {
         directory: &Path,
         effects: &mut PlatformEffects,
         expected: Preferences,
+        settings: Option<&crate::api::BridgePreferenceWriteIdentity>,
         committed: impl FnOnce() -> BoxFuture<'static, ()>,
         mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
     ) -> Result<Preferences, Error> {
-        // A failed write can have published the record before losing its receipt.
-        // Reconcile by reading it, never by submitting the change a second time.
-        let saved = match save(directory, expected.clone()) {
-            Ok(_) => true,
-            Err(Error::InvalidArgument) => return Err(Error::InvalidArgument),
-            Err(_) => false,
-        };
-        if saved
-            || read_stored(directory)
-                .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == expected))
-        {
+        let (saved, observed) = commit(directory, &expected, settings)?;
+        // Once committed, finish the store's pending effects even if the
+        // originating window has closed. Its reply is fenced separately.
+        if observed {
             let _ = wait_for_observation(committed()).await;
         }
         let attempts = if saved { 2 } else { 1 };
@@ -469,7 +463,15 @@ impl Presentation {
                 Ok(publication) if publication.value != expected => {
                     return Err(Error::StorageUnavailable);
                 }
-                Ok(publication) if publication.confirmed => return Ok(publication.value),
+                Ok(publication) if publication.confirmed => {
+                    if let Some(identity) = settings {
+                        if !observed {
+                            return Err(Error::StorageUnavailable);
+                        }
+                        crate::settings_flow::confirm_preference_publication(identity)?;
+                    }
+                    return Ok(publication.value);
+                }
                 _ => {}
             }
         }
@@ -519,6 +521,35 @@ pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Pref
     Ok(Some(value))
 }
 
+fn commit(
+    directory: &Path,
+    expected: &Preferences,
+    settings: Option<&crate::api::BridgePreferenceWriteIdentity>,
+) -> Result<(bool, bool), Error> {
+    if !valid(expected) {
+        return Err(Error::InvalidArgument);
+    }
+    let _lock = lock(directory, LOCK)?;
+    let publish = || {
+        let saved = read_stored(directory)
+            .and_then(|stored| {
+                let mut stored = stored.ok_or(Error::NotFound)?;
+                persist_update_locked(directory, &mut stored, expected.clone())
+            })
+            .is_ok();
+        // A failed write can have published before losing its receipt. Read
+        // under the same file lock, without submitting the change twice.
+        let observed = saved || read_stored(directory)
+            .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == *expected));
+        (saved, observed)
+    };
+    match settings {
+        Some(identity) => crate::settings_flow::commit_preference_write(identity, expected, publish),
+        None => Ok(publish()),
+    }
+}
+
+#[cfg(test)]
 fn save(
     directory: &Path,
     value: Preferences,
@@ -781,6 +812,7 @@ mod tests {
             path,
             &mut PlatformEffects::new(),
             expected.clone(),
+            None,
             committed,
             apply,
             true,
@@ -840,6 +872,7 @@ mod tests {
             path,
             &mut effects,
             updated.clone(),
+            None,
             || Box::pin(std::future::ready(())),
             |_, _| panic!("a replacement must wait for the original effect"),
             true,

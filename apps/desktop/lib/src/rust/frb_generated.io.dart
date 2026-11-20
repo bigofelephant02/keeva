@@ -301,6 +301,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgePreferenceSaveReply?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeQuickUnlockObservation?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     dynamic raw,
@@ -687,6 +693,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgePasswordOptions dco_decode_box_autoadd_bridge_password_options(
     dynamic raw,
   );
+
+  @protected
+  BridgePreferenceSaveObservation
+  dco_decode_box_autoadd_bridge_preference_save_observation(dynamic raw);
+
+  @protected
+  BridgePreferenceSaveReply dco_decode_box_autoadd_bridge_preference_save_reply(
+    dynamic raw,
+  );
+
+  @protected
+  BridgePreferenceWriteIdentity
+  dco_decode_box_autoadd_bridge_preference_write_identity(dynamic raw);
 
   @protected
   BridgeQuickUnlockObservation
@@ -1169,7 +1188,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgePreferenceSaveObservation dco_decode_bridge_preference_save_observation(
+    dynamic raw,
+  );
+
+  @protected
+  BridgePreferenceSaveReply dco_decode_bridge_preference_save_reply(
+    dynamic raw,
+  );
+
+  @protected
   BridgePreferenceSnapshot dco_decode_bridge_preference_snapshot(dynamic raw);
+
+  @protected
+  BridgePreferenceWriteIdentity dco_decode_bridge_preference_write_identity(
+    dynamic raw,
+  );
 
   @protected
   BridgeQuickUnlockConfirmation dco_decode_bridge_quick_unlock_confirmation(
@@ -1668,6 +1702,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgePreferenceSaveObservation?
+  dco_decode_opt_box_autoadd_bridge_preference_save_observation(dynamic raw);
+
+  @protected
+  BridgePreferenceSaveReply?
+  dco_decode_opt_box_autoadd_bridge_preference_save_reply(dynamic raw);
+
+  @protected
+  BridgePreferenceWriteIdentity?
+  dco_decode_opt_box_autoadd_bridge_preference_write_identity(dynamic raw);
+
+  @protected
   BridgeQuickUnlockObservation?
   dco_decode_opt_box_autoadd_bridge_quick_unlock_observation(dynamic raw);
 
@@ -2143,6 +2189,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePasswordOptions sse_decode_box_autoadd_bridge_password_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceSaveObservation
+  sse_decode_box_autoadd_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceSaveReply sse_decode_box_autoadd_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceWriteIdentity
+  sse_decode_box_autoadd_bridge_preference_write_identity(
     SseDeserializer deserializer,
   );
 
@@ -2759,7 +2822,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgePreferenceSaveObservation sse_decode_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceSaveReply sse_decode_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgePreferenceSnapshot sse_decode_bridge_preference_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceWriteIdentity sse_decode_bridge_preference_write_identity(
     SseDeserializer deserializer,
   );
 
@@ -3400,6 +3478,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgePreferenceSaveObservation?
+  sse_decode_opt_box_autoadd_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceSaveReply?
+  sse_decode_opt_box_autoadd_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceWriteIdentity?
+  sse_decode_opt_box_autoadd_bridge_preference_write_identity(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeQuickUnlockObservation?
   sse_decode_opt_box_autoadd_bridge_quick_unlock_observation(
     SseDeserializer deserializer,
@@ -3839,6 +3935,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_created_authentication_AnyhowException(
     FutureOr<BridgeCreatedAuthentication?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    FutureOr<BridgePreferenceSaveReply?> Function() self,
     SseSerializer serializer,
   );
 
@@ -4341,6 +4444,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_password_options(
     BridgePasswordOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_save_reply(
+    BridgePreferenceSaveReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity self,
     SseSerializer serializer,
   );
 
@@ -5101,8 +5222,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_preference_save_reply(
+    BridgePreferenceSaveReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_preference_snapshot(
     BridgePreferenceSnapshot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity self,
     SseSerializer serializer,
   );
 
@@ -5868,6 +6007,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_password_options(
     BridgePasswordOptions? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_save_reply(
+    BridgePreferenceSaveReply? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity? self,
     SseSerializer serializer,
   );
 

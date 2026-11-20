@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
-import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy;
+import 'package:keeplune/src/rust/api.dart' show BridgePreferenceWriteIdentity, BridgeSafeSavePolicy;
 
 /// Test transport for widget fixtures; product persistence is Rust-owned.
 class SyntheticPreferenceStorage implements PreferenceStorage {
@@ -33,6 +33,7 @@ class SyntheticPreferenceStorage implements PreferenceStorage {
   Future<Map<String, dynamic>> write(
     Map<String, dynamic> value, {
     required void Function() onCommitted,
+    BridgePreferenceWriteIdentity? settings,
   }) async {
     final payload = jsonEncode(value);
     if (await channel.invokeMethod<String>('writePreferences', payload) !=

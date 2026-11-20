@@ -1360,9 +1360,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (retired) clearAuthenticationForm();
     }, onSavePreferences: (snapshot) async {
-      final next = AppPreferences.parseSnapshot(snapshot);
-      if (!mounted || next == null) throw PlatformException(code: 'preferences');
-      final saved = await ref.read(appPreferencesProvider.notifier).save(next);
+      if (!mounted || snapshot is! Map) throw PlatformException(code: 'preferences');
+      final next = AppPreferences.parseSnapshot(snapshot['preferences']);
+      final presentation = snapshot['presentation'], operation = snapshot['operation'];
+      if (next == null || presentation is! String || operation is! String) {
+        throw PlatformException(code: 'preferences');
+      }
+      final saved = await ref.read(appPreferencesProvider.notifier).save(
+        next,
+        settings: BridgePreferenceWriteIdentity(presentation: presentation, operation: operation),
+      );
       return saved.toMap();
     }, onCloseRequested: requestWindowClose);
     final preferences = ref.read(appPreferencesProvider.notifier);

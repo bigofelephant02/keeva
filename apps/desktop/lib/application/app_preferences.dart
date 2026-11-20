@@ -7,7 +7,7 @@ import '../platform/composition.dart';
 import '../platform/contracts.dart';
 import '../platform/preference_storage.dart';
 import '../preferences_dialog.dart';
-import '../src/rust/api.dart' show BridgeSafeSavePolicy;
+import '../src/rust/api.dart' show BridgePreferenceWriteIdentity, BridgeSafeSavePolicy;
 
 final appPreferencesProvider =
     NotifierProvider<AppPreferencesController, AppPreferences>(
@@ -101,12 +101,16 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   Future<int> idleLockRemainingMs(int elapsedMs) =>
       _storage.idleLockRemainingMs(elapsedMs);
 
-  Future<AppPreferences> save(AppPreferences value) async {
+  Future<AppPreferences> save(
+    AppPreferences value, {
+    BridgePreferenceWriteIdentity? settings,
+  }) async {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
     final receipt = await port.write(
       value.toMap(),
+      settings: settings,
       onCommitted: () {
         if (!disposed) _policyChanges.notifyListeners();
       },

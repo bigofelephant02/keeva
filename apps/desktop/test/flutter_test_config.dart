@@ -582,18 +582,32 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<frb.BridgeAppPreferences> crateApiConfirmPreferencesSave({
     required String expected,
-    required FutureOr<String?> Function() write,
-    required FutureOr<String?> Function() readBack,
+    required String presentation,
+    required String operation,
+    required FutureOr<frb.BridgePreferenceSaveReply?> Function() write,
+    required FutureOr<frb.BridgePreferenceSaveReply?> Function() readBack,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     final wanted = crateApiDecodePreferences(raw: expected);
-    for (final action in [write, readBack]) {
+    bool confirms(frb.BridgePreferenceSaveObservation snapshot) =>
+        snapshot.presentation == presentation &&
+        snapshot.receiptPresentation == presentation &&
+        snapshot.receiptOperation == operation;
+    for (final reconciling in [false, true]) {
       if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
-      final raw = await action();
+      final reply = await (reconciling ? readBack() : write());
       if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
-      if (raw != null) {
+      if (reply == null) continue;
+      final pushed = reply.pushed;
+      final selected = pushed != null &&
+              pushed.presentation == presentation &&
+              reply.eventsAtRequest != reply.eventsAtReply &&
+              (reconciling || confirms(pushed))
+          ? pushed
+          : reply.direct;
+      if (selected != null && confirms(selected)) {
         try {
-          final value = crateApiDecodePreferences(raw: raw);
+          final value = crateApiDecodePreferences(raw: selected.preferences);
           if (value == wanted) return value;
         } on frb.BridgeReadError {}
       }

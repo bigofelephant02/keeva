@@ -159,14 +159,18 @@ class AppPreferences {
   /// A lost save reply permits one readback for the same active request.
   static Future<AppPreferences> confirmSave(
     AppPreferences expected, {
+    required String presentation,
+    required String operation,
     required bool Function() isCurrent,
-    required Future<Object?> Function() write,
-    required Future<Object?> Function() readBack,
+    required Future<core.BridgePreferenceSaveReply> Function() write,
+    required Future<core.BridgePreferenceSaveReply> Function() readBack,
   }) async {
     Object? unavailable;
-    Future<String?> call(Future<Object?> Function() operation) async {
+    Future<core.BridgePreferenceSaveReply?> call(
+      Future<core.BridgePreferenceSaveReply> Function() invoke,
+    ) async {
       try {
-        return jsonEncode(await operation());
+        return await invoke();
       } on UnimplementedError catch (error) {
         unavailable = error;
         return null;
@@ -178,6 +182,8 @@ class AppPreferences {
     try {
       final value = await core.confirmPreferencesSave(
         expected: jsonEncode(expected.toMap()),
+        presentation: presentation,
+        operation: operation,
         write: () => call(write),
         readBack: () => call(readBack),
         isCurrent: isCurrent,

@@ -263,6 +263,7 @@ abstract class RustLibApi extends BaseApi {
     required BridgePreferencePresentation that,
     required String directory,
     required BridgeAppPreferences value,
+    BridgePreferenceWriteIdentity? settings,
     required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -626,8 +627,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<BridgeAppPreferences> crateApiConfirmPreferencesSave({
     required String expected,
-    required FutureOr<String?> Function() write,
-    required FutureOr<String?> Function() readBack,
+    required String presentation,
+    required String operation,
+    required FutureOr<BridgePreferenceSaveReply?> Function() write,
+    required FutureOr<BridgePreferenceSaveReply?> Function() readBack,
     required FutureOr<bool> Function() isCurrent,
   });
 
@@ -2876,6 +2879,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BridgePreferencePresentation that,
     required String directory,
     required BridgeAppPreferences value,
+    BridgePreferenceWriteIdentity? settings,
     required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -2896,6 +2900,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(directory, serializer);
           sse_encode_box_autoadd_bridge_app_preferences(value, serializer);
+          sse_encode_opt_box_autoadd_bridge_preference_write_identity(
+            settings,
+            serializer,
+          );
           sse_encode_DartFn_Inputs__Output_unit_AnyhowException(
             committed,
             serializer,
@@ -2923,6 +2931,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           that,
           directory,
           value,
+          settings,
           committed,
           apply,
           managesClipboard,
@@ -2941,6 +2950,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "that",
           "directory",
           "value",
+          "settings",
           "committed",
           "apply",
           "managesClipboard",
@@ -5348,8 +5358,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   Future<BridgeAppPreferences> crateApiConfirmPreferencesSave({
     required String expected,
-    required FutureOr<String?> Function() write,
-    required FutureOr<String?> Function() readBack,
+    required String presentation,
+    required String operation,
+    required FutureOr<BridgePreferenceSaveReply?> Function() write,
+    required FutureOr<BridgePreferenceSaveReply?> Function() readBack,
     required FutureOr<bool> Function() isCurrent,
   }) {
     return handler.executeNormal(
@@ -5357,11 +5369,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(expected, serializer);
-          sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
+          sse_encode_String(presentation, serializer);
+          sse_encode_String(operation, serializer);
+          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
             write,
             serializer,
           );
-          sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
+          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
             readBack,
             serializer,
           );
@@ -5381,7 +5395,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiConfirmPreferencesSaveConstMeta,
-        argValues: [expected, write, readBack, isCurrent],
+        argValues: [
+          expected,
+          presentation,
+          operation,
+          write,
+          readBack,
+          isCurrent,
+        ],
         apiImpl: this,
       ),
     );
@@ -5390,7 +5411,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiConfirmPreferencesSaveConstMeta =>
       const TaskConstMeta(
         debugName: "confirm_preferences_save",
-        argNames: ["expected", "write", "readBack", "isCurrent"],
+        argNames: [
+          "expected",
+          "presentation",
+          "operation",
+          "write",
+          "readBack",
+          "isCurrent",
+        ],
       );
 
   @override
@@ -11690,6 +11718,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int)
+  encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    FutureOr<BridgePreferenceSaveReply?> Function() raw,
+  ) {
+    return (callId) async {
+      Box<BridgePreferenceSaveReply?>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw());
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_opt_box_autoadd_bridge_preference_save_reply(
+          rawOutput.value,
+          serializer,
+        );
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int)
   encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     FutureOr<BridgeQuickUnlockObservation?> Function() raw,
   ) {
@@ -13366,6 +13430,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FutureOr<BridgePreferenceSaveReply?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
   FutureOr<BridgeQuickUnlockObservation?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     dynamic raw,
@@ -14012,6 +14085,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_password_options(raw);
+  }
+
+  @protected
+  BridgePreferenceSaveObservation
+  dco_decode_box_autoadd_bridge_preference_save_observation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_preference_save_observation(raw);
+  }
+
+  @protected
+  BridgePreferenceSaveReply dco_decode_box_autoadd_bridge_preference_save_reply(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_preference_save_reply(raw);
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity
+  dco_decode_box_autoadd_bridge_preference_write_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_preference_write_identity(raw);
   }
 
   @protected
@@ -15449,6 +15544,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgePreferenceSaveObservation dco_decode_bridge_preference_save_observation(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return BridgePreferenceSaveObservation(
+      presentation: dco_decode_String(arr[0]),
+      receiptPresentation: dco_decode_opt_String(arr[1]),
+      receiptOperation: dco_decode_opt_String(arr[2]),
+      preferences: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  BridgePreferenceSaveReply dco_decode_bridge_preference_save_reply(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return BridgePreferenceSaveReply(
+      direct: dco_decode_opt_box_autoadd_bridge_preference_save_observation(
+        arr[0],
+      ),
+      pushed: dco_decode_opt_box_autoadd_bridge_preference_save_observation(
+        arr[1],
+      ),
+      eventsAtRequest: dco_decode_u_32(arr[2]),
+      eventsAtReply: dco_decode_u_32(arr[3]),
+    );
+  }
+
+  @protected
   BridgePreferenceSnapshot dco_decode_bridge_preference_snapshot(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -15457,6 +15588,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return BridgePreferenceSnapshot(
       value: dco_decode_bridge_app_preferences(arr[0]),
       confirmed: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity dco_decode_bridge_preference_write_identity(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgePreferenceWriteIdentity(
+      presentation: dco_decode_String(arr[0]),
+      operation: dco_decode_String(arr[1]),
     );
   }
 
@@ -16773,6 +16918,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgePreferenceSaveObservation?
+  dco_decode_opt_box_autoadd_bridge_preference_save_observation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_preference_save_observation(raw);
+  }
+
+  @protected
+  BridgePreferenceSaveReply?
+  dco_decode_opt_box_autoadd_bridge_preference_save_reply(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_preference_save_reply(raw);
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity?
+  dco_decode_opt_box_autoadd_bridge_preference_write_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_preference_write_identity(raw);
+  }
+
+  @protected
   BridgeQuickUnlockObservation?
   dco_decode_opt_box_autoadd_bridge_quick_unlock_observation(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -17662,6 +17834,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_bridge_password_options(deserializer));
+  }
+
+  @protected
+  BridgePreferenceSaveObservation
+  sse_decode_box_autoadd_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_preference_save_observation(deserializer));
+  }
+
+  @protected
+  BridgePreferenceSaveReply sse_decode_box_autoadd_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_preference_save_reply(deserializer));
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity
+  sse_decode_box_autoadd_bridge_preference_write_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_preference_write_identity(deserializer));
   }
 
   @protected
@@ -19300,6 +19498,46 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgePreferenceSaveObservation sse_decode_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_presentation = sse_decode_String(deserializer);
+    var var_receiptPresentation = sse_decode_opt_String(deserializer);
+    var var_receiptOperation = sse_decode_opt_String(deserializer);
+    var var_preferences = sse_decode_String(deserializer);
+    return BridgePreferenceSaveObservation(
+      presentation: var_presentation,
+      receiptPresentation: var_receiptPresentation,
+      receiptOperation: var_receiptOperation,
+      preferences: var_preferences,
+    );
+  }
+
+  @protected
+  BridgePreferenceSaveReply sse_decode_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_direct =
+        sse_decode_opt_box_autoadd_bridge_preference_save_observation(
+          deserializer,
+        );
+    var var_pushed =
+        sse_decode_opt_box_autoadd_bridge_preference_save_observation(
+          deserializer,
+        );
+    var var_eventsAtRequest = sse_decode_u_32(deserializer);
+    var var_eventsAtReply = sse_decode_u_32(deserializer);
+    return BridgePreferenceSaveReply(
+      direct: var_direct,
+      pushed: var_pushed,
+      eventsAtRequest: var_eventsAtRequest,
+      eventsAtReply: var_eventsAtReply,
+    );
+  }
+
+  @protected
   BridgePreferenceSnapshot sse_decode_bridge_preference_snapshot(
     SseDeserializer deserializer,
   ) {
@@ -19307,6 +19545,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_value = sse_decode_bridge_app_preferences(deserializer);
     var var_confirmed = sse_decode_bool(deserializer);
     return BridgePreferenceSnapshot(value: var_value, confirmed: var_confirmed);
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity sse_decode_bridge_preference_write_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_presentation = sse_decode_String(deserializer);
+    var var_operation = sse_decode_String(deserializer);
+    return BridgePreferenceWriteIdentity(
+      presentation: var_presentation,
+      operation: var_operation,
+    );
   }
 
   @protected
@@ -21043,6 +21294,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgePreferenceSaveObservation?
+  sse_decode_opt_box_autoadd_bridge_preference_save_observation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_preference_save_observation(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BridgePreferenceSaveReply?
+  sse_decode_opt_box_autoadd_bridge_preference_save_reply(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_preference_save_reply(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BridgePreferenceWriteIdentity?
+  sse_decode_opt_box_autoadd_bridge_preference_write_identity(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_preference_write_identity(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   BridgeQuickUnlockObservation?
   sse_decode_opt_box_autoadd_bridge_quick_unlock_observation(
     SseDeserializer deserializer,
@@ -22032,6 +22331,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    FutureOr<BridgePreferenceSaveReply?> Function() self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     FutureOr<BridgeQuickUnlockObservation?> Function() self,
     SseSerializer serializer,
@@ -22949,6 +23263,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_password_options(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_preference_save_observation(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_save_reply(
+    BridgePreferenceSaveReply self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_preference_save_reply(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_preference_write_identity(self, serializer);
   }
 
   @protected
@@ -24319,6 +24660,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.presentation, serializer);
+    sse_encode_opt_String(self.receiptPresentation, serializer);
+    sse_encode_opt_String(self.receiptOperation, serializer);
+    sse_encode_String(self.preferences, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_preference_save_reply(
+    BridgePreferenceSaveReply self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_bridge_preference_save_observation(
+      self.direct,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_bridge_preference_save_observation(
+      self.pushed,
+      serializer,
+    );
+    sse_encode_u_32(self.eventsAtRequest, serializer);
+    sse_encode_u_32(self.eventsAtReply, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_preference_snapshot(
     BridgePreferenceSnapshot self,
     SseSerializer serializer,
@@ -24326,6 +24697,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_app_preferences(self.value, serializer);
     sse_encode_bool(self.confirmed, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.presentation, serializer);
+    sse_encode_String(self.operation, serializer);
   }
 
   @protected
@@ -25811,6 +26192,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_save_observation(
+    BridgePreferenceSaveObservation? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_preference_save_observation(
+        self,
+        serializer,
+      );
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_save_reply(
+    BridgePreferenceSaveReply? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_preference_save_reply(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_preference_write_identity(
+    BridgePreferenceWriteIdentity? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_preference_write_identity(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_quick_unlock_observation(
     BridgeQuickUnlockObservation? self,
     SseSerializer serializer,
@@ -26603,6 +27026,7 @@ class BridgePreferencePresentationImpl extends RustOpaque
   Future<BridgeAppPreferences> write({
     required String directory,
     required BridgeAppPreferences value,
+    BridgePreferenceWriteIdentity? settings,
     required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -26616,6 +27040,7 @@ class BridgePreferencePresentationImpl extends RustOpaque
     that: this,
     directory: directory,
     value: value,
+    settings: settings,
     committed: committed,
     apply: apply,
     managesClipboard: managesClipboard,

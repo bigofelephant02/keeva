@@ -341,6 +341,40 @@ pub unsafe extern "C" fn kl_select_legacy_navigation(
     })
 }
 
+/// # Safety
+/// The presentation bytes must be readable for the stated length.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_preferences_window_visibility(
+    presentation: *const u8, length: usize, visible: u32,
+) -> u32 {
+    guard(|| {
+        if visible > 1 { return Err(Status::InvalidArgument); }
+        let id = std::str::from_utf8(unsafe { bytes(presentation, length, 128)? })
+            .map_err(|_| Status::InvalidArgument)?;
+        settings_flow::preference_window(id, visible == 1).map_err(|error| match error {
+            api::BridgeReadError::InvalidArgument => Status::InvalidArgument,
+            _ => Status::Internal,
+        })
+    })
+}
+
+/// # Safety
+/// The presentation and output buffers must be valid and disjoint.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_preferences_window_receipt(
+    presentation: *const u8, length: usize, out: *mut u8, capacity: usize, out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(out, capacity, out_len, 128, || {
+            let id = std::str::from_utf8(bytes(presentation, length, 128)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            settings_flow::preference_receipt(id)
+                .map(|receipt| receipt.unwrap_or_default().into_bytes())
+                .map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// Read the committed directory reference. Zero bytes designate the default.
 /// # Safety
 /// The directory must be readable UTF-8 and output storage must not alias it.

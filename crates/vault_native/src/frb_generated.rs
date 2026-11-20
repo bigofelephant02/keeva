@@ -1483,6 +1483,7 @@ fn wire__crate__api__BridgePreferencePresentation_write_impl(
             let api_that = <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>>::sse_decode(&mut deserializer);
 let api_directory = <String>::sse_decode(&mut deserializer);
 let api_value = <crate::api::BridgeAppPreferences>::sse_decode(&mut deserializer);
+let api_settings = <Option<crate::api::BridgePreferenceWriteIdentity>>::sse_decode(&mut deserializer);
 let api_committed = decode_DartFn_Inputs__Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_apply = decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_manages_clipboard = <bool>::sse_decode(&mut deserializer);
@@ -1498,7 +1499,7 @@ let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decod
             }
         }
         let api_that_guard = api_that_guard.unwrap();
- let output_ok = crate::api::BridgePreferencePresentation::write(&*api_that_guard, api_directory, api_value, api_committed, api_apply, api_manages_clipboard, api_presents_preferences, api_has_legacy_navigation).await?;   std::result::Result::Ok(output_ok)
+ let output_ok = crate::api::BridgePreferencePresentation::write(&*api_that_guard, api_directory, api_value, api_settings, api_committed, api_apply, api_manages_clipboard, api_presents_preferences, api_has_legacy_navigation).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -4225,50 +4226,19 @@ fn wire__crate__api__confirm_preferences_save_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "confirm_preferences_save",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "confirm_preferences_save", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_expected = <String>::sse_decode(&mut deserializer);
-            let api_write = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_read_back = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::BridgeReadError>(
-                    (move || async move {
-                        let output_ok = crate::api::confirm_preferences_save(
-                            api_expected,
-                            api_write,
-                            api_read_back,
-                            api_is_current,
-                        )
-                        .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
+let api_presentation = <String>::sse_decode(&mut deserializer);
+let api_operation = <String>::sse_decode(&mut deserializer);
+let api_write = decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_read_back = decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::BridgeReadError>((move || async move {
+                         let output_ok = crate::api::confirm_preferences_save(api_expected, api_presentation, api_operation, api_write, api_read_back, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
 }
 fn wire__crate__api__confirm_quick_unlock_change_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -9516,6 +9486,39 @@ fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_created_authentication_An
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
     }
 }
+fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_preference_save_reply_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgePreferenceSaveReply>> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+    ) -> Option<crate::api::BridgePreferenceSaveReply> {
+        let args = vec![];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <Option<crate::api::BridgePreferenceSaveReply>>::sse_decode(&mut deserializer),
+            ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move || {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
+    }
+}
 fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgeQuickUnlockObservation>>
@@ -12523,6 +12526,40 @@ impl SseDecode for crate::api::BridgePreferenceReadPurpose {
     }
 }
 
+impl SseDecode for crate::api::BridgePreferenceSaveObservation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_presentation = <String>::sse_decode(deserializer);
+        let mut var_receiptPresentation = <Option<String>>::sse_decode(deserializer);
+        let mut var_receiptOperation = <Option<String>>::sse_decode(deserializer);
+        let mut var_preferences = <String>::sse_decode(deserializer);
+        return crate::api::BridgePreferenceSaveObservation {
+            presentation: var_presentation,
+            receipt_presentation: var_receiptPresentation,
+            receipt_operation: var_receiptOperation,
+            preferences: var_preferences,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgePreferenceSaveReply {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_direct =
+            <Option<crate::api::BridgePreferenceSaveObservation>>::sse_decode(deserializer);
+        let mut var_pushed =
+            <Option<crate::api::BridgePreferenceSaveObservation>>::sse_decode(deserializer);
+        let mut var_eventsAtRequest = <u32>::sse_decode(deserializer);
+        let mut var_eventsAtReply = <u32>::sse_decode(deserializer);
+        return crate::api::BridgePreferenceSaveReply {
+            direct: var_direct,
+            pushed: var_pushed,
+            events_at_request: var_eventsAtRequest,
+            events_at_reply: var_eventsAtReply,
+        };
+    }
+}
+
 impl SseDecode for crate::api::BridgePreferenceSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -12531,6 +12568,18 @@ impl SseDecode for crate::api::BridgePreferenceSnapshot {
         return crate::api::BridgePreferenceSnapshot {
             value: var_value,
             confirmed: var_confirmed,
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgePreferenceWriteIdentity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_presentation = <String>::sse_decode(deserializer);
+        let mut var_operation = <String>::sse_decode(deserializer);
+        return crate::api::BridgePreferenceWriteIdentity {
+            presentation: var_presentation,
+            operation: var_operation,
         };
     }
 }
@@ -14494,6 +14543,45 @@ impl SseDecode for Option<crate::api::BridgePasswordOptions> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::BridgePasswordOptions>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::BridgePreferenceSaveObservation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgePreferenceSaveObservation>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::BridgePreferenceSaveReply> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgePreferenceSaveReply>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::BridgePreferenceWriteIdentity> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::BridgePreferenceWriteIdentity>::sse_decode(
                 deserializer,
             ));
         } else {
@@ -17708,6 +17796,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgePreferenceReadPurpose>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgePreferenceSaveObservation {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.presentation.into_into_dart().into_dart(),
+            self.receipt_presentation.into_into_dart().into_dart(),
+            self.receipt_operation.into_into_dart().into_dart(),
+            self.preferences.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgePreferenceSaveObservation
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgePreferenceSaveObservation>
+    for crate::api::BridgePreferenceSaveObservation
+{
+    fn into_into_dart(self) -> crate::api::BridgePreferenceSaveObservation {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgePreferenceSaveReply {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.direct.into_into_dart().into_dart(),
+            self.pushed.into_into_dart().into_dart(),
+            self.events_at_request.into_into_dart().into_dart(),
+            self.events_at_reply.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgePreferenceSaveReply
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgePreferenceSaveReply>
+    for crate::api::BridgePreferenceSaveReply
+{
+    fn into_into_dart(self) -> crate::api::BridgePreferenceSaveReply {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgePreferenceSnapshot {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -17725,6 +17859,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgePreferenceSnapshot>
     for crate::api::BridgePreferenceSnapshot
 {
     fn into_into_dart(self) -> crate::api::BridgePreferenceSnapshot {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgePreferenceWriteIdentity {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.presentation.into_into_dart().into_dart(),
+            self.operation.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgePreferenceWriteIdentity
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgePreferenceWriteIdentity>
+    for crate::api::BridgePreferenceWriteIdentity
+{
+    fn into_into_dart(self) -> crate::api::BridgePreferenceWriteIdentity {
         self
     }
 }
@@ -21207,11 +21362,39 @@ impl SseEncode for crate::api::BridgePreferenceReadPurpose {
     }
 }
 
+impl SseEncode for crate::api::BridgePreferenceSaveObservation {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.presentation, serializer);
+        <Option<String>>::sse_encode(self.receipt_presentation, serializer);
+        <Option<String>>::sse_encode(self.receipt_operation, serializer);
+        <String>::sse_encode(self.preferences, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgePreferenceSaveReply {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::BridgePreferenceSaveObservation>>::sse_encode(self.direct, serializer);
+        <Option<crate::api::BridgePreferenceSaveObservation>>::sse_encode(self.pushed, serializer);
+        <u32>::sse_encode(self.events_at_request, serializer);
+        <u32>::sse_encode(self.events_at_reply, serializer);
+    }
+}
+
 impl SseEncode for crate::api::BridgePreferenceSnapshot {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::BridgeAppPreferences>::sse_encode(self.value, serializer);
         <bool>::sse_encode(self.confirmed, serializer);
+    }
+}
+
+impl SseEncode for crate::api::BridgePreferenceWriteIdentity {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.presentation, serializer);
+        <String>::sse_encode(self.operation, serializer);
     }
 }
 
@@ -22961,6 +23144,36 @@ impl SseEncode for Option<crate::api::BridgePasswordOptions> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::BridgePasswordOptions>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgePreferenceSaveObservation> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgePreferenceSaveObservation>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgePreferenceSaveReply> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgePreferenceSaveReply>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::BridgePreferenceWriteIdentity> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::BridgePreferenceWriteIdentity>::sse_encode(value, serializer);
         }
     }
 }

@@ -1,6 +1,7 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -65,10 +66,20 @@ _SettingsSnapshot? _settingsSnapshot(Object? raw) {
   );
 }
 
-bool _matchesWriteReceipt(Object? raw, String origin, String operation) =>
-    raw is Map &&
-    raw['presentation'] == origin &&
-    raw['operation'] == operation;
+core.BridgePreferenceSaveObservation? _preferenceObservation(
+  Object? presentation, Object? receipt, Object? preferences,
+) {
+  if (presentation is! String || preferences is! Map) return null;
+  final fields = receipt is Map ? receipt : const {};
+  final receiptPresentation = fields['presentation'];
+  final receiptOperation = fields['operation'];
+  return core.BridgePreferenceSaveObservation(
+    presentation: presentation,
+    receiptPresentation: receiptPresentation is String ? receiptPresentation : null,
+    receiptOperation: receiptOperation is String ? receiptOperation : null,
+    preferences: jsonEncode(preferences),
+  );
+}
 
 core.BridgeBackupLocationObservation? _locationObservation(_SettingsSnapshot? snapshot) {
   if (snapshot == null) return null;
@@ -252,6 +263,20 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
     final started = ++revision, operation = 'preferences-$revision';
     final previousFocus = lastFormFocus;
     bool current() => mounted && started == revision && presentation == origin;
+    core.BridgePreferenceSaveReply report(
+      core.BridgePreferenceSaveObservation? direct,
+      int events,
+    ) {
+      final pushed = latestSnapshot;
+      return core.BridgePreferenceSaveReply(
+        direct: direct,
+        pushed: _preferenceObservation(
+          pushed?.presentation, pushed?.preferenceWrite, pushed?.storedPreferences,
+        ),
+        eventsAtRequest: events,
+        eventsAtReply: snapshotEvents,
+      );
+    }
     await saveState.run(
       next,
       isCurrent: current,
@@ -264,27 +289,31 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       ),
       save: (expected) => AppPreferences.confirmSave(
         expected,
+        presentation: origin,
+        operation: operation,
         isCurrent: current,
         write: () async {
+          final events = snapshotEvents;
           final raw = await widget.access.save(
             expected.toMap(),
             presentation: origin,
             operation: operation,
           );
-          if (!_matchesWriteReceipt(raw, origin, operation)) return null;
-          return raw['preferences'];
+          return report(_preferenceObservation(raw['presentation'], raw, raw['preferences']), events);
         },
         readBack: () async {
-          final snapshot = await readConfirmationSnapshot(origin, current);
-          if (snapshot == null || !current()) return null;
-          accept(snapshot, updatePreferences: false);
-          return _matchesWriteReceipt(
-                snapshot.preferenceWrite,
-                origin,
-                operation,
-              )
-              ? snapshot.storedPreferences
-              : null;
+          final events = snapshotEvents;
+          final raw = await widget.access.read();
+          final direct = _settingsSnapshot(raw);
+          if (current() &&
+              events == snapshotEvents &&
+              direct != null &&
+              direct.presentation == origin) {
+            accept(direct, updatePreferences: false);
+          }
+          return report(_preferenceObservation(
+            direct?.presentation, direct?.preferenceWrite, direct?.storedPreferences,
+          ), events);
         },
       ),
     );

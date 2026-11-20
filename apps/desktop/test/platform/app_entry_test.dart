@@ -11,7 +11,7 @@ import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
-import 'package:keeplune/src/rust/api.dart' show BridgeSafeSavePolicy;
+import 'package:keeplune/src/rust/api.dart' show BridgePreferenceWriteIdentity, BridgeSafeSavePolicy;
 
 class CountingRuntime implements CoreRuntime {
   CountingRuntime({this.pending});
@@ -38,6 +38,7 @@ class _StartupPreferences implements PreferenceStorage {
   Future<Map<String, dynamic>> write(
     Map<String, dynamic> value, {
     required void Function() onCommitted,
+    BridgePreferenceWriteIdentity? settings,
   }) async {
     onCommitted();
     return value;

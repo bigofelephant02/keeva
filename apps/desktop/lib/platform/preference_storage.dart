@@ -13,6 +13,7 @@ abstract interface class PreferenceStorage implements PreferenceReader {
   Future<Map<String, dynamic>> write(
     Map<String, dynamic> value, {
     required void Function() onCommitted,
+    core.BridgePreferenceWriteIdentity? settings,
   });
 
   Future<core.BridgeSafeSavePolicy> readSavePolicy();
@@ -210,10 +211,12 @@ class RustPreferenceStorage implements PreferenceStorage {
   Future<Map<String, dynamic>> write(
     Map<String, dynamic> value, {
     required void Function() onCommitted,
+    core.BridgePreferenceWriteIdentity? settings,
   }) => _request(
     (apply) async => _transport(
       await _presentation.write(
         directory: await directory(),
+        settings: settings,
         committed: onCommitted,
         value: core.BridgeAppPreferences(
           appearance: value['appearance'] as String,

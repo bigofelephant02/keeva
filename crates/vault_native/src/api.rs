@@ -2363,6 +2363,7 @@ impl BridgePreferencePresentation {
         &self,
         directory: String,
         value: BridgeAppPreferences,
+        settings: Option<BridgePreferenceWriteIdentity>,
         committed: impl Fn() -> DartFnFuture<()>,
         apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>
             + Send
@@ -2381,6 +2382,7 @@ impl BridgePreferencePresentation {
                 directory,
                 &mut effects,
                 value,
+                settings.as_ref(),
                 committed,
                 |effect, value| apply(effect, value),
                 manages_clipboard,
@@ -6451,18 +6453,43 @@ pub fn preference_options() -> BridgePreferenceOptions {
 pub fn decode_preferences(raw: String) -> Result<BridgeAppPreferences, BridgeReadError> {
     crate::app_preferences::decode(&raw)
 }
+pub struct BridgePreferenceSaveObservation {
+    pub presentation: String,
+    pub receipt_presentation: Option<String>,
+    pub receipt_operation: Option<String>,
+    pub preferences: String,
+}
+pub struct BridgePreferenceWriteIdentity {
+    pub presentation: String,
+    pub operation: String,
+}
+
+pub struct BridgePreferenceSaveReply {
+    pub direct: Option<BridgePreferenceSaveObservation>,
+    pub pushed: Option<BridgePreferenceSaveObservation>,
+    pub events_at_request: u32,
+    pub events_at_reply: u32,
+}
+
 pub async fn confirm_preferences_save(
     expected: String,
-    write: impl Fn() -> DartFnFuture<Option<String>>,
-    read_back: impl Fn() -> DartFnFuture<Option<String>>,
+    presentation: String,
+    operation: String,
+    write: impl Fn() -> DartFnFuture<Option<BridgePreferenceSaveReply>>,
+    read_back: impl Fn() -> DartFnFuture<Option<BridgePreferenceSaveReply>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeAppPreferences, BridgeReadError> {
     let expected = crate::app_preferences::decode(&expected)?;
+    if !is_current().await {
+        return Err(BridgeReadError::StaleEpoch);
+    }
+    let identity = BridgePreferenceWriteIdentity { presentation, operation };
+    let _write = crate::settings_flow::begin_preference_write(&identity, &expected)?;
     for attempt in 0..2 {
         if !is_current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
-        let raw = if attempt == 0 {
+        let reply = if attempt == 0 {
             write().await
         } else {
             read_back().await
@@ -6470,9 +6497,12 @@ pub async fn confirm_preferences_save(
         if !is_current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
-        if let Some(raw) = raw
-            && let Ok(saved) = crate::app_preferences::decode(&raw)
-            && saved == expected
+        let confirmed = crate::settings_flow::preference_write_confirmed(&identity)?;
+        if confirmed
+            && let Some(reply) = reply
+            && let Some(saved) = crate::settings_flow::confirm_preference_observation(
+                reply, &identity.presentation, &identity.operation, &expected, attempt != 0,
+            )
         {
             return Ok(saved);
         }
