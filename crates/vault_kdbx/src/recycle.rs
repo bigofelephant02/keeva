@@ -28,7 +28,6 @@ pub(super) fn is_recycled(database: &Database, id: GroupId) -> bool {
     bin(database).is_some_and(|bin| under(database, id, bin))
 }
 
-#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
 pub(super) fn require_not_recycled(database: &Database, id: GroupId) -> Result<(), CoreError> {
     if is_recycled(database, id) {
         return Err(CoreError::InvalidArgument);

@@ -519,6 +519,10 @@ impl VaultDocument for KdbxDocument {
         }
     }
 
+    fn validate_group_name_edit(&self, target: Option<&str>, name: &str) -> Result<(), CoreError> {
+        structure::group_name_target(self, target, name).map(|_| ())
+    }
+
     fn validate_recycle_removal(
         &self,
         target: vault_domain::RecycleRemoval<'_>,

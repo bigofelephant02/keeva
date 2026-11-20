@@ -6284,6 +6284,41 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final renaming in [false, true]) {
+    testWidgets('stale group ${renaming ? 'rename' : 'creation'} keeps the input', (
+      tester,
+    ) async {
+      final core = SyntheticCore()..groupItems.add({
+        'id': 'synthetic-child',
+        'parent': 'root',
+        'name': 'Original group',
+        'depth': 1,
+        'entries': 0,
+      });
+      await prepare(tester, core);
+      if (renaming) {
+        await tester.tap(find.byTooltip('分组操作').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重命名'));
+      } else {
+        await tester.tap(find.byKey(const Key('new-group')));
+      }
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('new-name')), 'Unsaved group');
+      await tester.pumpAndSettle();
+      core.historyRevision++;
+      await tester.tap(find.byKey(const Key('apply-create')));
+      await tester.pumpAndSettle();
+      expect(core.mutations, 0);
+      expect(core.saves, 0);
+      expect(find.text('Unsaved group'), findsOneWidget);
+      expect(find.text('分组已更新，请关闭后重新打开。'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('new-name')), findsNothing);
+    });
+  }
+
   testWidgets('group rename submits only the name', (tester) async {
     final core = SyntheticCore()..groupItems.add({
       'id': 'synthetic-child',

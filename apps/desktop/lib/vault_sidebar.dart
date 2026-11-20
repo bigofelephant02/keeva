@@ -510,8 +510,9 @@ Widget? vaultSidebarGroupActions({
       GroupOperationRequest(id, action, revision: revision);
   final actions = <Object, String>{
     if (writable) ...{
-      if (!recycleBin && !recycled) GroupEditorRequest(parent: id): '新建子分组…',
-      GroupEditorRequest(id: id): '重命名',
+      if (!recycleBin && !recycled)
+        GroupEditorRequest(parent: id, revision: revision): '新建子分组…',
+      GroupEditorRequest(id: id, revision: revision): '重命名',
       if (!root && !recycleBin) request(GroupOperation.move): '移动到…',
       if (recycleBin)
         request(GroupOperation.emptyRecycleBin): '清空回收站…'
@@ -740,7 +741,7 @@ Widget _sidebarGroupRow({
   required VoidCallback onToggle,
   Widget Function(Widget)? decorate,
 }) {
-  final request = GroupEditorRequest(id: group.id);
+  final request = GroupEditorRequest(id: group.id, revision: revision);
   final row = VaultSidebarGroup(
     id: group.id,
     name: group.name,

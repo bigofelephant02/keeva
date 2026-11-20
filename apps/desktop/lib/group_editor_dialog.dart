@@ -179,8 +179,9 @@ Widget groupEditorMutation({
   confirm,
   required VoidCallback onSaved,
   required VoidCallback onConflict,
+  required VoidCallback onStale,
 }) {
-  var saving = false;
+  var saving = false, stale = false;
   String? error;
   return StatefulBuilder(
     builder: (dialog, update) {
@@ -194,10 +195,10 @@ Widget groupEditorMutation({
         staged: staged,
         error: error,
         onCancel: () => Navigator.pop(dialog, false),
-        onSave: retryBlocked()
+        onSave: retryBlocked() || stale
             ? null
             : () async {
-                if (saving || !current()) return;
+                if (saving || stale || !current()) return;
                 if (!staged) {
                   final message = switch (checkGroupName(name: name.text)) {
                     BridgeGroupNameCheck.valid => null,
@@ -244,6 +245,15 @@ Widget groupEditorMutation({
                   if (failure.code == 'external_modification' && isStaged()) {
                     onConflict();
                     Navigator.pop(dialog, false);
+                    return;
+                  }
+                  if (failure.code == 'group_edit_reopen') {
+                    onStale();
+                    update(() {
+                      saving = false;
+                      stale = true;
+                      error = failure.message;
+                    });
                     return;
                   }
                   update(() {

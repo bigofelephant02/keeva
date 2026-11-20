@@ -163,12 +163,7 @@ pub(crate) fn mutate_entries_typed(
         entry_high_risk(input),
     )
 }
-pub(crate) fn mutate_group_typed(
-    request: &BridgeSafeSaveRequest,
-    expected_revision: u64,
-    input: &BridgeGroupMutation,
-    policy: &BridgeSafeSavePolicy,
-) -> Result<SaveStatus, Status> {
+pub(crate) fn group_mutation(input: &BridgeGroupMutation) -> Result<VaultMutation<'_>, Status> {
     use BridgeGroupMutationKind as Kind;
     if input.kind != Kind::Create && input.id.is_none() {
         return Err(Status::InvalidArgument);
@@ -183,7 +178,7 @@ pub(crate) fn mutate_group_typed(
         text(name, 4096)?;
     }
     let id = input.id.as_deref().unwrap_or_default();
-    let mutation = match input.kind {
+    Ok(match input.kind {
         Kind::Create => {
             if input.id.is_some() {
                 return Err(Status::InvalidArgument);
@@ -225,13 +220,21 @@ pub(crate) fn mutate_group_typed(
                 _ => unreachable!(),
             }
         }
-    };
+    })
+}
+
+pub(crate) fn mutate_group_typed(
+    request: &BridgeSafeSaveRequest,
+    expected_revision: u64,
+    input: &BridgeGroupMutation,
+    policy: &BridgeSafeSavePolicy,
+) -> Result<SaveStatus, Status> {
     perform(
         request,
         expected_revision,
         policy,
-        mutation,
-        input.kind == Kind::Delete,
+        group_mutation(input)?,
+        input.kind == BridgeGroupMutationKind::Delete,
     )
 }
 pub(crate) fn mutate_metadata_typed(

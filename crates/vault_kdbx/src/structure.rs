@@ -15,6 +15,19 @@ pub(super) fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId
     }
 }
 
+pub(super) fn group_name_target(
+    document: &KdbxDocument,
+    id: Option<&str>,
+    name: &str,
+) -> Result<(GroupId, usize), CoreError> {
+    if vault_domain::group_edit::check_name(name) != vault_domain::group_edit::NameCheck::Valid {
+        return Err(CoreError::InvalidArgument);
+    }
+    let id = group(document, id)?;
+    recycle::require_not_recycled(&document.database, id)?;
+    Ok((id, name.len()))
+}
+
 pub(super) fn validate_entry_move(
     database: &Database,
     id: keepass::db::EntryId,
@@ -450,10 +463,10 @@ fn stage_model_capturing_creation(
             (group(document, Some(parent))?, id.len() + parent.len())
         }
         VaultMutation::CreateGroup { parent, name } => {
-            (group(document, *parent)?, checked_name(name)?)
+            group_name_target(document, *parent, name)?
         }
         VaultMutation::RenameGroup { id, name } => {
-            (group(document, Some(id))?, checked_name(name)?)
+            group_name_target(document, Some(id), name)?
         }
         VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
             editing::entry_for_edit(document, id)?;
@@ -525,11 +538,7 @@ fn stage_model_capturing_creation(
             )
         }
     };
-    if matches!(
-        &mutation,
-        VaultMutation::CreateGroup { .. } | VaultMutation::CreateEntry { .. }
-            | VaultMutation::RenameGroup { .. }
-    ) {
+    if matches!(&mutation, VaultMutation::CreateEntry { .. }) {
         recycle::require_not_recycled(&document.database, target)?;
     }
     let entries = document.database.iter_all_entries().count();
@@ -939,15 +948,6 @@ fn check_tags(tags: &[String]) -> Result<(), CoreError> {
     }
     vault_domain::input_policy::checked_tags(tags).map(|_| ())
 }
-#[cfg(feature = "local-write")]
-fn checked_name(name: &str) -> Result<usize, CoreError> {
-    if vault_domain::group_edit::check_name(name) != vault_domain::group_edit::NameCheck::Valid {
-        Err(CoreError::InvalidArgument)
-    } else {
-        Ok(name.len())
-    }
-}
-
 #[cfg(all(test, feature = "local-write"))]
 mod tests {
     use super::*;

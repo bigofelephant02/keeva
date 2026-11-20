@@ -109,8 +109,9 @@ class ArgumentBinding<T> {
 }
 
 class GroupEditorRequest {
-  const GroupEditorRequest({this.id, this.parent});
+  const GroupEditorRequest({this.id, this.parent, this.revision});
   final String? id, parent;
+  final int? revision;
 }
 
 const groupEditorCommand = ArgumentCommand<GroupEditorRequest>('groupEditor');

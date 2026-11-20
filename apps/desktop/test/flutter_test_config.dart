@@ -4029,6 +4029,16 @@ class SyntheticRustApi implements RustLibApi {
       return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.staleEpoch);
     }
     final credential = mutation.credential;
+    if (expectedRevision != null &&
+        (mutation.group?.kind == frb.BridgeGroupMutationKind.create ||
+         mutation.group?.kind == frb.BridgeGroupMutationKind.rename)) {
+      final state = await crateApiQuerySessionWriteState(
+        hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+      );
+      if (state.revision != expectedRevision) {
+        return const frb.BridgeWorkspaceMutationResult(failure: 'group_edit_reopen');
+      }
+    }
     if (credential != null) {
       final check = crateApiCheckMasterPasswordInput(
         bytes: utf8.encode(credential.password).length, confirmationMatches: true,

@@ -360,6 +360,74 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
 }
 
 #[test]
+fn group_name_edits_validate_target_and_revision_before_write_authority() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,
+        BridgeSaveError as Error, BridgeWorkspaceMutation, run_workspace_mutation,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::with_recycle_state(true);
+    let groups = fixture.host.groups(fixture.token, 0, 2).unwrap().groups;
+    let bin = groups.iter().find(|group| group.recycle_bin).unwrap().id.clone();
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: fixture.token.handle,
+        epoch: fixture.token.epoch,
+    };
+    for (kind, target, name, revision) in [
+        (Kind::Create, Some(bin.as_str()), "Synthetic", 0),
+        (Kind::Rename, Some(bin.as_str()), "Synthetic", 0),
+        (Kind::Create, None, "   ", 0),
+        (Kind::Create, None, "Synthetic", 1),
+    ] {
+        let result = futures::executor::block_on(run_workspace_mutation(
+            scope,
+            Some(revision),
+            BridgeWorkspaceMutation {
+                group: Some(BridgeGroupMutation {
+                    kind,
+                    id: target.filter(|_| kind == Kind::Rename).map(str::to_owned),
+                    parent: target.filter(|_| kind == Kind::Create).map(str::to_owned),
+                    name: Some(name.into()),
+                }),
+                entries: None,
+                content: None,
+                recycle: None,
+                structural: None,
+                credential: None,
+                vault_settings: None,
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("invalid group edits must not request a writer"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("invalid group edits must not open a write scope"),
+            || panic!("no save policy needed"),
+            || panic!("no scope to close"),
+            || Box::pin(async { true }),
+            || Box::pin(async { true }),
+        ));
+        if revision == 0 {
+            assert_eq!(result.save_error, Some(Error::InvalidArgument));
+            assert!(result.failure.is_none());
+        } else {
+            assert!(result.save_error.is_none());
+            assert_eq!(result.failure.as_deref(), Some("group_edit_reopen"));
+        }
+        assert!(result.accepted.is_none());
+    }
+    let create = crate::mutation_flow::WorkspaceMutation::Group(BridgeGroupMutation {
+        kind: Kind::Create,
+        id: None,
+        parent: None,
+        name: Some("Synthetic".into()),
+    });
+    assert!(matches!(create.prepare(scope, None), Ok((_, Some(0)))));
+    assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
+}
+
+#[test]
 fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 

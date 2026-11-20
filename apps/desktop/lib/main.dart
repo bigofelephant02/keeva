@@ -1157,6 +1157,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 !leaving &&
                 !recycledGroup &&
                 canWriteVault &&
+                request.revision != null &&
+                request.revision == groupList.revision &&
                 (request.id == null ||
                     groups.any(
                       (group) =>
@@ -1176,6 +1178,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   ? null
                   : groups.firstWhere((group) => group['id'] == request.id),
               parent: request.parent,
+              revision: request.revision!,
             ),
           ),
         )
@@ -3139,12 +3142,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
   }
 
-  Future<void> dispatchGroupEditor() => commands.invokeArgument(
-    groupEditorCommand,
-    const GroupEditorRequest(),
-  );
-
-  Future<void> editGroup({Map<String, dynamic>? group, String? parent}) async {
+  Future<void> editGroup({
+    Map<String, dynamic>? group,
+    String? parent,
+    required int revision,
+  }) async {
     if (busy ||
         editing ||
         leaving ||
@@ -3159,7 +3161,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     );
     structureControllers = [controller];
     final coordinator = mutationCoordinator(current, started);
-    bool staged = false, conflict = false;
+    bool staged = false, conflict = false, stale = false;
     void onStaged(bool _) {
       staged = true;
       if (publishMutationReceipt(coordinator.receipt, current)) {
@@ -3180,6 +3182,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         submit: () => submitGroupMutation(
           current!,
           mutation,
+          expectedRevision: revision,
           isCommandCurrent: isCurrent,
           onCommitted: (result) {
             coordinator.recordAccepted(result, onStaged);
@@ -3197,6 +3200,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         controller.clear();
       },
       onConflict: () => conflict = true,
+      onStale: () => stale = true,
     );
     final design = KDesign.of(context);
     route = DialogRoute<bool>(
@@ -3215,7 +3219,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final accepted = await Navigator.of(context).push(route);
       await route.completed;
-      if ((accepted == true || staged) && mounted && started == operation) {
+      if ((accepted == true || staged || stale) && mounted && started == operation) {
         await loadGroups();
         await page(0);
       }
@@ -4320,6 +4324,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         : layout.sidebarCollapsed
         ? 36.0
         : 28.0;
+    final createGroup = GroupEditorRequest(revision: groupList.revision);
     final palette = KDesign.of(context).palette;
     final lockButton = DecoratedBox(
       decoration: BoxDecoration(
@@ -4379,9 +4384,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               icon: const Icon(Icons.create_new_folder_outlined, size: 17),
               onPressed: commands.isArgumentEnabled(
                 groupEditorCommand,
-                const GroupEditorRequest(),
+                createGroup,
               )
-                  ? () => dispatchGroupEditor()
+                  ? () => unawaited(commands.invokeArgument(groupEditorCommand, createGroup))
                   : null,
             )
           : null,

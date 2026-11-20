@@ -60,14 +60,39 @@ impl WorkspaceMutation {
         scope: BridgeAttachmentRetirementScope,
         mut revision: Option<u64>,
     ) -> Result<(Self, Option<u64>), SubmissionFailure> {
+        use crate::api::BridgeGroupMutationKind as GroupKind;
         use crate::vault_settings::Plan;
         use SubmissionFailure as Error;
+        use vault_domain::VaultMutation;
+        let token = vault_application::SessionToken {
+            handle: scope.session,
+            epoch: scope.epoch,
+        };
+        let save_error = |status: crate::Status| {
+            Error::Save(crate::api::save_error_from_code(status as u32))
+        };
         if let Self::Recycle(plan) = &self {
             crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
         }
         let mut targets = Vec::new();
         match &self {
-            Self::Group(group) if group.kind == crate::api::BridgeGroupMutationKind::Move => {
+            Self::Group(group) if matches!(group.kind, GroupKind::Create | GroupKind::Rename) => {
+                let mutation = crate::typed_mutations::group_mutation(group).map_err(save_error)?;
+                let (target, name) = match mutation {
+                    VaultMutation::CreateGroup { parent, name } => (parent, name),
+                    VaultMutation::RenameGroup { id, name } => (Some(id), name),
+                    _ => unreachable!(),
+                };
+                let host = crate::hosts().get(scope.host).map_err(|error| save_error(error.into()))?;
+                revision = Some(
+                    host.validate_group_name_edit(token, revision, target, name)
+                        .map_err(|error| match error {
+                            vault_domain::CoreError::Conflict => Error::Scope("group_edit_reopen".into()),
+                            error => save_error(error.into()),
+                        })?,
+                );
+            }
+            Self::Group(group) if group.kind == GroupKind::Move => {
                 targets.push(vault_domain::MoveTarget {
                     id: group.id.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
                     destination: group.parent.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
@@ -90,15 +115,9 @@ impl WorkspaceMutation {
         }
         if !targets.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_move_targets(
-                    vault_application::SessionToken { handle: scope.session, epoch: scope.epoch },
-                    revision,
-                    &targets,
-                )
+                crate::hosts().get(scope.host)?.validate_move_targets(token, revision, &targets)
             };
-            revision = Some(validate().map_err(|error| {
-                Error::Save(crate::api::save_error_from_code(crate::Status::from(error) as u32))
-            })?);
+            revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         let Self::VaultSettings(update) = self else {
             return Ok((self, revision));
