@@ -1244,9 +1244,30 @@ pub async fn run_draft_workspace_commit(
         result.save_error = Some(save_error_from_code(super::Status::from(error) as u32));
         return result;
     }
-    if !workspace.attachment_tokens.is_empty() && retained.is_none() {
-        result.failure = Some("attachment_unavailable".into());
-        return result;
+    let matching_scope = |request: &BridgeSafeSaveRequest| {
+        (request.host_handle, request.session_handle, request.epoch) == (host, session, epoch)
+            && request.writer != 0
+            && request.registration != 0
+    };
+    if !workspace.attachment_tokens.is_empty() {
+        let Some(request) = retained.as_ref().filter(|request| matching_scope(request)) else {
+            result.failure = Some("attachment_unavailable".into());
+            return result;
+        };
+        if let Err(status) = super::draft_submission::validate_staged_attachments(
+            request,
+            &workspace.attachment_tokens,
+        ) {
+            match status {
+                super::Status::InvalidArgument
+                | super::Status::InvalidHandle
+                | super::Status::Conflict => {
+                    result.failure = Some("attachment_unavailable".into());
+                }
+                status => result.save_error = Some(save_error_from_code(status as u32)),
+            }
+            return result;
+        }
     }
     if let Err(issue) = prepare_workspace_mutation(
         host,
@@ -1284,11 +1305,7 @@ pub async fn run_draft_workspace_commit(
         result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
     } else if let Some(issue) = opened.failure {
         result.failure = Some(issue);
-    } else if let Some(request) = opened.request.filter(|request| {
-        (request.host_handle, request.session_handle, request.epoch) == (host, session, epoch)
-            && request.writer != 0
-            && request.registration != 0
-    }) {
+    } else if let Some(request) = opened.request.filter(matching_scope) {
         match commit_entry_workspace(request, revision, std::mem::take(&mut *workspace)) {
             Ok(receipt) => result.receipt = Some(receipt),
             Err(issue) => result.save_error = Some(issue),

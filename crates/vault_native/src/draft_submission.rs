@@ -17,6 +17,27 @@ impl From<BridgeReadError> for Error {
     }
 }
 
+pub(crate) fn validate_staged_attachments(
+    request: &crate::api::BridgeSafeSaveRequest,
+    tokens: &[String],
+) -> Result<(), Status> {
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
+    {
+        crate::attachment_stage_store::check_available(request, tokens)
+    }
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    )))]
+    {
+        let _ = (request, tokens);
+        Err(Status::UnsupportedFormat)
+    }
+}
+
 fn identifier(value: &str) -> Result<(), Status> {
     if value.is_empty() || value.len() > 256 || value.contains('\0') {
         Err(Status::InvalidArgument)

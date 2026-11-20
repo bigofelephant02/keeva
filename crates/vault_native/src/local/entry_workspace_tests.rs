@@ -171,6 +171,49 @@ fn save(f: &Fixture, n: u64) {
     .unwrap();
 }
 #[test]
+fn draft_attachment_tokens_are_checked_before_authorization() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let request = f.request();
+    let token = stage(&f, "synthetic.bin", &[1, 2, 3]);
+    let base = revision(&f);
+    let wrong_registration = BridgeSafeSaveRequest {
+        registration: request.registration.wrapping_add(1),
+        ..request
+    };
+    for (scope, attachment_tokens) in [
+        (wrong_registration, vec![token.clone()]),
+        (request, vec![token.clone(), token.clone()]),
+    ] {
+        let result = futures::executor::block_on(run_draft_workspace_commit(
+            BridgeEditingSessionIdentity {
+                host: request.host_handle,
+                session: request.session_handle,
+                epoch: request.epoch,
+            },
+            base,
+            BridgeDraftWorkspaceSubmission {
+                id: Some(id(&f)),
+                attachment_tokens,
+                ..Default::default()
+            },
+            Some(scope),
+            Some("synthetic-selection".into()),
+            |_| panic!("invalid staged tokens must not request authorization"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("invalid staged tokens must not open a writer scope"),
+            || panic!("no writer scope to close"),
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result.failure.as_deref(), Some("attachment_unavailable"));
+        assert!(result.receipt.is_none());
+    }
+    assert_eq!(revision(&f), base);
+    assert!(crate::attachment_stage_store::check_available(&request, &[token]).is_ok());
+}
+
+#[test]
 fn typed_workspace_edit_create_and_add_accept_exact_candidate_and_consume_tokens() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
