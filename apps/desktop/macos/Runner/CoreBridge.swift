@@ -1859,10 +1859,17 @@ class CoreBridge {
                   let identity = Data(base64Encoded: value), identity.count == 32 else {
                 result(failure(FileAccessFailure.invalidGrant)); return
             }
-            work(result) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
-                try workspace.setRecentAccess(sourceID: identity, retained: false)
-                return true
+            // This effect owns an application-level bookmark, not window resources.
+            DispatchQueue.global(qos: .utility).async {
+                let reply: Any
+                do {
+                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                    try workspace.setRecentAccess(sourceID: identity, retained: false)
+                    reply = true
+                } catch {
+                    reply = FlutterError(code: "recent_history", message: "暂时无法释放文件授权。", details: nil)
+                }
+                DispatchQueue.main.async { result(reply) }
             }
         case "legacyFileReferences":
             work(result) {

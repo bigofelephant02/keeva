@@ -2556,18 +2556,9 @@ impl BridgeRecentOpenState {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn replace_references(&self, references: Vec<String>) -> Vec<String> {
-        use sha2::{Digest, Sha256};
-        use std::fmt::Write;
-
         let ids: Vec<_> = references
             .iter()
-            .map(|reference| {
-                let mut id = String::with_capacity(64);
-                for byte in Sha256::digest(reference.as_bytes()) {
-                    write!(&mut id, "{byte:02x}").expect("writing to a String cannot fail");
-                }
-                id
-            })
+            .map(|reference| super::recent_vaults::reference_id(reference))
             .collect();
         let references: std::collections::BTreeMap<_, _> =
             ids.iter().cloned().zip(references).collect();
@@ -2703,13 +2694,13 @@ pub async fn remove_recent_vault(
     directory: String,
     reference: String,
     releases_grants: bool,
-    release: impl Fn(String) -> DartFnFuture<bool>,
+    release: impl Fn(String) -> DartFnFuture<bool> + Send + 'static,
 ) -> Result<(), BridgeReadError> {
-    let _guard = super::recent_vaults::GRANTS.lock().await;
-    let _process_guard = super::recent_vaults::lock_grants(directory.as_ref())?;
     super::recent_vaults::remove(directory.as_ref(), &reference, releases_grants)?;
     if releases_grants {
-        let _ = super::recent_vaults::finish_retirements(directory.as_ref(), release).await;
+        std::mem::drop(flutter_rust_bridge::spawn(
+            super::recent_vaults::retry_available_retirements(directory, release),
+        ));
     }
     Ok(())
 }
@@ -2740,7 +2731,6 @@ pub async fn remember_recent_vault_with_grant(
             }
         },
         retain,
-        &release,
         releases_grants,
         format,
         |entry| {
@@ -2752,7 +2742,7 @@ pub async fn remember_recent_vault_with_grant(
         },
     )
     .await;
-    if releases_grants && result.is_ok() {
+    if releases_grants {
         std::mem::drop(flutter_rust_bridge::spawn(
             super::recent_vaults::retry_available_retirements(directory, release),
         ));

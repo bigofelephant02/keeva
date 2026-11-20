@@ -139,16 +139,23 @@ fn open_lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
     Ok(file)
 }
 
-/// Keep a second app process from re-retaining a grant between journal
-/// accounting and the OS retirement. Never block a bridge worker on it.
-pub(crate) fn lock_grants(directory: &Path) -> Result<Option<File>, Error> {
-    if cfg!(target_os = "macos") {
-        let file = open_lock(directory, "recent-file-grants.lock")?;
-        file.try_lock().map_err(|_| Error::StorageUnavailable)?;
-        Ok(Some(file))
-    } else {
-        Ok(None)
+pub(crate) fn reference_id(reference: &str) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+
+    let mut id = String::with_capacity(64);
+    for byte in Sha256::digest(reference.as_bytes()) {
+        write!(&mut id, "{byte:02x}").expect("writing to a String cannot fail");
     }
+    id
+}
+
+/// Serialize operations on the same OS reference across threads and processes.
+/// A reference whose effect is in flight must not block another reference.
+fn lock_grant(directory: &Path, reference: &str) -> Result<File, Error> {
+    let file = open_lock(directory, &format!("recent-grant-{}.lock", reference_id(reference)))?;
+    file.try_lock().map_err(|_| Error::StorageUnavailable)?;
+    Ok(file)
 }
 
 /// Decode only the formats actually written by the retired clients. The host
@@ -358,6 +365,7 @@ pub(crate) fn remove(
     reference: &str,
     releases_grants: bool,
 ) -> Result<(), Error> {
+    let _grant = releases_grants.then(|| lock_grant(directory, reference)).transpose()?;
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
     if let Some(position) = index
@@ -419,25 +427,13 @@ fn name(
     persist_guarded(directory, &index, session)
 }
 
-// Serialize OS grant operations across window presentations in this process.
-// The journal is persisted under the existing file lock before any release.
-pub(crate) static GRANTS: futures::lock::Mutex<()> =
-    futures::lock::Mutex::new(());
-
 pub(crate) async fn retry_available_retirements<F, R>(directory: String, release: F)
 where
     F: Fn(String) -> R,
     R: Future<Output = bool>,
 {
-    let Some(_guard) = GRANTS.try_lock() else {
-        return;
-    };
-    let path = Path::new(&directory);
-    let Ok(_process_guard) = lock_grants(path) else {
-        return;
-    };
     // Failed or unconfirmed cleanup stays in the durable journal.
-    let _ = finish_retirements(path, release).await;
+    let _ = finish_retirements(Path::new(&directory), release).await;
 }
 
 pub(crate) async fn finish_retirements<F, R>(directory: &Path, release: F) -> Result<(), Error>
@@ -450,6 +446,13 @@ where
         load(directory)?.unwrap_or_default().retired
     };
     for reference in pending {
+        let Ok(_grant) = lock_grant(directory, &reference) else { continue; };
+        {
+            let _lock = lock(directory, "recent-vaults.lock")?;
+            if !load(directory)?.unwrap_or_default().retired.contains(&reference) {
+                continue;
+            }
+        }
         if !release(reference.clone()).await {
             continue;
         }
@@ -484,11 +487,10 @@ fn stage_grant(directory: &Path, reference: &str) -> Result<(), Error> {
     Ok(())
 }
 
-pub(crate) async fn remember_with_grant<I, IF, F, RF, G, GF>(
+pub(crate) async fn remember_with_grant<I, IF, F, RF>(
     directory: &Path,
     identify: I,
     retain: F,
-    release: G,
     releases_grants: bool,
     format: Option<String>,
     recorded: impl FnOnce(&Entry) -> Result<(), Error>,
@@ -498,8 +500,6 @@ where
     IF: std::future::Future<Output = Option<String>>,
     F: Fn() -> RF,
     RF: std::future::Future<Output = Option<Entry>>,
-    G: Fn(String) -> GF,
-    GF: std::future::Future<Output = bool>,
 {
     let expected = if releases_grants {
         Some(
@@ -512,38 +512,25 @@ where
         None
     };
 
-    let _guard = GRANTS.lock().await;
-    let _process_guard = lock_grants(directory)?;
+    let _grant = expected.as_deref().map(|reference| lock_grant(directory, reference)).transpose()?;
     // Reject a damaged current index before obtaining another system grant.
     read(directory, None)?;
     if let Some(reference) = expected.as_deref() {
         stage_grant(directory, reference)?;
     }
 
-    let result = async {
-        let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
-        if expected
-            .as_deref()
-            .is_some_and(|reference| reference != entry.reference)
-        {
-            // The returned reference may already have been retained. Record
-            // its cleanup without touching a reference still used by history.
-            stage_grant(directory, &entry.reference)?;
-            return Err(Error::Conflict);
-        }
-        if format.is_some() {
-            entry.format = format;
-        }
-        remember_with_cleanup(directory, entry.clone(), releases_grants)?;
-        recorded(&entry)?;
-        Ok(entry)
+    let mut entry = retain().await.ok_or(Error::StorageUnavailable)?;
+    if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
+        // Journal an unexpected receipt without touching a reference still used by history.
+        stage_grant(directory, &entry.reference)?;
+        return Err(Error::Conflict);
     }
-    .await;
-
-    if releases_grants && result.is_err() {
-        let _ = finish_retirements(directory, release).await;
+    if format.is_some() {
+        entry.format = format;
     }
-    result
+    remember_with_cleanup(directory, entry.clone(), releases_grants)?;
+    recorded(&entry)?;
+    Ok(entry)
 }
 
 #[cfg(test)]
@@ -678,7 +665,6 @@ mod tests {
             || -> std::future::Ready<Option<Entry>> {
                 panic!("retain must not run without an identified reference")
             },
-            |_| ready(true),
             true,
             None,
             |_| Ok(()),
@@ -689,7 +675,6 @@ mod tests {
                 directory,
                 || ready(None),
                 || ready(Some(entry("usable", "New.kdbx"))),
-                |_| ready(true),
                 false,
                 None,
                 |_| Ok(()),
@@ -768,29 +753,38 @@ mod tests {
 
     #[test]
     fn records_a_new_entry_without_waiting_for_an_old_grant() {
-        use futures::executor::block_on;
-        use std::{cell::Cell, future::ready};
+        use futures::{executor::block_on, poll};
+        use std::{future::{pending, ready}, pin::pin, task::Poll};
 
         let root = tempfile::tempdir().unwrap();
         let directory = root.path();
         remember_with_cleanup(directory, entry("old", "Old.kdbx"), true).unwrap();
         remove(directory, "old", true).unwrap();
-        let recorded = Cell::new(false);
-        let result = block_on(remember_with_grant(
-            directory,
-            || ready(Some("new".into())),
-            || ready(Some(entry("new", "New.kdbx"))),
-            |_| -> std::future::Ready<bool> { panic!("successful recording must not wait on cleanup") },
-            true,
-            None,
-            |entry| {
-                assert_eq!(entry.reference, "new");
-                recorded.set(true);
-                Ok(())
-            },
-        )).unwrap();
-        assert_eq!(result.reference, "new");
-        assert!(recorded.get());
+        block_on(async {
+            let mut cleanup = pin!(finish_retirements(directory, |reference| {
+                assert_eq!(reference, "old");
+                pending::<bool>()
+            }));
+            assert!(poll!(cleanup.as_mut()).is_pending());
+            let mut unrelated = pin!(remember_with_grant(
+                directory,
+                || ready(Some("new".into())),
+                || ready(Some(entry("new", "New.kdbx"))),
+                true,
+                None,
+                |entry| { assert_eq!(entry.reference, "new"); Ok(()) },
+            ));
+            assert!(matches!(poll!(unrelated.as_mut()), Poll::Ready(Ok(_))));
+            let mut same = pin!(remember_with_grant(
+                directory,
+                || ready(Some("old".into())),
+                || -> std::future::Ready<Option<Entry>> { panic!("an in-flight retirement owns this grant") },
+                true,
+                None,
+                |_| Ok(()),
+            ));
+            assert!(matches!(poll!(same.as_mut()), Poll::Ready(Err(Error::StorageUnavailable))));
+        });
         let index = load(directory).unwrap().unwrap();
         assert_eq!(index.entries[0].reference, "new");
         assert_eq!(index.retired, ["old"]);
@@ -812,15 +806,15 @@ mod tests {
                 directory,
                 || ready(Some("expected".into())),
                 || ready(Some(entry("returned", "Candidate.kdbx"))),
-                |reference| {
-                    released.borrow_mut().push(reference);
-                    ready(false)
-                },
                 true,
                 None,
                 |_| Ok(()),
             ));
             assert!(matches!(result, Err(Error::Conflict)));
+            block_on(finish_retirements(directory, |reference| {
+                released.borrow_mut().push(reference);
+                ready(false)
+            })).unwrap();
             let index = load(directory).unwrap().unwrap();
             if returned_is_live {
                 assert_eq!(index.entries[0].filename, "Existing.kdbx");
