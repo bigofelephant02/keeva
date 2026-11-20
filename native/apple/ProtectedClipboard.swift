@@ -31,54 +31,87 @@ struct NativeClipboardWriteWindow {
 // Platform-owned pasteboard ticket, never a vault/session or business state.
 // A supplied private pasteboard keeps internal verification off the user's board.
 final class NativeProtectedClipboard {
+    private static let clearRetryInterval: TimeInterval = 0.25
     private let board: NSPasteboard
+    private let clearContents: (NSPasteboard) -> Void
     private var count: Int?
     private var ticket = UUID()
+    private var deadline: Date?
     private var timer: Timer?
     private var cleared = false
     var noticeSeconds: Int? {
-        if let count, board.changeCount == count, let timer {
-            return max(1, Int(ceil(timer.fireDate.timeIntervalSinceNow)))
+        if let count, board.changeCount == count, let deadline {
+            let remaining = deadline.timeIntervalSinceNow
+            return remaining > 0 ? Int(exactly: ceil(remaining)) : nil
         }
         return cleared ? 0 : nil
     }
-    init(board: NSPasteboard = .general) { self.board = board }
-    deinit { clear() }
+    init(board: NSPasteboard = .general, clearContents: @escaping (NSPasteboard) -> Void = {
+        _ = $0.clearContents()
+    }) {
+        self.board = board
+        self.clearContents = clearContents
+    }
+    deinit {
+        timer?.invalidate()
+        clear()
+    }
     @discardableResult
     func clear() -> Bool {
         cleared = false
-        ticket = UUID()
-        timer?.invalidate(); timer = nil
         if let count, board.changeCount == count {
-            board.clearContents()
+            clearContents(board)
             guard board.changeCount != count else { return false }
         }
         count = nil
+        deadline = nil
+        ticket = UUID()
+        timer?.invalidate()
+        timer = nil
         return true
     }
     fileprivate func expire(_ current: UUID) {
         guard current == ticket else { return }
         let previousCount = board.changeCount
         let owned = count == previousCount
-        clear()
+        guard clear() else {
+            // AppKit did not release our ownership. Keep tracking the exact
+            // ticket and retry the OS effect without extending its deadline.
+            scheduleExpiry(after: Self.clearRetryInterval)
+            return
+        }
         cleared = owned && board.changeCount != previousCount &&
             (board.pasteboardItems?.isEmpty ?? true)
     }
     func write(_ text: String, window: NativeClipboardWriteWindow) throws {
         guard text.utf8.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
-        let now = Date().timeIntervalSince1970
-        guard window.contains(now) else { throw NativeClipboardWindowFailure.expired }
-        clear()
-        board.prepareForNewContents(with: .currentHostOnly)
-        guard board.setString(text, forType: .string),
-              board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")) else {
-            board.clearContents(); throw FileAccessFailure.unavailable
+        guard window.contains(Date().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string),
+              item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")),
+              clear() else {
+            throw FileAccessFailure.unavailable
+        }
+        guard window.contains(Date().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
+        let prepared = board.prepareForNewContents(with: .currentHostOnly)
+        guard board.writeObjects([item]) else {
+            if board.changeCount == prepared {
+                count = prepared
+                if !clear() { scheduleExpiry(after: Self.clearRetryInterval) }
+            }
+            throw FileAccessFailure.unavailable
         }
         count = board.changeCount
+        let deadline = Date(timeIntervalSince1970: Double(window.notAfterUnixSeconds))
+        self.deadline = deadline
+        scheduleExpiry(after: max(0, deadline.timeIntervalSinceNow))
+    }
+
+    private func scheduleExpiry(after lifetime: TimeInterval) {
         // A main-queue block cannot run recursively inside a modal loop that
         // was entered from that queue. Common-mode timers must still expire.
+        timer?.invalidate()
         let target = ClipboardExpiry(owner: self, ticket: ticket)
-        let lifetime = Double(window.notAfterUnixSeconds) - now
         let expiry = Timer(timeInterval: lifetime, target: target,
                            selector: #selector(ClipboardExpiry.fire(_:)), userInfo: nil, repeats: false)
         timer = expiry

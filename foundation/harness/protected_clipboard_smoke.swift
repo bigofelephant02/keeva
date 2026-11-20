@@ -52,6 +52,29 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(board.string(forType:.string)==nil)
   do { try clipboard.write("synthetic-queued-expired",window:short); throw Failed.invariant(#line) }
   catch is NativeClipboardWindowFailure {}
+
+  let retryBoard = NSPasteboard.withUniqueName()
+  defer { retryBoard.releaseGlobally() }
+  var refusedClears = 2
+  var attempts = 0
+  let retrying = NativeProtectedClipboard(board: retryBoard, clearContents: {
+   attempts += 1
+   if refusedClears > 0 { refusedClears -= 1; return }
+   $0.clearContents()
+  })
+  let retryWindow = window(1)
+  try retrying.write("synthetic-retry", window: retryWindow)
+  try check(!retrying.clear())
+  do {
+   try retrying.write("synthetic-replacement", window: window(15))
+   throw Failed.invariant(#line)
+  } catch is FileAccessFailure {}
+  try check(retryBoard.string(forType: .string) == "synthetic-retry")
+  refusedClears = 1
+  RunLoop.main.run(until: Date(timeIntervalSince1970: Double(retryWindow.notAfterUnixSeconds) + 0.75))
+  try check(attempts >= 4 && retryBoard.string(forType: .string) == nil)
+  try check(retrying.noticeSeconds == 0)
+
   let firstWindow = window(15)
   try clipboard.write("synthetic-first",window:firstWindow)
   RunLoop.main.run(until:Date().addingTimeInterval(1))
