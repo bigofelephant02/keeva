@@ -14,10 +14,13 @@ class MainActivity : FlutterActivity() {
         // TODO: Bind native secure input when its revocable clipboard is available.
         SystemLockEvents.bind(engine.dartExecutor.binaryMessenger)
         ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
+        documents?.close()
         documents = VaultDocuments(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/documents"))
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        documents?.close()
+        documents = null
         SystemLockEvents.unbind(engine.dartExecutor.binaryMessenger)
         super.cleanUpFlutterEngine(engine)
     }

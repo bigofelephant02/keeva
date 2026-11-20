@@ -10,15 +10,17 @@ import android.system.OsConstants
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.Executors
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
-class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
+class VaultDocuments(private val activity: Activity, private val channel: MethodChannel) {
     private external fun registerRecoveryRead(host: Long, source: Long, path: String, locator: ByteArray): Long
     private external fun unregisterRecoveryRead(host: Long, registration: Long): Int
 
     private val worker = Executors.newSingleThreadExecutor()
-    private val root = File(activity.cacheDir, "vault-entry").apply { mkdirs() }
+    private val staging = lazy { openStaging(activity.cacheDir) }
+    @Volatile private var closed = false
     private data class Selection(val file: File, val name: String, val uri: Uri)
     private data class Refresh(val id: String, val previous: Selection)
     private val selections = mutableMapOf<String, Selection>()
@@ -27,6 +29,30 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     // Accessed on the UI thread, like the published selections.
     private val pendingReads = mutableMapOf<Uri, Int>()
     private val preferences = activity.getSharedPreferences("vault-locations", Activity.MODE_PRIVATE)
+
+    private companion object {
+        private var preparedStaging = false
+        private var nextPickerRequest = 4701
+
+        // Activity callbacks run on the main thread. A replacement adapter
+        // must never reuse the code of a picker launched by an old adapter.
+        fun pickerRequest(): Int {
+            check(nextPickerRequest <= 0xFFFF)
+            return nextPickerRequest++
+        }
+
+        @Synchronized
+        fun openStaging(cache: File): File {
+            val root = File(cache, "vault-entry")
+            check(root.isDirectory || root.mkdirs())
+            if (!preparedStaging) {
+                // Once per application process, before any adapter owns staging.
+                root.listFiles()?.forEach { it.deleteRecursively() }
+                preparedStaging = true
+            }
+            return Files.createTempDirectory(root.toPath(), "owner-").toFile()
+        }
+    }
 
     private fun referenceUri(reference: String?): Uri = Uri.parse(requireNotNull(reference)).also {
         require(it.scheme == "content" && !it.authority.isNullOrBlank())
@@ -45,9 +71,14 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         worker.execute {
             try {
                 val value = read()
-                activity.runOnUiThread { result.success(value) }
+                activity.runOnUiThread {
+                    if (closed) fail(result, "stale") else result.success(value)
+                }
             } catch (_: Exception) {
-                activity.runOnUiThread { result.error("recent_history", "暂时无法读取以前打开的密码库。", null) }
+                activity.runOnUiThread {
+                    if (closed) fail(result, "stale")
+                    else result.error("recent_history", "暂时无法读取以前打开的密码库。", null)
+                }
             }
         }
     }
@@ -85,17 +116,28 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         retiringSelections.remove(id)
         return true
     }
-    private data class Pick(val result: MethodChannel.Result, val maximumBytes: Long)
+    private data class Pick(val result: MethodChannel.Result, val maximumBytes: Long, val request: Int)
     private class DocumentTooLarge : Exception()
     private var pending: Pick? = null
 
     private fun maximumBytes(call: MethodCall): Long =
         requireNotNull(call.argument<Number>("maximumBytes")).toLong().also { require(it > 0) }
     init {
-        // Only encrypted process-local staging; never document-provider files.
-        root.listFiles()?.forEach { it.deleteRecursively() }
         channel.setMethodCallHandler(::call)
     }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        channel.setMethodCallHandler(null)
+        val pick = pending
+        pending = null
+        if (pick != null) fail(pick.result, "stale")
+        // Runs after every queued read and only removes this adapter's staging.
+        worker.execute { if (staging.isInitialized()) staging.value.deleteRecursively() }
+        worker.shutdown()
+    }
+
     private fun fail(result: MethodChannel.Result, code: String = "file_access") {
         result.error(code, "无法访问文件，请重新选择", mapOf("canReselect" to true))
     }
@@ -147,18 +189,23 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
     }
 
     private fun call(call: MethodCall, result: MethodChannel.Result) {
+        if (closed) {
+            fail(result, "stale")
+            return
+        }
         when (call.method) {
             "prepareDocumentRecoveryReadScope" -> prepareRecoveryRead(call, result)
             "closeDocumentRecoveryReadScope" -> closeRecoveryRead(call, result)
             "choose" -> {
                 if (pending != null) { fail(result, "busy"); return }
                 try {
-                    pending = Pick(result, maximumBytes(call))
+                    val request = pickerRequest()
+                    pending = Pick(result, maximumBytes(call), request)
                     activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    }, 4701)
+                    }, request)
                 } catch (_: Exception) { pending = null; fail(result) }
             }
             "readLegacyFileReferences" -> legacyValue(result) { preferences.getString("recent", null) }
@@ -216,8 +263,8 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         }
     }
     fun onResult(request: Int, code: Int, data: Intent?): Boolean {
-        if (request != 4701) return false
-        val chosen = pending ?: return true
+        val chosen = pending ?: return false
+        if (request != chosen.request) return false
         pending = null
         val result = chosen.result
         val uri = data?.data
@@ -234,10 +281,17 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
         worker.execute {
             var temporary: File? = null
             try {
+                if (closed) {
+                    activity.runOnUiThread {
+                        finishRead(uri)
+                        fail(result, "stale")
+                    }
+                    return@execute
+                }
                 val resolver = activity.contentResolver
                 val name = displayName(uri)
                 val stagingId = UUID.randomUUID().toString()
-                val dir = File(root, stagingId).apply { check(mkdir()) }; temporary = dir
+                val dir = File(staging.value, stagingId).apply { check(mkdir()) }; temporary = dir
                 val file = File(dir, "vault.kdbx")
                 resolver.openInputStream(uri)?.use { input -> file.outputStream().use { output ->
                     val buffer = ByteArray(65536)
@@ -254,7 +308,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 activity.runOnUiThread {
                     finishRead(uri)
                     val id = refresh?.id ?: stagingId
-                    if (refresh != null && selections[id] !== refresh.previous) {
+                    if (closed) {
+                        fail(result, "stale")
+                    } else if (refresh != null && selections[id] !== refresh.previous) {
                         // A release or another refresh won while copying the encrypted file.
                         dir.deleteRecursively()
                         releaseRetiredGrant(uri)
@@ -272,6 +328,10 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
                 temporary?.deleteRecursively()
                 activity.runOnUiThread {
                     finishRead(uri)
+                    if (closed) {
+                        fail(result, "stale")
+                        return@runOnUiThread
+                    }
                     releaseRetiredGrant(uri)
                     if (error is DocumentTooLarge) {
                         result.error("file_access", "所选密码库超过可处理的大小。",
