@@ -26,6 +26,7 @@ struct Flow {
     ticket: String,
     state: Mutex<State>,
     closed: AtomicBool,
+    retirement_unconfirmed: AtomicBool,
     busy: AtomicBool,
 }
 static FLOWS: Mutex<BTreeMap<u64, Arc<Flow>>> = Mutex::new(BTreeMap::new());
@@ -33,6 +34,20 @@ struct Busy(Arc<Flow>);
 impl Drop for Busy {
     fn drop(&mut self) {
         self.0.busy.store(false, Ordering::SeqCst);
+    }
+}
+
+struct SubmissionWithdrawal<'a> {
+    flow: &'a Flow,
+    confirmed: bool,
+}
+
+impl Drop for SubmissionWithdrawal<'_> {
+    fn drop(&mut self) {
+        if !self.confirmed {
+            self.flow.retirement_unconfirmed.store(true, Ordering::SeqCst);
+            self.flow.closed.store(true, Ordering::SeqCst);
+        }
     }
 }
 fn get(id: u64) -> Result<Arc<Flow>, Error> {
@@ -69,8 +84,10 @@ impl Flow {
         Ok(())
     }
     fn cancel_candidate(&self) -> bool {
-        let Ok(Some(value)) = self.receipt() else {
-            return true;
+        let value = match self.receipt() {
+            Ok(Some(value)) => value,
+            Ok(None) => return true,
+            Err(_) => return false,
         };
         matches!(
             cancel_vault_creation(value.host, value.request),
@@ -111,13 +128,14 @@ fn start_with_host(
             ticket: format!("vault-creation-{id}"),
             state: Mutex::new(State::default()),
             closed: AtomicBool::new(false),
+            retirement_unconfirmed: AtomicBool::new(false),
             busy: AtomicBool::new(false),
         }),
     );
     Ok(id)
 }
 fn status(flow: Option<&Flow>, failure: Option<&str>) -> Outcome {
-    if matches!(
+    if flow.is_some_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst)) || matches!(
         failure,
         Some(
             "created_not_opened"
@@ -377,12 +395,15 @@ where
     // including an open callback whose acknowledgement was lost.
     let retire = !flow.live() || !current().await || flow.receipt()?.is_none() || conflict;
     if retire {
+        let mut withdrawal = SubmissionWithdrawal { flow: &flow, confirmed: false };
         let cancelled = flow.cancel_candidate();
         let released = close(flow.ticket.clone()).await;
-        if !cancelled || !released {
+        if cancelled && released {
+            flow.state.lock().map_err(|_| Error::Internal)?.receipt = None;
+            withdrawal.confirmed = true;
+        } else {
             error = Some("creation_retirement_unconfirmed".into());
         }
-        flow.state.lock().map_err(|_| Error::Internal)?.receipt = None;
     }
     let location = if error.is_none() && !retire {
         result.ok().flatten()
@@ -530,14 +551,21 @@ impl FormOwner {
         if !current().await {
             return Ok(None);
         }
-        {
-            let state = self.state()?;
+        let terminal = {
+            let mut state = self.state()?;
             if state.closed {
                 return Ok(None);
             }
-            if let Some(terminal) = state.terminal {
-                return Ok(Some(terminal));
+            if state.terminal.is_none() && state.attempt.as_ref().is_some_and(|attempt| {
+                get(attempt.flow).is_ok_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst))
+            }) {
+                state.terminal = Some(Outcome::CheckDestination);
             }
+            state.terminal
+        };
+        if let Some(terminal) = terminal {
+            self.finish(release).await?;
+            return Ok(Some(terminal));
         }
         // A previously confirmed creation can resume only its exact receipt.
         // Losing its selection fence must never allocate a new creation host.
@@ -760,7 +788,8 @@ mod tests {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let owner = FormOwner::default();
         let submitted = Cell::new(0);
-        for resume in [false, true, false] {
+        let releases = Cell::new(0);
+        for (index, resume) in [false, true, false].into_iter().enumerate() {
             let result = block_on(owner.run(
                 resume,
                 |_| {
@@ -773,14 +802,66 @@ mod tests {
                     submitted.set(submitted.get() + 1);
                     ready(Outcome::Opened)
                 },
-                |_| ready(true),
+                |_| {
+                    releases.set(releases.get() + 1);
+                    ready(releases.get() > 1)
+                },
                 || ready(true),
                 || ready(Some("not_adopted".into())),
-            ))
-            .unwrap();
-            assert_eq!(result, Some(Outcome::CreatedNeedsOpen));
+            ));
+            if index == 0 {
+                assert!(matches!(result, Err(Error::CommitUncertain)));
+            } else {
+                assert_eq!(result.unwrap(), Some(Outcome::CreatedNeedsOpen));
+            }
         }
         assert_eq!(submitted.get(), 1);
+        assert_eq!(releases.get(), 2);
+    }
+
+    #[test]
+    fn unconfirmed_submission_withdrawal_keeps_the_exact_creation_request() {
+        use futures::executor::block_on;
+        use std::{future::{pending, ready}, task::{Context, Poll, Waker}};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        for drop_before_reply in [false, true] {
+            let id = start_with_host(None, None, true, None).unwrap();
+            let flow = get(id).unwrap();
+            flow.accept(BridgeVaultCreationReceipt {
+                host: 0, request: 1, registration: 2, phase: BridgeVaultCreationPhase::ReadyToCreate,
+            }).unwrap();
+            let mut attempt = Box::pin(submit(
+                id, "Synthetic".into(), "fixture-only".into(),
+                |_, _| -> std::future::Ready<_> { panic!("cancelled creation must not open a destination") },
+                |_, _, _, _| -> std::future::Ready<_> { panic!("cancelled creation must not renew") },
+                |_, _| -> std::future::Ready<_> { panic!("cancelled creation must not activate") },
+                |ticket| {
+                    assert_eq!(ticket, flow.ticket);
+                    async {
+                        if drop_before_reply { pending::<()>().await; }
+                        false
+                    }
+                },
+                || ready(false),
+            ));
+            let reply = attempt.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+            if drop_before_reply {
+                assert!(reply.is_pending());
+            } else {
+                assert!(matches!(reply, Poll::Ready(Ok(submission)) if submission.outcome == Outcome::CheckDestination));
+            }
+            drop(attempt);
+            assert!(!flow.live());
+            assert_eq!(outcome(Some(id), None), Outcome::CheckDestination);
+            let receipt = flow.receipt().unwrap().unwrap();
+            assert_eq!((receipt.host, receipt.request, receipt.registration), (0, 1, 2));
+            block_on(close(id, |ticket| {
+                assert_eq!(ticket, flow.ticket);
+                ready(true)
+            })).unwrap();
+            assert!(matches!(get(id), Err(Error::InvalidHandle)));
+        }
     }
 
     #[test]

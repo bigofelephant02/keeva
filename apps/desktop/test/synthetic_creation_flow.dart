@@ -20,6 +20,7 @@ class SyntheticCreationFlows {
       return core.BridgeCreationOutcome.checkDestination;
     }
     final state = states[flow];
+    if (state?.retirementUnconfirmed == true) return core.BridgeCreationOutcome.checkDestination;
     if (state?.receipt != null) {
       return state!.receipt!.phase == core.BridgeVaultCreationPhase.created
           ? core.BridgeCreationOutcome.openCreated
@@ -46,6 +47,12 @@ class SyntheticCreationFlows {
     required FutureOr<bool> Function() isCurrent,
   }) async {
     final state = states[flow]!;
+    if (state.retirementUnconfirmed) {
+      return const core.BridgeCreationSubmission(
+        outcome: core.BridgeCreationOutcome.checkDestination,
+        error: 'creation_retirement_unconfirmed',
+      );
+    }
     String? error;
     core.BridgeCreatedLocation? location;
     try {
@@ -89,8 +96,13 @@ class SyntheticCreationFlows {
     if (error == 'core_10' || !await isCurrent() || state.receipt == null) {
       final receipt = state.receipt;
       if (receipt != null) await api.crateApiCancelVaultCreation(hostHandle: receipt.host, request: receipt.request);
-      await close(state.ticket);
-      state.receipt = null;
+      if (await close(state.ticket)) {
+        state.receipt = null;
+      } else {
+        error = 'creation_retirement_unconfirmed';
+        location = null;
+        state.retirementUnconfirmed = true;
+      }
       state.conflict = error == 'core_10';
     }
     return core.BridgeCreationSubmission(location: location, outcome: location != null ? core.BridgeCreationOutcome.opened : outcome(flow, error), error: error);
@@ -140,7 +152,10 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (_closed || !await isCurrent()) return null;
-    if (_terminal != null) return _terminal;
+    if (_terminal != null) {
+      await finish(release: release);
+      return _terminal;
+    }
     if (!canResume && _attempt != null && flows.outcome(_attempt!.flow, null) == core.BridgeCreationOutcome.openCreated) {
       await finish(release: release);
       return _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
@@ -163,6 +178,7 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
     );
     final result = await submit(attempt);
     final live = !_closed && await isCurrent();
+    if (result == core.BridgeCreationOutcome.checkDestination) _terminal = result;
     if (!live || !const {
       core.BridgeCreationOutcome.opened,
       core.BridgeCreationOutcome.openCreated,
@@ -195,4 +211,5 @@ class _State {
   final String ticket;
   core.BridgeVaultCreationReceipt? receipt;
   bool conflict = false;
+  bool retirementUnconfirmed = false;
 }
