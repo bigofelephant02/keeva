@@ -39,7 +39,7 @@ pub(crate) async fn replace_source<T, E, F: Future<Output = bool>, P: Future<Out
 pub(crate) struct Owner {
     state: Mutex<State>,
     creation_window: Arc<CreationWindow>,
-    clipboard: futures::lock::Mutex<()>,
+    withdrawals: futures::lock::Mutex<()>,
 }
 
 #[derive(Default)]
@@ -50,6 +50,24 @@ struct State {
     pending: BTreeSet<u64>,
     clipboard_pending: bool,
     retired_selections: BTreeSet<String>,
+}
+
+struct PendingWithdrawal<'a> {
+    state: &'a Mutex<State>,
+    clipboard: bool,
+    selections: BTreeSet<String>,
+}
+
+impl Drop for PendingWithdrawal<'_> {
+    fn drop(&mut self) {
+        if !self.clipboard && self.selections.is_empty() {
+            return;
+        }
+        // Dropping an async operation before its reply leaves its effects unconfirmed.
+        let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
+        state.clipboard_pending |= self.clipboard;
+        state.retired_selections.append(&mut self.selections);
+    }
 }
 
 impl State {
@@ -184,31 +202,30 @@ impl Owner {
         C: Fn(String) -> CFut,
         CFut: Future<Output = bool>,
     {
-        let _serial = self.clipboard.lock().await;
-        let (clear_needed, locations) = {
+        let _serial = self.withdrawals.lock().await;
+        let mut pending = {
             let mut state = self.state()?;
             if let Some(candidate) = replacement {
                 if state.opening != Some(candidate) { return Ok(()); }
                 if state.active.is_some() { state.clipboard_pending = true; }
             }
-            (
-                std::mem::take(&mut state.clipboard_pending),
-                std::mem::take(&mut state.retired_selections),
-            )
+            PendingWithdrawal {
+                state: &self.state,
+                clipboard: std::mem::take(&mut state.clipboard_pending),
+                selections: std::mem::take(&mut state.retired_selections),
+            }
         };
         let creation = drain_retired(Some(&self.creation_window), &release_creation).await;
-        let mut confirmed = source_retired && creation.is_ok();
-        if clear_needed && available && !clear().await {
-            self.state()?.clipboard_pending = true;
-            confirmed = false;
+        if pending.clipboard && (!available || clear().await) {
+            pending.clipboard = false;
         }
+        let locations: Vec<_> = pending.selections.iter().cloned().collect();
         for location in locations {
-            if !release(location.clone()).await {
-                self.state()?.retired_selections.insert(location);
-                confirmed = false;
+            if release(location.clone()).await {
+                pending.selections.remove(&location);
             }
         }
-        if confirmed {
+        if source_retired && creation.is_ok() && !pending.clipboard && pending.selections.is_empty() {
             Ok(())
         } else {
             Err(BridgeReadError::RetirementUnconfirmed)
@@ -282,6 +299,47 @@ impl Owner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        cell::{Cell, RefCell},
+        future::{pending, ready},
+        task::{Context, Waker},
+    };
+
+    #[test]
+    fn cancelled_withdrawal_retries_only_effects_without_receipts() {
+        for cancel_during_clipboard in [true, false] {
+            let owner = Owner::default();
+            owner.retire(false, Some("synthetic-a".into())).unwrap();
+            owner.retire(false, Some("synthetic-b".into())).unwrap();
+            let mut withdrawal = Box::pin(owner.finish_withdrawal(
+                true, None, true,
+                || async {
+                    if cancel_during_clipboard { pending::<()>().await; }
+                    true
+                },
+                |location| async move {
+                    if location == "synthetic-b" { pending::<()>().await; }
+                    true
+                },
+                |_| ready(true),
+            ));
+            assert!(withdrawal.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            drop(withdrawal);
+
+            let cleared = Cell::new(false);
+            let released = RefCell::new(Vec::new());
+            futures::executor::block_on(owner.finish_withdrawal(
+                true, None, true,
+                || { cleared.set(true); ready(true) },
+                |location| { released.borrow_mut().push(location); ready(true) },
+                |_| ready(true),
+            )).unwrap();
+            assert_eq!(cleared.get(), cancel_during_clipboard);
+            assert_eq!(released.into_inner(), if cancel_during_clipboard {
+                vec!["synthetic-a", "synthetic-b"]
+            } else { vec!["synthetic-b"] });
+        }
+    }
 
     #[test]
     fn unreadable_replacement_preserves_the_active_source_and_native_grants() {
