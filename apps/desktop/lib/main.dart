@@ -3391,7 +3391,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
       final plan = await prepareRecyclePlan(
         session: current, action: intent, id: id, group: group != null,
-        trashOnly: trashOnly, grant: access.editingGrant,
+        trashOnly: trashOnly,
         isCurrent: currentAction,
         choose: (revision) async {
           if (!groupList.isAtRevision(revision)) await loadGroups();

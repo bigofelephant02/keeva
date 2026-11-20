@@ -6228,14 +6228,10 @@ let api_action = <crate::api::BridgeRecycleAction>::sse_decode(&mut deserializer
 let api_id = <Option<String>>::sse_decode(&mut deserializer);
 let api_group = <bool>::sse_decode(&mut deserializer);
 let api_trash_only = <bool>::sse_decode(&mut deserializer);
-let api_selection = <Option<String>>::sse_decode(&mut deserializer);
-let api_select_grant = decode_DartFn_Inputs_String_Output_bridge_save_grant_reply_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_adopt_grant = decode_DartFn_Inputs_String_bridge_editing_authorization_Output_opt_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_close_grant = decode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_choose = decode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, crate::api::BridgeRecyclePlanError>((move || async move {
-                         let output_ok = crate::api::prepare_recycle_action(api_host_handle, api_session_handle, api_epoch, api_action, api_id, api_group, api_trash_only, api_selection, api_select_grant, api_adopt_grant, api_close_grant, api_choose, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::prepare_recycle_action(api_host_handle, api_session_handle, api_epoch, api_action, api_id, api_group, api_trash_only, api_choose, api_is_current).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -13569,10 +13565,8 @@ impl SseDecode for crate::api::BridgeRecyclePlanError {
             1 => crate::api::BridgeRecyclePlanError::Conflict,
             2 => crate::api::BridgeRecyclePlanError::Stale,
             3 => crate::api::BridgeRecyclePlanError::Unavailable,
-            4 => crate::api::BridgeRecyclePlanError::GrantUnavailable,
-            5 => crate::api::BridgeRecyclePlanError::GrantUncertain,
-            6 => crate::api::BridgeRecyclePlanError::ExternalModification,
-            7 => crate::api::BridgeRecyclePlanError::RecoveryRequired,
+            4 => crate::api::BridgeRecyclePlanError::ExternalModification,
+            5 => crate::api::BridgeRecyclePlanError::RecoveryRequired,
             _ => unreachable!("Invalid variant for BridgeRecyclePlanError: {}", inner),
         };
     }
@@ -19134,10 +19128,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecyclePlanError {
             Self::Conflict => 1.into_dart(),
             Self::Stale => 2.into_dart(),
             Self::Unavailable => 3.into_dart(),
-            Self::GrantUnavailable => 4.into_dart(),
-            Self::GrantUncertain => 5.into_dart(),
-            Self::ExternalModification => 6.into_dart(),
-            Self::RecoveryRequired => 7.into_dart(),
+            Self::ExternalModification => 4.into_dart(),
+            Self::RecoveryRequired => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -22512,10 +22504,8 @@ impl SseEncode for crate::api::BridgeRecyclePlanError {
                 crate::api::BridgeRecyclePlanError::Conflict => 1,
                 crate::api::BridgeRecyclePlanError::Stale => 2,
                 crate::api::BridgeRecyclePlanError::Unavailable => 3,
-                crate::api::BridgeRecyclePlanError::GrantUnavailable => 4,
-                crate::api::BridgeRecyclePlanError::GrantUncertain => 5,
-                crate::api::BridgeRecyclePlanError::ExternalModification => 6,
-                crate::api::BridgeRecyclePlanError::RecoveryRequired => 7,
+                crate::api::BridgeRecyclePlanError::ExternalModification => 4,
+                crate::api::BridgeRecyclePlanError::RecoveryRequired => 5,
                 _ => {
                     unimplemented!("");
                 }

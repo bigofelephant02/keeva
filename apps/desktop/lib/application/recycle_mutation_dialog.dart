@@ -3,9 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import '../bridge/editing_state.dart';
-import '../bridge/editing_authorization.dart' show WorkspaceGrantPort;
 import '../bridge/session_write_state.dart' show workspaceGrantException;
-import '../platform/editing_authorization_access.dart';
 import '../src/rust/api.dart' as core;
 import 'mutation_save.dart';
 
@@ -15,18 +13,15 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
   required String? id,
   required bool group,
   required bool trashOnly,
-  required EditingAuthorizationAccess? grant,
   required Future<core.BridgeRecycleRestoreChoice?> Function(int) choose,
   required bool Function() isCurrent,
 }) async {
   Object? callbackError;
-  final ports = WorkspaceGrantPort(grant, session);
   try {
     final plan = await core.prepareRecycleAction(
       hostHandle: BigInt.from(session.host), sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch), action: action, id: id, group: group,
-      trashOnly: trashOnly, selection: grant == null ? null : session.selection,
-      selectGrant: ports.select, adoptGrant: ports.adopt, closeGrant: ports.close,
+      trashOnly: trashOnly,
       isCurrent: isCurrent,
       choose: (revision) async {
         try { return await choose(revision.toInt()); } catch (issue) { callbackError = issue; return null; }
@@ -36,9 +31,6 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
     if (callbackError != null) throw callbackError!;
     return plan;
   } on core.BridgeRecyclePlanError catch (error) {
-    if (error == core.BridgeRecyclePlanError.grantUnavailable && ports.unavailable != null) {
-      throw ports.unavailable!;
-    }
     const conflict = '密码库已改变，请重新选择条目或分组。';
     throw switch (error) {
       core.BridgeRecyclePlanError.disabled => PlatformException(
@@ -46,10 +38,6 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
       ),
       core.BridgeRecyclePlanError.conflict => PlatformException(code: 'core_10', message: conflict),
       core.BridgeRecyclePlanError.stale => PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
-      core.BridgeRecyclePlanError.grantUnavailable =>
-        workspaceGrantException(core.BridgeWorkspaceGrantError.unavailable, conflict),
-      core.BridgeRecyclePlanError.grantUncertain =>
-        workspaceGrantException(core.BridgeWorkspaceGrantError.uncertain, conflict),
       core.BridgeRecyclePlanError.externalModification =>
         workspaceGrantException(core.BridgeWorkspaceGrantError.externalModification, conflict),
       core.BridgeRecyclePlanError.recoveryRequired =>

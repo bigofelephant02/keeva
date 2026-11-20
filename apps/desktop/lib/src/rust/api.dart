@@ -940,11 +940,6 @@ Future<BridgeRecycleActionPlan?> prepareRecycleAction({
   String? id,
   required bool group,
   required bool trashOnly,
-  String? selection,
-  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
-  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
-  adoptGrant,
-  required FutureOr<String?> Function(BigInt, bool) closeGrant,
   required FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) choose,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareRecycleAction(
@@ -955,10 +950,6 @@ Future<BridgeRecycleActionPlan?> prepareRecycleAction({
   id: id,
   group: group,
   trashOnly: trashOnly,
-  selection: selection,
-  selectGrant: selectGrant,
-  adoptGrant: adoptGrant,
-  closeGrant: closeGrant,
   choose: choose,
   isCurrent: isCurrent,
 );
@@ -4947,8 +4938,6 @@ enum BridgeRecyclePlanError {
   conflict,
   stale,
   unavailable,
-  grantUnavailable,
-  grantUncertain,
   externalModification,
   recoveryRequired,
 }

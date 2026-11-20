@@ -125,7 +125,10 @@ impl WorkspaceMutation {
     }
 
     pub(crate) fn requires_clean(&self) -> bool {
-        matches!(self, Self::Metadata(_) | Self::Structural(_) | Self::Credential(_))
+        matches!(
+            self,
+            Self::Recycle(_) | Self::Metadata(_) | Self::Structural(_) | Self::Credential(_)
+        )
     }
 
     pub(crate) fn apply(

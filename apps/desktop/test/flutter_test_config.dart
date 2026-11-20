@@ -2733,14 +2733,23 @@ class SyntheticRustApi implements RustLibApi {
   Future<frb.BridgeRecycleActionPlan?> crateApiPrepareRecycleAction({
     required BigInt hostHandle, required BigInt sessionHandle, required BigInt epoch,
     required frb.BridgeRecycleAction action, String? id, required bool group,
-    required bool trashOnly, String? selection,
-    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
-    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
-    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required bool trashOnly,
     required FutureOr<frb.BridgeRecycleRestoreChoice?> Function(BigInt) choose,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (!await isCurrent()) return null;
+    Future<BigInt> cleanRevision() async {
+      final state = await crateApiQuerySessionWriteState(
+          hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch);
+      if (state.needsRecovery) throw frb.BridgeRecyclePlanError.recoveryRequired;
+      if (crateApiSessionSaveConflicted(host: hostHandle, session: sessionHandle, epoch: epoch)) {
+        throw frb.BridgeRecyclePlanError.externalModification;
+      }
+      if (state.dirty) throw frb.BridgeRecyclePlanError.conflict;
+      return state.revision;
+    }
+
+    final revision = await cleanRevision();
     final trash = action == frb.BridgeRecycleAction.trash
         ? await crateApiPlanRecycleTrash(hostHandle: hostHandle, sessionHandle: sessionHandle,
             epoch: epoch, trashOnly: trashOnly) : null;
@@ -2749,39 +2758,25 @@ class SyntheticRustApi implements RustLibApi {
     }
     final disabled = trash?.disposition == frb.BridgeTrashDisposition.confirmPermanentDeletion;
     final effective = disabled ? frb.BridgeRecycleAction.delete : action;
-    final frb.BridgeWorkspaceWriteGrant state;
-    try {
-      state = await crateApiPrepareWorkspaceMutation(hostHandle: hostHandle, sessionHandle: sessionHandle,
-          epoch: epoch, expectedRevision: trash?.revision, requireClean: true, selection: selection,
-          selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: isCurrent);
-    } on frb.BridgeWorkspaceGrantError catch (error) {
-      if (error == frb.BridgeWorkspaceGrantError.revoked || error == frb.BridgeWorkspaceGrantError.denied) return null;
-      throw switch (error) {
-        frb.BridgeWorkspaceGrantError.conflict => frb.BridgeRecyclePlanError.conflict,
-        frb.BridgeWorkspaceGrantError.unavailable => frb.BridgeRecyclePlanError.grantUnavailable,
-        frb.BridgeWorkspaceGrantError.uncertain => frb.BridgeRecyclePlanError.grantUncertain,
-        frb.BridgeWorkspaceGrantError.externalModification => frb.BridgeRecyclePlanError.externalModification,
-        frb.BridgeWorkspaceGrantError.recovery => frb.BridgeRecyclePlanError.recoveryRequired,
-        _ => frb.BridgeRecyclePlanError.stale,
-      };
-    }
-    if (!await isCurrent()) return null;
+    if (trash != null && trash.revision != revision) throw frb.BridgeRecyclePlanError.conflict;
     Future<frb.BridgeRecycleRestorePlan> restore(frb.BridgeRecycleRestoreChoice? choice) =>
         crateApiPlanRecycleRestore(hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
-            expectedRevision: state.revision, id: id!, group: group, choice: choice);
+            expectedRevision: revision, id: id!, group: group, choice: choice);
     frb.BridgeRecycleRestorePlan? location;
     if (effective == frb.BridgeRecycleAction.restore) {
       location = await restore(null);
       if (location.chooseDestination) {
-        final choice = await choose(state.revision);
+        final choice = await choose(revision);
         if (choice == null || !await isCurrent()) return null;
         location = await restore(choice);
       }
     }
+    if (!await isCurrent()) return null;
+    if (await cleanRevision() != revision) throw frb.BridgeRecyclePlanError.conflict;
     final empty = effective == frb.BridgeRecycleAction.empty;
     return frb.BridgeRecycleActionPlan(
       host: hostHandle, session: sessionHandle, epoch: epoch,
-      revision: state.revision, action: effective, group: group, id: id,
+      revision: revision, action: effective, group: group, id: id,
       destination: location?.targetGroup, binDisabled: disabled, restoreRoot: location?.root ?? false,
       restorePath: location?.path, confirm: empty || effective == frb.BridgeRecycleAction.delete ||
         group && effective == frb.BridgeRecycleAction.trash,
@@ -4030,7 +4025,7 @@ class SyntheticRustApi implements RustLibApi {
       grant = await crateApiPrepareWorkspaceMutation(
         hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
         expectedRevision: revision ?? expectedRevision,
-        requireClean: metadata != null || structural != null || credential != null,
+        requireClean: recycle != null || metadata != null || structural != null || credential != null,
         selection: selection, selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant,
         isCurrent: dispatch,
       );

@@ -954,11 +954,6 @@ abstract class RustLibApi extends BaseApi {
     String? id,
     required bool group,
     required bool trashOnly,
-    String? selection,
-    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
-    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
-    adoptGrant,
-    required FutureOr<String?> Function(BigInt, bool) closeGrant,
     required FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) choose,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -7647,11 +7642,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     String? id,
     required bool group,
     required bool trashOnly,
-    String? selection,
-    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
-    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
-    adoptGrant,
-    required FutureOr<String?> Function(BigInt, bool) closeGrant,
     required FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt) choose,
     required FutureOr<bool> Function() isCurrent,
   }) {
@@ -7666,19 +7656,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(id, serializer);
           sse_encode_bool(group, serializer);
           sse_encode_bool(trashOnly, serializer);
-          sse_encode_opt_String(selection, serializer);
-          sse_encode_DartFn_Inputs_String_Output_bridge_save_grant_reply_AnyhowException(
-            selectGrant,
-            serializer,
-          );
-          sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_opt_String_AnyhowException(
-            adoptGrant,
-            serializer,
-          );
-          sse_encode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowException(
-            closeGrant,
-            serializer,
-          );
           sse_encode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(
             choose,
             serializer,
@@ -7708,10 +7685,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           id,
           group,
           trashOnly,
-          selection,
-          selectGrant,
-          adoptGrant,
-          closeGrant,
           choose,
           isCurrent,
         ],
@@ -7731,10 +7704,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "id",
           "group",
           "trashOnly",
-          "selection",
-          "selectGrant",
-          "adoptGrant",
-          "closeGrant",
           "choose",
           "isCurrent",
         ],

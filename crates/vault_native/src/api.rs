@@ -3296,8 +3296,6 @@ pub enum BridgeRecyclePlanError {
     Conflict,
     Stale,
     Unavailable,
-    GrantUnavailable,
-    GrantUncertain,
     ExternalModification,
     RecoveryRequired,
 }
@@ -3306,6 +3304,7 @@ impl From<BridgeReadError> for BridgeRecyclePlanError {
     fn from(value: BridgeReadError) -> Self {
         match value {
             BridgeReadError::Conflict => Self::Conflict,
+            BridgeReadError::RecoveryRequired => Self::RecoveryRequired,
             BridgeReadError::Locked
             | BridgeReadError::InvalidHandle
             | BridgeReadError::StaleEpoch => Self::Stale,
@@ -3323,10 +3322,6 @@ pub async fn prepare_recycle_action(
     id: Option<String>,
     group: bool,
     trash_only: bool,
-    selection: Option<String>,
-    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
-    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
-    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
     choose: impl Fn(u64) -> DartFnFuture<Option<BridgeRecycleRestoreChoice>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeRecycleActionPlan>, BridgeRecyclePlanError> {
@@ -3342,34 +3337,38 @@ pub async fn prepare_recycle_action(
     {
         return Err(BridgeRecyclePlanError::Unavailable);
     }
-    let mut effective = action;
     use BridgeRecyclePlanError as PlanError;
-    use BridgeWorkspaceGrantError as GrantError;
-    let observed = if action == Trash {
+    // Capture the revision for the confirmation without acquiring write access.
+    let clean_revision = || {
+        let state = query_session_write_state(host_handle, session_handle, epoch)?;
+        if state.needs_recovery {
+            return Err(PlanError::RecoveryRequired);
+        }
+        if session_save_conflicted(host_handle, session_handle, epoch)? {
+            return Err(PlanError::ExternalModification);
+        }
+        if state.dirty {
+            return Err(PlanError::Conflict);
+        }
+        Ok(state.revision)
+    };
+    let revision = clean_revision()?;
+    let mut effective = action;
+    if action == Trash {
         let plan = plan_recycle_trash(host_handle, session_handle, epoch, trash_only)?;
+        if plan.revision != revision {
+            return Err(PlanError::Conflict);
+        }
         match plan.disposition {
-            BridgeTrashDisposition::RecycleDisabled => {
-                return Err(BridgeRecyclePlanError::Disabled);
-            }
+            BridgeTrashDisposition::RecycleDisabled => return Err(PlanError::Disabled),
             BridgeTrashDisposition::ConfirmPermanentDeletion => effective = Delete,
             BridgeTrashDisposition::Recycle => (),
         }
-        Some(plan.revision)
-    } else if action == Restore {
-        let state = query_session_write_state(host_handle, session_handle, epoch)?;
-        if state.needs_recovery { return Err(PlanError::RecoveryRequired); }
-        if state.dirty { return Err(PlanError::Conflict); }
-        Some(state.revision)
-    } else {
-        None
-    };
+    }
     let mut restore_path = None;
     let mut restore_root = false;
     let mut destination = None;
     if effective == Restore {
-        // Resolve the user's destination before borrowing any write authority.
-        // The subsequent grant must belong to the exact revision used here.
-        let revision = observed.ok_or(PlanError::Unavailable)?;
         let plan = |choice| {
             plan_recycle_restore(
                 host_handle,
@@ -3399,18 +3398,6 @@ pub async fn prepare_recycle_action(
         restore_root = restore.root;
         destination = restore.target_group;
     }
-    let revision = match prepare_workspace_mutation(
-        host_handle, session_handle, epoch, observed, true, selection,
-        select_grant, adopt_grant, close_grant, &is_current,
-    ).await {
-        Ok(writable) => writable.revision,
-        Err(GrantError::Denied | GrantError::Revoked) => return Ok(None),
-        Err(GrantError::Conflict) => return Err(PlanError::Conflict),
-        Err(GrantError::Unavailable) => return Err(PlanError::GrantUnavailable),
-        Err(GrantError::Uncertain) => return Err(PlanError::GrantUncertain),
-        Err(GrantError::ExternalModification) => return Err(PlanError::ExternalModification),
-        Err(GrantError::Recovery) => return Err(PlanError::RecoveryRequired),
-    };
     let recycled_entry_count = if effective == Empty {
         let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
         let token = vault_application::SessionToken { handle: session_handle, epoch };
@@ -3421,7 +3408,9 @@ pub async fn prepare_recycle_action(
     if !is_current().await {
         return Ok(None);
     }
-    query_clean_session_write_state(host_handle, session_handle, epoch, Some(revision), true)?;
+    if clean_revision()? != revision {
+        return Err(PlanError::Conflict);
+    }
     Ok(Some(BridgeRecycleActionPlan {
         host: host_handle,
         session: session_handle,
@@ -3619,7 +3608,7 @@ mod tests {
     }
 
     #[test]
-    fn cancelled_or_late_restore_destination_never_requests_write_authority() {
+    fn recycle_planning_discards_cancelled_or_late_restore_destinations() {
         use super::{BridgeRecycleAction, BridgeRecyclePlanError, BridgeRecycleRestoreChoice};
         use std::cell::Cell;
 
@@ -3630,10 +3619,7 @@ mod tests {
             let asked = Cell::new(false);
             let result = futures::executor::block_on(super::prepare_recycle_action(
                 owner, token.handle, token.epoch, BridgeRecycleAction::Restore,
-                Some("synthetic-recycled".into()), false, false, Some("synthetic-selection".into()),
-                |_| Box::pin(async { panic!("no write grant before the destination is confirmed") }),
-                |_, _| Box::pin(async { panic!("no grant to adopt") }),
-                |_, _| Box::pin(async { panic!("no grant to close") }),
+                Some("synthetic-recycled".into()), false, false,
                 |_| {
                     asked.set(true);
                     if revoked { host.lock(token.handle).unwrap(); }
@@ -3649,6 +3635,37 @@ mod tests {
             }
             crate::destroy_host(owner).unwrap();
         }
+    }
+
+    #[test]
+    fn permanent_deletion_confirmation_can_be_planned_without_a_writer() {
+        use super::BridgeRecycleAction;
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let state = super::query_session_write_state(owner, token.handle, token.epoch).unwrap();
+        assert!(!state.can_save);
+        let plan = futures::executor::block_on(super::prepare_recycle_action(
+            owner,
+            token.handle,
+            token.epoch,
+            BridgeRecycleAction::Delete,
+            Some("synthetic-recycled".into()),
+            false,
+            false,
+            |_| Box::pin(async { panic!("deletion never asks for a restore destination") }),
+            || Box::pin(async { true }),
+        ))
+        .ok()
+        .flatten()
+        .expect("confirmation is available before write authorization");
+        assert!(plan.confirm);
+        assert_eq!(plan.revision, state.revision);
+        let observed = super::query_session_write_state(owner, token.handle, token.epoch).unwrap();
+        assert_eq!(observed.revision, state.revision);
+        assert!(!observed.dirty && !observed.can_save);
+        crate::destroy_host(owner).unwrap();
     }
 
     use std::sync::{Arc, Barrier};
