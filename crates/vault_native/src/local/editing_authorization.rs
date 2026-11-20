@@ -64,10 +64,10 @@ fn check(reg: &Registration, w: EditingAuthorizationWitness) -> Result<(), Statu
     if !reg.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
-    if !Arc::ptr_eq(&hosts().get(reg.owner).map_err(Status::from)?, &reg.host) {
+    if !Arc::ptr_eq(&hosts().get(reg.fence.owner).map_err(Status::from)?, &reg.fence.host) {
         return Err(Status::InvalidHandle);
     }
-    reg.host
+    reg.fence.host
         .check_editing_authorization(w)
         .map_err(Status::from)
 }
@@ -105,6 +105,7 @@ unsafe extern "C" fn lease_publish(raw: *mut c_void, action: Action, context: *m
         let code = p
             .call
             .reg
+            .fence
             .host
             .publish_editing_authorization(w, || {
                 if !p.call.reg.active.load(Ordering::SeqCst) {
@@ -163,11 +164,11 @@ fn run(
     };
     let (writer, authority, receipt, c, reused) =
         if let Some((writer, oldauthority)) = call.previous {
-            let c = context(call.reg.owner, writer)?;
+            let c = context(call.reg.fence.owner, writer)?;
             if c.token != call.token
                 || c.id.bytes() != call.reg.id
                 || c.name != call.reg.name
-                || !Arc::ptr_eq(&c.host, &call.reg.host)
+                || !Arc::ptr_eq(&c.host, &call.reg.fence.host)
             {
                 return Err(Status::StaleEpoch);
             }
@@ -186,7 +187,7 @@ fn run(
             let mut authority = 0;
             raw_status(unsafe {
                 kl_local_bind(
-                    call.reg.owner,
+                    call.reg.fence.owner,
                     KlSessionToken {
                         handle: call.token.handle,
                         epoch: call.token.epoch,
@@ -200,7 +201,7 @@ fn run(
                     &mut authority,
                 )
             })?;
-            let c = context(call.reg.owner, writer)?;
+            let c = context(call.reg.fence.owner, writer)?;
             // Register cleanup BEFORE any subsequent check can fail or lose a receipt.
             *call
                 .reg
@@ -233,8 +234,8 @@ fn run(
     });
     check(call.reg, receipt.witness)?;
     Ok(BridgeEditingAuthorization {
-        host: call.reg.owner,
-        source: call.reg.source,
+        host: call.reg.fence.owner,
+        source: call.reg.fence.source,
         session_handle: call.token.handle,
         epoch: call.token.epoch,
         registration: 0,
@@ -279,7 +280,7 @@ pub(crate) fn authorize(
             _ => return Err(Status::InvalidArgument),
         };
         let reg = get(owner, registration)?;
-        if reg.source != source {
+        if reg.fence.source != source {
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -313,12 +314,13 @@ pub(crate) fn authorize(
             None
         };
         let witness = reg
+            .fence
             .host
             .prepare_editing_authorization(
                 token,
                 source,
-                reg.source_epoch,
-                reg.generation,
+                reg.fence.epoch,
+                reg.fence.generation,
                 revision,
                 binding,
             )
@@ -353,7 +355,7 @@ pub(crate) fn authorize(
             });
         let result = match result {
             Some(Ok(mut value)) => match tail.and_then(|()| {
-                reg.host
+                reg.fence.host
                     .check_editing_authorization_live(current)
                     .map_err(Status::from)
             }) {
@@ -396,7 +398,7 @@ pub(crate) fn confirm(
             .get(&registration)
             .cloned()
             .ok_or(Status::InvalidHandle)?;
-        if reg.owner != owner || reg.source != source {
+        if reg.fence.owner != owner || reg.fence.source != source {
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -425,10 +427,10 @@ pub(crate) fn confirm(
         let witness = p.witness.ok_or(Status::InvalidArgument)?;
         check(&reg, witness)?;
         let owned_context = p.context.clone();
-        reg.host
+        reg.fence.host
             .publish_live_editing_authorization(witness, || {
                 if !reg.active.load(Ordering::SeqCst)
-                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
                     || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
                 {
                     return Err(Status::StaleEpoch);
@@ -485,7 +487,7 @@ fn platform_adoption(
         .get(&registration)
         .cloned()
         .ok_or(Status::InvalidHandle)?;
-    if reg.owner != owner || reg.source != source {
+    if reg.fence.owner != owner || reg.fence.source != source {
         return Err(Status::InvalidHandle);
     }
     let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -503,7 +505,7 @@ fn platform_adoption(
                 handle: token.handle,
                 epoch: token.epoch,
             })
-        || !Arc::ptr_eq(&p.context.host, &reg.host)
+        || !Arc::ptr_eq(&p.context.host, &reg.fence.host)
         || !Arc::ptr_eq(&context(owner, writer)?, &p.context)
     {
         return Err(Status::StaleEpoch);
@@ -513,10 +515,10 @@ fn platform_adoption(
     let owned_context = p.context.clone();
     // Reauthorization can advance the source epoch inside this same scope.
     // Its updated witness is authoritative. Transfer is atomic with live checks.
-    reg.host
+    reg.fence.host
         .publish_live_editing_authorization(witness, || {
             if !reg.active.load(Ordering::SeqCst)
-                || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
                 || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
             {
                 return Err(Status::StaleEpoch);

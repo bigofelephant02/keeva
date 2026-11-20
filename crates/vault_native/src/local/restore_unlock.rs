@@ -3,6 +3,7 @@ use super::*;
 use crate::api::{
     BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge,
 };
+use crate::typed_unlock::SourceFence;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -34,11 +35,7 @@ struct Registration {
     pending_restore: Mutex<Option<PendingRestore>>,
     pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     confirmed_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
-    owner: u64,
-    source: u64,
-    host: Arc<CoreHost>,
-    source_epoch: u64,
-    generation: u64,
+    fence: SourceFence,
     id: [u8; 32],
     name: String,
     port: OwnedPort,
@@ -46,20 +43,23 @@ struct Registration {
     operation: Mutex<()>,
 }
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
+fn remove(ports: &mut BTreeMap<u64, Arc<Registration>>, id: u64) -> Option<Arc<Registration>> {
+    ports.get(&id)?.active.store(false, Ordering::SeqCst);
+    ports.remove(&id)
+}
 pub(super) fn clear(owner: Option<u64>) {
     let removed = {
         let mut ports = PORTS.lock().unwrap_or_else(|p| p.into_inner());
         let ids: Vec<_> = ports
             .iter()
-            .filter(|(_, r)| owner.is_none_or(|o| r.owner == o))
+            .filter(|(_, r)| owner.is_none_or(|o| r.fence.owner == o))
             .map(|(id, _)| *id)
             .collect();
         ids.into_iter()
-            .filter_map(|id| ports.remove(&id))
+            .filter_map(|id| remove(&mut ports, id))
             .collect::<Vec<_>>()
     };
     for r in removed {
-        r.active.store(false, Ordering::SeqCst);
         withdraw(&r);
     }
 }
@@ -99,24 +99,25 @@ fn withdraw(r: &Registration) {
     editing_authorization::withdraw(r);
 }
 fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), Status> {
-    let c = context(r.owner, value.writer)?;
+    let c = context(r.fence.owner, value.writer)?;
     if c.token
         != (SessionToken {
             handle: value.session_handle,
             epoch: value.epoch,
         })
-        || !Arc::ptr_eq(&c.host, &r.host)
+        || !Arc::ptr_eq(&c.host, &r.fence.host)
     {
         return Err(Status::StaleEpoch);
     }
-    let state = r.host.save_status(c.binding).map_err(Status::from)?;
+    let state = r.fence.host.save_status(c.binding).map_err(Status::from)?;
     let witness = r
+        .fence
         .host
         .prepare_editing_authorization(
             c.token,
-            r.source,
-            r.source_epoch,
-            r.generation,
+            r.fence.source,
+            r.fence.epoch,
+            r.fence.generation,
             state.revision,
             Some((c.binding, value.authority)),
         )
@@ -125,11 +126,11 @@ fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), St
     if pending.is_some() {
         return Err(Status::Conflict);
     }
-    r.host
+    r.fence.host
         .publish_live_editing_authorization(witness, || {
             if !r.active.load(Ordering::SeqCst)
-                || !Arc::ptr_eq(&hosts().get(r.owner).map_err(Status::from)?, &r.host)
-                || !Arc::ptr_eq(&context(r.owner, value.writer)?, &c)
+                || !Arc::ptr_eq(&hosts().get(r.fence.owner).map_err(Status::from)?, &r.fence.host)
+                || !Arc::ptr_eq(&context(r.fence.owner, value.writer)?, &c)
             {
                 return Err(Status::StaleEpoch);
             }
@@ -147,20 +148,8 @@ fn validate(r: &Registration) -> Result<(), Status> {
     if !r.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
-    if !Arc::ptr_eq(&hosts().get(r.owner).map_err(Status::from)?, &r.host) {
-        return Err(Status::InvalidHandle);
-    }
-    let state = r.host.host_snapshot().map_err(Status::from)?;
-    let source = state
-        .sources
-        .iter()
-        .find(|s| s.handle == r.source)
-        .ok_or(Status::StaleEpoch)?;
-    if state.generation != r.generation
-        || source.epoch != r.source_epoch
-        || !source.has_snapshot
-        || source.read_pending
-    {
+    r.fence.check(None)?;
+    if !r.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
     Ok(())
@@ -172,7 +161,7 @@ fn get(owner: u64, id: u64) -> Result<Arc<Registration>, Status> {
         .get(&id)
         .cloned()
         .ok_or(Status::InvalidHandle)?;
-    if r.owner != owner {
+    if r.fence.owner != owner {
         return Err(Status::InvalidHandle);
     }
     validate(&r)?;
@@ -211,45 +200,36 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
             return Err(Status::InvalidArgument);
         }
-        let host = host(owner)?;
-        let state = host.host_snapshot().map_err(Status::from)?;
-        let selected = state
-            .sources
-            .iter()
-            .find(|s| s.handle == source)
-            .ok_or(Status::InvalidHandle)?;
-        if !selected.has_snapshot || selected.read_pending {
-            return Err(Status::Conflict);
-        }
-        let source_epoch = selected.epoch;
-        let generation = state.generation;
+        let fence = SourceFence::capture(owner, source).map_err(|error| match Status::from(error) {
+            Status::NotFound => Status::Conflict,
+            status => status,
+        })?;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             pending_restore: Mutex::new(None),
             pending_authorization: Mutex::new(None),
             confirmed_authorization: Mutex::new(None),
-            owner,
-            source,
-            host,
-            source_epoch,
-            generation,
+            fence,
             id,
             name,
             port: OwnedPort(port),
             active: AtomicBool::new(true),
             operation: Mutex::new(()),
         });
-        validate(&r)?;
         let handle = allocate_handle().map_err(Status::from)?;
         {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
-            if ports.values().filter(|p| p.owner == owner).count() >= 8 {
+            validate(&r)?;
+            if ports.values().filter(|p| p.fence.owner == owner).count() >= 8 {
                 return Err(Status::ResourceLimit);
             }
             ports.insert(handle, r.clone());
         }
         if let Err(e) = validate(&r) {
-            let removed = PORTS.lock().map_err(|_| Status::Internal)?.remove(&handle);
+            let removed = {
+                let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
+                remove(&mut ports, handle)
+            };
             drop(removed);
             return Err(e);
         }
@@ -262,12 +242,11 @@ pub extern "C" fn kl_restore_scope_unregister(owner: u64, id: u64) -> u32 {
     guard(|| {
         let r = {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
-            if ports.get(&id).is_none_or(|r| r.owner != owner) {
+            if ports.get(&id).is_none_or(|r| r.fence.owner != owner) {
                 return Err(Status::InvalidHandle);
             }
-            ports.remove(&id).ok_or(Status::InvalidHandle)?
+            remove(&mut ports, id).ok_or(Status::InvalidHandle)?
         };
-        r.active.store(false, Ordering::SeqCst);
         withdraw(&r);
         Ok(())
     })
@@ -280,11 +259,11 @@ struct Invocation<'a> {
     result: Mutex<Option<Result<BridgeRecoveryUnlock, Status>>>,
 }
 fn cleanup(r: &Registration, value: &BridgeRecoveryUnlock) {
-    if abandon(r.owner, value.session_handle, value.epoch, value.writer).is_err() {
+    if abandon(r.fence.owner, value.session_handle, value.epoch, value.writer).is_err() {
         // The scope still knows the exact owner even after registry removal.
         let _ = crate::close_session_token_in(
-            r.owner,
-            &r.host,
+            r.fence.owner,
+            &r.fence.host,
             SessionToken {
                 handle: value.session_handle,
                 epoch: value.epoch,
@@ -312,8 +291,8 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
             let mut authority = 0;
             raw_status(unsafe {
                 kl_local_restore(
-                    call.reg.owner,
-                    call.reg.source,
+                    call.reg.fence.owner,
+                    call.reg.fence.source,
                     vault,
                     recovery,
                     call.reg.name.as_ptr(),
@@ -330,8 +309,8 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
                 )
             })?;
             let mut value = BridgeRecoveryUnlock {
-                host: call.reg.owner,
-                source: call.reg.source,
+                host: call.reg.fence.owner,
+                source: call.reg.fence.source,
                 session_handle: token.handle,
                 epoch: token.epoch,
                 vault_name: None,
@@ -341,7 +320,7 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
             };
             let checked = (|| {
                 validate(call.reg)?;
-                let status = call.reg.host.status(token.handle).map_err(Status::from)?;
+                let status = call.reg.fence.host.status(token.handle).map_err(Status::from)?;
                 if status.epoch != token.epoch {
                     return Err(Status::StaleEpoch);
                 }
@@ -350,6 +329,7 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
                 }
                 value.vault_name = call
                     .reg
+                    .fence
                     .host
                     .vault_name(SessionToken {
                         handle: token.handle,
@@ -380,7 +360,7 @@ pub(crate) fn restore(
             return Err(Status::ResourceLimit);
         }
         let reg = get(owner, registration)?;
-        if reg.source != source {
+        if reg.fence.source != source {
             return Err(Status::InvalidHandle);
         }
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -424,6 +404,7 @@ pub(crate) fn restore(
         }
         let mut value = returned.ok_or(Status::InvalidArgument)??;
         let live = reg
+            .fence
             .host
             .status(value.session_handle)
             .map_err(Status::from)
@@ -462,7 +443,7 @@ pub extern "C" fn kl_restore_scope_unlock_claim(
 ) -> u32 {
     guard(|| {
         let reg = get(owner, registration)?;
-        if reg.source != source {
+        if reg.fence.source != source {
             return Err(Status::InvalidHandle);
         }
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -480,10 +461,10 @@ pub extern "C" fn kl_restore_scope_unlock_claim(
         }
         let witness = p.witness;
         let c = p.context.clone();
-        reg.host
+        reg.fence.host
             .publish_live_editing_authorization(witness, || {
                 if !reg.active.load(Ordering::SeqCst)
-                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.host)
+                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
                     || !Arc::ptr_eq(&context(owner, writer)?, &c)
                 {
                     return Err(Status::StaleEpoch);

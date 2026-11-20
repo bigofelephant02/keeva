@@ -16,12 +16,13 @@ fn check(call: &Call<'_>) -> Result<(), Status> {
         return Err(Status::StaleEpoch);
     }
     if !Arc::ptr_eq(
-        &hosts().get(call.reg.owner).map_err(Status::from)?,
-        &call.reg.host,
+        &hosts().get(call.reg.fence.owner).map_err(Status::from)?,
+        &call.reg.fence.host,
     ) {
         return Err(Status::InvalidHandle);
     }
     call.reg
+        .fence
         .host
         .check_recovery_retirement(call.ticket)
         .map_err(Status::from)
@@ -48,6 +49,7 @@ unsafe extern "C" fn publish_scope(raw: *mut c_void, action: Action, context: *m
         let code = p
             .call
             .reg
+            .fence
             .host
             .publish_recovery_retirement(p.call.ticket, || {
                 if !p.call.reg.active.load(Ordering::SeqCst) {
@@ -104,6 +106,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let file = original.bind_new(id, &call.reg.name)?;
     let before = original.read_for_retirement(&file, &call.reg.name).map_err(storage)?;
     call.reg
+        .fence
         .host
         .check_recovery_retirement_original(call.ticket, &before.bytes)
         .map_err(Status::from)?;
@@ -147,7 +150,7 @@ pub(crate) fn cleanup(
 ) -> Result<BridgeRecoveryCleanupResult, BridgeRecoveryCleanupError> {
     let operation = || {
         let reg = get(owner, registration)?;
-        if reg.source != source {
+        if reg.fence.source != source {
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
@@ -155,10 +158,10 @@ pub(crate) fn cleanup(
             owner,
             source,
             registration,
-            epoch: reg.source_epoch,
-            generation: reg.generation,
+            epoch: reg.fence.epoch,
+            generation: reg.fence.generation,
         };
-        recovery_cleanup_flow::run(&reg.host, scope, |ticket, effects| {
+        recovery_cleanup_flow::run(&reg.fence.host, scope, |ticket, effects| {
             let call = Call {
                 reg: &reg,
                 ticket,
