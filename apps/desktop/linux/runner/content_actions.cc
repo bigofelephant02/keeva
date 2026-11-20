@@ -24,23 +24,30 @@ gchar* clipboard_context() {
   return g_strdup_printf("%" G_GUINT64_FORMAT, clipboard_generation);
 }
 
-void provide_text(GtkClipboard*, GtkSelectionData* data, guint, gpointer owner) {
-  const auto* text = static_cast<const gchar*>(
-      g_object_get_data(G_OBJECT(owner), clipboard_text));
-  const auto* deadline = static_cast<const gint64*>(
-      g_object_get_data(G_OBJECT(owner), clipboard_deadline));
-  if (text != nullptr && deadline != nullptr && g_get_real_time() < *deadline) {
-    gtk_selection_data_set_text(data, text, -1);
-  }
-}
-
 void clear_text(GtkClipboard*, gpointer owner) {
   g_object_set_data(G_OBJECT(owner), clipboard_text, nullptr);
 }
 
+void provide_text(GtkClipboard* clipboard, GtkSelectionData* data, guint, gpointer owner) {
+  const auto* deadline = static_cast<const gint64*>(
+      g_object_get_data(G_OBJECT(owner), clipboard_deadline));
+  if (deadline == nullptr || g_get_real_time() >= *deadline) {
+    clear_text(clipboard, owner);
+    return;
+  }
+  const auto* text = static_cast<const gchar*>(
+      g_object_get_data(G_OBJECT(owner), clipboard_text));
+  if (text != nullptr) {
+    gtk_selection_data_set_text(data, text, -1);
+  }
+}
+
 gboolean expire_clipboard(gpointer owner) {
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  if (gtk_clipboard_get_owner(clipboard) == G_OBJECT(owner)) {
+  // The timer owns a reference to this provider. Wipe its bytes even if the
+  // clipboard is unavailable or GTK does not release the selection.
+  clear_text(clipboard, owner);
+  if (clipboard != nullptr && gtk_clipboard_get_owner(clipboard) == G_OBJECT(owner)) {
     gtk_clipboard_clear(clipboard);
     clipboard_cleared = gtk_clipboard_get_owner(clipboard) == nullptr;
   }
@@ -81,7 +88,7 @@ bool copy_text(FlValue* args) {
       {const_cast<gchar*>("text/plain;charset=utf-8"), 0, 0},
   };
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-  if (g_get_real_time() >= *deadline ||
+  if (clipboard == nullptr || g_get_real_time() >= *deadline ||
       !gtk_clipboard_set_with_owner(clipboard, targets, G_N_ELEMENTS(targets),
                                     provide_text, clear_text, owner)) {
     return false;
@@ -168,12 +175,19 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   }
   if (g_strcmp0(method, "clipboardNoticeSeconds") == 0) {
     auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    auto* owner = gtk_clipboard_get_owner(clipboard);
+    auto* owner = clipboard == nullptr ? nullptr : gtk_clipboard_get_owner(clipboard);
     const auto* deadline = owner == nullptr ? nullptr : static_cast<const gint64*>(
         g_object_get_data(owner, clipboard_deadline));
-    g_autoptr(FlValue) seconds = deadline != nullptr
-        ? fl_value_new_int(MAX(1, (*deadline - g_get_real_time() + G_USEC_PER_SEC - 1) / G_USEC_PER_SEC))
-        : (clipboard_cleared ? fl_value_new_int(0) : fl_value_new_null());
+    const gint64 remaining = deadline == nullptr ? 0 : *deadline - g_get_real_time();
+    g_autoptr(FlValue) seconds = nullptr;
+    if (remaining > 0 && g_object_get_data(owner, clipboard_text) != nullptr) {
+      seconds = fl_value_new_int(remaining / G_USEC_PER_SEC +
+                                 (remaining % G_USEC_PER_SEC != 0));
+    } else if (clipboard != nullptr && owner == nullptr && clipboard_cleared) {
+      seconds = fl_value_new_int(0);
+    } else {
+      seconds = fl_value_new_null();
+    }
     fl_method_call_respond_success(call, seconds, nullptr);
     return;
   }
