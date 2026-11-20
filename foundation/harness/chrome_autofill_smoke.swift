@@ -30,10 +30,13 @@ enum ChromeAutofillSmoke {
         let connection = kl_chrome_fill_connection()!
         defer { kl_chrome_fill_close(connection) }
 
-        func exchange(_ action: String, document: String, ticket: String? = nil,
-                      token: KlSessionToken? = nil) throws -> Witness {
-            var arguments: [String: Any] = ["action": action, "origin": origin, "document": document]
+        func exchange(_ action: String, document: String = "one", revision: UInt64 = 0,
+                      witness: String = "synthetic-document", ticket: String? = nil,
+                      applied: Bool? = nil, token: KlSessionToken? = nil) throws -> Witness {
+            var arguments: [String: Any] = ["action": action, "origin": origin,
+                                            "document": document, "revision": revision, "witness": witness]
             if let ticket { arguments["request"] = ticket; arguments["choice"] = 0 }
+            if let applied, let ticket { arguments = ["action": action, "request": ticket, "applied": applied] }
             let input = try JSONSerialization.data(withJSONObject: arguments)
             var witness: Witness?
             let result = input.withUnsafeBytes { request in
@@ -62,13 +65,24 @@ enum ChromeAutofillSmoke {
         precondition(reply.status == "credential" && reply.expectedFields)
         let replay = try exchange("consume", document: "one", ticket: offer.request)
         precondition(replay.reason == "noRequest" && !replay.expectedFields)
+        let filled = try exchange("finish", ticket: offer.request, applied: true)
+        precondition(filled.status == "filled" && !filled.expectedFields)
+        let repeatedReceipt = try exchange("finish", ticket: offer.request, applied: true)
+        precondition(repeatedReceipt.reason == "noRequest" && !repeatedReceipt.expectedFields)
         let beforeNavigation = try exchange("prepare", document: "one")
         let navigation = try exchange("consume", document: "two", ticket: beforeNavigation.request)
         precondition(navigation.reason == "changed" && !navigation.expectedFields)
+        let beforeTabChange = try exchange("prepare", document: "two")
+        let tabChange = try exchange("consume", document: "two", revision: 1, ticket: beforeTabChange.request)
+        precondition(tabChange.reason == "changed" && !tabChange.expectedFields)
+        let beforeDocumentChange = try exchange("prepare", document: "two")
+        let documentChange = try exchange("consume", document: "two", witness: "synthetic-returned-document",
+                                          ticket: beforeDocumentChange.request)
+        precondition(documentChange.reason == "changed" && !documentChange.expectedFields)
         let beforeLock = try exchange("prepare", document: "two")
         precondition(kl_host_lock_sessions(owner) == UInt32(KL_OK))
         let lock = try exchange("consume", document: "two", ticket: beforeLock.request)
         precondition(lock.reason == "revoked" && !lock.expectedFields)
-        print("PASS native Chrome ABI reused the Rust session and rejected replay, navigation and lock")
+        print("PASS native Chrome ABI reused the Rust session and rejected replay, navigation, tab change and lock")
     }
 }

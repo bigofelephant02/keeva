@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "Keelune",
   "version": "0.1.0",
+  "minimum_chrome_version": "115",
   "permissions": ["activeTab", "scripting", "nativeMessaging"],
   "background": {"service_worker": "worker.js"},
   "action": {"default_popup": "choose.html"}

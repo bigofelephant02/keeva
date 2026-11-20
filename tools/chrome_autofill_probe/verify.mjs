@@ -227,7 +227,7 @@ async function verify() {
     // The app creates CoreBridge asynchronously as its main window loads.
     await until(() => evaluate(workerSession, `new Promise(resolve => {
       chrome.runtime.sendNativeMessage("dev.keeplune.chrome.autofill",
-        {action:"prepare", origin:${JSON.stringify(origin)}, document:"readiness"},
+        {action:"prepare", origin:${JSON.stringify(origin)}, document:"readiness", revision:0, witness:"readiness"},
         response => {
           void chrome.runtime.lastError;
           resolve(response?.status === "denied" && response.reason === "revoked");
@@ -277,18 +277,56 @@ async function verify() {
   await cdp("Target.activateTarget", { targetId: alternate.targetId });
   const alternateSession = await attach(alternate.targetId);
   await until(() => evaluate(alternateSession, '!!document.querySelector("form")'), "the second tab");
-  assert.deepEqual(await select(staleTab), { status: "targetChanged" });
-  await count("count 2 1");
+  await until(() => evaluate(workerSession, "current?.revision > current?.target?.revision"),
+    "the browser tab change observation");
+  await cdp("Target.activateTarget", { targetId: page.targetId });
+  assert.deepEqual(await select(staleTab), { status: "denied", reason: "changed" });
+  await count("count 3 1");
+  assert.ok(await empty() && await empty(alternateSession));
+  console.log("PASS Rust rejected the old request after switching away and back, before secret delivery");
+
+  // Delay the original commit operation after Core has replied. Production
+  // code and the actual script it sends remain the same.
+  const queuedRequest = await offer();
+  await evaluate(workerSession, `(() => {
+    const executeScript = chrome.scripting.executeScript;
+    chrome.scripting.executeScript = async (injection) => {
+      if (injection.target.documentIds) {
+        await new Promise(resolve => { globalThis.resumeSyntheticFill = resolve; });
+        delete globalThis.resumeSyntheticFill;
+        chrome.scripting.executeScript = executeScript;
+      }
+      return executeScript.call(chrome.scripting, injection);
+    };
+  })()`);
+  const queuedFill = select(queuedRequest);
+  await until(() => evaluate(workerSession, "!!globalThis.resumeSyntheticFill"), "the queued DOM write");
+  assert.equal(await evaluate(workerSession, `(() => {
+    const previous = current;
+    globalThis.nextSyntheticBegin = begin();
+    return current === previous;
+  })()`), true, "a new popup must wait for the same document's dispatched write");
+  await cdp("Target.activateTarget", { targetId: alternate.targetId });
+  await until(() => evaluate(tab, 'document.visibilityState === "hidden"'), "the original document becoming hidden");
+  await cdp("Target.activateTarget", { targetId: page.targetId });
+  await until(() => evaluate(workerSession, `(async () => {
+    const target = await inspect(current);
+    return !!target && target.witness !== current.target.witness;
+  })()`), "the returned document's fresh witness");
+  await evaluate(workerSession, "globalThis.resumeSyntheticFill()");
+  assert.deepEqual(await queuedFill, { status: "targetChanged" });
+  await count("count 4 2");
   assert.ok(await empty() && await empty(alternateSession));
   await cdp("Target.closeTarget", { targetId: alternate.targetId });
-  await cdp("Target.activateTarget", { targetId: page.targetId });
-  console.log("PASS switching tabs rejected the old request before contacting the Core host");
+  console.log("PASS the returned document rejected a queued fill at the DOM write point");
 
-  const staleLock = await offer();
+  const nextOffer = await evaluate(workerSession, "globalThis.nextSyntheticBegin");
+  assert.equal(nextOffer.status, "offer");
+  const staleLock = nextOffer.request;
   if (core) assert.equal(await control("lock"), "locked");
   else await resume("Lock the synthetic Keelune session, then type continue");
   assert.deepEqual(await select(staleLock), { status: "denied", reason: "revoked" });
-  await count("count 3 1");
+  await count("count 5 2");
   assert.ok(await empty());
   console.log("PASS Core lock rejected the old request and Chrome fields stayed empty");
   console.log(version.product);

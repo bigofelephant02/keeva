@@ -62,6 +62,10 @@ uint32_t kl_website_consume(uint64_t host, KlSessionToken token, uint64_t launch
 typedef bool (*KlChromeFillReply)(void *context, const uint8_t *reply, size_t length);
 void *kl_chrome_fill_connection(void);
 void kl_chrome_fill_close(void *connection);
+/* Prepare and consume include the browser observation revision and isolated
+ * document witness alongside the origin and document. A change to either
+ * observation invalidates the pending Rust offer. Finish acknowledges an
+ * already delivered credential by request ID and reports whether it was applied. */
 uint32_t kl_chrome_fill_request(void *connection, uint64_t host, KlSessionToken token,
     const uint8_t *request, size_t length, KlChromeFillReply reply, void *context);
 #endif

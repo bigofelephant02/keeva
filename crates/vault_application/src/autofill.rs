@@ -34,18 +34,32 @@ fn https_origin(value: &str) -> Option<Origin> {
 pub struct Target {
     origin: Origin,
     document: String,
+    browser_revision: u64,
+    document_witness: String,
 }
 
 impl Target {
-    /// The transport obtains both values from its trusted document context.
-    pub fn new(origin: &str, document: String) -> Result<Self, CoreError> {
+    /// The transport samples the document and its browser observation revision.
+    pub fn new(
+        origin: &str,
+        document: String,
+        browser_revision: u64,
+        document_witness: String,
+    ) -> Result<Self, CoreError> {
         let parsed = https_origin(origin).ok_or(CoreError::InvalidArgument)?;
-        if parsed.ascii_serialization() != origin || document.is_empty() || document.len() > 128 {
+        if parsed.ascii_serialization() != origin
+            || document.is_empty()
+            || document.len() > 128
+            || document_witness.is_empty()
+            || document_witness.len() > 64
+        {
             return Err(CoreError::InvalidArgument);
         }
         Ok(Self {
             origin: parsed,
             document,
+            browser_revision,
+            document_witness,
         })
     }
 }
@@ -80,6 +94,7 @@ struct Pending {
 #[derive(Default)]
 pub struct Autofill {
     pending: Option<Pending>,
+    delivered: Option<u64>,
 }
 
 impl Autofill {
@@ -90,6 +105,9 @@ impl Autofill {
         target: Target,
         now: Instant,
     ) -> Result<Offer, CoreError> {
+        if self.delivered.is_some() {
+            return Err(CoreError::Conflict);
+        }
         self.pending = None;
         let (revision, entries, candidates) = host.query_document(token, |model, revision| {
             let mut offset = 0;
@@ -167,6 +185,8 @@ impl Autofill {
         if now >= pending.expires || token != pending.token {
             return Err(CoreError::StaleEpoch);
         }
+        // Browser observations can change while the document ID and HTTPS
+        // origin stay the same, for example after leaving and returning.
         if &pending.target != target {
             return Err(CoreError::Conflict);
         }
@@ -200,6 +220,19 @@ impl Autofill {
         }
         let result = publish(credential);
         drop(state);
+        if result.is_ok() {
+            self.delivered = Some(request);
+        }
         result
+    }
+
+    /// A browser receipt describes an already attempted write. It never grants
+    /// access to fields or authorizes another attempt, even if the vault locked.
+    pub fn finish(&mut self, request: u64, applied: bool) -> Result<bool, CoreError> {
+        if self.delivered != Some(request) {
+            return Err(CoreError::NotFound);
+        }
+        self.delivered = None;
+        Ok(applied)
     }
 }

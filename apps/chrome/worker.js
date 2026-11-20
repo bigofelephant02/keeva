@@ -2,13 +2,57 @@
 
 const host = "dev.keeplune.chrome.autofill";
 let current;
-let generation = 0;
+
+function retire(request = current) {
+  if (!request || request !== current) return;
+  current = undefined;
+  request.cancelExchange?.();
+  request.port?.disconnect();
+}
+
+// Report an uninterrupted observation of the tab and document to Core. A
+// restored document can have the same document ID after its tab was left.
+chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  if (current && (current.tabId === undefined ||
+      (current.windowId === windowId && current.tabId !== tabId))) current.revision++;
+});
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  if (current?.tabId === tabId && (change.status === "loading" ||
+      change.url !== undefined || change.discarded)) current.revision++;
+});
+function observeDeparture(tabId) {
+  if (current?.tabId === tabId) current.revision++;
+}
+chrome.tabs.onRemoved.addListener(observeDeparture);
+chrome.tabs.onDetached.addListener(observeDeparture);
+chrome.tabs.onReplaced.addListener((_added, removed) => observeDeparture(removed));
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  if (windowId !== chrome.windows.WINDOW_ID_NONE && current &&
+      current.windowId !== windowId) current.revision++;
+});
 
 // This function runs inside the main document's isolated world. The page
 // supplies form structure, never the target identity used to authorize a fill.
-function observeOrFill(expectedOrigin, credential) {
+function observeOrFill(expectedOrigin, credential, expectedWitness) {
   const origin = location.origin;
-  if (location.protocol !== "https:" || (expectedOrigin && origin !== expectedOrigin)) {
+  if (document.visibilityState !== "visible" || location.protocol !== "https:" ||
+      (expectedOrigin && origin !== expectedOrigin)) {
+    return { origin, applied: false };
+  }
+  let observation = globalThis.keeluneDocumentObservation;
+  if (!observation && !credential && PerformanceObserver.supportedEntryTypes.includes("visibility-state")) {
+    const state = { witness: crypto.randomUUID() };
+    state.visibility = new PerformanceObserver((entries) => {
+      if (entries.getEntries().length) state.witness = crypto.randomUUID();
+    });
+    state.visibility.observe({ type: "visibility-state" });
+    globalThis.keeluneDocumentObservation = observation = state;
+  }
+  // Check the document's own observation at the synchronous write point.
+  // Take Chrome's pending records even if its observer callback has yet to run.
+  if (observation?.visibility.takeRecords().length) observation.witness = crypto.randomUUID();
+  const witness = observation?.witness;
+  if (!witness || (credential && expectedWitness !== witness)) {
     return { origin, applied: false };
   }
   const visible = (input) => !input.disabled && !input.readOnly &&
@@ -41,24 +85,28 @@ function observeOrFill(expectedOrigin, credential) {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
-  return { origin, applied: true };
+  return { origin, applied: true, witness };
 }
 
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-  return tab?.id;
+  return tab;
 }
 
-async function inspect(tabId) {
-  if (tabId === undefined || await activeTab() !== tabId) return null;
+async function inspect(request) {
+  const { tabId, revision } = request;
+  if ((await activeTab())?.id !== tabId) return null;
   try {
     const [frame] = await chrome.scripting.executeScript({
       target: { tabId, frameIds: [0] },
+      world: "ISOLATED",
       func: observeOrFill,
-      args: [null, null],
+      args: [null, null, null],
     });
-    if (frame?.frameId === 0 && frame.documentId && frame.result?.applied) {
-      return { document: frame.documentId, origin: frame.result.origin };
+    if (request.revision === revision && frame?.frameId === 0 &&
+        frame.documentId && frame.result?.applied && frame.result.witness) {
+      return { document: frame.documentId, origin: frame.result.origin,
+        revision, witness: frame.result.witness };
     }
   } catch {
     // Navigation or a restricted tab can retire the temporary grant.
@@ -66,9 +114,11 @@ async function inspect(tabId) {
   return null;
 }
 
-function exchange(port, message) {
+function exchange(request, message) {
+  const { port } = request;
   return new Promise((resolve, reject) => {
     function finish() {
+      request.cancelExchange = undefined;
       port.onMessage.removeListener(receive);
       port.onDisconnect.removeListener(disconnected);
     }
@@ -76,66 +126,92 @@ function exchange(port, message) {
       finish();
       resolve(response);
     }
-    function disconnected() {
+    function cancel() {
       finish();
-      // Chrome can include a host path in its error, so only use a typed reason.
-      void chrome.runtime.lastError;
       reject(new Error("unavailable"));
     }
+    function disconnected() {
+      // Chrome can include a host path in its error, so only use a typed reason.
+      void chrome.runtime.lastError;
+      cancel();
+    }
+    request.cancelExchange = cancel;
     port.onMessage.addListener(receive);
     port.onDisconnect.addListener(disconnected);
     try {
       port.postMessage(message);
     } catch {
-      finish();
-      reject(new Error("unavailable"));
+      cancel();
     }
   });
 }
 
 async function begin() {
-  const exact = ++generation;
-  current?.port.disconnect();
-  current = undefined;
-  const tabId = await activeTab();
-  const target = await inspect(tabId);
-  if (!target || exact !== generation) return { status: "targetUnavailable" };
-  const port = chrome.runtime.connectNative(host);
+  // Chrome does not cancel an already dispatched script. Keep the document
+  // write and its receipt owned by the same operation until the call returns.
+  if (current?.write) await current.write;
+  retire();
+  const pending = { revision: 0 };
+  current = pending;
   try {
-    const offer = await exchange(port, { action: "prepare", ...target });
-    if (exact !== generation) return { status: "cancelled" };
+    const tab = await activeTab();
+    if (current !== pending) return { status: "targetChanged" };
+    if (tab?.id === undefined) return { status: "targetUnavailable" };
+    pending.tabId = tab.id;
+    pending.windowId = tab.windowId;
+    const target = await inspect(pending);
+    if (current !== pending) return { status: "targetChanged" };
+    if (!target) return { status: "targetUnavailable" };
+    pending.port = chrome.runtime.connectNative(host);
+    const offer = await exchange(pending, { action: "prepare", ...target });
+    if (current !== pending) return { status: "targetChanged" };
     if (offer.status !== "offer") return offer;
     if (offer.candidates.length === 0) return { status: "noMatch" };
-    current = { port, tabId, target, request: offer.request };
+    pending.target = target;
+    pending.request = offer.request;
     return { status: "offer", request: offer.request, candidates: offer.candidates };
   } catch {
-    return { status: "unavailable" };
+    return { status: current === pending ? "unavailable" : "targetChanged" };
   } finally {
-    if (current?.port !== port) port.disconnect();
+    if (!pending.request) retire(pending);
   }
 }
 
 async function choose(request, choice) {
-  if (current?.request !== request) return { status: "noRequest" };
-  const { port, tabId, target } = current;
-  const exact = generation;
-  current = undefined;
+  const pending = current;
+  if (!pending?.request || pending.request !== request) return { status: "noRequest" };
+  const { tabId, target } = pending;
+  // The popup has submitted its selection. Core enforces one-time use.
+  pending.request = undefined;
   try {
-    const fresh = await inspect(tabId);
-    if (exact !== generation || !fresh) return { status: "targetChanged" };
-    const response = await exchange(port, { action: "consume", request, choice, ...fresh });
+    const fresh = await inspect(pending);
+    if (current !== pending || !fresh) return { status: "targetChanged" };
+    const response = await exchange(pending, { action: "consume", request, choice, ...fresh });
+    if (current !== pending) return { status: "targetChanged" };
     if (response.status !== "credential") return response;
-    if (await activeTab() !== tabId || exact !== generation) return { status: "targetChanged" };
-    const [frame] = await chrome.scripting.executeScript({
-      target: { tabId, documentIds: [target.document] },
-      func: observeOrFill,
-      args: [target.origin, { username: response.username, password: response.password }],
-    });
-    return { status: frame?.result?.applied ? "filled" : "targetChanged" };
+    pending.write = (async () => {
+      let applied = false;
+      try {
+        if ((await activeTab())?.id === tabId && pending.revision === fresh.revision) {
+          const [frame] = await chrome.scripting.executeScript({
+            target: { tabId, documentIds: [target.document] },
+            world: "ISOLATED",
+            func: observeOrFill,
+            args: [target.origin, { username: response.username, password: response.password },
+              target.witness],
+          });
+          applied = frame?.result?.applied === true;
+        }
+      } catch {
+        // A closed tab or revoked script grant cannot acknowledge a write.
+      }
+      return exchange(pending, { action: "finish", request, applied });
+    })().catch(() => ({ status: "unavailable" }));
+    return await pending.write;
   } catch {
     return { status: "targetChanged" };
   } finally {
-    port.disconnect();
+    retire(pending);
   }
 }
 

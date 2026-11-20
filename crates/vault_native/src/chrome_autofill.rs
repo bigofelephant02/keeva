@@ -15,12 +15,20 @@ enum Request {
     Prepare {
         origin: String,
         document: String,
+        revision: u64,
+        witness: String,
     },
     Consume {
         request: String,
         choice: usize,
         origin: String,
         document: String,
+        revision: u64,
+        witness: String,
+    },
+    Finish {
+        request: String,
+        applied: bool,
     },
 }
 
@@ -35,6 +43,8 @@ enum Response<'a> {
         username: &'a str,
         password: &'a str,
     },
+    Filled,
+    TargetChanged,
     Denied {
         reason: &'static str,
     },
@@ -49,17 +59,30 @@ fn respond(
     request: Request,
     mut reply: impl FnMut(Response<'_>) -> Result<(), CoreError>,
 ) -> Result<(), CoreError> {
+    if let Request::Finish { request, applied } = &request {
+        let request = request.parse().map_err(|_| CoreError::InvalidArgument)?;
+        return reply(if flow.finish(request, *applied)? {
+            Response::Filled
+        } else {
+            Response::TargetChanged
+        });
+    }
     if owner == 0 || token.handle == 0 {
         *flow = Autofill::default();
         return Err(CoreError::Locked);
     }
     let host = hosts().get(owner)?;
     match request {
-        Request::Prepare { origin, document } => {
+        Request::Prepare {
+            origin,
+            document,
+            revision,
+            witness,
+        } => {
             let offer = flow.prepare(
                 &host,
                 token,
-                Target::new(&origin, document)?,
+                Target::new(&origin, document, revision, witness)?,
                 Instant::now(),
             )?;
             host.publish_session_metadata(token, || {
@@ -74,9 +97,11 @@ fn respond(
             choice,
             origin,
             document,
+            revision,
+            witness,
         } => {
             let request = request.parse().map_err(|_| CoreError::InvalidArgument)?;
-            let target = Target::new(&origin, document)?;
+            let target = Target::new(&origin, document, revision, witness)?;
             flow.consume(
                 &host,
                 token,
@@ -92,6 +117,7 @@ fn respond(
                 },
             )
         }
+        Request::Finish { .. } => unreachable!(),
     }
 }
 

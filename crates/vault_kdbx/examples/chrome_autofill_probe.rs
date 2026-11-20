@@ -32,12 +32,20 @@ mod macos {
         Prepare {
             origin: String,
             document: String,
+            revision: u64,
+            witness: String,
         },
         Consume {
             request: u64,
             choice: usize,
             origin: String,
             document: String,
+            revision: u64,
+            witness: String,
+        },
+        Finish {
+            request: u64,
+            applied: bool,
         },
     }
 
@@ -58,6 +66,8 @@ mod macos {
             username: &'a str,
             password: &'a str,
         },
+        Filled,
+        TargetChanged,
         Denied {
             reason: &'a str,
         },
@@ -163,8 +173,13 @@ mod macos {
             request: Request,
         ) -> io::Result<Zeroizing<Vec<u8>>> {
             match request {
-                Request::Prepare { origin, document } => {
-                    match Target::new(&origin, document).and_then(|target| {
+                Request::Prepare {
+                    origin,
+                    document,
+                    revision,
+                    witness,
+                } => {
+                    match Target::new(&origin, document, revision, witness).and_then(|target| {
                         flow.prepare(&self.host, self.token, target, Instant::now())
                     }) {
                         Ok(offer) => frame(Response::Offer {
@@ -186,10 +201,12 @@ mod macos {
                     choice,
                     origin,
                     document,
+                    revision,
+                    witness,
                 } => {
                     self.consumptions += 1;
                     let mut response = None;
-                    let result = Target::new(&origin, document).and_then(|target| {
+                    let result = Target::new(&origin, document, revision, witness).and_then(|target| {
                         flow.consume(
                             &self.host,
                             self.token,
@@ -217,6 +234,11 @@ mod macos {
                         Err(error) => denied(error),
                     }
                 }
+                Request::Finish { request, applied } => match flow.finish(request, applied) {
+                    Ok(true) => frame(Response::Filled),
+                    Ok(false) => frame(Response::TargetChanged),
+                    Err(error) => denied(error),
+                },
             }
         }
     }
