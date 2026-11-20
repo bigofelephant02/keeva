@@ -1,7 +1,7 @@
 //! Private recovery metadata reads bound to Core's encrypted source snapshot.
 use super::*;
 use crate::api::{BridgeRecoveryDisposition, BridgeRecoveryState, BridgeRecoveryStateError};
-use crate::{recovery_directory::ScopedSourceIdentity, recovery_inspection};
+use crate::{recovery_directory::ScopedSourceIdentity, recovery_inspection, typed_unlock::SourceFence};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type ReadAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
 #[repr(C)]
@@ -24,51 +24,38 @@ impl Drop for Owned {
     }
 }
 struct Registration {
-    owner: u64,
-    source: u64,
-    host: Arc<CoreHost>,
-    epoch: u64,
-    generation: u64,
+    fence: SourceFence,
     id: RecoveryId,
     active: AtomicBool,
     port: Owned,
     operation: Mutex<()>,
 }
 static PORTS: Mutex<BTreeMap<u64, Arc<Registration>>> = Mutex::new(BTreeMap::new());
+fn remove(ports: &mut BTreeMap<u64, Arc<Registration>>, id: u64) -> Option<Arc<Registration>> {
+    let r = ports.get(&id)?;
+    r.active.store(false, Ordering::SeqCst);
+    ports.remove(&id)
+}
 pub(super) fn clear(owner: Option<u64>) {
     let removed = {
         let mut ports = PORTS.lock().unwrap_or_else(|p| p.into_inner());
         let ids: Vec<_> = ports
             .iter()
-            .filter(|(_, r)| owner.is_none_or(|h| h == r.owner))
+            .filter(|(_, r)| owner.is_none_or(|h| h == r.fence.owner))
             .map(|(id, _)| *id)
             .collect();
         ids.into_iter()
-            .filter_map(|id| ports.remove(&id))
+            .filter_map(|id| remove(&mut ports, id))
             .collect::<Vec<_>>()
     };
-    for r in removed {
-        r.active.store(false, Ordering::SeqCst);
-    }
+    drop(removed);
 }
 fn validate(r: &Registration) -> Result<(), Status> {
     if !r.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
-    if !Arc::ptr_eq(&hosts().get(r.owner).map_err(Status::from)?, &r.host) {
-        return Err(Status::InvalidHandle);
-    }
-    let state = r.host.host_snapshot().map_err(Status::from)?;
-    let source = state
-        .sources
-        .iter()
-        .find(|s| s.handle == r.source)
-        .ok_or(Status::StaleEpoch)?;
-    if state.generation != r.generation
-        || source.epoch != r.epoch
-        || source.read_pending
-        || !source.has_snapshot
-    {
+    r.fence.check(None)?;
+    if !r.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
     Ok(())
@@ -97,57 +84,40 @@ pub unsafe extern "C" fn kl_recovery_read_scope_register(
             return Err(Status::InvalidArgument);
         }
         let id = unsafe { identity(id)? };
-        let host = host(owner)?;
-        let state = host.host_snapshot().map_err(Status::from)?;
-        let selected = state
-            .sources
-            .iter()
-            .find(|s| s.handle == source)
-            .ok_or(Status::InvalidHandle)?;
-        if selected.read_pending {
-            return Err(Status::Conflict);
-        }
-        if !selected.has_snapshot {
-            return Err(Status::NotFound);
-        }
-        let epoch = selected.epoch;
-        let generation = state.generation;
+        let fence = SourceFence::capture(owner, source)?;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
-            owner,
-            source,
-            host,
-            epoch,
-            generation,
+            fence,
             id,
             active: AtomicBool::new(true),
             port: Owned(port),
             operation: Mutex::new(()),
         });
-        validate(&r)?;
         let handle = allocate_handle().map_err(Status::from)?;
         let old = {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
-            if ports.len() >= 16 && !ports.values().any(|p| p.owner == owner) {
+            validate(&r)?;
+            if ports.len() >= 16 && !ports.values().any(|p| p.fence.owner == owner) {
                 return Err(Status::ResourceLimit);
             }
             let ids: Vec<_> = ports
                 .iter()
-                .filter(|(_, p)| p.owner == owner)
+                .filter(|(_, p)| p.fence.owner == owner)
                 .map(|(id, _)| *id)
                 .collect();
             let old = ids
                 .into_iter()
-                .filter_map(|id| ports.remove(&id))
+                .filter_map(|id| remove(&mut ports, id))
                 .collect::<Vec<_>>();
             ports.insert(handle, r.clone());
             old
         };
-        for old in old {
-            old.active.store(false, Ordering::SeqCst);
-        }
+        drop(old);
         if let Err(e) = validate(&r) {
-            let removed = PORTS.lock().map_err(|_| Status::Internal)?.remove(&handle);
+            let removed = {
+                let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
+                remove(&mut ports, handle)
+            };
             drop(removed);
             return Err(e);
         }
@@ -160,12 +130,12 @@ pub extern "C" fn kl_recovery_read_scope_unregister(owner: u64, id: u64) -> u32 
     guard(|| {
         let r = {
             let mut ports = PORTS.lock().map_err(|_| Status::Internal)?;
-            if ports.get(&id).is_none_or(|r| r.owner != owner) {
+            if ports.get(&id).is_none_or(|r| r.fence.owner != owner) {
                 return Err(Status::InvalidHandle);
             }
-            ports.remove(&id).ok_or(Status::InvalidHandle)?
+            remove(&mut ports, id).ok_or(Status::InvalidHandle)?
         };
-        r.active.store(false, Ordering::SeqCst);
+        drop(r);
         Ok(())
     })
 }
@@ -207,14 +177,14 @@ pub(crate) fn query_recovery_state_typed(
         .lock()
         .map_err(|_| BridgeRecoveryStateError::Internal)?
         .get(&registration)
-        .filter(|reg| reg.owner == owner && reg.source == source)
+        .filter(|reg| reg.fence.owner == owner && reg.fence.source == source)
         .cloned()
         .ok_or(BridgeRecoveryStateError::InvalidHandle)?;
     let _operation = reg.operation.try_lock().map_err(|_| BridgeRecoveryStateError::Conflict)?;
     let scope = ScopedSourceIdentity {
-        owner, source, registration, epoch: reg.epoch, generation: reg.generation,
+        owner, source, registration, epoch: reg.fence.epoch, generation: reg.fence.generation,
     };
-    recovery_inspection::query(&reg.host, scope, || validate(&reg), |observed| {
+    recovery_inspection::query(&reg.fence.host, scope, || validate(&reg), |observed| {
         let call = Call {
             reg: &reg,
             observed,

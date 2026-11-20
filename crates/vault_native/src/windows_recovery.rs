@@ -1,5 +1,5 @@
 use crate::api::{BridgeRecoveryState, BridgeRecoveryStateError as Error};
-use crate::{Status, guard, hosts};
+use crate::{Status, guard, typed_unlock::SourceFence};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -18,10 +18,7 @@ pub(crate) fn recovery_id_for_checked_path(path: &Path) -> Result<RecoveryId, St
 }
 
 struct Lease {
-    owner: u64,
-    source: u64,
-    epoch: u64,
-    generation: u64,
+    fence: SourceFence,
     directory: PathBuf,
     original: PathBuf,
     cleanup: bool,
@@ -31,7 +28,7 @@ struct Lease {
 
 impl Lease {
     fn keep_other_host(&self, owner: u64) -> bool {
-        if self.owner != owner {
+        if self.fence.owner != owner {
             return true;
         }
         self.revoke();
@@ -59,7 +56,7 @@ pub(crate) fn clear_source(owner: u64, source: u64) {
     LEASES
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .retain(|_, lease| lease.source != source || lease.keep_other_host(owner));
+        .retain(|_, lease| lease.fence.source != source || lease.keep_other_host(owner));
 }
 
 /// Both paths are UTF-8 buffers supplied by the native host.
@@ -139,23 +136,15 @@ unsafe fn register_scope(
         let selected = path(selected, selected_len)?
             .canonicalize()
             .map_err(|_| Status::NotFound)?;
+        let fence = SourceFence::capture(owner, source).map_err(|error| match Status::from(error) {
+            Status::NotFound => Status::Conflict,
+            status => status,
+        })?;
         let _original = crate::document_entry::open_checked_path(owner, source, &selected)?;
         let id = recovery_id_for_checked_path(&selected)?;
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
-        let state = hosts()
-            .get(owner)
-            .map_err(Status::from)?
-            .host_snapshot()
-            .map_err(Status::from)?;
-        let entry = state
-            .sources
-            .iter()
-            .find(|entry| entry.handle == source)
-            .ok_or(Status::InvalidHandle)?;
-        if entry.read_pending || !entry.has_snapshot {
-            return Err(Status::Conflict);
-        }
-        if leases.len() >= 16 && !leases.values().any(|lease| lease.owner == owner) {
+        fence.check(None)?;
+        if leases.len() >= 16 && !leases.values().any(|lease| lease.fence.owner == owner) {
             return Err(Status::ResourceLimit);
         }
         let handle = allocate_handle().map_err(Status::from)?;
@@ -163,10 +152,7 @@ unsafe fn register_scope(
         leases.insert(
             handle,
             Arc::new(Lease {
-                owner,
-                source,
-                epoch: entry.epoch,
-                generation: state.generation,
+                fence,
                 directory,
                 original: selected,
                 cleanup,
@@ -185,7 +171,7 @@ pub extern "C" fn kl_recovery_read_scope_unregister(owner: u64, registration: u6
         let mut leases = LEASES.lock().map_err(|_| Status::Internal)?;
         let lease = leases
             .get(&registration)
-            .filter(|lease| lease.owner == owner)
+            .filter(|lease| lease.fence.owner == owner)
             .ok_or(Status::InvalidHandle)?;
         lease.revoke();
         leases.remove(&registration);
@@ -198,20 +184,17 @@ pub fn query(owner: u64, source: u64, registration: u64) -> Result<BridgeRecover
         .lock()
         .map_err(|_| Error::Internal)?
         .get(&registration)
-        .filter(|lease| lease.owner == owner && lease.source == source && !lease.cleanup)
+        .filter(|lease| lease.fence.owner == owner && lease.fence.source == source && !lease.cleanup)
         .cloned()
         .ok_or(Error::InvalidHandle)?;
-    let host = hosts().get(owner).map_err(|_| Error::InvalidHandle)?;
     let scope = crate::recovery_directory::ScopedSourceIdentity {
-        owner, source, registration, epoch: lease.epoch, generation: lease.generation,
+        owner, source, registration, epoch: lease.fence.epoch, generation: lease.fence.generation,
     };
     crate::recovery_inspection::query(
-        &host,
+        &lease.fence.host,
         scope,
         || {
-            if !Arc::ptr_eq(&host, &hosts().get(owner)?) {
-                return Err(Status::InvalidHandle);
-            }
+            lease.fence.check(None)?;
             let leases = LEASES.lock().map_err(|_| Status::Internal)?;
             if !leases.get(&registration).is_some_and(|current| Arc::ptr_eq(current, &lease)) {
                 return Err(Status::InvalidHandle);
@@ -273,18 +256,18 @@ pub(crate) fn cleanup(
             .lock()
             .map_err(|_| Status::Internal)?
             .get(&registration)
-            .filter(|lease| lease.owner == owner && lease.source == source && lease.cleanup)
+            .filter(|lease| lease.fence.owner == owner && lease.fence.source == source && lease.cleanup)
             .cloned()
             .ok_or(Status::InvalidHandle)?;
-        let host = hosts().get(owner)?;
+        let host = &lease.fence.host;
         let directory = RecoveryDirectory {
             directory: &lease.directory,
             id: lease.id,
         };
-        let scope = Scope { owner, source, registration, epoch: lease.epoch, generation: lease.generation };
-        recovery_cleanup_flow::run(&host, scope, |ticket, effects| {
+        let scope = Scope { owner, source, registration, epoch: lease.fence.epoch, generation: lease.fence.generation };
+        recovery_cleanup_flow::run(host, scope, |ticket, effects| {
             directory.retire_saved(
-                &host,
+                host,
                 ticket,
                 &lease.original,
                 &lease.active,
