@@ -3454,7 +3454,7 @@ pub async fn prepare_recycle_action(
     let recycled_entry_count = if effective == Empty {
         let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
         let token = vault_application::SessionToken { handle: session_handle, epoch };
-        Some(host.recycled_entry_count(token, revision).map_err(BridgeReadError::from)?)
+        Some(host.clearable_recycle_entry_count(token, revision).map_err(BridgeReadError::from)?)
     } else {
         None
     };

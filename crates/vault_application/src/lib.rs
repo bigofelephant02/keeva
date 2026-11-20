@@ -148,7 +148,7 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
-    fn recycled_entry_count(&self) -> Result<u64, CoreError> {
+    fn clearable_recycle_entry_count(&self) -> Result<u64, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 

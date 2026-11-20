@@ -508,8 +508,8 @@ impl VaultDocument for KdbxDocument {
         ))
     }
 
-    fn recycled_entry_count(&self) -> Result<u64, CoreError> {
-        recycle::entry_count(&self.database)
+    fn clearable_recycle_entry_count(&self) -> Result<u64, CoreError> {
+        recycle::clearable_entry_count(&self.database)
     }
 
     fn groups(

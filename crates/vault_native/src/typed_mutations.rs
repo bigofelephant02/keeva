@@ -111,6 +111,7 @@ fn perform(
         VaultMutation::AddAttachment { id, .. } | VaultMutation::RemoveAttachment { id, .. } => {
             Admission::Attachment { id: *id }
         }
+        VaultMutation::EmptyRecycleBin => Admission::EmptyRecycleBin,
         _ if high_risk => Admission::HighRisk,
         _ => Admission::Ordinary,
     };
@@ -322,7 +323,7 @@ pub(crate) fn empty_recycle_bin_typed(
         expected_revision,
         policy,
         VaultMutation::EmptyRecycleBin,
-        true,
+        false,
     )
 }
 

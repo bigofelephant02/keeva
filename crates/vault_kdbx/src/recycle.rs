@@ -51,8 +51,17 @@ pub(super) fn check_move(
     Ok(())
 }
 
-pub(super) fn entry_count(database: &Database) -> Result<u64, CoreError> {
-    let recycle = bin(database).ok_or(CoreError::NotFound)?;
+fn nonempty_bin(database: &Database) -> Result<GroupId, CoreError> {
+    let id = bin(database).ok_or(CoreError::NotFound)?;
+    let group = database.group(id).ok_or(CoreError::NotFound)?;
+    if group.entry_ids().next().is_none() && group.group_ids().next().is_none() {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(id)
+}
+
+pub(super) fn clearable_entry_count(database: &Database) -> Result<u64, CoreError> {
+    let recycle = nonempty_bin(database)?;
     let mut groups = vec![recycle];
     let mut entries = 0u64;
     let mut visited = 0;
@@ -269,11 +278,7 @@ pub(super) fn apply(
                 .map_err(|_| CoreError::InvalidArgument)?;
         }
         M::EmptyRecycleBin => {
-            let id = bin(database).ok_or(CoreError::NotFound)?;
-            let group = database.group(id).ok_or(CoreError::NotFound)?;
-            if group.entry_ids().next().is_none() && group.group_ids().next().is_none() {
-                return Err(CoreError::InvalidArgument);
-            }
+            let id = nonempty_bin(database)?;
             if !database.delete_group_contents_permanently(id) {
                 return Err(CoreError::InvalidArgument);
             }
@@ -659,7 +664,7 @@ mod tests {
     fn empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle() {
         let (original, parent, _, id) = fixture();
         let trashed = changed(&original, M::TrashGroup { id: &parent });
-        assert_eq!(entry_count(&trashed.database).unwrap(), 1);
+        assert_eq!(clearable_entry_count(&trashed.database).unwrap(), 1);
         let recycle = bin(&trashed.database).unwrap().uuid().to_string();
         assert!(
             structure::stage(
@@ -672,7 +677,7 @@ mod tests {
             .is_err()
         );
         let empty = changed(&trashed, M::EmptyRecycleBin);
-        assert_eq!(entry_count(&empty.database).unwrap(), 0);
+        assert_eq!(clearable_entry_count(&empty.database), Err(CoreError::InvalidArgument));
         assert!(empty.selected_entry(&id).is_err());
         assert_eq!(empty.database.iter_all_groups().count(), 2);
         assert_eq!(empty.database.deleted_objects.len(), 3);

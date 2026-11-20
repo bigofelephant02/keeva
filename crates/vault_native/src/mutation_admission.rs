@@ -16,6 +16,7 @@ pub(crate) enum Admission<'a> {
     Ordinary,
     CleanWorkspace,
     HighRisk,
+    EmptyRecycleBin,
     Attachment { id: &'a str },
     History {
         id: &'a str,
@@ -63,6 +64,10 @@ impl Admission<'_> {
                 flow.host.validate_history_mutation_target(flow.token, id, index, flow.revision)?;
                 deleting
             }
+            Self::EmptyRecycleBin => {
+                flow.host.clearable_recycle_entry_count(flow.token, flow.revision)?;
+                true
+            }
             Self::HighRisk => true,
             _ => false,
         };
@@ -70,6 +75,7 @@ impl Admission<'_> {
             self,
             Self::CleanWorkspace
                 | Self::HighRisk
+                | Self::EmptyRecycleBin
                 | Self::Structural { .. }
                 | Self::History { deleting: true, .. }
         ) && !state.is_clean_at(flow.revision)

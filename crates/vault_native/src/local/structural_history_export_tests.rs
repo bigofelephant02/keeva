@@ -850,6 +850,23 @@ fn verified_structural_commits_survive_transport_failure_and_same_revision_retry
 }
 
 #[test]
+fn a_second_clear_of_the_recycle_bin_borrows_no_backup_or_recovery_scope() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let (bytes, _) = seed();
+    let f = Fixture::new(&bytes);
+    let clear = |revision| crate::api::empty_recycle_bin(f.request(), revision, policy());
+    let accepted = clear(0).unwrap();
+    f.save("clear-recycle-bin", "first-clear", accepted.revision);
+    let saved = f.bytes();
+    f.reset_mask();
+
+    assert!(matches!(clear(accepted.revision), Err(BridgeSaveError::InvalidArgument)));
+    assert_eq!(f.requested_mask(), 0);
+    assert!(f.bytes() == saved);
+    assert_eq!(crate::api::query_save_state(f.request()).unwrap().revision, accepted.revision);
+}
+
+#[test]
 fn typed_history_mutation_refuses_recycled_entries_without_backup_or_candidate() {
     use crate::api::{BridgeEntryContentMutation, BridgeEntryContentMutationKind, mutate_entry_content};
 

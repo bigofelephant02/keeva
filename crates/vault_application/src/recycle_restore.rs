@@ -23,7 +23,7 @@ pub enum RestorePlan {
 }
 
 impl CoreHost {
-    pub fn recycled_entry_count(
+    pub fn clearable_recycle_entry_count(
         &self,
         token: SessionToken,
         expected_revision: u64,
@@ -32,7 +32,7 @@ impl CoreHost {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);
             }
-            document.recycled_entry_count()
+            document.clearable_recycle_entry_count()
         })
     }
 

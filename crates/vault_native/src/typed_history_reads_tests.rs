@@ -150,6 +150,45 @@ impl Drop for Fixture {
     }
 }
 #[test]
+fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group() {
+    use crate::api::{BridgeRecycleAction, BridgeRecyclePlanError};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    for has_group in [false, true] {
+        let mut db = keepass::db::Database::new();
+        db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let bin = db.root_mut().add_group().id();
+        db.meta.recyclebin_uuid = Some(bin.uuid());
+        db.meta.recyclebin_enabled = Some(true);
+        if has_group {
+            db.group_mut(bin).unwrap().add_group();
+        }
+        let mut bytes = Vec::new();
+        db.save(&mut bytes, keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only").unwrap();
+        let result = futures::executor::block_on(crate::api::prepare_recycle_action(
+            owner,
+            token.handle,
+            token.epoch,
+            BridgeRecycleAction::Empty,
+            None,
+            false,
+            false,
+            |_| panic!("clearing the bin does not choose a destination"),
+            || Box::pin(async { true }),
+        ));
+        if has_group {
+            assert!(matches!(result, Ok(Some(plan)) if plan.confirm && plan.recycled_entry_count == Some(0)));
+        } else {
+            assert!(matches!(result, Err(BridgeRecyclePlanError::Unavailable)));
+        }
+        crate::destroy_host(owner).unwrap();
+    }
+}
+
+#[test]
 fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 
