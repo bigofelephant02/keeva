@@ -67,13 +67,17 @@ uint64_t output_argument(FlValue* args, const char* key) {
   return number > 0 ? static_cast<uint64_t>(number) : 0;
 }
 
-void* loaded_vault_library() {
+void* open_vault_library(int flags) {
   g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
   if (executable == nullptr) return nullptr;
   g_autofree gchar* directory = g_path_get_dirname(executable);
   g_autofree gchar* path = g_build_filename(directory, "lib", "libvault_native.so", nullptr);
+  return dlopen(path, flags);
+}
+
+void* loaded_vault_library() {
   // Borrow the same loaded Rust image and live host table as FRB.
-  return dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+  return open_vault_library(RTLD_NOW | RTLD_NOLOAD);
 }
 
 void attachment_output(FlMethodCall* call, GtkWindow* window, bool prepare) {
@@ -721,7 +725,7 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   register_content_actions(view);
-  register_session_events(view);
+  register_session_events(view, open_vault_library);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   auto* documents = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),

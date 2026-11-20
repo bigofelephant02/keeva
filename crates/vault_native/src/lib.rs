@@ -716,9 +716,9 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
     guard(|| lock_host_sessions(handle).map_err(Status::from))
 }
 
-#[cfg(windows)]
+/// Apply an OS session-lock event to all currently registered vault hosts.
 #[unsafe(no_mangle)]
-pub extern "C" fn kl_windows_lock_sessions() -> u32 {
+pub extern "C" fn kl_system_lock_sessions() -> u32 {
     guard(|| {
         let mut result = Ok(());
         for handle in hosts().handles().map_err(Status::from)? {
@@ -729,6 +729,12 @@ pub extern "C" fn kl_windows_lock_sessions() -> u32 {
         }
         result
     })
+}
+
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_windows_lock_sessions() -> u32 {
+    kl_system_lock_sessions()
 }
 
 #[repr(C)]

@@ -108,6 +108,24 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
         nil, &notify) == KL_OK)
 }
 
+private func systemLockRetiresAllHosts(_ encrypted: Data) throws {
+    let first = try host()
+    defer { _ = kl_host_destroy(first) }
+    let second = try host()
+    defer { _ = kl_host_destroy(second) }
+    let firstSource = try source(first, encrypted)
+    let secondSource = try source(second, encrypted)
+    let firstSession = try unlock(first, firstSource, 0, editable: false)
+    let secondSession = try unlock(second, secondSource, 0, editable: false)
+
+    try check(kl_system_lock_sessions() == KL_OK)
+    var status = KlSessionStatus()
+    try check(kl_session_status(first, firstSession.handle, &status) == KL_INVALID_HANDLE)
+    try check(kl_session_status(second, secondSession.handle, &status) == KL_INVALID_HANDLE)
+    _ = try unlock(first, firstSource, 0, editable: false)
+    _ = try unlock(second, secondSource, 0, editable: false)
+}
+
 private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_created_location(0, 0, 0, { _, _ in
         fatalError("an invalid creation receipt must not borrow a file grant")
@@ -827,6 +845,7 @@ struct LocalProductSmoke {
             let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
             try scopedSelection(inputs[0])
             try revokeBeforeNativeCleanup(inputs[0])
+            try systemLockRetiresAllHosts(inputs[0])
             for mode in 0...3 { try roundtrip(inputs[mode], mode) }
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])
