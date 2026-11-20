@@ -19,46 +19,6 @@ abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard
   );
 }
 
-class ChannelSensitiveClipboard implements SensitiveClipboard {
-  const ChannelSensitiveClipboard(this.channel);
-  final MethodChannel channel;
-
-  Future<T?> _invoke<T>(String method, [Map<String, Object?>? arguments]) async {
-    try {
-      return await channel.invokeMethod<T>(method, arguments);
-    } on MissingPluginException {
-      // TODO: Register protected clipboard methods on newly supported hosts.
-      throw UnimplementedError('Protected clipboard method $method is not registered');
-    }
-  }
-
-  Future<int?> noticeSeconds() async {
-    final value = await _invoke<Object>('clipboardNoticeSeconds');
-    return decodeClipboardNoticeSeconds(value);
-  }
-
-  @override
-  Future<void> clearOwned() async {
-    requireClipboardWithdrawal(await _invoke<Object>('clearSensitiveClipboard'));
-  }
-
-  @override
-  Future<bool> copy(
-    String value, {
-    int? lifetimeSeconds,
-    int? notBeforeUnixSeconds,
-    int? notAfterUnixSeconds,
-  }) async {
-    final copied = await _invoke<Object>('copySensitiveText', {
-      'text': value,
-      if (notBeforeUnixSeconds != null) 'notBeforeUnixSeconds': notBeforeUnixSeconds,
-      if (notAfterUnixSeconds != null) 'notAfterUnixSeconds': notAfterUnixSeconds,
-    });
-    if (copied is! bool) throw PlatformException(code: 'clipboard_invalid_reply');
-    return copied;
-  }
-}
-
 int? decodeClipboardNoticeSeconds(Object? value) =>
     value is int && value >= 0 ? value : null;
 

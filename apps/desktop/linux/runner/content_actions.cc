@@ -18,6 +18,11 @@ void erase_text(gpointer data) {
 }
 
 bool clipboard_cleared = false;
+guint64 clipboard_generation = 1;
+
+gchar* clipboard_context() {
+  return g_strdup_printf("%" G_GUINT64_FORMAT, clipboard_generation);
+}
 
 void provide_text(GtkClipboard*, GtkSelectionData* data, guint, gpointer owner) {
   const auto* text = static_cast<const gchar*>(
@@ -43,6 +48,11 @@ gboolean expire_clipboard(gpointer owner) {
 }
 
 bool copy_text(FlValue* args) {
+  auto* context = fl_value_lookup_string(args, "context");
+  g_autofree gchar* current = clipboard_context();
+  if (context == nullptr || fl_value_get_type(context) != FL_VALUE_TYPE_STRING ||
+      g_strcmp0(fl_value_get_string(context), current) != 0) return false;
+
   auto* value = fl_value_lookup_string(args, "text");
   if (value == nullptr || fl_value_get_type(value) != FL_VALUE_TYPE_STRING) {
     return false;
@@ -150,6 +160,12 @@ std::optional<uint32_t> open_website(FlValue* args) {
 
 void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   const gchar* method = fl_method_call_get_name(call);
+  if (g_strcmp0(method, "clipboardContext") == 0) {
+    g_autofree gchar* context = clipboard_context();
+    g_autoptr(FlValue) value = fl_value_new_string(context);
+    fl_method_call_respond_success(call, value, nullptr);
+    return;
+  }
   if (g_strcmp0(method, "clipboardNoticeSeconds") == 0) {
     auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
     auto* owner = gtk_clipboard_get_owner(clipboard);
@@ -162,17 +178,11 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
     return;
   }
   if (g_strcmp0(method, "clearSensitiveClipboard") == 0) {
-    clipboard_cleared = false;
-    auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    auto* owner = gtk_clipboard_get_owner(clipboard);
-    if (owner != nullptr && g_object_get_data(owner, clipboard_text) != nullptr) {
-      gtk_clipboard_clear(clipboard);
-    }
-    g_autoptr(FlValue) cleared = fl_value_new_bool(true);
+    g_autoptr(FlValue) cleared = fl_value_new_bool(revoke_sensitive_clipboard());
     fl_method_call_respond_success(call, cleared, nullptr);
     return;
   }
-  const bool copy = g_strcmp0(method, "copySensitiveText") == 0;
+  const bool copy = g_strcmp0(method, "copyText") == 0;
   if (!copy && g_strcmp0(method, "openPreparedWebsite") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
@@ -197,6 +207,22 @@ void on_content_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   fl_method_call_respond_success(call, result, nullptr);
 }
 }  // namespace
+
+bool revoke_sensitive_clipboard() {
+  ++clipboard_generation;
+  clipboard_cleared = false;
+  auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+  if (clipboard == nullptr) return false;
+  auto* owner = gtk_clipboard_get_owner(clipboard);
+  if (owner == nullptr || g_object_get_data(owner, clipboard_deadline) == nullptr) return true;
+  // Withdraw the provider's bytes even if GTK cannot release the selection.
+  g_object_ref(owner);
+  clear_text(clipboard, owner);
+  gtk_clipboard_clear(clipboard);
+  const bool released = gtk_clipboard_get_owner(clipboard) != owner;
+  g_object_unref(owner);
+  return released;
+}
 
 void register_content_actions(FlView* view) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();

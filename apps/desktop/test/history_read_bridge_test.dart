@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
-import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/protected_clipboard.dart';
 import 'package:keeplune/bridge/history.dart';
 import 'package:keeplune/bridge/attachments.dart';
@@ -207,6 +206,7 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final copies = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'clipboardContext') return 'synthetic-context';
       if (call.method == 'clipboardNoticeSeconds') return null;
       copies.add(call);
       return true;
@@ -216,7 +216,7 @@ void main() {
       session,
       () => current,
       content: VaultWorkspaceContent(
-        clipboard: ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel)),
+        clipboard: ClipboardRelay(channel),
         clipboardSeconds: () => 30,
       ),
     );
@@ -231,7 +231,7 @@ void main() {
     api.completing = null;
     selected = true;
     expect(await copy(), isTrue);
-    expect(copies.single.method, 'copySensitiveText');
+    expect(copies.single.method, 'copyText');
     final arguments = copies.single.arguments as Map;
     expect(arguments['text'], api.value);
     expect(
@@ -246,12 +246,13 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final copies = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'clipboardContext') return 'synthetic-context';
       if (call.method == 'clipboardNoticeSeconds') return null;
       copies.add(call);
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final relay = ClipboardRelay.forTransport(const ChannelSensitiveClipboard(channel));
+    final relay = ClipboardRelay(channel);
     final access = RustVaultWorkspaceAccess(
       session,
       () => current,

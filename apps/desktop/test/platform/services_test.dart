@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:keeplune/platform/rust_pane_widths.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -182,13 +184,13 @@ void main() {
       () async {
         const core = MethodChannel('dev.keeplune/core');
         const content = MethodChannel('dev.keeplune/content');
-        final native = platform != TargetPlatform.linux;
         final transport = platform == TargetPlatform.macOS ? core : content;
         final calls = <String>[];
         messenger.setMockMethodCallHandler(transport, (call) async {
           calls.add(call.method);
-          if (call.method == 'copyText' || call.method == 'copySensitiveText') {
+          if (call.method == 'copyText') {
             final args = call.arguments as Map;
+            expect(args['context'], 'synthetic-generation');
             expect(
               (args['notAfterUnixSeconds'] as int) -
                   (args['notBeforeUnixSeconds'] as int),
@@ -197,7 +199,7 @@ void main() {
           }
           return switch (call.method) {
             'clipboardContext' => 'synthetic-generation',
-            'copyText' || 'copySensitiveText' => true,
+            'copyText' => true,
             'clearSensitiveClipboard' => true,
             'clipboardNoticeSeconds' => null,
             _ => fail('Unexpected clipboard operation'),
@@ -221,35 +223,44 @@ void main() {
         });
         expect(copied, isTrue);
         expect(calls, [
-          if (native) 'clipboardContext',
+          'clipboardContext',
           'clearSensitiveClipboard',
-          if (native) 'clipboardContext',
-          native ? 'copyText' : 'copySensitiveText',
+          'clipboardContext',
+          'copyText',
           'clipboardNoticeSeconds',
         ]);
       },
     );
   }
 
-  test('clipboard adapter forwards the absolute write window', () async {
+  test('Linux sends the captured context when a queued copy reaches the host', () async {
+    const channel = MethodChannel('dev.keeplune/content');
+    var nativeContext = 'before-lock';
+    final writeStarted = Completer<void>();
+    final deliverWrite = Completer<void>();
     messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'copySensitiveText');
-      expect(call.arguments, {
-        'text': 'synthetic',
-        'notBeforeUnixSeconds': 100,
-        'notAfterUnixSeconds': 130,
-      });
-      return true;
+      if (call.method == 'clipboardContext') return nativeContext;
+      if (call.method == 'copyText') {
+        final context = (call.arguments as Map)['context'];
+        expect(context, 'before-lock');
+        writeStarted.complete();
+        await deliverWrite.future;
+        return context == nativeContext;
+      }
+      fail('Unexpected clipboard operation');
     });
-    expect(
-      await const ChannelSensitiveClipboard(channel).copy(
-        'synthetic',
-        lifetimeSeconds: 15,
-        notBeforeUnixSeconds: 100,
-        notAfterUnixSeconds: 130,
-      ),
-      isTrue,
-    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final clipboard = createPlatformServices(TargetPlatform.linux).clipboard!
+        as GuardedSensitiveClipboard;
+    final copy = clipboard.withCopyAuthority((current) async {
+      expect(current(), isTrue);
+      return clipboard.copy('synthetic');
+    });
+    await writeStarted.future;
+    nativeContext = 'after-lock';
+    deliverWrite.complete();
+    expect(await copy, isFalse);
   });
 
   test(

@@ -77,7 +77,7 @@ scoped_file_access = [
   "closeDocumentRestoreScope", "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
   "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
 ]
-clipboard = ["copySensitiveText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
+clipboard = ["clipboardContext", "copyText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
 os_content = ["openPreparedWebsite"]
 private_storage_and_legacy_reads = ["entryMetadataDirectory", "readLastOpened", "readPreferences", "readPaneWidths"]
 

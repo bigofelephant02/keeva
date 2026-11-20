@@ -1,4 +1,5 @@
 #include "session_events.h"
+#include "content_actions.h"
 
 #include <dlfcn.h>
 #include <unistd.h>
@@ -47,7 +48,9 @@ void on_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
     if (!g_variant_lookup(changed, "LockedHint", "b", &locked) || !locked) return;
   }
   // Also revoke on resume if the main loop was suspended before delivery.
-  events->revocation_unconfirmed = events->lock_sessions() != KL_OK;
+  const bool sessions_retired = events->lock_sessions() == KL_OK;
+  const bool clipboard_revoked = revoke_sensitive_clipboard();
+  events->revocation_unconfirmed = !sessions_retired || !clipboard_revoked;
   if (!events->listening) return;
   if (events->revocation_unconfirmed) {
     report_unconfirmed(events);

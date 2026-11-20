@@ -105,11 +105,7 @@ PlatformServices _documentServices({
   final metadata = RustWorkspaceMetadata(
     () => _entryMetadataDirectory(metadataChannel),
   );
-  final clipboard = platform == TargetPlatform.windows
-      ? ClipboardRelay(_contentChannel)
-      : protectedClipboardAvailable
-          ? ClipboardRelay.forTransport(const ChannelSensitiveClipboard(_contentChannel))
-          : null;
+  final clipboard = !protectedClipboardAvailable ? null : ClipboardRelay(_contentChannel);
   return PlatformServices(
     settingsPresentation: const SettingsPresentation.inline(),
     backupLocationAccess: backupLocation,
@@ -171,6 +167,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       documentWriter: (writer) =>
           ChannelSafeWriteAccess(channel, expectedWriter: writer),
       attachmentExport: const ChannelAttachmentExportAccess(channel),
+      protectedClipboardAvailable: true,
       systemLockEventsAvailable: true,
       workspaceWindow: ChannelWorkspaceWindow(window),
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),

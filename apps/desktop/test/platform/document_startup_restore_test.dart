@@ -1523,15 +1523,13 @@ void main() {
       }
       await tester.tap(find.byKey(const Key('open-entry-url')));
       await tester.pumpAndSettle();
-      final copyMethod = platform == TargetPlatform.windows
-          ? 'copyText'
-          : 'copySensitiveText';
       expect(handoffs.map((call) => call.method).where((method) => method != 'clipboardContext'), [
-        if (copyAvailable) ...[copyMethod, 'clipboardNoticeSeconds'],
+        if (copyAvailable) ...['copyText', 'clipboardNoticeSeconds'],
         'openPreparedWebsite',
       ]);
       if (copyAvailable) {
-        final copied = handoffs.singleWhere((call) => call.method == copyMethod);
+        final copied = handoffs.singleWhere((call) => call.method == 'copyText');
+        expect((copied.arguments as Map)['context'], 'synthetic-context');
         expect((copied.arguments as Map)['text'], _ReadOnlyDetailCore.username);
       }
       expect(handoffs.last.arguments, {'host': 1, 'handle': 1, 'epoch': 1, 'ticket': 42});

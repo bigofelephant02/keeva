@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/protected_clipboard.dart';
-import 'package:keeplune/platform/content_actions.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, startEdit;
 import 'synthetic_macos_host.dart';
@@ -67,10 +66,12 @@ void main() {
       Transport((_, data) async {
         final method = codec.decodeMethodCall(data!).method;
         calls.add(method);
+        if (method == 'clipboardContext') return codec.encodeSuccessEnvelope('context');
+        if (method == 'clipboardNoticeSeconds') return codec.encodeSuccessEnvelope(null);
         return codec.encodeSuccessEnvelope(true);
       }),
     );
-    final relay = ClipboardRelay.forTransport(ChannelSensitiveClipboard(channel));
+    final relay = ClipboardRelay(channel);
     final readStarted = Completer<void>();
     final fieldReady = Completer<void>();
     final pending = relay.withCopyAuthority((current) async {
@@ -82,46 +83,45 @@ void main() {
     await relay.clearOwned();
     fieldReady.complete();
     expect(await pending, isNull);
-    expect(calls, ['clearSensitiveClipboard']);
+    expect(calls, ['clipboardContext', 'clearSensitiveClipboard']);
 
+    await relay.refresh();
     expect(await relay.copy('new'), isTrue);
     expect(calls, [
+      'clipboardContext',
       'clearSensitiveClipboard',
-      'copySensitiveText',
+      'clipboardContext',
+      'copyText',
       'clipboardNoticeSeconds',
     ]);
     expect(relay.notice.value, isNull);
   });
 
-  test('a missing revocation method fails explicitly for both transports', () async {
+  test('a missing native revocation method fails explicitly', () async {
     final channel = MethodChannel(
       'missing-revocation',
       const StandardMethodCodec(),
       Transport((_, __) async => null),
     );
-    for (final relay in [
-      ClipboardRelay(channel),
-      ClipboardRelay.forTransport(ChannelSensitiveClipboard(channel)),
-    ]) {
-      final previous = relay.revision;
-      await expectLater(relay.clearOwned(), throwsA(isA<UnimplementedError>()));
-      expect(relay.revision, previous + 1);
-    }
+    final relay = ClipboardRelay(channel);
+    final previous = relay.revision;
+    await expectLater(relay.clearOwned(), throwsA(isA<UnimplementedError>()));
+    expect(relay.revision, previous + 1);
   });
 
   test('failed clipboard withdrawal revokes the pending copy and can be retried', () async {
     const codec = StandardMethodCodec();
     var clears = 0;
     final transport = Transport((_, data) async {
-      expect(codec.decodeMethodCall(data!).method, 'clearSensitiveClipboard');
+      final method = codec.decodeMethodCall(data!).method;
+      if (method == 'clipboardContext') return codec.encodeSuccessEnvelope('context');
+      expect(method, 'clearSensitiveClipboard');
       if (++clears == 1) {
         return codec.encodeErrorEnvelope(code: 'clipboard_unavailable');
       }
       return codec.encodeSuccessEnvelope(true);
     });
-    final relay = ClipboardRelay.forTransport(
-      ChannelSensitiveClipboard(MethodChannel('clipboard-retry', codec, transport)),
-    );
+    final relay = ClipboardRelay(MethodChannel('clipboard-retry', codec, transport));
     final readStarted = Completer<void>();
     final fieldReady = Completer<void>();
     final pending = relay.withCopyAuthority((current) async {
@@ -137,23 +137,22 @@ void main() {
     expect(clears, 2);
   });
 
-  test('the document clipboard distinguishes refusal from invalid or missing replies', () async {
+  test('the native clipboard refuses unsuccessful replies and reports a missing transport', () async {
     const codec = StandardMethodCodec();
     ByteData? reply = codec.encodeSuccessEnvelope(false);
-    final access = ChannelSensitiveClipboard(
-      MethodChannel('document-clipboard', codec, Transport((_, __) async => reply)),
+    final access = ClipboardRelay(
+      MethodChannel('document-clipboard', codec, Transport((_, data) async {
+        if (codec.decodeMethodCall(data!).method == 'clipboardContext') {
+          return codec.encodeSuccessEnvelope('context');
+        }
+        return reply;
+      })),
     );
+    await access.refresh();
 
     expect(await access.copy('synthetic'), isFalse);
     reply = codec.encodeSuccessEnvelope(null);
-    await expectLater(
-      access.copy('synthetic'),
-      throwsA(isA<PlatformException>().having(
-        (error) => error.code,
-        'code',
-        'clipboard_invalid_reply',
-      )),
-    );
+    expect(await access.copy('synthetic'), isFalse);
     reply = null;
     await expectLater(access.copy('synthetic'), throwsA(isA<UnimplementedError>()));
   });

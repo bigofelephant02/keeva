@@ -27,38 +27,23 @@ typedef _ClipboardWriteWindow = ({
   int? notAfter,
 });
 
-abstract interface class _ClipboardTransport {
-  bool get refreshAfterClear;
-  Future<int?> noticeSeconds();
-  FutureOr<Object?> context(int revision);
-  Future<void> clearOwned();
-  Future<bool> copy(String context, String text, _ClipboardWriteWindow window);
-}
-
-class _NativeClipboardTransport implements _ClipboardTransport {
-  _NativeClipboardTransport(this.channel);
+class _ClipboardTransport {
+  _ClipboardTransport(this.channel);
   final MethodChannel channel;
 
-  @override
   Future<int?> noticeSeconds() async => decodeClipboardNoticeSeconds(
     await channel.invokeMethod<Object>('clipboardNoticeSeconds'),
   );
 
-  @override
-  bool get refreshAfterClear => false;
-
-  @override
-  Future<Object?> context(int revision) =>
+  Future<Object?> context() =>
       channel.invokeMethod<Object>('clipboardContext');
 
-  @override
   Future<void> clearOwned() async {
     requireClipboardWithdrawal(
       await channel.invokeMethod<Object>('clearSensitiveClipboard'),
     );
   }
 
-  @override
   Future<bool> copy(String context, String text, _ClipboardWriteWindow window) async =>
       await channel.invokeMethod<Object>('copyText', {
         'context': context,
@@ -68,43 +53,11 @@ class _NativeClipboardTransport implements _ClipboardTransport {
       }) == true;
 }
 
-class _LocalClipboardTransport implements _ClipboardTransport {
-  _LocalClipboardTransport(this.transport);
-  final SensitiveClipboard transport;
-
-  @override
-  Future<int?> noticeSeconds() {
-    final clipboard = transport;
-    if (clipboard is ChannelSensitiveClipboard) return clipboard.noticeSeconds();
-    return Future.value();
-  }
-
-  @override
-  bool get refreshAfterClear => true;
-
-  @override
-  String context(int revision) => 'clipboard-generation-$revision';
-
-  @override
-  Future<void> clearOwned() => transport.clearOwned();
-
-  @override
-  Future<bool> copy(String context, String text, _ClipboardWriteWindow window) =>
-      transport.copy(
-        text,
-        notBeforeUnixSeconds: window.notBefore,
-        notAfterUnixSeconds: window.notAfter,
-      );
-}
-
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
 class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, InputPrivacyContext {
   ClipboardRelay(MethodChannel channel)
-    : _transport = _NativeClipboardTransport(channel);
-  ClipboardRelay.forTransport(SensitiveClipboard transport)
-    : _transport = _LocalClipboardTransport(transport),
-      _context = 'clipboard-generation-0';
+    : _transport = _ClipboardTransport(channel);
   final _ClipboardTransport _transport;
   final _notice = ValueNotifier<ClipboardNotice?>(null);
   ValueListenable<ClipboardNotice?> get notice => _notice;
@@ -189,8 +142,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
   Future<void> _refresh(int revision) async {
     bool current() => revision == _revision;
     try {
-      final read = _transport.context(revision);
-      final context = read is Future<Object?> ? await read : read;
+      final context = await _transport.context();
       if (current()) {
         _context = context is String && context.isNotEmpty ? context : null;
         _contextProviderMissing = false;
@@ -231,13 +183,8 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
   Future<void> clearOwned() async {
     _stopNotice();
     invalidate();
-    final started = revision;
     try {
-      try {
-        await _transport.clearOwned();
-      } finally {
-        if (_transport.refreshAfterClear && started == revision) await refresh();
-      }
+      await _transport.clearOwned();
     } on MissingPluginException {
       // TODO: Register protected clipboard revocation on the host.
       throw UnimplementedError('Protected clipboard revocation is not registered for this host');
