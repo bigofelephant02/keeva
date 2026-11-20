@@ -110,6 +110,7 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
       'attachment_unavailable' => '附件暂存授权已失效，请移除后重新添加附件。',
       'draft_fields_limit' => '字段数量过多，请减少后重试。',
       'draft_attachment_limit' => '本次编辑添加的附件过多，请减少后重试。',
+      'draft_attachment_name_conflict' => '已有同名附件。请移除旧附件后替换，或为新附件换名后重新添加。',
       'draft_field_too_long' => '内容过长，请缩短后重试',
       'draft_title_required' => '请输入标题',
       'draft_field_exists' => '此字段名称已存在，请使用其他名称。',

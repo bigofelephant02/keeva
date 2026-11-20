@@ -213,6 +213,11 @@ pub struct EntryWorkspaceTarget<'a> {
     pub attachment_additions: &'a [String],
     pub fields: &'a [FieldEditTarget<'a>],
 }
+
+pub enum EntryWorkspaceTargetCheck {
+    Valid,
+    AttachmentNameConflict,
+}
 impl Drop for FieldEdit {
     fn drop(&mut self) {
         use zeroize::Zeroize;

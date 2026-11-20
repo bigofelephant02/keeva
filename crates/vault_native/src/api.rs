@@ -1275,9 +1275,16 @@ pub async fn run_draft_workspace_commit(
         };
         crate::hosts().get(host)?.validate_entry_workspace_target(token, revision, target)
     };
-    if let Err(error) = validate_target() {
-        result.save_error = Some(save_error_from_code(super::Status::from(error) as u32));
-        return result;
+    match validate_target() {
+        Ok(vault_domain::EntryWorkspaceTargetCheck::Valid) => (),
+        Ok(vault_domain::EntryWorkspaceTargetCheck::AttachmentNameConflict) => {
+            result.failure = Some("draft_attachment_name_conflict".into());
+            return result;
+        }
+        Err(error) => {
+            result.save_error = Some(save_error_from_code(super::Status::from(error) as u32));
+            return result;
+        }
     }
     if let Err(issue) = prepare_workspace_mutation(
         host,

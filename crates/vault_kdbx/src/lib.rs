@@ -532,7 +532,8 @@ impl VaultDocument for KdbxDocument {
     fn validate_entry_workspace_target(
         &self,
         target: vault_domain::EntryWorkspaceTarget<'_>,
-    ) -> Result<(), CoreError> {
+    ) -> Result<vault_domain::EntryWorkspaceTargetCheck, CoreError> {
+        use vault_domain::EntryWorkspaceTargetCheck as Check;
         let vault_domain::EntryWorkspaceTarget {
             id,
             group,
@@ -546,8 +547,10 @@ impl VaultDocument for KdbxDocument {
             for name in attachment_removals {
                 attachments::validate_removal(&entry, name)?;
             }
-            for name in attachment_additions {
-                attachments::validate_addition(&entry, name, attachment_removals)?;
+            if attachment_additions.iter().any(|name| {
+                attachments::addition_conflicts(&entry, name, attachment_removals)
+            }) {
+                return Ok(Check::AttachmentNameConflict);
             }
         } else if !attachment_removals.is_empty() {
             return Err(CoreError::InvalidArgument);
@@ -555,7 +558,7 @@ impl VaultDocument for KdbxDocument {
         if id.is_none() || group.is_some() {
             structure::editable_group(self, group)?;
         }
-        Ok(())
+        Ok(Check::Valid)
     }
 
     fn validate_attachment_removal(&self, id: &str, name: &str) -> Result<(), CoreError> {

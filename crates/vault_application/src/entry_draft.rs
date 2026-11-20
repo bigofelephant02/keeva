@@ -27,7 +27,7 @@ impl CoreHost {
         token: SessionToken,
         expected_revision: u64,
         target: vault_domain::EntryWorkspaceTarget<'_>,
-    ) -> Result<(), CoreError> {
+    ) -> Result<vault_domain::EntryWorkspaceTargetCheck, CoreError> {
         self.query_document(token, |document, revision| {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);

@@ -248,7 +248,8 @@ fn draft_attachment_name_collision_requires_an_explicit_replacement() {
         || Box::pin(async { true }),
     ));
     let conflict = commit(Vec::new());
-    assert_eq!(conflict.save_error, Some(BridgeSaveError::Conflict));
+    assert_eq!(conflict.failure.as_deref(), Some("draft_attachment_name_conflict"));
+    assert!(conflict.save_error.is_none());
     assert!(conflict.receipt.is_none());
     assert_eq!(revision(&f), base);
     assert!(contains_for_test(&replacement));
