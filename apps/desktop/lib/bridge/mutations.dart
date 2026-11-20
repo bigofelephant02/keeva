@@ -100,6 +100,7 @@ Future<frb.BridgeSaveState> submitWorkspaceMutation(
       code: code,
       message: switch (code) {
         'group_edit_reopen' => '分组已更新，请关闭后重新打开。',
+        'move_reselect' => '密码库已更新，请重新选择移动位置。',
         'core_4' || 'closed' || 'stale' => '修改操作已失效，请重新解锁密码库',
         'preferences' => '无法读取保存设置，请重试。',
         'vault_settings_invalid' => '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”',

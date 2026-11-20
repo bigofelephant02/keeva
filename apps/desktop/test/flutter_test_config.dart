@@ -529,7 +529,7 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeSaveFailureContext context,
   }) {
     if (code == 'external_modification') return frb.BridgeSaveFailureAction.conflict;
-    if (['core_2', 'core_3', 'core_4', 'core_14', 'save_grant_unconfirmed'].contains(code))
+    if (['core_2', 'core_3', 'core_4', 'core_14', 'save_grant_unconfirmed', 'move_reselect'].contains(code))
       return frb.BridgeSaveFailureAction.stop;
     if (accepted && ['core_15', 'save_unconfirmed'].contains(code))
       return context == frb.BridgeSaveFailureContext.attachment
@@ -4033,14 +4033,18 @@ class SyntheticRustApi implements RustLibApi {
       return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.staleEpoch);
     }
     final credential = mutation.credential;
-    if (expectedRevision != null &&
-        (mutation.group?.kind == frb.BridgeGroupMutationKind.create ||
-         mutation.group?.kind == frb.BridgeGroupMutationKind.rename)) {
+    final groupNameEdit = mutation.group?.kind == frb.BridgeGroupMutationKind.create ||
+        mutation.group?.kind == frb.BridgeGroupMutationKind.rename;
+    final moving = mutation.group?.kind == frb.BridgeGroupMutationKind.move ||
+        mutation.entries?.any((entry) => entry.kind == frb.BridgeEntryMutationKind.move) == true;
+    if (expectedRevision != null && (groupNameEdit || moving)) {
       final state = await crateApiQuerySessionWriteState(
         hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
       );
       if (state.revision != expectedRevision) {
-        return const frb.BridgeWorkspaceMutationResult(failure: 'group_edit_reopen');
+        return frb.BridgeWorkspaceMutationResult(
+          failure: groupNameEdit ? 'group_edit_reopen' : 'move_reselect',
+        );
       }
     }
     if (credential != null) {

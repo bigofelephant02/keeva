@@ -1,79 +1,9 @@
 //! Shared typed mutation conversion and risk classification.
-use crate::mutation_flow::{group_mutation, text};
+use crate::mutation_flow::{entry_operations, group_mutation, text};
 use crate::{Status, api::*};
 use vault_application::save::SaveStatus;
 use vault_domain::VaultMutation;
 
-fn tags(values: &[String], allow_empty: bool) -> Result<(), Status> {
-    if values.len() > 64 || (!allow_empty && values.is_empty()) {
-        return Err(Status::InvalidArgument);
-    }
-    for value in values {
-        text(value, 4096)?;
-    }
-    Ok(())
-}
-fn entry_operations(input: &[BridgeEntryMutation]) -> Result<Vec<VaultMutation<'_>>, Status> {
-    if input.is_empty() || input.len() > vault_domain::MAX_BATCH_MUTATIONS {
-        return Err(Status::InvalidArgument);
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    input
-        .iter()
-        .map(|operation| {
-            text(&operation.id, 256)?;
-            if !seen.insert(&operation.id) {
-                return Err(Status::InvalidArgument);
-            }
-            use BridgeEntryMutationKind as Kind;
-            if !matches!(operation.kind, Kind::Move | Kind::Restore)
-                && operation.target_group.is_some()
-            {
-                return Err(Status::InvalidArgument);
-            }
-            if !matches!(operation.kind, Kind::AddTags | Kind::RemoveTags)
-                && !operation.tags.is_empty()
-            {
-                return Err(Status::InvalidArgument);
-            }
-            let id = operation.id.as_str();
-            Ok(match operation.kind {
-                Kind::Copy => VaultMutation::CopyEntry { id },
-                Kind::Move => {
-                    let group = operation
-                        .target_group
-                        .as_deref()
-                        .ok_or(Status::InvalidArgument)?;
-                    text(group, 256)?;
-                    VaultMutation::MoveEntry { id, group }
-                }
-                Kind::AddTags => {
-                    tags(&operation.tags, false)?;
-                    VaultMutation::AddTags {
-                        id,
-                        tags: &operation.tags,
-                    }
-                }
-                Kind::RemoveTags => {
-                    tags(&operation.tags, false)?;
-                    VaultMutation::RemoveTags {
-                        id,
-                        tags: &operation.tags,
-                    }
-                }
-                Kind::Trash => VaultMutation::TrashEntry { id },
-                Kind::Restore => {
-                    let destination = operation.target_group.as_deref();
-                    if let Some(group) = destination {
-                        text(group, 256)?;
-                    }
-                    VaultMutation::RestoreEntry { id, destination }
-                }
-                Kind::Delete => VaultMutation::DeleteEntry { id },
-            })
-        })
-        .collect()
-}
 fn entry_high_risk(input: &[BridgeEntryMutation]) -> bool {
     input
         .iter()

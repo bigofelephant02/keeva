@@ -147,7 +147,7 @@ Widget moveMutationDialog({
                         Navigator.pop(dialog, false);
                         return;
                       }
-                      if (failure.code == 'core_10' && !isStaged()) {
+                      if (failure.code == 'move_reselect') {
                         onStale(failure);
                         Navigator.pop(dialog, false);
                         return;

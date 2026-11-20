@@ -383,7 +383,18 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
     assert!(matches!(valid_move().prepare(scope, None), Ok((_, Some(0)))));
     assert!(matches!(
         valid_move().prepare(scope, Some(1)),
-        Err(crate::mutation_flow::SubmissionFailure::Save(BridgeSaveError::Conflict))
+        Err(crate::mutation_flow::SubmissionFailure::Scope(code)) if code == "move_reselect"
+    ));
+    let entry_move = || BridgeEntryMutation {
+        id: entry.uuid().to_string(),
+        kind: BridgeEntryMutationKind::Move,
+        target_group: Some(root.uuid().to_string()),
+        tags: Vec::new(),
+    };
+    let duplicates = crate::mutation_flow::WorkspaceMutation::Entries(vec![entry_move(), entry_move()]);
+    assert!(matches!(
+        duplicates.prepare(scope, None),
+        Err(crate::mutation_flow::SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
     ));
     assert_eq!(host.session_revision(token).unwrap(), 0);
     crate::destroy_host(owner).unwrap();

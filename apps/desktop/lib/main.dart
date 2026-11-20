@@ -3281,7 +3281,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await loadGroups();
         if (valid()) await page(0);
       } on PlatformException catch (e) {
-        if (valid() && e.code == 'core_10') await loadGroups();
+        if (valid() && e.code == 'move_reselect') await loadGroups();
         if (valid()) setState(() => failure(e));
       } finally {
         if (valid()) setState(() => busy = false);

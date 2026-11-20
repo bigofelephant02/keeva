@@ -61,6 +61,80 @@ pub(crate) fn text(value: &str, maximum: usize) -> Result<(), crate::Status> {
         Ok(())
     }
 }
+fn tags(values: &[String]) -> Result<(), crate::Status> {
+    if values.len() > 64 || values.is_empty() {
+        return Err(crate::Status::InvalidArgument);
+    }
+    for value in values {
+        text(value, 4096)?;
+    }
+    Ok(())
+}
+pub(crate) fn entry_operations(
+    input: &[BridgeEntryMutation],
+) -> Result<Vec<vault_domain::VaultMutation<'_>>, crate::Status> {
+    use crate::{Status, api::BridgeEntryMutationKind as Kind};
+    use vault_domain::VaultMutation;
+    if input.is_empty() || input.len() > vault_domain::MAX_BATCH_MUTATIONS {
+        return Err(Status::InvalidArgument);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    input
+        .iter()
+        .map(|operation| {
+            text(&operation.id, 256)?;
+            if !seen.insert(&operation.id) {
+                return Err(Status::InvalidArgument);
+            }
+            if !matches!(operation.kind, Kind::Move | Kind::Restore)
+                && operation.target_group.is_some()
+            {
+                return Err(Status::InvalidArgument);
+            }
+            if !matches!(operation.kind, Kind::AddTags | Kind::RemoveTags)
+                && !operation.tags.is_empty()
+            {
+                return Err(Status::InvalidArgument);
+            }
+            let id = operation.id.as_str();
+            Ok(match operation.kind {
+                Kind::Copy => VaultMutation::CopyEntry { id },
+                Kind::Move => {
+                    let group = operation
+                        .target_group
+                        .as_deref()
+                        .ok_or(Status::InvalidArgument)?;
+                    text(group, 256)?;
+                    VaultMutation::MoveEntry { id, group }
+                }
+                Kind::AddTags => {
+                    tags(&operation.tags)?;
+                    VaultMutation::AddTags {
+                        id,
+                        tags: &operation.tags,
+                    }
+                }
+                Kind::RemoveTags => {
+                    tags(&operation.tags)?;
+                    VaultMutation::RemoveTags {
+                        id,
+                        tags: &operation.tags,
+                    }
+                }
+                Kind::Trash => VaultMutation::TrashEntry { id },
+                Kind::Restore => {
+                    let destination = operation.target_group.as_deref();
+                    if let Some(group) = destination {
+                        text(group, 256)?;
+                    }
+                    VaultMutation::RestoreEntry { id, destination }
+                }
+                Kind::Delete => VaultMutation::DeleteEntry { id },
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn group_mutation(
     input: &BridgeGroupMutation,
 ) -> Result<vault_domain::VaultMutation<'_>, crate::Status> {
@@ -124,13 +198,30 @@ pub(crate) fn group_mutation(
     })
 }
 
+fn validate_group_name_edit(
+    owner: u64,
+    token: vault_application::SessionToken,
+    revision: Option<u64>,
+    target: Option<&str>,
+    name: &str,
+) -> Result<u64, SubmissionFailure> {
+    let validate = || {
+        crate::hosts().get(owner)?.validate_group_name_edit(token, revision, target, name)
+    };
+    validate().map_err(|error| match error {
+        vault_domain::CoreError::Conflict => SubmissionFailure::Scope("group_edit_reopen".into()),
+        error => SubmissionFailure::Save(crate::api::save_error_from_code(
+            crate::Status::from(error) as u32,
+        )),
+    })
+}
+
 impl WorkspaceMutation {
     pub(crate) fn prepare(
         self,
         scope: BridgeAttachmentRetirementScope,
         mut revision: Option<u64>,
     ) -> Result<(Self, Option<u64>), SubmissionFailure> {
-        use crate::api::BridgeGroupMutationKind as GroupKind;
         use crate::vault_settings::Plan;
         use SubmissionFailure as Error;
         use vault_domain::VaultMutation;
@@ -146,40 +237,40 @@ impl WorkspaceMutation {
         }
         let mut targets = Vec::new();
         match &self {
-            Self::Group(group) if matches!(group.kind, GroupKind::Create | GroupKind::Rename) => {
-                let mutation = group_mutation(group).map_err(save_error)?;
-                let (target, name) = match mutation {
-                    VaultMutation::CreateGroup { parent, name } => (parent, name),
-                    VaultMutation::RenameGroup { id, name } => (Some(id), name),
-                    _ => unreachable!(),
-                };
-                let host = crate::hosts().get(scope.host).map_err(|error| save_error(error.into()))?;
-                revision = Some(
-                    host.validate_group_name_edit(token, revision, target, name)
-                        .map_err(|error| match error {
-                            vault_domain::CoreError::Conflict => Error::Scope("group_edit_reopen".into()),
-                            error => save_error(error.into()),
-                        })?,
-                );
-            }
-            Self::Group(group) if group.kind == GroupKind::Move => {
-                targets.push(vault_domain::MoveTarget {
-                    id: group.id.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
-                    destination: group.parent.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
+            Self::Group(group) => match group_mutation(group).map_err(save_error)? {
+                VaultMutation::CreateGroup { parent, name } => {
+                    revision = Some(validate_group_name_edit(
+                        scope.host, token, revision, parent, name,
+                    )?);
+                }
+                VaultMutation::RenameGroup { id, name } => {
+                    revision = Some(validate_group_name_edit(
+                        scope.host, token, revision, Some(id), name,
+                    )?);
+                }
+                VaultMutation::MoveGroup { id, parent } => targets.push(vault_domain::MoveTarget {
+                    id,
+                    destination: parent,
                     group: true,
-                });
-            }
+                }),
+                _ => (),
+            },
             Self::Entries(entries) => {
-                if entries.is_empty() || entries.len() > vault_domain::MAX_BATCH_MUTATIONS {
-                    return Err(Error::Save(BridgeSaveError::InvalidArgument));
-                }
-                for entry in entries.iter().filter(|entry| entry.kind == crate::api::BridgeEntryMutationKind::Move) {
-                    targets.push(vault_domain::MoveTarget {
-                        id: &entry.id,
-                        destination: entry.target_group.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
-                        group: false,
-                    });
-                }
+                targets.extend(
+                    entry_operations(entries)
+                        .map_err(save_error)?
+                        .into_iter()
+                        .filter_map(|mutation| match mutation {
+                            VaultMutation::MoveEntry { id, group } => {
+                                Some(vault_domain::MoveTarget {
+                                    id,
+                                    destination: group,
+                                    group: false,
+                                })
+                            }
+                            _ => None,
+                        }),
+                );
             }
             _ => (),
         }
@@ -187,7 +278,10 @@ impl WorkspaceMutation {
             let validate = || {
                 crate::hosts().get(scope.host)?.validate_move_targets(token, revision, &targets)
             };
-            revision = Some(validate().map_err(|error| save_error(error.into()))?);
+            revision = Some(validate().map_err(|error| match error {
+                vault_domain::CoreError::Conflict => Error::Scope("move_reselect".into()),
+                error => save_error(error.into()),
+            })?);
         }
         let Self::VaultSettings(update) = self else {
             return Ok((self, revision));

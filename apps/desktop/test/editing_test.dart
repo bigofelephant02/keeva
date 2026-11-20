@@ -62,6 +62,7 @@ class SyntheticCore {
   Completer<Object?>? saveCompletion;
 
   bool failMutation = false;
+  String? forcedMutationError;
   bool failGeneration = false;
   bool invalidGeneration = false;
   int metadataVersion = 0;
@@ -562,6 +563,7 @@ class SyntheticCore {
         });
       case 'mutate':
         mutations++;
+        if (forcedMutationError case final code?) throw PlatformException(code: code);
         if (failMutation)
           throw PlatformException(code: 'storage', message: '无法保留新内容，请重试');
         if (mutationCompletion != null) return mutationCompletion!.future;
@@ -2316,6 +2318,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.mutations, 2);
     expect(core.dirty, isFalse);
+  });
+  testWidgets('move keeps its destination after an ordinary write conflict', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..forcedMutationError = 'core_10';
+    await prepare(tester, core);
+    await openEntryAction(tester, '移动到…');
+    await tester.tap(find.byKey(const ValueKey('move-target-root')));
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const Key('apply-move'));
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(apply, findsOneWidget);
+    expect(core.saves, 0);
+
+    core.forcedMutationError = null;
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(apply, findsNothing);
+    expect(core.mutations, 2);
+    expect(core.saves, 1);
   });
   testWidgets('lock dismisses the movement chooser and rejects a late result', (
     tester,
