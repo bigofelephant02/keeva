@@ -17,6 +17,7 @@ struct Intent {
     revoked: bool,
     finished: bool,
     source_ready: bool,
+    activation_started: bool,
     candidate: Option<Candidate>,
     committed: Option<(u64, u64)>,
 }
@@ -45,6 +46,14 @@ fn with_intent<T>(
 }
 
 impl Intent {
+    fn begin_activation(&mut self) -> Result<(), Status> {
+        if self.activation_started || self.finished || self.candidate.is_some() {
+            return Err(Status::Conflict);
+        }
+        self.activation_started = true;
+        Ok(())
+    }
+
     fn prepare(&mut self, previous: Option<u64>) -> Result<u64, Status> {
         if !self.source_ready || self.finished || self.candidate.is_some() {
             return Err(Status::Conflict);
@@ -200,25 +209,32 @@ pub unsafe extern "C" fn kl_scoped_selection_prepare(
             return Err(Status::InvalidArgument);
         }
         unsafe { out_host.write(0) };
-        with_intent(ticket, |intent| {
-            if (creation_host, creation_request, creation_registration) != (0, 0, 0) {
-                if creation_host == 0
-                    || creation_host == previous
-                    || creation_request == 0
-                    || creation_registration == 0
-                {
-                    return Err(Status::InvalidArgument);
-                }
-                crate::local::vault_creation::verify_created_receipt(
-                    creation_host,
-                    creation_request,
-                    creation_registration,
-                )?;
+        let host = prepare_selection(ticket, previous, creation_host, creation_request,
+            creation_registration, false)?;
+        unsafe { out_host.write(host) };
+        Ok(())
+    })
+}
+
+fn prepare_selection(
+    ticket: u64, previous: u64, creation_host: u64, creation_request: u64,
+    creation_registration: u64, activating: bool,
+) -> Result<u64, Status> {
+    with_intent(ticket, |intent| {
+        if intent.activation_started != activating {
+            return Err(Status::Conflict);
+        }
+        if (creation_host, creation_request, creation_registration) != (0, 0, 0) {
+            if creation_host == 0 || creation_host == previous
+                || creation_request == 0 || creation_registration == 0
+            {
+                return Err(Status::InvalidArgument);
             }
-            let host = intent.prepare((previous != 0).then_some(previous))?;
-            unsafe { out_host.write(host) };
-            Ok(())
-        })
+            crate::local::vault_creation::verify_created_receipt(
+                creation_host, creation_request, creation_registration,
+            )?;
+        }
+        intent.prepare((previous != 0).then_some(previous))
     })
 }
 
@@ -598,6 +614,14 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                 status => Err(status),
             }
         };
+        match with_intent(ticket, Intent::begin_activation) {
+            Ok(()) => (),
+            Err(Status::StaleEpoch) => return finish_selection(ticket, Status::StaleEpoch as u32, |step| {
+                call(step, 0, false).err().unwrap_or(0)
+            }),
+            // A duplicate cannot run cleanup callbacks for the admitted activation.
+            Err(status) => return status as u32,
+        }
         let writable = std::cell::Cell::new(false);
         let flow = crate::document_source_handoff::replace_source(
             || {
@@ -609,18 +633,8 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                 if !capacity {
                     return Err(Status::ResourceLimit as u32);
                 }
-                let mut host = 0;
-                let status = unsafe {
-                    kl_scoped_selection_prepare(
-                        ticket,
-                        previous,
-                        creation_host,
-                        request,
-                        registration,
-                        &mut host,
-                    )
-                };
-                if status == 0 { Ok(host) } else { Err(status) }
+                prepare_selection(ticket, previous, creation_host, request, registration, true)
+                    .map_err(|status| status as u32)
             },
             |host| {
                 call(AccessStep::ReleaseCreation, host, false)?;

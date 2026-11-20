@@ -147,8 +147,11 @@ private struct SystemClipboardWithdrawal {
 
 private struct SelectionPublicationWitness {
     let encrypted: Data
+    let ticket: UInt64
+    let previous: UInt64
     var candidate: UInt64 = 0
     var attemptedPublication = false
+    var duplicateRejected = false
 }
 
 private func systemLockRetiresAllHosts(_ encrypted: Data) throws {
@@ -258,15 +261,24 @@ private func scopedSelection(_ encrypted: Data) throws {
     try identity.withUnsafeBufferPointer {
         try check(kl_scoped_selection_ready(uncommitted, $0.baseAddress, nil) == KL_OK)
     }
-    var witness = SelectionPublicationWitness(encrypted: encrypted)
+    var witness = SelectionPublicationWitness(encrypted: encrypted, ticket: uncommitted, previous: previous)
     try check(kl_scoped_selection_activate(uncommitted, previous, true, 0, 0, 0, { raw, step, host, facts in
         guard let witness = raw?.assumingMemoryBound(to: SelectionPublicationWitness.self), let facts else {
             return UInt32(KL_INVALID_ARGUMENT)
         }
         switch step {
-        case UInt32(KL_SELECTION_CURRENT): facts.pointee.available = true
+        case UInt32(KL_SELECTION_CURRENT):
+            var competingHost: UInt64 = 1
+            let status = kl_scoped_selection_prepare(witness.pointee.ticket, witness.pointee.previous, 0, 0, 0, &competingHost)
+            guard status == KL_CONFLICT && competingHost == 0 else { return UInt32(KL_INTERNAL) }
+            facts.pointee.available = true
         case UInt32(KL_SELECTION_SOURCE):
             witness.pointee.candidate = host
+            let duplicate = kl_scoped_selection_activate(witness.pointee.ticket, witness.pointee.previous, true, 0, 0, 0, { _, _, _, _ in
+                fatalError("a duplicate activation must not invoke candidate effects")
+            }, nil)
+            guard duplicate == KL_CONFLICT else { return UInt32(KL_INTERNAL) }
+            witness.pointee.duplicateRejected = true
             guard let prepared = try? source(host, witness.pointee.encrypted) else { return UInt32(KL_INTERNAL) }
             facts.pointee.source = prepared
         case UInt32(KL_SELECTION_PUBLISH): witness.pointee.attemptedPublication = true
@@ -274,7 +286,7 @@ private func scopedSelection(_ encrypted: Data) throws {
         }
         return UInt32(KL_OK)
     }, &witness) == KL_STALE_EPOCH)
-    try check(witness.attemptedPublication && witness.candidate != 0)
+    try check(witness.attemptedPublication && witness.duplicateRejected && witness.candidate != 0)
     var checkSource: UInt64 = 0
     try check(kl_source_create(witness.candidate, &checkSource) == KL_INVALID_HANDLE)
     try check(kl_source_create(previous, &checkSource) == KL_OK)

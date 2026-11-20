@@ -247,6 +247,8 @@ enum { KL_CREATED_LOOKUP = 1, KL_CREATED_BOOKMARK, KL_CREATED_BIND,
        KL_CREATED_INSPECT, KL_CREATED_PUBLISH, KL_CREATED_WITHDRAW };
 uint32_t kl_scoped_created_location(uint64_t host, uint64_t request, uint64_t registration,
     uint32_t (*effect)(void *, uint32_t), void *context);
+/* A ticket admits one activation. A competing activation or preparation
+ * returns KL_CONFLICT without operating on the first activation's grants. */
 uint32_t kl_scoped_selection_activate(uint64_t ticket, uint64_t previous, bool capacity,
     uint64_t creation_host, uint64_t creation_request, uint64_t registration,
     KlSelectionAccessEffect effect, void *context);
