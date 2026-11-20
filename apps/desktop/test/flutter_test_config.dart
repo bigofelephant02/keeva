@@ -4207,6 +4207,23 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     const incomplete = frb.BridgeHistoryRunOutcome(result: frb.BridgeHistoryRunResult.incomplete);
     if (!await isCurrent() || blocked) return incomplete;
     if (revision != null && this.target != target) throw frb.BridgeReadError.conflict;
+    final scope = frb.BridgeAttachmentRetirementScope(
+      host: target.host, session: target.session, epoch: target.epoch,
+    );
+    final api = RustLib.instance.api;
+    if (api is SyntheticRustApi) {
+      try {
+        await api._retryAttachmentRetirements(scope);
+      } on frb.BridgeReadError {
+        return await isCurrent()
+            ? const frb.BridgeHistoryRunOutcome(
+                result: frb.BridgeHistoryRunResult.incomplete,
+                failure: 'save_scope_unavailable',
+              )
+            : incomplete;
+      }
+    }
+    if (!await isCurrent()) return incomplete;
     this.target = target;
     final expected = revision ?? target.revision;
     Future<frb.BridgeSessionWriteState> state() async {
@@ -4287,10 +4304,6 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       current = await state();
     }
     if (!await observe(current) || !current.canSave || !await isCurrent()) return incomplete;
-    final scope = frb.BridgeAttachmentRetirementScope(
-      host: target.host, session: target.session, epoch: target.epoch,
-    );
-    final api = RustLib.instance.api;
     String? failure;
     final saved = await run(
       staged: false,

@@ -5828,6 +5828,17 @@ impl BridgeMutationCoordinator {
         }
         let (host, session, epoch) = (target.host, target.session, target.epoch);
         let pending = self.receipt.revision();
+        let scope = BridgeAttachmentRetirementScope { host, session, epoch };
+        if crate::attachment_handoff::retry(scope).await.is_err() {
+            return Ok(if is_current().await {
+                BridgeHistoryRunOutcome::failed("save_scope_unavailable".into())
+            } else {
+                incomplete()
+            });
+        }
+        if !is_current().await {
+            return Ok(incomplete());
+        }
         let denied = || BridgeHistoryRunOutcome::with_result(if pending.is_some() {
             ResultKind::AcceptedNeedsAuthorization
         } else {
@@ -5914,7 +5925,6 @@ impl BridgeMutationCoordinator {
         if !writable {
             return Ok(denied());
         }
-        let scope = BridgeAttachmentRetirementScope { host, session, epoch };
         let failure = std::sync::Mutex::new(None);
         let close = std::sync::Arc::new(close);
         let execute = || async {
@@ -5931,10 +5941,11 @@ impl BridgeMutationCoordinator {
             if !close().await {
                 let pending_close = close.clone();
                 if crate::attachment_handoff::defer_close(scope, Box::new(move || pending_close())).is_err() {
-                    self.receipt.failure("save_grant_unconfirmed");
                     let _ = observe_session_mutation(host, session, epoch, None, true);
+                    result.failure = Some("save_grant_unconfirmed".into());
+                } else {
+                    result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
                 }
-                result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
             }
             *failure.lock().unwrap_or_else(|error| error.into_inner()) = result.failure.clone();
             result

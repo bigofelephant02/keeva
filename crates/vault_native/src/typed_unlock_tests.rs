@@ -758,6 +758,56 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
 }
 
 #[test]
+fn history_command_waits_for_the_previous_write_scope_to_close() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeHistoryMutationTarget, BridgeMutationCoordinator,
+    };
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: session.session_handle,
+        epoch: session.epoch,
+    };
+    let releases = Arc::new(AtomicUsize::new(0));
+    let released = releases.clone();
+    crate::attachment_handoff::defer_close(scope, Box::new(move || {
+        released.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { false })
+    }))
+    .unwrap();
+
+    let coordinator = BridgeMutationCoordinator::new();
+    let outcome = ready_future(coordinator.run_history(
+        BridgeHistoryMutationTarget {
+            host: scope.host,
+            session: scope.session,
+            epoch: scope.epoch,
+            entry_id: "synthetic".into(),
+            revision: 0,
+            index: 0,
+            deleting: false,
+        },
+        Some("synthetic-selection".into()),
+        |_| panic!("cannot renew while a previous scope is still open"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to release"),
+        || panic!("cannot open a second scope"),
+        || panic!("no transaction to configure"),
+        || panic!("no scope opened by this command"),
+        |_| panic!("cannot save before cleanup"),
+        |_| panic!("no history change was accepted"),
+        |_| panic!("no session preflight before cleanup"),
+        || Box::pin(async { true }),
+    ))
+    .unwrap();
+    assert_eq!(outcome.failure.as_deref(), Some("save_scope_unavailable"));
+    assert_eq!(releases.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use crate::api::BridgeWindowLockOutcome;
     use std::cell::Cell;
