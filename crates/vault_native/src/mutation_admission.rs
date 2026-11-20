@@ -23,6 +23,7 @@ pub(crate) enum Admission<'a> {
         high_risk: bool,
     },
     Attachment { id: &'a str },
+    AttachmentRemoval { id: &'a str, name: &'a str },
     History {
         id: &'a str,
         index: u64,
@@ -63,6 +64,10 @@ impl Admission<'_> {
             )?,
             Self::Attachment { id } => {
                 flow.host.validate_entry_content_target(flow.token, id, flow.revision)?;
+                false
+            }
+            Self::AttachmentRemoval { id, name } => {
+                flow.host.validate_attachment_removal(flow.token, Some(flow.revision), id, name)?;
                 false
             }
             Self::History { id, index, deleting } => {

@@ -1230,8 +1230,10 @@ pub async fn run_draft_workspace_commit(
         return result;
     }
     let validate_target = || {
+        let removals: Vec<_> = workspace.remove_attachments.iter().map(String::as_str).collect();
         crate::hosts().get(host)?.validate_entry_workspace_target(
             token, revision, workspace.id.as_deref(), workspace.group.as_deref(),
+            &removals,
         )
     };
     if let Err(error) = validate_target() {

@@ -617,6 +617,11 @@ fn draft_targets_are_checked_before_writer_acquisition() {
             ..Default::default()
         }, BridgeSaveError::InvalidArgument),
         (BridgeDraftWorkspaceSubmission {
+            id: Some(fixture.empty.clone()),
+            removed_attachments: vec!["missing.bin".into()],
+            ..Default::default()
+        }, BridgeSaveError::NotFound),
+        (BridgeDraftWorkspaceSubmission {
             group: Some("00000000-0000-0000-0000-000000000001".into()),
             fields: vec![field("Title", "Synthetic"), field("Keeplune.Type", "login")],
             ..Default::default()
@@ -643,6 +648,38 @@ fn draft_targets_are_checked_before_writer_acquisition() {
         assert!(!result.unchanged && result.receipt.is_none());
     }
     assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
+}
+
+#[test]
+fn direct_attachment_removal_checks_the_name_and_revision_before_authorization() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEntryContentMutation,
+        BridgeEntryContentMutationKind, BridgeSaveError,
+    };
+    use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::new();
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: fixture.token.handle,
+        epoch: fixture.token.epoch,
+    };
+    let remove = |name: &str| WorkspaceMutation::Content(BridgeEntryContentMutation {
+        kind: BridgeEntryContentMutationKind::RemoveAttachment,
+        id: fixture.id.clone(),
+        index: None,
+        name: Some(name.into()),
+    });
+    assert!(matches!(
+        remove("missing.bin").prepare(scope, None),
+        Err(SubmissionFailure::Save(BridgeSaveError::NotFound))
+    ));
+    assert!(matches!(remove("empty.bin").prepare(scope, None), Ok((_, Some(0)))));
+    assert!(matches!(
+        remove("empty.bin").prepare(scope, Some(1)),
+        Err(SubmissionFailure::Save(BridgeSaveError::Conflict))
+    ));
 }
 
 #[test]

@@ -95,6 +95,10 @@ pub(super) fn creation_charge(
     Ok(charge)
 }
 
+pub(super) fn validate_removal(entry: &keepass::db::EntryRef<'_>, name: &str) -> Result<(), CoreError> {
+    entry.attachment_data_by_name(name).map(|_| ()).ok_or(CoreError::NotFound)
+}
+
 #[cfg(feature = "local-write")]
 pub(super) fn fee(
     document: &KdbxDocument,
@@ -106,10 +110,9 @@ pub(super) fn fee(
         _ => return Ok(0),
     };
     let entry = document.entry_for_edit(id)?;
-    let existing = entry.attachment_data_by_name(name).is_some();
     if let Some(data) = data {
         vault_domain::input_policy::validate_attachment_name(name)?;
-        if existing {
+        if entry.attachment_data_by_name(name).is_some() {
             return Err(CoreError::Conflict);
         }
         let total =
@@ -123,8 +126,8 @@ pub(super) fn fee(
         if total > payload::MAX_BINARY_BYTES || document.database.num_attachments() >= 1024 {
             return Err(CoreError::ResourceLimit);
         }
-    } else if !existing {
-        return Err(CoreError::NotFound);
+    } else {
+        validate_removal(&entry, name)?;
     }
     entry
         .attachment_edit_allocation_charge(name.len(), data.map_or(0, <[u8]>::len))

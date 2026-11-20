@@ -27,12 +27,13 @@ impl CoreHost {
         expected_revision: u64,
         id: Option<&str>,
         group: Option<&str>,
+        removals: &[&str],
     ) -> Result<(), CoreError> {
         self.query_document(token, |document, revision| {
             if revision != expected_revision {
                 return Err(CoreError::Conflict);
             }
-            document.validate_entry_workspace_target(id, group)
+            document.validate_entry_workspace_target(id, group, removals)
         })
     }
 

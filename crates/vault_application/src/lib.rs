@@ -171,7 +171,12 @@ pub trait VaultDocument: Send {
         &self,
         _id: Option<&str>,
         _group: Option<&str>,
+        _removals: &[&str],
     ) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
+    fn validate_attachment_removal(&self, _id: &str, _name: &str) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 
@@ -1578,6 +1583,22 @@ impl CoreHost {
         expected: u64,
     ) -> Result<(), CoreError> {
         self.query_entry_content_target(token, id, expected, |_| Ok(()))
+    }
+
+    pub fn validate_attachment_removal(
+        &self,
+        token: SessionToken,
+        expected_revision: Option<u64>,
+        id: &str,
+        name: &str,
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |document, revision| {
+            if expected_revision.is_some_and(|expected| expected != revision) {
+                return Err(CoreError::Conflict);
+            }
+            document.validate_attachment_removal(id, name)?;
+            Ok(revision)
+        })
     }
 
     pub fn validate_history_mutation_target(

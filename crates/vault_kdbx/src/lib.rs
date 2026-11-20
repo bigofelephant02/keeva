@@ -533,14 +533,24 @@ impl VaultDocument for KdbxDocument {
         &self,
         id: Option<&str>,
         group: Option<&str>,
+        removals: &[&str],
     ) -> Result<(), CoreError> {
         if let Some(id) = id {
-            self.entry_for_edit(id)?;
+            let entry = self.entry_for_edit(id)?;
+            for name in removals {
+                attachments::validate_removal(&entry, name)?;
+            }
+        } else if !removals.is_empty() {
+            return Err(CoreError::InvalidArgument);
         }
         if id.is_none() || group.is_some() {
             structure::editable_group(self, group)?;
         }
         Ok(())
+    }
+
+    fn validate_attachment_removal(&self, id: &str, name: &str) -> Result<(), CoreError> {
+        attachments::validate_removal(&self.entry_for_edit(id)?, name)
     }
 
     fn validate_group_name_edit(&self, target: Option<&str>, name: &str) -> Result<(), CoreError> {

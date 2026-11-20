@@ -1,5 +1,7 @@
 //! Shared typed mutation conversion and risk classification.
-use crate::mutation_flow::{entry_high_risk, entry_operations, group_mutation, text};
+use crate::mutation_flow::{
+    attachment_removal_name, entry_high_risk, entry_operations, group_mutation, text,
+};
 use crate::{Status, api::*};
 use vault_application::save::SaveStatus;
 use vault_domain::VaultMutation;
@@ -29,8 +31,11 @@ fn perform(
             index: *index,
             deleting: true,
         },
-        VaultMutation::AddAttachment { id, .. } | VaultMutation::RemoveAttachment { id, .. } => {
+        VaultMutation::AddAttachment { id, .. } => {
             Admission::Attachment { id: *id }
+        }
+        VaultMutation::RemoveAttachment { id, name, .. } => {
+            Admission::AttachmentRemoval { id, name }
         }
         VaultMutation::EmptyRecycleBin => Admission::EmptyRecycleBin,
         _ if !removals.is_empty() || !restores.is_empty() => Admission::Recycle {
@@ -139,10 +144,10 @@ pub(crate) fn mutate_entry_content_typed(
     input: &BridgeEntryContentMutation,
     policy: &BridgeSafeSavePolicy,
 ) -> Result<SaveStatus, Status> {
-    text(&input.id, 256)?;
     use BridgeEntryContentMutationKind as Kind;
     let mutation = match input.kind {
         Kind::RestoreHistory | Kind::DeleteHistory => {
+            text(&input.id, 256)?;
             if input.name.is_some() {
                 return Err(Status::InvalidArgument);
             }
@@ -162,14 +167,9 @@ pub(crate) fn mutate_entry_content_typed(
             }
         }
         Kind::RemoveAttachment => {
-            if input.index.is_some() {
-                return Err(Status::InvalidArgument);
-            }
-            let name = input.name.as_deref().ok_or(Status::InvalidArgument)?;
-            text(name, 4096)?;
             VaultMutation::RemoveAttachment {
                 id: &input.id,
-                name,
+                name: attachment_removal_name(input)?,
                 revision: expected_revision,
             }
         }

@@ -179,9 +179,7 @@ pub(super) fn stage_entry(
             if !seen.insert(*name) {
                 return Err(CoreError::InvalidArgument);
             }
-            if entry.attachment_data_by_name(name).is_none() {
-                return Err(CoreError::NotFound);
-            }
+            attachments::validate_removal(&entry, name)?;
         }
     }
     let attachment_bytes = remove_attachments.iter().try_fold(0usize, |total, name| {

@@ -61,6 +61,19 @@ pub(crate) fn text(value: &str, maximum: usize) -> Result<(), crate::Status> {
         Ok(())
     }
 }
+
+pub(crate) fn attachment_removal_name(
+    input: &BridgeEntryContentMutation,
+) -> Result<&str, crate::Status> {
+    use crate::Status;
+    text(&input.id, 256)?;
+    if input.index.is_some() {
+        return Err(Status::InvalidArgument);
+    }
+    let name = input.name.as_deref().ok_or(Status::InvalidArgument)?;
+    text(name, 4096)?;
+    Ok(name)
+}
 fn tags(values: &[String]) -> Result<(), crate::Status> {
     if values.len() > 64 || values.is_empty() {
         return Err(crate::Status::InvalidArgument);
@@ -282,6 +295,15 @@ impl WorkspaceMutation {
                         }
                     }
                 }
+            }
+            Self::Content(content) if content.kind == BridgeEntryContentMutationKind::RemoveAttachment => {
+                let name = attachment_removal_name(content).map_err(save_error)?;
+                let validate = || {
+                    crate::hosts().get(scope.host)?.validate_attachment_removal(
+                        token, revision, &content.id, name,
+                    )
+                };
+                revision = Some(validate().map_err(|error| save_error(error.into()))?);
             }
             _ => (),
         }
