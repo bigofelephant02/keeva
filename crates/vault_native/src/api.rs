@@ -1242,10 +1242,12 @@ pub async fn run_draft_workspace_commit(
     if retained.is_none() && !close().await {
         if crate::attachment_handoff::defer_close(retirement, Box::new(close)).is_err() {
             let _ = observe_session_mutation(host, session, epoch, None, true);
+            result.failure = Some("save_grant_unconfirmed".into());
+        } else {
+            result
+                .failure
+                .get_or_insert_with(|| "save_scope_unavailable".into());
         }
-        result
-            .failure
-            .get_or_insert_with(|| "save_scope_unavailable".into());
     }
     if !current().await || !crate::attachment_handoff::live(&retirement) {
         result.receipt = None;
@@ -6009,13 +6011,14 @@ pub fn classify_mutation_failure(accepted: bool, code: String) -> BridgeMutation
             "workspace_unconfirmed"
             | "mutation_unconfirmed"
             | "credential_unconfirmed"
+            | "save_grant_unconfirmed"
             | "core_14"
             | "core_15"
             | "core_255"
             | "bridge_unavailable",
         ) => K::SubmissionUnconfirmed,
         (_, "external_modification") => K::SourceConflict,
-        (true, "core_14") => K::RecoveryRequired,
+        (true, "core_14" | "save_grant_unconfirmed") => K::RecoveryRequired,
         (true, "core_15" | "save_unconfirmed") => K::AcceptedSaveUnconfirmed,
         (true, _) => K::AcceptedSaveFailed,
         _ => K::SubmissionFailed,

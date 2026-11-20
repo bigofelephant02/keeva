@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/application/draft_history.dart';
 import 'package:keeplune/application/draft_submission.dart';
@@ -94,6 +97,27 @@ class WorkspaceApi extends SyntheticRustApi {
   }) async {
     discarded = tokens;
   }
+}
+
+class _UnconfirmedDraftCleanupApi extends WorkspaceApi {
+  @override
+  Future<frb.BridgeDraftCommitResult> crateApiRunDraftWorkspaceCommit({
+    required frb.BridgeEditingSessionIdentity session,
+    required BigInt revision,
+    required frb.BridgeDraftWorkspaceSubmission draft,
+    frb.BridgeSafeSaveRequest? retained,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() current,
+  }) async => frb.BridgeDraftCommitResult(
+    unchanged: false,
+    receipt: frb.BridgeEntryWorkspaceResult(state: accepted, entryId: returnedId),
+    failure: 'save_grant_unconfirmed',
+  );
 }
 
 const session = BridgeUnlockState(
@@ -227,6 +251,35 @@ void main() {
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
     expect(api.calls, 1);
+  });
+  test('unconfirmed grant cleanup preserves acceptance and blocks persisting the draft', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _UnconfirmedDraftCleanupApi());
+    final coordinator = AcceptedMutationSaveCoordinator();
+    final accepted = <int>[];
+    Future<bool> save() => coordinator.run(
+      isCurrent: () => current,
+      execute: () async {
+        final receipt = await commitEntryWorkspace(
+          session, 7, draft(),
+          access: () => macosSafeWriteAccess,
+          isCurrent: () => current,
+          onCommitted: (value) => coordinator.recordAccepted(
+            value.revision,
+            onAccepted: accepted.add,
+          ),
+        );
+        return receipt?.revision;
+      },
+      save: (_) async => fail('an unconfirmed grant cannot write the draft'),
+    );
+    await expectLater(save(), throwsA(
+      isA<PlatformException>().having((error) => error.code, 'code', 'save_grant_unconfirmed'),
+    ));
+    expect(accepted, [8]);
+    expect(coordinator.pendingRevision, 8);
+    expect(coordinator.retryBlocked, isTrue);
+    expect(await save(), isFalse);
   });
   test(
     'transport diagnostics are hidden and mutation is not replayed',

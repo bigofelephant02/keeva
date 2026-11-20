@@ -650,6 +650,7 @@ class SyntheticRustApi implements RustLibApi {
       'workspace_unconfirmed' ||
           'mutation_unconfirmed' ||
           'credential_unconfirmed' ||
+          'save_grant_unconfirmed' ||
           'core_14' ||
           'core_15' ||
           'core_255' ||
@@ -657,7 +658,8 @@ class SyntheticRustApi implements RustLibApi {
     ) =>
       frb.BridgeMutationFailureKind.submissionUnconfirmed,
     (_, 'external_modification') => frb.BridgeMutationFailureKind.sourceConflict,
-    (true, 'core_14') => frb.BridgeMutationFailureKind.recoveryRequired,
+    (true, 'core_14' || 'save_grant_unconfirmed') =>
+      frb.BridgeMutationFailureKind.recoveryRequired,
     (true, 'core_15' || 'save_unconfirmed') =>
       frb.BridgeMutationFailureKind.acceptedSaveUnconfirmed,
     (true, _) => frb.BridgeMutationFailureKind.acceptedSaveFailed,

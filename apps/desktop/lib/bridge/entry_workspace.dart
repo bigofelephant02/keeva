@@ -80,15 +80,20 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
     );
   }
   _current(isCurrent);
-  if (result.receipt case final accepted?) {
-    final receipt = WorkspaceCommitReceipt(
-      accepted.state.revision.toInt(),
-      accepted.entryId,
-    );
-    // Rust keeps an accepted revision when closing its borrowed scope fails.
+  final accepted = result.receipt;
+  final receipt = accepted == null
+      ? null
+      : WorkspaceCommitReceipt(accepted.state.revision.toInt(), accepted.entryId);
+  if (receipt != null) {
     onCommitted?.call(receipt);
-    return receipt;
   }
+  if (result.failure == 'save_grant_unconfirmed') {
+    throw PlatformException(
+      code: 'save_grant_unconfirmed',
+      message: '无法确认编辑授权已撤销，请重新打开密码库核对。',
+    );
+  }
+  if (receipt != null) return receipt;
   if (result.unchanged) return null;
   if (result.grantError case final issue?) {
     if (issue == frb.BridgeWorkspaceGrantError.unavailable &&
