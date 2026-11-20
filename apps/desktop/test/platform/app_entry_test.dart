@@ -40,6 +40,10 @@ class _StartupPreferences implements PreferenceStorage {
   @override
   Future<BridgeSafeSavePolicy> readSavePolicy() async =>
       const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12);
+
+  @override
+  Future<int> idleLockRemainingMs(int elapsedMs) async =>
+      (300000 - elapsedMs).clamp(0, 300000).toInt();
 }
 
 void main() {

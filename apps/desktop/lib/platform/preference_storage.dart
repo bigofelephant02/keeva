@@ -13,6 +13,7 @@ abstract interface class PreferenceStorage implements PreferenceReader {
   Future<Map<String, dynamic>> write(Map<String, dynamic> value);
 
   Future<core.BridgeSafeSavePolicy> readSavePolicy();
+  Future<int> idleLockRemainingMs(int elapsedMs);
 }
 
 Future<T> _requirePreferenceStorage<T>(
@@ -152,6 +153,23 @@ class RustPreferenceStorage implements PreferenceStorage {
   @override
   Future<core.BridgeSafeSavePolicy> readSavePolicy() async {
     return core.readApplicationSavePolicy(directory: await directory());
+  }
+
+  @override
+  Future<int> idleLockRemainingMs(int elapsedMs) async {
+    final budget = core.idleLockReadBudget();
+    Future<int> read() async => core.idleLockRemainingMs(
+      directory: await directory(),
+      elapsedMs: elapsedMs,
+    );
+    try {
+      return await read().timeout(
+        Duration(milliseconds: budget.maxWaitMs),
+        onTimeout: () => budget.unavailableRemainingMs,
+      );
+    } catch (_) {
+      return budget.unavailableRemainingMs;
+    }
   }
 
   Future<({Map<String, dynamic> value, bool confirmed})> _readSnapshot(

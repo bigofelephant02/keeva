@@ -48,7 +48,8 @@ void main() {
         accessPage: (_) => const Text('解锁密码库'),
         workspaceSessionKey: session == null ? null : ValueKey(session),
         workspace: session == null ? null : const Center(child: Text('工作区')),
-        idleLockAfter: const Duration(seconds: 5),
+        readIdleRemainingMs: (elapsed) async =>
+            (5000 - elapsed).clamp(0, 5000).toInt(),
       ),
     ));
 
@@ -77,20 +78,25 @@ void main() {
     final commands = ActionRegistry({
       AppCommand.lock: CommandBinding(enabled: () => true, execute: () { locks++; }),
     });
-    Future<void> show(int seconds) => tester.pumpWidget(MaterialApp(
+    final timeout = ValueNotifier(10000);
+    addTearDown(timeout.dispose);
+    Future<int> remaining(int elapsed) async =>
+        (timeout.value - elapsed).clamp(0, timeout.value).toInt();
+    await tester.pumpWidget(MaterialApp(
       home: VaultSessionSurface(
         commands: commands,
         useMetaForShortcuts: false,
         accessPage: (_) => const Text('解锁密码库'),
         workspaceSessionKey: const ValueKey('selected'),
         workspace: const Text('工作区'),
-        idleLockAfter: Duration(seconds: seconds),
+        readIdleRemainingMs: remaining,
+        idlePolicyChanges: timeout,
       ),
     ));
 
-    await show(10);
     await tester.pump(const Duration(seconds: 4));
-    await show(5);
+    timeout.value = 5000;
+    await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(locks, 1);
   });

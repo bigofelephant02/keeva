@@ -2,7 +2,7 @@ use crate::{
     api::{
         BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgePreferenceEffect,
         BridgePreferenceReadPurpose, BridgePreferenceSnapshot, BridgeReadError as Error,
-        BridgeSafeSavePolicy,
+        BridgeIdleLockReadBudget, BridgeSafeSavePolicy,
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
@@ -64,7 +64,7 @@ impl PendingEffects {
     }
 }
 
-/// The caller holds the preferences file lock.
+/// Each read sees an atomic snapshot. Read-modify-write callers hold the preferences lock.
 pub(crate) fn read_stored(directory: &Path) -> Result<Option<StoredPreferences>, Error> {
     let stored = read::<StoredPreferences>(directory, INDEX, false)?;
     if stored.as_ref().is_some_and(|stored| !valid(&stored.value)) {
@@ -80,6 +80,23 @@ pub(crate) fn read_save_policy(directory: &Path) -> Result<BridgeSafeSavePolicy,
         automatic_enabled: value.backup_enabled,
         retention_limit: value.backup_limit,
     })
+}
+
+pub(crate) fn idle_remaining_ms(directory: &Path, elapsed_ms: u32) -> u32 {
+    // The record is replaced atomically. A lock-free reader sees a complete
+    // snapshot and does not wait for settings or navigation writers.
+    read_stored(directory).ok().flatten().map_or(
+        idle_lock_read_budget().unavailable_remaining_ms,
+        |stored| (stored.value.idle_minutes * 60_000).saturating_sub(elapsed_ms),
+    )
+}
+
+pub(crate) fn idle_lock_read_budget() -> BridgeIdleLockReadBudget {
+    // An unavailable policy cannot extend the life of an unlocked session.
+    BridgeIdleLockReadBudget {
+        max_wait_ms: 1000,
+        unavailable_remaining_ms: 0,
+    }
 }
 
 fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
@@ -436,9 +453,11 @@ mod tests {
         let path = root.path();
         load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
         assert!(read_save_policy(path).unwrap().automatic_enabled);
+        assert_eq!(idle_remaining_ms(path, 60_000), 240_000);
         let expected = Preferences {
             backup_enabled: false,
             backup_limit: 3,
+            idle_minutes: 1,
             ..Preferences::default()
         };
         let calls = Cell::new(0);
@@ -464,6 +483,9 @@ mod tests {
         let policy = read_save_policy(path).unwrap();
         assert!(!policy.automatic_enabled);
         assert_eq!(policy.retention_limit, 3);
+        let _writer = lock(path, LOCK).unwrap();
+        assert_eq!(idle_remaining_ms(path, 60_000), 0);
+        assert_eq!(idle_remaining_ms(&path.join("unavailable"), 0), 0);
     }
 
     #[test]

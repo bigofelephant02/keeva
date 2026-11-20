@@ -5226,11 +5226,20 @@ pub fn adopt_vault_source(
         .map_err(BridgeReadError::from)
 }
 
-/// The UI schedules a wake-up and supplies the monotonic elapsed time. Zero
-/// means the current workspace has reached its configured lock threshold.
+/// The UI supplies elapsed time since the last activity and schedules the next
+/// wake-up. Rust returns zero when the window must lock.
+pub async fn idle_lock_remaining_ms(directory: String, elapsed_ms: u32) -> u32 {
+    super::app_preferences::idle_remaining_ms(std::path::Path::new(&directory), elapsed_ms)
+}
+
+pub struct BridgeIdleLockReadBudget {
+    pub max_wait_ms: u32,
+    pub unavailable_remaining_ms: u32,
+}
+
 #[flutter_rust_bridge::frb(sync)]
-pub fn idle_lock_remaining_ms(elapsed_ms: u32, timeout_ms: u32) -> u32 {
-    timeout_ms.saturating_sub(elapsed_ms)
+pub fn idle_lock_read_budget() -> BridgeIdleLockReadBudget {
+    super::app_preferences::idle_lock_read_budget()
 }
 
 pub fn open_document_source(

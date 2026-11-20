@@ -1242,13 +1242,18 @@ void adoptVaultSource({
   previousHost: previousHost,
 );
 
-/// The UI schedules a wake-up and supplies the monotonic elapsed time. Zero
-/// means the current workspace has reached its configured lock threshold.
-int idleLockRemainingMs({required int elapsedMs, required int timeoutMs}) =>
-    RustLib.instance.api.crateApiIdleLockRemainingMs(
-      elapsedMs: elapsedMs,
-      timeoutMs: timeoutMs,
-    );
+/// The UI supplies elapsed time since the last activity and schedules the next
+/// wake-up. Rust returns zero when the window must lock.
+Future<int> idleLockRemainingMs({
+  required String directory,
+  required int elapsedMs,
+}) => RustLib.instance.api.crateApiIdleLockRemainingMs(
+  directory: directory,
+  elapsedMs: elapsedMs,
+);
+
+BridgeIdleLockReadBudget idleLockReadBudget() =>
+    RustLib.instance.api.crateApiIdleLockReadBudget();
 
 Future<BigInt> openDocumentSource({
   required BigInt hostHandle,
@@ -3881,6 +3886,27 @@ class BridgeHostState {
           runtimeType == other.runtimeType &&
           generation == other.generation &&
           sessions == other.sessions;
+}
+
+class BridgeIdleLockReadBudget {
+  final int maxWaitMs;
+  final int unavailableRemainingMs;
+
+  const BridgeIdleLockReadBudget({
+    required this.maxWaitMs,
+    required this.unavailableRemainingMs,
+  });
+
+  @override
+  int get hashCode => maxWaitMs.hashCode ^ unavailableRemainingMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeIdleLockReadBudget &&
+          runtimeType == other.runtimeType &&
+          maxWaitMs == other.maxWaitMs &&
+          unavailableRemainingMs == other.unavailableRemainingMs;
 }
 
 enum BridgeInputCheck {

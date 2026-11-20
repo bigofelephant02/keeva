@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier, Listenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,10 +19,15 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   int revision = 0;
   late final Future<Object?> _loadFailure;
   bool _startupConfirmed = true;
+  final _policyChanges = ChangeNotifier();
+  Listenable get policyChanges => _policyChanges;
 
   @override
   AppPreferences build() {
-    ref.onDispose(() => disposed = true);
+    ref.onDispose(() {
+      disposed = true;
+      _policyChanges.dispose();
+    });
     _loadFailure = Future<Object?>.microtask(_load);
     return const AppPreferences();
   }
@@ -92,11 +98,19 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     return _storage.readSavePolicy();
   }
 
+  Future<int> idleLockRemainingMs(int elapsedMs) =>
+      _storage.idleLockRemainingMs(elapsedMs);
+
   Future<AppPreferences> save(AppPreferences value) async {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final receipt = await port.write(value.toMap());
+    final Map<String, dynamic> receipt;
+    try {
+      receipt = await port.write(value.toMap());
+    } finally {
+      if (!disposed) _policyChanges.notifyListeners();
+    }
     final saved = AppPreferences.decodeStored(receipt);
     if (!disposed && started == revision) {
       _startupConfirmed = true;

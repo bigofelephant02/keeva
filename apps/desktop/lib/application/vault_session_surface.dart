@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show Listenable, ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
@@ -12,7 +12,6 @@ import '../entry_theme.dart';
 import '../keelune_theme.dart';
 import '../platform/contracts.dart' show WindowActivity;
 import '../platform/protected_clipboard.dart' show ClipboardNotice;
-import '../src/rust/api.dart' show idleLockRemainingMs;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
 
@@ -39,7 +38,8 @@ class VaultSessionSurface extends StatefulWidget {
     this.systemLockEvents,
     this.inputActivity,
     this.activitySession,
-    this.idleLockAfter,
+    this.readIdleRemainingMs,
+    this.idlePolicyChanges,
     this.onWindowEvent,
     this.onResume,
     this.clipboardNotice,
@@ -56,7 +56,8 @@ class VaultSessionSurface extends StatefulWidget {
   final Stream<Object?>? systemLockEvents;
   final Stream<WindowActivity>? inputActivity;
   final WindowActivity? activitySession;
-  final Duration? idleLockAfter;
+  final Future<int> Function(int elapsedMs)? readIdleRemainingMs;
+  final Listenable? idlePolicyChanges;
   final ValueChanged<VaultWindowEvent>? onWindowEvent;
   final VoidCallback? onResume;
   final ValueListenable<ClipboardNotice?>? clipboardNotice;
@@ -72,8 +73,11 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   int _systemLockSubscription = 0;
   Timer? _idleTimer;
   final _idleElapsed = clock.stopwatch();
+  int _idleCheck = 0;
+  int _activityRevision = 0;
+  bool _checkingIdle = false;
 
-  bool get _observesIdle => widget.idleLockAfter != null && widget.workspace != null;
+  bool get _observesIdle => widget.readIdleRemainingMs != null && widget.workspace != null;
 
   void _subscribeToActivity() {
     _inputActivity = widget.inputActivity?.listen((activity) {
@@ -83,32 +87,45 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     });
   }
 
-  void _resetIdleTimer() {
+  void _resetIdleTimer({bool rearm = false}) {
+    _activityRevision++;
     _idleElapsed
       ..stop()
       ..reset();
     if (_observesIdle) _idleElapsed.start();
-    _scheduleIdleLock();
+    if (rearm || (_idleTimer == null && !_checkingIdle)) _scheduleIdleLock();
   }
 
   void _scheduleIdleLock() {
+    final check = ++_idleCheck;
     _idleTimer?.cancel();
+    _idleTimer = null;
+    _checkingIdle = false;
     if (!_observesIdle) return;
-    final timeoutMs = widget.idleLockAfter!.inMilliseconds;
-    _idleTimer = Timer(Duration(milliseconds: _idleRemainingMs(timeoutMs)), () {
-      if (!mounted || !_observesIdle) return;
-      if (_idleRemainingMs(timeoutMs) == 0) {
-        unawaited(widget.commands.invoke(AppCommand.lock));
-      } else {
-        _scheduleIdleLock();
+    _checkingIdle = true;
+    final activity = _activityRevision;
+    final elapsed = _idleElapsed.elapsedMilliseconds.clamp(0, 0xffffffff).toInt();
+    unawaited(() async {
+      final int remaining;
+      try {
+        remaining = await widget.readIdleRemainingMs!(elapsed);
+      } finally {
+        if (check == _idleCheck) _checkingIdle = false;
       }
-    });
+      if (!mounted || check != _idleCheck) return;
+      if (activity != _activityRevision) {
+        _scheduleIdleLock();
+      } else if (remaining == 0) {
+        await widget.commands.invoke(AppCommand.lock);
+      } else {
+        final lookupMs = _idleElapsed.elapsedMilliseconds - elapsed;
+        _idleTimer = Timer(
+          Duration(milliseconds: (remaining - lookupMs).clamp(0, remaining).toInt()),
+          _scheduleIdleLock,
+        );
+      }
+    }());
   }
-
-  int _idleRemainingMs(int timeoutMs) => idleLockRemainingMs(
-    elapsedMs: _idleElapsed.elapsedMilliseconds.clamp(0, 0xffffffff),
-    timeoutMs: timeoutMs,
-  );
 
   void _pointerActivity(PointerEvent event) {
     if (event is PointerDownEvent ||
@@ -147,6 +164,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     WidgetsBinding.instance.addObserver(this);
     _subscribe();
     _subscribeToActivity();
+    widget.idlePolicyChanges?.addListener(_scheduleIdleLock);
     if (_observesIdle) _observeIdle(true);
     _resetIdleTimer();
     if (widget.workspaceBusy) _focusLockShortcut();
@@ -197,12 +215,17 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   @override
   void didUpdateWidget(VaultSessionSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final observedIdle = oldWidget.idleLockAfter != null && oldWidget.workspace != null;
+    final observedIdle = oldWidget.readIdleRemainingMs != null && oldWidget.workspace != null;
     if (observedIdle != _observesIdle) _observeIdle(_observesIdle);
     if (observedIdle != _observesIdle ||
         oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
-      _resetIdleTimer();
-    } else if (oldWidget.idleLockAfter != widget.idleLockAfter) {
+      _resetIdleTimer(rearm: true);
+    } else if (oldWidget.readIdleRemainingMs != widget.readIdleRemainingMs) {
+      _scheduleIdleLock();
+    }
+    if (oldWidget.idlePolicyChanges != widget.idlePolicyChanges) {
+      oldWidget.idlePolicyChanges?.removeListener(_scheduleIdleLock);
+      widget.idlePolicyChanges?.addListener(_scheduleIdleLock);
       _scheduleIdleLock();
     }
     if (oldWidget.workspaceSessionKey != widget.workspaceSessionKey) {
@@ -247,6 +270,7 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (_observesIdle) _observeIdle(false);
+    widget.idlePolicyChanges?.removeListener(_scheduleIdleLock);
     _idleTimer?.cancel();
     _systemLockSubscription++;
     unawaited(_systemLocks?.cancel());

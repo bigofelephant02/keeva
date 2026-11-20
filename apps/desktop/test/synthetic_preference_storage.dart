@@ -23,6 +23,13 @@ class SyntheticPreferenceStorage implements PreferenceStorage {
   }
 
   @override
+  Future<int> idleLockRemainingMs(int elapsedMs) async {
+    final stored = await read();
+    final timeout = Duration(minutes: stored['idleMinutes'] as int? ?? 5).inMilliseconds;
+    return (timeout - elapsedMs).clamp(0, timeout).toInt();
+  }
+
+  @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
     final payload = jsonEncode(value);
     if (await channel.invokeMethod<String>('writePreferences', payload) !=

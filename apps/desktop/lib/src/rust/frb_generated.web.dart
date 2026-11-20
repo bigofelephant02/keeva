@@ -1091,6 +1091,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeHostState dco_decode_bridge_host_state(dynamic raw);
 
   @protected
+  BridgeIdleLockReadBudget dco_decode_bridge_idle_lock_read_budget(dynamic raw);
+
+  @protected
   BridgeInputCheck dco_decode_bridge_input_check(dynamic raw);
 
   @protected
@@ -2632,6 +2635,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHostState sse_decode_bridge_host_state(SseDeserializer deserializer);
+
+  @protected
+  BridgeIdleLockReadBudget sse_decode_bridge_idle_lock_read_budget(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeInputCheck sse_decode_bridge_input_check(SseDeserializer deserializer);
@@ -4913,6 +4921,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_host_state(
     BridgeHostState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_idle_lock_read_budget(
+    BridgeIdleLockReadBudget self,
     SseSerializer serializer,
   );
 

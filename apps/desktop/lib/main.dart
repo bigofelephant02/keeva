@@ -4651,7 +4651,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               handle: activitySession.handle,
               epoch: activitySession.epoch,
             ),
-      idleLockAfter: Duration(minutes: ref.watch(appPreferencesProvider).idleMinutes),
+      readIdleRemainingMs: ref.read(appPreferencesProvider.notifier).idleLockRemainingMs,
+      idlePolicyChanges: ref.read(appPreferencesProvider.notifier).policyChanges,
       onWindowEvent: dispatchWindowEvent,
       onResume: () {
         unawaited(synchronize());
