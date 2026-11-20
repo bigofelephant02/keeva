@@ -418,9 +418,15 @@ where
     if !dirty {
         return Ok(Outcome::Complete);
     }
+    if session_save_conflicted(host, session, epoch)? {
+        return Ok(Outcome::Conflict);
+    }
     let outcome = save(revision).await;
     if !current().await {
         return Ok(Outcome::Cancelled);
+    }
+    if outcome == Outcome::Failed && session_save_conflicted(host, session, epoch)? {
+        return Ok(Outcome::Conflict);
     }
     if outcome == Outcome::Complete {
         let saved = query_session_write_state(host, session, epoch)?;

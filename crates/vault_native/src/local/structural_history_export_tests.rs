@@ -850,6 +850,38 @@ fn verified_structural_commits_survive_transport_failure_and_same_revision_retry
 }
 
 #[test]
+fn pending_save_routes_external_conflict_without_attempting_to_write() {
+    use crate::api::{BridgeEditingSessionIdentity, BridgeSubmittedSaveResult, finish_submitted_save};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let (bytes, targets) = seed();
+    let f = Fixture::new(&bytes);
+    let revision = stage(&f, &targets, "entry_move");
+    let context = f.owner();
+    context.host.record_save_conflict(context.token).unwrap();
+    let result = futures::executor::block_on(finish_submitted_save(
+        Some(BridgeEditingSessionIdentity {
+            host: f.request().host_handle,
+            session: context.token.handle,
+            epoch: context.token.epoch,
+        }),
+        true,
+        Some(revision),
+        None,
+        |state| Box::pin(async move {
+            assert!(state.dirty);
+            true
+        }),
+        |_| panic!("a recorded conflict must not retry the save"),
+        || Box::pin(async { true }),
+        || Box::pin(async { true }),
+    )).unwrap();
+    assert!(matches!(result, BridgeSubmittedSaveResult::Cancelled));
+    assert!(f.bytes() == bytes);
+    assert_eq!(context.host.session_revision(context.token).unwrap(), revision);
+}
+
+#[test]
 fn clean_confirmation_rejects_external_cipher_change_and_newer_candidate() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

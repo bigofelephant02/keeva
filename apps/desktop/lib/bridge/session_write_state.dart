@@ -153,6 +153,11 @@ Future<bool> finishSubmittedWindowSave({
       case frb.BridgeSubmittedSaveResult.complete: return current();
       case frb.BridgeSubmittedSaveResult.cancelled: return false;
       case frb.BridgeSubmittedSaveResult.conflict:
+        if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+        throw PlatformException(
+          code: 'external_modification',
+          message: '密码库文件已改变，不能覆盖，请处理保存冲突。',
+        );
       case frb.BridgeSubmittedSaveResult.failed:
         if (failure != null) Error.throwWithStackTrace(failure!, trace!);
         throw PlatformException(code: 'core_15', message: '无法确认修改已保存，请重新打开核对。');

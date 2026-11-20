@@ -3634,8 +3634,16 @@ class SyntheticRustApi implements RustLibApi {
     if (state.needsRecovery || recoveryCanRenew != null &&
         (!state.dirty || !(state.canSave || recoveryCanRenew))) throw frb.BridgeReadError.recoveryRequired;
     if (!state.dirty) return frb.BridgeSubmittedSaveResult.complete;
-    final result = await save(state.revision);
+    final result = crateApiSessionSaveConflicted(host: host, session: session, epoch: epoch)
+        ? frb.BridgeSubmittedSaveResult.conflict
+        : await save(state.revision);
     if (!await isCurrent()) return frb.BridgeSubmittedSaveResult.cancelled;
+    if (result == frb.BridgeSubmittedSaveResult.failed &&
+        crateApiSessionSaveConflicted(host: host, session: session, epoch: epoch)) {
+      return await conflict()
+          ? frb.BridgeSubmittedSaveResult.cancelled
+          : frb.BridgeSubmittedSaveResult.conflict;
+    }
     if (result == frb.BridgeSubmittedSaveResult.complete) {
       final persisted = await crateApiQuerySessionWriteState(
         hostHandle: host, sessionHandle: session, epoch: epoch,
@@ -3857,6 +3865,9 @@ class SyntheticRustApi implements RustLibApi {
     final outcome = await crateApiFinishSubmittedSave(scope: scope, workspaceAvailable: true,
         expectedRevision: revision, observe: observe, save: save, conflict: () => false, isCurrent: isCurrent);
     if (outcome == frb.BridgeSubmittedSaveResult.cancelled) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    if (outcome == frb.BridgeSubmittedSaveResult.conflict) {
+      throw frb.BridgeWorkspaceGrantError.externalModification;
+    }
     if (outcome != frb.BridgeSubmittedSaveResult.complete) return frb.BridgeAttachmentChangeOutcome.saveFailed;
     try {
       await _prepareWorkspaceMutation(hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
@@ -3869,6 +3880,14 @@ class SyntheticRustApi implements RustLibApi {
       rethrow;
     }
     if (!await isCurrent()) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    final state = await crateApiQueryCleanSessionWriteState(
+      hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+      expectedRevision: revision, requireWriter: true,
+    );
+    if (!await observe(state) || !await isCurrent()) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    if (crateApiSessionSaveConflicted(host: scope.host, session: scope.session, epoch: scope.epoch)) {
+      throw frb.BridgeWorkspaceGrantError.externalModification;
+    }
     final result = await submit();
     return await isCurrent() ? result : frb.BridgeAttachmentChangeOutcome.cancelled;
   }
@@ -4098,7 +4117,13 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<String?> Function(BigInt, bool) closeGrant,
     required FutureOr<bool> Function() isCurrent,
   }) async {
+    void checkConflict() {
+      if (crateApiSessionSaveConflicted(host: hostHandle, session: sessionHandle, epoch: epoch)) {
+        throw frb.BridgeWorkspaceGrantError.externalModification;
+      }
+    }
     if (!await isCurrent()) throw frb.BridgeWorkspaceGrantError.revoked;
+    checkConflict();
     final state = await crateApiQuerySessionWriteState(
       hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
     );
@@ -4118,6 +4143,7 @@ class SyntheticRustApi implements RustLibApi {
       if (!granted) throw frb.BridgeWorkspaceGrantError.denied;
     }
     if (!await isCurrent()) throw frb.BridgeWorkspaceGrantError.revoked;
+    checkConflict();
     return (revision: state.revision, newlyObservedWritable: selection == null ? null : true);
   }
 

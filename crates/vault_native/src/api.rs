@@ -564,17 +564,6 @@ pub async fn run_workspace_mutation(
             return result;
         }
     };
-    match session_save_conflicted(host, session, epoch) {
-        Ok(false) => (),
-        Ok(true) => {
-            result.grant_error = Some(BridgeWorkspaceGrantError::ExternalModification);
-            return result;
-        }
-        Err(error) => {
-            result.grant_error = Some(error.into());
-            return result;
-        }
-    }
     let grant = match prepare_workspace_mutation(
         host,
         session,
@@ -639,6 +628,13 @@ async fn prepare_workspace_mutation(
 ) -> Result<WorkspaceWriteGrant, BridgeWorkspaceGrantError> {
     use BridgeWorkspaceGrantError as Error;
     if !is_current().await { return Err(Error::Revoked); }
+    let check_conflict = || {
+        if session_save_conflicted(host_handle, session_handle, epoch)? {
+            return Err(Error::ExternalModification);
+        }
+        Ok(())
+    };
+    check_conflict()?;
     let mut state = query_session_write_state(host_handle, session_handle, epoch).map_err(Error::from)?;
     if state.needs_recovery { return Err(Error::Recovery); }
     let can_renew = selection.is_some();
@@ -658,6 +654,7 @@ async fn prepare_workspace_mutation(
             .map_err(Error::from)?;
     }
     if !is_current().await { return Err(Error::Revoked); }
+    check_conflict()?;
     Ok(WorkspaceWriteGrant { revision: state.revision, newly_observed_writable: can_renew.then_some(state.can_save) })
 }
 
@@ -1231,17 +1228,6 @@ pub async fn run_draft_workspace_commit(
         result.failure = Some("attachment_unavailable".into());
         return result;
     }
-    match session_save_conflicted(host, session, epoch) {
-        Ok(false) => (),
-        Ok(true) => {
-            result.grant_error = Some(BridgeWorkspaceGrantError::ExternalModification);
-            return result;
-        }
-        Err(issue) => {
-            result.grant_error = Some(issue.into());
-            return result;
-        }
-    }
     if let Err(issue) = prepare_workspace_mutation(
         host,
         session,
@@ -1450,9 +1436,6 @@ impl BridgeAttachmentHandoff {
         owner.bind_scope(scope)?;
         if owner.is_retired() || owner.scope_close.is_some() || !current().await {
             return Err(BridgeWorkspaceGrantError::Revoked);
-        }
-        if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
-            return Err(BridgeWorkspaceGrantError::ExternalModification);
         }
         prepare_workspace_mutation(
             scope.host,
@@ -6510,8 +6493,12 @@ impl BridgeMutationCoordinator {
                 &is_current,
             )
             .await?;
-            if outcome != BridgeSubmittedSaveResult::Complete {
-                return Ok(incomplete());
+            match outcome {
+                BridgeSubmittedSaveResult::Complete => (),
+                BridgeSubmittedSaveResult::Conflict => return Ok(external_change()),
+                BridgeSubmittedSaveResult::Cancelled | BridgeSubmittedSaveResult::Failed => {
+                    return Ok(incomplete());
+                }
             }
         }
         let expected = pending.unwrap_or(target.revision);
@@ -6929,9 +6916,8 @@ pub async fn run_attachment_change(
     .await?
     {
         BridgeSubmittedSaveResult::Cancelled => return Ok(Outcome::Cancelled),
-        BridgeSubmittedSaveResult::Failed | BridgeSubmittedSaveResult::Conflict => {
-            return Ok(Outcome::SaveFailed);
-        }
+        BridgeSubmittedSaveResult::Conflict => return Err(BridgeWorkspaceGrantError::ExternalModification),
+        BridgeSubmittedSaveResult::Failed => return Ok(Outcome::SaveFailed),
         BridgeSubmittedSaveResult::Complete => (),
     }
     match prepare_workspace_mutation(
@@ -6967,6 +6953,9 @@ pub async fn run_attachment_change(
     )?;
     if !observe(state).await || !is_current().await {
         return Ok(Outcome::Cancelled);
+    }
+    if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
+        return Err(BridgeWorkspaceGrantError::ExternalModification);
     }
     let result = submit().await;
     Ok(if is_current().await {

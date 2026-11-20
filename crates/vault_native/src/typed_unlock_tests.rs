@@ -916,6 +916,34 @@ fn recorded_source_conflict_stops_history_before_authorization_or_save() {
 }
 
 #[test]
+fn attachment_change_checks_external_conflict_after_session_observation() {
+    use crate::api::{BridgeEditingSessionIdentity, BridgeWorkspaceGrantError, run_attachment_change};
+    use std::future::ready;
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let revision = fixture.host.session_revision(token).unwrap();
+    let outcome = ready_future(run_attachment_change(
+        BridgeEditingSessionIdentity { host: fixture.owner, session: token.handle, epoch: token.epoch },
+        revision,
+        Some("synthetic-selection".into()),
+        |_| {
+            fixture.host.record_save_conflict(token).unwrap();
+            Box::pin(ready(true))
+        },
+        |_| panic!("the clean session has no pending save"),
+        |_| panic!("a conflicted attachment change must not renew the writer"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to release"),
+        || panic!("a conflicted attachment change must not dispatch"),
+        || Box::pin(ready(true)),
+    ));
+    assert!(matches!(outcome, Err(BridgeWorkspaceGrantError::ExternalModification)));
+}
+
+#[test]
 fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use crate::api::BridgeWindowLockOutcome;
     use std::cell::Cell;
