@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -345419702;
+  int get rustContentHash => -725355377;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -148,11 +148,6 @@ abstract class RustLibApi extends BaseApi {
     required FutureOr<bool> Function() present,
   });
 
-  void crateApiBridgeDocumentSourceOwnerClose({
-    required BridgeDocumentSourceOwner that,
-    required BigInt host,
-  });
-
   BridgeCreationForm crateApiBridgeDocumentSourceOwnerCreationForm({
     required BridgeDocumentSourceOwner that,
   });
@@ -175,6 +170,19 @@ abstract class RustLibApi extends BaseApi {
 
   void crateApiBridgeDocumentSourceOwnerRetry({
     required BridgeDocumentSourceOwner that,
+  });
+
+  Future<BridgeUnlockWorkflowResult>
+  crateApiBridgeDocumentSourceOwnerRunUnlockWorkflow({
+    required BridgeDocumentSourceOwner that,
+    required BridgeWindowSelection window,
+    required bool usingPassword,
+    required FutureOr<BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<BridgeUnlockStepResult> Function(BridgeUnlockStep)
+    perform,
+    required FutureOr<bool> Function() isCurrent,
   });
 
   BridgeSelectionRetirements
@@ -2138,39 +2146,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  void crateApiBridgeDocumentSourceOwnerClose({
-    required BridgeDocumentSourceOwner that,
-    required BigInt host,
-  }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwner(
-            that,
-            serializer,
-          );
-          sse_encode_u_64(host, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_unit,
-          decodeErrorData: sse_decode_bridge_read_error,
-        ),
-        constMeta: kCrateApiBridgeDocumentSourceOwnerCloseConstMeta,
-        argValues: [that, host],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiBridgeDocumentSourceOwnerCloseConstMeta =>
-      const TaskConstMeta(
-        debugName: "BridgeDocumentSourceOwner_close",
-        argNames: ["that", "host"],
-      );
-
-  @override
   BridgeCreationForm crateApiBridgeDocumentSourceOwnerCreationForm({
     required BridgeDocumentSourceOwner that,
   }) {
@@ -2182,7 +2157,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -2214,7 +2189,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_bridge_document_source,
@@ -2239,7 +2214,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -2292,7 +2267,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             releaseCreation,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -2340,7 +2315,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             that,
             serializer,
           );
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -2357,6 +2332,95 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "BridgeDocumentSourceOwner_retry",
         argNames: ["that"],
+      );
+
+  @override
+  Future<BridgeUnlockWorkflowResult>
+  crateApiBridgeDocumentSourceOwnerRunUnlockWorkflow({
+    required BridgeDocumentSourceOwner that,
+    required BridgeWindowSelection window,
+    required bool usingPassword,
+    required FutureOr<BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<BridgeUnlockStepResult> Function(BridgeUnlockStep)
+    perform,
+    required FutureOr<bool> Function() isCurrent,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeDocumentSourceOwner(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+            window,
+            serializer,
+          );
+          sse_encode_bool(usingPassword, serializer);
+          sse_encode_DartFn_Inputs__Output_bridge_unlock_preflight_AnyhowException(
+            refreshSource,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_bridge_unlock_preflight_AnyhowException(
+            prepareSource,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recovery_disposition_AnyhowException(
+            readRecovery,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_bridge_unlock_step_Output_bridge_unlock_step_result_AnyhowException(
+            perform,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+            isCurrent,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bridge_unlock_workflow_result,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiBridgeDocumentSourceOwnerRunUnlockWorkflowConstMeta,
+        argValues: [
+          that,
+          window,
+          usingPassword,
+          refreshSource,
+          prepareSource,
+          readRecovery,
+          perform,
+          isCurrent,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiBridgeDocumentSourceOwnerRunUnlockWorkflowConstMeta =>
+      const TaskConstMeta(
+        debugName: "BridgeDocumentSourceOwner_run_unlock_workflow",
+        argNames: [
+          "that",
+          "window",
+          "usingPassword",
+          "refreshSource",
+          "prepareSource",
+          "readRecovery",
+          "perform",
+          "isCurrent",
+        ],
       );
 
   @override
@@ -27409,9 +27473,6 @@ class BridgeDocumentSourceOwnerImpl extends RustOpaque
     present: present,
   );
 
-  void close({required BigInt host}) => RustLib.instance.api
-      .crateApiBridgeDocumentSourceOwnerClose(that: this, host: host);
-
   BridgeCreationForm creationForm() => RustLib.instance.api
       .crateApiBridgeDocumentSourceOwnerCreationForm(that: this);
 
@@ -27437,6 +27498,26 @@ class BridgeDocumentSourceOwnerImpl extends RustOpaque
 
   void retry() =>
       RustLib.instance.api.crateApiBridgeDocumentSourceOwnerRetry(that: this);
+
+  Future<BridgeUnlockWorkflowResult> runUnlockWorkflow({
+    required BridgeWindowSelection window,
+    required bool usingPassword,
+    required FutureOr<BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<BridgeUnlockStepResult> Function(BridgeUnlockStep)
+    perform,
+    required FutureOr<bool> Function() isCurrent,
+  }) => RustLib.instance.api.crateApiBridgeDocumentSourceOwnerRunUnlockWorkflow(
+    that: this,
+    window: window,
+    usingPassword: usingPassword,
+    refreshSource: refreshSource,
+    prepareSource: prepareSource,
+    readRecovery: readRecovery,
+    perform: perform,
+    isCurrent: isCurrent,
+  );
 
   BridgeSelectionRetirements selectionRetirements() => RustLib.instance.api
       .crateApiBridgeDocumentSourceOwnerSelectionRetirements(that: this);

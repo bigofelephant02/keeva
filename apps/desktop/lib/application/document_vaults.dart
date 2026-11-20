@@ -395,14 +395,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }) async {
     final recovery = files.requireRecoveryRead();
     final cleanup = files.recoveryCleanup;
-    void closePreparedSource(({BigInt host, BigInt source, String selection}) prepared) {
-      if (_adoptedSource != prepared) return;
-      _windowSession.withdrawFailedUnlockSource(
-        host: prepared.host.toInt(),
-        selection: prepared.selection,
-        closeSource: () => _sourceOwner.close(host: prepared.host),
-      );
-    }
     final authorization = editingAuthorizationAccess;
     final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
       return RustVaultWorkspaceAccess(
@@ -426,6 +418,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     final initialize = initializeWorkspace;
     return _windowSession.unlockWorkspace(
       usingPassword: password != null,
+      document: _sourceOwner,
       isCurrent: isCurrent,
       refreshSource: refreshSource,
       prepareSource: (selection, current) async {
@@ -446,7 +439,6 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           prepareQuickMetadata: readQuick == null ? null : () async {
             await readQuick(selection);
           },
-          closeSource: () => closePreparedSource(prepared),
           bindWriter: (receipt, route) {
             final saveAccess = route == VaultUnlockRoute.resumeSubmittedSave
                 ? recoverySaveAccess
@@ -457,7 +449,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
                 : () => saveAccess(writer);
           },
           bindWorkspace: bindWorkspace,
-          rejectUnlock: (_) async => closePreparedSource(prepared),
+          rejectUnlock: null,
           authorizeRecovery: null,
           authenticateRecovery: password == null ? null : (selection, current) {
             if (recoverySaveAccess == null) {

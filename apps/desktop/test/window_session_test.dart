@@ -69,7 +69,7 @@ void main() {
     expect(controller.value.publish(session, operation: unlocking), isNull);
   });
 
-  test('retirement publishes a single state even if source cleanup fails', () {
+  test('retirement publishes a single state even if source cleanup fails', () async {
     final container = ProviderContainer.test();
     final controller = container.read(windowSessionProvider);
     controller.value = WindowSession(operation: controller.value.operation + 1, session: session);
@@ -79,18 +79,25 @@ void main() {
     final updates = <WindowSession>[];
     container.listen(windowSessionProvider, (_, controller) => updates.add(controller.value));
 
-    expect(
-      () => controller.retireSession(
-        retainSelection: true,
-        closeSource: () => throw StateError('Synthetic source cleanup failure'),
-        revokeCapabilities: () {
-          expect(access.active, isFalse);
-          expect(controller.workspace, isNull);
-          expect(controller.value.session, isNull);
-          revoked = true;
-        },
-      ),
-      throwsStateError,
+    final cleanupFailure = PlatformException(code: 'vault_revocation_unconfirmed');
+    await controller.finishLock(
+      retire: () {
+        controller.retireSession(
+          retainSelection: true,
+          revokeCapabilities: () {
+            expect(access.active, isFalse);
+            expect(controller.workspace, isNull);
+            expect(controller.value.session, isNull);
+            revoked = true;
+          },
+        );
+        return cleanupFailure;
+      },
+      isWindowActive: () => true,
+      revoke: null,
+      onRevoking: (_) {},
+      onFailure: (failure) => expect(failure, same(cleanupFailure)),
+      inspectRecovery: null,
     );
     expect(revoked, isTrue);
     expect(updates.single.operation, operation + 1);

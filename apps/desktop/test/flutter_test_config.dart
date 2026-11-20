@@ -1484,6 +1484,21 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
     required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
     required FutureOr<bool> Function() isCurrent,
+  }) => _runTrackedUnlockWorkflow(
+    window: window, usingPassword: usingPassword, refreshSource: refreshSource,
+    prepareSource: prepareSource, readRecovery: readRecovery, perform: perform,
+    isCurrent: isCurrent,
+  );
+
+  Future<frb.BridgeUnlockWorkflowResult> _runTrackedUnlockWorkflow({
+    required frb.BridgeWindowSelection window,
+    _SyntheticDocumentSourceOwner? document,
+    required bool usingPassword,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
+    required FutureOr<bool> Function() isCurrent,
   }) async {
     final owner = window as _SyntheticWindowSelection;
     if (!await isCurrent() || !owner.permitsAuthentication()) {
@@ -1492,9 +1507,11 @@ class SyntheticRustApi implements RustLibApi {
     final generation = owner._authenticationEpoch += BigInt.one;
     owner._authentication = null;
     final selection = owner._selected;
+    frb.BridgeDocumentSource? expected;
+    bool documentIsCurrent() => expected == null || identical(document?.current(), expected);
     bool currentAuthorization() => owner._authenticationEpoch == generation &&
         owner._selected == selection && !owner._pending && !owner._interrupted;
-    Future<bool> current() async => await isCurrent() && currentAuthorization();
+    Future<bool> current() async => await isCurrent() && currentAuthorization() && documentIsCurrent();
     void finishAuthentication() {
       if (owner._authentication == generation) {
         owner._authentication = null;
@@ -1502,6 +1519,18 @@ class SyntheticRustApi implements RustLibApi {
     }
 
     Future<frb.BridgeUnlockStepResult> trackedStep(frb.BridgeUnlockStep step) async {
+      if (step == frb.BridgeUnlockStep.closeFailedSource) {
+        final source = expected;
+        if (source != null && currentAuthorization() && documentIsCurrent()) {
+          try {
+            document!._closeActive(source.host);
+          } catch (_) {
+            owner.recordLockReceipt(confirmed: false);
+            return frb.BridgeUnlockStepResult.interrupted;
+          }
+        }
+        return frb.BridgeUnlockStepResult.done;
+      }
       final authenticating = switch (step) {
         frb.BridgeUnlockStep.authenticateReadOnly ||
         frb.BridgeUnlockStep.authenticateWithWriter ||
@@ -1509,15 +1538,20 @@ class SyntheticRustApi implements RustLibApi {
         _ => false,
       };
       if (authenticating) {
-        if (!currentAuthorization()) {
+        if (!currentAuthorization() || !documentIsCurrent()) {
           return frb.BridgeUnlockStepResult.cancelled;
         }
         owner._authentication = generation;
       }
       final publishing = step == frb.BridgeUnlockStep.publishOrdinary ||
           step == frb.BridgeUnlockStep.publishRecovery;
-      if (publishing && !currentAuthorization()) return frb.BridgeUnlockStepResult.cancelled;
+      if (publishing && (!currentAuthorization() || !documentIsCurrent())) {
+        return frb.BridgeUnlockStepResult.cancelled;
+      }
       final reply = await perform(step);
+      if (reply == frb.BridgeUnlockStepResult.interrupted && currentAuthorization() && documentIsCurrent()) {
+        owner.recordLockReceipt(confirmed: false);
+      }
       if (publishing || (authenticating && reply != frb.BridgeUnlockStepResult.done)) {
         finishAuthentication();
       }
@@ -1525,14 +1559,22 @@ class SyntheticRustApi implements RustLibApi {
     }
 
     try {
-      return await _runSyntheticUnlockWorkflow(
+      final result = await _runSyntheticUnlockWorkflow(
         usingPassword: usingPassword,
         refreshSource: refreshSource,
-        prepareSource: prepareSource,
+        prepareSource: () async {
+          if (document != null) {
+            expected = document.current();
+            if (expected?.selection != selection) return frb.BridgeUnlockPreflight.cancelled;
+          }
+          return prepareSource();
+        },
         readRecovery: readRecovery,
         perform: trackedStep,
         isCurrent: current,
       );
+      return owner._authenticationEpoch == generation && owner._interrupted
+          ? frb.BridgeUnlockWorkflowResult.retirementUnconfirmed : result;
     } finally {
       finishAuthentication();
     }
@@ -4992,7 +5034,7 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
         source: source,
         selection: selection,
       );
-      if ((!await current() || !await present()) && _active?.host == candidate.host) close(host: candidate.host);
+      if ((!await current() || !await present()) && _active?.host == candidate.host) _closeActive(candidate.host);
     } finally {
       if (_opening == candidate) _cancelOpening();
     }
@@ -5010,14 +5052,28 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
     _pending.remove(host);
   }
 
-  @override
-  void close({required BigInt host}) {
+  void _closeActive(BigInt host) {
     if (_active?.host == host) _active = null;
     _close(host);
   }
 
   @override
   frb.BridgeDocumentSource? current() => _active;
+
+  @override
+  Future<frb.BridgeUnlockWorkflowResult> runUnlockWorkflow({
+    required frb.BridgeWindowSelection window,
+    required bool usingPassword,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
+    required FutureOr<bool> Function() isCurrent,
+  }) => api._runTrackedUnlockWorkflow(
+    window: window, document: this, usingPassword: usingPassword,
+    refreshSource: refreshSource, prepareSource: prepareSource,
+    readRecovery: readRecovery, perform: perform, isCurrent: isCurrent,
+  );
 
   @override
   frb.BridgeDocumentRetirement retire({
@@ -5047,7 +5103,7 @@ class _SyntheticDocumentSourceOwner implements frb.BridgeDocumentSourceOwner {
           if (retain) {
             api.crateApiLockVaultSessions(hostHandle: host);
           } else {
-            close(host: host);
+            _closeActive(host);
           }
         }
       }

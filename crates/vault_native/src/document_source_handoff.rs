@@ -101,16 +101,17 @@ impl Owner {
         Ok(self.state()?.active.clone())
     }
 
-    pub(crate) fn close(&self, host: u64) -> Result<(), BridgeReadError> {
+    pub(crate) fn withdraw_failed_unlock(&self, expected: &BridgeDocumentSource) -> Result<(), BridgeReadError> {
         let mut state = self.state()?;
         if state
             .active
             .as_ref()
-            .is_some_and(|active| active.host == host)
+            .is_some_and(|active| active == expected)
         {
             state.active = None;
+            state.close(expected.host)?;
         }
-        state.close(host)
+        Ok(())
     }
 
     pub(crate) fn withdraw_active(&self, host: u64) -> Result<(), BridgeReadError> {
@@ -260,6 +261,34 @@ impl Owner {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_unlock_only_withdraws_the_exact_adopted_source() {
+        let owner = Owner::default();
+        let previous = create_document_host().unwrap();
+        let host = create_document_host().unwrap();
+        let active = BridgeDocumentSource { host, source: 9, selection: "synthetic".into() };
+        owner.state().unwrap().active = Some(active.clone());
+
+        for stale in [
+            BridgeDocumentSource { host: previous, ..active.clone() },
+            BridgeDocumentSource { source: 8, ..active.clone() },
+            BridgeDocumentSource { selection: "previous".into(), ..active.clone() },
+        ] {
+            owner.withdraw_failed_unlock(&stale).unwrap();
+            assert!(owner.current().unwrap().as_ref() == Some(&active));
+        }
+        assert!(crate::hosts().get(previous).is_ok());
+        owner.withdraw_failed_unlock(&active).unwrap();
+        assert!(owner.current().unwrap().is_none());
+        assert!(crate::hosts().get(host).is_err());
+        close_document_host(previous).unwrap();
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct SelectionIntents {
     pub(crate) manual: u64,
@@ -357,6 +386,9 @@ impl WindowLock {
     pub(crate) fn authentication_generation(&self) -> Option<u64> {
         (self.permits_authentication() && self.authentication_epoch != u64::MAX)
             .then_some(self.authentication_epoch)
+    }
+    pub(crate) fn authentication_interrupted(&self, generation: u64) -> bool {
+        self.authentication_epoch == generation && self.interrupted
     }
     pub(crate) fn owns(&self, ticket: u64) -> bool { self.pending && self.generation == ticket }
     pub(crate) fn finish(&mut self, ticket: u64, confirmed: bool) -> crate::api::BridgeWindowLockOutcome {

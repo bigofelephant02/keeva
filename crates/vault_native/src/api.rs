@@ -4853,6 +4853,7 @@ pub enum BridgeUnlockWorkflowResult {
     RequirePassword,
     RecoveryUnavailable,
     ExternalModification,
+    RetirementUnconfirmed,
     Failed,
 }
 
@@ -4865,6 +4866,20 @@ pub enum BridgeUnlockPreflight {
 
 pub async fn run_unlock_workflow(
     window: &BridgeWindowSelection,
+    using_password: bool,
+    refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
+    prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
+    read_recovery: impl Fn() -> DartFnFuture<Option<BridgeRecoveryDisposition>>,
+    perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeUnlockWorkflowResult {
+    run_window_unlock_workflow(window, None, using_password, refresh_source, prepare_source,
+        read_recovery, perform, is_current).await
+}
+
+async fn run_window_unlock_workflow(
+    window: &BridgeWindowSelection,
+    document: Option<&super::document_source_handoff::Owner>,
     using_password: bool,
     refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
     prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
@@ -4895,8 +4910,20 @@ pub async fn run_unlock_workflow(
         Preflight::Cancelled => return Outcome::Cancelled,
         Preflight::Failed => return Outcome::Failed,
     }
+    let document_source = match document {
+        Some(document) => match document.current() {
+            Ok(Some(source)) if source.selection == selection => Some((document, source)),
+            Ok(_) => return Outcome::Cancelled,
+            Err(_) => return Outcome::Failed,
+        },
+        None => None,
+    };
+    let document_is_current = || document_source.as_ref().is_none_or(|(owner, source)| {
+        owner.current().ok().flatten().as_ref() == Some(source)
+    });
+    let active = || async { current().await && document_is_current() };
     let prepared = prepare_source().await;
-    if !current().await {
+    if !active().await {
         return Outcome::Cancelled;
     }
     let has_recovery_authentication = match prepared {
@@ -4912,32 +4939,46 @@ pub async fn run_unlock_workflow(
         let activity = &activity;
         let perform = &perform;
         let selection = &selection;
+        let document_source = &document_source;
+        let document_is_current = &document_is_current;
         async move {
+            if matches!(step, Step::CloseFailedSource) {
+                return match document_source {
+                    Some((owner, source)) => activity.close_failed_source(owner, source),
+                    None => Reply::Done,
+                };
+            }
             let authenticating = matches!(
                 step, Step::AuthenticateReadOnly | Step::AuthenticateWithWriter | Step::AuthenticateRecovery
             );
-            if authenticating && !activity.begin() {
+            if authenticating && (!document_is_current() || !activity.begin()) {
                 return Reply::Cancelled;
             }
             let publishing = matches!(step, Step::PublishOrdinary | Step::PublishRecovery);
-            if publishing && !activity.window.authentication_is_current(selection, generation) {
+            if publishing && (!document_is_current() || !activity.window.authentication_is_current(selection, generation)) {
                 return Reply::Cancelled;
             }
             let reply = perform(step).await;
+            if reply == Reply::Interrupted && document_is_current() { activity.interrupt(); }
             if publishing || (authenticating && reply != Reply::Done) {
                 activity.finish();
             }
             reply
         }
     };
-    super::unlock_handoff::run_workflow(
+    let outcome = super::unlock_handoff::run_workflow(
         using_password,
         has_recovery_authentication,
         read_recovery,
         tracked_step,
-        current,
+        active,
     )
-    .await
+    .await;
+    if window.lock_state().authentication_interrupted(generation) {
+        Outcome::RetirementUnconfirmed
+    } else {
+        outcome
+    }
 }
 
 struct WindowUnlockActivity<'a> {
@@ -4952,6 +4993,27 @@ impl WindowUnlockActivity<'_> {
 
     fn finish(&self) {
         self.window.lock_state().finish_authentication(self.generation);
+    }
+
+    fn interrupt(&self) {
+        let mut lock = self.window.lock_state();
+        if lock.authentication_generation() == Some(self.generation) {
+            lock.observe(Some(false));
+        }
+    }
+
+    fn close_failed_source(
+        &self, owner: &super::document_source_handoff::Owner, expected: &BridgeDocumentSource,
+    ) -> BridgeUnlockStepResult {
+        let mut lock = self.window.lock_state();
+        if lock.authentication_generation() != Some(self.generation) {
+            return BridgeUnlockStepResult::Done;
+        }
+        if owner.withdraw_failed_unlock(expected).is_ok() {
+            return BridgeUnlockStepResult::Done;
+        }
+        lock.observe(Some(false));
+        BridgeUnlockStepResult::Interrupted
     }
 }
 
@@ -5310,7 +5372,7 @@ pub fn quick_unlock_vault(
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct BridgeDocumentSource {
     pub host: u64,
     pub source: u64,
@@ -5350,9 +5412,16 @@ impl BridgeDocumentSourceOwner {
         self.owner.current()
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn close(&self, host: u64) -> Result<(), BridgeReadError> {
-        self.owner.close(host)
+    pub async fn run_unlock_workflow(
+        &self, window: &BridgeWindowSelection, using_password: bool,
+        refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
+        prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
+        read_recovery: impl Fn() -> DartFnFuture<Option<BridgeRecoveryDisposition>>,
+        perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> BridgeUnlockWorkflowResult {
+        run_window_unlock_workflow(window, Some(&self.owner), using_password, refresh_source,
+            prepare_source, read_recovery, perform, is_current).await
     }
 
     #[flutter_rust_bridge::frb(sync)]

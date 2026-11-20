@@ -12,7 +12,7 @@ import '../platform/contracts.dart' show VaultLocation;
 import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
-    BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
+    BridgeDocumentSourceOwner, BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
     BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
     classifyUnlockStepFailure, consumeSaveConflictExit,  probeVaultSessionConnection,
@@ -115,8 +115,7 @@ typedef PreparedUnlockSource = ({
   RecoveryDirectoryAccess? readRecovery,
   RecoveryDirectoryAccess? cleanupRecovery,
   Future<void> Function()? prepareQuickMetadata,
-  void Function()? closeSource,
-  Future<void> Function(VaultUnlockReceipt) rejectUnlock,
+  Future<void> Function(VaultUnlockReceipt)? rejectUnlock,
   SafeWriteAccess Function()? Function(VaultUnlockReceipt, VaultUnlockRoute) bindWriter,
   UnlockedWorkspaceFactory bindWorkspace,
   Future<VaultUnlockReceipt> Function(
@@ -182,14 +181,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   void requireReopeningAfterConnectionLoss() {
     (_selection ??= BridgeWindowSelection()).recordLockReceipt(confirmed: false);
-  }
-
-  PlatformException unconfirmedLock() {
-    requireReopeningAfterConnectionLoss();
-    return PlatformException(
-      code: 'vault_revocation_unconfirmed',
-      message: '无法确认密码库已锁定，请重新打开密码库。',
-    );
   }
 
   Future<bool> finishLock({
@@ -260,30 +251,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         return true;
       case BridgeWindowLockOutcome.locked:
         return true;
-    }
-  }
-
-  /// Confirm host revocation without applying a late failure to a new selection.
-  /// Synchronous host closures keep their result synchronous.
-  FutureOr<void> _confirmLockRevocation(
-    FutureOr<void> Function() revoke, {
-    required bool Function() isCurrent,
-    required void Function(PlatformException) onFailure,
-  }) {
-    void failed(Object issue, StackTrace stack) {
-      final current = isCurrent();
-      if (issue is UnimplementedError) {
-        if (current) requireReopeningAfterConnectionLoss();
-        Error.throwWithStackTrace(issue, stack);
-      }
-      if (current) onFailure(unconfirmedLock());
-    }
-
-    try {
-      final result = revoke();
-      if (result is Future<void>) return result.catchError(failed);
-    } catch (issue, stack) {
-      failed(issue, stack);
     }
   }
 
@@ -460,6 +427,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   Future<PublishedVaultUnlock?> unlockWorkspace({
     required bool usingPassword,
+    BridgeDocumentSourceOwner? document,
     required bool Function() isCurrent,
     required Future<void> Function(bool Function() isCurrent) onConflict,
     required InitializeUnlockedWorkspace? initialize,
@@ -569,23 +537,20 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           case BridgeUnlockStep.rejectReceipt:
             await rejectUnlock(receipt!, source.rejectUnlock);
           case BridgeUnlockStep.closeFailedSource:
-            source.closeSource?.call();
+            break;
         }
         return done;
       } catch (issue, stack) {
         failure = (issue, stack);
-        final result = classifyUnlockStepFailure(
+        return classifyUnlockStepFailure(
           step: step,
           code: issue is PlatformException ? issue.code : null,
         );
-        if (result == BridgeUnlockStepResult.interrupted && current()) {
-          requireReopeningAfterConnectionLoss();
-        }
-        return result;
       }
     }
 
-    final result = await runUnlockWorkflow(
+    final runUnlock = document?.runUnlockWorkflow ?? runUnlockWorkflow;
+    final result = await runUnlock(
       window: owner,
       usingPassword: usingPassword,
       refreshSource: () async {
@@ -641,6 +606,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
           Error.throwWithStackTrace(issue, stack);
         }
         throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
+      case BridgeUnlockWorkflowResult.retirementUnconfirmed:
+        throw PlatformException(
+          code: 'vault_revocation_unconfirmed',
+          message: '无法确认解锁授权已撤销，请重新打开密码库。',
+        );
       case BridgeUnlockWorkflowResult.recoveryUnavailable:
         throw PlatformException(
           code: 'recovery_unavailable',
@@ -693,56 +663,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   Future<void> rejectUnlock(
     VaultUnlockReceipt receipt,
-    Future<void> Function(VaultUnlockReceipt) onRejected,
+    Future<void> Function(VaultUnlockReceipt)? onRejected,
   ) async {
-    final window = value;
     try {
       await abandonVaultUnlockReceipt(receipt, revokePresentation: onRejected);
-    } catch (_) {
-      _markSourceRevocationFailure(
-        window,
-        receipt.session.selection,
-        (session) => identical(session, receipt.session),
-      );
-      rethrow;
     } finally {
       if (!_disposed && identical(value.session, receipt.session)) {
         clearSession(preserveVaultTitle: true);
       }
-    }
-  }
-
-  /// A failed document source may only clear the session owned by that host.
-  void withdrawFailedUnlockSource({
-    required int host,
-    required String selection,
-    required VoidCallback closeSource,
-  }) {
-    final window = value;
-    bool ownsSource(BridgeUnlockState session) =>
-        session.host == host && session.selection == selection;
-    try {
-      closeSource();
-    } catch (_) {
-      _markSourceRevocationFailure(window, selection, ownsSource);
-      rethrow;
-    } finally {
-      final session = value.session;
-      if (!_disposed && session != null && ownsSource(session)) {
-        clearSession(preserveVaultTitle: true);
-      }
-    }
-  }
-
-  void _markSourceRevocationFailure(
-    WindowSession window,
-    String selection,
-    bool Function(BridgeUnlockState) ownsSource,
-  ) {
-    final session = window.session;
-    if (!_disposed && identical(value, window) && selectedSource == selection &&
-        (session == null || ownsSource(session))) {
-      requireReopeningAfterConnectionLoss();
     }
   }
 
@@ -891,39 +819,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     _resetNavigation?.call();
   }
 
-  /// Retire pending work even if closing the underlying source fails.
+  /// Remove the retired session and its navigation from the window.
   void retireSession({
     required bool retainSelection,
-    VoidCallback? closeSource,
-    void Function(PlatformException)? onSourceRevocationFailure,
     VoidCallback? revokeCapabilities,
   }) {
     _selection?.cancelAuthentication();
-    PlatformException? revocationFailure;
-    try {
-      if (closeSource != null) {
-        if (onSourceRevocationFailure == null) {
-          closeSource();
-        } else {
-          final retiring = value;
-          _confirmLockRevocation(
-            closeSource,
-            isCurrent: () => !_disposed && identical(value, retiring),
-            onFailure: (failure) => revocationFailure = failure,
-          );
-        }
-      }
-    } finally {
-      _clearSessionAndNavigation(
-        revokePending: true,
-        preserveVaultTitle: retainSelection,
-        selection: retainSelection ? null : (id: null, filename: null),
-        revokeCapabilities: revokeCapabilities,
-      );
-    }
-    if (revocationFailure case final failure?) {
-      onSourceRevocationFailure?.call(failure);
-    }
+    _clearSessionAndNavigation(
+      revokePending: true,
+      preserveVaultTitle: retainSelection,
+      selection: retainSelection ? null : (id: null, filename: null),
+      revokeCapabilities: revokeCapabilities,
+    );
   }
 
   void clearSession({

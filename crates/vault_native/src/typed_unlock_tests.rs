@@ -978,6 +978,38 @@ fn retired_unlocks_reject_authentication_without_ui_fencing() {
 }
 
 #[test]
+fn current_unlock_withdrawal_failure_blocks_reauthentication_until_reopening() {
+    use crate::api::{
+        BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+    };
+
+    let window = BridgeWindowSelection::new();
+    window.publish("synthetic-selection".into(), false).unwrap();
+    let outcome = ready_future(crate::api::run_unlock_workflow(
+        &window,
+        true,
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+        |step| {
+            let reply = match step {
+                Step::AuthenticateWithWriter => Reply::Done,
+                Step::PublishOrdinary => Reply::Failed,
+                Step::RejectReceipt => Reply::Interrupted,
+                _ => panic!("unexpected unlock effect"),
+            };
+            Box::pin(async move { reply })
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(outcome, Outcome::RetirementUnconfirmed));
+    assert!(!window.permits_authentication());
+    window.publish("synthetic-selection".into(), false).unwrap();
+    assert!(window.permits_authentication());
+}
+
+#[test]
 fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     let _gate = gate();
     let cancellations = AtomicUsize::new(0);

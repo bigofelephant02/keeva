@@ -62,7 +62,6 @@ PreparedUnlockSource bindScopedUnlockSource({
   readRecovery: services.recoveryReadAccess,
   cleanupRecovery: services.recoveryCleanupAccess,
   prepareQuickMetadata: null,
-  closeSource: null,
   rejectUnlock: (receipt) =>
       revokePlatformVaultUnlock(services.requireVaultUnlockAccess(), receipt),
   bindWriter: (receipt, _) {

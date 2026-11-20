@@ -144,7 +144,6 @@ void main() {
         )),
         cleanupRecovery: null,
         prepareQuickMetadata: null,
-        closeSource: null,
         rejectUnlock: reject,
         bindWriter: (_, _) => null,
         bindWorkspace: (receipt, current, _) => RustVaultWorkspaceAccess(receipt.session, current),
