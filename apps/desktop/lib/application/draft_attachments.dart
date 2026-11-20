@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import '../bridge/safe_save.dart' show openPreparedWriteScope;
 import '../platform/attachment_staging_access.dart';
 import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart'
@@ -259,9 +260,15 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     }
     final grant = _grant!;
     if (!identical(grant.session, session)) return null;
+    if (_staging case final ready?) return ready;
+    bool current() => _current(instance, editing: true) && _grant == grant;
     try {
-      final staging = _staging ?? await grant.writer.attachmentStaging(session);
-      if (!_current(instance, editing: true) || _grant != grant) return null;
+      late AttachmentStagingAccess staging;
+      await openPreparedWriteScope(session, isCurrent: current, open: () async {
+        staging = await grant.writer.attachmentStaging(session);
+        return staging.request;
+      });
+      if (!current()) return null;
       return _staging ??= staging;
     } catch (_) {
       if (!_current(instance, editing: true) || _grant != grant) return null;

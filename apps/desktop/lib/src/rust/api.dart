@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `attachment_save_code`, `commit_workspace_draft`, `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`
+// These functions are ignored because they are not marked as `pub`: `commit_workspace_draft`, `failed`, `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -400,9 +400,15 @@ Future<void> discardStagedAttachments({
   tokens: tokens,
 );
 
-Future<void> retryAttachmentRetirements({
+Future<BridgeSaveScopeReply> prepareSessionWriteScope({
   required BridgeAttachmentRetirementScope scope,
-}) => RustLib.instance.api.crateApiRetryAttachmentRetirements(scope: scope);
+  required FutureOr<BridgeSaveScopeReply> Function() open,
+  required FutureOr<bool> Function() current,
+}) => RustLib.instance.api.crateApiPrepareSessionWriteScope(
+  scope: scope,
+  open: open,
+  current: current,
+);
 
 /// Current save metadata from the exact existing writer; performs no FD IO.
 Future<BridgeSaveState> querySaveState({
@@ -1829,10 +1835,16 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
     required FutureOr<bool> Function() isCurrent,
   });
 
-  Future<BridgeHistoryRunResult> runHistory({
+  Future<BridgeHistoryRunOutcome> runHistory({
     required BridgeHistoryMutationTarget target,
-    required FutureOr<bool> Function() renew,
-    required FutureOr<BridgeMutationExecution> Function() execute,
+    String? selection,
+    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+    adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<BridgeSaveScopeReply> Function() open,
+    required FutureOr<BridgeSafeSavePolicy?> Function() policy,
+    required FutureOr<bool> Function() close,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(BridgeSessionWriteState) observe,
@@ -3699,6 +3711,24 @@ class BridgeHistoryPage {
           total == other.total &&
           offset == other.offset &&
           history == other.history;
+}
+
+class BridgeHistoryRunOutcome {
+  final BridgeHistoryRunResult result;
+  final String? failure;
+
+  const BridgeHistoryRunOutcome({required this.result, this.failure});
+
+  @override
+  int get hashCode => result.hashCode ^ failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeHistoryRunOutcome &&
+          runtimeType == other.runtimeType &&
+          result == other.result &&
+          failure == other.failure;
 }
 
 enum BridgeHistoryRunResult {

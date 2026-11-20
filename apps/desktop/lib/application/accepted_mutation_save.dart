@@ -1,11 +1,17 @@
 import 'package:flutter/services.dart';
 
+import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart';
+import '../bridge/editing_authorization.dart' show WorkspaceGrantPort;
 import '../bridge/history.dart' show historyReadError;
 
 typedef HistoryMutationInputs = ({
   BridgeHistoryMutationTarget target,
-  Future<bool> Function()? renew,
+  String? selection,
+  WorkspaceGrantPort grant,
+  Future<SafeWriteScope> Function() open,
+  Future<BridgeSafeSavePolicy> Function() policy,
+  Future<void> Function() close,
   void Function(BridgeSessionWriteState) observe,
 });
 
@@ -51,7 +57,6 @@ class AcceptedMutationSaveCoordinator {
   }
 
   Future<bool> run({
-    HistoryMutationInputs? history,
     required bool Function() isCurrent,
     required Future<int> Function() execute,
     required Future<void> Function(int) save,
@@ -88,56 +93,117 @@ class AcceptedMutationSaveCoordinator {
     }
 
     void notify(BigInt revision) => onAccepted?.call(revision.toInt());
-    final bool result;
-    if (history == null) {
-      result = await _core.run(
-        staged: staged,
-        execute: submit,
-        save: persist,
-        accepted: notify,
-        isCurrent: isCurrent,
-      );
-    } else {
-      try {
-        final outcome = await _core.runHistory(
-          target: history.target,
-          execute: submit,
-          save: persist,
-          accepted: notify,
-          isCurrent: isCurrent,
-          renew: () async {
-            try {
-              return await history.renew?.call() ?? false;
-            } catch (error, stack) {
-              failure = error;
-              trace = stack;
-              return false;
-            }
-          },
-          observe: (state) async {
-            if (!isCurrent()) return false;
-            try {
-              history.observe(state);
-              return true;
-            } catch (error, stack) {
-              failure = error;
-              trace = stack;
-              return false;
-            }
-          },
-        );
-        result = switch (outcome) {
-          BridgeHistoryRunResult.saved => true,
-          BridgeHistoryRunResult.incomplete => false,
-          BridgeHistoryRunResult.needsAuthorization => throw PlatformException(code: 'history_authorization'),
-          BridgeHistoryRunResult.acceptedNeedsAuthorization => throw PlatformException(code: 'history_save_authorization'),
-        };
-      } on BridgeReadError catch (error) {
-        if (failure != null) Error.throwWithStackTrace(failure!, trace!);
-        throw historyReadError(error);
-      }
-    }
+    final result = await _core.run(
+      staged: staged,
+      execute: submit,
+      save: persist,
+      accepted: notify,
+      isCurrent: isCurrent,
+    );
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return result;
+  }
+
+  Future<bool> runHistory(
+    HistoryMutationInputs history, {
+    required bool Function() isCurrent,
+    required Future<void> Function(int) save,
+    required void Function() onAccepted,
+  }) async {
+    (Object, StackTrace)? effectFailure;
+    UnimplementedError? unavailable;
+    try {
+      final outcome = await _core.runHistory(
+        target: history.target,
+        selection: history.selection,
+        selectGrant: history.grant.select,
+        adoptGrant: history.grant.adopt,
+        closeGrant: history.grant.close,
+        open: () async {
+          try {
+            return BridgeSaveScopeReply(request: (await history.open()).request);
+          } on UnimplementedError catch (error) {
+            unavailable = error;
+            return const BridgeSaveScopeReply(failure: 'unavailable');
+          } on PlatformException catch (error) {
+            return BridgeSaveScopeReply(failure: error.code);
+          } catch (_) {
+            return const BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+          }
+        },
+        policy: () async {
+          try {
+            return await history.policy();
+          } on UnimplementedError catch (error) {
+            unavailable = error;
+            return null;
+          } catch (_) {
+            return null;
+          }
+        },
+        close: () async {
+          try {
+            await history.close();
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+        accepted: (_) {
+          if (!isCurrent()) return;
+          try {
+            onAccepted();
+          } catch (error, trace) {
+            effectFailure ??= (error, trace);
+          }
+        },
+        save: (revision) async {
+          try {
+            await save(revision.toInt());
+            return true;
+          } catch (error, trace) {
+            effectFailure ??= (error, trace);
+            return false;
+          }
+        },
+        observe: (state) {
+          if (!isCurrent()) return false;
+          try {
+            history.observe(state);
+            return true;
+          } catch (error, trace) {
+            effectFailure ??= (error, trace);
+            return false;
+          }
+        },
+        isCurrent: isCurrent,
+      );
+      if (outcome.failure case final code?) {
+        if (unavailable != null && (code == 'unavailable' || code == 'preferences')) {
+          throw unavailable!;
+        }
+        throw PlatformException(code: code);
+      }
+      if (outcome.result != BridgeHistoryRunResult.saved) {
+        if (effectFailure case (final error, final trace)) {
+          Error.throwWithStackTrace(error, trace);
+        }
+      }
+      return switch (outcome.result) {
+        BridgeHistoryRunResult.saved => true,
+        BridgeHistoryRunResult.incomplete => false,
+        BridgeHistoryRunResult.needsAuthorization => throw PlatformException(code: 'history_authorization'),
+        BridgeHistoryRunResult.acceptedNeedsAuthorization => throw PlatformException(code: 'history_save_authorization'),
+      };
+    } on BridgeReadError catch (error) {
+      if (effectFailure case (final error, final trace)) {
+        Error.throwWithStackTrace(error, trace);
+      }
+      if (error == BridgeReadError.storageUnavailable &&
+          history.grant.unavailable != null) {
+        throw history.grant.unavailable!;
+      }
+      throw historyReadError(error);
+    }
   }
 }

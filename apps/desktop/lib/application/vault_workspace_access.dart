@@ -481,24 +481,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return result.changed;
   }
 
-  Future<int> _mutateHistory(
-    String id, int revision, int index, {
-    required bool deleting,
-    required bool Function() isSelected,
-    required void Function(int) recordAccepted,
-  }) async {
-    final access = _requireWriteAccess()();
-    return withWriteAccess(session, access, () async {
-      final accepted = await mutateHistoryVersion(
-        session, id, revision, index,
-        deleting: deleting, access: access,
-        isCurrent: () => active && isSelected(),
-      );
-      recordAccepted(accepted);
-      return accepted;
-    });
-  }
-
   Future<HistoryRestoreSaveResult> applyHistoryMutation({
     required HistoryMutation mutation,
     required String id,
@@ -513,20 +495,24 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     void Function()? onUnconfirmed,
   }) {
     bool current() => active && isCommandCurrent();
+    SafeWriteAccess? writer;
     return mutation.apply(
       inputs: (
         target: core.BridgeHistoryMutationTarget(
           host: BigInt.from(session.host), session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch),
           entryId: id, index: BigInt.from(index), revision: BigInt.from(revision), deleting: deleting,
         ),
-        observe: observe, renew: authorizeWrite,
+        observe: observe,
+        selection: editingGrant == null ? null : session.selection,
+        grant: WorkspaceGrantPort(editingGrant, session),
+        open: () => (writer ??= _requireWriteAccess()()).scope(session),
+        policy: () async => writer!.readPolicy(),
+        close: () async {
+          await writer?.close(session);
+        },
       ),
       deleting: deleting,
       isCurrent: current,
-      execute: (recordAccepted) => _mutateHistory(
-        id, revision, index, deleting: deleting, isSelected: current,
-        recordAccepted: recordAccepted,
-      ),
       save: saveRevision,
       onAccepted: onAccepted,
       onConflict: onConflict,

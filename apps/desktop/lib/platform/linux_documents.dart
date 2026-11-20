@@ -223,7 +223,6 @@ class LinuxDocumentSafeWriteAccess implements AttachmentWriteAccess {
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {
-    await resumeAttachmentRetirements(session);
     final owner = _identity(session);
     if (_retired || (_owner != null && _owner != owner)) {
       throw PlatformException(code: 'stale');

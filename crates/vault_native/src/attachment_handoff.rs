@@ -1,5 +1,6 @@
 use crate::api::{
-    BridgeAttachmentRetirementScope as Scope, BridgeReadError, BridgeStagedAttachment,
+    BridgeAttachmentRetirementScope as Scope, BridgeReadError, BridgeSaveScopeReply,
+    BridgeStagedAttachment,
 };
 use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use std::{
@@ -195,6 +196,48 @@ pub(crate) async fn retry(scope: Scope) -> Result<(), BridgeReadError> {
         }
     }
     Ok(())
+}
+
+pub(crate) async fn prepare_write_scope<O, OF, C, CF>(
+    scope: Scope,
+    open: O,
+    current: C,
+) -> BridgeSaveScopeReply
+where
+    O: Fn() -> OF,
+    OF: std::future::Future<Output = BridgeSaveScopeReply>,
+    C: Fn() -> CF,
+    CF: std::future::Future<Output = bool>,
+{
+    let failure = |code: &str| BridgeSaveScopeReply {
+        request: None,
+        failure: Some(code.into()),
+    };
+    if !current().await || !live(&scope) {
+        return failure("core_4");
+    }
+    if retry(scope).await.is_err() {
+        return failure("attachment_unavailable");
+    }
+    if !current().await || !live(&scope) {
+        return failure("core_4");
+    }
+    let reply = open().await;
+    if !current().await || !live(&scope) {
+        return failure("core_4");
+    }
+    if reply.failure.is_some()
+        || reply.request.is_some_and(|request| {
+            (request.host_handle, request.session_handle, request.epoch)
+                == (scope.host, scope.session, scope.epoch)
+                && request.writer != 0
+                && request.registration != 0
+        })
+    {
+        reply
+    } else {
+        failure("save_scope_invalid")
+    }
 }
 
 #[cfg(test)]

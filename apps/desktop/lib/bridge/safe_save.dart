@@ -93,33 +93,56 @@ Future<SafeWriteScope> prepareSafeWriteScope(
     throw PlatformException(code: 'core_1', message: '保存会话无效，请重新打开密码库');
   }
   if (!session.editable) throw saveError(frb.BridgeSaveError.unsupportedFormat);
-  final SafeWriteScope scope;
-  try {
-    scope = await access.scope(session);
-  } on UnimplementedError {
-    rethrow;
-  } on MissingPluginException {
-    // TODO: Register a save scope provider on hosts with writable sessions.
-    throw UnimplementedError(
-      'Save scope provider is not registered for this host',
-    );
-  } on PlatformException catch (error) {
-    if (error.code == 'save_scope_invalid') rethrow;
-    if (['stale', 'closed', 'core_2', 'core_3', 'core_4'].contains(error.code))
-      throw _revoked();
-    throw PlatformException(
+  final request = await openPreparedWriteScope(
+    session,
+    isCurrent: isCurrent,
+    open: () async => (await access.scope(session)).request,
+  );
+  return SafeWriteScope(request: request);
+}
+
+Future<frb.BridgeSafeSaveRequest> openPreparedWriteScope(
+  BridgeUnlockState session, {
+  required bool Function() isCurrent,
+  required Future<frb.BridgeSafeSaveRequest> Function() open,
+}) async {
+  UnimplementedError? unavailable;
+  final reply = await frb.prepareSessionWriteScope(
+    scope: attachmentRetirementScope(session),
+    current: isCurrent,
+    open: () async {
+      try {
+        return frb.BridgeSaveScopeReply(request: await open());
+      } on UnimplementedError catch (error) {
+        unavailable = error;
+        return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+      } on MissingPluginException {
+        // TODO: Register a save scope provider on hosts with writable sessions.
+        unavailable = UnimplementedError(
+          'Save scope provider is not registered for this host',
+        );
+        return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+      } on PlatformException catch (error) {
+        return frb.BridgeSaveScopeReply(failure: error.code);
+      } catch (_) {
+        return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+      }
+    },
+  );
+  if (reply.request case final request?) return request;
+  if (reply.failure == 'unavailable' && unavailable != null) throw unavailable!;
+  throw switch (reply.failure) {
+    'stale' || 'closed' || 'core_2' || 'core_3' || 'core_4' => _revoked(),
+    'save_scope_invalid' => invalidSafeWriteScope(),
+    'attachment_unavailable' => PlatformException(
+      code: 'attachment_unavailable',
+      message: '无法完成上次附件暂存的清理，请重试。',
+    ),
+    _ => PlatformException(
       code: 'save_scope_unavailable',
       message: '保存权限暂时不可用，修改仍保留，请重试保存。',
-    );
-  } catch (_) {
-    throw PlatformException(
-      code: 'save_scope_unavailable',
-      message: '保存权限暂时不可用，修改仍保留，请重试保存。',
-    );
-  }
-  if (!isCurrent()) throw _revoked();
-  scope.requireSession(session);
-  return scope;
+    ),
+  };
 }
 
 Future<frb.BridgeSafeSavePolicy> readSafeWritePolicy(

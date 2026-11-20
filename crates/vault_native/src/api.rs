@@ -1250,10 +1250,12 @@ pub struct BridgeAttachmentRetirementScope {
     pub epoch: u64,
 }
 
-pub async fn retry_attachment_retirements(
+pub async fn prepare_session_write_scope(
     scope: BridgeAttachmentRetirementScope,
-) -> Result<(), BridgeReadError> {
-    super::attachment_handoff::retry(scope).await
+    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+    current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeSaveScopeReply {
+    super::attachment_handoff::prepare_write_scope(scope, open, current).await
 }
 
 #[flutter_rust_bridge::frb(opaque)]
@@ -5478,6 +5480,21 @@ pub enum BridgeHistoryRunResult {
     AcceptedNeedsAuthorization,
 }
 
+pub struct BridgeHistoryRunOutcome {
+    pub result: BridgeHistoryRunResult,
+    pub failure: Option<String>,
+}
+
+impl BridgeHistoryRunOutcome {
+    fn with_result(result: BridgeHistoryRunResult) -> Self {
+        Self { result, failure: None }
+    }
+
+    fn failed(code: String) -> Self {
+        Self { result: BridgeHistoryRunResult::Incomplete, failure: Some(code) }
+    }
+}
+
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeMutationCoordinator {
     receipt: crate::mutation_flow::Receipt,
@@ -5524,29 +5541,36 @@ impl BridgeMutationCoordinator {
     pub async fn run_history(
         &self,
         target: BridgeHistoryMutationTarget,
-        renew: impl Fn() -> DartFnFuture<bool>,
-        execute: impl Fn() -> DartFnFuture<BridgeMutationExecution>,
+        selection: Option<String>,
+        select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+        adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+        close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+        open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+        policy: impl Fn() -> DartFnFuture<Option<BridgeSafeSavePolicy>>,
+        close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
         save: impl Fn(u64) -> DartFnFuture<bool>,
         accepted: impl Fn(u64) -> DartFnFuture<()>,
         observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
-    ) -> Result<BridgeHistoryRunResult, BridgeReadError> {
+    ) -> Result<BridgeHistoryRunOutcome, BridgeReadError> {
+        use BridgeHistoryRunResult as ResultKind;
+        let incomplete = || BridgeHistoryRunOutcome::with_result(ResultKind::Incomplete);
         let Some(_lease) = self.receipt.reserve() else {
-            return Ok(BridgeHistoryRunResult::Incomplete);
+            return Ok(incomplete());
         };
         if !is_current().await || self.receipt.blocked() {
-            return Ok(BridgeHistoryRunResult::Incomplete);
+            return Ok(incomplete());
         }
         if !self.receipt.accepts_target(Some(&target)) {
             return Err(BridgeReadError::Conflict);
         }
         let (host, session, epoch) = (target.host, target.session, target.epoch);
         let pending = self.receipt.revision();
-        let denied = if pending.is_some() {
-            BridgeHistoryRunResult::AcceptedNeedsAuthorization
+        let denied = || BridgeHistoryRunOutcome::with_result(if pending.is_some() {
+            ResultKind::AcceptedNeedsAuthorization
         } else {
-            BridgeHistoryRunResult::NeedsAuthorization
-        };
+            ResultKind::NeedsAuthorization
+        });
         if pending.is_none() {
             let save = &save;
             let outcome = super::save_handoff::finish_submitted(
@@ -5567,7 +5591,7 @@ impl BridgeMutationCoordinator {
             )
             .await?;
             if outcome != BridgeSubmittedSaveResult::Complete {
-                return Ok(BridgeHistoryRunResult::Incomplete);
+                return Ok(incomplete());
             }
         }
         let expected = pending.unwrap_or(target.revision);
@@ -5582,34 +5606,85 @@ impl BridgeMutationCoordinator {
             Ok(state)
         };
         if !is_current().await {
-            return Ok(BridgeHistoryRunResult::Incomplete);
+            return Ok(incomplete());
         }
         let mut state = read()?;
         if !state.can_save {
-            let granted = renew().await;
-            if !is_current().await {
-                return Ok(BridgeHistoryRunResult::Incomplete);
+            if selection.is_none()
+                || !state.read_only_reasons.contains(&BridgeReadOnlyReason::WritePermissionRequired)
+            {
+                return Ok(denied());
             }
-            if !granted {
-                return Ok(denied);
+            let failure = super::save_handoff::renew_writer(
+                selection,
+                BridgeEditingSessionIdentity { host, session, epoch },
+                expected,
+                select_grant,
+                adopt_grant,
+                close_grant,
+                &is_current,
+            )
+            .await;
+            if let Some(code) = failure {
+                use BridgeWorkspaceGrantError as Grant;
+                return match super::save_handoff::grant_error(&code) {
+                    Grant::Denied => Ok(denied()),
+                    Grant::Revoked => Ok(incomplete()),
+                    Grant::Conflict => Err(BridgeReadError::Conflict),
+                    Grant::ExternalModification => Ok(BridgeHistoryRunOutcome::failed("external_modification".into())),
+                    Grant::Recovery => Err(BridgeReadError::RecoveryRequired),
+                    Grant::Unavailable => Err(BridgeReadError::StorageUnavailable),
+                    Grant::Uncertain => {
+                        self.receipt.failure("save_grant_unconfirmed");
+                        Ok(BridgeHistoryRunOutcome::failed("save_grant_unconfirmed".into()))
+                    }
+                };
+            }
+            if !is_current().await {
+                return Ok(incomplete());
             }
             state = read()?;
         }
         let writable = state.can_save;
         if !observe(state).await || !is_current().await {
-            return Ok(BridgeHistoryRunResult::Incomplete);
+            return Ok(incomplete());
         }
         if !writable {
-            return Ok(denied);
+            return Ok(denied());
         }
+        let scope = BridgeAttachmentRetirementScope { host, session, epoch };
+        let failure = std::sync::Mutex::new(None);
+        let close = std::sync::Arc::new(close);
+        let execute = || async {
+            let applied = crate::mutation_flow::submit_history(&target, &open, &policy, &is_current).await;
+            let mut result = match applied {
+                Ok(revision) => {
+                    if self.receipt.record(revision) && is_current().await {
+                        accepted(revision).await;
+                    }
+                    BridgeMutationExecution { revision: Some(revision), failure: None }
+                }
+                Err(code) => BridgeMutationExecution { revision: None, failure: Some(code) },
+            };
+            if !close().await {
+                let pending_close = close.clone();
+                if crate::attachment_handoff::defer_close(scope, Box::new(move || pending_close())).is_err() {
+                    self.receipt.failure("save_grant_unconfirmed");
+                    let _ = observe_session_mutation(host, session, epoch, None, true);
+                }
+                result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
+            }
+            *failure.lock().unwrap_or_else(|error| error.into_inner()) = result.failure.clone();
+            result
+        };
         let saved = self
             .receipt
-            .run_reserved(false, Some(target), execute, save, accepted, is_current)
+            .run_reserved(false, Some(target.clone()), execute, save, &accepted, &is_current)
             .await;
-        Ok(if saved {
-            BridgeHistoryRunResult::Saved
-        } else {
-            BridgeHistoryRunResult::Incomplete
+        Ok(match failure.into_inner().unwrap_or_else(|error| error.into_inner()) {
+            Some(code) => BridgeHistoryRunOutcome::failed(code),
+            None if saved => BridgeHistoryRunOutcome::with_result(ResultKind::Saved),
+            None => incomplete(),
         })
     }
 
@@ -5789,7 +5864,7 @@ pub async fn add_staged_entry_attachment(
                                 attachment_tokens: vec![token.clone()],
                             };
                             let result = commit_entry_workspace(req, revision, workspace)
-                                .map_err(|error| attachment_save_code(error).to_owned())?;
+                                .map_err(|error| save_error_code(error).to_owned())?;
                             held.transfer(&token);
                             if !receipt.record(result.state.revision) {
                                 return Err("mutation_unconfirmed".into());
@@ -5870,7 +5945,7 @@ pub async fn add_staged_entry_attachment(
     }
 }
 
-fn attachment_save_code(error: BridgeSaveError) -> &'static str {
+pub(crate) fn save_error_code(error: BridgeSaveError) -> &'static str {
     use BridgeSaveError::*;
     match error {
         InvalidArgument => "core_1",

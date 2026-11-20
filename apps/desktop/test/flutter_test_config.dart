@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:keeplune/bridge/safe_save.dart' show saveError;
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -92,6 +93,13 @@ class SyntheticRustApi implements RustLibApi {
       );
     } on frb.BridgeWorkspaceGrantError catch (error) {
       return frb.BridgeDraftCommitResult(grantError: error);
+    }
+    try {
+      await _retryAttachmentRetirements(frb.BridgeAttachmentRetirementScope(
+        host: session.host, session: session.session, epoch: session.epoch,
+      ));
+    } on frb.BridgeReadError {
+      return const frb.BridgeDraftCommitResult(failure: 'attachment_unavailable');
     }
     try {
       final scope = retained != null ? frb.BridgeSaveScopeReply(request: retained) : await open();
@@ -226,9 +234,30 @@ class SyntheticRustApi implements RustLibApi {
   final _pendingAttachmentCleanup = <frb.BridgeAttachmentRetirementScope, List<Future<bool> Function()>>{};
 
   @override
-  Future<void> crateApiRetryAttachmentRetirements({
+  Future<frb.BridgeSaveScopeReply> crateApiPrepareSessionWriteScope({
     required frb.BridgeAttachmentRetirementScope scope,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() current,
   }) async {
+    const stale = frb.BridgeSaveScopeReply(failure: 'core_4');
+    if (!await current()) return stale;
+    try {
+      await _retryAttachmentRetirements(scope);
+    } on frb.BridgeReadError {
+      return const frb.BridgeSaveScopeReply(failure: 'attachment_unavailable');
+    }
+    if (!await current()) return stale;
+    final reply = await open();
+    if (!await current()) return stale;
+    final request = reply.request;
+    if (reply.failure != null || (request != null &&
+        request.hostHandle == scope.host && request.sessionHandle == scope.session &&
+        request.epoch == scope.epoch && request.writer != BigInt.zero &&
+        request.registration != BigInt.zero)) return reply;
+    return const frb.BridgeSaveScopeReply(failure: 'save_scope_invalid');
+  }
+
+  Future<void> _retryAttachmentRetirements(frb.BridgeAttachmentRetirementScope scope) async {
     final pending = _pendingAttachmentCleanup[scope];
     if (pending == null) return;
     for (final cleanup in pending.toList()) {
@@ -561,6 +590,13 @@ class SyntheticRustApi implements RustLibApi {
     String? failure;
     if (!await isCurrent()) {
       return const frb.BridgeSaveHandoffResult(failure: 'core_4');
+    }
+    try {
+      await _retryAttachmentRetirements(frb.BridgeAttachmentRetirementScope(
+        host: host, session: session, epoch: epoch,
+      ));
+    } on frb.BridgeReadError {
+      return const frb.BridgeSaveHandoffResult(failure: 'save_scope_unavailable');
     }
     try {
       Future<frb.BridgeSessionWriteState> verifyRevision() async {
@@ -3388,6 +3424,12 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function(frb.BridgeMutationRetryNotice) confirmRetry,
     required FutureOr<bool> Function() current,
   }) async {
+    if (!await current()) return const frb.BridgeAttachmentChangeReply(changed: false);
+    try {
+      await _retryAttachmentRetirements(scope);
+    } on frb.BridgeReadError {
+      return const frb.BridgeAttachmentChangeReply(changed: false, failure: 'attachment_unavailable');
+    }
     final writer = await open();
     String? issue = writer.failure;
     BigInt? version;
@@ -3804,33 +3846,157 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
   }
 
   @override
-  Future<frb.BridgeHistoryRunResult> runHistory({
-    required frb.BridgeHistoryMutationTarget target, required FutureOr<bool> Function() renew,
-    required FutureOr<frb.BridgeMutationExecution> Function() execute, required FutureOr<bool> Function(BigInt) save,
-    required FutureOr<void> Function(BigInt) accepted, required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
+  Future<frb.BridgeHistoryRunOutcome> runHistory({
+    required frb.BridgeHistoryMutationTarget target,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<frb.BridgeSafeSavePolicy?> Function() policy,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<void> Function(BigInt) accepted,
+    required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,
   }) async {
-    if (!await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
+    const incomplete = frb.BridgeHistoryRunOutcome(result: frb.BridgeHistoryRunResult.incomplete);
+    if (!await isCurrent() || blocked) return incomplete;
     if (revision != null && this.target != target) throw frb.BridgeReadError.conflict;
     this.target = target;
-    Future<frb.BridgeSessionWriteState> state() => frb.querySessionWriteState(
-      hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
-    );
+    final expected = revision ?? target.revision;
+    Future<frb.BridgeSessionWriteState> state() async {
+      final result = await frb.querySessionWriteState(
+        hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
+      );
+      if (result.revision != expected) throw frb.BridgeReadError.conflict;
+      if (result.needsRecovery) throw frb.BridgeReadError.recoveryRequired;
+      return result;
+    }
     var current = await state();
-    if (current.revision != (revision ?? target.revision)) throw frb.BridgeReadError.conflict;
-    if (current.needsRecovery) throw frb.BridgeReadError.recoveryRequired;
     if (revision == null && current.dirty) {
-      if (!await save(current.revision)) return frb.BridgeHistoryRunResult.incomplete;
+      if (!await save(current.revision)) return incomplete;
       current = await state();
       if (current.dirty) throw frb.BridgeReadError.commitUncertain;
     }
     if (!current.canSave) {
-      if (!await renew()) return revision == null ? frb.BridgeHistoryRunResult.needsAuthorization : frb.BridgeHistoryRunResult.acceptedNeedsAuthorization;
-      if (!await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
+      final denied = frb.BridgeHistoryRunOutcome(
+        result: revision == null
+            ? frb.BridgeHistoryRunResult.needsAuthorization
+            : frb.BridgeHistoryRunResult.acceptedNeedsAuthorization,
+      );
+      if (selection == null ||
+          !current.readOnlyReasons.contains(frb.BridgeReadOnlyReason.writePermissionRequired)) {
+        return denied;
+      }
+      String? issue;
+      Future<bool> effect(FutureOr<String?> reply) async {
+        final error = await reply;
+        issue ??= error;
+        return error == null;
+      }
+      try {
+        final granted = await RustLib.instance.api.crateApiRunSelectedEditingAuthorization(
+          selection: selection,
+          expectedRevision: expected,
+          session: frb.BridgeEditingSessionIdentity(
+            host: target.host, session: target.session, epoch: target.epoch,
+          ),
+          select: (id) async {
+            final reply = await selectGrant(id);
+            issue ??= reply.failure;
+            return reply.scope;
+          },
+          adopt: (ticket, receipt) => effect(adoptGrant(ticket, receipt)),
+          close: (registration, complete) => effect(closeGrant(registration, complete)),
+          isCurrent: isCurrent,
+        );
+        if (issue == null && !granted) return denied;
+      } on frb.BridgeEditingAuthorizationError catch (error) {
+        if (error == frb.BridgeEditingAuthorizationError.conflict) throw frb.BridgeReadError.conflict;
+        if (error == frb.BridgeEditingAuthorizationError.commitUncertain) issue = 'core_15';
+        if (error == frb.BridgeEditingAuthorizationError.staleEpoch && issue == null) return incomplete;
+        issue ??= 'core_15';
+      }
+      if (issue != null) {
+        switch (issue) {
+          case 'denied':
+          case 'cancelled': return denied;
+          case 'core_4': return incomplete;
+          case 'core_10': throw frb.BridgeReadError.conflict;
+          case 'core_14': throw frb.BridgeReadError.recoveryRequired;
+          case 'file_access':
+          case 'unavailable':
+          case 'busy': throw frb.BridgeReadError.storageUnavailable;
+          case 'external_modification':
+            return const frb.BridgeHistoryRunOutcome(
+              result: frb.BridgeHistoryRunResult.incomplete, failure: 'external_modification',
+            );
+          default:
+            blocked = true;
+            return const frb.BridgeHistoryRunOutcome(
+              result: frb.BridgeHistoryRunResult.incomplete, failure: 'save_grant_unconfirmed',
+            );
+        }
+      }
+      if (!await isCurrent()) return incomplete;
       current = await state();
     }
-    if (!await observe(current) || !current.canSave || !await isCurrent()) return frb.BridgeHistoryRunResult.incomplete;
-    return await run(staged: false, execute: execute, save: save, accepted: accepted, isCurrent: isCurrent) ? frb.BridgeHistoryRunResult.saved : frb.BridgeHistoryRunResult.incomplete;
+    if (!await observe(current) || !current.canSave || !await isCurrent()) return incomplete;
+    final scope = frb.BridgeAttachmentRetirementScope(
+      host: target.host, session: target.session, epoch: target.epoch,
+    );
+    final api = RustLib.instance.api;
+    String? failure;
+    final saved = await run(
+      staged: false,
+      execute: () async {
+        Future<String?> apply() async {
+          final opened = await api.crateApiPrepareSessionWriteScope(
+            scope: scope, open: open, current: isCurrent,
+          );
+          if (opened.failure != null) return opened.failure;
+          final backup = await policy();
+          if (!await isCurrent()) return 'core_4';
+          if (backup == null) return 'preferences';
+          try {
+            final result = await frb.mutateEntryContent(
+              request: opened.request!,
+              expectedRevision: expected,
+              mutation: frb.BridgeEntryContentMutation(
+                kind: target.deleting
+                    ? frb.BridgeEntryContentMutationKind.deleteHistory
+                    : frb.BridgeEntryContentMutationKind.restoreHistory,
+                id: target.entryId,
+                index: target.index,
+              ),
+              policy: backup,
+            );
+            if (recordAccepted(revision: result.revision) && await isCurrent()) {
+              await accepted(result.revision);
+            }
+            return null;
+          } on frb.BridgeSaveError catch (error) {
+            return saveError(error).code;
+          }
+        }
+        failure = await apply();
+        if (!await close()) {
+          if (api is SyntheticRustApi) {
+            (api._pendingAttachmentCleanup[scope] ??= []).add(() async => await close());
+          }
+          failure ??= 'save_scope_unavailable';
+        }
+        return frb.BridgeMutationExecution(revision: revision, failure: failure);
+      },
+      save: save,
+      accepted: accepted,
+      isCurrent: isCurrent,
+    );
+    return frb.BridgeHistoryRunOutcome(
+      result: saved ? frb.BridgeHistoryRunResult.saved : frb.BridgeHistoryRunResult.incomplete,
+      failure: failure,
+    );
   }
 
   @override

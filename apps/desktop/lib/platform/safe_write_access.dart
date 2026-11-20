@@ -61,17 +61,6 @@ core.BridgeAttachmentRetirementScope attachmentRetirementScope(
   epoch: BigInt.from(session.epoch),
 );
 
-Future<void> resumeAttachmentRetirements(BridgeUnlockState session) async {
-  try {
-    await core.retryAttachmentRetirements(scope: attachmentRetirementScope(session));
-  } on core.BridgeReadError {
-    throw PlatformException(
-      code: 'attachment_unavailable',
-      message: '无法完成上次附件暂存的清理，请重试。',
-    );
-  }
-}
-
 /// The platform lends existing file authority to a Rust transaction.
 abstract interface class SafeWriteAccess {
   ReadSavePolicy get readPolicy;
@@ -125,7 +114,6 @@ class ChannelSafeWriteAccess implements AttachmentWriteAccess, SavedLocationRefr
 
   @override
   Future<SafeWriteScope> scope(BridgeUnlockState session) async {
-    await resumeAttachmentRetirements(session);
     final Object? raw;
     try {
       raw = await channel.invokeMethod<Object>('saveScopeIdentity', {

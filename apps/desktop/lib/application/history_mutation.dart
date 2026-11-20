@@ -14,7 +14,6 @@ class HistoryMutation {
     required HistoryMutationInputs inputs,
     required bool deleting,
     required bool Function() isCurrent,
-    required Future<int> Function(void Function(int) recordAccepted) execute,
     required Future<void> Function(int) save,
     required void Function() onAccepted,
     required void Function() onConflict,
@@ -31,17 +30,12 @@ class HistoryMutation {
     );
 
     if (!isCurrent()) return failed();
-    void accepted(int _) => onAccepted();
     try {
-      final saved = await receipt.run(
-        history: inputs,
+      final saved = await receipt.runHistory(
+        inputs,
         isCurrent: isCurrent,
-        execute: () => execute((revision) {
-          if (isCurrent())
-            receipt.recordAccepted(revision, onAccepted: accepted);
-        }),
         save: save,
-        onAccepted: accepted,
+        onAccepted: onAccepted,
       );
       if (!isCurrent()) return failed();
       if (saved) {

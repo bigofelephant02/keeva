@@ -1045,6 +1045,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw);
 
   @protected
+  BridgeHistoryRunOutcome dco_decode_bridge_history_run_outcome(dynamic raw);
+
+  @protected
   BridgeHistoryRunResult dco_decode_bridge_history_run_result(dynamic raw);
 
   @protected
@@ -2472,6 +2475,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeHistoryPage sse_decode_bridge_history_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeHistoryRunOutcome sse_decode_bridge_history_run_outcome(
     SseDeserializer deserializer,
   );
 
@@ -4617,6 +4625,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_history_page(
     BridgeHistoryPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_history_run_outcome(
+    BridgeHistoryRunOutcome self,
     SseSerializer serializer,
   );
 

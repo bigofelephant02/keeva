@@ -2,10 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-import '../platform/safe_write_access.dart';
 import '../src/rust/api.dart' as frb;
 import 'editing_state.dart';
-import 'safe_save.dart';
 
 const historyPageLimit = 100;
 const _maximum = 0x7fffffffffffffff;
@@ -22,6 +20,7 @@ PlatformException historyReadError(
     frb.BridgeReadError.notFound => 'core_11',
     frb.BridgeReadError.recoveryRequired => 'core_14',
     frb.BridgeReadError.commitUncertain => 'core_15',
+    frb.BridgeReadError.storageUnavailable => 'core_13',
     frb.BridgeReadError.permissionDenied => 'file_access',
     frb.BridgeReadError.resourceLimit =>
       field ? 'history_field_too_large' : 'core_9',
@@ -180,53 +179,4 @@ Future<String> readHistoryField(
       throw historyReadError(frb.BridgeReadError.resourceLimit, field: true);
     return field.value;
   }, field: true);
-}
-
-Future<int> mutateHistoryVersion(
-  BridgeUnlockState session,
-  String id,
-  int revision,
-  int index, {
-  required bool deleting,
-  required SafeWriteAccess access,
-  required bool Function() isCurrent,
-}) async {
-  _current(isCurrent);
-  _input(id, revision);
-  if (index < 0) throw historyReadError(frb.BridgeReadError.invalidArgument);
-  final scope = await prepareSafeWriteScope(
-    session,
-    isCurrent: isCurrent,
-    access: access,
-  );
-  final policy = await readSafeWritePolicy(access, isCurrent);
-  _current(isCurrent);
-  try {
-    final state = await frb.mutateEntryContent(
-      request: scope.request,
-      expectedRevision: BigInt.from(revision),
-      mutation: frb.BridgeEntryContentMutation(
-        kind: deleting
-            ? frb.BridgeEntryContentMutationKind.deleteHistory
-            : frb.BridgeEntryContentMutationKind.restoreHistory,
-        id: id,
-        index: BigInt.from(index),
-        name: null,
-      ),
-      policy: policy,
-    );
-    _current(isCurrent);
-    return state.revision.toInt();
-  } on frb.BridgeSaveError catch (e) {
-    throw saveError(e);
-  } on UnimplementedError {
-    rethrow;
-  } on PlatformException {
-    rethrow;
-  } catch (_) {
-    throw PlatformException(
-      code: 'mutation_unconfirmed',
-      message: '无法确认历史修改结果，请重新打开密码库核对',
-    );
-  }
 }

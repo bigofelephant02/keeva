@@ -7,6 +7,52 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+
+pub(crate) async fn submit_history<O, OF, P, PF, C, CF>(
+    target: &crate::api::BridgeHistoryMutationTarget,
+    open: O,
+    policy: P,
+    current: C,
+) -> Result<u64, String>
+where
+    O: Fn() -> OF,
+    OF: Future<Output = crate::api::BridgeSaveScopeReply>,
+    P: Fn() -> PF,
+    PF: Future<Output = Option<crate::api::BridgeSafeSavePolicy>>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+{
+    use crate::api::{BridgeAttachmentRetirementScope, BridgeEntryContentMutation, BridgeEntryContentMutationKind};
+    let (host, session, epoch) = (target.host, target.session, target.epoch);
+    let scope = BridgeAttachmentRetirementScope { host, session, epoch };
+    let opened = crate::attachment_handoff::prepare_write_scope(scope, open, &current).await;
+    if let Some(code) = opened.failure {
+        return Err(code);
+    }
+    let request = opened.request.ok_or("save_scope_invalid")?;
+    let policy = policy().await.ok_or("preferences")?;
+    if !current().await {
+        return Err("core_4".into());
+    }
+    let result = crate::api::mutate_entry_content(
+        request,
+        target.revision,
+        BridgeEntryContentMutation {
+            kind: if target.deleting {
+                BridgeEntryContentMutationKind::DeleteHistory
+            } else {
+                BridgeEntryContentMutationKind::RestoreHistory
+            },
+            id: target.entry_id.clone(),
+            index: Some(target.index),
+            name: None,
+        },
+        policy,
+    )
+    .map_err(crate::api::save_error_code)?;
+    Ok(result.revision)
+}
+
 #[derive(Default)]
 struct State {
     target: Option<crate::api::BridgeHistoryMutationTarget>,
