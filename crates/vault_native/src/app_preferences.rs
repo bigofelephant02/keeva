@@ -579,7 +579,7 @@ fn persist_update_locked(
 ) -> Result<BridgeAppPreferencesUpdate, Error> {
     let clear_legacy_navigation = stored.value.restore_navigation != value.restore_navigation;
     if clear_legacy_navigation {
-        stored.navigation = Some(Navigation::cleared(value.restore_navigation));
+        stored.navigation = Some(Navigation::cleared(value.restore_navigation)?);
         stored.navigation_cleanup_pending = true;
     }
     let clear_clipboard = stored.value.clipboard_seconds != value.clipboard_seconds;

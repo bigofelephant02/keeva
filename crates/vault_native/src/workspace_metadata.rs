@@ -17,7 +17,7 @@ use std::{
     fs,
     io::{ErrorKind, Read, Write},
     path::Path,
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 use vault_application::{CoreHost, SessionToken};
 
@@ -298,15 +298,39 @@ pub(crate) struct Navigation {
     import_legacy: bool,
     records: Vec<(String, Location)>,
     imported: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    policy_change: Option<NavigationPolicyChange>,
+}
+
+/// An intent exists only in the process that created it. Tag the ordering
+/// witness so a previous application's handles cannot reject new writes.
+#[derive(Deserialize, Serialize)]
+struct NavigationPolicyChange {
+    process: [u8; 16],
+    cutoff: u64,
+}
+
+fn navigation_process() -> Result<[u8; 16], Error> {
+    static PROCESS: OnceLock<[u8; 16]> = OnceLock::new();
+    if let Some(id) = PROCESS.get() {
+        return Ok(*id);
+    }
+    let mut id = [0; 16];
+    getrandom::fill(&mut id).map_err(|_| Error::Internal)?;
+    Ok(*PROCESS.get_or_init(|| id))
 }
 
 impl Navigation {
-    pub(crate) fn cleared(enabled: bool) -> Self {
-        Self {
+    pub(crate) fn cleared(enabled: bool) -> Result<Self, Error> {
+        Ok(Self {
             enabled,
             import_legacy: false,
+            policy_change: Some(NavigationPolicyChange {
+                process: navigation_process()?,
+                cutoff: vault_application::allocate_handle()?,
+            }),
             ..Self::default()
-        }
+        })
     }
 }
 
@@ -317,6 +341,7 @@ impl Default for Navigation {
             import_legacy: true,
             records: Vec::new(),
             imported: BTreeSet::new(),
+            policy_change: None,
         }
     }
 }
@@ -470,6 +495,12 @@ fn navigation(
         Some(index) => index,
         None => read(directory, NAVIGATION, false)?.unwrap_or_default(),
     };
+    if let (Some(intent), Some(change)) = (intent, &index.policy_change)
+        && change.process == navigation_process()?
+        && intent.write < change.cutoff
+    {
+        return Err(Error::Conflict);
+    }
     index.enabled = true;
     let current = index
         .records
@@ -548,7 +579,7 @@ pub(crate) fn set_navigation_enabled(
     });
     let clear_legacy = !previous || !enabled;
     if clear_legacy {
-        index = Navigation::cleared(enabled);
+        index = Navigation::cleared(enabled)?;
     } else {
         index.enabled = enabled;
     }
@@ -563,13 +594,7 @@ pub(crate) fn set_navigation_enabled(
 mod tests {
     use super::*;
 
-    #[test]
-    fn pending_legacy_reads_cannot_block_or_reject_new_metadata() {
-        use futures::{channel::oneshot, executor::block_on, join};
-        use std::cell::RefCell;
-
-        let root = tempfile::tempdir().unwrap();
-        let directory = root.path();
+    fn synthetic_scope() -> BridgeMetadataScope {
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
         let mut fixture = keepass::Database::new();
@@ -584,11 +609,23 @@ mod tests {
         let token = host
             .unlock(&vault_kdbx::KdbxCodec, &bytes, "synthetic-metadata-only")
             .unwrap();
-        let scope = BridgeMetadataScope {
+        BridgeMetadataScope {
             host: owner,
             session: token.handle,
             epoch: token.epoch,
-        };
+        }
+    }
+
+    #[test]
+    fn pending_legacy_reads_cannot_block_or_reject_new_metadata() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::cell::RefCell;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let scope = synthetic_scope();
+        let owner = scope.host;
+        let session = scope.session;
         block_on(async {
             let (requested, entered) = oneshot::channel();
             let (reply, pending) = oneshot::channel::<Option<String>>();
@@ -655,7 +692,7 @@ mod tests {
             assert!(confirm_navigation(directory, scope.clone(), location).unwrap());
 
             let pending = prepare_navigation(scope, all).unwrap();
-            crate::hosts().get(owner).unwrap().lock(token.handle).unwrap();
+            crate::hosts().get(owner).unwrap().lock(session).unwrap();
             assert!(write_navigation(directory, &pending).is_err());
         });
         crate::api::close_document_host(owner).unwrap();
@@ -692,5 +729,33 @@ mod tests {
         assert!(state.enabled);
         assert!(!state.import_legacy);
         assert!(state.records.is_empty());
+    }
+
+    #[test]
+    fn reenabled_navigation_rejects_intents_from_before_the_policy_change() {
+        let scope = synthetic_scope();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+        let location = Location {
+            section: "favorites".into(),
+            group: None,
+        };
+        let saved = prepare_navigation(scope.clone(), location.clone()).unwrap();
+        write_navigation(path, &saved).unwrap();
+        let delayed = prepare_navigation(scope.clone(), location.clone()).unwrap();
+        assert!(set_navigation_enabled(path, true, false).unwrap());
+        write_navigation(path, &delayed).unwrap();
+        let disabled = prepare_navigation(scope.clone(), location.clone()).unwrap();
+        assert!(set_navigation_enabled(path, false, true).unwrap());
+        assert_eq!(write_navigation(path, &delayed), Err(Error::Conflict));
+        assert_eq!(write_navigation(path, &disabled), Err(Error::Conflict));
+        assert!(!confirm_navigation(path, scope.clone(), location.clone()).unwrap());
+
+        let fresh = prepare_navigation(scope.clone(), location.clone()).unwrap();
+        assert!(!set_navigation_enabled(path, true, true).unwrap());
+        write_navigation(path, &fresh).unwrap();
+        assert!(confirm_navigation(path, scope.clone(), location).unwrap());
+        crate::api::close_document_host(scope.host).unwrap();
     }
 }
