@@ -1521,12 +1521,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       case VaultWindowEvent.detach:
         unawaited(lock(inspectRecovery: false));
       case VaultWindowEvent.background:
-        // Backgrounding cancels pending authentication without locking an open vault.
-        if (sessionController.hasPendingAuthentication) {
-          unawaited(lock(inspectRecovery: false));
-        } else if (token == null) {
-          password.clear();
-        }
+        unawaited(_lockWindow(
+          background: true,
+          inspectRecovery: false,
+          revoke: _vaultEntry.retirement.confirmHost,
+        ));
     }
   }
 
@@ -2169,17 +2168,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> _lockWindow({
     required bool inspectRecovery,
     bool? hostReceipt,
+    bool background = false,
     Future<void> Function()? revoke,
   }) async {
-    await sessionController.finishLock(
+    final started = await sessionController.finishLock(
       retire: retireToAuthentication,
       hostReceipt: hostReceipt,
+      background: background,
       isWindowActive: () => mounted,
       revoke: revoke,
       onRevoking: (revoking) => setState(() => busy = revoking),
       onFailure: (issue) => setState(() => failure(issue)),
       inspectRecovery: inspectRecovery ? refreshLockedRecovery : null,
     );
+    if (!started) {
+      if (mounted && token == null) password.clear();
+      return;
+    }
     if (mounted) await openingFlow.refreshRecent();
   }
 

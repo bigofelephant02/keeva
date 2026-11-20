@@ -4188,8 +4188,11 @@ mod tests {
     #[test]
     fn unlock_refresh_failure_does_not_prepare_or_authenticate() {
         use super::{BridgeUnlockPreflight as Preflight, BridgeUnlockWorkflowResult as Outcome};
+        let window = super::BridgeWindowSelection::new();
+        window.publish("synthetic-selection".into(), false).unwrap();
         let result = futures::executor::block_on(
             super::run_unlock_workflow(
+                &window,
                 true,
                 || Box::pin(async { Preflight::Failed }),
                 || panic!("do not prepare after an unsuccessful file refresh"),
@@ -4861,6 +4864,7 @@ pub enum BridgeUnlockPreflight {
 }
 
 pub async fn run_unlock_workflow(
+    window: &BridgeWindowSelection,
     using_password: bool,
     refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
     prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
@@ -4869,12 +4873,21 @@ pub async fn run_unlock_workflow(
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeUnlockWorkflowResult {
     use BridgeUnlockPreflight as Preflight;
+    use BridgeUnlockStep as Step;
+    use BridgeUnlockStepResult as Reply;
     use BridgeUnlockWorkflowResult as Outcome;
-    if !is_current().await {
+    if !is_current().await { return Outcome::Cancelled; }
+    let Some((selection, generation)) = window.begin_unlock_workflow() else {
+        return Outcome::Cancelled;
+    };
+    let current = || async {
+        is_current().await && window.authentication_is_current(&selection, generation)
+    };
+    if !current().await {
         return Outcome::Cancelled;
     }
     let refreshed = refresh_source().await;
-    if !is_current().await {
+    if !current().await {
         return Outcome::Cancelled;
     }
     match refreshed {
@@ -4883,7 +4896,7 @@ pub async fn run_unlock_workflow(
         Preflight::Failed => return Outcome::Failed,
     }
     let prepared = prepare_source().await;
-    if !is_current().await {
+    if !current().await {
         return Outcome::Cancelled;
     }
     let has_recovery_authentication = match prepared {
@@ -4892,14 +4905,58 @@ pub async fn run_unlock_workflow(
         Preflight::Cancelled => return Outcome::Cancelled,
         Preflight::Failed => return Outcome::Failed,
     };
+    // Keep the attempt active between authentication and publication. Preflight
+    // can show a system file picker before quick authentication starts.
+    let activity = WindowUnlockActivity { window, generation };
+    let tracked_step = |step| {
+        let activity = &activity;
+        let perform = &perform;
+        let selection = &selection;
+        async move {
+            let authenticating = matches!(
+                step, Step::AuthenticateReadOnly | Step::AuthenticateWithWriter | Step::AuthenticateRecovery
+            );
+            if authenticating && !activity.begin() {
+                return Reply::Cancelled;
+            }
+            let publishing = matches!(step, Step::PublishOrdinary | Step::PublishRecovery);
+            if publishing && !activity.window.authentication_is_current(selection, generation) {
+                return Reply::Cancelled;
+            }
+            let reply = perform(step).await;
+            if publishing || (authenticating && reply != Reply::Done) {
+                activity.finish();
+            }
+            reply
+        }
+    };
     super::unlock_handoff::run_workflow(
         using_password,
         has_recovery_authentication,
         read_recovery,
-        perform,
-        is_current,
+        tracked_step,
+        current,
     )
     .await
+}
+
+struct WindowUnlockActivity<'a> {
+    window: &'a BridgeWindowSelection,
+    generation: u64,
+}
+
+impl WindowUnlockActivity<'_> {
+    fn begin(&self) -> bool {
+        self.window.lock_state().begin_authentication(self.generation)
+    }
+
+    fn finish(&self) {
+        self.window.lock_state().finish_authentication(self.generation);
+    }
+}
+
+impl Drop for WindowUnlockActivity<'_> {
+    fn drop(&mut self) { self.finish(); }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -6890,6 +6947,18 @@ impl BridgeWindowSelection {
         self.lock.lock().unwrap_or_else(|err| err.into_inner())
     }
 
+    fn authentication_is_current(&self, selection: &str, generation: u64) -> bool {
+        self.selected().as_deref() == Some(selection)
+            && self.lock_state().authentication_generation() == Some(generation)
+    }
+
+    fn begin_unlock_workflow(&self) -> Option<(String, u64)> {
+        let state = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        let selection = &state.as_ref()?.0;
+        let generation = self.lock_state().begin_unlock_workflow()?;
+        Some((selection.clone(), generation))
+    }
+
     #[flutter_rust_bridge::frb(sync)]
     pub fn connection_interrupted(&self) -> bool {
         self.lock_state().interrupted()
@@ -6909,6 +6978,26 @@ impl BridgeWindowSelection {
     #[flutter_rust_bridge::frb(sync)]
     pub fn begin_lock(&self, host_receipt: Option<bool>) -> Result<u64, BridgeReadError> {
         self.lock_state().begin(host_receipt)
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn begin_background_lock(&self) -> Result<Option<u64>, BridgeReadError> {
+        self.lock_state().begin_background_lock()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn begin_password_submission(&self) -> Result<Option<u64>, BridgeReadError> {
+        self.lock_state().begin_password_submission()
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn finish_password_submission(&self, ticket: u64) {
+        self.lock_state().finish_password_submission(ticket);
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn cancel_authentication(&self) {
+        self.lock_state().cancel_authentication();
     }
 
     pub async fn finish_lock(
@@ -6958,6 +7047,7 @@ impl BridgeWindowSelection {
         let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
         if selection.is_none() { self.lock_state().reopened(); }
         if state.as_ref().map(|(id, _)| id) != selection.as_ref() {
+            if selection.is_some() { self.lock_state().cancel_authentication(); }
             *state = selection.map(|id| (id, false));
         }
     }
@@ -6991,6 +7081,7 @@ impl BridgeWindowSelection {
         {
             return false;
         }
+        self.lock_state().cancel_authentication();
         *state = None;
         true
     }

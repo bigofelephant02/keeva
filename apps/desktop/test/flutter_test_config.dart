@@ -1477,6 +1477,68 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<frb.BridgeUnlockWorkflowResult> crateApiRunUnlockWorkflow({
+    required frb.BridgeWindowSelection window,
+    required bool usingPassword,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
+    required FutureOr<frb.BridgeUnlockPreflight> Function() prepareSource,
+    required FutureOr<frb.BridgeRecoveryDisposition?> Function() readRecovery,
+    required FutureOr<frb.BridgeUnlockStepResult> Function(frb.BridgeUnlockStep) perform,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    final owner = window as _SyntheticWindowSelection;
+    if (!await isCurrent() || !owner.permitsAuthentication()) {
+      return frb.BridgeUnlockWorkflowResult.cancelled;
+    }
+    final generation = owner._authenticationEpoch += BigInt.one;
+    owner._authentication = null;
+    final selection = owner._selected;
+    bool currentAuthorization() => owner._authenticationEpoch == generation &&
+        owner._selected == selection && !owner._pending && !owner._interrupted;
+    Future<bool> current() async => await isCurrent() && currentAuthorization();
+    void finishAuthentication() {
+      if (owner._authentication == generation) {
+        owner._authentication = null;
+      }
+    }
+
+    Future<frb.BridgeUnlockStepResult> trackedStep(frb.BridgeUnlockStep step) async {
+      final authenticating = switch (step) {
+        frb.BridgeUnlockStep.authenticateReadOnly ||
+        frb.BridgeUnlockStep.authenticateWithWriter ||
+        frb.BridgeUnlockStep.authenticateRecovery => true,
+        _ => false,
+      };
+      if (authenticating) {
+        if (!currentAuthorization()) {
+          return frb.BridgeUnlockStepResult.cancelled;
+        }
+        owner._authentication = generation;
+      }
+      final publishing = step == frb.BridgeUnlockStep.publishOrdinary ||
+          step == frb.BridgeUnlockStep.publishRecovery;
+      if (publishing && !currentAuthorization()) return frb.BridgeUnlockStepResult.cancelled;
+      final reply = await perform(step);
+      if (publishing || (authenticating && reply != frb.BridgeUnlockStepResult.done)) {
+        finishAuthentication();
+      }
+      return reply;
+    }
+
+    try {
+      return await _runSyntheticUnlockWorkflow(
+        usingPassword: usingPassword,
+        refreshSource: refreshSource,
+        prepareSource: prepareSource,
+        readRecovery: readRecovery,
+        perform: trackedStep,
+        isCurrent: current,
+      );
+    } finally {
+      finishAuthentication();
+    }
+  }
+
+  Future<frb.BridgeUnlockWorkflowResult> _runSyntheticUnlockWorkflow({
     required bool usingPassword,
     required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
     required FutureOr<frb.BridgeUnlockPreflight> Function() prepareSource,
@@ -4632,14 +4694,43 @@ class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
 
 class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
   BigInt _ticket = BigInt.zero;
+  BigInt _authenticationEpoch = BigInt.zero;
+  BigInt _nextPasswordSubmission = BigInt.zero;
+  BigInt? _passwordSubmission;
+  BigInt? _authentication;
   bool _pending = false;
   @override
   bool permitsAuthentication() => !_pending && !_interrupted && _selected != null;
   @override
   BigInt beginLock({bool? hostReceipt}) {
+    cancelAuthentication();
     _pending = true;
     _interrupted |= hostReceipt == false;
     return _ticket += BigInt.one;
+  }
+
+  @override
+  BigInt? beginBackgroundLock() =>
+      _passwordSubmission != null || _authentication != null ? beginLock() : null;
+
+  @override
+  BigInt? beginPasswordSubmission() {
+    if (_pending || _passwordSubmission != null) return null;
+    final ticket = _nextPasswordSubmission += BigInt.one;
+    _passwordSubmission = ticket;
+    return ticket;
+  }
+
+  @override
+  void finishPasswordSubmission({required BigInt ticket}) {
+    if (_passwordSubmission == ticket) _passwordSubmission = null;
+  }
+
+  @override
+  void cancelAuthentication() {
+    _authenticationEpoch += BigInt.one;
+    _passwordSubmission = null;
+    _authentication = null;
   }
 
   @override
@@ -4671,19 +4762,23 @@ class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
   String? retained() => _retained;
   @override
   void observe({String? selection}) {
-    if (selection == null) { _interrupted = false; _pending = false; }
-    if (selection != _selected) _retained = null;
+    if (selection == null) { _interrupted = false; _pending = false; cancelAuthentication(); }
+    if (selection != _selected) {
+      if (selection != null) cancelAuthentication();
+      _retained = null;
+    }
     _selected = selection;
   }
   @override
   void publish({required String selection, required bool refresh}) {
     if (refresh && _retained != selection) throw frb.BridgeReadError.staleEpoch;
-    if (!refresh) { _interrupted = false; _pending = false; }
+    if (!refresh) { _interrupted = false; _pending = false; cancelAuthentication(); }
     _selected = _retained = selection;
   }
   @override
   bool releaseObserved({required String selection}) {
     if (_selected != selection || _retained != null) return false;
+    cancelAuthentication();
     _selected = null;
     return true;
   }

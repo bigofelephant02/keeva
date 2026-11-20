@@ -365,7 +365,10 @@ void main() {
       await record.writeAsBytes([...envelope, ...encrypted], flush: true);
       Future<List<core.BridgeUnlockStep>> inspectUnlock() async {
         final steps = <core.BridgeUnlockStep>[];
+        final window = core.BridgeWindowSelection()
+          ..publish(selection: selection.id, refresh: false);
         final result = await core.runUnlockWorkflow(
+          window: window,
           usingPassword: true,
           refreshSource: () => core.BridgeUnlockPreflight.ready,
           prepareSource: () => core.BridgeUnlockPreflight.ready,

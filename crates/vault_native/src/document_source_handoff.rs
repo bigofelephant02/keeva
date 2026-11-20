@@ -282,14 +282,64 @@ pub(crate) struct WindowLock {
     generation: u64,
     pending: bool,
     interrupted: bool,
+    authentication_epoch: u64,
+    next_password_submission: u64,
+    password_submission: Option<u64>,
+    authentication: Option<u64>,
 }
 
 impl WindowLock {
     pub(crate) fn begin(&mut self, host: Option<bool>) -> Result<u64, BridgeReadError> {
         self.generation = self.generation.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        self.cancel_authentication();
         self.pending = true;
         self.observe(host);
         Ok(self.generation)
+    }
+
+    pub(crate) fn begin_background_lock(&mut self) -> Result<Option<u64>, BridgeReadError> {
+        if self.password_submission.is_some() || self.authentication.is_some() {
+            return self.begin(None).map(Some);
+        }
+        Ok(None)
+    }
+
+    pub(crate) fn begin_password_submission(&mut self) -> Result<Option<u64>, BridgeReadError> {
+        if self.pending || self.password_submission.is_some() { return Ok(None); }
+        let ticket = self.next_password_submission.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        self.next_password_submission = ticket;
+        self.password_submission = Some(ticket);
+        Ok(Some(ticket))
+    }
+
+    pub(crate) fn finish_password_submission(&mut self, ticket: u64) {
+        if self.password_submission == Some(ticket) { self.password_submission = None; }
+    }
+
+    pub(crate) fn begin_unlock_workflow(&mut self) -> Option<u64> {
+        self.authentication_generation()?;
+        self.retire_unlock_workflow();
+        self.authentication_generation()
+    }
+
+    pub(crate) fn begin_authentication(&mut self, generation: u64) -> bool {
+        if self.authentication_generation() != Some(generation) { return false; }
+        self.authentication = Some(generation);
+        true
+    }
+
+    pub(crate) fn finish_authentication(&mut self, generation: u64) {
+        if self.authentication == Some(generation) { self.authentication = None; }
+    }
+
+    fn retire_unlock_workflow(&mut self) {
+        self.authentication_epoch = self.authentication_epoch.saturating_add(1);
+        self.authentication = None;
+    }
+
+    pub(crate) fn cancel_authentication(&mut self) {
+        self.retire_unlock_workflow();
+        self.password_submission = None;
     }
 
     pub(crate) fn observe(&mut self, receipt: Option<bool>) {
@@ -297,12 +347,17 @@ impl WindowLock {
     }
 
     pub(crate) fn reopened(&mut self) {
+        self.cancel_authentication();
         self.pending = false;
         self.interrupted = false;
     }
 
     pub(crate) fn interrupted(&self) -> bool { self.interrupted }
     pub(crate) fn permits_authentication(&self) -> bool { !self.pending && !self.interrupted }
+    pub(crate) fn authentication_generation(&self) -> Option<u64> {
+        (self.permits_authentication() && self.authentication_epoch != u64::MAX)
+            .then_some(self.authentication_epoch)
+    }
     pub(crate) fn owns(&self, ticket: u64) -> bool { self.pending && self.generation == ticket }
     pub(crate) fn finish(&mut self, ticket: u64, confirmed: bool) -> crate::api::BridgeWindowLockOutcome {
         use crate::api::BridgeWindowLockOutcome::*;

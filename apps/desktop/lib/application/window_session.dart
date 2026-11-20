@@ -157,22 +157,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     super.dispose();
   }
 
-  ({Object identity, int operation})? _authentication;
-  bool get authenticating => _authentication?.operation == value.operation;
-
-  Object? _passwordSubmission;
-  bool get submittingPassword => _passwordSubmission != null;
-
-  bool get hasPendingAuthentication => authenticating || submittingPassword;
-
   Future<T?> submitPassword<T>(Future<T> Function() authenticate) async {
-    if (_disposed || submittingPassword) return null;
-    final submission = Object();
-    _passwordSubmission = submission;
+    if (_disposed) return null;
+    final owner = _selection ??= BridgeWindowSelection();
+    final submission = owner.beginPasswordSubmission();
+    if (submission == null) return null;
     try {
       return await authenticate();
     } finally {
-      if (identical(_passwordSubmission, submission)) _passwordSubmission = null;
+      owner.finishPasswordSubmission(ticket: submission);
     }
   }
 
@@ -199,9 +192,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     );
   }
 
-  Future<void> finishLock({
+  Future<bool> finishLock({
     required FutureOr<PlatformException?> Function() retire,
     bool? hostReceipt,
+    bool background = false,
     required bool Function() isWindowActive,
     required Future<void> Function()? revoke,
     required void Function(bool) onRevoking,
@@ -209,7 +203,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function()? inspectRecovery,
   }) async {
     final owner = _selection ??= BridgeWindowSelection();
-    final ticket = owner.beginLock(hostReceipt: hostReceipt);
+    final ticket = background
+        ? owner.beginBackgroundLock()
+        : owner.beginLock(hostReceipt: hostReceipt);
+    if (ticket == null) return false;
     var locked = value;
     bool current() => !_disposed && isWindowActive() && identical(value, locked);
     PlatformException? failure;
@@ -250,18 +247,19 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         }
       },
     );
-    if (!current()) return;
+    if (!current()) return true;
     switch (outcome) {
       case BridgeWindowLockOutcome.revoked:
-        return;
+        return true;
       case BridgeWindowLockOutcome.unconfirmed:
         if (capabilityError is UnimplementedError) {
           Error.throwWithStackTrace(capabilityError!, capabilityTrace!);
         }
         onFailure(failure ?? PlatformException(code: 'vault_revocation_unconfirmed',
             message: '无法确认密码库已锁定，请重新打开密码库。'));
+        return true;
       case BridgeWindowLockOutcome.locked:
-        return;
+        return true;
     }
   }
 
@@ -477,13 +475,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
   }) async {
     if (_disposed || !isCurrent()) return null;
     final selection = selectedSource;
-    if (selection == null || !canAuthenticateSelection) {
+    final owner = _selection;
+    if (owner == null || selection == null || !canAuthenticateSelection) {
       throw PlatformException(code: 'core_4', message: '操作已失效，请重新打开密码库');
     }
     final operation = value.operation;
     PreparedUnlockSource? preparedSource;
     bool current() => !_disposed && isCurrent() &&
-        !connectionInterrupted &&
+        owner.permitsAuthentication() &&
         value.accepts(operation) && selectedSource == selection &&
         (preparedSource?.isCurrent() ?? true);
     VaultUnlockReceipt? receipt;
@@ -491,23 +490,6 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     RustVaultWorkspaceAccess? access;
     RecoveredSaveOutcome? recoveredSave;
     (Object, StackTrace)? failure;
-    final attempt = Object();
-    void finishAuthentication() {
-      if (identical(_authentication?.identity, attempt)) _authentication = null;
-    }
-
-    Future<VaultUnlockReceipt> authenticate(
-      Future<VaultUnlockReceipt> Function() run,
-    ) async {
-      _authentication = (identity: attempt, operation: operation);
-      try {
-        return await run();
-      } catch (_) {
-        finishAuthentication();
-        rethrow;
-      }
-    }
-
     bool publishedCurrent() =>
         current() && published != null && identical(value, published) &&
         identical(value.session, receipt?.session) &&
@@ -535,31 +517,27 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             }
           case BridgeUnlockStep.authenticateReadOnly:
           case BridgeUnlockStep.authenticateWithWriter:
-            receipt = await authenticate(() => source.authenticate(
+            receipt = await source.authenticate(
               selection,
               current,
               allowWriter: step == BridgeUnlockStep.authenticateWithWriter,
-            ));
+            );
           case BridgeUnlockStep.authenticateRecovery:
-            receipt = await authenticate(() => source.authenticateRecovery!(selection, current));
+            receipt = await source.authenticateRecovery!(selection, current);
           case BridgeUnlockStep.publishOrdinary:
           case BridgeUnlockStep.publishRecovery:
             final route = step == BridgeUnlockStep.publishOrdinary
                 ? VaultUnlockRoute.ordinary : VaultUnlockRoute.resumeSubmittedSave;
             final authenticated = receipt!;
-            try {
-              published = await _publishAuthenticated(
-                authenticated,
-                operation: operation,
-                isCurrent: current,
-                createWorkspace: (result, active) => source.bindWorkspace(
-                  result, active, source.bindWriter(result, route),
-                ),
-                route: route,
-              );
-            } finally {
-              finishAuthentication();
-            }
+            published = await _publishAuthenticated(
+              authenticated,
+              operation: operation,
+              isCurrent: current,
+              createWorkspace: (result, active) => source.bindWorkspace(
+                result, active, source.bindWriter(result, route),
+              ),
+              route: route,
+            );
             if (published == null) return cancelled;
             access = workspace;
             if (!publishedCurrent()) return cancelled;
@@ -607,82 +585,79 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       }
     }
 
-    try {
-      final result = await runUnlockWorkflow(
-        usingPassword: usingPassword,
-        refreshSource: () async {
-          try {
-            final refreshed = refreshSource == null ||
-                await refreshSource(selection, current);
-            return refreshed
-                ? BridgeUnlockPreflight.ready
-                : BridgeUnlockPreflight.cancelled;
-          } catch (issue, stack) {
-            failure = (issue, stack);
-            return BridgeUnlockPreflight.failed;
-          }
-        },
-        prepareSource: () async {
-          try {
-            final source = await prepareSource(selection, current);
-            preparedSource = source;
-            if (source == null) return BridgeUnlockPreflight.cancelled;
-            return source.authenticateRecovery == null
-                ? BridgeUnlockPreflight.ready
-                : BridgeUnlockPreflight.recoveryReady;
-          } catch (issue, stack) {
-            failure = (issue, stack);
-            return BridgeUnlockPreflight.failed;
-          }
-        },
-        readRecovery: () async {
-          try {
-            final status = await readRecoveryState(
-              selection: selection, access: preparedSource!.readRecovery, isCurrent: current,
-            );
-            if (current()) onRecoveryStatus?.call(status);
-            return status;
-          } catch (issue, stack) {
-            failure = (issue, stack);
-            return null;
-          }
-        },
-        perform: perform,
-        isCurrent: () async => current(),
-      );
-      switch (result) {
-        case BridgeUnlockWorkflowResult.cancelled:
+    final result = await runUnlockWorkflow(
+      window: owner,
+      usingPassword: usingPassword,
+      refreshSource: () async {
+        try {
+          final refreshed = refreshSource == null ||
+              await refreshSource(selection, current);
+          return refreshed
+              ? BridgeUnlockPreflight.ready
+              : BridgeUnlockPreflight.cancelled;
+        } catch (issue, stack) {
+          failure = (issue, stack);
+          return BridgeUnlockPreflight.failed;
+        }
+      },
+      prepareSource: () async {
+        try {
+          final source = await prepareSource(selection, current);
+          preparedSource = source;
+          if (source == null) return BridgeUnlockPreflight.cancelled;
+          return source.authenticateRecovery == null
+              ? BridgeUnlockPreflight.ready
+              : BridgeUnlockPreflight.recoveryReady;
+        } catch (issue, stack) {
+          failure = (issue, stack);
+          return BridgeUnlockPreflight.failed;
+        }
+      },
+      readRecovery: () async {
+        try {
+          final status = await readRecoveryState(
+            selection: selection, access: preparedSource!.readRecovery, isCurrent: current,
+          );
+          if (current()) onRecoveryStatus?.call(status);
+          return status;
+        } catch (issue, stack) {
+          failure = (issue, stack);
           return null;
-        case BridgeUnlockWorkflowResult.requirePassword:
-          throw PlatformException(
-            code: 'quick_unlock',
-            message: '请使用主密码解锁，以完成上次修改。',
-          );
-        case BridgeUnlockWorkflowResult.failed:
-          if (failure case (final issue, final stack)) {
-            Error.throwWithStackTrace(issue, stack);
-          }
-          throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
-        case BridgeUnlockWorkflowResult.recoveryUnavailable:
-          throw PlatformException(
-            code: 'recovery_unavailable',
-            message: '暂时无法接续上次保存。上次修改仍保留在恢复记录中。',
-          );
-        case BridgeUnlockWorkflowResult.externalModification:
-          throw PlatformException(
-            code: 'external_modification',
-            message: '密码库已被其他应用修改。上次修改仍保留在恢复记录中。',
-          );
-        case BridgeUnlockWorkflowResult.published:
-          return publishedCurrent() ? (
-            receipt: receipt!,
-            workspace: access!,
-            recoveredSave: recoveredSave,
-            isCurrent: publishedCurrent,
-          ) : null;
-      }
-    } finally {
-      finishAuthentication();
+        }
+      },
+      perform: perform,
+      isCurrent: () async => current(),
+    );
+    switch (result) {
+      case BridgeUnlockWorkflowResult.cancelled:
+        return null;
+      case BridgeUnlockWorkflowResult.requirePassword:
+        throw PlatformException(
+          code: 'quick_unlock',
+          message: '请使用主密码解锁，以完成上次修改。',
+        );
+      case BridgeUnlockWorkflowResult.failed:
+        if (failure case (final issue, final stack)) {
+          Error.throwWithStackTrace(issue, stack);
+        }
+        throw PlatformException(code: 'unlock', message: '无法解锁密码库，请重试');
+      case BridgeUnlockWorkflowResult.recoveryUnavailable:
+        throw PlatformException(
+          code: 'recovery_unavailable',
+          message: '暂时无法接续上次保存。上次修改仍保留在恢复记录中。',
+        );
+      case BridgeUnlockWorkflowResult.externalModification:
+        throw PlatformException(
+          code: 'external_modification',
+          message: '密码库已被其他应用修改。上次修改仍保留在恢复记录中。',
+        );
+      case BridgeUnlockWorkflowResult.published:
+        return publishedCurrent() ? (
+          receipt: receipt!,
+          workspace: access!,
+          recoveredSave: recoveredSave,
+          isCurrent: publishedCurrent,
+        ) : null;
     }
   }
 
@@ -923,7 +898,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     void Function(PlatformException)? onSourceRevocationFailure,
     VoidCallback? revokeCapabilities,
   }) {
-    _passwordSubmission = null;
+    _selection?.cancelAuthentication();
     PlatformException? revocationFailure;
     try {
       if (closeSource != null) {

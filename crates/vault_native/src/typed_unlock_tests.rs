@@ -880,6 +880,104 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
 }
 
 #[test]
+fn background_retires_matching_authentication_before_late_receipt_publication() {
+    use crate::api::{
+        BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+    };
+    use std::cell::Cell;
+
+    let window = BridgeWindowSelection::new();
+    window.publish("synthetic-selection".into(), false).unwrap();
+    assert_eq!(window.begin_background_lock().unwrap(), None);
+    let stale = window.begin_password_submission().unwrap().unwrap();
+    assert_eq!(window.begin_password_submission().unwrap(), None);
+    assert!(window.begin_background_lock().unwrap().is_some());
+    window.publish("synthetic-reopened".into(), false).unwrap();
+    let fresh = window.begin_password_submission().unwrap().unwrap();
+    window.finish_password_submission(stale);
+    assert_eq!(window.begin_password_submission().unwrap(), None);
+    window.finish_password_submission(fresh);
+
+    let rejected = Cell::new(false);
+    let outcome = ready_future(crate::api::run_unlock_workflow(
+        &window,
+        false,
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+        |step| {
+            match step {
+                Step::PrepareQuickMetadata => {
+                    assert_eq!(window.begin_background_lock().unwrap(), None);
+                }
+                Step::AuthenticateWithWriter => {
+                    assert!(window.begin_background_lock().unwrap().is_some());
+                }
+                Step::RejectReceipt => rejected.set(true),
+                _ => panic!("cancelled authentication cannot publish"),
+            }
+            Box::pin(async { Reply::Done })
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(outcome, Outcome::Cancelled));
+    assert!(rejected.get());
+}
+
+#[test]
+fn retired_unlocks_reject_authentication_without_ui_fencing() {
+    use crate::api::{
+        BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+    };
+    use std::cell::Cell;
+
+    enum Retirement { Cancel, Reopen, Supersede }
+
+    for retirement in [Retirement::Cancel, Retirement::Reopen, Retirement::Supersede] {
+        let window = BridgeWindowSelection::new();
+        window.publish("synthetic-selection".into(), false).unwrap();
+        let rejected = Cell::new(false);
+        let outcome = ready_future(crate::api::run_unlock_workflow(
+            &window,
+            true,
+            || Box::pin(async { Preflight::Ready }),
+            || Box::pin(async { Preflight::Ready }),
+            || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+            |step| {
+                match step {
+                    Step::AuthenticateWithWriter => match retirement {
+                        Retirement::Cancel => window.cancel_authentication(),
+                        Retirement::Reopen => {
+                            window.publish("synthetic-selection".into(), false).unwrap();
+                        }
+                        Retirement::Supersede => {
+                            let newer = ready_future(crate::api::run_unlock_workflow(
+                                &window,
+                                true,
+                                || Box::pin(async { Preflight::Ready }),
+                                || Box::pin(async { Preflight::Ready }),
+                                || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+                                |_| Box::pin(async { Reply::Done }),
+                                || Box::pin(async { true }),
+                            ));
+                            assert!(matches!(newer, Outcome::Published));
+                        }
+                    },
+                    Step::RejectReceipt => rejected.set(true),
+                    _ => panic!("retired authentication cannot publish"),
+                }
+                Box::pin(async { Reply::Done })
+            },
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(outcome, Outcome::Cancelled));
+        assert!(rejected.get());
+    }
+}
+
+#[test]
 fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     let _gate = gate();
     let cancellations = AtomicUsize::new(0);
