@@ -211,6 +211,77 @@ fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
 }
 
 #[test]
+fn unsafe_recycle_plans_cannot_request_a_writer() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeRecycleAction, BridgeRecycleActionPlan,
+        BridgeSaveError, BridgeWorkspaceMutation, run_workspace_mutation,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    for recycled in [false, true] {
+        let f = Fixture::with_recycle_state(recycled);
+        let scope = BridgeAttachmentRetirementScope {
+            host: f.owner,
+            session: f.token.handle,
+            epoch: f.token.epoch,
+        };
+        let result = futures::executor::block_on(run_workspace_mutation(
+            scope,
+            Some(0),
+            BridgeWorkspaceMutation {
+                entries: None,
+                group: None,
+                content: None,
+                structural: None,
+                credential: None,
+                vault_settings: None,
+                recycle: Some(BridgeRecycleActionPlan {
+                    host: scope.host,
+                    session: scope.session,
+                    epoch: scope.epoch,
+                    revision: 0,
+                    action: if recycled { BridgeRecycleAction::Restore } else { BridgeRecycleAction::Delete },
+                    confirm: !recycled,
+                    bin_disabled: false,
+                    id: Some(f.id.clone()),
+                    group: false,
+                    destination: None,
+                    restore_root: false,
+                    restore_path: None,
+                    recycled_entry_count: None,
+                }),
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("an invalid recycle plan must not request a grant"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("an invalid recycle plan must not open a write scope"),
+            || panic!("no save policy needed"),
+            || panic!("no save scope to close"),
+            || Box::pin(async { true }),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+        assert!(result.accepted.is_none());
+        if recycled {
+            let plan = futures::executor::block_on(crate::api::prepare_recycle_action(
+                scope.host,
+                scope.session,
+                scope.epoch,
+                BridgeRecycleAction::Restore,
+                Some(f.id.clone()),
+                false,
+                false,
+                |_| Box::pin(async { Some(crate::api::BridgeRecycleRestoreChoice { group: None }) }),
+                || Box::pin(async { true }),
+            )).ok().flatten().expect("the root was selected explicitly");
+            assert!(plan.restore_root && plan.destination.is_some());
+            assert!(crate::api::revalidate_recycle_plan(&plan).is_ok());
+        }
+    }
+}
+
+#[test]
 fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 

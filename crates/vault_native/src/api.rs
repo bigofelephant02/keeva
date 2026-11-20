@@ -554,7 +554,7 @@ pub async fn run_workspace_mutation(
         return result;
     }
     let (host, session, epoch) = (scope.host, scope.session, scope.epoch);
-    let mutation = match mutation.resolve_settings(scope, revision) {
+    let mutation = match mutation.prepare(scope, revision) {
         Ok(mutation) => mutation,
         Err(SubmissionFailure::Save(issue)) => {
             result.save_error = Some(issue);
@@ -1827,10 +1827,6 @@ pub(crate) fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
 fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
@@ -3418,18 +3414,6 @@ pub async fn prepare_recycle_action(
             BridgeTrashDisposition::Recycle => (),
         }
     }
-    if matches!(effective, Trash | Delete) {
-        let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
-        host.validate_recycle_removals(
-            vault_application::SessionToken { handle: session_handle, epoch },
-            revision,
-            &[vault_domain::RecycleRemoval {
-                id: id.as_deref().ok_or(PlanError::Unavailable)?,
-                group,
-                permanent: effective == Delete,
-            }],
-        ).map_err(BridgeReadError::from)?;
-    }
     let mut restore_path = None;
     let mut restore_root = false;
     let mut destination = None;
@@ -3463,20 +3447,13 @@ pub async fn prepare_recycle_action(
         restore_root = restore.root;
         destination = restore.target_group;
     }
-    let recycled_entry_count = if effective == Empty {
-        let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
-        let token = vault_application::SessionToken { handle: session_handle, epoch };
-        Some(host.clearable_recycle_entry_count(token, revision).map_err(BridgeReadError::from)?)
-    } else {
-        None
-    };
     if !is_current().await {
         return Ok(None);
     }
     if clean_revision()? != revision {
         return Err(PlanError::Conflict);
     }
-    Ok(Some(BridgeRecycleActionPlan {
+    let mut plan = BridgeRecycleActionPlan {
         host: host_handle,
         session: session_handle,
         epoch,
@@ -3489,8 +3466,60 @@ pub async fn prepare_recycle_action(
         destination,
         restore_root,
         restore_path,
-        recycled_entry_count,
-    }))
+        recycled_entry_count: None,
+    };
+    if plan.action != Restore {
+        plan.recycled_entry_count = validate_recycle_plan_target(&plan)
+            .map_err(BridgeReadError::from)?;
+    }
+    Ok(Some(plan))
+}
+
+fn validate_recycle_plan_target(
+    plan: &BridgeRecycleActionPlan,
+) -> Result<Option<u64>, vault_domain::CoreError> {
+    use BridgeRecycleAction::*;
+    use vault_application::recycle_restore::{RestoreChoice, RestorePlan};
+    use vault_domain::{CoreError, RecycleRemoval};
+
+    let host = crate::hosts().get(plan.host)?;
+    let token = vault_application::SessionToken { handle: plan.session, epoch: plan.epoch };
+    if plan.action == Empty {
+        return host.clearable_recycle_entry_count(token, plan.revision).map(Some);
+    }
+    let id = plan.id.as_deref().ok_or(CoreError::InvalidArgument)?;
+    match plan.action {
+        Trash | Delete => {
+            if plan.destination.is_some() {
+                return Err(CoreError::InvalidArgument);
+            }
+            host.validate_recycle_removals(token, plan.revision, &[RecycleRemoval {
+                id,
+                group: plan.group,
+                permanent: plan.action == Delete,
+            }])?;
+        }
+        Restore => {
+            let choice = plan.destination.as_deref().map_or(
+                RestoreChoice::Unselected,
+                RestoreChoice::Group,
+            );
+            if matches!(
+                host.plan_recycle_restore(token, plan.revision, id, plan.group, choice)?,
+                RestorePlan::ChooseDestination
+            ) {
+                return Err(CoreError::InvalidArgument);
+            }
+        }
+        Empty => unreachable!(),
+    }
+    Ok(None)
+}
+
+pub(crate) fn revalidate_recycle_plan(plan: &BridgeRecycleActionPlan) -> Result<(), BridgeSaveError> {
+    validate_recycle_plan_target(plan).map(|_| ()).map_err(|error| {
+        save_error_from_code(Status::from(error) as u32)
+    })
 }
 
 pub fn apply_recycle_action(
@@ -3504,6 +3533,7 @@ pub fn apply_recycle_action(
     {
         return Err(BridgeSaveError::StaleEpoch);
     }
+    revalidate_recycle_plan(&plan)?;
     if plan.action == Empty {
         return empty_recycle_bin(request, plan.revision, policy);
     }

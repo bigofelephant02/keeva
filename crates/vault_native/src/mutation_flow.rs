@@ -55,13 +55,16 @@ impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
 }
 
 impl WorkspaceMutation {
-    pub(crate) fn resolve_settings(
+    pub(crate) fn prepare(
         self,
         scope: BridgeAttachmentRetirementScope,
         revision: Option<u64>,
     ) -> Result<Self, SubmissionFailure> {
         use crate::vault_settings::Plan;
         use SubmissionFailure as Error;
+        if let Self::Recycle(plan) = &self {
+            crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
+        }
         let Self::VaultSettings(update) = self else {
             return Ok(self);
         };
