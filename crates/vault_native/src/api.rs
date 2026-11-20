@@ -470,10 +470,10 @@ pub struct BridgeWorkspaceMutation {
     pub entries: Option<Vec<BridgeEntryMutation>>,
     pub group: Option<BridgeGroupMutation>,
     pub content: Option<BridgeEntryContentMutation>,
-    pub metadata: Option<BridgeVaultMetadataMutation>,
     pub recycle: Option<BridgeRecycleActionPlan>,
     pub structural: Option<BridgeStructuralHistoryMutation>,
     pub credential: Option<BridgeCredentialMutation>,
+    pub vault_settings: Option<BridgeVaultSettingsUpdate>,
 }
 
 #[derive(Default)]
@@ -530,6 +530,17 @@ pub async fn run_workspace_mutation(
         return result;
     }
     let (host, session, epoch) = (scope.host, scope.session, scope.epoch);
+    let mutation = match mutation.resolve_settings(scope, revision) {
+        Ok(mutation) => mutation,
+        Err(SubmissionFailure::Save(issue)) => {
+            result.save_error = Some(issue);
+            return result;
+        }
+        Err(SubmissionFailure::Scope(code)) => {
+            result.failure = Some(code);
+            return result;
+        }
+    };
     match session_save_conflicted(host, session, epoch) {
         Ok(false) => (),
         Ok(true) => {
@@ -1946,6 +1957,59 @@ pub struct BridgeVaultMetadataMutation {
     pub recycle_bin_enabled: Option<bool>,
     pub confirm_history_pruning: bool,
 }
+
+pub enum BridgeVaultSettingsLimitMode {
+    Keep,
+    Limited,
+    Unlimited,
+}
+
+pub struct BridgeVaultSettingsLimit {
+    pub mode: BridgeVaultSettingsLimitMode,
+    pub text: String,
+}
+
+pub enum BridgeVaultSettingsSizeUnit {
+    Bytes,
+    Kibibytes,
+    Mebibytes,
+}
+
+pub struct BridgeVaultSettingsInput {
+    pub name: String,
+    pub history_items: BridgeVaultSettingsLimit,
+    pub history_size: BridgeVaultSettingsLimit,
+    pub size_unit: BridgeVaultSettingsSizeUnit,
+    pub recycle_bin_enabled: Option<bool>,
+}
+
+pub struct BridgeVaultSettingsUpdate {
+    pub input: BridgeVaultSettingsInput,
+    pub confirm_history_pruning: bool,
+}
+
+pub enum BridgeVaultSettingsDecision {
+    Invalid,
+    Unchanged,
+    Ready,
+    ConfirmHistory,
+}
+
+pub fn plan_vault_settings_change(
+    scope: BridgeAttachmentRetirementScope,
+    revision: u64,
+    input: BridgeVaultSettingsInput,
+) -> Result<BridgeVaultSettingsDecision, BridgeReadError> {
+    use BridgeVaultSettingsDecision as Decision;
+    Ok(match super::vault_settings::plan(scope, revision, &input)? {
+        super::vault_settings::Plan::Invalid => Decision::Invalid,
+        super::vault_settings::Plan::Unchanged => Decision::Unchanged,
+        super::vault_settings::Plan::Ready(change) if change.confirm_history_pruning => {
+            Decision::ConfirmHistory
+        }
+        super::vault_settings::Plan::Ready(_) => Decision::Ready,
+    })
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryContentMutationKind {
     RestoreHistory,
@@ -2623,29 +2687,6 @@ pub fn sensitive_field_reveal_seconds() -> u32 {
 #[flutter_rust_bridge::frb(sync)]
 pub fn clipboard_accepts_text_bytes(bytes: u32) -> bool {
     bytes as usize <= vault_domain::MAX_INTERACTIVE_FIELD_BYTES
-}
-
-pub enum BridgeVaultMetadataCheck {
-    Valid,
-    InvalidName,
-    ConfirmHistoryChange,
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn check_vault_metadata(
-    name: Option<String>,
-    history_changed: bool,
-) -> BridgeVaultMetadataCheck {
-    if name
-        .as_deref()
-        .is_some_and(|name| !super::interaction_policy::valid_vault_name(name))
-    {
-        BridgeVaultMetadataCheck::InvalidName
-    } else if history_changed {
-        BridgeVaultMetadataCheck::ConfirmHistoryChange
-    } else {
-        BridgeVaultMetadataCheck::Valid
-    }
 }
 
 #[derive(Clone)]

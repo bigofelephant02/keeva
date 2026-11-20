@@ -339,7 +339,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
   Future<MutationSaveResult> saveVaultSettings({
     required VaultSettingsSnapshot snapshot,
-    required core.BridgeVaultMetadataMutation mutation,
+    required core.BridgeVaultSettingsUpdate update,
     required MutationSaveCoordinator coordinator,
     required bool staged,
     required bool Function() isSessionCurrent,
@@ -353,7 +353,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       staged: staged,
       isCurrent: current,
       submit: () => _mutate(
-        core.BridgeWorkspaceMutation(metadata: mutation),
+        core.BridgeWorkspaceMutation(vaultSettings: update),
         expectedRevision: snapshot.revision,
         isCurrent: sessionCurrent,
         isCommandCurrent: isCommandCurrent,

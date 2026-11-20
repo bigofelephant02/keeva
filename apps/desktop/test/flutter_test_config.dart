@@ -1282,20 +1282,6 @@ class SyntheticRustApi implements RustLibApi {
       : null;
 
   @override
-  frb.BridgeVaultMetadataCheck crateApiCheckVaultMetadata({
-    String? name,
-    required bool historyChanged,
-  }) {
-    if (name != null &&
-        (name.trim().isEmpty || utf8.encode(name).length > 4096)) {
-      return frb.BridgeVaultMetadataCheck.invalidName;
-    }
-    return historyChanged
-        ? frb.BridgeVaultMetadataCheck.confirmHistoryChange
-        : frb.BridgeVaultMetadataCheck.valid;
-  }
-
-  @override
   frb.BridgeDraftFieldCheck crateApiCheckDraftField({
     required String name,
     required int bytes,
@@ -3620,6 +3606,75 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeVaultSettingsDecision> crateApiPlanVaultSettingsChange({
+    required frb.BridgeAttachmentRetirementScope scope,
+    required BigInt revision,
+    required frb.BridgeVaultSettingsInput input,
+  }) async => (await _planVaultSettings(scope, revision, input)).decision;
+
+  Future<({
+    frb.BridgeVaultSettingsDecision decision,
+    frb.BridgeVaultMetadataMutation? mutation,
+  })> _planVaultSettings(
+    frb.BridgeAttachmentRetirementScope scope,
+    BigInt revision,
+    frb.BridgeVaultSettingsInput input,
+  ) async {
+    final current = await crateApiQueryVaultSettings(
+      hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+    );
+    if (current.revision != revision) throw frb.BridgeReadError.conflict;
+    const invalid = frb.BridgeVaultSettingsDecision.invalid;
+    int? read(frb.BridgeVaultSettingsLimit limit, int? original, int unit) {
+      switch (limit.mode) {
+        case frb.BridgeVaultSettingsLimitMode.keep: return original;
+        case frb.BridgeVaultSettingsLimitMode.unlimited: return -1;
+        case frb.BridgeVaultSettingsLimitMode.limited:
+          final value = BigInt.tryParse(limit.text.trim());
+          if (value == null || value < BigInt.zero) throw const FormatException();
+          final scaled = value * BigInt.from(unit);
+          if (scaled > BigInt.from(0x7fffffffffffffff)) throw const FormatException();
+          return scaled.toInt();
+      }
+    }
+    final unit = switch (input.sizeUnit) {
+      frb.BridgeVaultSettingsSizeUnit.bytes => 1,
+      frb.BridgeVaultSettingsSizeUnit.kibibytes => 1024,
+      frb.BridgeVaultSettingsSizeUnit.mebibytes => 1048576,
+    };
+    final int? items, size;
+    try {
+      items = read(input.historyItems, current.historyMaxItems, 1);
+      size = read(input.historySize, current.historyMaxSize, unit);
+    } on FormatException {
+      return (decision: invalid, mutation: null);
+    }
+    final name = input.name == (current.name ?? '') ? null : input.name;
+    if (name != null &&
+        crateApiCheckVaultNameInput(name: name) != frb.BridgeInputCheck.valid) {
+      return (decision: invalid, mutation: null);
+    }
+    final itemsChanged = items != current.historyMaxItems;
+    final sizeChanged = size != current.historyMaxSize;
+    final recycle = input.recycleBinEnabled == current.recycleBinEnabled
+        ? null : input.recycleBinEnabled;
+    if (name == null && !itemsChanged && !sizeChanged && recycle == null) {
+      return (decision: frb.BridgeVaultSettingsDecision.unchanged, mutation: null);
+    }
+    final confirmation = itemsChanged || sizeChanged;
+    return (
+      decision: confirmation
+          ? frb.BridgeVaultSettingsDecision.confirmHistory
+          : frb.BridgeVaultSettingsDecision.ready,
+      mutation: frb.BridgeVaultMetadataMutation(
+        name: name, historyMaxItems: itemsChanged ? items : null,
+        historyMaxSize: sizeChanged ? size : null,
+        recycleBinEnabled: recycle, confirmHistoryPruning: confirmation,
+      ),
+    );
+  }
+
+  @override
   Future<frb.BridgeWorkspaceMutationResult> crateApiRunWorkspaceMutation({
     required frb.BridgeAttachmentRetirementScope scope,
     BigInt? expectedRevision,
@@ -3675,12 +3730,39 @@ class SyntheticRustApi implements RustLibApi {
     if (revision != null && expectedRevision != null && revision != expectedRevision) {
       return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.conflict);
     }
+    frb.BridgeVaultMetadataMutation? metadata;
+    if (mutation.vaultSettings case final update?) {
+      if (expectedRevision == null) {
+        return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.invalidArgument);
+      }
+      try {
+        final plan = await _planVaultSettings(scope, expectedRevision, update.input);
+        switch (plan.decision) {
+          case frb.BridgeVaultSettingsDecision.invalid:
+            return const frb.BridgeWorkspaceMutationResult(failure: 'vault_settings_invalid');
+          case frb.BridgeVaultSettingsDecision.unchanged:
+            return const frb.BridgeWorkspaceMutationResult(failure: 'vault_settings_unchanged');
+          case frb.BridgeVaultSettingsDecision.confirmHistory:
+            if (!update.confirmHistoryPruning) {
+              return const frb.BridgeWorkspaceMutationResult(failure: 'vault_settings_confirmation_required');
+            }
+          case frb.BridgeVaultSettingsDecision.ready:
+            break;
+        }
+        metadata = plan.mutation;
+      } on frb.BridgeReadError catch (error) {
+        if (error == frb.BridgeReadError.conflict) {
+          return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.conflict);
+        }
+        return const frb.BridgeWorkspaceMutationResult(failure: 'vault_settings_unavailable');
+      }
+    }
     final frb.BridgeWorkspaceWriteGrant grant;
     try {
       grant = await crateApiPrepareWorkspaceMutation(
         hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
         expectedRevision: revision ?? expectedRevision,
-        requireClean: mutation.metadata != null || structural != null || credential != null,
+        requireClean: metadata != null || structural != null || credential != null,
         selection: selection, selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant,
         isCurrent: dispatch,
       );
@@ -3710,7 +3792,7 @@ class SyntheticRustApi implements RustLibApi {
               crateApiMutateGroup(request: request, expectedRevision: revision, mutation: group, policy: settings),
             frb.BridgeWorkspaceMutation(content: final content?) =>
               crateApiMutateEntryContent(request: request, expectedRevision: revision, mutation: content, policy: settings),
-            frb.BridgeWorkspaceMutation(metadata: final metadata?) =>
+            _ when metadata != null =>
               crateApiMutateMetadata(request: request, expectedRevision: revision, mutation: metadata, policy: settings),
             frb.BridgeWorkspaceMutation(recycle: final recycle?) =>
               crateApiApplyRecycleAction(request: request, plan: recycle, policy: settings),

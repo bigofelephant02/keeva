@@ -512,6 +512,16 @@ Future<BridgeSaveState> executeStructuralHistory({
 BridgeGroupNameCheck checkGroupName({required String name}) =>
     RustLib.instance.api.crateApiCheckGroupName(name: name);
 
+Future<BridgeVaultSettingsDecision> planVaultSettingsChange({
+  required BridgeAttachmentRetirementScope scope,
+  required BigInt revision,
+  required BridgeVaultSettingsInput input,
+}) => RustLib.instance.api.crateApiPlanVaultSettingsChange(
+  scope: scope,
+  revision: revision,
+  input: input,
+);
+
 Future<BridgeSaveState> mutateEntries({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -732,14 +742,6 @@ int sensitiveFieldRevealSeconds() =>
 
 bool clipboardAcceptsTextBytes({required int bytes}) =>
     RustLib.instance.api.crateApiClipboardAcceptsTextBytes(bytes: bytes);
-
-BridgeVaultMetadataCheck checkVaultMetadata({
-  String? name,
-  required bool historyChanged,
-}) => RustLib.instance.api.crateApiCheckVaultMetadata(
-  name: name,
-  historyChanged: historyChanged,
-);
 
 Future<BridgeFavoriteState> workspaceFavorites({
   required String directory,
@@ -5355,8 +5357,6 @@ class BridgeVaultCreationReceipt {
           phase == other.phase;
 }
 
-enum BridgeVaultMetadataCheck { valid, invalidName, confirmHistoryChange }
-
 class BridgeVaultMetadataMutation {
   final String? name;
   final PlatformInt64? historyMaxItems;
@@ -5446,6 +5446,86 @@ class BridgeVaultSettings {
           historyMaxSize == other.historyMaxSize &&
           recycleBinEnabled == other.recycleBinEnabled &&
           recycleBinGroup == other.recycleBinGroup;
+}
+
+enum BridgeVaultSettingsDecision { invalid, unchanged, ready, confirmHistory }
+
+class BridgeVaultSettingsInput {
+  final String name;
+  final BridgeVaultSettingsLimit historyItems;
+  final BridgeVaultSettingsLimit historySize;
+  final BridgeVaultSettingsSizeUnit sizeUnit;
+  final bool? recycleBinEnabled;
+
+  const BridgeVaultSettingsInput({
+    required this.name,
+    required this.historyItems,
+    required this.historySize,
+    required this.sizeUnit,
+    this.recycleBinEnabled,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      historyItems.hashCode ^
+      historySize.hashCode ^
+      sizeUnit.hashCode ^
+      recycleBinEnabled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultSettingsInput &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          historyItems == other.historyItems &&
+          historySize == other.historySize &&
+          sizeUnit == other.sizeUnit &&
+          recycleBinEnabled == other.recycleBinEnabled;
+}
+
+class BridgeVaultSettingsLimit {
+  final BridgeVaultSettingsLimitMode mode;
+  final String text;
+
+  const BridgeVaultSettingsLimit({required this.mode, required this.text});
+
+  @override
+  int get hashCode => mode.hashCode ^ text.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultSettingsLimit &&
+          runtimeType == other.runtimeType &&
+          mode == other.mode &&
+          text == other.text;
+}
+
+enum BridgeVaultSettingsLimitMode { keep, limited, unlimited }
+
+enum BridgeVaultSettingsSizeUnit { bytes, kibibytes, mebibytes }
+
+class BridgeVaultSettingsUpdate {
+  final BridgeVaultSettingsInput input;
+  final bool confirmHistoryPruning;
+
+  const BridgeVaultSettingsUpdate({
+    required this.input,
+    required this.confirmHistoryPruning,
+  });
+
+  @override
+  int get hashCode => input.hashCode ^ confirmHistoryPruning.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeVaultSettingsUpdate &&
+          runtimeType == other.runtimeType &&
+          input == other.input &&
+          confirmHistoryPruning == other.confirmHistoryPruning;
 }
 
 class BridgeVaultUnlock {
@@ -5569,19 +5649,19 @@ class BridgeWorkspaceMutation {
   final List<BridgeEntryMutation>? entries;
   final BridgeGroupMutation? group;
   final BridgeEntryContentMutation? content;
-  final BridgeVaultMetadataMutation? metadata;
   final BridgeRecycleActionPlan? recycle;
   final BridgeStructuralHistoryMutation? structural;
   final BridgeCredentialMutation? credential;
+  final BridgeVaultSettingsUpdate? vaultSettings;
 
   const BridgeWorkspaceMutation({
     this.entries,
     this.group,
     this.content,
-    this.metadata,
     this.recycle,
     this.structural,
     this.credential,
+    this.vaultSettings,
   });
 
   @override
@@ -5589,10 +5669,10 @@ class BridgeWorkspaceMutation {
       entries.hashCode ^
       group.hashCode ^
       content.hashCode ^
-      metadata.hashCode ^
       recycle.hashCode ^
       structural.hashCode ^
-      credential.hashCode;
+      credential.hashCode ^
+      vaultSettings.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5602,10 +5682,10 @@ class BridgeWorkspaceMutation {
           entries == other.entries &&
           group == other.group &&
           content == other.content &&
-          metadata == other.metadata &&
           recycle == other.recycle &&
           structural == other.structural &&
-          credential == other.credential;
+          credential == other.credential &&
+          vaultSettings == other.vaultSettings;
 }
 
 class BridgeWorkspaceMutationResult {

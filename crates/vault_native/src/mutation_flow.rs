@@ -3,9 +3,10 @@ use crate::api::{
     BridgeAttachmentRetirementScope, BridgeCredentialMutation, BridgeEditorBaseError,
     BridgeEntryContentMutation, BridgeEntryContentMutationKind, BridgeInputCheck,
     BridgeEntryMutation, BridgeGroupMutation, BridgeMutationExecution,
-    BridgeMutationRetryAction as Action, BridgeRecycleActionPlan, BridgeSafeSavePolicy,
+    BridgeMutationRetryAction as Action, BridgeReadError, BridgeRecycleActionPlan, BridgeSafeSavePolicy,
     BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply, BridgeSaveState,
-    BridgeStructuralHistoryMutation, BridgeVaultMetadataMutation, BridgeWorkspaceMutation,
+    BridgeStructuralHistoryMutation, BridgeVaultMetadataMutation, BridgeVaultSettingsUpdate,
+    BridgeWorkspaceMutation,
 };
 use std::{
     future::Future,
@@ -20,6 +21,7 @@ pub(crate) enum WorkspaceMutation {
     Group(BridgeGroupMutation),
     Content(BridgeEntryContentMutation),
     Metadata(BridgeVaultMetadataMutation),
+    VaultSettings(BridgeVaultSettingsUpdate),
     Recycle(BridgeRecycleActionPlan),
     Structural(BridgeStructuralHistoryMutation),
     Credential(zeroize::Zeroizing<BridgeCredentialMutation>),
@@ -31,20 +33,60 @@ impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
     fn try_from(value: BridgeWorkspaceMutation) -> Result<Self, Self::Error> {
         use WorkspaceMutation::*;
         let credential = value.credential.map(zeroize::Zeroizing::new);
-        match (value.entries, value.group, value.content, value.metadata, value.recycle, value.structural, credential) {
+        match (
+            value.entries,
+            value.group,
+            value.content,
+            value.recycle,
+            value.structural,
+            credential,
+            value.vault_settings,
+        ) {
             (Some(entries), None, None, None, None, None, None) => Ok(Entries(entries)),
             (None, Some(group), None, None, None, None, None) => Ok(Group(group)),
             (None, None, Some(content), None, None, None, None) => Ok(Content(content)),
-            (None, None, None, Some(metadata), None, None, None) => Ok(Metadata(metadata)),
-            (None, None, None, None, Some(plan), None, None) => Ok(Recycle(plan)),
-            (None, None, None, None, None, Some(history), None) => Ok(Structural(history)),
-            (None, None, None, None, None, None, Some(credential)) => Ok(Credential(credential)),
+            (None, None, None, Some(plan), None, None, None) => Ok(Recycle(plan)),
+            (None, None, None, None, Some(history), None, None) => Ok(Structural(history)),
+            (None, None, None, None, None, Some(credential), None) => Ok(Credential(credential)),
+            (None, None, None, None, None, None, Some(settings)) => Ok(VaultSettings(settings)),
             _ => Err(BridgeSaveError::InvalidArgument),
         }
     }
 }
 
 impl WorkspaceMutation {
+    pub(crate) fn resolve_settings(
+        self,
+        scope: BridgeAttachmentRetirementScope,
+        revision: Option<u64>,
+    ) -> Result<Self, SubmissionFailure> {
+        use crate::vault_settings::Plan;
+        use SubmissionFailure as Error;
+        let Self::VaultSettings(update) = self else {
+            return Ok(self);
+        };
+        let revision = revision.ok_or(Error::Save(BridgeSaveError::InvalidArgument))?;
+        let plan = crate::vault_settings::plan(scope, revision, &update.input).map_err(|error| {
+            match error {
+                BridgeReadError::Conflict => Error::Save(BridgeSaveError::Conflict),
+                BridgeReadError::InvalidHandle | BridgeReadError::Locked | BridgeReadError::StaleEpoch => {
+                    Error::Save(BridgeSaveError::StaleEpoch)
+                }
+                _ => Error::Scope("vault_settings_unavailable".into()),
+            }
+        })?;
+        match plan {
+            Plan::Invalid => Err(Error::Scope("vault_settings_invalid".into())),
+            Plan::Unchanged => Err(Error::Scope("vault_settings_unchanged".into())),
+            Plan::Ready(change)
+                if change.confirm_history_pruning && !update.confirm_history_pruning =>
+            {
+                Err(Error::Scope("vault_settings_confirmation_required".into()))
+            }
+            Plan::Ready(change) => Ok(Self::Metadata(change)),
+        }
+    }
+
     pub(crate) fn expected_revision(
         &self,
         scope: BridgeAttachmentRetirementScope,
@@ -98,6 +140,7 @@ impl WorkspaceMutation {
             Self::Group(group) => mutate_group(request, revision, group, policy),
             Self::Content(content) => mutate_entry_content(request, revision, content, policy),
             Self::Metadata(metadata) => mutate_metadata(request, revision, metadata, policy),
+            Self::VaultSettings(_) => Err(BridgeSaveError::InvalidArgument),
             Self::Recycle(plan) => apply_recycle_action(request, plan, policy),
             Self::Structural(history) =>
                 execute_structural_history(request, &history.expected, history.direction, policy),

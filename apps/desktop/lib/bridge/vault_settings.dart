@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import '../platform/safe_write_access.dart' show attachmentRetirementScope;
 import 'editing_state.dart';
 
 /// Raw authenticated metadata, bound to the complete requesting session.
@@ -63,6 +64,31 @@ String vaultSettingsErrorMessage(frb.BridgeReadError error) => switch (error) {
   frb.BridgeReadError.resourceLimit => '密码库设置超出可处理范围',
   _ => '无法读取密码库设置，请重新打开密码库',
 };
+
+Future<frb.BridgeVaultSettingsDecision> planVaultSettingsChange(
+  VaultSettingsSnapshot snapshot,
+  frb.BridgeVaultSettingsInput input,
+) async {
+  try {
+    return await frb.planVaultSettingsChange(
+      scope: attachmentRetirementScope(snapshot.session),
+      revision: BigInt.from(snapshot.revision),
+      input: input,
+    );
+  } on frb.BridgeReadError catch (error) {
+    throw PlatformException(
+      code: error.name,
+      message: vaultSettingsErrorMessage(error),
+    );
+  } on UnimplementedError {
+    rethrow;
+  } catch (_) {
+    throw PlatformException(
+      code: 'bridge_unavailable',
+      message: '无法读取密码库设置，请重新打开密码库',
+    );
+  }
+}
 
 /// No legacy MethodChannel fallback. The UI must also check its operation
 /// generation before publishing and use matches() against the current session.

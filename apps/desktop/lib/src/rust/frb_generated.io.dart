@@ -763,6 +763,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_box_autoadd_bridge_vault_metadata_mutation(dynamic raw);
 
   @protected
+  BridgeVaultSettingsInput dco_decode_box_autoadd_bridge_vault_settings_input(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeVaultSettingsUpdate dco_decode_box_autoadd_bridge_vault_settings_update(
+    dynamic raw,
+  );
+
+  @protected
   BridgeVaultUnlock dco_decode_box_autoadd_bridge_vault_unlock(dynamic raw);
 
   @protected
@@ -1381,9 +1391,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeVaultMetadataCheck dco_decode_bridge_vault_metadata_check(dynamic raw);
-
-  @protected
   BridgeVaultMetadataMutation dco_decode_bridge_vault_metadata_mutation(
     dynamic raw,
   );
@@ -1393,6 +1400,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeVaultSettings dco_decode_bridge_vault_settings(dynamic raw);
+
+  @protected
+  BridgeVaultSettingsDecision dco_decode_bridge_vault_settings_decision(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeVaultSettingsInput dco_decode_bridge_vault_settings_input(dynamic raw);
+
+  @protected
+  BridgeVaultSettingsLimit dco_decode_bridge_vault_settings_limit(dynamic raw);
+
+  @protected
+  BridgeVaultSettingsLimitMode dco_decode_bridge_vault_settings_limit_mode(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeVaultSettingsSizeUnit dco_decode_bridge_vault_settings_size_unit(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeVaultSettingsUpdate dco_decode_bridge_vault_settings_update(
+    dynamic raw,
+  );
 
   @protected
   BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw);
@@ -1678,8 +1711,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeVaultMetadataMutation?
-  dco_decode_opt_box_autoadd_bridge_vault_metadata_mutation(dynamic raw);
+  BridgeVaultSettingsUpdate?
+  dco_decode_opt_box_autoadd_bridge_vault_settings_update(dynamic raw);
 
   @protected
   BridgeVaultUnlock? dco_decode_opt_box_autoadd_bridge_vault_unlock(
@@ -2171,6 +2204,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   BridgeVaultMetadataMutation
   sse_decode_box_autoadd_bridge_vault_metadata_mutation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsInput sse_decode_box_autoadd_bridge_vault_settings_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsUpdate sse_decode_box_autoadd_bridge_vault_settings_update(
     SseDeserializer deserializer,
   );
 
@@ -2977,11 +3020,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeVaultMetadataCheck sse_decode_bridge_vault_metadata_check(
-    SseDeserializer deserializer,
-  );
-
-  @protected
   BridgeVaultMetadataMutation sse_decode_bridge_vault_metadata_mutation(
     SseDeserializer deserializer,
   );
@@ -2993,6 +3031,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeVaultSettings sse_decode_bridge_vault_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsDecision sse_decode_bridge_vault_settings_decision(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsInput sse_decode_bridge_vault_settings_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsLimit sse_decode_bridge_vault_settings_limit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsLimitMode sse_decode_bridge_vault_settings_limit_mode(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsSizeUnit sse_decode_bridge_vault_settings_size_unit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeVaultSettingsUpdate sse_decode_bridge_vault_settings_update(
     SseDeserializer deserializer,
   );
 
@@ -3352,8 +3420,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeVaultMetadataMutation?
-  sse_decode_opt_box_autoadd_bridge_vault_metadata_mutation(
+  BridgeVaultSettingsUpdate?
+  sse_decode_opt_box_autoadd_bridge_vault_settings_update(
     SseDeserializer deserializer,
   );
 
@@ -4303,6 +4371,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_vault_metadata_mutation(
     BridgeVaultMetadataMutation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_vault_settings_input(
+    BridgeVaultSettingsInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_vault_settings_update(
+    BridgeVaultSettingsUpdate self,
     SseSerializer serializer,
   );
 
@@ -5315,12 +5395,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_vault_metadata_check(
-    BridgeVaultMetadataCheck self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_vault_metadata_mutation(
     BridgeVaultMetadataMutation self,
     SseSerializer serializer,
@@ -5335,6 +5409,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_vault_settings(
     BridgeVaultSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_decision(
+    BridgeVaultSettingsDecision self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_input(
+    BridgeVaultSettingsInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_limit(
+    BridgeVaultSettingsLimit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_limit_mode(
+    BridgeVaultSettingsLimitMode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_size_unit(
+    BridgeVaultSettingsSizeUnit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_vault_settings_update(
+    BridgeVaultSettingsUpdate self,
     SseSerializer serializer,
   );
 
@@ -5744,8 +5854,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_opt_box_autoadd_bridge_vault_metadata_mutation(
-    BridgeVaultMetadataMutation? self,
+  void sse_encode_opt_box_autoadd_bridge_vault_settings_update(
+    BridgeVaultSettingsUpdate? self,
     SseSerializer serializer,
   );
 

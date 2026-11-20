@@ -101,6 +101,10 @@ Future<frb.BridgeSaveState> submitWorkspaceMutation(
       message: switch (code) {
         'core_4' || 'closed' || 'stale' => '修改操作已失效，请重新解锁密码库',
         'preferences' => '无法读取保存设置，请重试。',
+        'vault_settings_invalid' => '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”',
+        'vault_settings_unavailable' => '无法读取密码库设置，请重新打开密码库',
+        'vault_settings_unchanged' => '没有需要保存的设置更改',
+        'vault_settings_confirmation_required' => '请先确认历史修剪，再保存更改',
         'attachment_unavailable' => '无法完成上次附件暂存的清理，请重试。',
         'save_grant_unconfirmed' => '无法确认保存授权，请重新打开密码库后核对。',
         _ => '暂时无法完成修改，请检查文件权限和密码库状态。',

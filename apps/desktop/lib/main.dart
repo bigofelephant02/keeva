@@ -61,6 +61,7 @@ import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'platform/settings_window_access.dart';
 import 'settings_window.dart';
+import 'bridge/vault_settings.dart' show planVaultSettingsChange;
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
@@ -3571,7 +3572,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             snapshot: snapshot,
             inputs: form,
             readOnly: !canWriteVault,
-            apply: (mutation) async {
+            plan: (input) => planVaultSettingsChange(snapshot, input),
+            apply: (update) async {
               if (mutationBlocked)
                 return const VaultSettingsSaveResult(
                   saved: false,
@@ -3583,7 +3585,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               try {
                 final result = await access.saveVaultSettings(
                   snapshot: snapshot,
-                  mutation: mutation,
+                  update: update,
                   coordinator: coordinator,
                   staged: staged,
                   isSessionCurrent: valid,
@@ -3599,8 +3601,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                     staged = true;
                     if (!publishMutationReceipt(coordinator.receipt, current)) return;
                     setState(() {
-                      if (mutation.name case final name?) {
-                        sessionController.updateVaultTitle(current!, name);
+                      if (update.input.name != (snapshot.name ?? '')) {
+                        sessionController.updateVaultTitle(current!, update.input.name);
                       }
                       dirty = true;
                     });
@@ -3633,6 +3635,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return VaultSettingsSaveResult(
                   saved: false,
                   staged: staged,
+                  retryBlocked: coordinator.retryBlocked,
                   error: e.code == 'save_authorization'
                       ? '尚未授权保存，设置更改已保留'
                       : e.message ?? '无法保存设置，请重试',

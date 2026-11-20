@@ -1,10 +1,16 @@
-import 'src/rust/api.dart' show BridgeVaultMetadataCheck, checkVaultMetadata;
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'bridge/vault_settings.dart';
-import 'src/rust/api.dart' show BridgeVaultMetadataMutation;
+import 'src/rust/api.dart'
+    show
+        BridgeVaultSettingsDecision,
+        BridgeVaultSettingsInput,
+        BridgeVaultSettingsLimit,
+        BridgeVaultSettingsLimitMode,
+        BridgeVaultSettingsSizeUnit,
+        BridgeVaultSettingsUpdate;
 
 class VaultSettingsSaveResult {
   const VaultSettingsSaveResult({
@@ -26,8 +32,12 @@ enum VaultSettingsLimitMode { unchanged, limited, unlimited }
 class VaultSettingsInputs {
   VaultSettingsInputs(VaultSettingsSnapshot snapshot)
     : name = TextEditingController(text: snapshot.name ?? ''),
-      items = TextEditingController(text: snapshot.historyMaxItems?.toString() ?? ''),
-      size = TextEditingController(text: snapshot.historyMaxSize?.toString() ?? '');
+      items = TextEditingController(
+        text: snapshot.historyMaxItems?.toString() ?? '',
+      ),
+      size = TextEditingController(
+        text: snapshot.historyMaxSize?.toString() ?? '',
+      );
 
   final TextEditingController name, items, size;
 
@@ -48,13 +58,17 @@ class VaultSettingsDialog extends StatefulWidget {
     required this.snapshot,
     required this.inputs,
     required this.readOnly,
+    required this.plan,
     required this.apply,
     this.canChangeCredentials = true,
   });
   final VaultSettingsSnapshot snapshot;
   final VaultSettingsInputs inputs;
   final bool readOnly, canChangeCredentials;
-  final Future<VaultSettingsSaveResult> Function(BridgeVaultMetadataMutation) apply;
+  final Future<BridgeVaultSettingsDecision> Function(BridgeVaultSettingsInput)
+  plan;
+  final Future<VaultSettingsSaveResult> Function(BridgeVaultSettingsUpdate)
+  apply;
 
   @override
   State<VaultSettingsDialog> createState() => _VaultSettingsDialogState();
@@ -64,18 +78,21 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
   late VaultSettingsLimitMode itemsMode, sizeMode;
   bool? recycleEnabled;
   int sizeUnit = 1;
-  bool working = false, staged = false, confirmed = false, discarding = false;
+  bool working = false, staged = false, confirming = false, discarding = false;
+  late final VaultSettingsLimitMode initialItemsMode, initialSizeMode;
+  late final String initialItemsText, initialSizeText;
+  late final int initialSizeUnit;
   String? error;
   bool retryBlocked = false;
-  BridgeVaultMetadataMutation? pending;
+  BridgeVaultSettingsUpdate? pending;
   bool get current => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
   bool get editable => !widget.readOnly && !working && !staged && !retryBlocked;
 
   @override
   void initState() {
     super.initState();
-    itemsMode = mode(widget.snapshot.historyMaxItems);
-    sizeMode = mode(widget.snapshot.historyMaxSize);
+    initialItemsMode = itemsMode = mode(widget.snapshot.historyMaxItems);
+    initialSizeMode = sizeMode = mode(widget.snapshot.historyMaxSize);
     recycleEnabled = widget.snapshot.recycleBinEnabled;
     final bytes = widget.snapshot.historyMaxSize;
     if (bytes != null &&
@@ -84,7 +101,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       sizeUnit = 1048576;
       widget.inputs.size.text = (bytes ~/ BigInt.from(sizeUnit)).toString();
     }
-
+    initialItemsText = widget.inputs.items.text;
+    initialSizeText = widget.inputs.size.text;
+    initialSizeUnit = sizeUnit;
   }
 
   VaultSettingsLimitMode mode(BigInt? value) => value == null
@@ -93,85 +112,52 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
       ? VaultSettingsLimitMode.unlimited
       : VaultSettingsLimitMode.limited;
 
-  BigInt? limit(
-    VaultSettingsLimitMode mode,
-    TextEditingController controller,
-    int unit,
-    BigInt? original,
-  ) => switch (mode) {
-    VaultSettingsLimitMode.unchanged => original,
-    VaultSettingsLimitMode.unlimited => -BigInt.one,
-    VaultSettingsLimitMode.limited =>
-      BigInt.tryParse(controller.text.trim()) == null
-          ? null
-          : BigInt.parse(controller.text.trim()) * BigInt.from(unit),
-  };
-
-  bool get historyChanged =>
-      limit(itemsMode, widget.inputs.items, 1, widget.snapshot.historyMaxItems) !=
-          widget.snapshot.historyMaxItems ||
-      limit(sizeMode, widget.inputs.size, sizeUnit, widget.snapshot.historyMaxSize) !=
-          widget.snapshot.historyMaxSize;
   bool get changed =>
       widget.inputs.name.text != (widget.snapshot.name ?? '') ||
-      historyChanged ||
-      recycleEnabled != widget.snapshot.recycleBinEnabled ||
+      itemsMode != initialItemsMode ||
+      sizeMode != initialSizeMode ||
       (itemsMode == VaultSettingsLimitMode.limited &&
-          BigInt.tryParse(widget.inputs.items.text.trim()) == null) ||
+          widget.inputs.items.text != initialItemsText) ||
       (sizeMode == VaultSettingsLimitMode.limited &&
-          BigInt.tryParse(widget.inputs.size.text.trim()) == null);
+          (widget.inputs.size.text != initialSizeText ||
+              sizeUnit != initialSizeUnit)) ||
+      recycleEnabled != widget.snapshot.recycleBinEnabled;
+
+  BridgeVaultSettingsLimit historyInput(
+    VaultSettingsLimitMode mode,
+    String text,
+  ) => BridgeVaultSettingsLimit(
+    mode: switch (mode) {
+      VaultSettingsLimitMode.unchanged => BridgeVaultSettingsLimitMode.keep,
+      VaultSettingsLimitMode.limited => BridgeVaultSettingsLimitMode.limited,
+      VaultSettingsLimitMode.unlimited =>
+        BridgeVaultSettingsLimitMode.unlimited,
+    },
+    text: text,
+  );
+
+  BridgeVaultSettingsInput get input => BridgeVaultSettingsInput(
+    name: widget.inputs.name.text,
+    historyItems: historyInput(itemsMode, widget.inputs.items.text),
+    historySize: historyInput(sizeMode, widget.inputs.size.text),
+    sizeUnit: switch (sizeUnit) {
+      1048576 => BridgeVaultSettingsSizeUnit.mebibytes,
+      1024 => BridgeVaultSettingsSizeUnit.kibibytes,
+      _ => BridgeVaultSettingsSizeUnit.bytes,
+    },
+    recycleBinEnabled: recycleEnabled,
+  );
 
   void changedInput() => setState(() {
-    confirmed = false;
+    confirming = false;
+    pending = null;
     discarding = false;
     error = null;
   });
 
-  Future<void> save() async {
-    if (working || widget.readOnly || retryBlocked) return;
-    if (!staged) {
-      final name = widget.inputs.name.text;
-      final items = limit(
-        itemsMode,
-        widget.inputs.items,
-        1,
-        widget.snapshot.historyMaxItems,
-      );
-      final size = limit(
-        sizeMode,
-        widget.inputs.size,
-        sizeUnit,
-        widget.snapshot.historyMaxSize,
-      );
-      final maximum = BigInt.from(0x7fffffffffffffff);
-      final nameChanged = name != (widget.snapshot.name ?? '');
-      final check = checkVaultMetadata(name: nameChanged ? name : null, historyChanged: historyChanged);
-      if (check == BridgeVaultMetadataCheck.invalidName ||
-          (itemsMode == VaultSettingsLimitMode.limited &&
-              (items == null || items < BigInt.zero || items > maximum)) ||
-          (sizeMode == VaultSettingsLimitMode.limited &&
-              (size == null || size < BigInt.zero || size > maximum))) {
-        setState(() => error = '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”');
-        return;
-      }
-      if (check == BridgeVaultMetadataCheck.confirmHistoryChange && !confirmed) {
-        setState(() { confirmed = true; error = null; });
-        return;
-      }
-      if (!changed) return;
-      pending = BridgeVaultMetadataMutation(
-        name: nameChanged ? name : null,
-        historyMaxItems: items != widget.snapshot.historyMaxItems
-            ? items!.toInt()
-            : null,
-        historyMaxSize: size != widget.snapshot.historyMaxSize
-            ? size!.toInt()
-            : null,
-        confirmHistoryPruning: check == BridgeVaultMetadataCheck.confirmHistoryChange,
-        recycleBinEnabled: recycleEnabled != widget.snapshot.recycleBinEnabled
-            ? recycleEnabled
-            : null,
-      );
+  Future<void> save({bool confirm = false}) async {
+    if (working || widget.readOnly || retryBlocked || confirm && !confirming) {
+      return;
     }
     setState(() {
       working = true;
@@ -180,7 +166,52 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     });
     final VaultSettingsSaveResult result;
     try {
+      if (confirm) {
+        pending = BridgeVaultSettingsUpdate(
+          input: pending!.input,
+          confirmHistoryPruning: true,
+        );
+        setState(() => confirming = false);
+      } else if (pending == null) {
+        final proposed = input;
+        final decision = await widget.plan(proposed);
+        if (!current) return;
+        switch (decision) {
+          case BridgeVaultSettingsDecision.invalid:
+            setState(() {
+              working = false;
+              error = '请输入有效的库名称和非负整数上限；上限过大时请使用“不限”';
+            });
+            return;
+          case BridgeVaultSettingsDecision.unchanged:
+            Navigator.pop(context, VaultSettingsExit.close);
+            return;
+          case BridgeVaultSettingsDecision.confirmHistory:
+            setState(() {
+              pending = BridgeVaultSettingsUpdate(
+                input: proposed,
+                confirmHistoryPruning: false,
+              );
+              working = false;
+              confirming = true;
+            });
+            return;
+          case BridgeVaultSettingsDecision.ready:
+            pending = BridgeVaultSettingsUpdate(
+              input: proposed,
+              confirmHistoryPruning: false,
+            );
+        }
+      }
       result = await widget.apply(pending!);
+    } on PlatformException catch (issue) {
+      if (current) {
+        setState(() {
+          working = false;
+          error = issue.message ?? '无法读取密码库设置，请重试';
+        });
+      }
+      return;
     } on UnimplementedError {
       if (current) setState(() => working = false);
       rethrow;
@@ -285,8 +316,8 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                             sizeUnit = unit;
                             controller.text = (bytes ~/ BigInt.from(unit))
                                 .toString();
-                            error = null;
                           });
+                          changedInput();
                         }
                       : null,
                 )
@@ -307,126 +338,126 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
     },
     child: KAlertDialog(
       title: const Text('当前密码库设置'),
-      content: confirmed && historyChanged && !staged && !retryBlocked && !discarding
+      content: confirming && !staged && !retryBlocked && !discarding
           ? const SizedBox(
               width: 480,
               child: Text('更改历史上限可能永久删除较早的历史版本。保存前会创建安全备份，但历史修剪无法在此撤销。是否继续？'),
             )
           : SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.readOnly)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 16),
-                  child: Text('当前密码库为只读，可查看设置。'),
-                ),
-              Semantics(
-                label: '密码库名称',
-                child: KTextInput(
-                  key: const Key('vault-settings-name'),
-                  controller: widget.inputs.name,
-                  enabled: editable,
-                  onChanged: (_) => changedInput(),
-                  decoration: const InputDecoration(
-                    label: ExcludeSemantics(child: Text('密码库名称')),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (widget.canChangeCredentials)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: KTextAction(
-                    onPressed: editable && !changed
-                        ? () => Navigator.pop(
-                            context,
-                            VaultSettingsExit.credentials,
-                          )
-                        : null,
-                    child: const Text('修改主密码…'),
-                  ),
-                ),
-              const Divider(),
-              Text('条目历史', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 4),
-              const Text('两个上限同时生效；超出任一上限时会清除最旧的历史版本。'),
-              historyLimit(
-                label: '每个条目的历史版本上限',
-                keyName: 'history-items',
-                value: itemsMode,
-                controller: widget.inputs.items,
-                onMode: (value) => itemsMode = value,
-              ),
-              historyLimit(
-                label: '每个条目的历史累计大小',
-                keyName: 'history-size',
-                value: sizeMode,
-                controller: widget.inputs.size,
-                onMode: (value) => sizeMode = value,
-                bytes: true,
-              ),
-              const SizedBox(height: 16),
-              const Divider(),
-              InputDecorator(
-                decoration: InputDecoration(
-                  labelText: '回收站',
-                  enabled: editable,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
-                ),
-                child: Semantics(
-                  label: '回收站',
-                  child: KChoice<bool>(
-                    key: const Key('vault-recycle-policy'),
-                    value: recycleEnabled,
-                    isDense: true,
-                    isExpanded: true,
-                    hint: const Text('库内未设置（按默认启用）'),
-                    items: const [
-                      DropdownMenuItem(value: true, child: Text('启用')),
-                      DropdownMenuItem(value: false, child: Text('停用')),
-                    ],
-                    onChanged: !editable
-                        ? null
-                        : (value) {
-                            setState(() => recycleEnabled = value);
-                            changedInput();
-                          },
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                recycleEnabled == false
-                    ? '停用后删除内容需要永久删除确认，且会先创建安全备份。已有回收站内容会保留，仍可恢复。'
-                    : '删除的条目和分组会移入回收站。更改此设置不会删除已有内容。',
-              ),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.readOnly)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16),
+                        child: Text('当前密码库为只读，可查看设置。'),
+                      ),
+                    Semantics(
+                      label: '密码库名称',
+                      child: KTextInput(
+                        key: const Key('vault-settings-name'),
+                        controller: widget.inputs.name,
+                        enabled: editable,
+                        onChanged: (_) => changedInput(),
+                        decoration: const InputDecoration(
+                          label: ExcludeSemantics(child: Text('密码库名称')),
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    if (widget.canChangeCredentials)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: KTextAction(
+                          onPressed: editable && !changed
+                              ? () => Navigator.pop(
+                                  context,
+                                  VaultSettingsExit.credentials,
+                                )
+                              : null,
+                          child: const Text('修改主密码…'),
+                        ),
+                      ),
+                    const Divider(),
+                    Text('条目历史', style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 4),
+                    const Text('两个上限同时生效；超出任一上限时会清除最旧的历史版本。'),
+                    historyLimit(
+                      label: '每个条目的历史版本上限',
+                      keyName: 'history-items',
+                      value: itemsMode,
+                      controller: widget.inputs.items,
+                      onMode: (value) => itemsMode = value,
+                    ),
+                    historyLimit(
+                      label: '每个条目的历史累计大小',
+                      keyName: 'history-size',
+                      value: sizeMode,
+                      controller: widget.inputs.size,
+                      onMode: (value) => sizeMode = value,
+                      bytes: true,
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: '回收站',
+                        enabled: editable,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      child: Semantics(
+                        label: '回收站',
+                        child: KChoice<bool>(
+                          key: const Key('vault-recycle-policy'),
+                          value: recycleEnabled,
+                          isDense: true,
+                          isExpanded: true,
+                          hint: const Text('库内未设置（按默认启用）'),
+                          items: const [
+                            DropdownMenuItem(value: true, child: Text('启用')),
+                            DropdownMenuItem(value: false, child: Text('停用')),
+                          ],
+                          onChanged: !editable
+                              ? null
+                              : (value) {
+                                  setState(() => recycleEnabled = value);
+                                  changedInput();
+                                },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      recycleEnabled == false
+                          ? '停用后删除内容需要永久删除确认，且会先创建安全备份。已有回收站内容会保留，仍可恢复。'
+                          : '删除的条目和分组会移入回收站。更改此设置不会删除已有内容。',
+                    ),
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (discarding)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 16),
+                        child: Text('放弃尚未保存的设置更改？'),
+                      ),
+                  ],
                 ),
-              if (discarding)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16),
-                  child: Text('放弃尚未保存的设置更改？'),
-                ),
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
       actions: discarding
           ? [
               KTextAction(
@@ -439,14 +470,16 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
                 child: const Text('放弃更改'),
               ),
             ]
-          : confirmed && historyChanged && !staged && !retryBlocked
+          : confirming && !staged && !retryBlocked
           ? [
               KTextAction(
-                onPressed: working ? null : () => setState(() => confirmed = false),
+                onPressed: working ? null : changedInput,
                 child: const Text('继续编辑'),
               ),
               KPrimaryAction(
-                onPressed: working || retryBlocked ? null : save,
+                onPressed: working || retryBlocked
+                    ? null
+                    : () => save(confirm: true),
                 child: Text(working ? '正在保存…' : '确认更改并保存'),
               ),
             ]
@@ -473,7 +506,9 @@ class _VaultSettingsDialogState extends State<VaultSettingsDialog> {
               ),
               if (!widget.readOnly)
                 KPrimaryAction(
-                  onPressed: !working && !retryBlocked && (changed || staged) ? save : null,
+                  onPressed: !working && !retryBlocked && (changed || staged)
+                      ? save
+                      : null,
                   child: Text(
                     working
                         ? '正在保存…'
