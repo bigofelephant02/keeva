@@ -28,6 +28,14 @@ pub(super) fn is_recycled(database: &Database, id: GroupId) -> bool {
     bin(database).is_some_and(|bin| under(database, id, bin))
 }
 
+#[cfg(any(feature = "dev-fixtures", feature = "local-write"))]
+pub(super) fn require_not_recycled(database: &Database, id: GroupId) -> Result<(), CoreError> {
+    if is_recycled(database, id) {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 #[cfg(feature = "local-write")]
 /// Only the explicit trash and restore commands may cross this boundary.
 pub(super) fn check_move(

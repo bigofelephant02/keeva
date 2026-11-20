@@ -120,7 +120,7 @@ pub(super) fn fee(
         VaultMutation::RemoveAttachment { id, name, .. } => (*id, *name, None),
         _ => return Ok(0),
     };
-    let entry = document.selected_entry(id)?;
+    let entry = editing::entry_for_edit(document, id)?;
     let existing = entry.attachment_data_by_name(name).is_some();
     if let Some(data) = data {
         checked_name(name)?;

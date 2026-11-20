@@ -23,6 +23,16 @@ pub(super) fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
     }
     Ok(total)
 }
+
+pub(super) fn entry_for_edit<'a>(
+    document: &'a KdbxDocument,
+    id: &str,
+) -> Result<keepass::db::EntryRef<'a>, CoreError> {
+    let entry = document.selected_entry(id)?;
+    recycle::require_not_recycled(&document.database, entry.parent().id())?;
+    Ok(entry)
+}
+
 pub(super) fn edit_title(
     document: &mut KdbxDocument,
     entry: &str,
@@ -31,12 +41,7 @@ pub(super) fn edit_title(
     if title.len() > MAX_SUMMARY_FIELD_BYTES || entry.len() > 256 {
         return Err(CoreError::ResourceLimit);
     }
-    let uuid = entry.parse().map_err(|_| CoreError::InvalidArgument)?;
-    let position = document
-        .order
-        .binary_search_by_key(&uuid, |id| id.uuid())
-        .map_err(|_| CoreError::NotFound)?;
-    let entry_id = document.order[position];
+    let entry_id = entry_for_edit(document, entry)?.id();
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = document
         .database
@@ -188,39 +193,21 @@ pub(super) fn stage_entry(
             .filter(|n| *n <= 4 * 1024 * 1024)
             .ok_or(CoreError::ResourceLimit)?;
     }
-    let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
-    let position = document
-        .order
-        .binary_search_by_key(&uuid, |id| id.uuid())
-        .map_err(|_| CoreError::NotFound)?;
-    let entry_id = document.order[position];
-    let entry = document
-        .database
-        .entry(entry_id)
-        .ok_or(CoreError::NotFound)?;
+    let entry = entry_for_edit(document, id)?;
+    let entry_id = entry.id();
     let added_charge = attachments::creation_charge(document, add_attachments)?;
-    if !add_attachments.is_empty() {
-        if recycle::is_recycled(&document.database, entry.parent().id()) {
-            return Err(CoreError::InvalidArgument);
-        }
-        for attachment in add_attachments {
-            if entry.attachment_data_by_name(attachment.name).is_some()
-                && !remove_attachments.contains(&attachment.name)
-            {
-                return Err(CoreError::Conflict);
-            }
+    for attachment in add_attachments {
+        if entry.attachment_data_by_name(attachment.name).is_some()
+            && !remove_attachments.contains(&attachment.name)
+        {
+            return Err(CoreError::Conflict);
         }
     }
-    if changes.iter().any(|change| change.remove) {
-        if recycle::is_recycled(&document.database, entry.parent().id()) {
-            return Err(CoreError::InvalidArgument);
-        }
-        if changes
-            .iter()
-            .any(|change| change.remove && !entry.fields.contains_key(&change.name))
-        {
-            return Err(CoreError::NotFound);
-        }
+    if changes
+        .iter()
+        .any(|change| change.remove && !entry.fields.contains_key(&change.name))
+    {
+        return Err(CoreError::NotFound);
     }
     let additional_fields = changes
         .iter()
@@ -236,9 +223,7 @@ pub(super) fn stage_entry(
         recycle::check_move(&document.database, entry.parent().id(), destination)?;
     }
     if !remove_attachments.is_empty() {
-        if remove_attachments.len() > 1024
-            || recycle::is_recycled(&document.database, entry.parent().id())
-        {
+        if remove_attachments.len() > 1024 {
             return Err(CoreError::InvalidArgument);
         }
         let mut seen = std::collections::BTreeSet::new();

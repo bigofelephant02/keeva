@@ -300,7 +300,7 @@ fn stage_model_capturing_creation(
                     recycle::check_move(&document.database, source, destination)?;
                 }
                 VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
-                    document.selected_entry(id)?;
+                    editing::entry_for_edit(document, id)?;
                     check_tags(tags)?;
                 }
                 _ => return Err(CoreError::InvalidArgument),
@@ -335,10 +335,7 @@ fn stage_model_capturing_creation(
             {
                 return Err(CoreError::InvalidArgument);
             }
-            let entry = document.selected_entry(id)?;
-            if recycle::is_recycled(&document.database, entry.parent().id()) {
-                return Err(CoreError::InvalidArgument);
-            }
+            let entry = editing::entry_for_edit(document, id)?;
             if !entry.fields.contains_key(*name) {
                 return Err(CoreError::NotFound);
             }
@@ -420,6 +417,7 @@ fn stage_model_capturing_creation(
             (group(document, Some(id))?, checked_name(name)?)
         }
         VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
+            editing::entry_for_edit(document, id)?;
             let bytes = id.len()
                 + tags.iter().try_fold(0usize, |bytes, tag| {
                     bytes
@@ -491,9 +489,9 @@ fn stage_model_capturing_creation(
     if matches!(
         &mutation,
         VaultMutation::CreateGroup { .. } | VaultMutation::CreateEntry { .. }
-    ) && recycle::is_recycled(&document.database, target)
-    {
-        return Err(CoreError::InvalidArgument);
+            | VaultMutation::RenameGroup { .. }
+    ) {
+        recycle::require_not_recycled(&document.database, target)?;
     }
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
@@ -764,7 +762,7 @@ fn stage_model_capturing_creation(
                         move_group(&mut staged.database, source, destination)?;
                     }
                     VaultMutation::AddTags { id, tags } => {
-                        let entry_id = document.selected_entry(id)?.id();
+                        let entry_id = editing::entry_for_edit(&staged, id)?.id();
                         let mut entry = staged
                             .database
                             .entry_mut(entry_id)
@@ -786,7 +784,7 @@ fn stage_model_capturing_creation(
                         tag_history.push(entry_id);
                     }
                     VaultMutation::RemoveTags { id, tags } => {
-                        let entry_id = document.selected_entry(id)?.id();
+                        let entry_id = editing::entry_for_edit(&staged, id)?.id();
                         let mut entry = staged
                             .database
                             .entry_mut(entry_id)
@@ -1773,6 +1771,64 @@ mod tests {
                 root
             );
         }
+    }
+
+    #[test]
+    fn ordinary_edits_cannot_modify_recycled_content() {
+        let (mut doc, bin, _, nested, entry) = movement_document();
+        doc.database.meta.recyclebin_uuid = Some(bin.uuid());
+        doc.database.meta.recyclebin_enabled = Some(false);
+        let entry_id = entry.uuid().to_string();
+        let bin_id = bin.uuid().to_string();
+        let nested_id = nested.uuid().to_string();
+        let tags = ["synthetic".to_owned()];
+        let add_tag = VaultMutation::AddTags {
+            id: &entry_id,
+            tags: &tags,
+        };
+        for mutation in [
+            VaultMutation::RenameGroup {
+                id: &bin_id,
+                name: "untouched",
+            },
+            VaultMutation::RenameGroup {
+                id: &nested_id,
+                name: "untouched",
+            },
+            VaultMutation::AddAttachment {
+                id: &entry_id,
+                name: "synthetic.bin",
+                data: b"fixture",
+                revision: 0,
+            },
+            add_tag,
+            VaultMutation::Batch {
+                operations: std::slice::from_ref(&add_tag),
+            },
+        ] {
+            assert!(matches!(
+                stage(&doc, mutation),
+                Err(CoreError::InvalidArgument)
+            ));
+        }
+        let fields = [FieldEdit {
+            name: fields::TITLE.into(),
+            value: "untouched".into(),
+            protected: None,
+            remove: false,
+        }];
+        assert!(matches!(
+            doc.stage_edit(&entry_id, &fields),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert!(matches!(
+            doc.edit_title(&entry_id, "untouched"),
+            Err(CoreError::InvalidArgument)
+        ));
+        assert_eq!(
+            doc.selected_entry(&entry_id).unwrap().get(fields::TITLE),
+            Some("synthetic move")
+        );
     }
 
     #[test]
