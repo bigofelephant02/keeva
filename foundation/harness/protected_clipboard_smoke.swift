@@ -75,6 +75,20 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(attempts >= 4 && retryBoard.string(forType: .string) == nil)
   try check(retrying.noticeSeconds == 0)
 
+  var refuseWithdrawal = true
+  let exact = NativeProtectedClipboard(board: retryBoard, clearContents: {
+   if !refuseWithdrawal { $0.clearContents() }
+  })
+  try exact.write("synthetic-old-claim", window: window(30))
+  let oldTicket = exact.ownershipTicket
+  try check(!exact.clear(ownedBy: oldTicket))
+  refuseWithdrawal = false
+  try exact.write("synthetic-new-claim", window: window(30))
+  try check(exact.clear(ownedBy: oldTicket))
+  try check(retryBoard.string(forType: .string) == "synthetic-new-claim")
+  try check(exact.clear(ownedBy: exact.ownershipTicket))
+  try check(retryBoard.string(forType: .string) == nil)
+
   let replaced = NativeProtectedClipboard(board: retryBoard, writeItem: { board, item in
    guard board.writeObjects([item]) else { return false }
    board.clearContents()

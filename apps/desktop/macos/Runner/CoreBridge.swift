@@ -386,6 +386,8 @@ class CoreBridge {
     private var attachmentExportScope: NativeOutputScopeRegistration?
     private var pending = 0
     private let clipboard = NativeProtectedClipboard()
+    private typealias ClipboardSession = (host: UInt64, handle: UInt64, epoch: UInt64)
+    private var clipboardWithdrawal: (session: ClipboardSession, ticket: UUID)?
     private var clipboardContext = UUID().uuidString
     @discardableResult
     private func clearClipboard() -> Bool { clipboard.clear() }
@@ -782,6 +784,37 @@ class CoreBridge {
         default: return UInt32(KL_INVALID_ARGUMENT)
         }
         return UInt32(KL_OK)
+    }
+
+    private final class SessionWithdrawalEffects {
+        let owner: CoreBridge
+        let session: ClipboardSession
+        let clipboardTicket: UUID
+
+        init(_ owner: CoreBridge, _ session: ClipboardSession) {
+            self.owner = owner
+            self.session = session
+            if let previous = owner.clipboardWithdrawal, previous.session == session {
+                clipboardTicket = previous.ticket
+            } else {
+                clipboardTicket = owner.clipboard.ownershipTicket
+            }
+        }
+
+        static let perform: KlWindowLockEffect = { raw, step in
+            guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+            let effects = Unmanaged<SessionWithdrawalEffects>.fromOpaque(raw).takeUnretainedValue()
+            let owner = effects.owner
+            if step == UInt32(KL_LOCK_CLIPBOARD) {
+                if owner.clipboard.clear(ownedBy: effects.clipboardTicket) {
+                    owner.clipboardWithdrawal = nil
+                    return UInt32(KL_OK)
+                }
+                owner.clipboardWithdrawal = (effects.session, effects.clipboardTicket)
+                return UInt32(KL_COMMIT_UNCERTAIN)
+            }
+            return CoreBridge.lockEffect(Unmanaged.passUnretained(owner).toOpaque(), step)
+        }
     }
 
     private enum DeferredResult { case pending }
@@ -1976,8 +2009,11 @@ class CoreBridge {
             guard requestedHost == host else { result(false); return }
             let observed = selection == selectionID && handle == activeSession?.handle && epoch == activeSession?.epoch
             var matched = false
-            let status = kl_scoped_session_withdraw(host, KlSessionToken(handle: handle, epoch: epoch), observed,
-                Self.lockEffect, Unmanaged.passUnretained(self).toOpaque(), &matched)
+            let effects = SessionWithdrawalEffects(self, (host, handle, epoch))
+            let status = withExtendedLifetime(effects) {
+                kl_scoped_session_withdraw(host, KlSessionToken(handle: handle, epoch: epoch), observed,
+                    SessionWithdrawalEffects.perform, Unmanaged.passUnretained(effects).toOpaque(), &matched)
+            }
             if status == KL_OK { result(matched) } else { result(failure(NativeCoreFailure(status: status))) }
         case "endRestoreUnlockScope":
             let keys = Set(args.keys)

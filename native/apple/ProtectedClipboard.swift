@@ -41,6 +41,7 @@ final class NativeProtectedClipboard {
     private var deadline: Date?
     private var timer: Timer?
     private var cleared = false
+    var ownershipTicket: UUID { ticket }
     var noticeSeconds: Int? {
         if let count, board.changeCount == count, let deadline {
             let remaining = deadline.timeIntervalSinceNow
@@ -76,6 +77,10 @@ final class NativeProtectedClipboard {
         timer?.invalidate()
         timer = nil
         return true
+    }
+    func clear(ownedBy expected: UUID) -> Bool {
+        // A different ticket proves this particular pasteboard claim is gone.
+        expected != ticket || clear()
     }
     fileprivate func expire(_ current: UUID) {
         guard current == ticket else { return }
