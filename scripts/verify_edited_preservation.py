@@ -3,6 +3,7 @@
 Never reads user vaults or emits decrypted fields, models, XML or credentials.
 """
 import argparse
+from legacy_swift_sources import LEGACY_WRITE_TARGET
 import base64
 import copy
 import hashlib
@@ -115,7 +116,7 @@ def main():
                     before_xml = xc_export(XC, work / 'input.kdbx', auth, secret)
                     before_pool = xc_attachments(work / 'input.kdbx', before_xml, auth, secret, work)
                     if args.local_product:
-                        checked([str(ROOT/'target/local-product/local-smoke'),'interop',str(work),mode], stage=f'formal Native/Swift edit/disk recovery/save {profile}/{mode}')
+                        checked([str(ROOT/LEGACY_WRITE_TARGET/'local-smoke'),'interop',str(work),mode], stage=f'formal Native/Swift edit/disk recovery/save {profile}/{mode}')
                     else:
                         checked([str(ROOT / 'target/release/examples/edit_synthetic_fixture'), str(work), mode, *(['--recoverable'] if args.recoverable else ['--authorized-directory'] if args.authorized_directory else ['--staged-fields'] if args.staged_fields else ['--session-key'] if args.session_key else [])], stage='Core synthetic edit/FD save/backup')
                     output = work / 'rust-edited.kdbx'

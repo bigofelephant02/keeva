@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct KlNewAttachment {
@@ -58,6 +59,7 @@ mod tests {
     }
 }
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn borrowed_attachments<'a>(
     inputs: *const KlNewAttachment,
     count: usize,
@@ -84,6 +86,7 @@ unsafe fn borrowed_attachments<'a>(
         .collect()
 }
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EntryEditInput {
@@ -101,6 +104,7 @@ struct EntryEditInput {
 /// # Safety
 /// Caller lends bounded JSON and aligned attachment descriptors/buffers until
 /// return, under the same scoped recovery/lifecycle contract as local_edit.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_edit_with_attachments(
     owner: u64,
@@ -174,6 +178,7 @@ pub unsafe extern "C" fn kl_local_edit_with_attachments(
 /// # Safety
 /// Caller lends create-entry JSON and an aligned readable attachment array,
 /// including every UTF-8 name and binary buffer, until return. No pointer is retained.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_create_with_attachments(
     owner: u64,
@@ -225,6 +230,7 @@ pub unsafe extern "C" fn kl_local_create_with_attachments(
 
 /// # Safety
 /// Caller lends bounded id/name/data and recovery directory scope until return.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_attachment_add(
     owner: u64,
@@ -258,6 +264,7 @@ pub unsafe extern "C" fn kl_local_attachment_add(
 /// # Safety
 /// Borrowed directory scope, UTF8 names and session obey normal local contracts.
 /// Explicit plaintext export creates a new file; no existing destination replaced.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_attachment_export(
     owner: u64,

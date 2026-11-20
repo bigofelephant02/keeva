@@ -16,7 +16,7 @@
 
 ## 复现
 
-普通入口保留原有 6 算法组合 × 4 凭据 × 8 阶段验证。新增 `--disabled-policy` 只运行本切片，`--profile` / `--credentials` 可显式选范围。以下命令不启动 Cargo，而是复用已单独验证的正式 Native Release 静态库，并重新编译当前 Swift harness：
+普通入口保留原有 6 算法组合 × 4 凭据 × 8 阶段验证。`--disabled-policy` 只运行本切片，`--profile` / `--credentials` 可显式选范围。以下命令复用专供合成测试的静态库，并重新编译当前 Swift harness：
 
 ```sh
 python3 -m unittest discover -s scripts -p test_verify_recycle.py
@@ -24,7 +24,7 @@ python3 scripts/verify_recycle.py --disabled-policy --reuse-native-build \
   --native-archive-sha256 "$KEEPLUNE_VERIFIED_NATIVE_SHA256" --profile aes-aes
 ```
 
-`KEEPLUNE_VERIFIED_NATIVE_SHA256` 必须来自当前源码已成功构建的 `target/local-product/verified-native-build.json`。未提供 hash、实际 archive 不匹配、archive 缺失或 Rust/Cargo/header 输入晚于 archive，验证均拒绝继续。验证输出同时记录复用 artifact 的实际 hash 和输入观察指纹，不把旧产物冒充当前源码构建。首次缺缓存时先准备固定的内部 KeePass 工具，再由统一构建入口生成 `target/local-product/release/libvault_native.a`。
+`KEEPLUNE_VERIFIED_NATIVE_SHA256` 使用当前源码以 `legacy-write-harness` 构建的 `target/legacy-local-write/release/libvault_native.a` 的 SHA256。验证核对文件存在、实际 SHA256 和 Rust、Cargo、header 输入时间。需要首次构建时，去掉 `--reuse-native-build` 和 `--native-archive-sha256`，脚本会准备测试静态库。
 
 首轮尝试因新 Python glue 错把 `stage` 参数传给既有 `checked` 而失败；改为复用原 `probe` 后完整 12 场景重新运行通过。未修改产品实现或放宽比较器来绕过失败。
 

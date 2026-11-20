@@ -2,6 +2,7 @@
 """Exercise single-file replacement in a signed macOS sandbox using only synthetic KDBX files."""
 
 import argparse
+from legacy_swift_sources import LEGACY_WRITE_HEADER_ARGS, LEGACY_WRITE_TARGET
 import json
 import os
 from pathlib import Path
@@ -120,7 +121,7 @@ def core_case(work, bundle, cli, fixture, mode, checkpoint, cold_mode, expected_
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keepassxc", default="/Applications/KeePassXC.app/Contents/MacOS/keepassxc-cli")
-    parser.add_argument("--archive", type=Path, default=ROOT / "target/local-product/release/libvault_native.a")
+    parser.add_argument("--archive", type=Path, default=ROOT / LEGACY_WRITE_TARGET / "release/libvault_native.a")
     parser.add_argument("--fixture-maker", type=Path, default=ROOT / "target/release/examples/make_fixture")
     args = parser.parse_args()
     root = ROOT / "target/ui-acceptance"
@@ -154,7 +155,7 @@ def main():
         entitlements.write_bytes(plistlib.dumps({"com.apple.security.app-sandbox": True,
             "com.apple.security.files.user-selected.read-write": True,
             "com.apple.security.files.bookmarks.app-scope": True}))
-        subprocess.run(["swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+        subprocess.run(["swiftc", *LEGACY_WRITE_HEADER_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/FileAccess.swift"),
             str(ROOT / "native/apple/RecoveryWorkspace.swift"), str(ROOT / "native/apple/WriteDirectoryAccess.swift"),
             str(ROOT / "native/apple/ReadSourceBinding.swift"), str(ROOT / "native/apple/LocalWriteBinding.swift"),

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Formal local-product ABI checks. Private synthetic directories only, no GUI."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -22,8 +22,8 @@ def checked(args, timeout=120):
 
 def main():
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    target = ROOT / 'target/local-product'
-    checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+    target = ROOT / LEGACY_WRITE_TARGET
+    checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])
     archive = target / 'release/libvault_native.a'
     symbols = checked(['nm','-gU',str(archive)]).stdout
     if any(symbol in symbols for symbol in [b'_kltf_',b'SyntheticEditCodec',b'FixtureWorkspace',b'FdFixtureState']):

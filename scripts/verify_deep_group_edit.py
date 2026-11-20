@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """80-level group rename through Native/Swift, verified by KeePassXC."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -15,9 +15,9 @@ from verify_keepass_preservation import XC
 from verify_keepassxc import checked as xc_checked
 
 def main():
-    target = ROOT / "target/local-product"
+    target = ROOT / LEGACY_WRITE_TARGET
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
-             "--locked", "-p", "vault_native", "--features", "local-product",
+             "--locked", "-p", "vault_native", "--features", LEGACY_WRITE_FEATURE,
              "--release", "--target-dir", str(target)])
     binary = target / "deep-group-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",

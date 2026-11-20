@@ -2,7 +2,7 @@
 """Create real-cost KDBX4.1 through formal Native/Swift; independent empty and
 continued-management validation. Only newly marker-created synthetic workspaces.
 """
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -28,8 +28,8 @@ def independent_compare(args):
 def main():
     engine=json.loads(checked(['python3','scripts/verify_keepass_engine.py']).stdout)
     cargo=shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS',''))
-    target=ROOT/'target/local-product'
-    checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+    target=ROOT/LEGACY_WRITE_TARGET
+    checked(['cargo','build',*cargo,'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])
     checked(['cargo','build',*cargo,'--locked','-p','vault_storage','-p','vault_kdbx','--features','vault_storage/dev-fixtures,vault_storage/authorized-storage,vault_kdbx/dev-fixtures','--examples','--release'])
     sources=[str(ROOT/'native/apple'/s) for s in ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']]
     sources.append(str(ROOT/'foundation/harness/legacy_new_vault_request.swift'))

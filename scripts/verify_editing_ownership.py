@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Swift shared/provisional writer ownership against an existing qualified Native archive; no Cargo."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET
 import argparse
 import hashlib
 import json
@@ -13,12 +13,12 @@ SOURCES=['native/apple/FileAccess.swift','native/apple/WriteDirectoryAccess.swif
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--archive',type=Path,default=ROOT/'target/local-product/release/libvault_native.a')
+    parser.add_argument('--archive',type=Path,default=ROOT/LEGACY_WRITE_TARGET/'release/libvault_native.a')
     parser.add_argument('fixture',type=Path,help='synthetic password-only make_fixture file')
     args=parser.parse_args();archive=args.archive.resolve();fixture=args.fixture.resolve()
     if not archive.is_file() or not fixture.is_file() or args.fixture.is_symlink() or not 0<fixture.stat().st_size<=32*1024*1024:
         raise RuntimeError('Existing qualified archive and bounded synthetic fixture required')
-    work=ROOT/'target/local-product';work.mkdir(parents=True,exist_ok=True);binary=work/'editing-ownership-smoke'
+    work=ROOT/LEGACY_WRITE_TARGET;work.mkdir(parents=True,exist_ok=True);binary=work/'editing-ownership-smoke'
     result=subprocess.run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',
                            *[str(ROOT/p) for p in SOURCES],'-I',str(ROOT/'crates/vault_native/include'),str(archive),'-o',str(binary)],cwd=ROOT,capture_output=True,timeout=120)
     (work/'editing-ownership-build.log').write_bytes(result.stdout+result.stderr)

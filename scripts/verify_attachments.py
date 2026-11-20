@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Formal attachment add/remove/export on rich synthetic4.1, independent exact comparison."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -22,8 +22,8 @@ def probe(args):
 
 def main():
     engine=json.loads(checked(['python3','scripts/verify_keepass_engine.py']).stdout)
-    target=ROOT/'target/local-product'
-    checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+    target=ROOT/LEGACY_WRITE_TARGET
+    checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])
     binary=target/'attachments-smoke'
     sources=['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']
     checked(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS,'-swift-version','6','-warnings-as-errors','-parse-as-library',*[str(ROOT/'native/apple'/s) for s in sources],str(ROOT/'foundation/harness/attachments_smoke.swift'),'-I',str(ROOT/'crates/vault_native/include'),str(target/'release/libvault_native.a'),'-o',str(binary)])

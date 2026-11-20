@@ -46,6 +46,7 @@ fn raw_status(value: u32) -> Result<(), Status> {
 }
 
 mod creation;
+#[cfg(any(test, feature = "legacy-write-harness"))]
 mod credentials;
 #[path = "platform_save_port.rs"]
 mod platform_save_port;
@@ -58,6 +59,7 @@ pub(super) use platform_save_port::{
 pub(crate) use platform_save_port::{borrow_attachments, with_mutation_session};
 mod saved_location;
 
+#[cfg(any(test, feature = "legacy-write-harness"))]
 use serde::Deserialize;
 use std::{
     ffi::c_void,
@@ -76,6 +78,7 @@ use vault_storage::{
     authorized::{AuthorizedFileState, NamespaceFence, NamespaceMutation},
     recovery::{FileRecoveryStore, RecoveryFileState},
 };
+#[cfg(any(test, feature = "legacy-write-harness"))]
 use zeroize::Zeroize;
 
 type Action = unsafe extern "C" fn(*mut c_void) -> u32;
@@ -448,6 +451,7 @@ pub unsafe extern "C" fn kl_local_bind(
         Ok(())
     })
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FieldInput {
@@ -457,12 +461,15 @@ struct FieldInput {
     #[serde(default)]
     remove: bool,
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 impl Drop for FieldInput {
     fn drop(&mut self) {
         self.value.zeroize();
     }
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 struct FieldList(Vec<FieldInput>);
+#[cfg(any(test, feature = "legacy-write-harness"))]
 impl<'de> Deserialize<'de> for FieldList {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct Bounded;
@@ -488,6 +495,7 @@ impl<'de> Deserialize<'de> for FieldList {
         deserializer.deserialize_seq(Bounded)
     }
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum MutationInput {
@@ -576,6 +584,7 @@ enum MutationInput {
 /// # Safety
 /// Bounded JSON<=5MiB; no values/IDs are returned. Every accepted mutation has
 /// already been durably encrypted and checked through the recovery port.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_mutate(
     host_handle: u64,
@@ -787,6 +796,7 @@ pub unsafe extern "C" fn kl_local_mutate(
         unsafe { mutate_command(&c, recovery, mutation) }
     })
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn mutate_command(
     c: &Context,
     recovery: KlLocalScope,
@@ -794,6 +804,7 @@ unsafe fn mutate_command(
 ) -> Result<(), Status> {
     unsafe { mutate_scoped(c, recovery, mutation, None) }.map(|_| ())
 }
+#[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn mutate_scoped(
     c: &Context,
     recovery: KlLocalScope,
@@ -848,6 +859,7 @@ impl RecoveryStore for Tracked<'_> {
 }
 /// # Safety
 /// JSON is a bounded array of {name,value,protected:null|bool}; no output values.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_edit(
     host_handle: u64,
@@ -879,6 +891,7 @@ pub unsafe extern "C" fn kl_local_edit(
 ///
 /// # Safety
 /// Same bounded input/output contract as kl_local_edit; group<=256 bytes.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_edit_in_group(
     host_handle: u64,
@@ -914,6 +927,7 @@ pub unsafe extern "C" fn kl_local_edit_in_group(
 /// # Safety
 /// Same bounded input/output contract as kl_local_edit; tags JSON is an array of
 /// unique strings, each <=128 bytes and total <=2048 bytes.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_edit_with_tags(
     host_handle: u64,
@@ -958,6 +972,7 @@ pub unsafe extern "C" fn kl_local_edit_with_tags(
 ///
 /// # Safety
 /// Same bounded inputs as kl_local_edit_with_tags; removals ≤1024 names.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_edit_with_removals(
     host_handle: u64,
@@ -1010,6 +1025,7 @@ pub unsafe extern "C" fn kl_local_edit_with_removals(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn edit_staged(
     host_handle: u64,
     handle: u64,
@@ -1071,6 +1087,7 @@ unsafe fn edit_staged(
 }
 /// # Safety
 /// Both scoped leases stay live for the call; callbacks never reenter registries.
+#[cfg(any(test, feature = "legacy-write-harness"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_save(
     host_handle: u64,

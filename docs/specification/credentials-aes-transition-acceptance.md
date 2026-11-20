@@ -23,7 +23,7 @@ python3 scripts/verify_credentials.py --profile aes-aes --reuse-native-build \
 
 `--credentials-old` 和 `--credentials-new` 可显式缩小模式范围，均支持重复指定多个值；不指定时各包含四种模式。不指定任何筛选仍为原来的六算法组合 × 16 种转换 = 96 个场景。
 
-复用必须提供当前源码 Native 构建记录中的 SHA256，使用 `verify_recycle.native_build_record` 校验实际静态库身份、输入新鲜度及记录源码观察指纹。固定复用 `target/local-product/release/libvault_native.a`，仍严格编译当前 Swift harness。此次没有运行 Cargo；C# 源码和比较器未改，沿用原工具的缓存增量构建和源码完整性检查。
+复用时提供当前源码以 `legacy-write-harness` 构建的 `target/legacy-local-write/release/libvault_native.a` 的 SHA256。`verify_recycle.native_build_record` 会核对库文件、输入时间并记录源码指纹。脚本重新编译当前 Swift harness。
 
 ## 仍未证明
 

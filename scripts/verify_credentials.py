@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """All16 credential transitions across six rich synthetic4.1 algorithm profiles."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse,hashlib,json,os,re,shlex,subprocess,tempfile
 from pathlib import Path
 from verify_local_product import ROOT,checked
@@ -23,7 +23,7 @@ def options(arguments=None):
     parser.add_argument('--profile', action='append', choices=PROFILES, help='explicit profile subset; default all six')
     parser.add_argument('--credentials-old', action='append', choices=MODES, help='explicit old credential subset; default all four')
     parser.add_argument('--credentials-new', action='append', choices=MODES, help='explicit new credential subset; default all four')
-    parser.add_argument('--reuse-native-build', action='store_true', help='reuse the externally verified current-source fixed local-product Release archive; still compile current Swift harness')
+    parser.add_argument('--reuse-native-build', action='store_true', help='reuse the externally verified current-source legacy-write-harness archive; still compile current Swift harness')
     parser.add_argument('--native-archive-sha256', help='required with --reuse-native-build: hash from the verified current-source build record')
     args = parser.parse_args(arguments)
     if args.reuse_native_build and not re.fullmatch(r'[0-9a-fA-F]{64}', args.native_archive_sha256 or ''):
@@ -43,9 +43,9 @@ def planned_cases(args):
 def main():
     args = options()
     engine=json.loads(checked(['python3','scripts/verify_keepass_engine.py']).stdout)
-    target=ROOT/'target/local-product'
+    target=ROOT/LEGACY_WRITE_TARGET
     if not args.reuse_native_build:
-        checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+        checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])
     archive = target/'release/libvault_native.a'
     native_build = native_build_record(archive, args.native_archive_sha256 if args.reuse_native_build else None)
     binary=target/'credentials-smoke'

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native/Swift batch transactions: one mutation, one save, KeePassXC reopen."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import json, os
 from pathlib import Path
 import shlex
@@ -13,9 +13,9 @@ from verify_keepass_preservation import XC
 from verify_keepassxc import checked as xc_checked
 
 def main():
-    target = ROOT / "target/local-product"
+    target = ROOT / LEGACY_WRITE_TARGET
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
-             "--locked", "-p", "vault_native", "--features", "local-product",
+             "--locked", "-p", "vault_native", "--features", LEGACY_WRITE_FEATURE,
              "--release", "--target-dir", str(target)])
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
              "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",

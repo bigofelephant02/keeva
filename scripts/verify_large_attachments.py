@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic 17 MiB Native edit/export/recovery with two independent engines."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -17,9 +17,9 @@ from macos_build_environment import macos_build_environment
 
 def main():
     checked(['python3', 'scripts/verify_keepass_engine.py'])
-    target = ROOT / 'target/local-product'
+    target = ROOT / LEGACY_WRITE_TARGET
     subprocess.run(['cargo', 'build', *shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', '')),
-                    '--locked', '-p', 'vault_native', '--features', 'local-product', '--release',
+                    '--locked', '-p', 'vault_native', '--features', LEGACY_WRITE_FEATURE, '--release',
                     '--target-dir', str(target)], cwd=ROOT, env=macos_build_environment(), check=True)
     binary = target / 'large-attachments-smoke'
     sources = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift', 'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']

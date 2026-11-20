@@ -23,10 +23,15 @@ class ProbeArtifactGateTest(unittest.TestCase):
             self.assertEqual(json.loads(output.read_text())['status'], 'incomplete')
 
     def test_product_feature_leak_stops_before_artifact_build(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            with patch.object(verifier, 'ROOT', Path(temporary)), patch.object(sys, 'argv', ['verify', '--skip-tests']), patch.object(verifier, 'run', return_value=SimpleNamespace(stdout='vault_storage feature "acceptance-probe"')) as running:
-                with self.assertRaises(SystemExit): verifier.main()
-                self.assertEqual(running.call_count, 1)
+        for feature in ('acceptance-probe', 'legacy-write-harness'):
+            with self.subTest(feature=feature), tempfile.TemporaryDirectory() as temporary:
+                graph = SimpleNamespace(stdout=f'feature "{feature}"')
+                with patch.object(verifier, 'ROOT', Path(temporary)), \
+                     patch.object(sys, 'argv', ['verify', '--skip-tests']), \
+                     patch.object(verifier, 'run', return_value=graph) as running:
+                    with self.assertRaises(SystemExit):
+                        verifier.main()
+                    self.assertEqual(running.call_count, 1)
 
 
 if __name__ == '__main__': unittest.main()

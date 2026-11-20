@@ -4,7 +4,7 @@
 Four credential modes, AES KDF/cipher. Does not prove GUI or App Sandbox acceptance.
 Decrypted XML and attachment bytes stay in memory/private temporary directories.
 """
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -22,9 +22,9 @@ from verify_preservation import normalize, changed_paths
 
 def main():
     checked(["python3", "scripts/verify_keepass_engine.py"])
-    target = ROOT / "target/local-product"
+    target = ROOT / LEGACY_WRITE_TARGET
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
-             "--locked", "-p", "vault_native", "--features", "local-product", "--release",
+             "--locked", "-p", "vault_native", "--features", LEGACY_WRITE_FEATURE, "--release",
              "--target-dir", str(target)])
     binary = target / "create-attachments-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift",

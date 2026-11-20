@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import verify_recycle as verifier
+from legacy_swift_sources import LEGACY_WRITE_TARGET
 
 
 class NativeArtifactTests(unittest.TestCase):
@@ -20,7 +21,7 @@ class NativeArtifactTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'synthetic verification input\n')
             os.utime(path, ns=(1_000_000_000, 1_000_000_000))
-        archive = root / 'target/local-product/release/libvault_native.a'
+        archive = root / LEGACY_WRITE_TARGET / 'release/libvault_native.a'
         archive.parent.mkdir(parents=True)
         archive.write_bytes(b'synthetic archive bytes only')
         os.utime(archive, ns=(2_000_000_000, 2_000_000_000))

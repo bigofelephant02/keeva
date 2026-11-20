@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Four-mode synthetic Native atomic edit/recovery, independently read by XC."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import copy
 import argparse
 import json
@@ -30,9 +30,9 @@ def main():
     parser.add_argument("--remove-standard-fields", action="store_true")
     args = parser.parse_args()
     checked(["python3", "scripts/verify_keepass_engine.py"])
-    target = ROOT / "target/local-product"
+    target = ROOT / LEGACY_WRITE_TARGET
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
-             "--locked", "-p", "vault_native", "--features", "local-product", "--release", "--target-dir", str(target)])
+             "--locked", "-p", "vault_native", "--features", LEGACY_WRITE_FEATURE, "--release", "--target-dir", str(target)])
     binary = target / "atomic-attachments-smoke"
     sources = ["FileAccess.swift", "WriteDirectoryAccess.swift", "ReadSourceBinding.swift", "LocalWriteBinding.swift", "RecoveryWorkspace.swift"]
     checked(["swiftc", *LEGACY_LOCAL_SWIFT_ARGS, "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",

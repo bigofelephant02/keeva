@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Formal recycle snapshots, synthetic rich 4.1 only; no user app or vaults."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse
 import hashlib
 import json
@@ -42,7 +42,7 @@ def native_source_observation(archive):
 
 def native_build_record(archive, verified_hash=None):
     if not archive.is_file() or archive.stat().st_size == 0:
-        raise RuntimeError('Native archive is missing; build the current local-product Release before reuse')
+        raise RuntimeError('Native archive is missing; build the current legacy-write-harness archive before reuse')
     archive_hash = sha256_file(archive)
     if verified_hash is not None and archive_hash != verified_hash.lower():
         raise RuntimeError('Native archive does not match the verified build hash')
@@ -118,7 +118,7 @@ def main():
     parser.add_argument('--profile', action='append', choices=profiles, help='explicit profile subset; defaults to all six')
     parser.add_argument('--credentials', action='append', choices=modes, help='explicit credential subset; defaults to all four')
     parser.add_argument('--reuse-native-build', action='store_true',
-                        help='use an externally built target/local-product/release/libvault_native.a; caller must ensure it matches the source under test; still compile the current Swift harness')
+                        help='use an externally built target/legacy-local-write/release/libvault_native.a; caller must ensure it matches the source under test; still compile the current Swift harness')
     parser.add_argument('--native-archive-sha256', help='required with --reuse-native-build: hash from the externally verified current-source build record')
     args = parser.parse_args()
     if args.reuse_native_build and not re.fullmatch(r'[0-9a-fA-F]{64}', args.native_archive_sha256 or ''):
@@ -128,10 +128,10 @@ def main():
     selected_profiles = list(dict.fromkeys(args.profile or profiles))
     selected_modes = list(dict.fromkeys(args.credentials or modes))
     engine = json.loads(checked(['python3', 'scripts/verify_keepass_engine.py']).stdout)
-    target = ROOT/'target/local-product'
+    target = ROOT/LEGACY_WRITE_TARGET
     archive = target/'release/libvault_native.a'
     if not args.reuse_native_build:
-        checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features','local-product','--release','--target-dir',str(target)])
+        checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])
     native_build = native_build_record(archive, args.native_archive_sha256 if args.reuse_native_build else None)
     binary = target/'recycle-smoke'
     sources = ['FileAccess.swift','WriteDirectoryAccess.swift','ReadSourceBinding.swift','LocalWriteBinding.swift','RecoveryWorkspace.swift']

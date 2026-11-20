@@ -13,6 +13,8 @@ windows-local-write = ["vault_storage/windows-transaction"]
 windows-write-acceptance = ["windows-local-write"]
 # Internal acceptance artifact only; absent from local-product.
 acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
+# Compatibility ABI for independent synthetic harnesses only.
+legacy-write-harness = ["local-product"]
 # Product-only local write/recovery ABI; independently qualified before app use.
 local-product = ["dep:vault_storage", "vault_storage/backup-store", "vault_storage/quick-unlock-store", "vault_application/local-write", "vault_kdbx/local-write"]
 

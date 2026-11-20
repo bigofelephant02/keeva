@@ -4,7 +4,7 @@
 This helper is never bundled with Keelune. The generated directory is the only
 selection permitted. Two independent launches verify selection and cold restore.
 """
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse
 import hashlib
 import errno
@@ -31,8 +31,8 @@ def run(args):
 def prepare(credential_mode="password", *, stage_probe=False):
     WORK.mkdir(parents=True, exist_ok=True)
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    features = 'local-product,acceptance-storage-probe' if stage_probe else 'local-product'
-    target = 'target/acceptance-stage-probe' if stage_probe else 'target/local-product'
+    features = f'{LEGACY_WRITE_FEATURE},acceptance-storage-probe' if stage_probe else LEGACY_WRITE_FEATURE
+    target = 'target/acceptance-stage-probe' if stage_probe else LEGACY_WRITE_TARGET
     swift_flags = ['-D', 'STORAGE_STAGE_PROBE', '-I', ROOT/'foundation/acceptance_probe/include'] if stage_probe else []
     run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', features, '--release', '--target-dir', target])
     executable = APP / 'Contents/MacOS/LocalProductHarness'

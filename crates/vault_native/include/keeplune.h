@@ -530,8 +530,10 @@ uint32_t kl_entries_by_tag(uint64_t host, KlSessionToken token,
 
 /* Optional formal local-product extension, ABI2. This version adds the selected-file scope.
  * kl_local_abi_version is always present: 0 means extension NOT LINKED; other
- * kl_local_* functions exist only with local-product. Never link a calling target
- * to a default reader archive. There are no fixture/stage/debug callbacks here.
+ * kl_local_* product functions exist only with local-product. Never link a
+ * calling target to a default reader archive. The declarations guarded by
+ * KEEPLUNE_LEGACY_WRITE_HARNESS require an independently built synthetic test
+ * archive and are absent from the product archive.
  * All calls are synchronous off the UI thread, inputs/FDs/callbacks borrowed only
  * through the full call; do not retain/dup FDs, action thunks or context pointers.
  * FD is a live authorized directory, not OS authority by itself. Native MUST
@@ -649,6 +651,7 @@ uint32_t kl_local_discard_staged_attachment(uint64_t host,uint64_t writer,uint64
 uint32_t kl_local_discard_all_staged_attachments(uint64_t host,uint64_t writer,
     uint64_t session,uint64_t epoch,uint64_t registration);
 
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 typedef struct {
     const uint8_t *name; size_t name_len;
     const uint8_t *data; size_t data_len;
@@ -679,6 +682,7 @@ uint32_t kl_local_create_with_attachments(uint64_t host, uint64_t context,
 uint32_t kl_local_edit_with_attachments(uint64_t host, uint64_t context,
     KlLocalScope recovery, const uint8_t *input, size_t input_len,
     const KlNewAttachment *attachments, size_t attachment_count);
+#endif
 /* phase:0 clean,1 dirty,2 encoding,3 prepared,4 saving,5 conflict,
  * 6 recovery_required,7 uncertain,8 reopen_required. Never display codes in UI.
  * State is metadata only; authority is the observer's exact revocation cookie.
@@ -694,6 +698,7 @@ uint32_t kl_local_source_unlock(uint64_t host, uint64_t source,
 uint32_t kl_local_bind(uint64_t host, KlSessionToken token, KlLocalScope vault,
     KlLocalScope recovery, const uint8_t *name, size_t name_len,
     const uint8_t *source_id32, uint64_t *out_context, uint64_t *out_authority);
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 /* At most256 unique fields, value<=1MiB, total decoded names+values<=4MiB.
  * JSON<=5MiB: [{"name":"Title","value":"...","protected":null|true|false}].
  * Additive remove:true accepts any existing standard/custom field, with
@@ -730,6 +735,7 @@ uint32_t kl_local_edit_with_tags(uint64_t host, uint64_t context, KlLocalScope r
     const uint8_t *tags_json, size_t tags_json_len,
     const uint8_t *fields_json, size_t fields_json_len);
 uint32_t kl_local_save(uint64_t host, uint64_t context, KlLocalScope vault, KlLocalScope recovery);
+#endif
 /* Optional post-save platform metadata, exact Rust-owned lifecycle authority.
  * Checks token/writer/authority/source epoch and Clean/no-attempt with both
  * revision and saved_revision equal to expected_revision. No IO or new writer.
@@ -884,6 +890,7 @@ uint32_t kl_groups_page(uint64_t host, KlSessionToken token, uint64_t offset, ui
     uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_group_entries_page(uint64_t host, KlSessionToken token, const uint8_t *group, size_t group_len,
     uint64_t offset, uint32_t limit, uint8_t *buffer, size_t capacity, size_t *out_len);
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 /* Local ABI2 mutation JSON, <=5MiB, unknown keys rejected:
  * {kind:create_group,parent:null|uuid,name:string}, {kind:rename_group,id:uuid,name:string},
  * {kind:create_entry,group:null|uuid,fields:[same bounded fields as local_edit]},
@@ -925,6 +932,7 @@ uint32_t kl_local_change_credentials(uint64_t host, uint64_t local, KlLocalScope
 uint32_t kl_local_attachment_add(uint64_t host, uint64_t local, KlLocalScope recovery,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len,
     const uint8_t *data, size_t data_len, uint64_t revision);
+#endif
 /* Explicit plaintext export, creates a new 0600 file; existing files never replaced.
  * Borrowed scope until return. Core->Native fence seals final publication; no bytes
  * cross UI transport. Error15 means target may exist: inspect before retry.
@@ -957,6 +965,7 @@ uint32_t kl_creation_scope_unregister(uint64_t host, uint64_t registration);
 uint32_t kl_creation_scope_created(uint64_t host, uint64_t request,
  uint64_t registration, uint8_t *out_created);
 uint32_t kl_output_scope_unregister(uint64_t host, uint64_t registration);
+#ifdef KEEPLUNE_LEGACY_WRITE_HARNESS
 uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
     const uint8_t *id, size_t id_len, const uint8_t *name, size_t name_len, uint64_t revision,
     KlLocalScope destination, const uint8_t *filename, size_t filename_len);
@@ -976,6 +985,7 @@ uint32_t kl_attachment_export(uint64_t host, KlSessionToken token,
  * history changes, then use ordinary safe save; accepted staging does not save KDBX.
  */
 uint32_t kl_local_mutate(uint64_t host, uint64_t context, KlLocalScope recovery, const uint8_t *json, size_t json_len);
+#endif
 
 /* Local ABI2 new KDBX4.1 vault. Begin BEFORE async dispatch captures generation
  * and a one-use cancellation ticket; max64 pending requests. No secrets retained

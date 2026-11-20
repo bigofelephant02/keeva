@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Native/Swift save conflict after an external writer changes the vault."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import hashlib
 import json
 import os
@@ -12,9 +12,9 @@ import tempfile
 from verify_local_product import ROOT, checked
 
 def main():
-    target = ROOT / "target/local-product"
+    target = ROOT / LEGACY_WRITE_TARGET
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
-             "--locked", "-p", "vault_native", "--features", "local-product",
+             "--locked", "-p", "vault_native", "--features", LEGACY_WRITE_FEATURE,
              "--release", "--target-dir", str(target)])
     checked(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),
              "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures",

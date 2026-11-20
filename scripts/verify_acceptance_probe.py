@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Internal stage-probe ABI and exclusion from product artifacts. No .app output."""
+"""Check that internal stage-probe and legacy write ABIs stay out of the product."""
 import argparse
 import json
 import os
@@ -10,6 +10,12 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 SYMBOLS = {'kl_acceptance_probe_abi_version', 'kl_acceptance_probe_arm', 'kl_acceptance_probe_disarm'}
+LEGACY_WRITE_SYMBOLS = {
+    'kl_local_mutate', 'kl_local_save', 'kl_local_change_credentials',
+    'kl_local_edit', 'kl_local_edit_in_group', 'kl_local_edit_with_tags',
+    'kl_local_edit_with_removals', 'kl_local_edit_with_attachments',
+    'kl_local_create_with_attachments', 'kl_local_attachment_add', 'kl_attachment_export',
+}
 
 
 def run(args, **kwargs):
@@ -28,20 +34,23 @@ def main():
         run(['cargo', 'test', *extra, '--locked', '-p', 'vault_native', '--features', 'acceptance-storage-probe', '--lib', 'acceptance_probe'])
     graph = run(['cargo', 'tree', *extra, '--locked', '-p', 'vault_native', '--features', 'local-product',
                  '--edges', 'normal,build,features'], capture_output=True, text=True).stdout
-    if 'feature "acceptance-probe"' in graph or 'feature "acceptance-storage-probe"' in graph:
-        raise SystemExit('Acceptance observer entered a product feature graph')
+    if any(f'feature "{name}"' in graph for name in (
+        'acceptance-probe', 'acceptance-storage-probe', 'legacy-write-harness',
+    )):
+        raise SystemExit('Acceptance capability entered a product feature graph')
     if platform.system() != 'Darwin':
         raise SystemExit('Artifact/Swift checks require macOS; Rust tests completed')
     archives = []
     for target, features in [('target/acceptance-product', 'local-product'),
-                             ('target/acceptance-stage-probe', 'local-product,acceptance-storage-probe')]:
+                             ('target/acceptance-stage-probe', 'legacy-write-harness,acceptance-storage-probe')]:
         run(['cargo', 'build', *extra, '--locked', '-p', 'vault_native', '--features', features, '--release', '--target-dir', target])
         archives.append(ROOT/target/'release/libvault_native.a')
     found = []
     for archive in archives:
         result = run(['nm', '-gU', archive], capture_output=True, text=True)
         found.append({line.split()[-1].lstrip('_') for line in result.stdout.splitlines() if line.split()})
-    if found[0] & SYMBOLS or not SYMBOLS.issubset(found[1]):
+    internal_symbols = SYMBOLS | LEGACY_WRITE_SYMBOLS
+    if found[0] & internal_symbols or not internal_symbols.issubset(found[1]):
         raise SystemExit('Acceptance ABI artifact exclusion/presence check failed')
     binary = ROOT/'target/acceptance-stage-probe/swift-abi-smoke'
     run(['swiftc', '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
@@ -50,6 +59,7 @@ def main():
     run([binary])
     evidence = {'status': 'passed', 'abi': 1, 'product_feature_graphs_exclude_observer': True,
                 'product_archive_excludes_acceptance_symbols': True, 'acceptance_archive_contains_symbols': True,
+                'product_archive_excludes_legacy_write_symbols': True, 'acceptance_archive_contains_legacy_write_symbols': True,
                 'swift_abi_lifecycle_smoke': True,
                 'limits': ['infrastructure only; does not prove the Sandbox mid-save SIGKILL matrix']}
     evidence_path.write_text(json.dumps(evidence, indent=2)+'\n')

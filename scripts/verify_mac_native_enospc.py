@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Internal formal Native save on a bounded APFS image with real Sandbox grants."""
-from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS
+from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse
 import errno
 import hashlib
@@ -36,13 +36,13 @@ def prepare():
     if space.f_bavail * space.f_frsize < 512 * 1024 * 1024:
         raise SystemExit('Insufficient host headroom for the bounded test image')
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
-    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
+    run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', LEGACY_WRITE_FEATURE, '--release', '--target-dir', LEGACY_WRITE_TARGET])
     executable = APP / 'Contents/MacOS/DiskFullHarness'
     executable.parent.mkdir(parents=True, exist_ok=True)
     sources = ['FileAccess.swift', 'WriteDirectoryAccess.swift', 'ReadSourceBinding.swift', 'LocalWriteBinding.swift', 'RecoveryWorkspace.swift']
     run(['swiftc', *LEGACY_LOCAL_SWIFT_ARGS, '-swift-version', '6', '-warnings-as-errors', '-parse-as-library',
          *[ROOT/'native/apple'/name for name in sources], ROOT/'foundation/harness/legacy_editing_authorization.swift', ROOT/'foundation/harness/native_enospc_grant_app.swift',
-         '-I', ROOT/'crates/vault_native/include', ROOT/'target/local-product/release/libvault_native.a', '-o', executable])
+         '-I', ROOT/'crates/vault_native/include', ROOT/LEGACY_WRITE_TARGET/'release/libvault_native.a', '-o', executable])
     (APP/'Contents/Info.plist').write_bytes(plistlib.dumps({'CFBundleIdentifier': BUNDLE_ID,
         'CFBundleName': 'Keelune Sandbox Disk Full Harness', 'CFBundleExecutable': 'DiskFullHarness',
         'CFBundlePackageType': 'APPL', 'CFBundleVersion': '1'}))
