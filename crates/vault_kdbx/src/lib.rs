@@ -529,6 +529,20 @@ impl VaultDocument for KdbxDocument {
         structure::validate_tag_edit(self, edit)
     }
 
+    fn validate_entry_workspace_target(
+        &self,
+        id: Option<&str>,
+        group: Option<&str>,
+    ) -> Result<(), CoreError> {
+        if let Some(id) = id {
+            self.entry_for_edit(id)?;
+        }
+        if id.is_none() || group.is_some() {
+            structure::editable_group(self, group)?;
+        }
+        Ok(())
+    }
+
     fn validate_group_name_edit(&self, target: Option<&str>, name: &str) -> Result<(), CoreError> {
         structure::group_name_target(self, target, name).map(|_| ())
     }

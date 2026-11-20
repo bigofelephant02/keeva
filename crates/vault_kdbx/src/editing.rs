@@ -167,11 +167,8 @@ pub(super) fn stage_entry(
         return Err(CoreError::ResourceLimit);
     }
     let destination = destination
-        .map(|value| super::structure::group(document, Some(value)))
+        .map(|value| super::structure::editable_group(document, Some(value)))
         .transpose()?;
-    if let Some(destination) = destination {
-        recycle::check_move(&document.database, entry.parent().id(), destination)?;
-    }
     if !remove_attachments.is_empty() {
         if remove_attachments.len() > 1024 {
             return Err(CoreError::InvalidArgument);

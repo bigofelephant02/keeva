@@ -1229,6 +1229,15 @@ pub async fn run_draft_workspace_commit(
         result.save_error = Some(save_error_from_code(status as u32));
         return result;
     }
+    let validate_target = || {
+        crate::hosts().get(host)?.validate_entry_workspace_target(
+            token, revision, workspace.id.as_deref(), workspace.group.as_deref(),
+        )
+    };
+    if let Err(error) = validate_target() {
+        result.save_error = Some(save_error_from_code(super::Status::from(error) as u32));
+        return result;
+    }
     if !workspace.attachment_tokens.is_empty() && retained.is_none() {
         result.failure = Some("attachment_unavailable".into());
         return result;

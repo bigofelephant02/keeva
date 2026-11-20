@@ -588,6 +588,64 @@ fn malformed_draft_payload_is_rejected_before_borrowing_a_writer() {
 }
 
 #[test]
+fn draft_targets_are_checked_before_writer_acquisition() {
+    use crate::api::{
+        BridgeDraftMutationField, BridgeDraftWorkspaceSubmission, BridgeEditingSessionIdentity,
+        BridgeSaveError, run_draft_workspace_commit,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::with_recycle_state(true);
+    let groups = fixture.host.groups(fixture.token, 0, 2).unwrap().groups;
+    let bin = groups.into_iter().find(|group| group.recycle_bin).unwrap().id;
+    let field = |name: &str, value: &str| BridgeDraftMutationField {
+        name: name.into(),
+        value: value.into(),
+        original_name: None,
+        protected: false,
+        remove: false,
+    };
+    for (draft, error) in [
+        (BridgeDraftWorkspaceSubmission {
+            id: Some(fixture.id.clone()),
+            tags: vec!["synthetic".into()],
+            ..Default::default()
+        }, BridgeSaveError::InvalidArgument),
+        (BridgeDraftWorkspaceSubmission {
+            id: Some(fixture.empty.clone()),
+            group: Some(bin),
+            ..Default::default()
+        }, BridgeSaveError::InvalidArgument),
+        (BridgeDraftWorkspaceSubmission {
+            group: Some("00000000-0000-0000-0000-000000000001".into()),
+            fields: vec![field("Title", "Synthetic"), field("Keeplune.Type", "login")],
+            ..Default::default()
+        }, BridgeSaveError::NotFound),
+    ] {
+        let result = futures::executor::block_on(run_draft_workspace_commit(
+            BridgeEditingSessionIdentity {
+                host: fixture.owner,
+                session: fixture.token.handle,
+                epoch: fixture.token.epoch,
+            },
+            0,
+            draft,
+            None,
+            Some("synthetic-selection".into()),
+            |_| panic!("an invalid draft target must not request authorization"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("an invalid draft target must not open a writer scope"),
+            || panic!("no writer scope to close"),
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result.save_error, Some(error));
+        assert!(!result.unchanged && result.receipt.is_none());
+    }
+    assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
+}
+
+#[test]
 fn group_name_edits_validate_target_and_revision_before_write_authority() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,

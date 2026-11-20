@@ -23,9 +23,13 @@ pub(super) fn group_name_target(
     if vault_domain::group_edit::check_name(name) != vault_domain::group_edit::NameCheck::Valid {
         return Err(CoreError::InvalidArgument);
     }
-    let id = group(document, id)?;
-    recycle::require_not_recycled(&document.database, id)?;
-    Ok((id, name.len()))
+    Ok((editable_group(document, id)?, name.len()))
+}
+
+pub(super) fn editable_group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
+    let group = group(document, id)?;
+    recycle::require_not_recycled(&document.database, group)?;
+    Ok(group)
 }
 
 fn new_tags<'a>(existing: &'a [String], requested: &'a [String]) -> impl Iterator<Item = &'a String> {
@@ -588,14 +592,11 @@ fn stage_model_capturing_creation(
                     .ok_or(CoreError::ResourceLimit)?;
             }
             (
-                group(document, *parent)?,
+                editable_group(document, *parent)?,
                 bytes + vault_domain::input_policy::checked_tags(tags)?,
             )
         }
     };
-    if matches!(&mutation, VaultMutation::CreateEntry { .. }) {
-        recycle::require_not_recycled(&document.database, target)?;
-    }
     let entries = document.database.iter_all_entries().count();
     let groups = document.database.iter_all_groups().count();
     let (copies, copy_fee) = if let VaultMutation::Batch { operations } = &mutation {

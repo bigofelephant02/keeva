@@ -21,6 +21,21 @@ pub struct EntryDraftBase {
 }
 
 impl CoreHost {
+    pub fn validate_entry_workspace_target(
+        &self,
+        token: SessionToken,
+        expected_revision: u64,
+        id: Option<&str>,
+        group: Option<&str>,
+    ) -> Result<(), CoreError> {
+        self.query_document(token, |document, revision| {
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
+            document.validate_entry_workspace_target(id, group)
+        })
+    }
+
     /// Return only the comparison result at the editor's base revision.
     /// Stored field values stay within the Rust document.
     pub fn entry_draft_base(

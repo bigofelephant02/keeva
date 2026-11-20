@@ -167,6 +167,14 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
+    fn validate_entry_workspace_target(
+        &self,
+        _id: Option<&str>,
+        _group: Option<&str>,
+    ) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn validate_group_name_edit(&self, _target: Option<&str>, _name: &str) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
