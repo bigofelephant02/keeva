@@ -365,21 +365,19 @@ where
         let _lock = lock(directory, "recent-vaults.lock")?;
         load(directory)?.unwrap_or_default().retired
     };
-    let mut confirmed = HashSet::new();
     for reference in pending {
-        if release(reference.clone()).await {
-            confirmed.insert(reference);
+        if !release(reference.clone()).await {
+            continue;
+        }
+        // Record this receipt before waiting for another platform operation.
+        let _lock = lock(directory, "recent-vaults.lock")?;
+        let mut index = load(directory)?.unwrap_or_default();
+        if let Some(position) = index.retired.iter().position(|item| *item == reference) {
+            index.retired.remove(position);
+            persist(directory, &index)?;
         }
     }
-    if confirmed.is_empty() {
-        return Ok(());
-    }
-    let _lock = lock(directory, "recent-vaults.lock")?;
-    let mut index = load(directory)?.unwrap_or_default();
-    index
-        .retired
-        .retain(|reference| !confirmed.contains(reference));
-    persist(directory, &index)
+    Ok(())
 }
 
 fn stage_grant(directory: &Path, reference: &str) -> Result<(), Error> {
@@ -644,6 +642,9 @@ mod tests {
         }
         remember_with_cleanup(path, entry("active", "Synthetic.kdbx"), true).unwrap();
         block_on(finish_retirements(path, |reference| {
+            if reference == "pending" {
+                assert_eq!(load(path).unwrap().unwrap().retired, ["pending"]);
+            }
             ready(reference == "acknowledged")
         }))
         .unwrap();
