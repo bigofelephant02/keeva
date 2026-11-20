@@ -325,6 +325,9 @@ impl Receipt {
             is_backup_failure, save_failure_action,
         };
         while current().await {
+            if self.blocked() {
+                return Outcome::Failed;
+            }
             let result = attempt().await;
             if result.revoked || !current().await {
                 return Outcome::Revoked;
@@ -334,6 +337,7 @@ impl Receipt {
             }
             let accepted = self.revision().is_some();
             let code = result.failure.unwrap_or_else(|| "save_unconfirmed".into());
+            self.failure(&code);
             let backup_failed = is_backup_failure(code.clone());
             let action = save_failure_action(accepted, code, context);
             match action {
@@ -513,6 +517,36 @@ mod tests {
             || ready(true),
         ));
         assert!(matches!(result, BridgeConfirmedMutationOutcome::Failed));
+    }
+
+    #[test]
+    fn retry_stops_before_reentering_an_unconfirmed_grant() {
+        use crate::api::{
+            BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome, BridgeSaveFailureContext,
+        };
+        use futures::executor::block_on;
+        use std::{cell::Cell, future::ready};
+        let receipt = Receipt::default();
+        assert!(receipt.record(7));
+        let attempts = Cell::new(0);
+        for _ in 0..2 {
+            let result = block_on(receipt.retry_confirmed(
+                BridgeSaveFailureContext::Attachment,
+                || {
+                    attempts.set(attempts.get() + 1);
+                    ready(BridgeConfirmedMutationAttempt {
+                        saved: false,
+                        revoked: false,
+                        failure: Some("save_grant_unconfirmed".into()),
+                    })
+                },
+                |_| panic!("uncertain grant cannot offer another save"),
+                || ready(true),
+            ));
+            assert!(matches!(result, BridgeConfirmedMutationOutcome::Failed));
+        }
+        assert_eq!(attempts.get(), 1);
+        assert_eq!(receipt.revision(), Some(7));
     }
 
     #[test]

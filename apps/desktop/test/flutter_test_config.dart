@@ -495,7 +495,7 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeSaveFailureContext context,
   }) {
     if (code == 'external_modification') return frb.BridgeSaveFailureAction.conflict;
-    if (['core_2', 'core_3', 'core_4', 'core_14'].contains(code))
+    if (['core_2', 'core_3', 'core_4', 'core_14', 'save_grant_unconfirmed'].contains(code))
       return frb.BridgeSaveFailureAction.stop;
     if (accepted && ['core_15', 'save_unconfirmed'].contains(code))
       return context == frb.BridgeSaveFailureContext.attachment
@@ -4208,6 +4208,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     required FutureOr<bool> Function() isCurrent,
   }) async {
     while (await isCurrent()) {
+      if (blocked) return frb.BridgeConfirmedMutationOutcome.failed;
       final reply = await attempt();
       if (reply.revoked || !await isCurrent()) break;
       if (reply.saved) return frb.BridgeConfirmedMutationOutcome.saved;
@@ -4215,6 +4216,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         return frb.BridgeConfirmedMutationOutcome.failed;
       }
       final code = reply.failure ?? 'save_unconfirmed';
+      recordFailure(code: code);
       final action = frb.saveFailureAction(
         accepted: revision != null, code: code, context: context,
       );

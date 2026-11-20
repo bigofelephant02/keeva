@@ -6526,7 +6526,7 @@ pub fn save_failure_action(
     if code == "external_modification" {
         return A::Conflict;
     }
-    if matches!(code.as_str(), "core_2" | "core_3" | "core_4" | "core_14") {
+    if matches!(code.as_str(), "core_2" | "core_3" | "core_4" | "core_14" | "save_grant_unconfirmed") {
         return A::Stop;
     }
     if accepted && matches!(code.as_str(), "core_15" | "save_unconfirmed") {

@@ -91,6 +91,7 @@ class AcceptedMutationSaveCoordinator {
         await save(revision.toInt());
         return true;
       } catch (error, stack) {
+        if (error is PlatformException) _core.recordFailure(code: error.code);
         failure = error;
         trace = stack;
         return false;
@@ -167,6 +168,7 @@ class AcceptedMutationSaveCoordinator {
             await save(revision.toInt());
             return true;
           } catch (error, trace) {
+            if (error is PlatformException) _core.recordFailure(code: error.code);
             effectFailure ??= (error, trace);
             return false;
           }

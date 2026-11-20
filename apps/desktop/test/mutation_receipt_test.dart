@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/accepted_mutation_save.dart';
 import 'package:keeplune/application/mutation_save.dart';
 import 'package:keeplune/src/rust/api.dart';
 
@@ -11,6 +12,25 @@ BridgeSaveState accepted(int revision) => BridgeSaveState(
 );
 
 void main() {
+  test('unconfirmed save authorization preserves the accepted revision and blocks retry', () async {
+    final coordinator = AcceptedMutationSaveCoordinator();
+    final failure = PlatformException(code: 'save_grant_unconfirmed');
+    var writes = 0;
+    Future<bool> run() => coordinator.run(
+      isCurrent: () => true,
+      execute: () async => 7,
+      save: (_) async {
+        writes++;
+        throw failure;
+      },
+    );
+    await expectLater(run(), throwsA(same(failure)));
+    expect(coordinator.pendingRevision, 7);
+    expect(coordinator.retryBlocked, isTrue);
+    expect(await run(), isFalse);
+    expect(writes, 1);
+  });
+
   test('a missing mutation interface does not mark the write result uncertain', () async {
     final coordinator = MutationSaveCoordinator(
       onUnconfirmed: () => fail('No mutation was submitted'),
