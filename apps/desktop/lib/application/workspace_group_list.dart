@@ -45,6 +45,7 @@ class WorkspaceGroupList {
   }
 
   bool get hasMore => groups.length < total;
+  int? get revision => _revision?.toInt();
   bool isAtRevision(int revision) => _revision == BigInt.from(revision);
 
   Future<bool> loadMore(Future<void> Function() loadPage) async {

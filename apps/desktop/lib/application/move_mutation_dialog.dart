@@ -39,6 +39,7 @@ Widget moveMutationDialog({
   required Future<MutationSaveResult> Function(String, bool Function()) confirm,
   required ValueChanged<String> onSaved,
   required VoidCallback onConflict,
+  required ValueChanged<PlatformException> onStale,
   String? initialDestination,
   String? initialError,
   bool Function()? hasMore,
@@ -143,6 +144,11 @@ Widget moveMutationDialog({
                       if (!current()) return;
                       if (failure.code == 'external_modification') {
                         onConflict();
+                        Navigator.pop(dialog, false);
+                        return;
+                      }
+                      if (failure.code == 'core_10' && !isStaged()) {
+                        onStale(failure);
                         Navigator.pop(dialog, false);
                         return;
                       }

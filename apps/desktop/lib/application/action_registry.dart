@@ -118,10 +118,16 @@ const groupEditorCommand = ArgumentCommand<GroupEditorRequest>('groupEditor');
 enum GroupOperation { move, trash, restore, delete, emptyRecycleBin }
 
 class GroupOperationRequest {
-  const GroupOperationRequest(this.id, this.operation, {this.destination});
+  const GroupOperationRequest(
+    this.id,
+    this.operation, {
+    this.destination,
+    this.revision,
+  });
   final String id;
   final GroupOperation operation;
   final String? destination;
+  final int? revision;
 
   bool allowsTarget({
     required bool root,

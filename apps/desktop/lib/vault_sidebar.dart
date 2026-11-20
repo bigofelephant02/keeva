@@ -45,6 +45,7 @@ class VaultSidebarPane extends StatelessWidget {
     VoidCallback? onEntries,
     VoidCallback? onLoadMore,
     Object? Function()? dragScope,
+    int? groupRevision,
     List<Widget> footer = const [],
     Widget? heading,
     Widget? groupAction,
@@ -85,10 +86,12 @@ class VaultSidebarPane extends StatelessWidget {
         onLoadMore: onLoadMore,
         compact: compact,
         hideRoot: true,
+        revision: groupRevision,
         decorate: dragScope == null
             ? null
-            : (group, row) =>
-                  _groupDragSurface(group, row, commands, dragScope),
+            : (group, row) => _groupDragSurface(
+                group, row, commands, dragScope, groupRevision,
+              ),
       ),
     ],
     footer: footer,
@@ -500,20 +503,23 @@ Widget? vaultSidebarGroupActions({
   required bool writable,
   required int depth,
   required bool selected,
+  int? revision,
 }) {
   if (!writable || (depth > 1 && !selected)) return null;
+  GroupOperationRequest request(GroupOperation action) =>
+      GroupOperationRequest(id, action, revision: revision);
   final actions = <Object, String>{
     if (writable) ...{
       if (!recycleBin && !recycled) GroupEditorRequest(parent: id): '新建子分组…',
       GroupEditorRequest(id: id): '重命名',
-      if (!root && !recycleBin) GroupOperation.move: '移动到…',
+      if (!root && !recycleBin) request(GroupOperation.move): '移动到…',
       if (recycleBin)
-        GroupOperation.emptyRecycleBin: '清空回收站…'
+        request(GroupOperation.emptyRecycleBin): '清空回收站…'
       else if (!root && recycled) ...{
-        GroupOperation.restore: '恢复分组',
-        GroupOperation.delete: '永久删除…',
+        request(GroupOperation.restore): '恢复分组',
+        request(GroupOperation.delete): '永久删除…',
       } else if (!root)
-        GroupOperation.trash: '移入回收站',
+        request(GroupOperation.trash): '移入回收站',
     },
   };
 
@@ -522,9 +528,9 @@ Widget? vaultSidebarGroupActions({
       groupEditorCommand,
       action,
     ),
-    GroupOperation() => commands.isArgumentEnabled(
+    GroupOperationRequest() => commands.isArgumentEnabled(
       groupOperationCommand,
-      GroupOperationRequest(id, action),
+      action,
     ),
     _ => false,
   };
@@ -547,19 +553,14 @@ Widget? vaultSidebarGroupActions({
     onSelected: (action) {
       if (action is GroupEditorRequest) {
         unawaited(commands.invokeArgument(groupEditorCommand, action));
-      } else if (action is GroupOperation) {
-        unawaited(
-          commands.invokeArgument(
-            groupOperationCommand,
-            GroupOperationRequest(id, action),
-          ),
-        );
+      } else if (action is GroupOperationRequest) {
+        unawaited(commands.invokeArgument(groupOperationCommand, action));
       }
     },
   );
 }
 
-typedef _GroupDrag = ({String id, Object scope});
+typedef _GroupDrag = ({String id, Object scope, int revision});
 
 // Touch can scroll the tree and use the row's move command.
 class _PointerGroupDraggable extends Draggable<_GroupDrag> {
@@ -584,11 +585,18 @@ Widget _groupDragSurface(
   Widget child,
   ActionRegistry commands,
   Object? Function() scope,
+  int? revision,
 ) {
   GroupOperationRequest move(String id, {String? destination}) =>
-      GroupOperationRequest(id, GroupOperation.move, destination: destination);
+      GroupOperationRequest(
+        id,
+        GroupOperation.move,
+        destination: destination,
+        revision: revision,
+      );
   bool accepts(_GroupDrag drag) =>
       drag.scope == scope() &&
+      drag.revision == revision &&
       commands.isArgumentEnabled(
         groupOperationCommand,
         move(drag.id, destination: group.id),
@@ -615,9 +623,12 @@ Widget _groupDragSurface(
               : Theme.of(context).colorScheme.secondaryContainer,
         ),
         child: _PointerGroupDraggable(
-          data: stamp == null ? null : (id: group.id, scope: stamp),
+          data: stamp == null || revision == null
+              ? null
+              : (id: group.id, scope: stamp, revision: revision),
           maxSimultaneousDrags:
               stamp != null &&
+                  revision != null &&
                   commands.isArgumentEnabled(
                     groupOperationCommand,
                     move(group.id),
@@ -666,6 +677,7 @@ List<Widget> vaultSidebarGroupRows<T>({
   VoidCallback? onLoadMore,
   bool compact = false,
   bool hideRoot = false,
+  int? revision,
   Widget Function(T, Widget)? decorate,
 }) {
   final rows = groups.map((group) => (source: group, row: describe(group))).toList();
@@ -687,6 +699,7 @@ List<Widget> vaultSidebarGroupRows<T>({
     selected: selected == item.row.id,
     writable: writable,
     commands: commands,
+    revision: revision,
     onSelect: () => onSelect(item.row.id),
     onToggle: () => onToggle(item.row.id),
     decorate: decorate == null ? null : (row) => decorate(item.source, row),
@@ -722,6 +735,7 @@ Widget _sidebarGroupRow({
   required bool selected,
   required bool writable,
   required ActionRegistry commands,
+  required int? revision,
   required VoidCallback onSelect,
   required VoidCallback onToggle,
   Widget Function(Widget)? decorate,
@@ -752,6 +766,7 @@ Widget _sidebarGroupRow({
       writable: writable,
       depth: group.depth,
       selected: selected,
+      revision: revision,
     ),
   );
   return decorate?.call(row) ?? row;

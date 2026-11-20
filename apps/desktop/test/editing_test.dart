@@ -2282,6 +2282,24 @@ void main() {
     expect(core.saves, 1);
     expect(find.text('移动条目'), findsNothing);
   });
+  testWidgets('entry move closes a chooser for an outdated revision', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await openEntryAction(tester, '移动到…');
+    await tester.tap(find.byKey(const ValueKey('move-target-root')));
+    await tester.pumpAndSettle();
+    core.historyRevision++;
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+    expect(find.byKey(const Key('apply-move')), findsNothing);
+
+    await openEntryAction(tester, '移动到…');
+    expect(find.byKey(const ValueKey('move-target-root')), findsOneWidget);
+  });
   testWidgets('failed move keeps its selected destination and permits retry', (
     tester,
   ) async {
@@ -2464,6 +2482,7 @@ void main() {
           'moving',
           GroupOperation.move,
           destination: 'root',
+          revision: 0,
         ),
       );
       await tester.pumpAndSettle();
@@ -2476,6 +2495,34 @@ void main() {
       expect(core.saves, 1);
     },
   );
+
+  testWidgets('direct group move forwards the revision of the dragged row', (
+    tester,
+  ) async {
+    final core = SyntheticCore();
+    core.groupItems.addAll([
+      {'id': 'parent', 'parent': 'root', 'name': 'Parent', 'depth': 1, 'entries': 0},
+      {'id': 'moving', 'parent': 'parent', 'name': 'Moving', 'depth': 2, 'entries': 0},
+    ]);
+    await prepare(tester, core);
+    final surface = tester.widget<VaultSessionSurface>(
+      find.byType(VaultSessionSurface),
+    );
+    core.historyRevision++;
+    final result = surface.commands.invokeArgument(
+      groupOperationCommand,
+      const GroupOperationRequest(
+        'moving',
+        GroupOperation.move,
+        destination: 'root',
+        revision: 0,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await result;
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+  });
 
   testWidgets(
     'trash and restore each directly save once',

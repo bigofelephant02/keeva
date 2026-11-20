@@ -1057,7 +1057,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               execute: () => toggleFavorite(selected!),
             ),
             AppCommand.moveEntry: CommandBinding(
-              enabled: () => canEditEntry && !selectedRecycled,
+              enabled: () =>
+                  canEditEntry && detailRevision != null && !selectedRecycled,
               execute: () => moveItem(),
             ),
             AppCommand.trashEntry: CommandBinding(
@@ -1183,11 +1184,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           ArgumentBinding<GroupOperationRequest>(
             enabled: canPerformGroupOperation,
             execute: (request) {
-              final group = groups.firstWhere(
-                (group) => group['id'] == request.id,
-              );
-              if (request.operation == GroupOperation.move)
-                return moveItem(group: group, dropTarget: request.destination);
+              if (request.operation == GroupOperation.move) {
+                return moveItem(
+                  groupID: request.id,
+                  groupRevision: request.revision,
+                  dropTarget: request.destination,
+                );
+              }
+              final group = groupIndex[request.id]!;
               return changeRecycle(switch (request.operation) {
                 GroupOperation.trash => BridgeRecycleAction.trash,
                 GroupOperation.restore => BridgeRecycleAction.restore,
@@ -3119,6 +3123,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return false;
     final group = groupIndex[request.id];
     if (group == null) return false;
+    if (request.operation == GroupOperation.move && request.revision == null) {
+      return false;
+    }
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
       if (!eligibleGroupMoveTargets(request.id, groupIndex.values).contains(targetID)) {
@@ -3229,31 +3236,40 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   }
 
   Future<void> moveItem({
-    Map<String, dynamic>? group,
+    String? groupID,
+    int? groupRevision,
     String? dropTarget,
   }) async {
     if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
-    final id = group?['id'] as String? ?? selected;
-    if (id == null) return;
+    final id = groupID ?? selected;
+    final revision = groupID == null ? detailRevision : groupRevision;
+    if (id == null || revision == null || current == null) return;
+    final entryGroup = selectedEntryGroup;
     final selectionStamp = selectionRequest;
     bool valid() =>
         mounted &&
         started == operation &&
         identical(token, current) &&
-        (group != null ||
+        (groupID != null ||
             (selected == id && selectionStamp == selectionRequest));
     if (!await mayLeave() || !valid()) return;
-    if (group != null && dropTarget != null) {
+    if (groupID != null && dropTarget != null) {
       setState(() => busy = true);
       try {
         final result = await saveConfirmedMutation(
-          current!,
-          (onCommitted) => submitGroupMutation(current, BridgeGroupMutation(
-            kind: BridgeGroupMutationKind.move,
-            id: id,
-            parent: dropTarget,
-          ), isCommandCurrent: valid, onCommitted: onCommitted),
+          current,
+          (onCommitted) => submitGroupMutation(
+            current,
+            BridgeGroupMutation(
+              kind: BridgeGroupMutationKind.move,
+              id: id,
+              parent: dropTarget,
+            ),
+            expectedRevision: revision,
+            isCommandCurrent: valid,
+            onCommitted: onCommitted,
+          ),
           isCurrent: valid,
         );
         if (!valid() || result == null) return;
@@ -3264,6 +3280,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await loadGroups();
         if (valid()) await page(0);
       } on PlatformException catch (e) {
+        if (valid() && e.code == 'core_10') await loadGroups();
         if (valid()) setState(() => failure(e));
       } finally {
         if (valid()) setState(() => busy = false);
@@ -3273,26 +3290,31 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     editing = true;
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
+    PlatformException? staleMove;
     String? destination;
     Set<String> targets = const {};
+    List<Map<String, dynamic>> candidates = const [];
 
     late final DialogRoute<bool> route;
     final confirmation = moveMutationDialog(
-      title: group == null ? '移动条目' : '移动分组',
+      title: groupID == null ? '移动条目' : '移动分组',
       groups: () {
-        targets = group == null
-            ? eligibleEntryMoveTargets(selectedEntryGroup, groupIndex.values)
-            : eligibleGroupMoveTargets(id, groupIndex.values);
-        return groups;
+        if (!groupList.isAtRevision(revision)) return candidates;
+        candidates = groups;
+        targets = groupID == null
+            ? eligibleEntryMoveTargets(entryGroup, candidates)
+            : eligibleGroupMoveTargets(id, candidates);
+        return candidates;
       },
       allowed: (candidate) => targets.contains(candidate['id']),
-      hasMore: () => groupList.hasMore,
+      hasMore: () => groupList.isAtRevision(revision) && groupList.hasMore,
       loadMore: () => loadGroups(more: true),
       isCurrent: () => valid() && route.isActive,
       isStaged: () => staged,
       retryBlocked: () => coordinator.retryBlocked,
       onSaved: (target) => destination = target,
       onConflict: () => conflict = true,
+      onStale: (failure) => staleMove = failure,
       confirm: (target, isCurrent) {
         void onStaged(bool _) {
           staged = true;
@@ -3306,20 +3328,32 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return coordinator.run(
           staged: staged,
           isCurrent: isCurrent,
-          submit: () => group == null
-              ? submitEntryMutation(current!, BridgeEntryMutation(
-                  kind: BridgeEntryMutationKind.move,
-                  id: id,
-                  targetGroup: target,
-                  tags: const [],
-                ), isCommandCurrent: isCurrent, onCommitted: onCommitted)
-              : submitGroupMutation(current!, BridgeGroupMutation(
-                  kind: BridgeGroupMutationKind.move,
-                  id: id,
-                  parent: target,
-                ), isCommandCurrent: isCurrent, onCommitted: onCommitted),
+          submit: () => groupID == null
+              ? submitEntryMutation(
+                  current,
+                  BridgeEntryMutation(
+                    kind: BridgeEntryMutationKind.move,
+                    id: id,
+                    targetGroup: target,
+                    tags: const [],
+                  ),
+                  expectedRevision: revision,
+                  isCommandCurrent: isCurrent,
+                  onCommitted: onCommitted,
+                )
+              : submitGroupMutation(
+                  current,
+                  BridgeGroupMutation(
+                    kind: BridgeGroupMutationKind.move,
+                    id: id,
+                    parent: target,
+                  ),
+                  expectedRevision: revision,
+                  isCommandCurrent: isCurrent,
+                  onCommitted: onCommitted,
+                ),
           save: (revision) => saveBoundSession(
-            current!,
+            current,
             expectedRevision: revision,
             isCommandCurrent: isCurrent,
           ),
@@ -3336,14 +3370,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       },
     );
     try {
+      if (!groupList.isAtRevision(revision)) await loadGroups();
+      if (!valid()) return;
+      if (!groupList.isAtRevision(revision)) {
+        if (groupID == null) await selectRefreshedEntry(id);
+        if (mounted && started == operation) {
+          setState(() => error = '分组列表已更新，请重新选择移动位置。');
+        }
+        return;
+      }
       final accepted = await Navigator.of(context).push(route);
       await route.completed;
+      if (staleMove case final issue?) {
+        if (!valid()) return;
+        await loadGroups();
+        if (!valid()) return;
+        if (groupID == null) await selectRefreshedEntry(id);
+        if (mounted && started == operation) setState(() => failure(issue));
+      }
       if (conflict && mounted && started == operation)
         await resolveSaveConflict(started);
       if (accepted == true && mounted && started == operation) {
         setState(() {
           clearSelection();
-          if (group != null) expandGroupAncestors(destination);
+          if (groupID != null) expandGroupAncestors(destination);
         });
         await loadGroups();
         await page(0);
@@ -4305,6 +4355,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       onSelect: chooseGroup,
       onToggle: navigationController.toggleGroup,
       dragScope: () => (operation: operation, session: token),
+      groupRevision: groupList.revision,
       onLoadMore: groupList.hasMore ? () => loadGroups(more: true) : null,
       compact: layout.sidebarCollapsed,
       heading: VaultSidebarIdentity(
