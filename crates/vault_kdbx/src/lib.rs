@@ -508,6 +508,17 @@ impl VaultDocument for KdbxDocument {
         ))
     }
 
+    fn validate_move_target(&self, target: &vault_domain::MoveTarget<'_>) -> Result<(), CoreError> {
+        let destination = structure::group(self, Some(target.destination))?;
+        if target.group {
+            let id = structure::group(self, Some(target.id))?;
+            structure::validate_group_move(&self.database, id, destination)
+        } else {
+            let id = self.selected_entry(target.id)?.id();
+            structure::validate_entry_move(&self.database, id, destination)
+        }
+    }
+
     fn validate_recycle_removal(
         &self,
         target: vault_domain::RecycleRemoval<'_>,

@@ -155,6 +155,10 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
+    fn validate_move_target(&self, _target: &vault_domain::MoveTarget<'_>) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn clearable_recycle_entry_count(&self) -> Result<u64, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
@@ -1398,6 +1402,23 @@ impl CoreHost {
         }
         Ok(value)
     }
+    pub fn validate_move_targets(
+        &self,
+        token: SessionToken,
+        expected: Option<u64>,
+        targets: &[vault_domain::MoveTarget<'_>],
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |model, revision| {
+            if expected.is_some_and(|expected| expected != revision) {
+                return Err(CoreError::Conflict);
+            }
+            for target in targets {
+                model.validate_move_target(target)?;
+            }
+            Ok(revision)
+        })
+    }
+
     pub fn groups(
         &self,
         token: SessionToken,

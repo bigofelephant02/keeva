@@ -554,8 +554,8 @@ pub async fn run_workspace_mutation(
         return result;
     }
     let (host, session, epoch) = (scope.host, scope.session, scope.epoch);
-    let mutation = match mutation.prepare(scope, revision) {
-        Ok(mutation) => mutation,
+    let (mutation, revision) = match mutation.prepare(scope, revision) {
+        Ok(prepared) => prepared,
         Err(SubmissionFailure::Save(issue)) => {
             result.save_error = Some(issue);
             return result;
@@ -1827,7 +1827,7 @@ pub(crate) fn run_save_state(
         Err(save_error_from_code(code))
     }
 }
-fn save_error_from_code(code: u32) -> BridgeSaveError {
+pub(crate) fn save_error_from_code(code: u32) -> BridgeSaveError {
     match code {
         1 => BridgeSaveError::InvalidArgument,
         2 => BridgeSaveError::InvalidHandle,

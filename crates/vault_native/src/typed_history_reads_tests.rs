@@ -282,6 +282,84 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
 }
 
 #[test]
+fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind,
+        BridgeGroupMutation, BridgeGroupMutationKind, BridgeSaveError, BridgeWorkspaceMutation,
+        run_workspace_mutation,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let mut db = keepass::db::Database::new();
+    db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+    let root = db.root().id();
+    let group = db.root_mut().add_group().id();
+    let (child, entry) = {
+        let mut group = db.group_mut(group).unwrap();
+        (group.add_group().id(), group.add_entry().id())
+    };
+    let bin = db.root_mut().add_group().id();
+    db.meta.recyclebin_uuid = Some(bin.uuid());
+    db.meta.recyclebin_enabled = Some(true);
+    let mut bytes = Vec::new();
+    db.save(&mut bytes, keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+    let owner = crate::hosts().create().unwrap();
+    let host = crate::hosts().get(owner).unwrap();
+    let token = host.unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only").unwrap();
+    let scope = BridgeAttachmentRetirementScope { host: owner, session: token.handle, epoch: token.epoch };
+
+    for (is_group, destination) in [(true, child), (true, root), (false, group), (false, bin)] {
+        let result = futures::executor::block_on(run_workspace_mutation(
+            scope,
+            None,
+            BridgeWorkspaceMutation {
+                entries: (!is_group).then(|| vec![BridgeEntryMutation {
+                    kind: BridgeEntryMutationKind::Move,
+                    id: entry.uuid().to_string(),
+                    target_group: Some(destination.uuid().to_string()),
+                    tags: Vec::new(),
+                }]),
+                group: is_group.then(|| BridgeGroupMutation {
+                    kind: BridgeGroupMutationKind::Move,
+                    id: Some(group.uuid().to_string()),
+                    parent: Some(destination.uuid().to_string()),
+                    name: None,
+                }),
+                content: None,
+                recycle: None,
+                structural: None,
+                credential: None,
+                vault_settings: None,
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("invalid moves must not request a writer"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("invalid moves must not open a write scope"),
+            || panic!("no save policy needed"),
+            || panic!("no scope to close"),
+            || Box::pin(async { true }),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+        assert!(result.accepted.is_none());
+    }
+    let valid_move = || crate::mutation_flow::WorkspaceMutation::Group(BridgeGroupMutation {
+        kind: BridgeGroupMutationKind::Move,
+        id: Some(child.uuid().to_string()),
+        parent: Some(root.uuid().to_string()),
+        name: None,
+    });
+    assert!(matches!(valid_move().prepare(scope, None), Ok((_, Some(0)))));
+    assert!(matches!(
+        valid_move().prepare(scope, Some(1)),
+        Err(crate::mutation_flow::SubmissionFailure::Save(BridgeSaveError::Conflict))
+    ));
+    assert_eq!(host.session_revision(token).unwrap(), 0);
+    crate::destroy_host(owner).unwrap();
+}
+
+#[test]
 fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 

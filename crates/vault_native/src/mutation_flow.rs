@@ -58,15 +58,50 @@ impl WorkspaceMutation {
     pub(crate) fn prepare(
         self,
         scope: BridgeAttachmentRetirementScope,
-        revision: Option<u64>,
-    ) -> Result<Self, SubmissionFailure> {
+        mut revision: Option<u64>,
+    ) -> Result<(Self, Option<u64>), SubmissionFailure> {
         use crate::vault_settings::Plan;
         use SubmissionFailure as Error;
         if let Self::Recycle(plan) = &self {
             crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
         }
+        let mut targets = Vec::new();
+        match &self {
+            Self::Group(group) if group.kind == crate::api::BridgeGroupMutationKind::Move => {
+                targets.push(vault_domain::MoveTarget {
+                    id: group.id.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
+                    destination: group.parent.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
+                    group: true,
+                });
+            }
+            Self::Entries(entries) => {
+                if entries.is_empty() || entries.len() > vault_domain::MAX_BATCH_MUTATIONS {
+                    return Err(Error::Save(BridgeSaveError::InvalidArgument));
+                }
+                for entry in entries.iter().filter(|entry| entry.kind == crate::api::BridgeEntryMutationKind::Move) {
+                    targets.push(vault_domain::MoveTarget {
+                        id: &entry.id,
+                        destination: entry.target_group.as_deref().ok_or(Error::Save(BridgeSaveError::InvalidArgument))?,
+                        group: false,
+                    });
+                }
+            }
+            _ => (),
+        }
+        if !targets.is_empty() {
+            let validate = || {
+                crate::hosts().get(scope.host)?.validate_move_targets(
+                    vault_application::SessionToken { handle: scope.session, epoch: scope.epoch },
+                    revision,
+                    &targets,
+                )
+            };
+            revision = Some(validate().map_err(|error| {
+                Error::Save(crate::api::save_error_from_code(crate::Status::from(error) as u32))
+            })?);
+        }
         let Self::VaultSettings(update) = self else {
-            return Ok(self);
+            return Ok((self, revision));
         };
         let revision = revision.ok_or(Error::Save(BridgeSaveError::InvalidArgument))?;
         let plan = crate::vault_settings::plan(scope, revision, &update.input).map_err(|error| {
@@ -86,7 +121,7 @@ impl WorkspaceMutation {
             {
                 Err(Error::Scope("vault_settings_confirmation_required".into()))
             }
-            Plan::Ready(change) => Ok(Self::Metadata(change)),
+            Plan::Ready(change) => Ok((Self::Metadata(change), Some(revision))),
         }
     }
 

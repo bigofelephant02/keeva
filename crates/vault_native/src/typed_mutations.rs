@@ -20,7 +20,7 @@ fn tags(values: &[String], allow_empty: bool) -> Result<(), Status> {
     Ok(())
 }
 fn entry_operations(input: &[BridgeEntryMutation]) -> Result<Vec<VaultMutation<'_>>, Status> {
-    if input.is_empty() || input.len() > 100 {
+    if input.is_empty() || input.len() > vault_domain::MAX_BATCH_MUTATIONS {
         return Err(Status::InvalidArgument);
     }
     let mut seen = std::collections::BTreeSet::new();

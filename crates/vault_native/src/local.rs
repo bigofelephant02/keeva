@@ -623,7 +623,7 @@ pub unsafe extern "C" fn kl_local_mutate(
         }
         let mut batch = Vec::new();
         if let MutationInput::Batch { operations } = &input {
-            if operations.is_empty() || operations.len() > 100 {
+            if operations.is_empty() || operations.len() > vault_domain::MAX_BATCH_MUTATIONS {
                 return Err(Status::InvalidArgument);
             }
             let mut seen = std::collections::BTreeSet::new();

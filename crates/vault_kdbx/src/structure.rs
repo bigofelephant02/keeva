@@ -8,12 +8,37 @@ pub(super) fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId
             let id = GroupId::from_uuid(value.parse().map_err(|_| CoreError::InvalidArgument)?);
             document
                 .database
-                .iter_all_groups()
-                .find(|g| g.id() == id)
+                .group(id)
                 .map(|g| g.id())
                 .ok_or(CoreError::NotFound)
         }
     }
+}
+
+pub(super) fn validate_entry_move(
+    database: &Database,
+    id: keepass::db::EntryId,
+    destination: GroupId,
+) -> Result<(), CoreError> {
+    let parent = database.entry(id).ok_or(CoreError::NotFound)?.parent().id();
+    if parent == destination {
+        return Err(CoreError::InvalidArgument);
+    }
+    recycle::check_move(database, parent, destination)
+}
+
+pub(super) fn validate_group_move(
+    database: &Database,
+    id: GroupId,
+    destination: GroupId,
+) -> Result<(), CoreError> {
+    let source = database.group(id).ok_or(CoreError::NotFound)?;
+    if source.parent().is_none_or(|parent| parent.id() == destination)
+        || recycle::under(database, destination, id)
+    {
+        return Err(CoreError::InvalidArgument);
+    }
+    recycle::check_move(database, id, destination)
 }
 
 #[cfg(feature = "local-write")]
@@ -22,11 +47,7 @@ fn move_entry(
     id: EntryId,
     destination: GroupId,
 ) -> Result<(), CoreError> {
-    let parent = database.entry(id).ok_or(CoreError::NotFound)?.parent().id();
-    if parent == destination {
-        return Err(CoreError::InvalidArgument);
-    }
-    recycle::check_move(database, parent, destination)?;
+    validate_entry_move(database, id, destination)?;
     let mut entry = database.entry_mut(id).ok_or(CoreError::NotFound)?;
     entry
         .move_to(destination)
@@ -37,11 +58,7 @@ fn move_entry(
 
 #[cfg(feature = "local-write")]
 fn move_group(database: &mut Database, id: GroupId, destination: GroupId) -> Result<(), CoreError> {
-    let source = database.group(id).ok_or(CoreError::NotFound)?;
-    if source.parent().is_none_or(|parent| parent.id() == destination) {
-        return Err(CoreError::InvalidArgument);
-    }
-    recycle::check_move(database, id, destination)?;
+    validate_group_move(database, id, destination)?;
     database
         .group_mut(id)
         .ok_or(CoreError::NotFound)?
@@ -248,7 +265,7 @@ pub(super) fn stage_create_entry(
 #[cfg(feature = "local-write")]
 pub(super) fn batch_targets<'a>(operations: &[vault_domain::VaultMutation<'a>]) -> Result<Vec<&'a str>, CoreError> {
     use vault_domain::VaultMutation as Mutation;
-    if operations.is_empty() || operations.len() > 100 {
+    if operations.is_empty() || operations.len() > vault_domain::MAX_BATCH_MUTATIONS {
         return Err(CoreError::InvalidArgument);
     }
     let mut seen = std::collections::BTreeSet::new();

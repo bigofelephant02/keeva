@@ -253,6 +253,14 @@ pub struct VaultMetadataEdit<'a> {
     pub confirm_history_pruning: bool,
 }
 
+pub const MAX_BATCH_MUTATIONS: usize = 100;
+
+pub struct MoveTarget<'a> {
+    pub id: &'a str,
+    pub destination: &'a str,
+    pub group: bool,
+}
+
 #[derive(Clone, Copy)]
 pub struct RecycleRemoval<'a> {
     pub id: &'a str,
