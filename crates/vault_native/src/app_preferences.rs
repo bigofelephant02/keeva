@@ -340,10 +340,16 @@ impl Presentation {
     ) -> Result<BridgePreferenceSnapshot, Error> {
         use BridgePreferenceEffect::*;
         let mut failed = Vec::new();
+        let mut attempt_navigation_cleanup = true;
         loop {
             let stored = {
                 let _lock = lock(directory, LOCK)?;
-                read_stored(directory)?.ok_or(Error::NotFound)?
+                let mut stored = read_stored(directory)?.ok_or(Error::NotFound)?;
+                if attempt_navigation_cleanup {
+                    finish_navigation_cleanup(directory, &mut stored);
+                    attempt_navigation_cleanup = false;
+                }
+                stored
             };
             let value = stored.value;
             if let Some(in_flight) = effects.active.get(directory) {
@@ -496,8 +502,7 @@ pub(crate) fn valid(value: &Preferences) -> bool {
 
 pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Preferences>, Error> {
     let _lock = lock(directory, LOCK)?;
-    if let Some(mut stored) = read_stored(directory)? {
-        finish_navigation_cleanup(directory, &mut stored);
+    if let Some(stored) = read_stored(directory)? {
         return Ok(Some(stored.value));
     }
     let Some(legacy) = legacy else {
@@ -514,7 +519,7 @@ pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Pref
     Ok(Some(value))
 }
 
-pub(crate) fn save(
+fn save(
     directory: &Path,
     value: Preferences,
 ) -> Result<BridgeAppPreferencesUpdate, Error> {
@@ -522,13 +527,23 @@ pub(crate) fn save(
         return Err(Error::InvalidArgument);
     }
     let _lock = lock(directory, LOCK)?;
-    let stored = read_stored(directory)?.ok_or(Error::NotFound)?;
-    save_locked(directory, stored, value)
+    let mut stored = read_stored(directory)?.ok_or(Error::NotFound)?;
+    persist_update_locked(directory, &mut stored, value)
 }
 
 pub(crate) fn save_locked(
     directory: &Path,
     mut stored: StoredPreferences,
+    value: Preferences,
+) -> Result<BridgeAppPreferencesUpdate, Error> {
+    let update = persist_update_locked(directory, &mut stored, value)?;
+    finish_navigation_cleanup(directory, &mut stored);
+    Ok(update)
+}
+
+fn persist_update_locked(
+    directory: &Path,
+    stored: &mut StoredPreferences,
     value: Preferences,
 ) -> Result<BridgeAppPreferencesUpdate, Error> {
     let clear_legacy_navigation = stored.value.restore_navigation != value.restore_navigation;
@@ -539,10 +554,9 @@ pub(crate) fn save_locked(
     let clear_clipboard = stored.value.clipboard_seconds != value.clipboard_seconds;
     stored.effects.schedule(clear_clipboard, clear_legacy_navigation)?;
     stored.value = value;
-    persist(directory, INDEX, &stored, None)?;
-    finish_navigation_cleanup(directory, &mut stored);
+    persist(directory, INDEX, stored, None)?;
     Ok(BridgeAppPreferencesUpdate {
-        value: stored.value,
+        value: stored.value.clone(),
         clear_clipboard,
         clear_legacy_navigation,
     })
@@ -619,8 +633,26 @@ mod tests {
         assert_eq!(state["records"], serde_json::json!([]));
         assert_eq!(state["enabled"], false);
 
+        let mut presentation = Presentation::default();
+        let mut effects = PlatformEffects::new();
+        let mut flush = || {
+            futures::executor::block_on(presentation.flush(
+                path,
+                &mut effects,
+                |_, _| panic!("no platform capabilities are registered"),
+                false,
+                false,
+                false,
+            ))
+            .unwrap()
+        };
+        assert!(!flush().value.restore_navigation);
+        assert!(read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
+
         std::fs::remove_dir(obsolete).unwrap();
         assert!(!load(path, None).unwrap().unwrap().restore_navigation);
+        let snapshot = flush();
+        assert!(!snapshot.value.restore_navigation);
         assert!(!read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
     }
 
@@ -718,7 +750,9 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
-        load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
+        load(path, Some(r#"{"clipboardSeconds":15,"restoreNavigation":true}"#)).unwrap();
+        let legacy = path.join("00000000-0000-0000-0000-000000000001.navigation.json");
+        std::fs::write(&legacy, b"synthetic location").unwrap();
         assert!(read_save_policy(path).unwrap().automatic_enabled);
         assert_eq!(idle_remaining_ms(path, 60_000), 240_000);
         let expected = Preferences {
@@ -731,11 +765,13 @@ mod tests {
         let notices = Cell::new(0);
         let committed = || -> BoxFuture<'static, ()> {
             assert_eq!(idle_remaining_ms(path, 60_000), 0);
+            assert!(legacy.exists());
             notices.set(notices.get() + 1);
             Box::pin(std::future::ready(()))
         };
         let apply = |effect, _| -> BoxFuture<'static, bool> {
             assert_eq!(notices.get(), 1);
+            assert!(!legacy.exists());
             if matches!(effect, ClearClipboard) {
                 calls.set(calls.get() + 1);
             }
