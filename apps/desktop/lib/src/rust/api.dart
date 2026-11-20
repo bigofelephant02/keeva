@@ -605,6 +605,12 @@ Future<BridgeSaveState> emptyRecycleBin({
   policy: policy,
 );
 
+Future<BridgeSafeSavePolicy> readApplicationSavePolicy({
+  required String directory,
+}) => RustLib.instance.api.crateApiReadApplicationSavePolicy(
+  directory: directory,
+);
+
 Future<BridgePaneWidthState> workspacePaneWidths({
   required String directory,
   required FutureOr<String?> Function() legacy,

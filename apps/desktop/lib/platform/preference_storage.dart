@@ -11,6 +11,8 @@ abstract interface class PreferenceReader {
 abstract interface class PreferenceStorage implements PreferenceReader {
   /// Returns the confirmed result of the write workflow.
   Future<Map<String, dynamic>> write(Map<String, dynamic> value);
+
+  Future<core.BridgeSafeSavePolicy> readSavePolicy();
 }
 
 Future<T> _requirePreferenceStorage<T>(
@@ -146,6 +148,11 @@ class RustPreferenceStorage implements PreferenceStorage {
 
   Future<({Map<String, dynamic> value, bool confirmed})> readSnapshot() =>
       _readSnapshot(core.BridgePreferenceReadPurpose.startup);
+
+  @override
+  Future<core.BridgeSafeSavePolicy> readSavePolicy() async {
+    return core.readApplicationSavePolicy(directory: await directory());
+  }
 
   Future<({Map<String, dynamic> value, bool confirmed})> _readSnapshot(
     core.BridgePreferenceReadPurpose purpose,

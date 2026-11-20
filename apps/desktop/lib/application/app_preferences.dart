@@ -89,10 +89,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
 
   Future<BridgeSafeSavePolicy> readSavePolicy() async {
     await ensureLoaded();
-    return BridgeSafeSavePolicy(
-      automaticEnabled: state.backupEnabled,
-      retentionLimit: state.backupLimit,
-    );
+    return _storage.readSavePolicy();
   }
 
   Future<AppPreferences> save(AppPreferences value) async {

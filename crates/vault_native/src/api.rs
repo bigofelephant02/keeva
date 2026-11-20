@@ -2269,6 +2269,12 @@ pub struct BridgeAppPreferencesUpdate {
     pub clear_legacy_navigation: bool,
 }
 
+pub async fn read_application_save_policy(
+    directory: String,
+) -> Result<BridgeSafeSavePolicy, BridgeReadError> {
+    super::app_preferences::read_save_policy(std::path::Path::new(&directory))
+}
+
 pub struct BridgePreferenceSnapshot {
     pub value: BridgeAppPreferences,
     pub confirmed: bool,

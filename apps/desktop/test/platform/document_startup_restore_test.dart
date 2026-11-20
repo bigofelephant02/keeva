@@ -58,6 +58,10 @@ class _Preferences implements PreferenceStorage {
 
   @override
   Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
+
+  @override
+  Future<BridgeSafeSavePolicy> readSavePolicy() async =>
+      const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12);
 }
 
 SyntheticRecentHistory _documentHistory() => SyntheticRecentHistory(

@@ -2,6 +2,7 @@ use crate::{
     api::{
         BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgePreferenceEffect,
         BridgePreferenceReadPurpose, BridgePreferenceSnapshot, BridgeReadError as Error,
+        BridgeSafeSavePolicy,
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
@@ -70,6 +71,15 @@ pub(crate) fn read_stored(directory: &Path) -> Result<Option<StoredPreferences>,
         return Err(Error::InvalidDatabase);
     }
     Ok(stored)
+}
+
+pub(crate) fn read_save_policy(directory: &Path) -> Result<BridgeSafeSavePolicy, Error> {
+    let _lock = lock(directory, LOCK)?;
+    let value = read_stored(directory)?.ok_or(Error::NotFound)?.value;
+    Ok(BridgeSafeSavePolicy {
+        automatic_enabled: value.backup_enabled,
+        retention_limit: value.backup_limit,
+    })
 }
 
 fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
@@ -425,6 +435,12 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
         load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
+        assert!(read_save_policy(path).unwrap().automatic_enabled);
+        let expected = Preferences {
+            backup_enabled: false,
+            backup_limit: 3,
+            ..Preferences::default()
+        };
         let calls = Cell::new(0);
         let apply = |effect, _| -> BoxFuture<'static, bool> {
             if matches!(effect, ClearClipboard) {
@@ -434,7 +450,7 @@ mod tests {
         };
         let result = block_on(Presentation::default().write(
             path,
-            Preferences::default(),
+            expected.clone(),
             apply,
             true,
             true,
@@ -443,8 +459,11 @@ mod tests {
         assert!(matches!(result, Err(Error::StorageUnavailable)));
         assert_eq!(calls.get(), 2);
         let stored = read_stored(path).unwrap().unwrap();
-        assert!(stored.value == Preferences::default());
+        assert!(stored.value == expected);
         assert_eq!(stored.effects.clear_clipboard, Some(1));
+        let policy = read_save_policy(path).unwrap();
+        assert!(!policy.automatic_enabled);
+        assert_eq!(policy.retention_limit, 3);
     }
 
     #[test]
