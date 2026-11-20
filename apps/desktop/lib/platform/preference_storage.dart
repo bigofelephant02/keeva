@@ -10,7 +10,10 @@ abstract interface class PreferenceReader {
 
 abstract interface class PreferenceStorage implements PreferenceReader {
   /// Returns the confirmed result of the write workflow.
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value);
+  Future<Map<String, dynamic>> write(
+    Map<String, dynamic> value, {
+    required void Function() onCommitted,
+  });
 
   Future<core.BridgeSafeSavePolicy> readSavePolicy();
   Future<int> idleLockRemainingMs(int elapsedMs);
@@ -204,10 +207,14 @@ class RustPreferenceStorage implements PreferenceStorage {
   });
 
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) => _request(
+  Future<Map<String, dynamic>> write(
+    Map<String, dynamic> value, {
+    required void Function() onCommitted,
+  }) => _request(
     (apply) async => _transport(
       await _presentation.write(
         directory: await directory(),
+        committed: onCommitted,
         value: core.BridgeAppPreferences(
           appearance: value['appearance'] as String,
           listDensity: value['listDensity'] as String,

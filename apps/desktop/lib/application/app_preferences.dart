@@ -105,12 +105,12 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final Map<String, dynamic> receipt;
-    try {
-      receipt = await port.write(value.toMap());
-    } finally {
-      if (!disposed) _policyChanges.notifyListeners();
-    }
+    final receipt = await port.write(
+      value.toMap(),
+      onCommitted: () {
+        if (!disposed) _policyChanges.notifyListeners();
+      },
+    );
     final saved = AppPreferences.decodeStored(receipt);
     if (!disposed && started == revision) {
       _startupConfirmed = true;

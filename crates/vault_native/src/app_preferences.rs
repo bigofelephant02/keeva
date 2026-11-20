@@ -192,10 +192,12 @@ impl Presentation {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn write(
         &mut self,
         directory: &Path,
         expected: Preferences,
+        committed: impl FnOnce() -> BoxFuture<'static, ()>,
         mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
@@ -203,11 +205,18 @@ impl Presentation {
     ) -> Result<Preferences, Error> {
         // A failed write can have published the record before losing its receipt.
         // Reconcile by reading it, never by submitting the change a second time.
-        let attempts = match save(directory, expected.clone()) {
-            Ok(_) => 2,
+        let saved = match save(directory, expected.clone()) {
+            Ok(_) => true,
             Err(Error::InvalidArgument) => return Err(Error::InvalidArgument),
-            Err(_) => 1,
+            Err(_) => false,
         };
+        if saved
+            || read_stored(directory)
+                .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == expected))
+        {
+            committed().await;
+        }
+        let attempts = if saved { 2 } else { 1 };
         for _ in 0..attempts {
             let publication = self
                 .flush(
@@ -461,7 +470,14 @@ mod tests {
             ..Preferences::default()
         };
         let calls = Cell::new(0);
+        let notices = Cell::new(0);
+        let committed = || -> BoxFuture<'static, ()> {
+            assert_eq!(idle_remaining_ms(path, 60_000), 0);
+            notices.set(notices.get() + 1);
+            Box::pin(std::future::ready(()))
+        };
         let apply = |effect, _| -> BoxFuture<'static, bool> {
+            assert_eq!(notices.get(), 1);
             if matches!(effect, ClearClipboard) {
                 calls.set(calls.get() + 1);
             }
@@ -470,6 +486,7 @@ mod tests {
         let result = block_on(Presentation::default().write(
             path,
             expected.clone(),
+            committed,
             apply,
             true,
             true,
@@ -477,6 +494,7 @@ mod tests {
         ));
         assert!(matches!(result, Err(Error::StorageUnavailable)));
         assert_eq!(calls.get(), 2);
+        assert_eq!(notices.get(), 1);
         let stored = read_stored(path).unwrap().unwrap();
         assert!(stored.value == expected);
         assert_eq!(stored.effects.clear_clipboard, Some(1));

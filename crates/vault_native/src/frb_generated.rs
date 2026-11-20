@@ -1483,6 +1483,7 @@ fn wire__crate__api__BridgePreferencePresentation_write_impl(
             let api_that = <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>>::sse_decode(&mut deserializer);
 let api_directory = <String>::sse_decode(&mut deserializer);
 let api_value = <crate::api::BridgeAppPreferences>::sse_decode(&mut deserializer);
+let api_committed = decode_DartFn_Inputs__Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_apply = decode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_manages_clipboard = <bool>::sse_decode(&mut deserializer);
 let api_presents_preferences = <bool>::sse_decode(&mut deserializer);
@@ -1497,7 +1498,7 @@ let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decod
             }
         }
         let api_that_guard = api_that_guard.unwrap();
- let output_ok = crate::api::BridgePreferencePresentation::write(&*api_that_guard, api_directory, api_value, api_apply, api_manages_clipboard, api_presents_preferences, api_has_legacy_navigation).await?;   std::result::Result::Ok(output_ok)
+ let output_ok = crate::api::BridgePreferencePresentation::write(&*api_that_guard, api_directory, api_value, api_committed, api_apply, api_manages_clipboard, api_presents_preferences, api_has_legacy_navigation).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }

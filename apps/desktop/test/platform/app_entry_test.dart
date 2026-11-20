@@ -35,7 +35,13 @@ class _StartupPreferences implements PreferenceStorage {
   Future<Map<String, dynamic>> read() async => {'restoreRecentVault': false};
 
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async => value;
+  Future<Map<String, dynamic>> write(
+    Map<String, dynamic> value, {
+    required void Function() onCommitted,
+  }) async {
+    onCommitted();
+    return value;
+  }
 
   @override
   Future<BridgeSafeSavePolicy> readSavePolicy() async =>

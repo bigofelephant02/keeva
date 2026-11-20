@@ -30,12 +30,16 @@ class SyntheticPreferenceStorage implements PreferenceStorage {
   }
 
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) async {
+  Future<Map<String, dynamic>> write(
+    Map<String, dynamic> value, {
+    required void Function() onCommitted,
+  }) async {
     final payload = jsonEncode(value);
     if (await channel.invokeMethod<String>('writePreferences', payload) !=
         payload) {
       throw PlatformException(code: 'preferences');
     }
+    onCommitted();
     return value;
   }
 }

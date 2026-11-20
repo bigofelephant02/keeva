@@ -1933,6 +1933,7 @@ abstract class BridgePreferencePresentation implements RustOpaqueInterface {
   Future<BridgeAppPreferences> write({
     required String directory,
     required BridgeAppPreferences value,
+    required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
       BridgeAppPreferences,

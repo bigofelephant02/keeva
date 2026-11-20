@@ -263,6 +263,7 @@ abstract class RustLibApi extends BaseApi {
     required BridgePreferencePresentation that,
     required String directory,
     required BridgeAppPreferences value,
+    required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
       BridgeAppPreferences,
@@ -2863,6 +2864,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BridgePreferencePresentation that,
     required String directory,
     required BridgeAppPreferences value,
+    required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
       BridgeAppPreferences,
@@ -2882,6 +2884,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(directory, serializer);
           sse_encode_box_autoadd_bridge_app_preferences(value, serializer);
+          sse_encode_DartFn_Inputs__Output_unit_AnyhowException(
+            committed,
+            serializer,
+          );
           sse_encode_DartFn_Inputs_bridge_preference_effect_bridge_app_preferences_Output_bool_AnyhowException(
             apply,
             serializer,
@@ -2905,6 +2911,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           that,
           directory,
           value,
+          committed,
           apply,
           managesClipboard,
           presentsPreferences,
@@ -2922,6 +2929,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "that",
           "directory",
           "value",
+          "committed",
           "apply",
           "managesClipboard",
           "presentsPreferences",
@@ -26310,6 +26318,7 @@ class BridgePreferencePresentationImpl extends RustOpaque
   Future<BridgeAppPreferences> write({
     required String directory,
     required BridgeAppPreferences value,
+    required FutureOr<void> Function() committed,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
       BridgeAppPreferences,
@@ -26322,6 +26331,7 @@ class BridgePreferencePresentationImpl extends RustOpaque
     that: this,
     directory: directory,
     value: value,
+    committed: committed,
     apply: apply,
     managesClipboard: managesClipboard,
     presentsPreferences: presentsPreferences,

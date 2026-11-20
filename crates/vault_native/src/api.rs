@@ -2338,10 +2338,12 @@ impl BridgePreferencePresentation {
         snapshot.for_read(purpose)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn write(
         &self,
         directory: String,
         value: BridgeAppPreferences,
+        committed: impl Fn() -> DartFnFuture<()>,
         apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
@@ -2354,6 +2356,7 @@ impl BridgePreferencePresentation {
             .write(
                 directory,
                 value,
+                committed,
                 apply,
                 manages_clipboard,
                 presents_preferences,
