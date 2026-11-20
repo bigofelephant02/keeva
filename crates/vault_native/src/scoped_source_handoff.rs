@@ -762,6 +762,21 @@ fn retire_source(
     native: bool,
     mut effect: impl FnMut(LockEffect) -> u32,
 ) -> Result<u32, Status> {
+    // A window without a Core host has no identity for a shared retry record.
+    // Its effects are local to the caller and can be attempted again in full.
+    if host == 0 {
+        if selected.is_some() {
+            return Err(if retry { Status::NotFound } else { Status::InvalidArgument });
+        }
+        let mut failure = 0;
+        if native && !retry {
+            departure_effects(&mut |step| {
+                let status = effect(step);
+                if failure == 0 { failure = status; }
+            });
+        }
+        return Ok(failure);
+    }
     let mut attempt = {
         let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
         if let Some(entry) = pending.get_mut(&host) {
@@ -788,7 +803,7 @@ fn retire_source(
             let entry = Departure {
                 selection: selected,
                 effects,
-                core: host != 0,
+                core: true,
                 busy: true,
             };
             pending.insert(host, entry.clone());
@@ -833,13 +848,12 @@ pub unsafe extern "C" fn kl_scoped_window_destroy(
         let Some(effect) = effect else {
             return Status::InvalidArgument as u32;
         };
-        if host == 0 {
-            return collect_effects(Some(effect), context, |mut run| departure_effects(&mut run));
-        }
         let withdrawal = retire_source(host, None, false, true, |step| unsafe {
             effect(context, step as u32)
         }).unwrap_or_else(|error| error as u32);
-        let destroyed = kl_scoped_release_status(crate::kl_host_destroy(host));
+        let destroyed = if host == 0 { 0 } else {
+            kl_scoped_release_status(crate::kl_host_destroy(host))
+        };
         kl_scoped_withdrawal_outcome(destroyed, withdrawal, 0)
     })
     .unwrap_or(Status::Internal as u32)
@@ -873,6 +887,9 @@ pub unsafe extern "C" fn kl_scoped_source_departure(
             Err(e) => return e as u32,
         };
         let has_selection = selection.is_some();
+        if has_selection && host == 0 && mode != 3 {
+            return Status::InvalidArgument as u32;
+        }
         let result = retire_source(host, selection, mode == 3, true, |step| unsafe {
             effect(context, step as u32)
         })

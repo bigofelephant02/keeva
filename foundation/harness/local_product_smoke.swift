@@ -119,6 +119,21 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
     try check(kl_scoped_window_destroy(finalOwner, observeLock, &disposal) == KL_INTERNAL)
     try check(disposal.revokedBeforeCleanup && disposal.hidAfterFailure)
     try check(kl_host_destroy(finalOwner) == KL_INVALID_HANDLE)
+
+    // Hostless windows have distinct native owners and no common retry record.
+    try check(kl_scoped_source_departure(0, nil, 0, UInt32(KL_DEPART_TERMINATE), { _, step in
+        step == UInt32(KL_LOCK_RECOVERY_READ) ? UInt32(KL_INTERNAL) : UInt32(KL_OK)
+    }, nil, &notify) == KL_INTERNAL)
+    try check(kl_scoped_source_departure(0, nil, 0, UInt32(KL_DEPART_RETRY), { _, _ in
+        fatalError("hostless retry must not replay another window's effects")
+    }, nil, &notify) == KL_OK)
+    var effects: Set<UInt32> = []
+    try check(kl_scoped_window_destroy(0, { raw, step in
+        _ = raw?.assumingMemoryBound(to: Set<UInt32>.self).pointee.insert(step)
+        return UInt32(KL_OK)
+    }, &effects) == KL_OK)
+    try check(effects.isSuperset(of: [UInt32(KL_LOCK_SELECTION), UInt32(KL_LOCK_RECOVERY_READ),
+        UInt32(KL_LOCK_HIDE_SESSION), UInt32(KL_LOCK_CLIPBOARD), UInt32(KL_LOCK_DROP_SOURCE)]))
 }
 
 private struct SystemClipboardWithdrawal {

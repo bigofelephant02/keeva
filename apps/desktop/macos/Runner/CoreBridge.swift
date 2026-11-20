@@ -381,6 +381,7 @@ class CoreBridge {
     private var sleepObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
     private var inactiveObserver: NSObjectProtocol?
+    private var disposalStarted = false
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportScope: NativeOutputScopeRegistration?
     private var pending = 0
@@ -401,7 +402,7 @@ class CoreBridge {
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         systemLockChannel.setStreamHandler(systemLockStream)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
-        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in _ = self?.reset() }
+        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in self?.disposeWindow() }
         inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
         sleepObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.systemLock() }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkSessionStatus() }
@@ -415,7 +416,12 @@ class CoreBridge {
             self.handle(call, result)
         }
     }
-    deinit {
+    deinit { disposeWindow() }
+
+    private func disposeWindow() {
+        guard !disposalStarted else { return }
+        disposalStarted = true
+        channel?.setMethodCallHandler(nil)
         systemLockChannel.setStreamHandler(nil)
         systemLockStream.receipts.cancel()
         sessionStatusTimer?.invalidate()
@@ -658,7 +664,7 @@ class CoreBridge {
     }
 
     @discardableResult
-    private func reset(_ mode: UInt32 = UInt32(KL_DEPART_TERMINATE)) -> UInt32 {
+    private func reset(_ mode: UInt32) -> UInt32 {
         sourceDeparture(selectionID, mode)
     }
 

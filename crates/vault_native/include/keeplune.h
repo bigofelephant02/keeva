@@ -255,7 +255,8 @@ uint32_t kl_scoped_selection_discard(uint64_t ticket);
 uint32_t kl_scoped_selection_revoke(uint64_t ticket);
 /* Full source withdrawal. A non-empty opaque selection matches an exact failed
  * release; no identifier allows retrying this host's pending withdrawal.
- * Exact retry returns KL_NOT_FOUND if the pending selection differs. */
+ * Exact retry returns KL_NOT_FOUND if the pending selection differs. Host zero
+ * supports native cleanup without a stored retry record or selection. */
 enum { KL_DEPART_TERMINATE, KL_DEPART_RELEASE, KL_DEPART_WINDOW_CLOSE, KL_DEPART_RETRY };
 uint32_t kl_scoped_source_departure(uint64_t host, const uint8_t *selection, size_t len,
     uint32_t mode, KlWindowLockEffect effect, void *context, bool *notify);
