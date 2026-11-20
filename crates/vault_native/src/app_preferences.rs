@@ -4,15 +4,43 @@ use crate::{
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
-    workspace_metadata::{persist, read, set_navigation_enabled},
+    workspace_metadata::{Navigation, clear_obsolete_navigation, persist, read},
 };
 use futures::future::BoxFuture;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-const INDEX: &str = "app-preferences-v1.json";
-const LOCK: &str = "app-preferences.lock";
+pub(crate) const INDEX: &str = "app-preferences-v1.json";
+pub(crate) const LOCK: &str = "app-preferences.lock";
 pub(crate) const IDLE_MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
 pub(crate) const BACKUP_LIMITS: [u32; 4] = [1, 3, 6, 12];
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct StoredPreferences {
+    #[serde(flatten)]
+    pub(crate) value: Preferences,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) navigation: Option<Navigation>,
+    #[serde(default)]
+    navigation_cleanup_pending: bool,
+}
+
+/// The caller holds the preferences file lock.
+pub(crate) fn read_stored(directory: &Path) -> Result<Option<StoredPreferences>, Error> {
+    let stored = read::<StoredPreferences>(directory, INDEX, false)?;
+    if stored.as_ref().is_some_and(|stored| !valid(&stored.value)) {
+        return Err(Error::InvalidDatabase);
+    }
+    Ok(stored)
+}
+
+fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
+    if stored.navigation_cleanup_pending && clear_obsolete_navigation(directory).is_ok() {
+        stored.navigation_cleanup_pending = false;
+        // A failed acknowledgement leaves the persisted cleanup available to retry.
+        let _ = persist(directory, INDEX, stored, None);
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Presentation {
@@ -108,10 +136,9 @@ pub(crate) fn valid(value: &Preferences) -> bool {
 
 pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Preferences>, Error> {
     let _lock = lock(directory, LOCK)?;
-    if let Some(value) = read::<Preferences>(directory, INDEX, false)? {
-        return valid(&value)
-            .then_some(Some(value))
-            .ok_or(Error::InvalidDatabase);
+    if let Some(mut stored) = read_stored(directory)? {
+        finish_navigation_cleanup(directory, &mut stored);
+        return Ok(Some(stored.value));
     }
     let Some(legacy) = legacy else {
         return Ok(None);
@@ -135,23 +162,26 @@ pub(crate) fn save(
         return Err(Error::InvalidArgument);
     }
     let _lock = lock(directory, LOCK)?;
-    let previous: Preferences = read(directory, INDEX, false)?.ok_or(Error::NotFound)?;
-    if !valid(&previous) {
-        return Err(Error::InvalidDatabase);
+    let stored = read_stored(directory)?.ok_or(Error::NotFound)?;
+    save_locked(directory, stored, value)
+}
+
+pub(crate) fn save_locked(
+    directory: &Path,
+    mut stored: StoredPreferences,
+    value: Preferences,
+) -> Result<BridgeAppPreferencesUpdate, Error> {
+    let clear_legacy_navigation = stored.value.restore_navigation != value.restore_navigation;
+    if clear_legacy_navigation {
+        stored.navigation = Some(Navigation::cleared(value.restore_navigation));
+        stored.navigation_cleanup_pending = true;
     }
-    let clear_legacy_navigation = if previous.restore_navigation != value.restore_navigation {
-        set_navigation_enabled(
-            directory,
-            previous.restore_navigation,
-            value.restore_navigation,
-        )?
-    } else {
-        false
-    };
-    let clear_clipboard = previous.clipboard_seconds != value.clipboard_seconds;
-    persist(directory, INDEX, &value, None)?;
+    let clear_clipboard = stored.value.clipboard_seconds != value.clipboard_seconds;
+    stored.value = value;
+    persist(directory, INDEX, &stored, None)?;
+    finish_navigation_cleanup(directory, &mut stored);
     Ok(BridgeAppPreferencesUpdate {
-        value,
+        value: stored.value,
         clear_clipboard,
         clear_legacy_navigation,
     })
@@ -171,6 +201,57 @@ pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_preference_publication_does_not_remove_navigation_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let previous = Preferences {
+            restore_navigation: true,
+            ..Preferences::default()
+        };
+        persist(path, INDEX, &previous, None).unwrap();
+        let legacy = path.join("00000000-0000-0000-0000-000000000001.navigation.json");
+        std::fs::write(&legacy, b"synthetic location").unwrap();
+        let _lock = lock(path, LOCK).unwrap();
+        let stored = read_stored(path).unwrap().unwrap();
+
+        // Simulate the destination becoming unavailable after the committed state was read.
+        std::fs::rename(path.join(INDEX), path.join("previous-preferences.json")).unwrap();
+        std::fs::create_dir(path.join(INDEX)).unwrap();
+        assert!(save_locked(path, stored, Preferences::default()).is_err());
+        assert_eq!(std::fs::read(legacy).unwrap(), b"synthetic location");
+        let original = read::<Preferences>(path, "previous-preferences.json", false)
+            .unwrap()
+            .unwrap();
+        assert!(original.restore_navigation);
+    }
+
+    #[test]
+    fn preference_and_empty_navigation_commit_together_when_old_file_cleanup_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let previous = Preferences {
+            restore_navigation: true,
+            ..Preferences::default()
+        };
+        persist(path, INDEX, &previous, None).unwrap();
+        let obsolete = path.join("workspace-navigation-v1.json");
+        std::fs::create_dir(&obsolete).unwrap();
+
+        let update = save(path, Preferences::default()).unwrap();
+        assert!(update.clear_legacy_navigation);
+        let stored = read_stored(path).unwrap().unwrap();
+        assert!(!stored.value.restore_navigation);
+        assert!(stored.navigation_cleanup_pending);
+        let state = serde_json::to_value(stored.navigation.unwrap()).unwrap();
+        assert_eq!(state["records"], serde_json::json!([]));
+        assert_eq!(state["enabled"], false);
+
+        std::fs::remove_dir(obsolete).unwrap();
+        assert!(!load(path, None).unwrap().unwrap().restore_navigation);
+        assert!(!read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
+    }
 
     #[test]
     fn pending_effects_are_retried_until_acknowledged() {

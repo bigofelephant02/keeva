@@ -5,6 +5,7 @@ use crate::{
         BridgeFavoriteState as Favorites, BridgeMetadataScope,
         BridgeNavigationLocation as Location, BridgeReadError as Error,
     },
+    app_preferences,
     recent_vaults::{lock, private_options, require_private_file},
 };
 use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
@@ -152,6 +153,15 @@ fn clear_legacy_navigation(directory: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+pub(crate) fn clear_obsolete_navigation(directory: &Path) -> Result<(), Error> {
+    clear_legacy_navigation(directory)?;
+    match fs::remove_file(directory.join(NAVIGATION)) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(_) => Err(Error::Internal),
+    }
+}
+
 fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && !id.contains('\0')
 }
@@ -258,11 +268,21 @@ fn favorites(
 }
 
 #[derive(Serialize, Deserialize)]
-struct Navigation {
+pub(crate) struct Navigation {
     enabled: bool,
     import_legacy: bool,
     records: Vec<(String, Location)>,
     imported: BTreeSet<String>,
+}
+
+impl Navigation {
+    pub(crate) fn cleared(enabled: bool) -> Self {
+        Self {
+            enabled,
+            import_legacy: false,
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for Navigation {
@@ -374,8 +394,26 @@ fn navigation(
     next: Option<Location>,
 ) -> Result<NavigationRead, Error> {
     let scope = Scope::open(request)?;
+    let _preferences = lock(directory, app_preferences::LOCK)?;
     let _lock = lock(directory, LOCK)?;
-    let mut index: Navigation = read(directory, NAVIGATION, false)?.unwrap_or_default();
+    let mut preferences = app_preferences::read_stored(directory)?;
+    if preferences
+        .as_ref()
+        .is_some_and(|stored| !stored.value.restore_navigation)
+    {
+        scope.check_revision()?;
+        return Ok(NavigationRead::Value(None));
+    }
+    let mut index = match preferences
+        .as_mut()
+        .and_then(|stored| stored.navigation.take())
+    {
+        Some(index) => index,
+        None => read(directory, NAVIGATION, false)?.unwrap_or_default(),
+    };
+    if preferences.is_some() {
+        index.enabled = true;
+    }
     if !index.enabled {
         scope.check_revision()?;
         return Ok(NavigationRead::Value(None));
@@ -419,12 +457,13 @@ fn navigation(
         if can_import {
             index.imported.insert(scope.root.clone());
         }
-        persist(
-            directory,
-            NAVIGATION,
-            &index,
-            Some((&scope, Some(scope.revision))),
-        )?;
+        let witness = Some((&scope, Some(scope.revision)));
+        if let Some(mut stored) = preferences {
+            stored.navigation = Some(index);
+            persist(directory, app_preferences::INDEX, &stored, witness)?;
+        } else {
+            persist(directory, NAVIGATION, &index, witness)?;
+        }
         return Ok(NavigationRead::Value(Some(location)));
     }
     let current = current
@@ -439,6 +478,13 @@ pub(crate) fn set_navigation_enabled(
     previous: bool,
     enabled: bool,
 ) -> Result<bool, Error> {
+    let _preferences = lock(directory, app_preferences::LOCK)?;
+    if let Some(stored) = app_preferences::read_stored(directory)? {
+        let mut value = stored.value.clone();
+        value.restore_navigation = enabled;
+        return app_preferences::save_locked(directory, stored, value)
+            .map(|update| update.clear_legacy_navigation);
+    }
     let _lock = lock(directory, LOCK)?;
     let stored: Option<Navigation> = read(directory, NAVIGATION, false)?;
     if previous && enabled && stored.as_ref().is_none_or(|index| index.enabled) {
@@ -450,13 +496,14 @@ pub(crate) fn set_navigation_enabled(
     });
     let clear_legacy = !previous || !enabled;
     if clear_legacy {
-        index.records.clear();
-        index.imported.clear();
-        index.import_legacy = false;
+        index = Navigation::cleared(enabled);
+    } else {
+        index.enabled = enabled;
+    }
+    persist(directory, NAVIGATION, &index, None)?;
+    if clear_legacy {
         clear_legacy_navigation(directory)?;
     }
-    index.enabled = enabled;
-    persist(directory, NAVIGATION, &index, None)?;
     Ok(clear_legacy)
 }
 
