@@ -8,7 +8,7 @@ use crate::{
     app_preferences,
     recent_vaults::{lock, private_options, require_private_file},
 };
-use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
+use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 #[cfg(unix)]
 use std::fs::File;
@@ -203,11 +203,13 @@ pub(crate) fn select_legacy_favorites(
     }
     let favorites = load(1)?
         .map(|data| serde_json::from_slice(&data).map_err(|_| Status::InvalidArgument))
-        .transpose()?.unwrap_or_default();
-    Ok(Favorites { version: 0, favorites })
+        .transpose()?
+        .unwrap_or_default();
+    Ok(Favorites {
+        version: 0,
+        favorites,
+    })
 }
-
-static FAVORITE_COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
 
 /// The legacy adapter is consulted only when neither Rust storage nor its
 /// on-disk predecessor has a record. Recheck after the adapter returns.
@@ -217,11 +219,16 @@ pub(crate) async fn favorite_command(
     legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
     toggle: Option<String>,
 ) -> Result<Favorites, Error> {
-    let _command = FAVORITE_COMMANDS.lock().await;
     if let Some(state) = favorites(directory, request.clone(), None, toggle.as_deref())? {
         return Ok(state);
     }
-    let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
+    let payload = app_preferences::wait_for_observation(legacy())
+        .await
+        .flatten();
+    if let Some(state) = favorites(directory, request.clone(), None, toggle.as_deref())? {
+        return Ok(state);
+    }
+    let payload = payload.ok_or(Error::StorageUnavailable)?;
     if payload.len() as u64 > LIMIT {
         return Err(Error::ResourceLimit);
     }
@@ -365,7 +372,15 @@ pub(crate) async fn read_navigation(
     match navigation(directory, request.clone(), None, None)? {
         NavigationRead::Value(location) => Ok(location),
         NavigationRead::NeedLegacy => {
-            let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
+            let payload = app_preferences::wait_for_observation(legacy())
+                .await
+                .flatten();
+            if let NavigationRead::Value(location) =
+                navigation(directory, request.clone(), None, None)?
+            {
+                return Ok(location);
+            }
+            let payload = payload.ok_or(Error::StorageUnavailable)?;
             if payload.len() as u64 > LIMIT {
                 return Err(Error::ResourceLimit);
             }
@@ -505,6 +520,87 @@ pub(crate) fn set_navigation_enabled(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pending_legacy_reads_cannot_block_or_reject_new_metadata() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::cell::RefCell;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let mut fixture = keepass::Database::new();
+        fixture.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let mut bytes = Vec::new();
+        fixture
+            .save(
+                &mut bytes,
+                keepass::DatabaseKey::new().with_password("synthetic-metadata-only"),
+            )
+            .unwrap();
+        let token = host
+            .unlock(&vault_kdbx::KdbxCodec, &bytes, "synthetic-metadata-only")
+            .unwrap();
+        let scope = BridgeMetadataScope {
+            host: owner,
+            session: token.handle,
+            epoch: token.epoch,
+        };
+        block_on(async {
+            let (requested, entered) = oneshot::channel();
+            let (reply, pending) = oneshot::channel::<Option<String>>();
+            let observation = RefCell::new(Some((requested, pending)));
+            let update = favorite_command(
+                directory,
+                scope.clone(),
+                || {
+                    let (requested, pending) = observation.borrow_mut().take().unwrap();
+                    requested.send(()).unwrap();
+                    Box::pin(async move { pending.await.unwrap() })
+                },
+                Some("second".into()),
+            );
+            let first = async {
+                entered.await.unwrap();
+                favorite_command(
+                    directory,
+                    scope.clone(),
+                    || Box::pin(std::future::ready(Some("null".into()))),
+                    Some("first".into()),
+                )
+                .await
+                .unwrap();
+                reply.send(None).unwrap();
+            };
+            let (favorites, ()) = join!(update, first);
+            assert_eq!(favorites.unwrap().favorites, ["first", "second"]);
+
+            app_preferences::load(directory, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+            let (requested, entered) = oneshot::channel();
+            let (reply, pending) = oneshot::channel::<Option<String>>();
+            let observation = RefCell::new(Some((requested, pending)));
+            let restored = read_navigation(directory, scope.clone(), || {
+                let (requested, pending) = observation.borrow_mut().take().unwrap();
+                requested.send(()).unwrap();
+                Box::pin(async move { pending.await.unwrap() })
+            });
+            let location = Location {
+                section: "favorites".into(),
+                group: None,
+            };
+            let update = async {
+                entered.await.unwrap();
+                write_navigation(directory, scope.clone(), location.clone()).unwrap();
+                reply
+                    .send(Some("invalid obsolete snapshot".into()))
+                    .unwrap();
+            };
+            let (restored, ()) = join!(restored, update);
+            assert!(restored.unwrap() == Some(location));
+        });
+        crate::api::close_document_host(owner).unwrap();
+    }
 
     #[test]
     fn favorites_are_unique_and_updates_are_versioned() {
