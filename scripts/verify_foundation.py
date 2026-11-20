@@ -123,6 +123,17 @@ def main() -> None:
         run(str(work / "window-geometry"), timeout=8)
         include = str(ROOT / "crates/vault_native/include")
         source = str(ROOT / "foundation/harness/native_smoke.swift")
+        chrome_origin = "https://chrome-fill.example.invalid"
+        chrome_fixture = work / "Synthetic Chrome Login.kdbx"
+        run("cargo", "build", "--locked", "-p", "vault_kdbx",
+            "--features", "chrome-autofill-probe", "--example", "chrome_autofill_probe")
+        run(str(ROOT / "target/debug/examples/chrome_autofill_probe"), "fixture",
+            str(chrome_fixture), chrome_origin, timeout=60)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "foundation/harness/chrome_autofill_smoke.swift"),
+            "-I", include, str(ROOT / "target/release/libvault_native.a"),
+            "-o", str(work / "chrome-autofill-abi"))
+        run(str(work / "chrome-autofill-abi"), str(chrome_fixture), chrome_origin, timeout=60)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/AppPreferences.swift"), str(ROOT / "foundation/harness/preferences_smoke.swift"),
             "-I", include, str(ROOT / "target/release/libvault_native.a"),
