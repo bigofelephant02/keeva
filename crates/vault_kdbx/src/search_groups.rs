@@ -14,7 +14,6 @@ impl Matches {
 pub(super) fn matching(
     database: &Database,
     query: &str,
-    include_recycled: bool,
 ) -> Result<Matches, CoreError> {
     // Pay before allocating traversal/index buckets or Unicode case conversions.
     // Factor four covers case expansion; 256/node covers simultaneous vector
@@ -42,7 +41,7 @@ pub(super) fn matching(
         if visited > 100_000 {
             return Err(CoreError::ResourceLimit);
         }
-        if !include_recycled && bin == Some(id) {
+        if bin == Some(id) {
             continue;
         }
         let group = database.group(id).ok_or(CoreError::Internal)?;
@@ -53,6 +52,30 @@ pub(super) fn matching(
         stack.extend(group.group_ids().map(|child| (child, matched)));
     }
     Ok(Matches { ids, _lease: lease })
+}
+
+/// Search only the selected group's ancestry, stopping at the recycle root
+/// where the browsing scope starts a separate tree.
+pub(super) fn selected_path_matches(
+    database: &Database,
+    mut id: GroupId,
+    query: &str,
+) -> Result<bool, CoreError> {
+    let bin = recycle::bin(database);
+    for _ in 0..100_000 {
+        let group = database.group(id).ok_or(CoreError::Internal)?;
+        let bytes = group.name.len().checked_mul(4).ok_or(CoreError::ResourceLimit)?;
+        let _lease = resident::shared().reserve(bytes)?;
+        if group.name.to_lowercase().contains(query) {
+            return Ok(true);
+        }
+        if bin == Some(id) {
+            return Ok(false);
+        }
+        let Some(parent) = group.parent() else { return Ok(false); };
+        id = parent.id();
+    }
+    Err(CoreError::ResourceLimit)
 }
 
 #[cfg(test)]
@@ -162,6 +185,9 @@ mod tests {
         assert_eq!(nested.total, 1);
         assert_eq!(nested.entries[0].id, child_entry);
         assert!(nested.entries[0].recycle_origin.is_some());
+        assert_eq!(workspace_search(&bin, "合成root").unwrap().total, 0);
+        assert_eq!(workspace_search(&recycled_child, "合成root").unwrap().total, 0);
+        assert_eq!(workspace_search(&active_group, "合成root").unwrap().total, 205);
         assert_eq!(workspace_search(&active_group, "web").unwrap().total, 205);
         assert_eq!(host.tag_catalog(token).unwrap(), ["shared"]);
         let tagged = host.page_by_tag(token, "shared", 0, 100).unwrap();
