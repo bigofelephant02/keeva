@@ -17,6 +17,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   bool disposed = false;
   int revision = 0;
   late final Future<Object?> _loadFailure;
+  bool _startupConfirmed = true;
 
   @override
   AppPreferences build() {
@@ -32,12 +33,21 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (disposed) return null;
     final started = revision;
     try {
-      final storage = ref.read(platformServicesProvider).requirePreferenceReader();
+      final storage = ref
+          .read(platformServicesProvider)
+          .requirePreferenceReader();
+      final ({Map<String, dynamic> value, bool confirmed}) snapshot;
       if (storage is RustPreferenceStorage) {
         await ref.read(sharedCoreRuntimeProvider).initialize();
+        snapshot = await storage.readSnapshot();
+      } else {
+        snapshot = (value: await storage.read(), confirmed: true);
       }
-      final value = AppPreferences.decodeStored(await storage.read());
-      if (!disposed && started == revision) state = value;
+      final value = AppPreferences.decodeStored(snapshot.value);
+      if (!disposed && started == revision) {
+        _startupConfirmed = snapshot.confirmed;
+        state = value;
+      }
       return null;
     } on UnimplementedError catch (error) {
       return error;
@@ -55,7 +65,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     if (failure != null) throw failure;
   }
 
-  Future<bool> restoreRecentOnStartup() async {
+  Future<bool> restoreRecentOnStartup({VoidCallback? onUnconfirmed}) async {
     try {
       await ensureLoaded();
     } on PlatformException catch (failure) {
@@ -64,12 +74,17 @@ class AppPreferencesController extends Notifier<AppPreferences> {
         failure.message ?? '无法读取应用设置，请重新打开应用。',
       );
     }
-    return !disposed && state.restoreRecentVault;
+    if (disposed) return false;
+    if (!_startupConfirmed) onUnconfirmed?.call();
+    return state.restoreRecentVault;
   }
 
   Future<int> readClipboardLifetime() async {
     await ensureLoaded();
-    return state.clipboardSeconds;
+    final storage = ref
+        .read(platformServicesProvider)
+        .requirePreferenceReader();
+    return AppPreferences.decodeStored(await storage.read()).clipboardSeconds;
   }
 
   Future<BridgeSafeSavePolicy> readSavePolicy() async {
@@ -84,13 +99,10 @@ class AppPreferencesController extends Notifier<AppPreferences> {
     await ensureLoaded();
     final port = _storage;
     final started = ++revision;
-    final saved = await AppPreferences.confirmSave(
-      value,
-      isCurrent: () => !disposed && started == revision,
-      write: () => port.write(value.toMap()),
-      readBack: port.read,
-    );
+    final receipt = await port.write(value.toMap());
+    final saved = AppPreferences.decodeStored(receipt);
     if (!disposed && started == revision) {
+      _startupConfirmed = true;
       state = saved;
     }
     return saved;

@@ -1,7 +1,7 @@
 use crate::{
     api::{
         BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgePreferenceEffect,
-        BridgeReadError as Error,
+        BridgePreferenceReadPurpose, BridgePreferenceSnapshot, BridgeReadError as Error,
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
@@ -85,6 +85,17 @@ pub(crate) struct Presentation {
     presented: Option<Preferences>,
 }
 
+impl BridgePreferenceSnapshot {
+    pub(crate) fn for_read(self, purpose: BridgePreferenceReadPurpose) -> Result<Self, Error> {
+        match purpose {
+            BridgePreferenceReadPurpose::Clipboard if !self.confirmed => {
+                Err(Error::StorageUnavailable)
+            }
+            _ => Ok(self),
+        }
+    }
+}
+
 fn acknowledge(
     directory: &Path,
     effect: BridgePreferenceEffect,
@@ -108,11 +119,11 @@ impl Presentation {
     pub(crate) async fn flush(
         &mut self,
         directory: &Path,
-        apply: impl Fn(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
+        mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
-    ) -> Result<Preferences, Error> {
+    ) -> Result<BridgePreferenceSnapshot, Error> {
         use BridgePreferenceEffect::*;
         let mut failed = Vec::new();
         loop {
@@ -131,25 +142,64 @@ impl Presentation {
                     ClearLegacyNavigation => has_legacy_navigation,
                     Publish => false,
                 };
-                if supported && !apply(effect, value).await {
+                if (supported && !apply(effect, value).await)
+                    || acknowledge(directory, effect, sequence).is_err()
+                {
                     failed.push((effect, sequence));
-                } else {
-                    acknowledge(directory, effect, sequence)?;
                 }
                 continue;
             }
             if self.presented.as_ref() == Some(&value) {
-                return if stored.effects.pending().next().is_some() {
-                    Err(Error::StorageUnavailable)
-                } else {
-                    Ok(value)
-                };
+                return Ok(BridgePreferenceSnapshot {
+                    value,
+                    confirmed: stored.effects.pending().next().is_none(),
+                });
             }
             if presents_preferences && !apply(Publish, value.clone()).await {
-                return Err(Error::StorageUnavailable);
+                return Ok(BridgePreferenceSnapshot {
+                    value,
+                    confirmed: false,
+                });
             }
             self.presented = Some(value);
         }
+    }
+
+    pub(crate) async fn write(
+        &mut self,
+        directory: &Path,
+        expected: Preferences,
+        mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
+        manages_clipboard: bool,
+        presents_preferences: bool,
+        has_legacy_navigation: bool,
+    ) -> Result<Preferences, Error> {
+        // A failed write can have published the record before losing its receipt.
+        // Reconcile by reading it, never by submitting the change a second time.
+        let attempts = match save(directory, expected.clone()) {
+            Ok(_) => 2,
+            Err(Error::InvalidArgument) => return Err(Error::InvalidArgument),
+            Err(_) => 1,
+        };
+        for _ in 0..attempts {
+            let publication = self
+                .flush(
+                    directory,
+                    &mut apply,
+                    manages_clipboard,
+                    presents_preferences,
+                    has_legacy_navigation,
+                )
+                .await;
+            match publication {
+                Ok(publication) if publication.value != expected => {
+                    return Err(Error::StorageUnavailable);
+                }
+                Ok(publication) if publication.confirmed => return Ok(publication.value),
+                _ => {}
+            }
+        }
+        Err(Error::StorageUnavailable)
     }
 }
 
@@ -332,17 +382,28 @@ mod tests {
             observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(!matches!(effect, ClearClipboard)))
         };
+        let published =
+            block_on(Presentation::default().flush(path, first, true, true, true)).unwrap();
         assert!(matches!(
-            block_on(Presentation::default().flush(path, first, true, true, true)),
+            BridgePreferenceSnapshot {
+                value: published.value.clone(),
+                confirmed: published.confirmed,
+            }
+            .for_read(BridgePreferenceReadPurpose::Clipboard),
             Err(Error::StorageUnavailable)
         ));
+        let published = published.for_read(BridgePreferenceReadPurpose::Startup).unwrap();
+        assert!(!published.confirmed);
+        assert!(published.value == Preferences::default());
         assert!(observed.borrow().as_slice() == [ClearClipboard, ClearLegacyNavigation, Publish]);
         observed.borrow_mut().clear();
         let next = |effect, _| -> BoxFuture<'static, bool> {
             observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(true))
         };
-        assert!(block_on(Presentation::default().flush(path, next, true, true, true)).is_ok());
+        let published =
+            block_on(Presentation::default().flush(path, next, true, true, true)).unwrap();
+        assert!(published.confirmed);
         assert!(observed.borrow().as_slice() == [ClearClipboard, Publish]);
         assert!(
             read_stored(path)
@@ -353,6 +414,37 @@ mod tests {
                 .next()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn save_requires_confirmation_after_retrying_a_pending_effect() {
+        use BridgePreferenceEffect::*;
+        use futures::executor::block_on;
+        use std::cell::Cell;
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
+        let calls = Cell::new(0);
+        let apply = |effect, _| -> BoxFuture<'static, bool> {
+            if matches!(effect, ClearClipboard) {
+                calls.set(calls.get() + 1);
+            }
+            Box::pin(std::future::ready(!matches!(effect, ClearClipboard)))
+        };
+        let result = block_on(Presentation::default().write(
+            path,
+            Preferences::default(),
+            apply,
+            true,
+            true,
+            false,
+        ));
+        assert!(matches!(result, Err(Error::StorageUnavailable)));
+        assert_eq!(calls.get(), 2);
+        let stored = read_stored(path).unwrap().unwrap();
+        assert!(stored.value == Preferences::default());
+        assert_eq!(stored.effects.clear_clipboard, Some(1));
     }
 
     #[test]

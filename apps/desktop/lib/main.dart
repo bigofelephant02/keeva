@@ -1366,8 +1366,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final saved = await ref.read(appPreferencesProvider.notifier).save(next);
       return saved.toMap();
     }, onCloseRequested: requestWindowClose);
+    final preferences = ref.read(appPreferencesProvider.notifier);
     unawaited(openingFlow.restore(
-      readPreference: ref.read(appPreferencesProvider.notifier).restoreRecentOnStartup,
+      readPreference: () => preferences.restoreRecentOnStartup(
+        onUnconfirmed: () {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) showFileAccessToast('应用设置已读取，部分更改尚未应用。');
+          });
+          WidgetsBinding.instance.ensureVisualUpdate();
+        },
+      ),
       active: () => mounted,
       changed: () => setState(() {}),
       canReopen: canStartWindowEntryAction,

@@ -244,9 +244,10 @@ abstract class RustLibApi extends BaseApi {
 
   BridgePreferencePresentation crateApiBridgePreferencePresentationCreate();
 
-  Future<BridgeAppPreferences> crateApiBridgePreferencePresentationRead({
+  Future<BridgePreferenceSnapshot> crateApiBridgePreferencePresentationRead({
     required BridgePreferencePresentation that,
     required String directory,
+    required BridgePreferenceReadPurpose purpose,
     required FutureOr<String?> Function() legacy,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -2768,9 +2769,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<BridgeAppPreferences> crateApiBridgePreferencePresentationRead({
+  Future<BridgePreferenceSnapshot> crateApiBridgePreferencePresentationRead({
     required BridgePreferencePresentation that,
     required String directory,
+    required BridgePreferenceReadPurpose purpose,
     required FutureOr<String?> Function() legacy,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -2790,6 +2792,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             serializer,
           );
           sse_encode_String(directory, serializer);
+          sse_encode_bridge_preference_read_purpose(purpose, serializer);
           sse_encode_DartFn_Inputs__Output_opt_String_AnyhowException(
             legacy,
             serializer,
@@ -2809,13 +2812,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_bridge_app_preferences,
+          decodeSuccessData: sse_decode_bridge_preference_snapshot,
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiBridgePreferencePresentationReadConstMeta,
         argValues: [
           that,
           directory,
+          purpose,
           legacy,
           apply,
           managesClipboard,
@@ -2833,6 +2837,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: [
           "that",
           "directory",
+          "purpose",
           "legacy",
           "apply",
           "managesClipboard",
@@ -15163,6 +15168,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgePreferenceReadPurpose dco_decode_bridge_preference_read_purpose(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BridgePreferenceReadPurpose.values[raw as int];
+  }
+
+  @protected
+  BridgePreferenceSnapshot dco_decode_bridge_preference_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgePreferenceSnapshot(
+      value: dco_decode_bridge_app_preferences(arr[0]),
+      confirmed: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
   BridgeQuickUnlockConfirmation dco_decode_bridge_quick_unlock_confirmation(
     dynamic raw,
   ) {
@@ -18914,6 +18939,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       clipboard: var_clipboard,
       backups: var_backups,
     );
+  }
+
+  @protected
+  BridgePreferenceReadPurpose sse_decode_bridge_preference_read_purpose(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BridgePreferenceReadPurpose.values[inner];
+  }
+
+  @protected
+  BridgePreferenceSnapshot sse_decode_bridge_preference_snapshot(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_value = sse_decode_bridge_app_preferences(deserializer);
+    var var_confirmed = sse_decode_bool(deserializer);
+    return BridgePreferenceSnapshot(value: var_value, confirmed: var_confirmed);
   }
 
   @protected
@@ -23840,6 +23884,25 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_bridge_preference_read_purpose(
+    BridgePreferenceReadPurpose self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_preference_snapshot(
+    BridgePreferenceSnapshot self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_app_preferences(self.value, serializer);
+    sse_encode_bool(self.confirmed, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_quick_unlock_confirmation(
     BridgeQuickUnlockConfirmation self,
     SseSerializer serializer,
@@ -26068,8 +26131,9 @@ class BridgePreferencePresentationImpl extends RustOpaque
         .rust_arc_decrement_strong_count_BridgePreferencePresentationPtr,
   );
 
-  Future<BridgeAppPreferences> read({
+  Future<BridgePreferenceSnapshot> read({
     required String directory,
+    required BridgePreferenceReadPurpose purpose,
     required FutureOr<String?> Function() legacy,
     required FutureOr<bool> Function(
       BridgePreferenceEffect,
@@ -26082,6 +26146,7 @@ class BridgePreferencePresentationImpl extends RustOpaque
   }) => RustLib.instance.api.crateApiBridgePreferencePresentationRead(
     that: this,
     directory: directory,
+    purpose: purpose,
     legacy: legacy,
     apply: apply,
     managesClipboard: managesClipboard,

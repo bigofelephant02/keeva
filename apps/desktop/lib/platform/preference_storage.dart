@@ -9,6 +9,7 @@ abstract interface class PreferenceReader {
 }
 
 abstract interface class PreferenceStorage implements PreferenceReader {
+  /// Returns the confirmed result of the write workflow.
   Future<Map<String, dynamic>> write(Map<String, dynamic> value);
 }
 
@@ -99,15 +100,19 @@ class RustPreferenceStorage implements PreferenceStorage {
     'backupLimit': value.backupLimit,
   };
 
-  Future<Map<String, dynamic>> _request(
-    Future<core.BridgeAppPreferences> Function(
-      Future<bool> Function(core.BridgePreferenceEffect, core.BridgeAppPreferences),
-    ) execute,
+  Future<T> _request<T>(
+    Future<T> Function(
+      Future<bool> Function(
+        core.BridgePreferenceEffect,
+        core.BridgeAppPreferences,
+      ),
+    )
+    execute,
   ) async {
     Object? transportError;
     StackTrace? transportTrace;
     try {
-      final value = await execute((effect, value) async {
+      return await execute((effect, value) async {
         try {
           switch (effect) {
             case core.BridgePreferenceEffect.clearClipboard:
@@ -124,20 +129,33 @@ class RustPreferenceStorage implements PreferenceStorage {
           return false;
         }
       });
-      return _transport(value);
     } on core.BridgeReadError {
-      if (transportError != null) Error.throwWithStackTrace(transportError!, transportTrace!);
+      if (transportError != null)
+        Error.throwWithStackTrace(transportError!, transportTrace!);
       throw PlatformException(code: 'preferences', message: '无法确认应用设置，请重试。');
     }
   }
 
   @override
-  Future<Map<String, dynamic>> read() => _request((apply) async {
+  Future<Map<String, dynamic>> read() async {
+    final snapshot = await _readSnapshot(
+      core.BridgePreferenceReadPurpose.clipboard,
+    );
+    return snapshot.value;
+  }
+
+  Future<({Map<String, dynamic> value, bool confirmed})> readSnapshot() =>
+      _readSnapshot(core.BridgePreferenceReadPurpose.startup);
+
+  Future<({Map<String, dynamic> value, bool confirmed})> _readSnapshot(
+    core.BridgePreferenceReadPurpose purpose,
+  ) => _request((apply) async {
     Object? legacyFailure;
     StackTrace? legacyTrace;
     try {
-      return await _presentation.read(
+      final snapshot = await _presentation.read(
         directory: await directory(),
+        purpose: purpose,
         legacy: () async {
           try {
             return jsonEncode(await legacy.read());
@@ -152,15 +170,18 @@ class RustPreferenceStorage implements PreferenceStorage {
         presentsPreferences: publish != null,
         hasLegacyNavigation: clearLegacyNavigation != null,
       );
+      return (value: _transport(snapshot.value), confirmed: snapshot.confirmed);
     } on core.BridgeReadError {
-      if (legacyFailure != null) Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
+      if (legacyFailure != null)
+        Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
       rethrow;
     }
   });
 
   @override
-  Future<Map<String, dynamic>> write(Map<String, dynamic> value) =>
-      _request((apply) async => _presentation.write(
+  Future<Map<String, dynamic>> write(Map<String, dynamic> value) => _request(
+    (apply) async => _transport(
+      await _presentation.write(
         directory: await directory(),
         value: core.BridgeAppPreferences(
           appearance: value['appearance'] as String,
@@ -176,5 +197,7 @@ class RustPreferenceStorage implements PreferenceStorage {
         managesClipboard: clearClipboard != null,
         presentsPreferences: publish != null,
         hasLegacyNavigation: clearLegacyNavigation != null,
-      ));
+      ),
+    ),
+  );
 }

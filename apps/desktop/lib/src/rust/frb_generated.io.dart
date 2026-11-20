@@ -1142,6 +1142,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgePreferenceOptions dco_decode_bridge_preference_options(dynamic raw);
 
   @protected
+  BridgePreferenceReadPurpose dco_decode_bridge_preference_read_purpose(
+    dynamic raw,
+  );
+
+  @protected
+  BridgePreferenceSnapshot dco_decode_bridge_preference_snapshot(dynamic raw);
+
+  @protected
   BridgeQuickUnlockConfirmation dco_decode_bridge_quick_unlock_confirmation(
     dynamic raw,
   );
@@ -2689,6 +2697,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePreferenceOptions sse_decode_bridge_preference_options(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceReadPurpose sse_decode_bridge_preference_read_purpose(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgePreferenceSnapshot sse_decode_bridge_preference_snapshot(
     SseDeserializer deserializer,
   );
 
@@ -4983,6 +5001,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_preference_options(
     BridgePreferenceOptions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_preference_read_purpose(
+    BridgePreferenceReadPurpose self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_preference_snapshot(
+    BridgePreferenceSnapshot self,
     SseSerializer serializer,
   );
 

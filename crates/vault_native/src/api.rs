@@ -2269,6 +2269,17 @@ pub struct BridgeAppPreferencesUpdate {
     pub clear_legacy_navigation: bool,
 }
 
+pub struct BridgePreferenceSnapshot {
+    pub value: BridgeAppPreferences,
+    pub confirmed: bool,
+}
+
+#[derive(Clone, Copy)]
+pub enum BridgePreferenceReadPurpose {
+    Startup,
+    Clipboard,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BridgePreferenceEffect {
     ClearClipboard,
@@ -2294,12 +2305,13 @@ impl BridgePreferencePresentation {
     pub async fn read(
         &self,
         directory: String,
+        purpose: BridgePreferenceReadPurpose,
         legacy: impl Fn() -> DartFnFuture<Option<String>>,
         apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
-    ) -> Result<BridgeAppPreferences, BridgeReadError> {
+    ) -> Result<BridgePreferenceSnapshot, BridgeReadError> {
         let _command = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
@@ -2308,7 +2320,7 @@ impl BridgePreferencePresentation {
             super::app_preferences::load(directory, Some(&legacy))?
                 .ok_or(BridgeReadError::StorageUnavailable)?;
         }
-        presentation
+        let snapshot = presentation
             .flush(
                 directory,
                 apply,
@@ -2316,7 +2328,8 @@ impl BridgePreferencePresentation {
                 presents_preferences,
                 has_legacy_navigation,
             )
-            .await
+            .await?;
+        snapshot.for_read(purpose)
     }
 
     pub async fn write(
@@ -2331,10 +2344,10 @@ impl BridgePreferencePresentation {
         let _command = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
-        super::app_preferences::save(directory, value)?;
         presentation
-            .flush(
+            .write(
                 directory,
+                value,
                 apply,
                 manages_clipboard,
                 presents_preferences,
