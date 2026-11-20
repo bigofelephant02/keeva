@@ -561,6 +561,40 @@ void main() {
     expect(flow.restoring, isFalse);
   });
 
+  test('startup keeps manual recent opening available when preferences cannot be read', () async {
+    String? message;
+    final opened = <String>[];
+    final flow = _flow(
+      adopt: (_, _) {},
+      remember: (_) async {},
+      onRememberFailure: fail,
+      retainedSelection: () => null,
+      release: (_) async {},
+      choose: () async => null,
+      reopen: (id) async {
+        opened.add(id);
+        return _location(id);
+      },
+      readLastOpened: () async => 'synthetic-recent',
+      onOpenFailure: (failure) => message = (failure as PlatformFailure).message,
+    );
+
+    await flow.restore(
+      readPreference: () async => throw const PlatformFailure(
+        'preferences', '无法读取应用设置。',
+      ),
+      active: () => true,
+      changed: () {},
+      canReopen: () => true,
+    );
+
+    expect(message, '无法读取应用设置。');
+    expect(opened, isEmpty);
+    expect(flow.restoring, isFalse);
+    expect(await flow.requestRecent(flow.recentVaults.single.id), isTrue);
+    expect(opened, ['synthetic-recent']);
+  });
+
   test('a newer startup request supersedes pending startup restoration', () async {
     const latest = 'latest';
     final preference = Completer<bool>();

@@ -2413,15 +2413,16 @@ pub async fn run_recent_startup(
     if !is_current().await {
         return Revoked;
     }
-    let Some(enabled) = enabled else {
-        return PreferenceUnavailable;
-    };
+    // Listing recent vaults is independent of the automatic reopen setting.
     let history = history().await;
     if !is_current().await {
         return Revoked;
     }
     let Some(history) = history else {
         return HistoryUnavailable;
+    };
+    let Some(enabled) = enabled else {
+        return PreferenceUnavailable;
     };
     if enabled && let Some(reference) = history.into_iter().next() {
         let _ = reopen(reference).await;
