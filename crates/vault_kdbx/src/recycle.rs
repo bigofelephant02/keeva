@@ -28,6 +28,25 @@ pub(super) fn is_recycled(database: &Database, id: GroupId) -> bool {
     bin(database).is_some_and(|bin| under(database, id, bin))
 }
 
+pub(super) fn entry_count(database: &Database) -> Result<u64, CoreError> {
+    let recycle = bin(database).ok_or(CoreError::NotFound)?;
+    let mut groups = vec![recycle];
+    let mut entries = 0u64;
+    let mut visited = 0;
+    while let Some(id) = groups.pop() {
+        visited += 1;
+        if visited > 100_000 {
+            return Err(CoreError::ResourceLimit);
+        }
+        let group = database.group(id).ok_or(CoreError::Internal)?;
+        entries = entries
+            .checked_add(group.entry_ids().count() as u64)
+            .ok_or(CoreError::ResourceLimit)?;
+        groups.extend(group.group_ids());
+    }
+    Ok(entries)
+}
+
 // Only a direct child of the bin was moved there individually. For content
 // inside a recycled group, its current parent is still its original group.
 pub(super) fn entry_original_parent(entry: &EntryRef<'_>, bin: GroupId) -> Option<GroupId> {
@@ -617,6 +636,7 @@ mod tests {
     fn empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle() {
         let (original, parent, _, id) = fixture();
         let trashed = changed(&original, M::TrashGroup { id: &parent });
+        assert_eq!(entry_count(&trashed.database).unwrap(), 1);
         let recycle = bin(&trashed.database).unwrap().uuid().to_string();
         assert!(
             structure::stage(
@@ -629,6 +649,7 @@ mod tests {
             .is_err()
         );
         let empty = changed(&trashed, M::EmptyRecycleBin);
+        assert_eq!(entry_count(&empty.database).unwrap(), 0);
         assert!(empty.selected_entry(&id).is_err());
         assert_eq!(empty.database.iter_all_groups().count(), 2);
         assert_eq!(empty.database.deleted_objects.len(), 3);

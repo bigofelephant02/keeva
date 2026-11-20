@@ -23,6 +23,19 @@ pub enum RestorePlan {
 }
 
 impl CoreHost {
+    pub fn recycled_entry_count(
+        &self,
+        token: SessionToken,
+        expected_revision: u64,
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |document, revision| {
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
+            document.recycled_entry_count()
+        })
+    }
+
     pub fn plan_recycle_restore(
         &self,
         token: SessionToken,

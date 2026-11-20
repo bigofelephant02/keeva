@@ -4531,6 +4531,7 @@ class BridgeRecycleActionPlan {
   final String? destination;
   final String? restorePath;
   final bool restoreRoot;
+  final BigInt? recycledEntryCount;
 
   const BridgeRecycleActionPlan({
     required this.host,
@@ -4545,6 +4546,7 @@ class BridgeRecycleActionPlan {
     this.destination,
     this.restorePath,
     required this.restoreRoot,
+    this.recycledEntryCount,
   });
 
   @override
@@ -4560,7 +4562,8 @@ class BridgeRecycleActionPlan {
       group.hashCode ^
       destination.hashCode ^
       restorePath.hashCode ^
-      restoreRoot.hashCode;
+      restoreRoot.hashCode ^
+      recycledEntryCount.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -4578,7 +4581,8 @@ class BridgeRecycleActionPlan {
           group == other.group &&
           destination == other.destination &&
           restorePath == other.restorePath &&
-          restoreRoot == other.restoreRoot;
+          restoreRoot == other.restoreRoot &&
+          recycledEntryCount == other.recycledEntryCount;
 }
 
 enum BridgeRecycleFailureAction {

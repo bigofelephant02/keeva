@@ -15320,8 +15320,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeRecycleActionPlan dco_decode_bridge_recycle_action_plan(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
     return BridgeRecycleActionPlan(
       host: dco_decode_u_64(arr[0]),
       session: dco_decode_u_64(arr[1]),
@@ -15335,6 +15335,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       destination: dco_decode_opt_String(arr[9]),
       restorePath: dco_decode_opt_String(arr[10]),
       restoreRoot: dco_decode_bool(arr[11]),
+      recycledEntryCount: dco_decode_opt_box_autoadd_u_64(arr[12]),
     );
   }
 
@@ -19059,6 +19060,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_destination = sse_decode_opt_String(deserializer);
     var var_restorePath = sse_decode_opt_String(deserializer);
     var var_restoreRoot = sse_decode_bool(deserializer);
+    var var_recycledEntryCount = sse_decode_opt_box_autoadd_u_64(deserializer);
     return BridgeRecycleActionPlan(
       host: var_host,
       session: var_session,
@@ -19072,6 +19074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       destination: var_destination,
       restorePath: var_restorePath,
       restoreRoot: var_restoreRoot,
+      recycledEntryCount: var_recycledEntryCount,
     );
   }
 
@@ -23862,6 +23865,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.destination, serializer);
     sse_encode_opt_String(self.restorePath, serializer);
     sse_encode_bool(self.restoreRoot, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.recycledEntryCount, serializer);
   }
 
   @protected

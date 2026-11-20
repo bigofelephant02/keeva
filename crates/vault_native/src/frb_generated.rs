@@ -12651,6 +12651,7 @@ impl SseDecode for crate::api::BridgeRecycleActionPlan {
         let mut var_destination = <Option<String>>::sse_decode(deserializer);
         let mut var_restorePath = <Option<String>>::sse_decode(deserializer);
         let mut var_restoreRoot = <bool>::sse_decode(deserializer);
+        let mut var_recycledEntryCount = <Option<u64>>::sse_decode(deserializer);
         return crate::api::BridgeRecycleActionPlan {
             host: var_host,
             session: var_session,
@@ -12664,6 +12665,7 @@ impl SseDecode for crate::api::BridgeRecycleActionPlan {
             destination: var_destination,
             restore_path: var_restorePath,
             restore_root: var_restoreRoot,
+            recycled_entry_count: var_recycledEntryCount,
         };
     }
 }
@@ -17779,6 +17781,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeRecycleActionPlan {
             self.destination.into_into_dart().into_dart(),
             self.restore_path.into_into_dart().into_dart(),
             self.restore_root.into_into_dart().into_dart(),
+            self.recycled_entry_count.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -20967,6 +20970,7 @@ impl SseEncode for crate::api::BridgeRecycleActionPlan {
         <Option<String>>::sse_encode(self.destination, serializer);
         <Option<String>>::sse_encode(self.restore_path, serializer);
         <bool>::sse_encode(self.restore_root, serializer);
+        <Option<u64>>::sse_encode(self.recycled_entry_count, serializer);
     }
 }
 

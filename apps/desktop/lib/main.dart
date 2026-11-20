@@ -3410,7 +3410,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
       );
       if (plan == null || !currentAction()) return;
-      final confirmedRevision = plan.revision.toInt();
       final permanent = plan.action == BridgeRecycleAction.delete || plan.action == BridgeRecycleAction.empty;
       final restoring = plan.action == BridgeRecycleAction.restore;
       final restorePath = plan.restoreRoot ? '密码库根目录' : plan.restorePath;
@@ -3480,9 +3479,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           subject: intent == BridgeRecycleAction.empty ? null : itemTitle,
           label: label,
           emptyBin: intent == BridgeRecycleAction.empty,
-          recycledEntryCount: intent == BridgeRecycleAction.empty
-              ? groupList.recycledEntryCountAt(confirmedRevision)
-              : null,
+          recycledEntryCount: plan.recycledEntryCount?.toInt(),
           permanent: permanent,
           restoring: restoring,
           group: group != null,

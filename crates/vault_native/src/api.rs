@@ -3086,6 +3086,7 @@ pub struct BridgeRecycleActionPlan {
     pub destination: Option<String>,
     pub restore_path: Option<String>,
     pub restore_root: bool,
+    pub recycled_entry_count: Option<u64>,
 }
 
 pub enum BridgeRecyclePlanError {
@@ -3200,6 +3201,13 @@ pub async fn prepare_recycle_action(
         restore_root = restore.root;
         destination = restore.target_group;
     }
+    let recycled_entry_count = if effective == Empty {
+        let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
+        let token = vault_application::SessionToken { handle: session_handle, epoch };
+        Some(host.recycled_entry_count(token, revision).map_err(BridgeReadError::from)?)
+    } else {
+        None
+    };
     if !is_current().await {
         return Ok(None);
     }
@@ -3217,6 +3225,7 @@ pub async fn prepare_recycle_action(
         destination,
         restore_root,
         restore_path,
+        recycled_entry_count,
     }))
 }
 
