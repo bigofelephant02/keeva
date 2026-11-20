@@ -12,13 +12,12 @@ fn perform(
     high_risk: bool,
 ) -> Result<SaveStatus, Status> {
     use crate::mutation_admission::{Admission, with_mutation_scope};
-    let removals: Vec<_> = match &mutation {
-        VaultMutation::Batch { operations } => operations
-            .iter()
-            .filter_map(VaultMutation::recycle_removal)
-            .collect(),
-        _ => mutation.recycle_removal().into_iter().collect(),
+    let operations = match &mutation {
+        VaultMutation::Batch { operations } => *operations,
+        _ => std::slice::from_ref(&mutation),
     };
+    let removals: Vec<_> = operations.iter().filter_map(VaultMutation::recycle_removal).collect();
+    let restores: Vec<_> = operations.iter().filter_map(VaultMutation::recycle_restore).collect();
     let admission = match &mutation {
         VaultMutation::RestoreHistory { id, index, .. } => Admission::History {
             id: *id,
@@ -34,8 +33,9 @@ fn perform(
             Admission::Attachment { id: *id }
         }
         VaultMutation::EmptyRecycleBin => Admission::EmptyRecycleBin,
-        _ if !removals.is_empty() => Admission::RecycleRemoval {
-            targets: &removals,
+        _ if !removals.is_empty() || !restores.is_empty() => Admission::Recycle {
+            removals: &removals,
+            restores: &restores,
             high_risk,
         },
         _ if high_risk => Admission::HighRisk,

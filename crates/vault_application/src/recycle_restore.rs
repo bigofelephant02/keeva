@@ -23,6 +23,23 @@ pub enum RestorePlan {
 }
 
 impl CoreHost {
+    pub fn validate_recycle_restores(
+        &self,
+        token: SessionToken,
+        expected_revision: Option<u64>,
+        targets: &[vault_domain::RecycleRestore<'_>],
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |document, revision| {
+            if expected_revision.is_some_and(|expected| expected != revision) {
+                return Err(CoreError::Conflict);
+            }
+            for target in targets {
+                document.validate_recycle_restore(*target)?;
+            }
+            Ok(revision)
+        })
+    }
+
     pub fn validate_recycle_removals(
         &self,
         token: SessionToken,

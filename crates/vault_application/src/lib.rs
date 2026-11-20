@@ -155,6 +155,10 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
+    fn validate_recycle_restore(&self, _target: vault_domain::RecycleRestore<'_>) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn validate_move_target(&self, _target: &vault_domain::MoveTarget<'_>) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }

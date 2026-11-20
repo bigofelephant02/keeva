@@ -268,6 +268,13 @@ pub struct RecycleRemoval<'a> {
     pub permanent: bool,
 }
 
+#[derive(Clone, Copy)]
+pub struct RecycleRestore<'a> {
+    pub id: &'a str,
+    pub group: bool,
+    pub destination: Option<&'a str>,
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
@@ -369,6 +376,15 @@ pub enum VaultMutation<'a> {
 }
 
 impl<'a> VaultMutation<'a> {
+    pub fn recycle_restore(&self) -> Option<RecycleRestore<'a>> {
+        let (id, group, destination) = match *self {
+            Self::RestoreEntry { id, destination } => (id, false, destination),
+            Self::RestoreGroup { id, destination } => (id, true, destination),
+            _ => return None,
+        };
+        Some(RecycleRestore { id, group, destination })
+    }
+
     pub fn recycle_removal(&self) -> Option<RecycleRemoval<'a>> {
         let (id, group, permanent) = match self {
             Self::TrashEntry { id } => (*id, false, false),

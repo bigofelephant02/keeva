@@ -3475,10 +3475,8 @@ pub async fn prepare_recycle_action(
         restore_path,
         recycled_entry_count: None,
     };
-    if plan.action != Restore {
-        plan.recycled_entry_count = validate_recycle_plan_target(&plan)
-            .map_err(BridgeReadError::from)?;
-    }
+    plan.recycled_entry_count = validate_recycle_plan_target(&plan)
+        .map_err(BridgeReadError::from)?;
     Ok(Some(plan))
 }
 
@@ -3486,8 +3484,7 @@ fn validate_recycle_plan_target(
     plan: &BridgeRecycleActionPlan,
 ) -> Result<Option<u64>, vault_domain::CoreError> {
     use BridgeRecycleAction::*;
-    use vault_application::recycle_restore::{RestoreChoice, RestorePlan};
-    use vault_domain::{CoreError, RecycleRemoval};
+    use vault_domain::{CoreError, RecycleRemoval, RecycleRestore};
 
     let host = crate::hosts().get(plan.host)?;
     let token = vault_application::SessionToken { handle: plan.session, epoch: plan.epoch };
@@ -3507,16 +3504,11 @@ fn validate_recycle_plan_target(
             }])?;
         }
         Restore => {
-            let choice = plan.destination.as_deref().map_or(
-                RestoreChoice::Unselected,
-                RestoreChoice::Group,
-            );
-            if matches!(
-                host.plan_recycle_restore(token, plan.revision, id, plan.group, choice)?,
-                RestorePlan::ChooseDestination
-            ) {
-                return Err(CoreError::InvalidArgument);
-            }
+            host.validate_recycle_restores(token, Some(plan.revision), &[RecycleRestore {
+                id,
+                group: plan.group,
+                destination: plan.destination.as_deref(),
+            }])?;
         }
         Empty => unreachable!(),
     }

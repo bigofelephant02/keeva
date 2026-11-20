@@ -243,6 +243,7 @@ impl WorkspaceMutation {
         }
         let mut moves = Vec::new();
         let mut removals = Vec::new();
+        let mut restores = Vec::new();
         match &self {
             Self::Group(group) => match group_mutation(group).map_err(save_error)? {
                 VaultMutation::CreateGroup { parent, name } => {
@@ -260,7 +261,10 @@ impl WorkspaceMutation {
                     destination: parent,
                     group: true,
                 }),
-                mutation => removals.extend(mutation.recycle_removal()),
+                mutation => {
+                    removals.extend(mutation.recycle_removal());
+                    restores.extend(mutation.recycle_restore());
+                }
             },
             Self::Entries(entries) => {
                 for mutation in entry_operations(entries).map_err(save_error)? {
@@ -270,7 +274,10 @@ impl WorkspaceMutation {
                             destination: group,
                             group: false,
                         }),
-                        mutation => removals.extend(mutation.recycle_removal()),
+                        mutation => {
+                            removals.extend(mutation.recycle_removal());
+                            restores.extend(mutation.recycle_restore());
+                        }
                     }
                 }
             }
@@ -288,6 +295,12 @@ impl WorkspaceMutation {
         if !removals.is_empty() {
             let validate = || {
                 crate::hosts().get(scope.host)?.validate_recycle_removals(token, revision, &removals)
+            };
+            revision = Some(validate().map_err(|error| save_error(error.into()))?);
+        }
+        if !restores.is_empty() {
+            let validate = || {
+                crate::hosts().get(scope.host)?.validate_recycle_restores(token, revision, &restores)
             };
             revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }

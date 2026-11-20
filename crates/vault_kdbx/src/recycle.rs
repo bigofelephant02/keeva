@@ -130,7 +130,6 @@ pub(super) fn group_path(
     Ok(names.join("/"))
 }
 
-#[cfg(feature = "local-write")]
 fn restore_target(
     database: &Database,
     bin: GroupId,
@@ -153,6 +152,29 @@ fn restore_target(
         }
         _ => Err(CoreError::InvalidArgument),
     }
+}
+
+pub(super) fn restore_destination(
+    database: &Database,
+    target: vault_domain::RecycleRestore<'_>,
+) -> Result<GroupId, CoreError> {
+    let uuid = target.id.parse().map_err(|_| CoreError::InvalidArgument)?;
+    let (bin, original) = if target.group {
+        let id = GroupId::from_uuid(uuid);
+        let group = database.group(id).ok_or(CoreError::NotFound)?;
+        let bin = bin(database)
+            .filter(|bin| id != *bin && under(database, id, *bin))
+            .ok_or(CoreError::InvalidArgument)?;
+        (bin, group_original_parent(&group, bin))
+    } else {
+        let id = keepass::db::EntryId::from_uuid(uuid);
+        let entry = database.entry(id).ok_or(CoreError::NotFound)?;
+        let bin = bin(database)
+            .filter(|bin| under(database, entry.parent().id(), *bin))
+            .ok_or(CoreError::InvalidArgument)?;
+        (bin, entry_original_parent(&entry, bin))
+    };
+    restore_target(database, bin, original, target.destination)
 }
 pub(super) fn validate_removal(
     database: &Database,
@@ -221,21 +243,12 @@ pub(super) fn apply(
     match mutation {
         M::TrashEntry { id } | M::RestoreEntry { id, .. } | M::DeleteEntry { id } => {
             let id = EntryId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?);
-            let selected = database.entry(id).ok_or(CoreError::NotFound)?;
-            let recycled = is_recycled(database, selected.parent().id());
             let target = match mutation {
                 M::TrashEntry { .. } => ensure_bin(database)?,
-                M::RestoreEntry { destination, .. } => {
-                    let bin = bin(database)
-                        .filter(|_| recycled)
-                        .ok_or(CoreError::InvalidArgument)?;
-                    restore_target(
-                        database,
-                        bin,
-                        entry_original_parent(&selected, bin),
-                        destination,
-                    )?
-                }
+                M::RestoreEntry { id, destination } => restore_destination(
+                    database,
+                    vault_domain::RecycleRestore { id, group: false, destination },
+                )?,
                 M::DeleteEntry { .. } => {
                     if !database.delete_entry_permanently(id) {
                         return Err(CoreError::InvalidArgument);
@@ -252,21 +265,12 @@ pub(super) fn apply(
         }
         M::TrashGroup { id } | M::RestoreGroup { id, .. } | M::DeleteGroup { id } => {
             let id = GroupId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?);
-            let selected = database.group(id).ok_or(CoreError::NotFound)?;
-            let recycled = is_recycled(database, id);
             let target = match mutation {
                 M::TrashGroup { .. } => ensure_bin(database)?,
-                M::RestoreGroup { destination, .. } => {
-                    let bin = bin(database)
-                        .filter(|bin| recycled && *bin != id)
-                        .ok_or(CoreError::InvalidArgument)?;
-                    restore_target(
-                        database,
-                        bin,
-                        group_original_parent(&selected, bin),
-                        destination,
-                    )?
-                }
+                M::RestoreGroup { id, destination } => restore_destination(
+                    database,
+                    vault_domain::RecycleRestore { id, group: true, destination },
+                )?,
                 M::DeleteGroup { .. } => {
                     if !database.delete_group_permanently(id) {
                         return Err(CoreError::InvalidArgument);

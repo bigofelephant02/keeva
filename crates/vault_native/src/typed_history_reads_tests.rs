@@ -465,6 +465,56 @@ fn direct_removals_validate_before_authorization_and_capture_the_revision() {
 }
 
 #[test]
+fn direct_restore_requires_a_valid_destination_before_writer_acquisition() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind,
+        BridgeSaveError, BridgeWorkspaceMutation, run_workspace_mutation,
+    };
+    use crate::mutation_flow::WorkspaceMutation;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::with_recycle_state(true);
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: fixture.token.handle,
+        epoch: fixture.token.epoch,
+    };
+    let restore = |destination| BridgeEntryMutation {
+        kind: BridgeEntryMutationKind::Restore,
+        id: fixture.id.clone(),
+        target_group: destination,
+        tags: Vec::new(),
+    };
+    let result = futures::executor::block_on(run_workspace_mutation(
+        scope,
+        None,
+        BridgeWorkspaceMutation {
+            entries: Some(vec![restore(None)]),
+            group: None,
+            content: None,
+            recycle: None,
+            structural: None,
+            credential: None,
+            vault_settings: None,
+        },
+        Some("synthetic-selection".into()),
+        |_| panic!("restoring without a required destination must not request a writer"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to close"),
+        || panic!("invalid restore must not open a write scope"),
+        || panic!("no save policy needed"),
+        || panic!("no scope to close"),
+        || Box::pin(async { true }),
+        || Box::pin(async { true }),
+    ));
+    assert_eq!(result.save_error, Some(BridgeSaveError::InvalidArgument));
+    assert!(result.accepted.is_none());
+    let root = fixture.host.groups(fixture.token, 0, 1).unwrap().groups.remove(0);
+    let restore = WorkspaceMutation::Entries(vec![restore(Some(root.id))]);
+    assert!(matches!(restore.prepare(scope, None), Ok((_, Some(0)))));
+}
+
+#[test]
 fn group_name_edits_validate_target_and_revision_before_write_authority() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,
