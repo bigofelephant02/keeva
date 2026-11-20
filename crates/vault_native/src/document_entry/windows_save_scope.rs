@@ -259,7 +259,7 @@ pub(super) fn commit_recovered_save(
     publication: &ActivePublication,
     observed: vault_application::storage::EncryptedSnapshot,
     read_draft: impl FnOnce() -> Result<vault_application::save::RecoveryBlob, crate::Status>,
-) -> Result<Option<vault_application::storage::StorageVersion>, crate::Status> {
+) -> Result<vault_application::storage::StorageVersion, crate::Status> {
     let mut committed_version = None;
     let phase = crate::safe_save_flow::commit_recovery(
         host,
@@ -275,7 +275,8 @@ pub(super) fn commit_recovered_save(
             Ok(receipt)
         },
     )?;
-    Ok(committed_version.filter(|_| phase == vault_application::save::SavePhase::Clean))
+    crate::safe_save_flow::require_confirmed_commit(phase)?;
+    committed_version.ok_or(crate::Status::CommitUncertain)
 }
 
 // Keep existing-vault replacement in synthetic acceptance builds until Windows F2 passes.
@@ -361,7 +362,7 @@ pub(super) fn save_recovered_revision(
         |_| Ok(()),
         |_, encrypted| backup(encrypted),
         || {
-            published_version = commit_recovered_save(
+            published_version = Some(commit_recovered_save(
                 flow,
                 &host,
                 name,
@@ -369,13 +370,15 @@ pub(super) fn save_recovered_revision(
                 publication,
                 observe()?,
                 read_draft,
-            )?;
+            )?);
             Ok(())
         },
     )?;
     let state = match confirmed {
         Some(state) => state,
-        None => host.save_status(flow.binding)?,
+        None => host
+            .save_status(flow.binding)
+            .map_err(|_| crate::Status::CommitUncertain)?,
     };
     Ok((state, published_version))
 }
@@ -881,6 +884,7 @@ pub(crate) fn save_from_request(
     policy: &crate::api::BridgeSafeSavePolicy,
     revision: u64,
 ) -> Result<vault_application::save::SaveStatus, crate::Status> {
+    crate::safe_save_flow::validate_backup_retention(policy.retention_limit)?;
     let scope = registered(request)?;
     let id = crate::windows_recovery::recovery_id_for_checked_path(&scope.path)?;
     let recovery = vault_storage::windows_recovery::RecoveryDirectory {

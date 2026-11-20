@@ -207,8 +207,8 @@ pub(crate) fn with_mutation_scope<T: Send>(
     ) -> Result<(SavePlan, T), CoreError>
     + Send,
 ) -> Result<(SaveStatus, T), Status> {
-    if policy.is_some_and(|p| !(1..=100).contains(&p.retention_limit)) {
-        return Err(Status::InvalidArgument);
+    if let Some(policy) = policy {
+        crate::safe_save_flow::validate_backup_retention(policy.retention_limit)?;
     }
     let host = crate::hosts().get(request.host_handle)?;
     let token = vault_application::SessionToken {

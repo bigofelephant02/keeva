@@ -7,6 +7,24 @@ use vault_application::{
 };
 use vault_domain::CoreError;
 
+pub(crate) fn validate_backup_retention(limit: u32) -> Result<(), Status> {
+    if !(1..=100).contains(&limit) {
+        return Err(Status::InvalidArgument);
+    }
+    Ok(())
+}
+
+/// Only a confirmed publication permits a success receipt. Both transports
+/// carry the same recovery or conflict result up to the save coordinator.
+pub(crate) fn require_confirmed_commit(phase: SavePhase) -> Result<(), Status> {
+    match phase {
+        SavePhase::Clean => Ok(()),
+        SavePhase::Conflict => Err(Status::Conflict),
+        SavePhase::Uncertain => Err(Status::CommitUncertain),
+        _ => Err(Status::RecoveryRequired),
+    }
+}
+
 pub(crate) fn commit_recovery(
     host: &CoreHost,
     token: SessionToken,
@@ -106,5 +124,22 @@ pub(crate) fn base_error(error: CoreError) -> Status {
         Status::ExternalModification
     } else {
         Status::from(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failed_publication_keeps_its_recovery_outcome() {
+        assert_eq!(require_confirmed_commit(SavePhase::Clean), Ok(()));
+        for (phase, failure) in [
+            (SavePhase::Conflict, Status::Conflict),
+            (SavePhase::Uncertain, Status::CommitUncertain),
+            (SavePhase::RecoveryRequired, Status::RecoveryRequired),
+        ] {
+            assert_eq!(require_confirmed_commit(phase), Err(failure));
+        }
     }
 }

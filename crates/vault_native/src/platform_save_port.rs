@@ -343,9 +343,7 @@ fn finish(
 }
 
 fn requested_scopes(policy: &crate::api::BridgeSafeSavePolicy) -> Result<u32, Status> {
-    if !(1..=100).contains(&policy.retention_limit) {
-        return Err(Status::InvalidArgument);
-    }
+    crate::safe_save_flow::validate_backup_retention(policy.retention_limit)?;
     Ok(if policy.automatic_enabled { 7 } else { 3 })
 }
 fn exact_registration(

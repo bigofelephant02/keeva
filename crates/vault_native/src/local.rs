@@ -1136,12 +1136,10 @@ fn save_scoped(
             original.commit(&c.file, &c.name, encrypted, version)
         },
     )?;
-    match phase {
-        SavePhase::Clean => Ok(()),
-        SavePhase::Uncertain => Err(Status::CommitUncertain),
-        SavePhase::Conflict => Err(Status::Conflict),
-        _ => Err(original.fence.error(Status::RecoveryRequired)),
-    }
+    crate::safe_save_flow::require_confirmed_commit(phase).map_err(|error| match error {
+        Status::RecoveryRequired => original.fence.error(error),
+        _ => error,
+    })
 }
 
 /// # Safety
