@@ -452,6 +452,25 @@ impl<D: Directory> Transaction<D> {
         self.recover_inner(name, None)
     }
 
+    /// Clear an intent only after confirming that its candidate is already at
+    /// the target. Retirement never publishes or restores the selected file.
+    #[cfg(all(unix, feature = "authorized-storage"))]
+    pub(crate) fn settle_published(&self, name: &str, expected: &[u8]) -> Result<(), StorageError> {
+        let paths = self.directory.paths(name)?;
+        let _lock = self.directory.lock(&paths.lock)?;
+        let current = self.directory.load(&paths.target, MAX_SNAPSHOT_BYTES)?
+            .filter(|file| file.bytes.as_slice() == expected)
+            .ok_or(StorageError::ExternalModification)?;
+        let Some(journal) = self.directory.load(&paths.intent, JOURNAL_BYTES)? else {
+            return Ok(());
+        };
+        let intent = Intent::decode(&journal.bytes)?;
+        if intent.scope != paths.scope || intent.new != current.stamp.hash {
+            return Err(StorageError::Conflict);
+        }
+        self.cleanup(&paths)
+    }
+
     /// Repair just the name displaced by an interrupted Win32 publication.
     /// Keep the intent for the ordinary authenticated recovery to reconcile.
     #[cfg(all(windows, feature = "windows-transaction"))]

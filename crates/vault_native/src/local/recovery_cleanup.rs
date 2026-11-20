@@ -112,7 +112,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let original = unsafe { OriginalScope::borrow(v.borrowed())? };
     let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
     let file = original.bind_new(id, &call.reg.name)?;
-    let before = original.read(&file, &call.reg.name).map_err(storage)?;
+    let before = original.read_for_retirement(&file, &call.reg.name).map_err(storage)?;
     call.reg
         .host
         .check_recovery_retirement_original(call.ticket, &before.bytes)
@@ -128,7 +128,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
         Err(StorageError::NotFound) => None,
         Err(e) => return Err(rfence.error(storage(e))),
     };
-    original.recover(&file, &call.reg.name).map_err(storage)?;
+    original.settle_published(&file, &call.reg.name, &before.bytes).map_err(storage)?;
     if original.read(&file, &call.reg.name).map_err(storage)?.bytes != before.bytes {
         return Err(Status::Conflict);
     }

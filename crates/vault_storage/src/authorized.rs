@@ -81,6 +81,14 @@ impl AuthorizedFileProvider<'_> {
     pub fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         self.inner.recover(name)
     }
+
+    pub fn read_for_retirement(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
+        self.inner.read_snapshot_checked(name, true, |_, _| Ok(()))
+    }
+
+    pub fn settle_published(&self, name: &str, expected: &[u8]) -> Result<(), StorageError> {
+        self.inner.settle_published(name, expected)
+    }
     /// Same candidate, create-only reconciliation. Never restores an old target.
     pub fn recover_create_only(
         &self,

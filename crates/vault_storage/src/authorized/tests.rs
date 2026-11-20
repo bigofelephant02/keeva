@@ -275,6 +275,41 @@ fn actual_permission_error_observed_without_reentering_authority() {
 }
 
 #[test]
+fn retirement_settles_only_a_published_candidate_and_never_restores_a_missing_target() {
+    for (stage, remove_target) in [
+        (Stage::Published, false),
+        (Stage::BeforePublish, false),
+        (Stage::Published, true),
+    ] {
+        let (dir, descriptor, fence) = setup();
+        let state = AuthorizedFileState::new(descriptor.as_fd(), NAME, &fence).unwrap();
+        let provider = state.bind(descriptor.as_fd(), &fence).unwrap();
+        let version = provider.commit(NAME, b"old", None).unwrap();
+        assert!(provider.inner.commit_with_hook(NAME, b"new", Some(version), |point| {
+            if point == stage { Err(injected()) } else { Ok(()) }
+        }).is_err());
+        let target = dir.path().join(NAME);
+        let intent = dir.path().join(Paths::authorized(NAME).unwrap().intent);
+        assert!(intent.exists());
+        let observed = provider.read_for_retirement(NAME).unwrap().bytes;
+        if remove_target {
+            fs::remove_file(&target).unwrap();
+            assert_eq!(provider.settle_published(NAME, &observed), Err(StorageError::ExternalModification));
+            assert!(!target.exists());
+            assert!(intent.exists());
+        } else if stage == Stage::BeforePublish {
+            assert_eq!(provider.settle_published(NAME, &observed), Err(StorageError::Conflict));
+            assert_eq!(fs::read(&target).unwrap(), b"old");
+            assert!(intent.exists());
+        } else {
+            provider.settle_published(NAME, &observed).unwrap();
+            assert_eq!(provider.read_snapshot(NAME).unwrap().bytes, b"new");
+            assert!(!intent.exists());
+        }
+    }
+}
+
+#[test]
 fn revocation_at_publication_boundaries_keeps_uncertainty_and_recovery() {
     for stage in [Stage::BeforePublish, Stage::Published] {
         let (dir, descriptor, fence) = setup();

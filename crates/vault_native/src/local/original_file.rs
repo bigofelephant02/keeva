@@ -137,6 +137,35 @@ impl<'a> OriginalScope<'a> {
         Ok(())
     }
 
+    pub(super) fn read_for_retirement(
+        &self,
+        file: &OriginalFile,
+        name: &str,
+    ) -> Result<EncryptedSnapshot, StorageError> {
+        self.verify(file)?;
+        match (&self.transport, file) {
+            (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) => {
+                state.bind(*fd, &self.fence)?.read_for_retirement(name)
+            }
+            _ => self.read(file, name),
+        }
+    }
+
+    pub(super) fn settle_published(
+        &self,
+        file: &OriginalFile,
+        name: &str,
+        expected: &[u8],
+    ) -> Result<(), StorageError> {
+        self.verify(file)?;
+        if let (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) =
+            (&self.transport, file)
+        {
+            state.bind(*fd, &self.fence)?.settle_published(name, expected)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn commit(
         &self,
         file: &OriginalFile,
