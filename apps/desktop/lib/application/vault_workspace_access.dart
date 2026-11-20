@@ -1,3 +1,4 @@
+import '../bridge/editing_authorization.dart' show WorkspaceGrantPort;
 import 'dart:async';
 
 import '../platform/vault_navigation_store.dart';
@@ -408,61 +409,76 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
 
 
 
-  Future<T?> withStagedEntryAttachment<T>(
-    String id,
-    int revision, {
+  Future<bool> addStagedEntryAttachment(
+    String entry, int revision, {
     required bool Function() isSelected,
-    required Future<T?> Function(Future<int> Function() accept) use,
-    void Function(int revision)? onAccepted,
+    required Future<void> Function(int) save,
+    required void Function(int) onAccepted,
+    required Future<bool> Function(core.BridgeMutationRetryNotice) confirmRetry,
   }) async {
-    bool current() => active && isSelected();
-    if (!current()) return null;
-    final access = requireAttachmentWriteAccess(_requireWriteAccess()());
-    final owner = core.BridgeAttachmentHandoff();
+    final writer = requireAttachmentWriteAccess(_requireWriteAccess()());
     AttachmentStagingAccess? staging;
-    final targetSession = session;
-    Future<void> retire() => closeAttachmentHandoff(
-      owner,
-      staging: staging,
-      session: targetSession,
-      close: () => closeWriteAccess(targetSession, access),
-    );
-    try {
-      final grant = await access.attachmentStaging(session);
-      staging = grant;
-      if (!current()) return null;
-      final attachment = await stageDraftAttachment(
-        access: grant,
-        isCurrent: current,
-        owner: owner,
-      );
-      if (attachment == null || !current()) return null;
-      final token = attachment.token!;
-      return await use(() async {
-        final accepted = await attachmentHandoff((transport) => owner.accept(
-          token: token,
-          apply: () async {
-            BigInt? result;
-            await transport(() async {
-              final value = await addEntryAttachment(
-                session, revision, id, token,
-                scope: SafeWriteScope(request: grant.request), isCurrent: current,
-              );
-              result = BigInt.from(value);
-            });
-            return result;
-          },
-        ));
-        if (accepted == null) {
-          throw PlatformException(code: 'core_4', message: '操作已失效，请重试');
-        }
-        if (current()) onAccepted?.call(accepted.toInt());
-        await retire();
-        return accepted.toInt();
-      });
-    } finally {
-      await retire();
+    Object? platformFailure;
+    (Object, StackTrace)? presentationFailure;
+    String code(Object error) {
+      platformFailure = error;
+      return error is PlatformException ? error.code : error is UnimplementedError ? 'unavailable' : 'unknown';
     }
+    final result = await core.addStagedEntryAttachment(
+      scope: attachmentRetirementScope(session), entry: entry, revision: BigInt.from(revision),
+      current: () => active && isSelected(),
+      open: () async {
+        try {
+          staging = await writer.attachmentStaging(session);
+          return core.BridgeSaveScopeReply(request: staging!.request);
+        } catch (error) { return core.BridgeSaveScopeReply(failure: code(error)); }
+      },
+      select: () async {
+        try {
+          final raw = await staging!.select();
+          if (raw == null) return const core.BridgeAttachmentPickReply();
+          final name = raw['name'], bytes = raw['bytes'], token = raw['token'];
+          return core.BridgeAttachmentPickReply(item: core.BridgeStagedAttachment(
+            name: name is String ? name : null, token: token is String ? token : null,
+            bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
+          ));
+        } catch (error) { return core.BridgeAttachmentPickReply(failure: code(error)); }
+      },
+      close: () async {
+        try { await closeWriteAccess(session, writer); return true; }
+        catch (_) { return false; }
+      },
+      accepted: (value) {
+        try {
+          onAccepted(value.toInt());
+        } catch (error, trace) {
+          presentationFailure ??= (error, trace);
+        }
+      },
+      save: (value) async {
+        try { await save(value.toInt()); return null; }
+        catch (error) { return code(error); }
+      },
+      confirmRetry: (notice) async {
+        try {
+          return await confirmRetry(notice);
+        } catch (error, trace) {
+          presentationFailure ??= (error, trace);
+          return false;
+        }
+      },
+    );
+    if (result.failure case final issue?) {
+      final cause = platformFailure;
+      if (cause is PlatformException && cause.code == issue || cause is UnimplementedError && issue == 'unavailable') throw cause!;
+      throw PlatformException(code: issue, message: '暂时无法完成附件修改，请检查文件权限和密码库状态。');
+    }
+    // Rust has now completed retirement or reported its failure. A failed
+    // view callback must never unwind across the Rust attachment owner.
+    if (presentationFailure case (final error, final trace)) {
+      Error.throwWithStackTrace(error, trace);
+    }
+    return result.changed;
   }
 
   Future<int> _mutateHistory(
@@ -599,6 +615,62 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       if (current()) onAccepted?.call(revision);
       return revision;
     });
+  }
+
+  Future<bool> runAttachmentChange(
+    int revision, {
+    required bool Function() isCommandCurrent,
+    required void Function(core.BridgeSessionWriteState) observe,
+    required Future<void> Function(int) saveRevision,
+    required Future<bool?> Function() submit,
+  }) async {
+    final grants = WorkspaceGrantPort(editingGrant, session);
+    bool current() => active && isCommandCurrent();
+    (Object, StackTrace)? failure;
+    try {
+      final outcome = await core.runAttachmentChange(
+        scope: core.BridgeEditingSessionIdentity(host: BigInt.from(session.host),
+            session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch)),
+        revision: BigInt.from(revision),
+        selection: editingGrant == null ? null : session.selection,
+        selectGrant: grants.select, adoptGrant: grants.adopt, closeGrant: grants.close,
+        isCurrent: current,
+        observe: (state) {
+          if (!current()) return false;
+          observe(state);
+          return true;
+        },
+        save: (accepted) async {
+          try {
+            await saveRevision(accepted.toInt());
+            return core.BridgeSubmittedSaveResult.complete;
+          } catch (error, trace) {
+            failure = (error, trace);
+            return core.BridgeSubmittedSaveResult.failed;
+          }
+        },
+        submit: () async {
+          try {
+            return await submit() == true ? core.BridgeAttachmentChangeOutcome.changed
+                : core.BridgeAttachmentChangeOutcome.cancelled;
+          } catch (error, trace) {
+            failure = (error, trace);
+            return core.BridgeAttachmentChangeOutcome.changeFailed;
+          }
+        },
+      );
+      switch (outcome) {
+        case core.BridgeAttachmentChangeOutcome.changed: return true;
+        case core.BridgeAttachmentChangeOutcome.cancelled: return false;
+        case core.BridgeAttachmentChangeOutcome.saveFailed:
+        case core.BridgeAttachmentChangeOutcome.changeFailed:
+          if (failure case (final error, final trace)) Error.throwWithStackTrace(error, trace);
+          throw PlatformException(code: 'core_15', message: '无法确认附件操作结果，请重新打开密码库核对。');
+      }
+    } on core.BridgeWorkspaceGrantError catch (error) {
+      if (error == core.BridgeWorkspaceGrantError.unavailable && grants.unavailable != null) throw grants.unavailable!;
+      throw workspaceGrantException(error, '条目已改变，请刷新附件列表后重试。');
+    }
   }
 
   Future<int> _authorizeMutation(

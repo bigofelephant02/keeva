@@ -231,6 +231,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs__Output_bool_AnyhowException(dynamic raw);
 
   @protected
+  FutureOr<BridgeAttachmentChangeOutcome> Function()
+  dco_decode_DartFn_Inputs__Output_bridge_attachment_change_outcome_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
+  FutureOr<BridgeAttachmentPickReply> Function()
+  dco_decode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeBackupLocationReply> Function()
   dco_decode_DartFn_Inputs__Output_bridge_backup_location_reply_AnyhowException(
     dynamic raw,
@@ -436,6 +448,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_DartFn_Inputs_u_64_Output_bridge_submitted_save_result_AnyhowException(
     dynamic raw,
   );
+
+  @protected
+  FutureOr<String?> Function(BigInt)
+  dco_decode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(dynamic raw);
 
   @protected
   FutureOr<BridgeRecycleRestoreChoice?> Function(BigInt)
@@ -754,6 +770,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeAppPreferences dco_decode_bridge_app_preferences(dynamic raw);
 
   @protected
+  BridgeAttachmentChangeOutcome dco_decode_bridge_attachment_change_outcome(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeAttachmentChangeReply dco_decode_bridge_attachment_change_reply(
+    dynamic raw,
+  );
+
+  @protected
   BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
     dynamic raw,
   );
@@ -770,6 +796,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw);
+
+  @protected
+  BridgeAttachmentPickReply dco_decode_bridge_attachment_pick_reply(
+    dynamic raw,
+  );
 
   @protected
   BridgeAttachmentRetirementScope dco_decode_bridge_attachment_retirement_scope(
@@ -2083,6 +2114,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeAttachmentChangeOutcome sse_decode_bridge_attachment_change_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeAttachmentChangeReply sse_decode_bridge_attachment_change_reply(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeAttachmentExportError sse_decode_bridge_attachment_export_error(
     SseDeserializer deserializer,
   );
@@ -2099,6 +2140,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeAttachmentPage sse_decode_bridge_attachment_page(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeAttachmentPickReply sse_decode_bridge_attachment_pick_reply(
     SseDeserializer deserializer,
   );
 
@@ -3407,6 +3453,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_bridge_attachment_change_outcome_AnyhowException(
+    FutureOr<BridgeAttachmentChangeOutcome> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
+    FutureOr<BridgeAttachmentPickReply> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_bridge_backup_location_reply_AnyhowException(
     FutureOr<BridgeBackupLocationReply> Function() self,
     SseSerializer serializer,
@@ -3646,6 +3706,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs_u_64_Output_bridge_submitted_save_result_AnyhowException(
     FutureOr<BridgeSubmittedSaveResult> Function(BigInt) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(
+    FutureOr<String?> Function(BigInt) self,
     SseSerializer serializer,
   );
 
@@ -4087,6 +4153,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_attachment_change_outcome(
+    BridgeAttachmentChangeOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_attachment_change_reply(
+    BridgeAttachmentChangeReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_attachment_export_error(
     BridgeAttachmentExportError self,
     SseSerializer serializer,
@@ -4107,6 +4185,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_attachment_page(
     BridgeAttachmentPage self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_attachment_pick_reply(
+    BridgeAttachmentPickReply self,
     SseSerializer serializer,
   );
 

@@ -127,30 +127,3 @@ Future<WorkspaceCommitReceipt> _commitEntryWorkspace(
     throw _unconfirmed();
   }
 }
-
-Future<int> addEntryAttachment(
-  BridgeUnlockState session,
-  int expectedRevision,
-  String id,
-  String attachmentToken, {
-  required SafeWriteScope scope,
-  required bool Function() isCurrent,
-}) async {
-  final receipt = await _commitEntryWorkspace(
-    session,
-    submit: () => frb.commitEntryWorkspace(
-      request: scope.request,
-      expectedRevision: BigInt.from(expectedRevision),
-      workspace: frb.BridgeEntryWorkspace(
-        id: id,
-        fields: const [],
-        removeAttachments: const [],
-        attachmentTokens: [attachmentToken],
-      ),
-    ),
-    scope: scope,
-    isCurrent: isCurrent,
-  );
-  return receipt.revision;
-}
-

@@ -112,6 +112,11 @@ Future<frb.BridgeWorkspaceWriteGrant> prepareWorkspaceMutation(
     );
   } on frb.BridgeWorkspaceGrantError catch (error) {
     if (error == frb.BridgeWorkspaceGrantError.unavailable && ports.unavailable != null) throw ports.unavailable!;
+    throw workspaceGrantException(error, conflictMessage);
+  }
+}
+
+PlatformException workspaceGrantException(frb.BridgeWorkspaceGrantError error, String conflictMessage) {
     final (code, message) = switch (error) {
       frb.BridgeWorkspaceGrantError.denied => ('save_authorization', '尚未获得保存权限，修改已保留。'),
       frb.BridgeWorkspaceGrantError.revoked => ('core_4', '密码库状态已改变，请重新打开'),
@@ -121,8 +126,7 @@ Future<frb.BridgeWorkspaceWriteGrant> prepareWorkspaceMutation(
       frb.BridgeWorkspaceGrantError.unavailable => ('save_scope_unavailable', '暂时无法访问文件，请检查文件夹权限。'),
       frb.BridgeWorkspaceGrantError.uncertain => ('save_grant_unconfirmed', '无法确认保存授权，请重新打开密码库后核对。'),
     };
-    throw PlatformException(code: code, message: message);
-  }
+    return PlatformException(code: code, message: message);
 }
 
 

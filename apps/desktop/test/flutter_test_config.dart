@@ -3327,6 +3327,74 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeAttachmentChangeReply> crateApiAddStagedEntryAttachment({
+    required frb.BridgeAttachmentRetirementScope scope,
+    required String entry,
+    required BigInt revision,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<frb.BridgeAttachmentPickReply> Function() select,
+    required FutureOr<bool> Function() close,
+    required FutureOr<void> Function(BigInt) accepted,
+    required FutureOr<String?> Function(BigInt) save,
+    required FutureOr<bool> Function(frb.BridgeMutationRetryNotice) confirmRetry,
+    required FutureOr<bool> Function() current,
+  }) async {
+    final writer = await open();
+    String? issue = writer.failure;
+    BigInt? version;
+    try {
+      if (issue == null && await current()) {
+        final pick = await select();
+        issue = pick.failure;
+        if (pick.item?.token case final token? when await current()) {
+          final commit = await crateApiCommitEntryWorkspace(
+            request: writer.request!, expectedRevision: revision,
+            workspace: frb.BridgeEntryWorkspace(id: entry, fields: const [], removeAttachments: const [], attachmentTokens: [token]),
+          );
+          version = commit.state.revision;
+          await accepted(version);
+        }
+      }
+    } finally {
+      if (!await close()) issue = 'attachment_unavailable';
+    }
+    if (issue == null && version != null && await current()) issue = await save(version);
+    return frb.BridgeAttachmentChangeReply(changed: version != null && issue == null, failure: issue);
+  }
+
+  @override
+  Future<frb.BridgeAttachmentChangeOutcome> crateApiRunAttachmentChange({
+    required frb.BridgeEditingSessionIdentity scope,
+    required BigInt revision,
+    String? selection,
+    required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
+    required FutureOr<frb.BridgeSubmittedSaveResult> Function(BigInt) save,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeAttachmentChangeOutcome> Function() submit,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    final outcome = await crateApiFinishSubmittedSave(scope: scope, workspaceAvailable: true,
+        expectedRevision: revision, observe: observe, save: save, conflict: () => false, isCurrent: isCurrent);
+    if (outcome == frb.BridgeSubmittedSaveResult.cancelled) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    if (outcome != frb.BridgeSubmittedSaveResult.complete) return frb.BridgeAttachmentChangeOutcome.saveFailed;
+    try {
+      await crateApiPrepareWorkspaceMutation(hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+          expectedRevision: revision, requireClean: true, selection: selection, selectGrant: selectGrant,
+          adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: isCurrent);
+    } on frb.BridgeWorkspaceGrantError catch (error) {
+      if (error == frb.BridgeWorkspaceGrantError.revoked || error == frb.BridgeWorkspaceGrantError.denied) {
+        return frb.BridgeAttachmentChangeOutcome.cancelled;
+      }
+      rethrow;
+    }
+    if (!await isCurrent()) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    final result = await submit();
+    return await isCurrent() ? result : frb.BridgeAttachmentChangeOutcome.cancelled;
+  }
+
+  @override
   Future<frb.BridgeWorkspaceWriteGrant> crateApiPrepareWorkspaceMutation({
     required BigInt hostHandle,
     required BigInt sessionHandle,

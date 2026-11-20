@@ -2814,32 +2814,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return '当前密码库无法安全保存到原文件。';
   }
 
-  Future<void> saveSubmittedChangesForTask(
-    BridgeUnlockState current,
-    int observedRevision,
-    bool Function() isCurrent,
-  ) async {
-    final access = workspaceAccess;
-    bool stillCurrent() =>
-        isCurrent() && identical(current, token) && identical(workspaceAccess, access);
-    if (access == null || !stillCurrent())
-      throw PlatformException(code: 'core_4', message: '请重新解锁密码库');
-    final finished = await sessionController.finishSubmittedChanges(
-      isCurrent: stillCurrent,
-      expectedRevision: observedRevision,
-      onObserved: observeWriteState,
-      saveRevision: (revision) async {
-        await saveBoundSession(
-          current,
-          expectedRevision: revision,
-          isCommandCurrent: stillCurrent,
-        );
-        return stillCurrent();
-      },
-    );
-    if (!finished) throw PlatformException(code: 'core_4', message: '操作已失效');
-  }
-
   Future<bool> confirmConflictExitForWindow(bool Function() isCurrent) async {
     BuildContext? opened;
     try {
@@ -3904,107 +3878,55 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   ) async {
     final workspace = workspaceAccess;
     if (workspace == null || !isCurrent()) return null;
-    final receipt = AcceptedMutationSaveCoordinator();
-    final state = await workspace.credentialState(isCommandCurrent: isCurrent);
-    if (!isCurrent()) return null;
-    requireEditorBaseRevision(
-      current,
-      state,
-      observed: revision,
-      dirtyMessage: '密码库状态已改变，请刷新附件列表后重试',
-      changedMessage: '条目已改变，请刷新附件列表后重试',
-    );
-    void onAccepted(int _) {
-      if (publishMutationReceipt(receipt, current)) {
-        setState(() => dirty = true);
-      }
-    }
-    return workspace.withStagedEntryAttachment<bool>(
-      id,
-      revision,
-      isSelected: isCurrent,
-      onAccepted: (revision) => receipt.recordAccepted(revision, onAccepted: onAccepted),
-      use: (accept) async {
-        (Object, StackTrace)? failure;
-        final result = await receipt.retryConfirmed(
-          context: BridgeSaveFailureContext.attachment,
-          isCurrent: isCurrent,
-          attempt: () async {
-            failure = null;
-            try {
-              final saved = await receipt.run(
-                isCurrent: isCurrent,
-                execute: accept,
-                onAccepted: onAccepted,
-                save: (accepted) => saveBoundSession(
-                  current,
-                  expectedRevision: accepted,
-                  isCommandCurrent: isCurrent,
+    return workspace.addStagedEntryAttachment(
+      id, revision, isSelected: isCurrent,
+      onAccepted: (_) { if (isCurrent()) setState(() => dirty = true); },
+      save: (accepted) => saveBoundSession(current, expectedRevision: accepted, isCommandCurrent: isCurrent),
+      confirmRetry: (notice) async {
+        final uncertain = notice.unconfirmed, staged = notice.accepted;
+        final previous = editorContext;
+        BuildContext? retryContext;
+        final retry = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialog) {
+            retryContext = dialog;
+            editorContext = dialog;
+            return KAlertDialog(
+              title: Text(
+                uncertain
+                    ? '尚未确认保存结果'
+                    : staged
+                    ? '尚未保存'
+                    : '尚未添加附件',
+              ),
+              content: Text(
+                uncertain
+                    ? '附件修改已保留，但无法确认是否完成保存，请重试保存。'
+                    : staged
+                    ? '附件修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
+                    : '无法保留附件修改，请检查密码库与存储空间后重试。',
+              ),
+              actions: [
+                KTextAction(
+                  onPressed: () => Navigator.pop(dialog, false),
+                  child: Text(staged ? '保留并关闭' : '取消'),
                 ),
-              );
-              return BridgeConfirmedMutationAttempt(saved: saved, revoked: !saved);
-            } catch (error, trace) {
-              failure = (error, trace);
-              return BridgeConfirmedMutationAttempt(
-                saved: false,
-                revoked: false,
-                failure: error is PlatformException ? error.code : 'workspace_unconfirmed',
-              );
-            }
-          },
-          confirmRetry: (notice) async {
-            final uncertain = notice.unconfirmed, staged = notice.accepted;
-            final previous = editorContext;
-            BuildContext? retryContext;
-            final retry = await showDialog<bool>(
-              context: context,
-              barrierDismissible: false,
-              builder: (dialog) {
-                retryContext = dialog;
-                editorContext = dialog;
-                return KAlertDialog(
-                  title: Text(
-                    uncertain
-                        ? '尚未确认保存结果'
-                        : staged
-                        ? '尚未保存'
-                        : '尚未添加附件',
-                  ),
-                  content: Text(
-                    uncertain
-                        ? '附件修改已保留，但无法确认是否完成保存，请重试保存。'
-                        : staged
-                        ? '附件修改已保留，尚未写入密码库。请检查备份位置、磁盘连接、空间与权限后重试保存。'
-                        : '无法保留附件修改，请检查密码库与存储空间后重试。',
-                  ),
-                  actions: [
-                    KTextAction(
-                      onPressed: () => Navigator.pop(dialog, false),
-                      child: Text(staged ? '保留并关闭' : '取消'),
-                    ),
-                    KPrimaryAction(
-                      onPressed: () => Navigator.pop(dialog, true),
-                      child: Text(staged ? '重试保存' : '重试添加'),
-                    ),
-                  ],
-                );
-              },
+                KPrimaryAction(
+                  onPressed: () => Navigator.pop(dialog, true),
+                  child: Text(staged ? '重试保存' : '重试添加'),
+                ),
+              ],
             );
-            if (identical(editorContext, retryContext)) editorContext = previous;
-            if (!isCurrent() &&
-                previous != null &&
-                previous.mounted &&
-                (ModalRoute.of(previous)?.isCurrent ?? false))
-              Navigator.of(previous).pop();
-            return retry == true;
           },
         );
-        if (result == BridgeConfirmedMutationOutcome.saved) return true;
-        if (result == BridgeConfirmedMutationOutcome.revoked) return null;
-        if (failure case (final error, final trace)) {
-          Error.throwWithStackTrace(error, trace);
-        }
-        return null;
+        if (identical(editorContext, retryContext)) editorContext = previous;
+        if (!isCurrent() &&
+            previous != null &&
+            previous.mounted &&
+            (ModalRoute.of(previous)?.isCurrent ?? false))
+          Navigator.of(previous).pop();
+        return retry == true;
       },
     );
   }
@@ -4039,17 +3961,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       int revision,
       Future<bool?> Function() submit,
     ) async {
-      if (!currentDialog()) return false;
-      await saveSubmittedChangesForTask(current, revision, currentDialog);
-      if (!currentDialog()) return false;
-      if (!authorized) {
-        final granted = await authorizeWorkspaceEditing(current);
-        if (!currentDialog() || granted != true) return false;
-        await refreshEditingState();
-        if (!currentDialog() || !authorized) return false;
-      }
-      final result = await submit();
-      if (!currentDialog() || result != true) return false;
+      final applied = await access.runAttachmentChange(
+        revision, isCommandCurrent: currentDialog,
+        observe: observeWriteState,
+        saveRevision: (accepted) => saveBoundSession(
+          current, expectedRevision: accepted, isCommandCurrent: currentDialog,
+        ),
+        submit: submit,
+      );
+      if (!applied || !currentDialog()) return false;
       changed = true;
       return true;
     }

@@ -5602,6 +5602,308 @@ pub struct BridgeAttachmentExportScope {
     pub epoch: u64,
     pub registration: u64,
 }
+pub struct BridgeAttachmentChangeReply {
+    pub changed: bool,
+    pub failure: Option<String>,
+}
+
+pub struct BridgeAttachmentPickReply {
+    pub item: Option<BridgeStagedAttachment>,
+    pub failure: Option<String>,
+}
+
+/// The same Rust owner keeps the chosen token until acceptance or withdrawal.
+/// Saving an accepted revision releases staging first and never selects again.
+#[allow(clippy::too_many_arguments)]
+pub async fn add_staged_entry_attachment(
+    scope: BridgeAttachmentRetirementScope,
+    entry: String,
+    revision: u64,
+    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+    select: impl Fn() -> DartFnFuture<BridgeAttachmentPickReply> + Send + Sync + 'static,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+    accepted: impl Fn(u64) -> DartFnFuture<()>,
+    save: impl Fn(u64) -> DartFnFuture<Option<String>>,
+    confirm_retry: impl Fn(BridgeMutationRetryNotice) -> DartFnFuture<bool>,
+    current: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeAttachmentChangeReply {
+    use crate::attachment_handoff::{live, retry};
+    use std::sync::{Arc, Mutex};
+    let reply = |changed, code: Option<String>| BridgeAttachmentChangeReply {
+        changed,
+        failure: code,
+    };
+    if !current().await || !live(&scope) {
+        return reply(false, None);
+    }
+    if retry(scope).await.is_err() {
+        return reply(false, Some("attachment_unavailable".into()));
+    }
+    let opened = open().await;
+    let request = opened.request;
+    let owner = BridgeAttachmentHandoff::new();
+    let close = Arc::new(close);
+    let retire = || {
+        let close = close.clone();
+        owner.close(
+            scope,
+            false,
+            move |tokens| {
+                Box::pin(async move {
+                    request.is_some_and(|req| discard_staged_attachments(req, tokens).is_ok())
+                })
+            },
+            move || close(),
+        )
+    };
+    let result: Result<bool, String> = async {
+        if let Some(error) = opened.failure {
+            return Err(error);
+        }
+        let req = request
+            .filter(|r| {
+                (r.host_handle, r.session_handle, r.epoch)
+                    == (scope.host, scope.session, scope.epoch)
+                    && r.writer != 0
+                    && r.registration != 0
+            })
+            .ok_or("save_scope_invalid")?;
+        let pick_failure = Arc::new(Mutex::new(None));
+        let captured = pick_failure.clone();
+        let selected = owner
+            .pick(
+                scope,
+                move || {
+                    let selection = select();
+                    let captured = captured.clone();
+                    Box::pin(async move {
+                        let reply = selection.await;
+                        *captured.lock().unwrap_or_else(|e| e.into_inner()) = reply.failure;
+                        reply.item
+                    })
+                },
+                move |tokens| {
+                    Box::pin(async move { discard_staged_attachments(req, tokens).is_ok() })
+                },
+                &current,
+            )
+            .await
+            .map_err(|_| "attachment_unavailable")?;
+        if let Some(error) = pick_failure
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        {
+            return Err(error);
+        }
+        let Some(token) = selected.and_then(|item| item.token) else {
+            return Ok(false);
+        };
+        let receipt = crate::mutation_flow::Receipt::default();
+        let last_error = Mutex::new(None);
+        let outcome = receipt
+            .retry_confirmed(
+                BridgeSaveFailureContext::Attachment,
+                || async {
+                    let attempt: Result<bool, String> = async {
+                        if receipt.revision().is_none() {
+                            let mut held = owner.owner.lock().await;
+                            if !current().await || !live(&scope) || !held.owns(&token) {
+                                return Ok(false);
+                            }
+                            let workspace = BridgeEntryWorkspace {
+                                id: Some(entry.clone()),
+                                group: None,
+                                tags: None,
+                                fields: Vec::new(),
+                                remove_attachments: Vec::new(),
+                                attachment_tokens: vec![token.clone()],
+                            };
+                            let result = commit_entry_workspace(req, revision, workspace)
+                                .map_err(|error| attachment_save_code(error).to_owned())?;
+                            held.transfer(&token);
+                            if !receipt.record(result.state.revision) {
+                                return Err("mutation_unconfirmed".into());
+                            }
+                            drop(held);
+                            let observed = observe_session_mutation(
+                                scope.host,
+                                scope.session,
+                                scope.epoch,
+                                Some(result.state.revision),
+                                false,
+                            );
+                            if observed.is_ok_and(|view| view.newly_accepted) && current().await {
+                                accepted(result.state.revision).await;
+                            }
+                        }
+                        retire().await.map_err(|_| "attachment_unavailable")?;
+                        retry(scope).await.map_err(|_| "attachment_unavailable")?;
+                        if !current().await || !live(&scope) {
+                            return Ok(false);
+                        }
+                        let version = receipt.revision().ok_or("mutation_unconfirmed")?;
+                        if let Some(issue) = save(version).await {
+                            return Err(issue);
+                        }
+                        let state =
+                            query_session_write_state(scope.host, scope.session, scope.epoch)
+                                .map_err(|_| "save_unconfirmed")?;
+                        if state.revision != version || state.dirty || state.needs_recovery {
+                            return Err("save_unconfirmed".into());
+                        }
+                        Ok(true)
+                    }
+                    .await;
+                    let (saved, revoked, failure) = match attempt {
+                        Ok(done) => (done, !done, None),
+                        Err(issue) => {
+                            receipt.failure(&issue);
+                            if receipt.blocked() {
+                                let _ = observe_session_mutation(
+                                    scope.host,
+                                    scope.session,
+                                    scope.epoch,
+                                    None,
+                                    true,
+                                );
+                            }
+                            (false, false, Some(issue))
+                        }
+                    };
+                    *last_error.lock().unwrap_or_else(|e| e.into_inner()) = failure.clone();
+                    BridgeConfirmedMutationAttempt {
+                        saved,
+                        revoked,
+                        failure,
+                    }
+                },
+                confirm_retry,
+                &current,
+            )
+            .await;
+        match outcome {
+            BridgeConfirmedMutationOutcome::Saved => Ok(true),
+            BridgeConfirmedMutationOutcome::Revoked => Ok(false),
+            _ => Err(last_error
+                .into_inner()
+                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(|| "save_unconfirmed".into())),
+        }
+    }
+    .await;
+    if retire().await.is_err() || retry(scope).await.is_err() {
+        return reply(false, Some("attachment_unavailable".into()));
+    }
+    match result {
+        Ok(changed) => reply(changed, None),
+        Err(issue) => reply(false, Some(issue)),
+    }
+}
+
+fn attachment_save_code(error: BridgeSaveError) -> &'static str {
+    use BridgeSaveError::*;
+    match error {
+        InvalidArgument => "core_1",
+        InvalidHandle => "core_2",
+        Locked => "core_3",
+        StaleEpoch => "core_4",
+        UnsupportedFormat => "core_7",
+        ResourceLimit => "core_9",
+        Conflict => "core_10",
+        NotFound => "core_11",
+        StorageUnavailable => "core_13",
+        RecoveryRequired => "core_14",
+        CommitUncertain => "core_15",
+        BackupFailed => "core_16",
+        ExternalModification => "external_modification",
+        Internal => "core_255",
+    }
+}
+
+/// Add and remove use the same clean, writable base before touching a staged
+/// file or entry. A dialog becoming stale invalidates the whole pending command.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BridgeAttachmentChangeOutcome {
+    Changed,
+    Cancelled,
+    SaveFailed,
+    ChangeFailed,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn run_attachment_change(
+    scope: BridgeEditingSessionIdentity,
+    revision: u64,
+    selection: Option<String>,
+    observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
+    save: impl Fn(u64) -> DartFnFuture<BridgeSubmittedSaveResult>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+    submit: impl Fn() -> DartFnFuture<BridgeAttachmentChangeOutcome>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<BridgeAttachmentChangeOutcome, BridgeWorkspaceGrantError> {
+    use BridgeAttachmentChangeOutcome as Outcome;
+    match super::save_handoff::finish_submitted(
+        scope.host,
+        scope.session,
+        scope.epoch,
+        Some(revision),
+        &observe,
+        save,
+        &is_current,
+    )
+    .await?
+    {
+        BridgeSubmittedSaveResult::Cancelled => return Ok(Outcome::Cancelled),
+        BridgeSubmittedSaveResult::Failed | BridgeSubmittedSaveResult::Conflict => {
+            return Ok(Outcome::SaveFailed);
+        }
+        BridgeSubmittedSaveResult::Complete => (),
+    }
+    match prepare_workspace_mutation(
+        scope.host,
+        scope.session,
+        scope.epoch,
+        Some(revision),
+        true,
+        selection,
+        select_grant,
+        adopt_grant,
+        close_grant,
+        &is_current,
+    )
+    .await
+    {
+        Err(BridgeWorkspaceGrantError::Revoked | BridgeWorkspaceGrantError::Denied) => {
+            return Ok(Outcome::Cancelled);
+        }
+        other => {
+            other?;
+        }
+    }
+    if !is_current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    let state = query_clean_session_write_state(
+        scope.host,
+        scope.session,
+        scope.epoch,
+        Some(revision),
+        true,
+    )?;
+    if !observe(state).await || !is_current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    let result = submit().await;
+    Ok(if is_current().await {
+        result
+    } else {
+        Outcome::Cancelled
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn run_attachment_export(
     host: u64,

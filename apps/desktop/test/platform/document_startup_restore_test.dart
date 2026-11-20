@@ -1448,18 +1448,16 @@ void main() {
     expect(await model.vaultOpenFlow.requestOpen(), isTrue);
     expect(await model.unlock('synthetic-only'), isTrue, reason: model.error);
     final workspace = model.workspace! as RustVaultWorkspaceAccess;
-    final revision = await workspace.withStagedEntryAttachment(
-      'synthetic-entry',
-      0,
-      isSelected: () => true,
-      use: (accept) async {
-        final accepted = await accept();
+    final changed = await workspace.addStagedEntryAttachment(
+      'synthetic-entry', 0, isSelected: () => true,
+      onAccepted: (revision) => expect(revision, 1),
+      confirmRetry: (_) async => false,
+      save: (accepted) async {
         expect(active, isNull);
         await workspace.saveWorkspace(expectedRevision: accepted);
-        return accepted;
       },
     );
-    expect(revision, 1);
+    expect(changed, isTrue);
     expect(core.writes, [('attachment', 1), ('save', 2)]);
     expect(active, isNull);
   });
