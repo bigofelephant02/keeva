@@ -243,12 +243,8 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
   ChannelWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
-  final _systemLocks = StreamController<Object?>.broadcast(sync: true);
   final _inputActivity = StreamController<WindowActivity>.broadcast(sync: true);
   Object? _eventRegistration;
-
-  @override
-  Stream<Object?> get systemLockEvents => _systemLocks.stream;
 
   @override
   Stream<WindowActivity> get inputActivity => _inputActivity.stream;
@@ -334,22 +330,6 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
     final registration = Object();
     _eventRegistration = registration;
     channel.setMethodCallHandler((call) async {
-      if (call.method == 'locked') {
-        if (call.arguments == null) {
-          _systemLocks.add(null);
-        } else {
-          _systemLocks.addError(
-            PlatformException(code: 'invalid_system_lock_event'),
-          );
-        }
-        return null;
-      }
-      if (call.method == 'lockRevocationFailed') {
-        _systemLocks.addError(
-          PlatformException(code: 'vault_revocation_unconfirmed'),
-        );
-        return null;
-      }
       if (call.method == 'sourceInvalidated') {
         final payload = call.arguments;
         final selection = payload is Map ? payload['selection'] : null;

@@ -9,7 +9,6 @@ import 'package:keeplune/main.dart' show KeepluneApp, buildVaultWindow;
 
 import 'editing_test.dart' show SyntheticCore;
 import 'secure_input_test.dart' show InputHost;
-import 'history_restore_save_test.dart' show nativeEvent;
 import 'synthetic_macos_host.dart';
 
 List<SemanticsNode> allNodes(SemanticsNode anchor) {
@@ -190,7 +189,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('generator-popover')), findsNothing);
         expect(core.generations, 0);
-        await nativeEvent(tester, const MethodCall('locked'));
+        await sendSyntheticSystemLock();
+        await tester.pumpAndSettle();
         owner.performAction(id, SemanticsAction.tap);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('generator-popover')), findsNothing);

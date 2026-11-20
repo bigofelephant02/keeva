@@ -6,7 +6,7 @@ dynamic_window_events = [
   "openRequested", "newRequested", "entryEditRequested", "recycleSelectionRequested",
   "settingsRequested", "vaultSettingsRequested", "toggleSidebarRequested",
   "lockRequested", "quickUnlockRequested", "quickUnlockRefreshRequested",
-  "quickUnlockCancelRequested", "locked",
+  "quickUnlockCancelRequested",
 ]
 file_reference = [
   "initializeVaultHost", "open", "adoptSelection", "closeSelection", "sourceInvalidated",
@@ -27,7 +27,7 @@ scoped_file_access = [
 ]
 system_authentication = ["quickUnlockContext", "quickUnlockAction"]
 window_presentation = [
-  "windowActivity", "lock", "lockRevocationFailed", "requestClose", "requestQuit",
+  "windowActivity", "lock", "requestClose", "requestQuit",
   "showSettingsWindow", "snapshot", "interfaceState", "stateChanged", "flush",
   "f", "l", "light", "dark", "saveApplicationPreferences", "savePreferences",
   "applyPreferencesPresentation",

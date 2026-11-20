@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -15,9 +16,31 @@ import 'package:keeplune/platform/vault_navigation_store.dart';
 import 'synthetic_recent_history.dart';
 
 const coreChannel = MethodChannel('dev.keeplune/core');
+const _systemLockChannel = MethodChannel('dev.keeplune/session-lock');
+
+void stubSyntheticSystemLockSubscription() {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_systemLockChannel, (call) async {
+        if (call.method == 'listen' || call.method == 'cancel') return null;
+        throw MissingPluginException(call.method);
+      });
+}
+
+Future<void> sendSyntheticSystemLock({bool confirmed = true}) async {
+  const codec = StandardMethodCodec();
+  await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .handlePlatformMessage(
+        _systemLockChannel.name,
+        confirmed
+            ? codec.encodeSuccessEnvelope(null)
+            : codec.encodeErrorEnvelope(code: 'vault_revocation_unconfirmed'),
+        (_) {},
+      );
+}
 
 /// Exercises macOS channel adapters in widget tests without native views or menus.
 PlatformServices syntheticMacosHost({bool nativeInputs = false}) {
+  stubSyntheticSystemLockSubscription();
   final host = createPlatformServices(TargetPlatform.macOS);
   return PlatformServices(
     vaultFiles: host.vaultFiles,

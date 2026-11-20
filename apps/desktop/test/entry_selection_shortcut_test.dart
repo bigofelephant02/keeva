@@ -11,7 +11,6 @@ import 'package:keeplune/application/action_registry.dart';
 import 'package:keeplune/application/entry_shortcuts.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
-import 'history_restore_save_test.dart' show nativeEvent;
 import 'secure_input_test.dart' show InputHost;
 import 'synthetic_macos_host.dart';
 
@@ -334,7 +333,8 @@ void main() {
       await menu(tester, core, 'recycleSelectionRequested', captured: old);
       expect(find.byKey(const Key('workspace-save')), findsNothing);
       expect(find.byKey(const Key('confirm-recycle')), findsNothing);
-      await nativeEvent(tester, const MethodCall('locked'));
+      await sendSyntheticSystemLock();
+      await tester.pumpAndSettle();
       await menu(tester, core, 'recycleSelectionRequested', captured: old);
       expect(core.mutations, 0);
       expect(find.byKey(const Key('confirm-recycle')), findsNothing);

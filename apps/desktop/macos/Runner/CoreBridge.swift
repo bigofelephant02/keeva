@@ -4,6 +4,23 @@ import FlutterMacOS
 import KeepluneNative
 import LocalAuthentication
 
+private final class SystemLockStream: NSObject, FlutterStreamHandler {
+    let receipts = NativeSystemLockEvents.Receipts()
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        receipts.listen { confirmed in
+            if confirmed { events(nil) }
+            else { events(FlutterError(code: "vault_revocation_unconfirmed", message: nil, details: nil)) }
+        }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        receipts.cancel()
+        return nil
+    }
+}
+
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
 
@@ -16,6 +33,8 @@ class CoreBridge {
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private let qrImages = NativeQRCodeImageReader()
     private var channel: FlutterMethodChannel?
+    private let systemLockChannel: FlutterEventChannel
+    private let systemLockStream = SystemLockStream()
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -377,8 +396,10 @@ class CoreBridge {
 
     init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
         self.revokeInputs = revokeInputs
+        systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
+        systemLockChannel.setStreamHandler(systemLockStream)
         screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
         terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in _ = self?.reset() }
         inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
@@ -395,6 +416,8 @@ class CoreBridge {
         }
     }
     deinit {
+        systemLockChannel.setStreamHandler(nil)
+        systemLockStream.receipts.cancel()
         chromeSession.replace(host: 0, token: nil)
         locationIntent.revoke()
         openCandidate?.revoke()
@@ -508,7 +531,7 @@ class CoreBridge {
 
     private func systemLock() {
         let status = sessionLock()
-        channel?.invokeMethod(status == KL_OK ? "locked" : "lockRevocationFailed", arguments: nil)
+        systemLockStream.receipts.record(confirmed: status == KL_OK)
     }
 
     private enum FlutterUnlockScopeError: Error { case recoveryPermission }
@@ -1111,7 +1134,7 @@ class CoreBridge {
             guard allowed else { completion(false); return }
             let status = self.reset(UInt32(KL_DEPART_WINDOW_CLOSE))
             if status != KL_OK {
-                channel.invokeMethod("lockRevocationFailed", arguments: nil)
+                self.systemLockStream.receipts.record(confirmed: false)
             }
             completion(status == KL_OK)
         }

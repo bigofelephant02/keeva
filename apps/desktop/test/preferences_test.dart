@@ -376,7 +376,7 @@ void main() {
       await openPreferences(tester);
       await tester.tap(find.byKey(const Key('restore-navigation-preference')));
       await tester.pump();
-      await native('locked');
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       expect(find.byType(PreferencesAutosaveDialog), findsNothing);
       await openPreferences(tester);

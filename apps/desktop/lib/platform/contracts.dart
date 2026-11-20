@@ -185,7 +185,6 @@ typedef WorkspaceWindowPresentation = ({
 
 /// Native window integration. The workspace owns command decisions and state.
 abstract interface class WorkspaceWindow {
-  Stream<Object?> get systemLockEvents;
   Stream<WindowActivity> get inputActivity;
   Future<void> present(WorkspaceWindowPresentation state);
   /// The returned callback detaches only this registration.

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'credential_save_test.dart' show nativeEvent;
 import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
+import 'synthetic_macos_host.dart' show sendSyntheticSystemLock;
 
 void main() {
   testWidgets(
@@ -105,7 +104,8 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     expect(find.text('尚未保存'), findsNothing);
     expect(find.byKey(const Key('add-attachment')), findsNothing);
     expect(find.byKey(const Key('password')), findsOneWidget);

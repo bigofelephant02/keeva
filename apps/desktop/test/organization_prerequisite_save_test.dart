@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, openEntryAction, prepare;
@@ -90,14 +89,7 @@ void main() {
       expect(core.saves, 1);
       expect(core.mutations, 0);
       expect(find.byType(AlertDialog), findsNothing);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();

@@ -44,6 +44,7 @@ NATIVE_CHANNELS = re.compile(
     r'|(?:\.method|\bmethod)\s*(?:==|!=)\s*"[^"]+"'
     r'|\.invokeMethod\s*\('
     r'|[sS]etMethodCallHandler|fl_method_channel_set_method_call_handler'
+    r'|[sS]etStreamHandler|fl_event_channel_set_stream_handlers'
     r'|\bJNIEXPORT\b|\b(?:external\s+fun|RegisterNatives)\b'
 )
 RUST_BRIDGE_ENTRY = re.compile(r"^pub (?:async )?fn \w+\s*(?:<|\()")

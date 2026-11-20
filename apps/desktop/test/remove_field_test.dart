@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare, revealWorkspaceControl;
@@ -90,14 +89,7 @@ void main() {
       await removeCustom(tester);
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pump();
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       core.editCompletion!.complete({'dirty': true, 'authorized': true});
       await tester.pumpAndSettle();

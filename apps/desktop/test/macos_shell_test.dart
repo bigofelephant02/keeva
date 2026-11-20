@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/main.dart';
 
+import 'synthetic_macos_host.dart' show stubSyntheticSystemLockSubscription;
+
 void main() {
   testWidgets('native window capability retains both welcome actions', (
     tester,
@@ -15,6 +17,7 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       return null;
     });
+    stubSyntheticSystemLockSubscription();
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(
       ProviderScope(

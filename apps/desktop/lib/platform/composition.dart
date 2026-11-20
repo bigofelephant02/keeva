@@ -271,7 +271,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         legacy: () async =>
             jsonEncode(await channel.invokeMethod<Object>('windowPaneWidths')),
       ),
-      systemLockEvents: window.systemLockEvents,
+      systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       secureInput: MacosSecureInputAccess(clipboard),
       totpQrImages: channelTotpQrImages(channel, dropTarget: MacosQrDropTarget.new),
       safeWriteAccess: () => MacosSafeWriteAccess(channel),

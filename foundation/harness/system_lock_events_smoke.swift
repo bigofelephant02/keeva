@@ -20,6 +20,24 @@ private final class Observations: @unchecked Sendable {
 struct SystemLockEventsSmoke {
     static func main() {
         DispatchQueue.main.async {
+            let receipts = NativeSystemLockEvents.Receipts()
+            var received: [Bool] = []
+            receipts.record(confirmed: true)
+            receipts.listen { received.append($0) }
+            receipts.cancel()
+            receipts.listen { received.append($0) }
+            guard received == [true] else { exit(4) }
+            receipts.cancel()
+            receipts.record(confirmed: false)
+            guard received == [true] else { exit(5) }
+            receipts.listen { received.append($0) }
+            receipts.cancel()
+            receipts.listen { received.append($0) }
+            receipts.record(confirmed: true)
+            receipts.cancel()
+            receipts.listen { received.append($0) }
+            guard received == [true, false, false, true] else { exit(6) }
+
             // A private center cannot lock the desktop or another application.
             let center = NotificationCenter(), state = Observations()
             let name = Notification.Name("dev.keeplune.synthetic.lock-event")

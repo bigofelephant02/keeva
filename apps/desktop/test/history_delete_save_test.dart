@@ -7,7 +7,8 @@ import 'package:keeplune/history_dialog.dart';
 
 import 'editing_test.dart' show prepare;
 import 'history_restore_save_test.dart'
-    show HistoryCore, openHistory, revealHistory, nativeEvent, finish;
+    show HistoryCore, openHistory, revealHistory, finish;
+import 'synthetic_macos_host.dart' show sendSyntheticSystemLock;
 
 Future<void> confirmDelete(WidgetTester tester, {bool settle = true}) async {
   await tester.tap(find.byKey(const Key('delete-history')));
@@ -184,7 +185,8 @@ void main() {
     await openHistory(tester);
     final input = await revealHistory(tester);
     await confirmDelete(tester, settle: false);
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
     await tester.pumpAndSettle();
     expect(input.text, isEmpty);
@@ -198,7 +200,8 @@ void main() {
     await prepare(tester, core);
     await openHistory(tester);
     await confirmDelete(tester, settle: false);
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
     expect(core.mutations, 1);

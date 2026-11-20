@@ -192,14 +192,7 @@ void main() {
           tester.getCenter(more).dy,
           closeTo(tester.getCenter(favorite).dy, 0.5),
         );
-        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .handlePlatformMessage(
-              coreChannel.name,
-              const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('locked'),
-              ),
-              (_) {},
-            );
+        await sendSyntheticSystemLock();
         await tester.pumpAndSettle();
         expect(core.geometryCalls, isEmpty);
         expect(find.byKey(const Key('unlock')), findsOneWidget);
@@ -235,14 +228,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 31));
       expect(find.text('https://synthetic.example/login'), findsOneWidget);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       expect(find.text('https://synthetic.example/login'), findsNothing);
     },
@@ -338,14 +324,7 @@ void main() {
     await tester.pump();
     expect(core.preparations, 1);
     expect(core.launches, 0);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.pendingPrepare!.complete(
       jsonEncode({'epoch': 1, 'revision': 0, 'launchToken': 99}),
@@ -373,14 +352,7 @@ void main() {
     await prepare(tester, core);
     await tester.tap(find.byKey(const Key('open-entry-url')));
     await tester.pump();
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.pendingLaunch!.completeError(
       PlatformException(code: 'website', message: 'late website failure'),

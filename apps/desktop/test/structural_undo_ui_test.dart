@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
-import 'history_restore_save_test.dart' show nativeEvent;
 import 'synthetic_macos_host.dart';
 
 class UndoCore extends SyntheticCore {
@@ -203,7 +202,8 @@ void main() {
           ),
     );
     await tester.pump();
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     core.inverseCompletion!.complete({'revision': 1, 'savedRevision': 0});
     await tester.pumpAndSettle();
     expect(core.saves, 0);

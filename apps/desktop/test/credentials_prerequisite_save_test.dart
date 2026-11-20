@@ -121,14 +121,7 @@ void main() {
     core.saveCompletion = Completer<Object?>();
     await credentials(tester);
     expect(core.saves, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();

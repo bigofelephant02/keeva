@@ -250,7 +250,8 @@ void main() {
       await openHistory(tester);
       final input = await revealHistory(tester);
       await confirmRestore(tester, settle: false);
-      await nativeEvent(tester, const MethodCall('locked'));
+      await sendSyntheticSystemLock();
+      await tester.pumpAndSettle();
       expect(input.text.isEmpty, isTrue);
       core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
       await tester.pumpAndSettle();

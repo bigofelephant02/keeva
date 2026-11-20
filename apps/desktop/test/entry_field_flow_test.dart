@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'history_restore_save_test.dart' show nativeEvent;
+import 'synthetic_macos_host.dart' show sendSyntheticSystemLock;
 
 class FieldFlowCore extends SyntheticCore {
   final reads = <Map>[], copies = <Map>[];
@@ -116,7 +117,8 @@ void main() {
       await prepareField(tester, core);
       await tester.tap(find.bySemanticsLabel('复制密码'));
       await tester.pump();
-      await nativeEvent(tester, const MethodCall('locked'));
+      await sendSyntheticSystemLock();
+      await tester.pumpAndSettle();
       core.pending!.complete(
         jsonEncode({
           'epoch': 1,

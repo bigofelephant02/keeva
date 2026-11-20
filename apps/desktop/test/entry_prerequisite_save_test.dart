@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'editing_test.dart' show openEntryAction, prepare;
 import 'history_restore_save_test.dart'
-    show HistoryCore, openHistory, confirmRestore, nativeEvent, finish;
+    show HistoryCore, openHistory, confirmRestore, finish;
 import 'history_delete_save_test.dart' show confirmDelete;
+import 'synthetic_macos_host.dart' show sendSyntheticSystemLock;
 
 bool workspace(String task) => task == 'edit' || task == 'create';
 
@@ -143,7 +143,8 @@ void main() {
           ..saveCompletion = Completer<Object?>();
         await trigger(tester, task, settle: false);
         expect(core.saves, 1);
-        await nativeEvent(tester, const MethodCall('locked'));
+        await sendSyntheticSystemLock();
+        await tester.pumpAndSettle();
         core.saveCompletion!.complete(null);
         await tester.pumpAndSettle();
         expect(core.mutations, 0);

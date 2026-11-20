@@ -325,7 +325,8 @@ void main() {
     await openCredentials(tester);
     final inputs = await fillCredentials(tester);
     await submit(tester, settle: false);
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     expect(inputs.every((controller) => controller.text.isEmpty), isTrue);
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();

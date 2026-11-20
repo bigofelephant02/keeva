@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'editing_test.dart' show prepare;
 import 'history_restore_save_test.dart'
-    show HistoryCore, openHistory, confirmRestore, nativeEvent;
+    show HistoryCore, openHistory, confirmRestore;
 import 'history_delete_save_test.dart' show confirmDelete;
 import 'flutter_test_config.dart' show syntheticRustApi;
+import 'synthetic_macos_host.dart' show sendSyntheticSystemLock;
 
 class ReadFlowCore extends HistoryCore {
   final requests = <Map>[];
@@ -219,7 +220,8 @@ void main() {
         find.byKey(const Key('workspace-load-more-attachments')),
       );
       await tester.pump();
-      await nativeEvent(tester, const MethodCall('locked'));
+      await sendSyntheticSystemLock();
+      await tester.pumpAndSettle();
       expect(controller.text, isEmpty);
       core.morePending!.complete(
         jsonEncode({

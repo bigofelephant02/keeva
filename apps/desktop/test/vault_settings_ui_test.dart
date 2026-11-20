@@ -219,14 +219,7 @@ void main() {
     core.settings['recycle_bin_enabled'] = false;
     await prepare(tester, core);
     await openEntryAction(tester, '移入回收站');
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.settingsRead!.complete(core.settings);
     await tester.pumpAndSettle();
@@ -426,14 +419,7 @@ void main() {
       'Retired settings',
     );
     await click(tester, find.widgetWithText(KPrimaryAction, '保存'));
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     expect(controller.text, isEmpty);
     expect(find.byType(VaultSettingsDialog), findsNothing);
@@ -520,14 +506,7 @@ void main() {
       ..saveCompletion = Completer<Object?>();
     await nativeSettings(tester, core);
     expect(core.saves, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
@@ -562,14 +541,7 @@ void main() {
     final core = SettingsCore()..settingsRead = Completer<Object?>();
     await prepare(tester, core);
     await nativeSettings(tester, core);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.settingsRead!.complete(core.settings);
     await tester.pumpAndSettle();

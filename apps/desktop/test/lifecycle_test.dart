@@ -26,7 +26,8 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     final reads = core.pageReads;
-    await nativeEvent(tester, const MethodCall('lockRevocationFailed'));
+    await sendSyntheticSystemLock(confirmed: false);
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('entry-0')), findsNothing);
@@ -62,7 +63,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pump();
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     pending.complete({'name': 'Synthetic late.kdbx', 'selection': 'late-source'});
     await tester.pumpAndSettle();
 
@@ -189,7 +191,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
     pending.complete({
       'host': 2,
@@ -280,7 +283,8 @@ void main() {
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
     expect(writeQueries, 1);
-    await nativeEvent(tester, const MethodCall('locked'));
+    await sendSyntheticSystemLock();
+    await tester.pumpAndSettle();
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
     delayed.complete(
       '{"epoch":1,"revision":0,"can_save":false,"read_only_reasons":["writer_unavailable"]}',

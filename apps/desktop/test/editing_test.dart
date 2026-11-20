@@ -1248,14 +1248,7 @@ void main() {
       await switchVault(tester);
       await tester.pump();
       expect(core.saves, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       core.saveCompletion!.complete(null);
       await tester.pumpAndSettle();
@@ -1315,16 +1308,7 @@ void main() {
         final core = SyntheticCore()..unlockVaultName = 'Personal.kdbx';
         await prepare(tester, core, selectEntry: false);
         if (trigger == 'system') {
-          await TestDefaultBinaryMessengerBinding
-              .instance
-              .defaultBinaryMessenger
-              .handlePlatformMessage(
-                coreChannel.name,
-                const StandardMethodCodec().encodeMethodCall(
-                  const MethodCall('locked'),
-                ),
-                (_) {},
-              );
+          await sendSyntheticSystemLock();
         } else if (trigger == 'detach') {
           final scope = ProviderScope.containerOf(
             tester.element(find.byKey(const Key('lock'))), listen: false,
@@ -1931,14 +1915,7 @@ void main() {
       await lockedRecovery(tester, core, expectPrompt: false, settle: false);
       expect(core.restoreUnlocks, 1);
       expect(core.saves, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       core.saveCompletion!.completeError(PlatformException(code: 'core_4'));
       await tester.pumpAndSettle();
@@ -1957,14 +1934,7 @@ void main() {
         ..restoreUnlockCompletion = Completer<void>();
       await lockedRecovery(tester, core, expectPrompt: false, settle: false);
       expect(core.restoreUnlocks, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       core.restoreUnlockCompletion!.complete();
       await tester.pumpAndSettle();
@@ -2011,14 +1981,7 @@ void main() {
         find.byKey(const Key('workspace-Title')),
         'Unsubmitted form text',
       );
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('password')),
@@ -2098,14 +2061,7 @@ void main() {
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pump();
     expect(core.savedCleanupCalls, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.savedCleanupCompletion!.complete(null);
     await tester.pumpAndSettle();
@@ -2164,14 +2120,7 @@ void main() {
     (tester) async {
       final core = SyntheticCore()..recoveryDisposition = 3;
       await lockedRecovery(tester, core);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(core.discards, 0);
@@ -2183,14 +2132,7 @@ void main() {
     final core = SyntheticCore();
     await prepare(tester, core);
     core.recoveryDisposition = 1;
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('password')), 'synthetic-only');
     await tester.tap(find.byKey(const Key('unlock')));
@@ -2310,14 +2252,7 @@ void main() {
   ) async {
     final core = SyntheticCore();
     await conflict(tester, core);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(core.discards + core.reloads, 0);
@@ -2374,14 +2309,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('apply-move')));
     await tester.pump();
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
     await tester.pumpAndSettle();
@@ -2671,14 +2599,7 @@ void main() {
     await prepare(tester, core);
     await openEntryAction(tester, '移入回收站');
     expect(core.mutations, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
     await tester.pumpAndSettle();
@@ -3060,14 +2981,7 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('generate-password')));
     await tester.tap(find.byKey(const Key('generate-password')));
     await tester.pump();
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     core.generationCompletion!.complete(
       jsonEncode({
@@ -3302,14 +3216,7 @@ void main() {
       await openEntryAction(tester, '附件…');
       await tester.tap(find.byKey(const Key('add-attachment')));
       await tester.pump();
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       core.attachmentCompletion!.complete({'dirty': true, 'authorized': true});
       await tester.pumpAndSettle();
@@ -3459,14 +3366,7 @@ void main() {
           .controller!;
       await tester.tap(find.byKey(const Key('apply-credentials')));
       await tester.pump();
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       expect(input.text.isEmpty, isTrue);
       await tester.pumpAndSettle();
@@ -3493,14 +3393,7 @@ void main() {
       expect(find.byKey(const Key('unlock')), findsOneWidget);
       expect(find.text('Synthetic readable vault'), findsOneWidget);
       expect(find.text('密码库已锁定，请重新打开。'), findsNothing);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pumpAndSettle();
       expect(find.text('Synthetic readable vault'), findsOneWidget);
       core.snapshotUnlocked = true;
@@ -3712,14 +3605,7 @@ void main() {
           .widget<TextField>(find.byType(TextField).last)
           .controller!;
       expect(controller.text.isNotEmpty, isTrue);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       expect(controller.text.isEmpty, isTrue);
       await tester.pumpAndSettle();
@@ -3978,14 +3864,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.fieldEdits, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pump();
     core.editCompletion!.complete({'dirty': true, 'authorized': true});
     await tester.pumpAndSettle();
@@ -4622,14 +4501,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pump();
     core.saveCompletion!.complete(null);
     await tester.pumpAndSettle();
@@ -4882,13 +4754,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    await messenger.handlePlatformMessage(
-      coreChannel.name,
-      const StandardMethodCodec().encodeMethodCall(const MethodCall('locked')),
-      (_) {},
-    );
+    await sendSyntheticSystemLock();
     await tester.pumpAndSettle();
     expect(controller.text.isEmpty, isTrue);
     core.editCompletion!.complete({'dirty': true, 'authorized': true});
@@ -5259,14 +5125,7 @@ void main() {
     await tester.tap(find.byKey(const Key('workspace-save')));
     await tester.pump();
     expect(core.saves, 1);
-    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-          coreChannel.name,
-          const StandardMethodCodec().encodeMethodCall(
-            const MethodCall('locked'),
-          ),
-          (_) {},
-        );
+    await sendSyntheticSystemLock();
     await tester.pump();
     expect(controller.text, isEmpty);
     core.saveCompletion!.complete(null);
@@ -5441,15 +5300,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('workspace-save')));
       await tester.pump();
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      await messenger.handlePlatformMessage(
-        coreChannel.name,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('locked'),
-        ),
-        (_) {},
-      );
+      await sendSyntheticSystemLock();
       await tester.pump();
       expect(controller.text.isEmpty, isTrue);
       core.mutationCompletion!.complete({'dirty': true, 'authorized': true});
@@ -5747,14 +5598,7 @@ void main() {
       await tester.tap(find.byKey(const Key('create-vault')));
       await tester.pump();
       expect(core.creates, 1);
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            coreChannel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('locked'),
-            ),
-            (_) {},
-          );
+      await sendSyntheticSystemLock();
       await tester.pump();
       final scopeClosesAtLock = core.creationScopeCloses;
       expect(controller.text.isEmpty, isTrue);
