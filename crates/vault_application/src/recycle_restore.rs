@@ -26,17 +26,17 @@ impl CoreHost {
     pub fn validate_recycle_removals(
         &self,
         token: SessionToken,
-        expected_revision: u64,
+        expected_revision: Option<u64>,
         targets: &[vault_domain::RecycleRemoval<'_>],
-    ) -> Result<(), CoreError> {
+    ) -> Result<u64, CoreError> {
         self.query_document(token, |document, revision| {
-            if revision != expected_revision {
+            if expected_revision.is_some_and(|expected| expected != revision) {
                 return Err(CoreError::Conflict);
             }
             for target in targets {
                 document.validate_recycle_removal(*target)?;
             }
-            Ok(())
+            Ok(revision)
         })
     }
 

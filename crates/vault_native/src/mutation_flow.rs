@@ -135,6 +135,12 @@ pub(crate) fn entry_operations(
         .collect()
 }
 
+pub(crate) fn entry_high_risk(input: &[BridgeEntryMutation]) -> bool {
+    use crate::api::BridgeEntryMutationKind as Kind;
+    input.iter().any(|operation| operation.kind == Kind::Delete)
+        || (input.len() >= 2 && input.iter().any(|operation| operation.kind == Kind::Trash))
+}
+
 pub(crate) fn group_mutation(
     input: &BridgeGroupMutation,
 ) -> Result<vault_domain::VaultMutation<'_>, crate::Status> {
@@ -235,7 +241,8 @@ impl WorkspaceMutation {
         if let Self::Recycle(plan) = &self {
             crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
         }
-        let mut targets = Vec::new();
+        let mut moves = Vec::new();
+        let mut removals = Vec::new();
         match &self {
             Self::Group(group) => match group_mutation(group).map_err(save_error)? {
                 VaultMutation::CreateGroup { parent, name } => {
@@ -248,40 +255,41 @@ impl WorkspaceMutation {
                         scope.host, token, revision, Some(id), name,
                     )?);
                 }
-                VaultMutation::MoveGroup { id, parent } => targets.push(vault_domain::MoveTarget {
+                VaultMutation::MoveGroup { id, parent } => moves.push(vault_domain::MoveTarget {
                     id,
                     destination: parent,
                     group: true,
                 }),
-                _ => (),
+                mutation => removals.extend(mutation.recycle_removal()),
             },
             Self::Entries(entries) => {
-                targets.extend(
-                    entry_operations(entries)
-                        .map_err(save_error)?
-                        .into_iter()
-                        .filter_map(|mutation| match mutation {
-                            VaultMutation::MoveEntry { id, group } => {
-                                Some(vault_domain::MoveTarget {
-                                    id,
-                                    destination: group,
-                                    group: false,
-                                })
-                            }
-                            _ => None,
+                for mutation in entry_operations(entries).map_err(save_error)? {
+                    match mutation {
+                        VaultMutation::MoveEntry { id, group } => moves.push(vault_domain::MoveTarget {
+                            id,
+                            destination: group,
+                            group: false,
                         }),
-                );
+                        mutation => removals.extend(mutation.recycle_removal()),
+                    }
+                }
             }
             _ => (),
         }
-        if !targets.is_empty() {
+        if !moves.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_move_targets(token, revision, &targets)
+                crate::hosts().get(scope.host)?.validate_move_targets(token, revision, &moves)
             };
             revision = Some(validate().map_err(|error| match error {
                 vault_domain::CoreError::Conflict => Error::Scope("move_reselect".into()),
                 error => save_error(error.into()),
             })?);
+        }
+        if !removals.is_empty() {
+            let validate = || {
+                crate::hosts().get(scope.host)?.validate_recycle_removals(token, revision, &removals)
+            };
+            revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         let Self::VaultSettings(update) = self else {
             return Ok((self, revision));
@@ -346,10 +354,12 @@ impl WorkspaceMutation {
     }
 
     pub(crate) fn requires_clean(&self) -> bool {
-        matches!(
-            self,
-            Self::Recycle(_) | Self::Metadata(_) | Self::Structural(_) | Self::Credential(_)
-        )
+        match self {
+            Self::Entries(entries) => entry_high_risk(entries),
+            Self::Group(group) => group.kind == crate::api::BridgeGroupMutationKind::Delete,
+            Self::Recycle(_) | Self::Metadata(_) | Self::Structural(_) | Self::Credential(_) => true,
+            _ => false,
+        }
     }
 
     pub(crate) fn apply(

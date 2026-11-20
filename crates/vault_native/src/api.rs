@@ -3500,7 +3500,7 @@ fn validate_recycle_plan_target(
             if plan.destination.is_some() {
                 return Err(CoreError::InvalidArgument);
             }
-            host.validate_recycle_removals(token, plan.revision, &[RecycleRemoval {
+            host.validate_recycle_removals(token, Some(plan.revision), &[RecycleRemoval {
                 id,
                 group: plan.group,
                 permanent: plan.action == Delete,

@@ -73,7 +73,7 @@ impl Admission<'_> {
                 true
             }
             Self::RecycleRemoval { targets, high_risk } => {
-                flow.host.validate_recycle_removals(flow.token, flow.revision, targets)?;
+                flow.host.validate_recycle_removals(flow.token, Some(flow.revision), targets)?;
                 high_risk
             }
             Self::HighRisk => true,

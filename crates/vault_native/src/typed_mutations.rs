@@ -1,18 +1,9 @@
 //! Shared typed mutation conversion and risk classification.
-use crate::mutation_flow::{entry_operations, group_mutation, text};
+use crate::mutation_flow::{entry_high_risk, entry_operations, group_mutation, text};
 use crate::{Status, api::*};
 use vault_application::save::SaveStatus;
 use vault_domain::VaultMutation;
 
-fn entry_high_risk(input: &[BridgeEntryMutation]) -> bool {
-    input
-        .iter()
-        .any(|op| op.kind == BridgeEntryMutationKind::Delete)
-        || (input.len() >= 2
-            && input
-                .iter()
-                .any(|op| op.kind == BridgeEntryMutationKind::Trash))
-}
 fn perform(
     request: &BridgeSafeSaveRequest,
     expected_revision: u64,

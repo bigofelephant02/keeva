@@ -401,6 +401,70 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
 }
 
 #[test]
+fn direct_removals_validate_before_authorization_and_capture_the_revision() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind as EntryKind,
+        BridgeGroupMutation, BridgeGroupMutationKind as GroupKind, BridgeSaveError,
+        BridgeWorkspaceMutation, run_workspace_mutation,
+    };
+    use crate::mutation_flow::WorkspaceMutation;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::new();
+    let scope = BridgeAttachmentRetirementScope {
+        host: fixture.owner,
+        session: fixture.token.handle,
+        epoch: fixture.token.epoch,
+    };
+    let entry = |kind, id: &str| BridgeEntryMutation {
+        kind,
+        id: id.into(),
+        target_group: None,
+        tags: Vec::new(),
+    };
+    let root = fixture.host.groups(fixture.token, 0, 1).unwrap().groups.remove(0);
+    for is_group in [false, true] {
+        let result = futures::executor::block_on(run_workspace_mutation(
+            scope,
+            None,
+            BridgeWorkspaceMutation {
+                entries: (!is_group).then(|| vec![entry(EntryKind::Delete, &fixture.id)]),
+                group: is_group.then(|| BridgeGroupMutation {
+                    kind: GroupKind::Delete,
+                    id: Some(root.id.clone()),
+                    parent: None,
+                    name: None,
+                }),
+                content: None,
+                recycle: None,
+                structural: None,
+                credential: None,
+                vault_settings: None,
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("invalid removal must not request a writer"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to close"),
+            || panic!("invalid removal must not open a write scope"),
+            || panic!("no save policy needed"),
+            || panic!("no scope to close"),
+            || Box::pin(async { true }),
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result.save_error, Some(BridgeSaveError::InvalidArgument));
+        assert!(result.accepted.is_none());
+    }
+
+    let batch = WorkspaceMutation::Entries(vec![
+        entry(EntryKind::Trash, &fixture.id),
+        entry(EntryKind::Trash, &fixture.empty),
+    ]);
+    assert!(batch.requires_clean());
+    assert!(matches!(batch.prepare(scope, None), Ok((_, Some(0)))));
+    assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
+}
+
+#[test]
 fn group_name_edits_validate_target_and_revision_before_write_authority() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,
