@@ -114,6 +114,23 @@ fn reference(app: &Path) -> Result<Vec<u8>, Status> {
 mod tests {
     use super::*;
     use futures::executor::block_on;
+
+    #[test]
+    fn cancelling_the_first_picker_preserves_a_durable_default() {
+        let app = tempfile::tempdir().unwrap();
+        assert_eq!(reference(app.path()), Err(Status::NotFound));
+        let selected = block_on(select(app.path(), false, || {
+            assert_eq!(
+                crate::backup_location::load_committed(app.path()),
+                Ok(Vec::new())
+            );
+            Box::pin(async { None })
+        }))
+        .unwrap();
+        assert!(selected.is_none());
+        assert!(snapshot(app.path()).unwrap().is_default);
+    }
+
     #[test]
     fn selected_destination_is_shared_by_settings_and_active_save_leases() {
         let app = tempfile::tempdir().unwrap();

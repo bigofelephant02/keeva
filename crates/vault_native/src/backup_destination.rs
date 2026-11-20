@@ -71,7 +71,16 @@ fn reference(app: &Path) -> Result<Vec<u8>, Status> {
     }
 }
 fn reconcile(state: &SelectionState, app: &Path) -> Result<(), Status> {
-    state.recover(|_| backup_location::load_committed(app).map(|_| ()))
+    state.recover(|initial| {
+        if initial {
+            open_reference(app).map(drop)
+        } else {
+            backup_location::load_committed(app).map(drop)
+        }
+    })
+}
+fn open_reference(app: &Path) -> Result<Vec<u8>, Status> {
+    backup_location::open(app, || Ok(Vec::new()))
 }
 fn root(
     backend: &impl DestinationBackend,
@@ -117,6 +126,12 @@ where
     let selection = state(backend, app)?;
     reconcile(&selection, app)?;
     let change = selection.begin_change()?;
+    // Persist the implicit default before asking for a replacement. Later
+    // readback of a change must find an actual record, never infer a fallback.
+    match backup_location::load(app) {
+        Err(Status::NotFound) => selection.initialize(|| open_reference(app)).map(drop),
+        result => result.map(drop),
+    }?;
     let reference = if use_default {
         Vec::new()
     } else {

@@ -465,6 +465,32 @@ mod tests {
         assert!(current > ticket && !available);
     }
 
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn uncertain_default_initialization_recovers_before_any_change() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let state = SelectionState::new();
+        assert_eq!(load_committed(directory), Err(Status::NotFound));
+
+        FAIL_DIRECTORY_SYNC.with(|fail| fail.set(true));
+        let initialize = || open(directory, || Ok(Vec::new()));
+        assert_eq!(state.initialize(initialize), Err(Status::CommitUncertain));
+        assert_eq!(state.transition(4, 0, 0), Err(Status::CommitUncertain));
+
+        // Simulate an unsynchronized initial publication disappearing. Only
+        // initial recovery may create the default after observing absence.
+        std::fs::remove_file(directory.join(INDEX)).unwrap();
+        state
+            .recover(|initial| {
+                assert!(initial);
+                initialize().map(drop)
+            })
+            .unwrap();
+        assert!(state.can_change());
+        assert_eq!(load_committed(directory), Ok(Vec::new()));
+    }
+
     #[test]
     fn cancelled_picker_cannot_prepare_or_persist_through_a_new_ticket() {
         let state = SelectionState::new();
