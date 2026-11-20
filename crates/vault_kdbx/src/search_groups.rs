@@ -98,20 +98,25 @@ mod tests {
             let mut bin = db.group_mut(bin).unwrap();
             let mut entry = bin.add_entry();
             entry.set_unprotected(fields::TITLE, "Finance deleted item");
+            entry.tags = vec!["shared".into(), "deleted-only".into()];
             let deleted_entry = entry.id().uuid().to_string();
             let mut child = bin.add_group();
             child.name = "Synthetic archive".into();
             let recycled_child = child.id().uuid().to_string();
             let mut entry = child.add_entry();
             entry.set_unprotected(fields::TITLE, "Finance deleted child item");
+            entry.tags = vec!["shared".into()];
             entry.set_protected(fields::USERNAME, "synthetic protected username");
             entry.set_protected(fields::PASSWORD, "synthetic secret query");
             (deleted_entry, recycled_child, entry.id().uuid().to_string())
         };
-        db.group_mut(root)
-            .unwrap()
-            .add_entry()
-            .set_unprotected(fields::TITLE, "Synthetic outside");
+        let active_entry = {
+            let mut group = db.group_mut(root).unwrap();
+            let mut entry = group.add_entry();
+            entry.set_unprotected(fields::TITLE, "Synthetic outside");
+            entry.tags = vec!["shared".into()];
+            entry.id().uuid().to_string()
+        };
         let mut encrypted = Vec::new();
         db.save(
             &mut encrypted,
@@ -158,6 +163,36 @@ mod tests {
         assert_eq!(nested.entries[0].id, child_entry);
         assert!(nested.entries[0].recycle_origin.is_some());
         assert_eq!(workspace_search(&active_group, "web").unwrap().total, 205);
+        assert_eq!(host.tag_catalog(token).unwrap(), ["shared"]);
+        let tagged = host.page_by_tag(token, "shared", 0, 100).unwrap();
+        assert_eq!(tagged.total, 1);
+        assert_eq!(tagged.entries[0].id, active_entry);
+        let workspace_tag = |group: Option<&str>, search: &str| {
+            host.workspace_entries(
+                token,
+                0,
+                WorkspaceEntryQuery {
+                    search,
+                    group,
+                    tag: Some("shared"),
+                    favorites: None,
+                    order: EntryOrder::Title,
+                    descending: false,
+                },
+            )
+        };
+        let live = workspace_tag(None, "").unwrap();
+        assert_eq!(live.total, 1);
+        assert_eq!(live.entries[0].id, active_entry);
+        assert_eq!(workspace_tag(None, "deleted").unwrap().total, 0);
+        assert_eq!(
+            workspace_tag(Some(&bin), "").unwrap().entries[0].id,
+            deleted_entry
+        );
+        assert_eq!(
+            workspace_tag(Some(&recycled_child), "deleted").unwrap().entries[0].id,
+            child_entry
+        );
         for query in ["synthetic secret query", "synthetic protected username"] {
             assert_eq!(workspace_search(&recycled_child, query).unwrap().total, 0);
         }

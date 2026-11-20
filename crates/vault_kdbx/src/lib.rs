@@ -635,10 +635,11 @@ impl VaultDocument for KdbxDocument {
     fn entries_by_tag(
         &self,
         tag: &str,
+        group: Option<&str>,
         offset: u64,
         limit: u32,
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
-        structure::entries_by_tag(self, tag, offset, limit)
+        structure::entries_by_tag(self, tag, group, offset, limit)
     }
     fn tag_catalog(&self) -> Result<Vec<String>, CoreError> {
         structure::tag_catalog(self)
@@ -856,10 +857,10 @@ mod tests {
         assert_eq!(document.entry_tags(&entry_id).unwrap(), ["direct", "shared"]);
         assert_eq!(document.tag_catalog().unwrap(), ["direct", "shared"]);
         for tag in ["direct", "shared"] {
-            assert_eq!(document.entries_by_tag(tag, 0, 10).unwrap().0, 1);
+            assert_eq!(document.entries_by_tag(tag, None, 0, 10).unwrap().0, 1);
         }
         for tag in ["group-tag", "root-tag"] {
-            assert_eq!(document.entries_by_tag(tag, 0, 10).unwrap().0, 0);
+            assert_eq!(document.entries_by_tag(tag, None, 0, 10).unwrap().0, 0);
         }
     }
 

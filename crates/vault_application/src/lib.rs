@@ -312,9 +312,11 @@ pub trait VaultDocument: Send {
         let stored = zeroize::Zeroizing::new(self.field_value(id, name)?);
         Ok(stored.as_str() == proposed)
     }
+    /// Query the live workspace, or the direct entries in an explicitly selected group.
     fn entries_by_tag(
         &self,
         _tag: &str,
+        _group: Option<&str>,
         _offset: u64,
         _limit: u32,
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
@@ -1529,7 +1531,7 @@ impl CoreHost {
             return Err(CoreError::InvalidArgument);
         }
         self.query_document(token, |model, revision| {
-            let (total, entries) = model.entries_by_tag(tag, offset, limit)?;
+            let (total, entries) = model.entries_by_tag(tag, None, offset, limit)?;
             Ok(EntryPage {
                 epoch: token.epoch,
                 revision,

@@ -3484,6 +3484,7 @@ mod tests {
         fn entries_by_tag(
             &self,
             _: &str,
+            _: Option<&str>,
             offset: u64,
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
@@ -3611,6 +3612,7 @@ mod tests {
         fn entries_by_tag(
             &self,
             value: &str,
+            _: Option<&str>,
             offset: u64,
             limit: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {

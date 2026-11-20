@@ -94,18 +94,18 @@ impl CoreHost {
                     complete_candidates(model.search(query.search, Some(group), 0, MAX_RESULTS)?)?
                 }
             } else if let Some(tag) = query.tag {
-                complete_candidates(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
+                complete_candidates(model.entries_by_tag(tag, None, 0, MAX_RESULTS)?)?
             } else {
                 complete_candidates(model.search(query.search, None, 0, MAX_RESULTS)?)?
             };
             if let Some(favorites) = &favorites {
                 entries.retain(|entry| favorites.contains(entry.id.as_str()));
             }
-            if query.group.is_some()
+            if let Some(group) = query.group
                 && let Some(tag) = query.tag
             {
                 let tagged: HashSet<_> =
-                    complete_candidates(model.entries_by_tag(tag, 0, MAX_RESULTS)?)?
+                    complete_candidates(model.entries_by_tag(tag, Some(group), 0, MAX_RESULTS)?)?
                         .into_iter()
                         .map(|entry| entry.id)
                         .collect();

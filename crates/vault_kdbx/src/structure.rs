@@ -106,11 +106,14 @@ pub(super) fn groups(
     }
     Ok((total, result))
 }
-/// Tags stored on entries.
+/// Tags available to the live workspace. Recycled entries retain their tags.
 pub(super) fn tag_catalog(document: &KdbxDocument) -> Result<Vec<String>, CoreError> {
     let mut tags = std::collections::BTreeSet::new();
     for id in &document.order {
         let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
+        if entry.tags.is_empty() || recycle::is_recycled(&document.database, entry.parent().id()) {
+            continue;
+        }
         for tag in &entry.tags {
             if !tag.is_empty() && tag.len() <= 128 {
                 tags.insert(tag.clone());
@@ -126,14 +129,24 @@ pub(super) fn tag_catalog(document: &KdbxDocument) -> Result<Vec<String>, CoreEr
 pub(super) fn entries_by_tag(
     document: &KdbxDocument,
     tag: &str,
+    scope: Option<&str>,
     offset: u64,
     limit: u32,
 ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+    let scope = scope.map(|id| group(document, Some(id))).transpose()?;
     let mut total = 0;
     let mut entries = Vec::new();
     for id in &document.order {
         let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
         if !entry.tags.iter().any(|value| value == tag) {
+            continue;
+        }
+        let parent = entry.parent().id();
+        let in_scope = match scope {
+            Some(group) => parent == group,
+            None => !recycle::is_recycled(&document.database, parent),
+        };
+        if !in_scope {
             continue;
         }
         if total >= offset && entries.len() < limit as usize {
