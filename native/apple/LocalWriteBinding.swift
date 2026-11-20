@@ -431,10 +431,16 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         }
     }
 
-    private func change(ticket: UInt64?, _ prepare: @escaping () throws -> (Selection, Data?)) throws {
+    private typealias LocationCandidate = (
+        selection: Selection, reference: Data?,
+        access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability
+    )
+
+    private func change(ticket: UInt64?, _ prepare: @escaping () throws -> LocationCandidate) throws {
         guard let state else { throw FileAccessFailure.unavailable }
         let ticket = try ticket ?? beginChange()
-        var candidate: (Selection, Data?)?
+        var candidate: LocationCandidate?
+        defer { candidate?.access.shutdown() }
         var issue: Error?
         var publishing = false
         let effects = ChangeEffects(prepare: {
@@ -442,15 +448,30 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             catch { issue = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
         }, persist: {
             guard let candidate else { return UInt32(KL_INVALID_ARGUMENT) }
+            var write: Result<Void, Error>?
             do {
-                try self.store.save(candidate.1)
+                try candidate.access.withDirectory(candidate.capability) { lease in
+                    try lease.withDescriptor { _ in
+                        write = Result { try self.store.save(candidate.reference) }
+                    }
+                }
+                guard let write else { throw FileAccessFailure.unavailable }
+                try write.get()
                 // Keep the opaque local reference aligned with Rust's published generation.
                 self.mutex.lock()
                 publishing = true
                 return UInt32(KL_OK)
-            } catch let failure as NativeCoreFailure where failure.status == KL_COMMIT_UNCERTAIN {
-                return UInt32(KL_COMMIT_UNCERTAIN)
-            } catch { issue = error; return UInt32(KL_STORAGE_UNAVAILABLE) }
+            } catch {
+                if case .success? = write { return UInt32(KL_COMMIT_UNCERTAIN) }
+                let failure: Error
+                if case let .failure(writeFailure)? = write { failure = writeFailure }
+                else { failure = error }
+                if let native = failure as? NativeCoreFailure, native.status == KL_COMMIT_UNCERTAIN {
+                    return UInt32(KL_COMMIT_UNCERTAIN)
+                }
+                issue = failure
+                return UInt32(KL_STORAGE_UNAVAILABLE)
+            }
         })
         let status = withExtendedLifetime(effects) {
             kl_backup_selection_finish_change(state, ticket, { raw in
@@ -465,11 +486,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         if let issue { throw issue }
         try checkStatus(status)
         guard let candidate, publishing else { throw FileAccessFailure.unavailable }
-        selection = candidate.0
-    }
-    private func validate(_ pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)) throws {
-        defer { pair.0.shutdown() }
-        try pair.0.withDirectory(pair.1) { lease in try lease.withDescriptor { _ in () } }
+        selection = candidate.selection
     }
     func choose(_ url: URL, ticket: UInt64? = nil) throws {
         try change(ticket: ticket) { [self] in
@@ -479,15 +496,15 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             let bookmark = try backend.bookmark(forSelected: url)
             guard !bookmark.isEmpty else { throw FileAccessFailure.invalidGrant }
             guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
-            try validate(backend.openExternal(bookmark))
             let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
-            return (.external(bookmark: bookmark, path: path), data)
+            let (access, capability) = try backend.openExternal(bookmark)
+            return (.external(bookmark: bookmark, path: path), data, access, capability)
         }
     }
     func useDefault() throws {
         try change(ticket: nil) { [self] in
-            try validate(backend.openDefault())
-            return (.appDefault, nil)
+            let (access, capability) = try backend.openDefault()
+            return (.appDefault, nil, access, capability)
         }
     }
     private func finishLease(_ started: UInt64, availability: Bool?) {

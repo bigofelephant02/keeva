@@ -19,6 +19,7 @@ private final class MemoryStore: NativeBackupLocationStore, @unchecked Sendable 
     private var failing = false
     private var loseNextReceipt = false
     private var readbackUnavailable = false
+    private var nextSaveCheck: (() throws -> Void)?
     func load() throws -> Data? { mutex.lock(); defer { mutex.unlock() }; return data }
     func loadCommitted() throws -> Data? {
         mutex.lock(); defer { mutex.unlock() }
@@ -28,6 +29,9 @@ private final class MemoryStore: NativeBackupLocationStore, @unchecked Sendable 
     func save(_ value: Data?) throws {
         mutex.lock(); defer { mutex.unlock() }
         guard !failing else { throw FileAccessFailure.unavailable }
+        let check = nextSaveCheck
+        nextSaveCheck = nil
+        try check?()
         data = value
         if loseNextReceipt {
             loseNextReceipt = false
@@ -44,6 +48,10 @@ private final class MemoryStore: NativeBackupLocationStore, @unchecked Sendable 
         readbackUnavailable = false
     }
     func fail(_ value: Bool) { mutex.lock(); failing = value; mutex.unlock() }
+    func checkNextSave(_ check: @escaping () throws -> Void) {
+        mutex.lock(); defer { mutex.unlock() }
+        nextSaveCheck = check
+    }
 }
 private final class Backend: NativeBackupLocationBackend, DirectoryWriteScopeBackend, @unchecked Sendable {
     let defaultURL: URL
@@ -204,7 +212,9 @@ struct BackupLocationSmoke {
         try probe(manager)
         phase("default-probe-end")
         phase("external-selection-begin")
+        store.checkNextSave { try check(!backend.balanced) }
         try manager.choose(external)
+        try check(backend.balanced)
         phase("external-selection-end")
         try check(!manager.snapshot().isDefault && manager.snapshot().available && manager.snapshot().path == external.path)
         let stored = try store.load()
