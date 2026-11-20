@@ -12,6 +12,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keeplune/main.dart';
+import 'package:keeplune/application/action_registry.dart';
+import 'package:keeplune/application/vault_session_surface.dart';
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/entry_detail_layout.dart';
@@ -2514,6 +2516,37 @@ void main() {
     });
     expect(core.saves, 1);
   });
+  testWidgets(
+    'the direct move command forwards an explicit root destination',
+    (tester) async {
+      final core = SyntheticCore();
+      core.groupItems.addAll([
+        {'id': 'parent', 'parent': 'root', 'name': 'Parent', 'depth': 1, 'entries': 0},
+        {'id': 'moving', 'parent': 'parent', 'name': 'Moving', 'depth': 2, 'entries': 0},
+      ]);
+      await prepare(tester, core);
+      final surface = tester.widget<VaultSessionSurface>(
+        find.byType(VaultSessionSurface),
+      );
+      final result = surface.commands.invokeArgument(
+        groupOperationCommand,
+        const GroupOperationRequest(
+          'moving',
+          GroupOperation.move,
+          destination: 'root',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await result;
+      expect(core.lastMutation, {
+        'kind': 'move_group',
+        'id': 'moving',
+        'parent': 'root',
+      });
+      expect(core.saves, 1);
+    },
+  );
+
   testWidgets(
     'trash and restore each directly save once',
     (tester) async {

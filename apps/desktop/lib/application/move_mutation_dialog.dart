@@ -120,12 +120,6 @@ Widget moveMutationDialog({
                 : () async {
                     if (!current()) return;
                     final target = destination!;
-                    if (!isStaged() && !groups().any(
-                      (group) => group['id'] == target && allowed(group),
-                    )) {
-                      fail('目标分组已改变，请重新选择');
-                      return;
-                    }
                     update(() {
                       saving = true;
                       error = null;

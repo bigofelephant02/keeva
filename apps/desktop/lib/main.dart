@@ -3211,7 +3211,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
     final id = group?['id'] as String? ?? selected;
-    if (id == null || (group != null && group['parent'] == null)) return;
+    if (id == null) return;
     final selectionStamp = selectionRequest;
     bool valid() =>
         mounted &&
@@ -3221,13 +3221,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             (selected == id && selectionStamp == selectionRequest));
     if (!await mayLeave() || !valid()) return;
     if (group != null && dropTarget != null) {
-      final request = GroupOperationRequest(
-        id,
-        GroupOperation.move,
-        destination: dropTarget,
-      );
-      if (!canPerformGroupOperation(request)) return;
-      final target = groups.firstWhere((item) => item['id'] == dropTarget);
       setState(() => busy = true);
       try {
         final result = await saveConfirmedMutation(
@@ -3235,7 +3228,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           (onCommitted) => submitGroupMutation(current, BridgeGroupMutation(
             kind: BridgeGroupMutationKind.move,
             id: id,
-            parent: target['parent'] == null ? null : dropTarget,
+            parent: dropTarget,
           ), isCommandCurrent: valid, onCommitted: onCommitted),
           isCurrent: valid,
         );
