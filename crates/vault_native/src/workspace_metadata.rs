@@ -387,6 +387,17 @@ pub(crate) fn write_navigation(
     navigation(directory, request, None, Some(next)).map(|_| ())
 }
 
+pub(crate) fn confirm_navigation(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    expected: Location,
+) -> Result<bool, Error> {
+    Ok(matches!(
+        navigation(directory, request, None, None)?,
+        NavigationRead::Value(Some(current)) if current == expected
+    ))
+}
+
 fn navigation(
     directory: &Path,
     request: BridgeMetadataScope,
@@ -396,28 +407,16 @@ fn navigation(
     let scope = Scope::open(request)?;
     let _preferences = lock(directory, app_preferences::LOCK)?;
     let _lock = lock(directory, LOCK)?;
-    let mut preferences = app_preferences::read_stored(directory)?;
-    if preferences
-        .as_ref()
-        .is_some_and(|stored| !stored.value.restore_navigation)
-    {
+    let mut preferences = app_preferences::read_stored(directory)?.ok_or(Error::NotFound)?;
+    if !preferences.value.restore_navigation {
         scope.check_revision()?;
         return Ok(NavigationRead::Value(None));
     }
-    let mut index = match preferences
-        .as_mut()
-        .and_then(|stored| stored.navigation.take())
-    {
+    let mut index = match preferences.navigation.take() {
         Some(index) => index,
         None => read(directory, NAVIGATION, false)?.unwrap_or_default(),
     };
-    if preferences.is_some() {
-        index.enabled = true;
-    }
-    if !index.enabled {
-        scope.check_revision()?;
-        return Ok(NavigationRead::Value(None));
-    }
+    index.enabled = true;
     let current = index
         .records
         .iter()
@@ -458,12 +457,8 @@ fn navigation(
             index.imported.insert(scope.root.clone());
         }
         let witness = Some((&scope, Some(scope.revision)));
-        if let Some(mut stored) = preferences {
-            stored.navigation = Some(index);
-            persist(directory, app_preferences::INDEX, &stored, witness)?;
-        } else {
-            persist(directory, NAVIGATION, &index, witness)?;
-        }
+        preferences.navigation = Some(index);
+        persist(directory, app_preferences::INDEX, &preferences, witness)?;
         return Ok(NavigationRead::Value(Some(location)));
     }
     let current = current

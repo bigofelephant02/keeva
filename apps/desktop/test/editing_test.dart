@@ -154,7 +154,9 @@ class SyntheticCore {
       case 'rememberNavigation':
         expectSync(args['handle'], 1);
         expectSync(args['epoch'], 1);
-        navigationWrites.add(Map.from(args['location'] as Map));
+        if (navigationLocation != null || navigationCompletion != null) {
+          navigationWrites.add(Map.from(args['location'] as Map));
+        }
         return true;
 
       case 'interfaceState':

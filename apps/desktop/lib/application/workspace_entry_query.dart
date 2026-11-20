@@ -57,7 +57,6 @@ class WorkspaceEntryListState {
     required int offset,
     required bool Function() sessionIsCurrent,
     required void Function(void Function()) update,
-    bool Function()? rememberNavigation,
     bool clearVisible = true,
     void Function()? onBegin,
     void Function()? onPublished,
@@ -66,13 +65,10 @@ class WorkspaceEntryListState {
     bool current() => access.active && sessionIsCurrent();
     if (!current()) return Future.value();
     final selection = navigation.current;
-    if (rememberNavigation != null) {
-      unawaited(navigation.rememberLocation(
-        write: access.rememberNavigation,
-        isCurrent: current,
-        enabled: rememberNavigation,
-      ));
-    }
+    unawaited(navigation.rememberLocation(
+      write: access.rememberNavigation,
+      isCurrent: current,
+    ));
     return load(
       read: access.entries,
       location: selection.location,

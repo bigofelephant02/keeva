@@ -2718,7 +2718,7 @@ pub struct BridgeFavoriteState {
     pub favorites: Vec<String>,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BridgeNavigationLocation {
     pub section: String,
     pub group: Option<String>,
@@ -2747,6 +2747,14 @@ pub fn update_workspace_navigation(
     next: BridgeNavigationLocation,
 ) -> Result<(), BridgeReadError> {
     super::workspace_metadata::write_navigation(directory.as_ref(), scope, next)
+}
+
+pub async fn confirm_workspace_navigation(
+    directory: String,
+    scope: BridgeMetadataScope,
+    expected: BridgeNavigationLocation,
+) -> Result<bool, BridgeReadError> {
+    super::workspace_metadata::confirm_navigation(directory.as_ref(), scope, expected)
 }
 
 pub fn bridge_abi_version() -> u32 {

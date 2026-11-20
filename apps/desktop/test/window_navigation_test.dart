@@ -45,7 +45,6 @@ void main() {
       loadEntries: () async {
         calls.add('entries: ${controller.current.location.group}');
       },
-      restoreEnabled: () => true,
     );
 
     expect(calls, ['prepare', 'groups', 'more groups', 'entries: remembered']);
@@ -134,28 +133,25 @@ void main() {
     expect(writes, ['first', 'current']);
   });
 
-  test('disabling navigation restoration revokes pending reads and writes', () async {
+  test('a location rejected at confirmation is never displayed', () async {
     final container = ProviderContainer.test();
     final controller = container.read(windowNavigationProvider.notifier);
     final location = Completer<VaultNavigationLocation?>();
-    var enabled = true, writes = 0;
+    var confirmedGroup = '';
     final restoration = controller.restoreLocation(
       read: () => location.future,
+      confirm: (candidate) async {
+        confirmedGroup = candidate.group!;
+        return false;
+      },
       isCurrent: () => true,
       hasGroup: (_) => true,
-      enabled: () => enabled,
     );
-    final queued = controller.rememberLocation(
-      write: (_) async { writes++; },
-      isCurrent: () => true,
-      enabled: () => enabled,
-    );
-    enabled = false;
     location.complete(VaultNavigationLocation.forGroup('obsolete'));
-    await Future.wait([restoration, queued]);
+    await restoration;
 
     expect(container.read(windowNavigationProvider).location.group, isNull);
-    expect(writes, 0);
+    expect(confirmedGroup, 'obsolete');
   });
 
   test('window routing does not leak between provider scopes', () {
@@ -255,6 +251,10 @@ class _RememberedWorkspace implements VaultWorkspaceAccess {
   @override
   Future<VaultNavigationLocation?> navigationLocation() async =>
       VaultNavigationLocation.forGroup('remembered');
+
+  @override
+  Future<bool> confirmNavigationLocation(VaultNavigationLocation location) async =>
+      location.group == 'remembered';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -123,6 +123,12 @@ class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
       ));
 
   @override
+  Future<bool> confirmLocation(BridgeUnlockState session, VaultNavigationLocation location) async {
+    final current = await readLocation(session);
+    return current?.section == location.section && current?.group == location.group;
+  }
+
+  @override
   Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location) async {
     await coreChannel.invokeMethod<Object>('rememberNavigation', {
       ..._scope(session),

@@ -126,6 +126,17 @@ class RustWorkspaceMetadata
           feature: '浏览位置');
 
   @override
+  Future<bool> confirmLocation(
+    BridgeUnlockState session,
+    VaultNavigationLocation location,
+  ) =>
+      _call(() async => core.confirmWorkspaceNavigation(
+        directory: await directory(),
+        scope: _scope(session),
+        expected: _location(location),
+      ), feature: '浏览位置');
+
+  @override
   Future<void> writeLocation(
     BridgeUnlockState session,
     VaultNavigationLocation location,

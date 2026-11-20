@@ -69,7 +69,6 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     required Future<void> Function() prepare,
     required Future<void> Function({bool more}) loadGroups,
     required Future<void> Function() loadEntries,
-    required bool Function() restoreEnabled,
     bool Function()? hasExplicitNavigation,
     void Function()? onReady,
   }) async {
@@ -82,8 +81,8 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
     if (!current()) return;
     await restoreLocation(
       read: access.navigationLocation,
+      confirm: access.confirmNavigationLocation,
       isCurrent: automatic,
-      enabled: restoreEnabled,
       hasGroup: (id) => groups.index.containsKey(id),
       loadMoreGroups: () => groups.loadMore(() => loadGroups(more: true)),
     );
@@ -94,14 +93,13 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
 
   Future<void> restoreLocation({
     required Future<VaultNavigationLocation?> Function() read,
+    required Future<bool> Function(VaultNavigationLocation) confirm,
     required bool Function() isCurrent,
     required bool Function(String) hasGroup,
     Future<bool> Function()? loadMoreGroups,
-    bool Function()? enabled,
   }) async {
     final revision = _locationRevision;
-    bool current() => isCurrent() &&
-        revision == _locationRevision && (enabled?.call() ?? true);
+    bool current() => isCurrent() && revision == _locationRevision;
     if (!current()) return;
     try {
       final location = await restoreVaultNavigation(
@@ -110,7 +108,9 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
         hasGroup: hasGroup,
         loadMoreGroups: loadMoreGroups,
       );
-      if (current() && location != null) setLocation(location);
+      if (location != null && current() && await confirm(location) && current()) {
+        setLocation(location);
+      }
     } on UnimplementedError {
       rethrow;
     } on Exception {
@@ -121,12 +121,11 @@ class WindowNavigationController extends Notifier<WindowNavigation> {
   Future<void> rememberLocation({
     required Future<void> Function(VaultNavigationLocation) write,
     required bool Function() isCurrent,
-    bool Function()? enabled,
   }) {
     final location = state.location;
     final revision = _locationRevision;
     final pending = _locationWrite.then((_) async {
-      if (isCurrent() && revision == _locationRevision && (enabled?.call() ?? true)) {
+      if (isCurrent() && revision == _locationRevision) {
         await write(location);
       }
     });

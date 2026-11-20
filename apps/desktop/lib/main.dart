@@ -1233,7 +1233,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
         loadGroups: loadGroups,
         loadEntries: () => page(0, started: started),
-        restoreEnabled: () => ref.read(appPreferencesProvider).restoreNavigation,
         hasExplicitNavigation: () => navigationChosen || filter.text.isNotEmpty,
       );
     });
@@ -2071,7 +2070,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       favorites: favoriteIDs,
       offset: next,
       sessionIsCurrent: () => mounted && generation == operation,
-      rememberNavigation: () => ref.read(appPreferencesProvider).restoreNavigation,
       update: setState,
       onPublished: clearSelection,
       onFailure: () {
