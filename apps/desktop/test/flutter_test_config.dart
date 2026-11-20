@@ -3650,6 +3650,7 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<frb.BridgeSourceReloadOutcome> crateApiReloadSelectedSource({
+    required frb.BridgeSelectionRetirements retirements,
     String? selection,
     required bool ownsSelection,
     required FutureOr<String?> Function(String) read,
@@ -3665,6 +3666,10 @@ class SyntheticRustApi implements RustLibApi {
     }
     final actual = current ? await read(selection) : null;
     if (actual == selection) {
+      if (!await isCurrent()) {
+        if (!await release(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
+        return frb.BridgeSourceReloadOutcome.notAdopted;
+      }
       return await adopt()
           ? frb.BridgeSourceReloadOutcome.adopted
           : frb.BridgeSourceReloadOutcome.notAdopted;
@@ -3680,6 +3685,7 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<bool> crateApiRunSelectedSourceHandoff({
+    required frb.BridgeSelectionRetirements retirements,
     required String selection,
     required FutureOr<bool> Function() prepare,
     required FutureOr<frb.BridgeSourceAdoption> Function() adopt,
@@ -3697,11 +3703,14 @@ class SyntheticRustApi implements RustLibApi {
     var committed = false;
     var retired = true;
     if (await isCurrent() && await prepare() && await isCurrent()) {
-      final result = await adopt();
-      final previous = result.previous;
-      if (previous != null && previous != selection) retired = await release(previous);
-      committed = result.committed;
-      if (committed && retired && shouldRemember && await isCurrent()) await remember();
+      await retained();
+      if (await isCurrent()) {
+        final result = await adopt();
+        final previous = result.previous;
+        if (previous != null && previous != selection) retired = await release(previous);
+        committed = result.committed;
+        if (committed && retired && shouldRemember && await isCurrent()) await remember();
+      }
     }
     if (!await release(selection) || !retired) throw frb.BridgeReadError.retirementUnconfirmed;
     return committed && await isCurrent();

@@ -7674,6 +7674,9 @@ fn wire__crate__api__reload_selected_source_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_retirements = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>,
+            >>::sse_decode(&mut deserializer);
             let api_selection = <Option<String>>::sse_decode(&mut deserializer);
             let api_owns_selection = <bool>::sse_decode(&mut deserializer);
             let api_read = decode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
@@ -7692,7 +7695,27 @@ fn wire__crate__api__reload_selected_source_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::BridgeReadError>(
                     (move || async move {
+                        let mut api_retirements_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_retirements,
+                                    0,
+                                    false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_retirements_guard =
+                                        Some(api_retirements.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_retirements_guard = api_retirements_guard.unwrap();
                         let output_ok = crate::api::reload_selected_source(
+                            &*api_retirements_guard,
                             api_selection,
                             api_owns_selection,
                             api_read,
@@ -8396,6 +8419,9 @@ fn wire__crate__api__run_selected_source_handoff_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_retirements = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeSelectionRetirements>,
+            >>::sse_decode(&mut deserializer);
             let api_selection = <String>::sse_decode(&mut deserializer);
             let api_prepare = decode_DartFn_Inputs__Output_bool_AnyhowException(
                 <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
@@ -8421,7 +8447,27 @@ fn wire__crate__api__run_selected_source_handoff_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::BridgeReadError>(
                     (move || async move {
+                        let mut api_retirements_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_retirements,
+                                    0,
+                                    false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_retirements_guard =
+                                        Some(api_retirements.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_retirements_guard = api_retirements_guard.unwrap();
                         let output_ok = crate::api::run_selected_source_handoff(
+                            &*api_retirements_guard,
                             api_selection,
                             api_prepare,
                             api_adopt,

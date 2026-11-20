@@ -410,6 +410,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       }
     }
     final adopted = await handoff.runSelectedSourceHandoff(
+      retirements: _retirements,
       selection: id,
       shouldRemember: remember,
       refresh: refreshing,
@@ -537,6 +538,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       trace = stack;
     }
     final outcome = await handoff.reloadSelectedSource(
+      retirements: _retirements,
       selection: selection,
       ownsSelection: ownsSelection,
       isCurrent: isCurrent,

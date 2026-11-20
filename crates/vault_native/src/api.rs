@@ -4259,6 +4259,47 @@ mod tests {
     }
 
     #[test]
+    fn aborted_direct_handoff_preserves_both_references_until_acknowledged() {
+        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+
+        let owner = super::BridgeSelectionRetirements::new();
+        let mut handoff = Box::pin(super::run_selected_source_handoff(
+            &owner, "synthetic-new".into(), || Box::pin(ready(true)),
+            || Box::pin(pending()), |_| panic!("adoption has not acknowledged"),
+            || Box::pin(ready(true)), false, false,
+            || Box::pin(ready(Some("synthetic-previous".into()))),
+            || Box::pin(ready(true)),
+        ));
+        assert!(handoff.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        drop(handoff);
+        let pending = owner.pending.lock().unwrap();
+        assert_eq!(pending.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["synthetic-new", "synthetic-previous"]);
+    }
+
+    #[test]
+    fn interrupted_reload_preserves_the_owned_and_returned_references() {
+        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+
+        let owner = super::BridgeSelectionRetirements::new();
+        let mut reload = Box::pin(super::reload_selected_source(
+            &owner, Some("synthetic-expected".into()), true,
+            |_| Box::pin(ready(Some("synthetic-returned".into()))),
+            || panic!("a different selection cannot be adopted"),
+            |reference| {
+                assert_eq!(reference, "synthetic-returned");
+                Box::pin(pending())
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(reload.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        drop(reload);
+        let pending = owner.pending.lock().unwrap();
+        assert_eq!(pending.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["synthetic-expected", "synthetic-returned"]);
+    }
+
+    #[test]
     fn typed_snapshot_resolves_explicit_host_and_rejects_removed_handle() {
         let first = super::super::hosts().create().unwrap();
         let second = super::super::hosts().create().unwrap();
@@ -7233,6 +7274,10 @@ impl PendingSelection<'_> {
     }
 
     fn settle(&mut self) { self.selection = None; }
+
+    fn acknowledge(&mut self, released: bool) {
+        if released { self.settle(); } else { self.queue(); }
+    }
 }
 
 impl Drop for PendingSelection<'_> {
@@ -7477,6 +7522,7 @@ pub enum BridgeSourceReloadOutcome {
 }
 
 pub async fn reload_selected_source(
+    retirements: &BridgeSelectionRetirements,
     selection: Option<String>,
     owns_selection: bool,
     read: impl Fn(String) -> DartFnFuture<Option<String>>,
@@ -7486,24 +7532,34 @@ pub async fn reload_selected_source(
 ) -> Result<BridgeSourceReloadOutcome, BridgeReadError> {
     use BridgeSourceReloadOutcome::*;
 
-    let current = is_current().await;
     let Some(selection) = selection.filter(|selection| !selection.is_empty()) else {
-        return Ok(if current {
+        return Ok(if is_current().await {
             MissingSelection
         } else {
             NotAdopted
         });
     };
+    let mut pending = PendingSelection { owner: retirements, selection: owns_selection.then_some(selection.as_str()) };
     let mut retired = true;
-    let outcome = if current {
+    let outcome = if is_current().await {
         match read(selection.clone()).await {
             Some(actual) if actual == selection => {
                 // The adoption entry owns an exact candidate, including the
                 // release when its UI or source has already been withdrawn.
-                return Ok(if adopt().await { Adopted } else { NotAdopted });
+                pending.selection = Some(&selection);
+                if !is_current().await {
+                    let released = release(selection.clone()).await;
+                    pending.acknowledge(released);
+                    return if released { Ok(NotAdopted) } else { Err(BridgeReadError::RetirementUnconfirmed) };
+                }
+                let adopted = adopt().await;
+                pending.settle();
+                return Ok(if adopted { Adopted } else { NotAdopted });
             }
             Some(actual) => {
-                retired = release(actual).await;
+                let mut returned = PendingSelection { owner: retirements, selection: Some(&actual) };
+                retired = release(actual.clone()).await;
+                returned.acknowledge(retired);
                 if is_current().await {
                     DifferentSelection
                 } else {
@@ -7516,7 +7572,9 @@ pub async fn reload_selected_source(
         NotAdopted
     };
     if owns_selection {
-        retired &= release(selection).await;
+        let released = release(selection.clone()).await;
+        pending.acknowledge(released);
+        retired &= released;
     }
     if retired {
         Ok(outcome)
@@ -7526,6 +7584,7 @@ pub async fn reload_selected_source(
 }
 
 pub async fn run_selected_source_handoff(
+    retirements: &BridgeSelectionRetirements,
     selection: String,
     prepare: impl Fn() -> DartFnFuture<bool>,
     adopt: impl Fn() -> DartFnFuture<BridgeSourceAdoption>,
@@ -7536,18 +7595,38 @@ pub async fn run_selected_source_handoff(
     retained: impl Fn() -> DartFnFuture<Option<String>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
+    let mut pending = PendingSelection { owner: retirements, selection: Some(&selection) };
     if refresh && is_current().await && retained().await.as_deref() != Some(selection.as_str()) {
-        return Err(if release(selection).await {
+        let released = release(selection.clone()).await;
+        pending.acknowledge(released);
+        return Err(if released {
             BridgeReadError::StaleEpoch
         } else {
             BridgeReadError::RetirementUnconfirmed
         });
     }
+    let adoption = if is_current().await && prepare().await && is_current().await {
+        let previous = retained().await;
+        if is_current().await {
+            let mut before_adoption = PendingSelection {
+                owner: retirements,
+                selection: previous.as_deref().filter(|previous| *previous != selection.as_str()),
+            };
+            let result = adopt().await;
+            before_adoption.settle();
+            Some(result)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let mut retired = true;
-    let accepted = if is_current().await && prepare().await && is_current().await {
-        let result = adopt().await;
+    let accepted = if let Some(result) = adoption {
         if let Some(previous) = result.previous.filter(|previous| previous != &selection) {
-            retired = release(previous).await;
+            let mut replaced = PendingSelection { owner: retirements, selection: Some(&previous) };
+            retired = release(previous.clone()).await;
+            replaced.acknowledge(retired);
         }
         if result.committed && retired && should_remember && is_current().await {
             remember().await;
@@ -7556,7 +7635,9 @@ pub async fn run_selected_source_handoff(
     } else {
         false
     };
-    if !release(selection).await || !retired {
+    let released = release(selection.clone()).await;
+    pending.acknowledge(released);
+    if !released || !retired {
         return Err(BridgeReadError::RetirementUnconfirmed);
     }
     Ok(accepted && is_current().await)

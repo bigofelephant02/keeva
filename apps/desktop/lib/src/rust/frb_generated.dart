@@ -1211,6 +1211,7 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<BridgeSourceReloadOutcome> crateApiReloadSelectedSource({
+    required BridgeSelectionRetirements retirements,
     String? selection,
     required bool ownsSelection,
     required FutureOr<String?> Function(String) read,
@@ -1379,6 +1380,7 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<bool> crateApiRunSelectedSourceHandoff({
+    required BridgeSelectionRetirements retirements,
     required String selection,
     required FutureOr<bool> Function() prepare,
     required FutureOr<BridgeSourceAdoption> Function() adopt,
@@ -9316,6 +9318,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<BridgeSourceReloadOutcome> crateApiReloadSelectedSource({
+    required BridgeSelectionRetirements retirements,
     String? selection,
     required bool ownsSelection,
     required FutureOr<String?> Function(String) read,
@@ -9327,6 +9330,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements(
+            retirements,
+            serializer,
+          );
           sse_encode_opt_String(selection, serializer);
           sse_encode_bool(ownsSelection, serializer);
           sse_encode_DartFn_Inputs_String_Output_opt_String_AnyhowException(
@@ -9357,7 +9364,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiReloadSelectedSourceConstMeta,
-        argValues: [selection, ownsSelection, read, adopt, release, isCurrent],
+        argValues: [
+          retirements,
+          selection,
+          ownsSelection,
+          read,
+          adopt,
+          release,
+          isCurrent,
+        ],
         apiImpl: this,
       ),
     );
@@ -9367,6 +9382,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "reload_selected_source",
         argNames: [
+          "retirements",
           "selection",
           "ownsSelection",
           "read",
@@ -10433,6 +10449,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<bool> crateApiRunSelectedSourceHandoff({
+    required BridgeSelectionRetirements retirements,
     required String selection,
     required FutureOr<bool> Function() prepare,
     required FutureOr<BridgeSourceAdoption> Function() adopt,
@@ -10447,6 +10464,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeSelectionRetirements(
+            retirements,
+            serializer,
+          );
           sse_encode_String(selection, serializer);
           sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
             prepare,
@@ -10487,6 +10508,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         ),
         constMeta: kCrateApiRunSelectedSourceHandoffConstMeta,
         argValues: [
+          retirements,
           selection,
           prepare,
           adopt,
@@ -10506,6 +10528,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "run_selected_source_handoff",
         argNames: [
+          "retirements",
           "selection",
           "prepare",
           "adopt",
