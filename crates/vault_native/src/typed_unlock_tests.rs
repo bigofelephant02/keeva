@@ -864,3 +864,36 @@ fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
         assert_eq!(closed.load(Ordering::SeqCst), 1);
     }
 }
+
+#[test]
+fn save_failure_cannot_publish_after_lock_during_scope_close() {
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", true).unwrap();
+    let revision =
+        crate::api::query_session_write_state(f.owner, session.session_handle, session.epoch)
+            .unwrap()
+            .revision;
+    let result = ready_future(crate::save_handoff::run(
+        f.owner,
+        session.session_handle,
+        session.epoch,
+        revision,
+        || {
+            std::future::ready(crate::api::BridgeSaveScopeReply {
+                request: None,
+                failure: Some("unavailable".into()),
+            })
+        },
+        || async { panic!("policy must not be read without a scope") },
+        |_| async { panic!("an unavailable scope cannot be renewed") },
+        |_, _| async { panic!("no write was accepted") },
+        || {
+            assert_eq!(crate::kl_host_lock_sessions(f.owner), 0);
+            std::future::ready(true)
+        },
+        || std::future::ready(true),
+    ));
+    assert_eq!(result.failure.as_deref(), Some("core_4"));
+    assert!(result.saved.is_none() && result.error.is_none());
+}

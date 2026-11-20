@@ -123,43 +123,52 @@ where
     .await;
     let closed = close().await;
     let current = current().await;
-    match result {
-        Ok(_) if !closed => BridgeSaveHandoffResult {
-            saved: None,
-            error: None,
-            failure: Some("save_unconfirmed".into()),
-        },
-        Ok(_) if !current => BridgeSaveHandoffResult {
-            saved: None,
-            error: None,
-            failure: Some("core_4".into()),
-        },
-        Ok(saved) => BridgeSaveHandoffResult {
-            saved: Some(saved),
-            error: None,
-            failure: None,
-        },
-        Err(Failure::Save(error)) => {
-            if matches!(error, BridgeSaveError::ExternalModification)
-                && let Ok(owner) = crate::hosts().get(host)
-            {
-                let _ = owner.record_save_conflict(vault_application::SessionToken {
-                    handle: session,
-                    epoch,
-                });
-            }
-            BridgeSaveHandoffResult {
+    let token = vault_application::SessionToken {
+        handle: session,
+        epoch,
+    };
+    let owner = crate::hosts().get(host);
+    // Keep a real conflict on the live session even if the UI dismissed its command.
+    if matches!(&result, Err(Failure::Save(BridgeSaveError::ExternalModification)))
+        && let Ok(owner) = &owner
+    {
+        let _ = owner.record_save_conflict(token);
+    }
+    let revoked = || BridgeSaveHandoffResult {
+        saved: None,
+        error: None,
+        failure: Some("core_4".into()),
+    };
+    if !current {
+        return revoked();
+    }
+    let publish = || {
+        Ok(match result {
+            Ok(_) if !closed => BridgeSaveHandoffResult {
+                saved: None,
+                error: None,
+                failure: Some("save_unconfirmed".into()),
+            },
+            Ok(saved) => BridgeSaveHandoffResult {
+                saved: Some(saved),
+                error: None,
+                failure: None,
+            },
+            Err(Failure::Save(error)) => BridgeSaveHandoffResult {
                 saved: None,
                 error: Some(error),
                 failure: None,
-            }
-        }
-        Err(Failure::Code(code)) => BridgeSaveHandoffResult {
-            saved: None,
-            error: None,
-            failure: Some(code.into()),
-        },
-    }
+            },
+            Err(Failure::Code(code)) => BridgeSaveHandoffResult {
+                saved: None,
+                error: None,
+                failure: Some(code.into()),
+            },
+        })
+    };
+    owner
+        .and_then(|owner| owner.publish_session_metadata(token, publish))
+        .unwrap_or_else(|_| revoked())
 }
 enum Failure {
     Save(BridgeSaveError),
