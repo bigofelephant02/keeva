@@ -163,6 +163,10 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
+    fn validate_tag_edit(&self, _edit: vault_domain::EntryTagEdit<'_>) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn validate_group_name_edit(&self, _target: Option<&str>, _name: &str) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
@@ -1422,6 +1426,23 @@ impl CoreHost {
             }
             for target in targets {
                 model.validate_move_target(target)?;
+            }
+            Ok(revision)
+        })
+    }
+
+    pub fn validate_tag_edits(
+        &self,
+        token: SessionToken,
+        expected: Option<u64>,
+        edits: &[vault_domain::EntryTagEdit<'_>],
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |document, revision| {
+            if expected.is_some_and(|expected| expected != revision) {
+                return Err(CoreError::Conflict);
+            }
+            for edit in edits {
+                document.validate_tag_edit(*edit)?;
             }
             Ok(revision)
         })

@@ -1,15 +1,6 @@
 //! Shared model edit implementation, no fixture credentials or platform state.
 use super::*;
 
-pub(super) fn entry_for_edit<'a>(
-    document: &'a KdbxDocument,
-    id: &str,
-) -> Result<keepass::db::EntryRef<'a>, CoreError> {
-    let entry = document.selected_entry(id)?;
-    recycle::require_not_recycled(&document.database, entry.parent().id())?;
-    Ok(entry)
-}
-
 pub(super) fn edit_title(
     document: &mut KdbxDocument,
     entry: &str,
@@ -18,7 +9,7 @@ pub(super) fn edit_title(
     if title.len() > MAX_SUMMARY_FIELD_BYTES || entry.len() > 256 {
         return Err(CoreError::ResourceLimit);
     }
-    let entry_id = entry_for_edit(document, entry)?.id();
+    let entry_id = document.entry_for_edit(entry)?.id();
     let scratch = history::prune_scratch_charge(&document.database, entry_id)?;
     let additional = document
         .database
@@ -152,7 +143,7 @@ pub(super) fn stage_entry(
             .filter(|n| *n <= 4 * 1024 * 1024)
             .ok_or(CoreError::ResourceLimit)?;
     }
-    let entry = entry_for_edit(document, id)?;
+    let entry = document.entry_for_edit(id)?;
     let entry_id = entry.id();
     let added_charge = attachments::creation_charge(document, add_attachments)?;
     for attachment in add_attachments {

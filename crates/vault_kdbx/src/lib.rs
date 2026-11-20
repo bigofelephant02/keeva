@@ -360,6 +360,12 @@ fn summary_field(value: Option<&Value<String>>) -> Option<String> {
 }
 
 impl KdbxDocument {
+    fn entry_for_edit(&self, id: &str) -> Result<keepass::db::EntryRef<'_>, CoreError> {
+        let entry = self.selected_entry(id)?;
+        recycle::require_not_recycled(&self.database, entry.parent().id())?;
+        Ok(entry)
+    }
+
     fn selected_entry(&self, id: &str) -> Result<keepass::db::EntryRef<'_>, CoreError> {
         let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
         let position = self
@@ -517,6 +523,10 @@ impl VaultDocument for KdbxDocument {
             let id = self.selected_entry(target.id)?.id();
             structure::validate_entry_move(&self.database, id, destination)
         }
+    }
+
+    fn validate_tag_edit(&self, edit: vault_domain::EntryTagEdit<'_>) -> Result<(), CoreError> {
+        structure::validate_tag_edit(self, edit)
     }
 
     fn validate_group_name_edit(&self, target: Option<&str>, name: &str) -> Result<(), CoreError> {

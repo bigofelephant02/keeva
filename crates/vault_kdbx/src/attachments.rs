@@ -105,7 +105,7 @@ pub(super) fn fee(
         VaultMutation::RemoveAttachment { id, name, .. } => (*id, *name, None),
         _ => return Ok(0),
     };
-    let entry = editing::entry_for_edit(document, id)?;
+    let entry = document.entry_for_edit(id)?;
     let existing = entry.attachment_data_by_name(name).is_some();
     if let Some(data) = data {
         vault_domain::input_policy::validate_attachment_name(name)?;

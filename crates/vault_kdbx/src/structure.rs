@@ -28,6 +28,63 @@ pub(super) fn group_name_target(
     Ok((id, name.len()))
 }
 
+fn new_tags<'a>(existing: &'a [String], requested: &'a [String]) -> impl Iterator<Item = &'a String> {
+    requested.iter().filter(move |tag| !existing.contains(tag))
+}
+
+pub(super) fn validate_tag_edit(
+    document: &KdbxDocument,
+    edit: vault_domain::EntryTagEdit<'_>,
+) -> Result<(), CoreError> {
+    let entry = document.entry_for_edit(edit.id)?;
+    if edit.tags.is_empty() || edit.tags.len() > vault_domain::input_policy::MAX_ENTRY_TAGS {
+        return Err(CoreError::InvalidArgument);
+    }
+    vault_domain::input_policy::checked_tags(edit.tags)?;
+    if edit.add {
+        let mut additions = new_tags(&entry.tags, edit.tags).peekable();
+        if additions.peek().is_some() {
+            vault_domain::input_policy::tag_payload(
+                entry.tags.iter().chain(additions).map(String::as_str),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "local-write")]
+fn apply_tag_edit(
+    document: &mut KdbxDocument,
+    edit: vault_domain::EntryTagEdit<'_>,
+) -> Result<Option<EntryId>, CoreError> {
+    let vault_domain::EntryTagEdit { id, tags, add } = edit;
+    let entry_id = document.entry_for_edit(id)?.id();
+    let mut entry = document.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+    let additions = if add {
+        let tags = new_tags(&entry.tags, tags).cloned().collect::<Vec<_>>();
+        if tags.is_empty() {
+            return Ok(None);
+        }
+        tags
+    } else {
+        if !entry.tags.iter().any(|tag| tags.contains(tag)) {
+            return Ok(None);
+        }
+        Vec::new()
+    };
+    let history = entry.history.take();
+    let previous = (*entry).clone();
+    entry.history = history;
+    if add {
+        entry.tags.extend(additions);
+    } else {
+        entry.tags.retain(|tag| !tags.contains(tag));
+    }
+    entry.times.last_modification = Some(keepass::db::Times::now());
+    entry.history.get_or_insert_default().append_entry(previous);
+    Ok(Some(entry_id))
+}
+
 pub(super) fn validate_entry_move(
     database: &Database,
     id: keepass::db::EntryId,
@@ -351,10 +408,8 @@ fn stage_model_capturing_creation(
                     let destination = group(document, Some(parent))?;
                     recycle::check_move(&document.database, source, destination)?;
                 }
-                VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
-                    editing::entry_for_edit(document, id)?;
-                    check_tags(tags)?;
-                }
+                VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } =>
+                    validate_tag_edit(document, operation.entry_tag_edit().unwrap())?,
                 _ => return Err(CoreError::InvalidArgument),
             }
         }
@@ -387,7 +442,7 @@ fn stage_model_capturing_creation(
             {
                 return Err(CoreError::InvalidArgument);
             }
-            let entry = editing::entry_for_edit(document, id)?;
+            let entry = document.entry_for_edit(id)?;
             if !entry.fields.contains_key(*name) {
                 return Err(CoreError::NotFound);
             }
@@ -398,11 +453,11 @@ fn stage_model_capturing_creation(
         VaultMutation::DeleteHistory { id, index, .. } => {
             // Validate original index before clone/IO. Deletion must not append
             // current history or enforce unrelated history limits.
-            let entry = editing::entry_for_edit(document, id)?;
+            let entry = document.entry_for_edit(id)?;
             history::selected(document, id, *index)?;
             history::prune_scratch_charge(&document.database, entry.id())?
         }
-        VaultMutation::RestoreHistory { id, index, .. } => editing::entry_for_edit(document, id)?
+        VaultMutation::RestoreHistory { id, index, .. } => document.entry_for_edit(id)?
             .history_restore_allocation_charge(
                 usize::try_from(*index).map_err(|_| CoreError::NotFound)?,
             )
@@ -469,7 +524,7 @@ fn stage_model_capturing_creation(
             group_name_target(document, Some(id), name)?
         }
         VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
-            editing::entry_for_edit(document, id)?;
+            validate_tag_edit(document, mutation.entry_tag_edit().unwrap())?;
             let bytes = id.len()
                 + tags.iter().try_fold(0usize, |bytes, tag| {
                     bytes
@@ -719,58 +774,9 @@ fn stage_model_capturing_creation(
             g.name = name.to_owned();
             g.times.last_modification = Some(keepass::db::Times::now());
         }
-        VaultMutation::AddTags { id, tags } => {
-            let entry_id = document.selected_entry(id)?.id();
-            let changed = {
-                let mut entry = staged
-                    .database
-                    .entry_mut(entry_id)
-                    .ok_or(CoreError::NotFound)?;
-                let additions: Vec<_> = tags
-                    .iter()
-                    .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
-                    .cloned()
-                    .collect();
-                if additions.is_empty() {
-                    false
-                } else {
-                    vault_domain::input_policy::tag_payload(
-                        entry.tags.iter().chain(&additions).map(String::as_str),
-                    )?;
-                    let history = entry.history.take();
-                    let previous = (*entry).clone();
-                    entry.history = history;
-                    entry.tags.extend(additions);
-                    entry.times.last_modification = Some(keepass::db::Times::now());
-                    entry.history.get_or_insert_default().append_entry(previous);
-                    true
-                }
-            };
-            if changed {
-                history::enforce_limits(&mut staged.database, entry_id)?;
-            }
-        }
-        VaultMutation::RemoveTags { id, tags } => {
-            let entry_id = document.selected_entry(id)?.id();
-            let changed = {
-                let mut entry = staged
-                    .database
-                    .entry_mut(entry_id)
-                    .ok_or(CoreError::NotFound)?;
-                if !entry.tags.iter().any(|tag| tags.contains(tag)) {
-                    false
-                } else {
-                    let history = entry.history.take();
-                    let previous = (*entry).clone();
-                    entry.history = history;
-                    entry.tags.retain(|tag| !tags.contains(tag));
-                    entry.times.last_modification = Some(keepass::db::Times::now());
-                    entry.history.get_or_insert_default().append_entry(previous);
-                    true
-                }
-            };
-            if changed {
-                history::enforce_limits(&mut staged.database, entry_id)?;
+        VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } => {
+            if let Some(entry) = apply_tag_edit(&mut staged, mutation.entry_tag_edit().unwrap())? {
+                history::enforce_limits(&mut staged.database, entry)?;
             }
         }
         VaultMutation::Batch { operations } => {
@@ -812,47 +818,10 @@ fn stage_model_capturing_creation(
                         let destination = group(document, Some(parent))?;
                         move_group(&mut staged.database, source, destination)?;
                     }
-                    VaultMutation::AddTags { id, tags } => {
-                        let entry_id = editing::entry_for_edit(&staged, id)?.id();
-                        let mut entry = staged
-                            .database
-                            .entry_mut(entry_id)
-                            .ok_or(CoreError::NotFound)?;
-                        let additions: Vec<_> = tags
-                            .iter()
-                            .filter(|tag| !entry.tags.iter().any(|existing| existing == *tag))
-                            .cloned()
-                            .collect();
-                        if additions.is_empty() {
-                            continue;
+                    VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } => {
+                        if let Some(entry) = apply_tag_edit(&mut staged, operation.entry_tag_edit().unwrap())? {
+                            tag_history.push(entry);
                         }
-                        vault_domain::input_policy::tag_payload(
-                            entry.tags.iter().chain(&additions).map(String::as_str),
-                        )?;
-                        let history = entry.history.take();
-                        let previous = (*entry).clone();
-                        entry.history = history;
-                        entry.tags.extend(additions);
-                        entry.times.last_modification = Some(keepass::db::Times::now());
-                        entry.history.get_or_insert_default().append_entry(previous);
-                        tag_history.push(entry_id);
-                    }
-                    VaultMutation::RemoveTags { id, tags } => {
-                        let entry_id = editing::entry_for_edit(&staged, id)?.id();
-                        let mut entry = staged
-                            .database
-                            .entry_mut(entry_id)
-                            .ok_or(CoreError::NotFound)?;
-                        if !entry.tags.iter().any(|tag| tags.contains(tag)) {
-                            continue;
-                        }
-                        let history = entry.history.take();
-                        let previous = (*entry).clone();
-                        entry.history = history;
-                        entry.tags.retain(|tag| !tags.contains(tag));
-                        entry.times.last_modification = Some(keepass::db::Times::now());
-                        entry.history.get_or_insert_default().append_entry(previous);
-                        tag_history.push(entry_id);
                     }
                     _ => return Err(CoreError::InvalidArgument),
                 }
@@ -940,13 +909,6 @@ fn stage_model_capturing_creation(
     }
     staged._resident.shrink(actual)?;
     Ok(staged)
-}
-#[cfg(feature = "local-write")]
-fn check_tags(tags: &[String]) -> Result<(), CoreError> {
-    if tags.is_empty() || tags.len() > vault_domain::input_policy::MAX_ENTRY_TAGS {
-        return Err(CoreError::InvalidArgument);
-    }
-    vault_domain::input_policy::checked_tags(tags).map(|_| ())
 }
 #[cfg(all(test, feature = "local-write"))]
 mod tests {
@@ -1819,6 +1781,23 @@ mod tests {
             assert_eq!(doc.database.entry(entry).unwrap().tags, existing);
             let remove = VaultMutation::RemoveTags { id: &id, tags: &existing[..1] };
             assert!(stage(&doc, remove).is_ok());
+        }
+    }
+
+    #[test]
+    fn single_and_batch_tag_edits_reject_the_same_invalid_requests() {
+        let (doc, _, _, _, entry) = movement_document();
+        let id = entry.uuid().to_string();
+        for tags in [vec!["bad;tag".to_owned()], vec!["repeat".to_owned(); 2]] {
+            for edit in [
+                VaultMutation::AddTags { id: &id, tags: &tags },
+                VaultMutation::RemoveTags { id: &id, tags: &tags },
+            ] {
+                let batch = VaultMutation::Batch { operations: std::slice::from_ref(&edit) };
+                for operation in [edit, batch] {
+                    assert!(matches!(stage(&doc, operation), Err(CoreError::InvalidArgument)));
+                }
+            }
         }
     }
 

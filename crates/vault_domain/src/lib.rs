@@ -275,6 +275,13 @@ pub struct RecycleRestore<'a> {
     pub destination: Option<&'a str>,
 }
 
+#[derive(Clone, Copy)]
+pub struct EntryTagEdit<'a> {
+    pub id: &'a str,
+    pub tags: &'a [String],
+    pub add: bool,
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
@@ -376,6 +383,15 @@ pub enum VaultMutation<'a> {
 }
 
 impl<'a> VaultMutation<'a> {
+    pub fn entry_tag_edit(&self) -> Option<EntryTagEdit<'a>> {
+        let (id, tags, add) = match *self {
+            Self::AddTags { id, tags } => (id, tags, true),
+            Self::RemoveTags { id, tags } => (id, tags, false),
+            _ => return None,
+        };
+        Some(EntryTagEdit { id, tags, add })
+    }
+
     pub fn recycle_restore(&self) -> Option<RecycleRestore<'a>> {
         let (id, group, destination) = match *self {
             Self::RestoreEntry { id, destination } => (id, false, destination),

@@ -515,6 +515,38 @@ fn direct_restore_requires_a_valid_destination_before_writer_acquisition() {
 }
 
 #[test]
+fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
+    use crate::api::{BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind, BridgeSaveError};
+    use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    for recycled in [false, true] {
+        let fixture = Fixture::with_recycle_state(recycled);
+        let scope = BridgeAttachmentRetirementScope {
+            host: fixture.owner,
+            session: fixture.token.handle,
+            epoch: fixture.token.epoch,
+        };
+        let edit = |tags| WorkspaceMutation::Entries(vec![BridgeEntryMutation {
+            id: fixture.id.clone(),
+            kind: BridgeEntryMutationKind::AddTags,
+            target_group: None,
+            tags,
+        }]);
+        let prepared = edit(vec!["synthetic-tag".into()]).prepare(scope, None);
+        if recycled {
+            assert!(matches!(prepared, Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))));
+        } else {
+            assert!(matches!(prepared, Ok((_, Some(0)))));
+        }
+        assert!(matches!(
+            edit(vec!["duplicate".into(); 2]).prepare(scope, Some(0)),
+            Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
+        ));
+    }
+}
+
+#[test]
 fn group_name_edits_validate_target_and_revision_before_write_authority() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeGroupMutation, BridgeGroupMutationKind as Kind,
