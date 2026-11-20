@@ -285,20 +285,30 @@ async function verify() {
   assert.ok(await empty() && await empty(alternateSession));
   console.log("PASS Rust rejected the old request after switching away and back, before secret delivery");
 
-  // Delay the original commit operation after Core has replied. Production
-  // code and the actual script it sends remain the same.
+  const staleForm = await offer();
+  await evaluate(tab, `document.querySelector("form").setAttribute("action", "/other-login")`);
+  assert.deepEqual(await select(staleForm), { status: "denied", reason: "changed" });
+  await count("count 4 1");
+  assert.ok(await empty());
+  console.log("PASS Rust rejected the old request after the same-page form destination changed");
+
+  // Pause the script dispatch after Core has replied, with the actual script unchanged.
+  async function pauseNextWrite() {
+    await evaluate(workerSession, `(() => {
+      const executeScript = chrome.scripting.executeScript;
+      chrome.scripting.executeScript = async (injection) => {
+        if (injection.target.documentIds) {
+          await new Promise(resolve => { globalThis.resumeSyntheticFill = resolve; });
+          delete globalThis.resumeSyntheticFill;
+          chrome.scripting.executeScript = executeScript;
+        }
+        return executeScript.call(chrome.scripting, injection);
+      };
+    })()`);
+  }
+
   const queuedRequest = await offer();
-  await evaluate(workerSession, `(() => {
-    const executeScript = chrome.scripting.executeScript;
-    chrome.scripting.executeScript = async (injection) => {
-      if (injection.target.documentIds) {
-        await new Promise(resolve => { globalThis.resumeSyntheticFill = resolve; });
-        delete globalThis.resumeSyntheticFill;
-        chrome.scripting.executeScript = executeScript;
-      }
-      return executeScript.call(chrome.scripting, injection);
-    };
-  })()`);
+  await pauseNextWrite();
   const queuedFill = select(queuedRequest);
   await until(() => evaluate(workerSession, "!!globalThis.resumeSyntheticFill"), "the queued DOM write");
   assert.equal(await evaluate(workerSession, `(() => {
@@ -315,18 +325,31 @@ async function verify() {
   })()`), "the returned document's fresh witness");
   await evaluate(workerSession, "globalThis.resumeSyntheticFill()");
   assert.deepEqual(await queuedFill, { status: "targetChanged" });
-  await count("count 4 2");
+  await count("count 5 2");
   assert.ok(await empty() && await empty(alternateSession));
   await cdp("Target.closeTarget", { targetId: alternate.targetId });
   console.log("PASS the returned document rejected a queued fill at the DOM write point");
 
   const nextOffer = await evaluate(workerSession, "globalThis.nextSyntheticBegin");
   assert.equal(nextOffer.status, "offer");
-  const staleLock = nextOffer.request;
+  await pauseNextWrite();
+  const replacedField = select(nextOffer.request);
+  await until(() => evaluate(workerSession, "!!globalThis.resumeSyntheticFill"), "the queued form write");
+  await evaluate(tab, `(() => {
+    const field = document.querySelector("#password");
+    field.replaceWith(field.cloneNode());
+  })()`);
+  await evaluate(workerSession, "globalThis.resumeSyntheticFill()");
+  assert.deepEqual(await replacedField, { status: "targetChanged" });
+  await count("count 6 3");
+  assert.ok(await empty());
+  console.log("PASS a replacement field in the same document rejected the queued fill");
+
+  const staleLock = await offer();
   if (core) assert.equal(await control("lock"), "locked");
   else await resume("Lock the synthetic Keelune session, then type continue");
   assert.deepEqual(await select(staleLock), { status: "denied", reason: "revoked" });
-  await count("count 5 2");
+  await count("count 7 3");
   assert.ok(await empty());
   console.log("PASS Core lock rejected the old request and Chrome fields stayed empty");
   console.log(version.product);

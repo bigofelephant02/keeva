@@ -51,33 +51,42 @@ function observeOrFill(expectedOrigin, credential, expectedWitness) {
   // Check the document's own observation at the synchronous write point.
   // Take Chrome's pending records even if its observer callback has yet to run.
   if (observation?.visibility.takeRecords().length) observation.witness = crypto.randomUUID();
-  const witness = observation?.witness;
-  if (!witness || (credential && expectedWitness !== witness)) {
-    return { origin, applied: false };
-  }
+  if (!observation) return { origin, applied: false };
   const visible = (input) => !input.disabled && !input.readOnly &&
     input.getClientRects().length !== 0 &&
     getComputedStyle(input).visibility === "visible";
+  // Associated submitters can sit outside the form subtree.
+  const overrideForms = new Set(Array.from(document.querySelectorAll("[formaction]"),
+    (control) => control.form));
   const forms = [];
   for (const form of document.forms) {
     // Observe the resolved form destination as well as the current document.
-    // Submitter overrides make this form ambiguous for the probe.
-    if (new URL(form.action, document.baseURI).origin !== origin ||
-        form.querySelector("[formaction]")) continue;
+    const action = new URL(form.action, document.baseURI);
+    if (action.origin !== origin || overrideForms.has(form) || form.querySelector("[formaction]")) continue;
     const fields = [...form.elements].filter((element) => element instanceof HTMLInputElement);
     const usernames = fields.filter((input) => ["text", "email"].includes(input.type) &&
       input.autocomplete === "username" && visible(input));
     const passwords = fields.filter((input) => input.type === "password" && visible(input));
     if (usernames.length === 1 && passwords.length === 1 &&
         passwords[0].autocomplete === "current-password") {
-      forms.push([usernames[0], passwords[0]]);
+      forms.push({ form, username: usernames[0], password: passwords[0], action: action.href });
     }
   }
-  if (forms.length !== 1 || forms[0].some((input) => input.value)) {
+  if (forms.length !== 1 || forms[0].username.value || forms[0].password.value) {
+    observation.target = undefined;
     return { origin, applied: false };
   }
+  const [target] = forms;
+  const previous = observation.target;
+  if (!previous || previous.form !== target.form || previous.username !== target.username ||
+      previous.password !== target.password || previous.action !== target.action) {
+    observation.target = target;
+    observation.witness = crypto.randomUUID();
+  }
+  const { witness } = observation;
+  if (credential && expectedWitness !== witness) return { origin, applied: false };
   if (credential) {
-    const [username, password] = forms[0];
+    const { username, password } = target;
     username.value = credential.username;
     password.value = credential.password;
     for (const input of [username, password]) {
