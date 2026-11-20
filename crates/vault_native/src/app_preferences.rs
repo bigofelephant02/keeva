@@ -50,13 +50,16 @@ impl PendingEffects {
         Ok(())
     }
 
-    fn next(&self) -> Option<(BridgePreferenceEffect, u64)> {
-        self.clear_clipboard
-            .map(|sequence| (BridgePreferenceEffect::ClearClipboard, sequence))
-            .or_else(|| {
-                self.clear_legacy_navigation
-                    .map(|sequence| (BridgePreferenceEffect::ClearLegacyNavigation, sequence))
-            })
+    fn pending(&self) -> impl Iterator<Item = (BridgePreferenceEffect, u64)> {
+        [
+            (BridgePreferenceEffect::ClearClipboard, self.clear_clipboard),
+            (
+                BridgePreferenceEffect::ClearLegacyNavigation,
+                self.clear_legacy_navigation,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(effect, sequence)| sequence.map(|sequence| (effect, sequence)))
     }
 }
 
@@ -111,26 +114,36 @@ impl Presentation {
         has_legacy_navigation: bool,
     ) -> Result<Preferences, Error> {
         use BridgePreferenceEffect::*;
+        let mut failed = Vec::new();
         loop {
             let stored = {
                 let _lock = lock(directory, LOCK)?;
                 read_stored(directory)?.ok_or(Error::NotFound)?
             };
             let value = stored.value;
-            if let Some((effect, sequence)) = stored.effects.next() {
+            if let Some((effect, sequence)) = stored
+                .effects
+                .pending()
+                .find(|receipt| !failed.contains(receipt))
+            {
                 let supported = match effect {
                     ClearClipboard => manages_clipboard,
                     ClearLegacyNavigation => has_legacy_navigation,
                     Publish => false,
                 };
                 if supported && !apply(effect, value).await {
-                    return Err(Error::StorageUnavailable);
+                    failed.push((effect, sequence));
+                } else {
+                    acknowledge(directory, effect, sequence)?;
                 }
-                acknowledge(directory, effect, sequence)?;
                 continue;
             }
             if self.presented.as_ref() == Some(&value) {
-                return Ok(value);
+                return if stored.effects.pending().next().is_some() {
+                    Err(Error::StorageUnavailable)
+                } else {
+                    Ok(value)
+                };
             }
             if presents_preferences && !apply(Publish, value.clone()).await {
                 return Err(Error::StorageUnavailable);
@@ -317,21 +330,29 @@ mod tests {
         let observed = RefCell::new(Vec::new());
         let first = |effect, _| -> BoxFuture<'static, bool> {
             observed.borrow_mut().push(effect);
-            Box::pin(std::future::ready(!matches!(effect, ClearLegacyNavigation)))
+            Box::pin(std::future::ready(!matches!(effect, ClearClipboard)))
         };
         assert!(matches!(
             block_on(Presentation::default().flush(path, first, true, true, true)),
             Err(Error::StorageUnavailable)
         ));
-        assert!(observed.borrow().as_slice() == [ClearClipboard, ClearLegacyNavigation]);
+        assert!(observed.borrow().as_slice() == [ClearClipboard, ClearLegacyNavigation, Publish]);
         observed.borrow_mut().clear();
         let next = |effect, _| -> BoxFuture<'static, bool> {
             observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(true))
         };
         assert!(block_on(Presentation::default().flush(path, next, true, true, true)).is_ok());
-        assert!(observed.borrow().as_slice() == [ClearLegacyNavigation, Publish]);
-        assert!(read_stored(path).unwrap().unwrap().effects.next().is_none());
+        assert!(observed.borrow().as_slice() == [ClearClipboard, Publish]);
+        assert!(
+            read_stored(path)
+                .unwrap()
+                .unwrap()
+                .effects
+                .pending()
+                .next()
+                .is_none()
+        );
     }
 
     #[test]
