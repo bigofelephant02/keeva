@@ -34,7 +34,7 @@ where
         if perform(Step::RejectReceipt).await == Reply::Done {
             outcome
         } else {
-            Result::Failed
+            Result::RetirementUnconfirmed
         }
     };
 
@@ -108,11 +108,14 @@ where
         };
         let reply = perform(step).await;
         if !current().await {
-            if reply == Reply::Interrupted
-                || (reply == Reply::Done && perform(Step::RejectReceipt).await != Reply::Done)
-                || (reply != Reply::Done && perform(Step::CloseFailedSource).await != Reply::Done)
-            {
+            if reply == Reply::Interrupted {
                 return Result::Failed;
+            }
+            if reply == Reply::Done {
+                return reject_publication(Result::Cancelled).await;
+            }
+            if perform(Step::CloseFailedSource).await != Reply::Done {
+                return Result::RetirementUnconfirmed;
             }
             return Result::Cancelled;
         }
@@ -132,7 +135,7 @@ where
     let still_current = current().await;
     if reply != Reply::Done || !still_current {
         if perform(Step::RejectReceipt).await != Reply::Done {
-            return Result::Failed;
+            return Result::RetirementUnconfirmed;
         }
         if !still_current && reply != Reply::Interrupted {
             return Result::Cancelled;

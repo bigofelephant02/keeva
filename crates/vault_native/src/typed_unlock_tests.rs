@@ -1003,29 +1003,31 @@ fn current_unlock_withdrawal_failure_blocks_reauthentication_until_reopening() {
         BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
     };
 
-    let window = BridgeWindowSelection::new();
-    window.publish("synthetic-selection".into(), false).unwrap();
-    let outcome = ready_future(crate::api::run_unlock_workflow(
-        &window,
-        true,
-        || Box::pin(async { Preflight::Ready }),
-        || Box::pin(async { Preflight::Ready }),
-        || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
-        |step| {
-            let reply = match step {
-                Step::AuthenticateWithWriter => Reply::Done,
-                Step::PublishOrdinary => Reply::Failed,
-                Step::RejectReceipt => Reply::Interrupted,
-                _ => panic!("unexpected unlock effect"),
-            };
-            Box::pin(async move { reply })
-        },
-        || Box::pin(async { true }),
-    ));
-    assert!(matches!(outcome, Outcome::RetirementUnconfirmed));
-    assert!(!window.permits_authentication());
-    window.publish("synthetic-selection".into(), false).unwrap();
-    assert!(window.permits_authentication());
+    for withdrawal in [Reply::Interrupted, Reply::Failed, Reply::Cancelled] {
+        let window = BridgeWindowSelection::new();
+        window.publish("synthetic-selection".into(), false).unwrap();
+        let outcome = ready_future(crate::api::run_unlock_workflow(
+            &window,
+            true,
+            || Box::pin(async { Preflight::Ready }),
+            || Box::pin(async { Preflight::Ready }),
+            || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+            |step| {
+                let reply = match step {
+                    Step::AuthenticateWithWriter => Reply::Done,
+                    Step::PublishOrdinary => Reply::Failed,
+                    Step::RejectReceipt => withdrawal,
+                    _ => panic!("unexpected unlock effect"),
+                };
+                Box::pin(async move { reply })
+            },
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(outcome, Outcome::RetirementUnconfirmed));
+        assert!(!window.permits_authentication());
+        window.publish("synthetic-selection".into(), false).unwrap();
+        assert!(window.permits_authentication());
+    }
 }
 
 #[test]

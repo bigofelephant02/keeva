@@ -5053,8 +5053,11 @@ async fn run_window_unlock_workflow(
             if publishing && (!document_is_current() || !activity.window.authentication_is_current(selection, generation)) {
                 return Reply::Cancelled;
             }
+            let rejecting = matches!(step, Step::RejectReceipt);
             let reply = perform(step).await;
-            if reply == Reply::Interrupted && document_is_current() { activity.interrupt(); }
+            // Any non-confirming revocation reply leaves the exact receipt unresolved.
+            let unconfirmed = reply == Reply::Interrupted || (rejecting && reply != Reply::Done);
+            if unconfirmed && document_is_current() { activity.interrupt(); }
             if publishing || (authenticating && reply != Reply::Done) {
                 activity.finish();
             }
