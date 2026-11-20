@@ -4588,6 +4588,14 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       }
     }
     if (!await isCurrent()) return incomplete;
+    bool conflicted() => frb.sessionSaveConflicted(
+      host: target.host, session: target.session, epoch: target.epoch,
+    );
+    const externalChange = frb.BridgeHistoryRunOutcome(
+      result: frb.BridgeHistoryRunResult.incomplete,
+      failure: 'external_modification',
+    );
+    if (conflicted()) return externalChange;
     this.target = target;
     final expected = revision ?? target.revision;
     Future<frb.BridgeSessionWriteState> state() async {
@@ -4604,6 +4612,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       current = await state();
       if (current.dirty) throw frb.BridgeReadError.commitUncertain;
     }
+    if (conflicted()) return externalChange;
     if (!current.canSave) {
       final denied = frb.BridgeHistoryRunOutcome(
         result: revision == null
@@ -4667,7 +4676,9 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       if (!await isCurrent()) return incomplete;
       current = await state();
     }
-    if (!await observe(current) || !current.canSave || !await isCurrent()) return incomplete;
+    if (!await observe(current) || !await isCurrent()) return incomplete;
+    if (conflicted()) return externalChange;
+    if (!current.canSave) return incomplete;
     String? failure;
     final saved = await run(
       staged: false,

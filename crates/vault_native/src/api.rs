@@ -6473,6 +6473,11 @@ impl BridgeMutationCoordinator {
         if !is_current().await {
             return Ok(incomplete());
         }
+        let conflict = || session_save_conflicted(host, session, epoch);
+        let external_change = || BridgeHistoryRunOutcome::failed("external_modification".into());
+        if conflict()? {
+            return Ok(external_change());
+        }
         let denied = || BridgeHistoryRunOutcome::with_result(if pending.is_some() {
             ResultKind::AcceptedNeedsAuthorization
         } else {
@@ -6515,6 +6520,9 @@ impl BridgeMutationCoordinator {
         if !is_current().await {
             return Ok(incomplete());
         }
+        if conflict()? {
+            return Ok(external_change());
+        }
         let mut state = read()?;
         if !state.can_save {
             if selection.is_none()
@@ -6555,6 +6563,9 @@ impl BridgeMutationCoordinator {
         let writable = state.can_save;
         if !observe(state).await || !is_current().await {
             return Ok(incomplete());
+        }
+        if conflict()? {
+            return Ok(external_change());
         }
         if !writable {
             return Ok(denied());

@@ -31,6 +31,9 @@ struct Candidate {
 
 impl Admission {
     fn check(&self, flow: &SaveFlow<'_>) -> Result<Candidate, Status> {
+        if flow.host.session_save_conflicted(flow.token)? {
+            return Err(Status::ExternalModification);
+        }
         let state = flow.host.save_status(flow.binding)?;
         if state.revision != flow.revision {
             return Err(Status::Conflict);
@@ -239,6 +242,9 @@ pub(crate) fn with_mutation_scope<T: Send>(
             .map_err(|_| Status::CommitUncertain)?;
         Ok(accepted)
     });
+    if matches!(result, Err(Status::ExternalModification)) {
+        let _ = host.record_save_conflict(token);
+    }
     lease.finish(matches!(result, Err(Status::CommitUncertain)));
     result
 }

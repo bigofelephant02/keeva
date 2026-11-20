@@ -75,6 +75,28 @@ fn workspace(id: Option<String>, token: String) -> BridgeEntryWorkspace {
         attachment_tokens: vec![token],
     }
 }
+#[test]
+fn recorded_source_conflict_keeps_the_unaccepted_attachment_and_revision() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let token = stage(&f, "synthetic-conflict.bin", b"synthetic");
+    let context = f.owner();
+    context.host.record_save_conflict(context.token).unwrap();
+    let expected = revision(&f);
+
+    assert!(matches!(
+        crate::api::commit_entry_workspace(
+            f.request(),
+            expected,
+            workspace(Some(id(&f)), token.clone()),
+        ),
+        Err(BridgeSaveError::ExternalModification)
+    ));
+    assert_eq!(revision(&f), expected);
+    assert!(contains_for_test(&token));
+    discard(&f.request(), &[token]).unwrap();
+}
+
 pub(super) fn commit_staged_attachment(
     request: BridgeSafeSaveRequest,
     revision: u64,

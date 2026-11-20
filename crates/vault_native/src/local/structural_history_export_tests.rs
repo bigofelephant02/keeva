@@ -718,6 +718,8 @@ fn real_typed_structural_forward_save_undo_save_redo_save_matrix() {
         "external rewrite was not blocked"
     );
     assert!(f.bytes() == bytes, "external cipher was overwritten");
+    let context = f.owner();
+    assert!(context.host.session_save_conflicted(context.token).unwrap());
     assert_eq!(f.query().cursor, state.cursor);
     let directory = case_directory(root.as_deref(), "external_rewrite");
     let directory = directory.as_deref();

@@ -876,6 +876,46 @@ fn history_command_waits_for_the_previous_write_scope_to_close() {
 }
 
 #[test]
+fn recorded_source_conflict_stops_history_before_authorization_or_save() {
+    use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let revision = fixture.host.session_revision(token).unwrap();
+    fixture.host.record_save_conflict(token).unwrap();
+
+    for deleting in [false, true] {
+        let coordinator = BridgeMutationCoordinator::new();
+        let outcome = ready_future(coordinator.run_history(
+            BridgeHistoryMutationTarget {
+                host: fixture.owner,
+                session: token.handle,
+                epoch: token.epoch,
+                entry_id: "synthetic".into(),
+                revision,
+                index: 0,
+                deleting,
+            },
+            Some("synthetic-selection".into()),
+            |_| panic!("a known source conflict must not renew authority"),
+            |_, _| panic!("no grant to adopt"),
+            |_, _| panic!("no grant to release"),
+            || panic!("a known source conflict must not open a writer"),
+            || panic!("no transaction to configure"),
+            || panic!("no scope opened by this command"),
+            |_| panic!("a known source conflict must not attempt a save"),
+            |_| panic!("no history change was accepted"),
+            |_| panic!("no session observation needed before conflict resolution"),
+            || Box::pin(async { true }),
+        )).unwrap();
+        assert_eq!(outcome.failure.as_deref(), Some("external_modification"));
+        assert_eq!(fixture.host.session_revision(token).unwrap(), revision);
+    }
+}
+
+#[test]
 fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use crate::api::BridgeWindowLockOutcome;
     use std::cell::Cell;
