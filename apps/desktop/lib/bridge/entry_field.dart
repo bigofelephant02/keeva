@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
+import 'clipboard_copy.dart';
 import 'editing_state.dart';
 import 'history.dart' show historyReadError;
 
@@ -93,35 +94,20 @@ Future<bool> copyWorkspaceField(
   if (revision < 0 || (historyIndex != null && historyIndex < 0)) {
     throw error(frb.BridgeReadError.invalidArgument);
   }
-  Object? transportError;
-  StackTrace? transportTrace;
   try {
-    final result = await frb.copyWorkspaceField(
-      session: frb.BridgeEditingSessionIdentity(
-        host: BigInt.from(session.host),
-        session: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
+    return await runClipboardCopy(
+      isCurrent,
+      copy,
+      (write) => frb.copyWorkspaceField(
+        session: clipboardSession(session),
+        entryId: id,
+        fieldName: name,
+        historyIndex: historyIndex == null ? null : BigInt.from(historyIndex),
+        expectedRevision: BigInt.from(revision),
+        isCurrent: isCurrent,
+        copy: write,
       ),
-      entryId: id,
-      fieldName: name,
-      historyIndex: historyIndex == null ? null : BigInt.from(historyIndex),
-      expectedRevision: BigInt.from(revision),
-      isCurrent: isCurrent,
-      copy: (value) async {
-        if (!isCurrent()) return false;
-        try {
-          return await copy(value);
-        } catch (error, trace) {
-          transportError = error;
-          transportTrace = trace;
-          return false;
-        }
-      },
     );
-    if (result == frb.BridgeFieldCopyOutcome.unavailable && transportError != null) {
-      Error.throwWithStackTrace(transportError!, transportTrace!);
-    }
-    return result == frb.BridgeFieldCopyOutcome.copied;
   } on frb.BridgeReadError catch (code) {
     throw error(code);
   }

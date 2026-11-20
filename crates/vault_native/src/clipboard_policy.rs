@@ -1,7 +1,35 @@
 use crate::{
-    api::{BridgeClipboardWindow, BridgeReadError},
+    api::{BridgeClipboardCopyOutcome, BridgeClipboardWindow, BridgeReadError},
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
 };
+use std::future::Future;
+use zeroize::Zeroizing;
+
+pub(crate) async fn handoff<Observation, Receipt>(
+    mut value: Zeroizing<String>,
+    is_current: impl Fn() -> Observation,
+    validate: impl Fn() -> Result<(), BridgeReadError>,
+    copy: impl FnOnce(String) -> Receipt,
+) -> Result<BridgeClipboardCopyOutcome, BridgeReadError>
+where
+    Observation: Future<Output = bool>,
+    Receipt: Future<Output = bool>,
+{
+    use BridgeClipboardCopyOutcome::*;
+    if !is_current().await {
+        return Ok(Revoked);
+    }
+    validate()?;
+    if value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES {
+        return Err(BridgeReadError::ResourceLimit);
+    }
+    let copied = copy(std::mem::take(&mut *value)).await;
+    if !is_current().await {
+        return Ok(Revoked);
+    }
+    validate()?;
+    Ok(if copied { Copied } else { Unavailable })
+}
 
 pub(crate) fn prepare(
     now: u64,

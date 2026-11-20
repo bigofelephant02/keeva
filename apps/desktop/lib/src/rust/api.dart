@@ -65,6 +65,19 @@ Future<BridgeStandalonePassword> generateStandalonePassphrase({
   separator: separator,
 );
 
+/// Copy the currently displayed candidate from either generator.
+Future<BridgeClipboardCopyOutcome> copyGeneratedPassword({
+  required BridgeEditingSessionIdentity session,
+  required String value,
+  required FutureOr<bool> Function() isCurrent,
+  required FutureOr<bool> Function(String) copy,
+}) => RustLib.instance.api.crateApiCopyGeneratedPassword(
+  session: session,
+  value: value,
+  isCurrent: isCurrent,
+  copy: copy,
+);
+
 /// Public header metadata from the currently registered ciphertext snapshot.
 Future<String> vaultSourceFormat({
   required BigInt hostHandle,
@@ -252,7 +265,7 @@ Future<BridgeEntryFieldValue> queryEntryField({
   expectedRevision: expectedRevision,
 );
 
-Future<BridgeFieldCopyOutcome> copyWorkspaceField({
+Future<BridgeClipboardCopyOutcome> copyWorkspaceField({
   required BridgeEditingSessionIdentity session,
   required String entryId,
   required String fieldName,
@@ -2530,6 +2543,8 @@ class BridgeBackupLocationWrite {
           isDefault == other.isDefault;
 }
 
+enum BridgeClipboardCopyOutcome { copied, unavailable, revoked }
+
 class BridgeClipboardWindow {
   final BigInt notBefore;
   final BigInt notAfter;
@@ -3555,8 +3570,6 @@ class BridgeFavoriteState {
           version == other.version &&
           favorites == other.favorites;
 }
-
-enum BridgeFieldCopyOutcome { copied, unavailable, revoked }
 
 /// Ephemeral success payload. Never Debug/cache/log generated values.
 class BridgeGeneratedPassword {

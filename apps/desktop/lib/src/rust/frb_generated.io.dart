@@ -904,6 +904,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeClipboardCopyOutcome dco_decode_bridge_clipboard_copy_outcome(
+    dynamic raw,
+  );
+
+  @protected
   BridgeClipboardWindow dco_decode_bridge_clipboard_window(dynamic raw);
 
   @protected
@@ -1069,9 +1074,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeFavoriteState dco_decode_bridge_favorite_state(dynamic raw);
-
-  @protected
-  BridgeFieldCopyOutcome dco_decode_bridge_field_copy_outcome(dynamic raw);
 
   @protected
   BridgeGeneratedPassword dco_decode_bridge_generated_password(dynamic raw);
@@ -2445,6 +2447,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeClipboardCopyOutcome sse_decode_bridge_clipboard_copy_outcome(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeClipboardWindow sse_decode_bridge_clipboard_window(
     SseDeserializer deserializer,
   );
@@ -2658,11 +2665,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeFavoriteState sse_decode_bridge_favorite_state(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeFieldCopyOutcome sse_decode_bridge_field_copy_outcome(
     SseDeserializer deserializer,
   );
 
@@ -4744,6 +4746,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_clipboard_copy_outcome(
+    BridgeClipboardCopyOutcome self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_clipboard_window(
     BridgeClipboardWindow self,
     SseSerializer serializer,
@@ -5016,12 +5024,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_favorite_state(
     BridgeFavoriteState self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_field_copy_outcome(
-    BridgeFieldCopyOutcome self,
     SseSerializer serializer,
   );
 

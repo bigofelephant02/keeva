@@ -436,7 +436,7 @@ fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disc
 
 #[test]
 fn workspace_field_copy_fences_current_and_historical_values() {
-    use BridgeFieldCopyOutcome::*;
+    use BridgeClipboardCopyOutcome::*;
     use futures::executor::block_on;
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
     for index in [None, Some(0)] {

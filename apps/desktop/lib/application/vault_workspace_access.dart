@@ -42,6 +42,7 @@ import '../bridge/editing_state.dart';
 import '../bridge/entry_queries.dart';
 import '../bridge/entry_detail.dart';
 import '../bridge/entry_field.dart';
+import '../bridge/clipboard_copy.dart';
 import '../bridge/group_queries.dart';
 import '../bridge/entry_page.dart';
 import '../src/rust/api.dart' as core;
@@ -872,14 +873,27 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String value, {
     required bool Function() isCurrent,
   }) async {
-    _current();
-    if (!isCurrent()) return false;
     final transport = content.clipboard;
     if (transport == null) _missingPlatformCapability('GuardedSensitiveClipboard');
-    return await transport.withCopyAuthority((current) async {
+    return await transport.withCopyAuthority((authorityIsCurrent) async {
+      bool current() => authorityIsCurrent() && active && isCurrent();
       final lifetime = await _clipboardLifetime();
-      return current() && active && isCurrent() &&
-          await _copyWithNotice(transport, value, lifetime, (entry: null, field: '生成的密码'));
+      try {
+        return await runClipboardCopy(
+          current,
+          (text) => _copyWithNotice(
+            transport, text, lifetime, (entry: null, field: '生成的密码'),
+          ),
+          (write) => core.copyGeneratedPassword(
+            session: clipboardSession(session),
+            value: value,
+            isCurrent: current,
+            copy: write,
+          ),
+        );
+      } on core.BridgeReadError {
+        return false;
+      }
     }) == true;
   }
 

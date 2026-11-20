@@ -76,6 +76,48 @@ fn options(
         excluded: excluded.into(),
     }
 }
+
+#[test]
+fn generated_password_copy_invalidates_a_locked_sessions_receipt() {
+    use BridgeClipboardCopyOutcome::*;
+    use futures::executor::block_on;
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let session = || BridgeEditingSessionIdentity {
+        host: f.owner,
+        session: f.token.handle,
+        epoch: f.token.epoch,
+    };
+    let invalidated = block_on(copy_generated_password(
+        session(),
+        "synthetic generated".into(),
+        || Box::pin(std::future::ready(false)),
+        |_| panic!("a retired preview must not write"),
+    ));
+    assert!(matches!(invalidated, Ok(Revoked)));
+    let rejected = block_on(copy_generated_password(
+        session(),
+        "synthetic generated".into(),
+        || Box::pin(std::future::ready(true)),
+        |_| Box::pin(std::future::ready(false)),
+    ));
+    assert!(matches!(rejected, Ok(Unavailable)));
+    let late = block_on(copy_generated_password(
+        session(),
+        "synthetic generated".into(),
+        || Box::pin(std::future::ready(true)),
+        |value| {
+            assert!(value == "synthetic generated");
+            f.host.lock(f.token.handle).unwrap();
+            Box::pin(std::future::ready(true))
+        },
+    ));
+    assert!(matches!(
+        late,
+        Err(BridgeReadError::StaleEpoch | BridgeReadError::Locked)
+    ));
+}
+
 #[test]
 fn typed_generator_uses_existing_random_policy_phrase_wordlist_and_entropy_without_mutating_session()
  {

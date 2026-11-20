@@ -124,29 +124,25 @@ pub(crate) async fn copy_field<C, CF, O, OF>(
     expected: u64,
     is_current: C,
     copy: O,
-) -> Result<BridgeFieldCopyOutcome, BridgeReadError>
+) -> Result<BridgeClipboardCopyOutcome, BridgeReadError>
 where
     C: Fn() -> CF,
     CF: Future<Output = bool>,
     O: FnOnce(String) -> OF,
     OF: Future<Output = bool>,
 {
-    use BridgeFieldCopyOutcome::*;
     if !is_current().await {
-        return Ok(Revoked);
+        return Ok(BridgeClipboardCopyOutcome::Revoked);
     }
     let read = Read::new(session.host, session.session, session.epoch, id, expected)?;
     let mut value = read.field(id, name, history_index)?;
-    if !is_current().await {
-        return Ok(Revoked);
-    }
-    read.finish(value.revision)?;
-    let copied = copy(std::mem::take(&mut value.value)).await;
-    if !is_current().await {
-        return Ok(Revoked);
-    }
-    read.finish(value.revision)?;
-    Ok(if copied { Copied } else { Unavailable })
+    crate::clipboard_policy::handoff(
+        zeroize::Zeroizing::new(std::mem::take(&mut value.value)),
+        is_current,
+        || read.finish(value.revision),
+        copy,
+    )
+    .await
 }
 pub(crate) fn history_page(
     owner: u64,

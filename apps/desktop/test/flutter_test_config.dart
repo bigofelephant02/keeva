@@ -4025,7 +4025,7 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeFieldCopyOutcome> crateApiCopyWorkspaceField({
+  Future<frb.BridgeClipboardCopyOutcome> crateApiCopyWorkspaceField({
     required frb.BridgeEditingSessionIdentity session,
     required String entryId,
     required String fieldName,
@@ -4034,7 +4034,7 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function() isCurrent,
     required FutureOr<bool> Function(String) copy,
   }) async {
-    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    if (!await isCurrent()) return frb.BridgeClipboardCopyOutcome.revoked;
     final resolved = historyIndex == null
         ? await crateApiQueryEntryField(
             hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
@@ -4053,12 +4053,29 @@ class SyntheticRustApi implements RustLibApi {
     if (epoch != session.epoch) throw frb.BridgeReadError.staleEpoch;
     if (revision != expectedRevision) throw frb.BridgeReadError.conflict;
     if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
-    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    return _syntheticClipboardCopy(value, isCurrent, copy);
+  }
+
+  @override
+  Future<frb.BridgeClipboardCopyOutcome> crateApiCopyGeneratedPassword({
+    required frb.BridgeEditingSessionIdentity session,
+    required String value,
+    required FutureOr<bool> Function() isCurrent,
+    required FutureOr<bool> Function(String) copy,
+  }) => _syntheticClipboardCopy(value, isCurrent, copy);
+
+  Future<frb.BridgeClipboardCopyOutcome> _syntheticClipboardCopy(
+    String value,
+    FutureOr<bool> Function() isCurrent,
+    FutureOr<bool> Function(String) copy,
+  ) async {
+    if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
+    if (!await isCurrent()) return frb.BridgeClipboardCopyOutcome.revoked;
     final copied = await copy(value);
-    if (!await isCurrent()) return frb.BridgeFieldCopyOutcome.revoked;
+    if (!await isCurrent()) return frb.BridgeClipboardCopyOutcome.revoked;
     return copied
-        ? frb.BridgeFieldCopyOutcome.copied
-        : frb.BridgeFieldCopyOutcome.unavailable;
+        ? frb.BridgeClipboardCopyOutcome.copied
+        : frb.BridgeClipboardCopyOutcome.unavailable;
   }
 
   @override

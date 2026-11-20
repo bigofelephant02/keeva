@@ -53,7 +53,6 @@ import 'application/draft_lifecycle.dart';
 import 'application/draft_attachments.dart';
 import 'password_generator.dart';
 import 'bridge/password_generation.dart' as password_tools;
-import 'platform/content_actions.dart' show GuardedSensitiveClipboard;
 import 'history_dialog.dart';
 import 'application/entry_supplemental_flow.dart';
 import 'application/history_mutation.dart';
@@ -2965,11 +2964,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   final standaloneGeneratorDialogs = DraftDialogs();
 
   Future<void> showStandaloneGenerator() async {
-    if (token == null || standaloneGeneratorDialogs.isOpen) return;
+    final access = workspaceAccess;
+    if (access == null || standaloneGeneratorDialogs.isOpen) return;
     final started = operation;
-    final clipboard = ref.read(platformServicesProvider).clipboard;
-    final preferences = ref.read(appPreferencesProvider.notifier);
-    bool current() => mounted && token != null && started == operation && standaloneGeneratorDialogs.isOpen;
+    bool current() => mounted && started == operation &&
+        identical(access, workspaceAccess) && standaloneGeneratorDialogs.isOpen;
     await standaloneGeneratorDialogs.show<void>(
       context,
       (dialog) => KDialog(
@@ -2985,17 +2984,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           onGenerated: (_) {},
           onBusyChanged: (_) {},
           onClose: () => Navigator.of(dialog).pop(),
-          copy: clipboard is GuardedSensitiveClipboard ? (value, previewIsCurrent) async {
-            final lifetime = await preferences.readClipboardLifetime();
-            if (!current() || !previewIsCurrent()) return false;
-            return await clipboard.withCopyAuthority((authorized) async {
-              if (!authorized() || !current() || !previewIsCurrent()) return false;
-              return clipboard is ClipboardRelay
-                  ? clipboard.copy(value, lifetimeSeconds: lifetime,
-                      noticeSource: (entry: null, field: '生成的密码'))
-                  : clipboard.copy(value, lifetimeSeconds: lifetime);
-            }) == true;
-          } : null,
+          copy: access.canCopy
+              ? (value, previewIsCurrent) => access.copyGenerated(
+                  value,
+                  isCurrent: () => current() && previewIsCurrent(),
+                )
+              : null,
         ),
       ),
       barrierDismissible: true,

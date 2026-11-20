@@ -349,6 +349,30 @@ pub fn generate_standalone_passphrase(
     })
 }
 
+/// Copy the currently displayed candidate from either generator.
+pub async fn copy_generated_password(
+    session: BridgeEditingSessionIdentity,
+    value: String,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+    copy: impl Fn(String) -> DartFnFuture<bool>,
+) -> Result<BridgeClipboardCopyOutcome, BridgeReadError> {
+    let value = zeroize::Zeroizing::new(value);
+    let token = vault_application::SessionToken {
+        handle: session.session,
+        epoch: session.epoch,
+    };
+    super::clipboard_policy::handoff(
+        value,
+        is_current,
+        || {
+            super::hosts().get(session.host)?.session_revision(token)?;
+            Ok(())
+        },
+        copy,
+    )
+    .await
+}
+
 /// Public header metadata from the currently registered ciphertext snapshot.
 pub fn vault_source_format(
     host_handle: u64,
@@ -801,7 +825,7 @@ pub fn query_entry_field(
     )
 }
 
-pub enum BridgeFieldCopyOutcome {
+pub enum BridgeClipboardCopyOutcome {
     Copied,
     Unavailable,
     Revoked,
@@ -815,7 +839,7 @@ pub async fn copy_workspace_field(
     expected_revision: u64,
     is_current: impl Fn() -> DartFnFuture<bool>,
     copy: impl Fn(String) -> DartFnFuture<bool>,
-) -> Result<BridgeFieldCopyOutcome, BridgeReadError> {
+) -> Result<BridgeClipboardCopyOutcome, BridgeReadError> {
     super::typed_history_reads::copy_field(
         session,
         &entry_id,
