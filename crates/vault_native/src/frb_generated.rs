@@ -7771,8 +7771,10 @@ fn wire__crate__api__remember_recent_vault_with_grant_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_directory = <String>::sse_decode(&mut deserializer);
-            let api_source =
-                <Option<crate::api::BridgeRecentSource>>::sse_decode(&mut deserializer);
+            let api_observe_source =
+                decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
             let api_releases_grants = <bool>::sse_decode(&mut deserializer);
             let api_format = <Option<String>>::sse_decode(&mut deserializer);
             let api_legacy =
@@ -7795,7 +7797,7 @@ fn wire__crate__api__remember_recent_vault_with_grant_impl(
                     (move || async move {
                         let output_ok = crate::api::remember_recent_vault_with_grant(
                             api_directory,
-                            api_source,
+                            api_observe_source,
                             api_releases_grants,
                             api_format,
                             api_legacy,
@@ -9963,6 +9965,39 @@ fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_
             0 => std::result::Result::Ok(
                 <Option<crate::api::BridgeQuickUnlockObservation>>::sse_decode(&mut deserializer),
             ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move || {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
+    }
+}
+fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgeRecentSource>> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+    ) -> Option<crate::api::BridgeRecentSource> {
+        let args = vec![];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<Option<crate::api::BridgeRecentSource>>::sse_decode(
+                &mut deserializer,
+            )),
             1 => std::result::Result::Err(
                 <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
             ),

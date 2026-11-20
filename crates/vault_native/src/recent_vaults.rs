@@ -491,6 +491,7 @@ pub(crate) async fn remember_with_grant<I, IF, F, RF, G, GF>(
     release: G,
     releases_grants: bool,
     format: Option<String>,
+    recorded: impl FnOnce(&Entry) -> Result<(), Error>,
 ) -> Result<Entry, Error>
 where
     I: Fn() -> IF,
@@ -534,11 +535,12 @@ where
             entry.format = format;
         }
         remember_with_cleanup(directory, entry.clone(), releases_grants)?;
+        recorded(&entry)?;
         Ok(entry)
     }
     .await;
 
-    if releases_grants {
+    if releases_grants && result.is_err() {
         let _ = finish_retirements(directory, release).await;
     }
     result
@@ -679,6 +681,7 @@ mod tests {
             |_| ready(true),
             true,
             None,
+            |_| Ok(()),
         );
         let independent = async {
             entered.await.unwrap();
@@ -689,6 +692,7 @@ mod tests {
                 |_| ready(true),
                 false,
                 None,
+                |_| Ok(()),
             )
             .await
             .unwrap();
@@ -763,6 +767,36 @@ mod tests {
     }
 
     #[test]
+    fn records_a_new_entry_without_waiting_for_an_old_grant() {
+        use futures::executor::block_on;
+        use std::{cell::Cell, future::ready};
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        remember_with_cleanup(directory, entry("old", "Old.kdbx"), true).unwrap();
+        remove(directory, "old", true).unwrap();
+        let recorded = Cell::new(false);
+        let result = block_on(remember_with_grant(
+            directory,
+            || ready(Some("new".into())),
+            || ready(Some(entry("new", "New.kdbx"))),
+            |_| -> std::future::Ready<bool> { panic!("successful recording must not wait on cleanup") },
+            true,
+            None,
+            |entry| {
+                assert_eq!(entry.reference, "new");
+                recorded.set(true);
+                Ok(())
+            },
+        )).unwrap();
+        assert_eq!(result.reference, "new");
+        assert!(recorded.get());
+        let index = load(directory).unwrap().unwrap();
+        assert_eq!(index.entries[0].reference, "new");
+        assert_eq!(index.retired, ["old"]);
+    }
+
+    #[test]
     fn mismatched_retention_retires_only_references_without_a_live_record() {
         use futures::executor::block_on;
         use std::{cell::RefCell, future::ready};
@@ -784,6 +818,7 @@ mod tests {
                 },
                 true,
                 None,
+                |_| Ok(()),
             ));
             assert!(matches!(result, Err(Error::Conflict)));
             let index = load(directory).unwrap().unwrap();

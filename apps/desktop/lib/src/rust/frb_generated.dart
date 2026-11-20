@@ -1221,7 +1221,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<BridgeRecentVault> crateApiRememberRecentVaultWithGrant({
     required String directory,
-    BridgeRecentSource? source,
+    required FutureOr<BridgeRecentSource?> Function() observeSource,
     required bool releasesGrants,
     String? format,
     required FutureOr<List<BridgeRecentVault>?> Function() legacy,
@@ -9392,7 +9392,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   Future<BridgeRecentVault> crateApiRememberRecentVaultWithGrant({
     required String directory,
-    BridgeRecentSource? source,
+    required FutureOr<BridgeRecentSource?> Function() observeSource,
     required bool releasesGrants,
     String? format,
     required FutureOr<List<BridgeRecentVault>?> Function() legacy,
@@ -9405,7 +9405,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(directory, serializer);
-          sse_encode_opt_box_autoadd_bridge_recent_source(source, serializer);
+          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+            observeSource,
+            serializer,
+          );
           sse_encode_bool(releasesGrants, serializer);
           sse_encode_opt_String(format, serializer);
           sse_encode_DartFn_Inputs__Output_opt_list_bridge_recent_vault_AnyhowException(
@@ -9438,7 +9441,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         constMeta: kCrateApiRememberRecentVaultWithGrantConstMeta,
         argValues: [
           directory,
-          source,
+          observeSource,
           releasesGrants,
           format,
           legacy,
@@ -9456,7 +9459,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         debugName: "remember_recent_vault_with_grant",
         argNames: [
           "directory",
-          "source",
+          "observeSource",
           "releasesGrants",
           "format",
           "legacy",
@@ -12272,6 +12275,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int)
+  encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+    FutureOr<BridgeRecentSource?> Function() raw,
+  ) {
+    return (callId) async {
+      Box<BridgeRecentSource?>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw());
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_opt_box_autoadd_bridge_recent_source(
+          rawOutput.value,
+          serializer,
+        );
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int)
   encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
     FutureOr<BridgeRecentVault?> Function() raw,
   ) {
@@ -14019,6 +14058,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<BridgeQuickUnlockObservation?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<BridgeRecentSource?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -23099,6 +23147,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+    FutureOr<BridgeRecentSource?> Function() self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
         self,
       ),
       serializer,

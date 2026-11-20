@@ -706,7 +706,7 @@ Future<void> removeRecentVault({
 
 Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   required String directory,
-  BridgeRecentSource? source,
+  required FutureOr<BridgeRecentSource?> Function() observeSource,
   required bool releasesGrants,
   String? format,
   required FutureOr<List<BridgeRecentVault>?> Function() legacy,
@@ -715,7 +715,7 @@ Future<BridgeRecentVault> rememberRecentVaultWithGrant({
   required FutureOr<bool> Function(String) release,
 }) => RustLib.instance.api.crateApiRememberRecentVaultWithGrant(
   directory: directory,
-  source: source,
+  observeSource: observeSource,
   releasesGrants: releasesGrants,
   format: format,
   legacy: legacy,

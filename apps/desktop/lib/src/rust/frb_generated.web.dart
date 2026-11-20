@@ -331,6 +331,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeRecentSource?> Function()
+  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeRecentVault?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_vault_AnyhowException(
     dynamic raw,
@@ -4053,6 +4059,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_quick_unlock_observation_AnyhowException(
     FutureOr<BridgeQuickUnlockObservation?> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_recent_source_AnyhowException(
+    FutureOr<BridgeRecentSource?> Function() self,
     SseSerializer serializer,
   );
 

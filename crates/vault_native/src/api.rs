@@ -2716,33 +2716,48 @@ pub async fn remove_recent_vault(
 
 pub async fn remember_recent_vault_with_grant(
     directory: String,
-    source: Option<BridgeRecentSource>,
+    observe_source: impl Fn() -> DartFnFuture<Option<BridgeRecentSource>>,
     releases_grants: bool,
     format: Option<String>,
     legacy: impl Fn() -> DartFnFuture<Option<Vec<BridgeRecentVault>>>,
     identify: impl Fn() -> DartFnFuture<Option<String>>,
     retain: impl Fn() -> DartFnFuture<Option<BridgeRecentVault>>,
-    release: impl Fn(String) -> DartFnFuture<bool>,
+    release: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
 ) -> Result<BridgeRecentVault, BridgeReadError> {
     let path = std::path::Path::new(&directory);
+    let source = super::app_preferences::wait_for_observation(observe_source())
+        .await
+        .ok_or(BridgeReadError::StorageUnavailable)?;
     // A missing legacy index cannot prevent recording a new usable file.
     super::recent_vaults::read_with_legacy(path, legacy).await?;
-    let entry = super::recent_vaults::remember_with_grant(
-        directory.as_ref(),
-        identify,
+    let result = super::recent_vaults::remember_with_grant(
+        path,
+        || async {
+            if let Some(reference) = source.as_ref().and_then(|source| source.reference.as_ref()) {
+                Some(reference.clone())
+            } else {
+                identify().await
+            }
+        },
         retain,
-        release,
+        &release,
         releases_grants,
         format,
+        |entry| {
+            let Some(source) = source.as_ref() else { return Ok(()); };
+            if source.reference.as_ref().is_some_and(|reference| reference != &entry.reference) {
+                return Err(BridgeReadError::Conflict);
+            }
+            super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)
+        },
     )
-    .await?;
-    if let Some(source) = source {
-        if source.reference.as_ref().is_some_and(|reference| reference != &entry.reference) {
-            return Err(BridgeReadError::Conflict);
-        }
-        super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)?;
+    .await;
+    if releases_grants && result.is_ok() {
+        std::mem::drop(flutter_rust_bridge::spawn(
+            super::recent_vaults::retry_available_retirements(directory, release),
+        ));
     }
-    Ok(entry)
+    result
 }
 
 #[flutter_rust_bridge::frb(sync)]

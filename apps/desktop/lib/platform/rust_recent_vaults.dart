@@ -106,10 +106,16 @@ class RustRecentVaults implements VaultRecentHistory {
     Object? capabilityError;
     try {
       final path = await directory();
-      final observed = source ?? await recentSource?.call(selection.selection);
       final entry = await rememberRecentVaultWithGrant(
         directory: path,
-        source: observed,
+        observeSource: () async {
+          try {
+            return source ?? await recentSource?.call(selection.selection);
+          } catch (error) {
+            capabilityError = error;
+            return null;
+          }
+        },
         releasesGrants: releaseFileReference != null,
         format: format,
         legacy: () async {
@@ -121,7 +127,6 @@ class RustRecentVaults implements VaultRecentHistory {
         },
         identify: () async {
           try {
-            if (observed?.reference case final reference?) return reference;
             final identify = identifyFileReference;
             if (identify == null) {
               // TODO: Bind an exact reference lookup on hosts with releasable grants.
