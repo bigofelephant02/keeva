@@ -388,6 +388,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (!current()) return;
       switch (result) {
         case core.BridgeQuickUnlockConfirmation.confirmed:
+        case core.BridgeQuickUnlockConfirmation.pending:
         case core.BridgeQuickUnlockConfirmation.revoked:
           break;
         case core.BridgeQuickUnlockConfirmation.unconfirmed:

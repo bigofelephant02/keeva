@@ -12465,6 +12465,7 @@ impl SseDecode for crate::api::BridgeQuickUnlockConfirmation {
             1 => crate::api::BridgeQuickUnlockConfirmation::Revoked,
             2 => crate::api::BridgeQuickUnlockConfirmation::Unconfirmed,
             3 => crate::api::BridgeQuickUnlockConfirmation::Failed,
+            4 => crate::api::BridgeQuickUnlockConfirmation::Pending,
             _ => unreachable!(
                 "Invalid variant for BridgeQuickUnlockConfirmation: {}",
                 inner
@@ -17580,6 +17581,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeQuickUnlockConfirmation
             Self::Revoked => 1.into_dart(),
             Self::Unconfirmed => 2.into_dart(),
             Self::Failed => 3.into_dart(),
+            Self::Pending => 4.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -21048,6 +21050,7 @@ impl SseEncode for crate::api::BridgeQuickUnlockConfirmation {
                 crate::api::BridgeQuickUnlockConfirmation::Revoked => 1,
                 crate::api::BridgeQuickUnlockConfirmation::Unconfirmed => 2,
                 crate::api::BridgeQuickUnlockConfirmation::Failed => 3,
+                crate::api::BridgeQuickUnlockConfirmation::Pending => 4,
                 _ => {
                     unimplemented!("");
                 }

@@ -427,11 +427,12 @@ class SyntheticRustApi implements RustLibApi {
     if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
     final accepted = await change();
     if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
-    if (accepted) return frb.BridgeQuickUnlockConfirmation.confirmed;
+    if (accepted) return frb.BridgeQuickUnlockConfirmation.pending;
     final state = await readBack();
     if (!await isCurrent()) return frb.BridgeQuickUnlockConfirmation.revoked;
     if (state == null) return frb.BridgeQuickUnlockConfirmation.unconfirmed;
-    return state.working || state.configured == enabled
+    if (state.working) return frb.BridgeQuickUnlockConfirmation.pending;
+    return state.configured == enabled
         ? frb.BridgeQuickUnlockConfirmation.confirmed
         : frb.BridgeQuickUnlockConfirmation.failed;
   }

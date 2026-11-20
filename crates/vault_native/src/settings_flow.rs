@@ -147,4 +147,37 @@ mod tests {
         assert_eq!(result.warning, Warning::None);
         assert_eq!(result.value.unwrap().path, "/new");
     }
+
+    #[test]
+    fn quick_unlock_dispatch_and_working_snapshots_wait_for_completion() {
+        use crate::api::{
+            BridgeQuickUnlockConfirmation as Confirmation, BridgeQuickUnlockObservation,
+            confirm_quick_unlock_change,
+        };
+
+        for enabled in [false, true] {
+            let dispatched = run(confirm_quick_unlock_change(
+                enabled,
+                || Box::pin(async { true }),
+                || panic!("dispatch already reported a pending operation"),
+                || Box::pin(async { true }),
+            ));
+            assert_eq!(dispatched, Confirmation::Pending);
+
+            for (working, configured, expected) in [
+                (true, !enabled, Confirmation::Pending),
+                (true, enabled, Confirmation::Pending),
+                (false, enabled, Confirmation::Confirmed),
+                (false, !enabled, Confirmation::Failed),
+            ] {
+                let result = run(confirm_quick_unlock_change(
+                    enabled,
+                    || Box::pin(async { false }),
+                    || Box::pin(async move { Some(BridgeQuickUnlockObservation { working, configured }) }),
+                    || Box::pin(async { true }),
+                ));
+                assert_eq!(result, expected);
+            }
+        }
+    }
 }

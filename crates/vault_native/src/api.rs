@@ -6558,6 +6558,7 @@ pub enum BridgeQuickUnlockConfirmation {
     Revoked,
     Unconfirmed,
     Failed,
+    Pending,
 }
 pub async fn confirm_quick_unlock_change(
     enabled: bool,
@@ -6569,19 +6570,20 @@ pub async fn confirm_quick_unlock_change(
     if !is_current().await {
         return Result::Revoked;
     }
-    let accepted = change().await;
+    let dispatched = change().await;
     if !is_current().await {
         return Result::Revoked;
     }
-    if accepted {
-        return Result::Confirmed;
+    if dispatched {
+        return Result::Pending;
     }
     let observation = read_back().await;
     if !is_current().await {
         return Result::Revoked;
     }
     match observation {
-        Some(state) if state.working || state.configured == enabled => Result::Confirmed,
+        Some(state) if state.working => Result::Pending,
+        Some(state) if state.configured == enabled => Result::Confirmed,
         Some(_) => Result::Failed,
         None => Result::Unconfirmed,
     }

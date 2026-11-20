@@ -4194,7 +4194,13 @@ class BridgePreferenceSnapshot {
           confirmed == other.confirmed;
 }
 
-enum BridgeQuickUnlockConfirmation { confirmed, revoked, unconfirmed, failed }
+enum BridgeQuickUnlockConfirmation {
+  confirmed,
+  revoked,
+  unconfirmed,
+  failed,
+  pending,
+}
 
 enum BridgeQuickUnlockError {
   invalidArgument,
