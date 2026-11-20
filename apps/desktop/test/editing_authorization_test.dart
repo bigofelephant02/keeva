@@ -119,7 +119,7 @@ void main() {
     selection: 'synthetic',
   );
   late AuthorizationApi api;
-  late bool current, cancel, adopt, failComplete, grantOnly;
+  late bool current, cancel, adopt, failComplete, failCancel, grantOnly;
   late List<String> nativeCalls;
   late Map<String, dynamic> scope;
   Future<void> Function()? duringPanel;
@@ -131,6 +131,7 @@ void main() {
     cancel = false;
     adopt = true;
     failComplete = false;
+    failCancel = false;
     grantOnly = false;
     duringPanel = null;
     nativeCalls = [];
@@ -193,7 +194,7 @@ void main() {
               final args = call.arguments as Map;
               expect(args['registration'], 4);
               nativeCalls.add(args['complete'] == true ? 'complete' : 'cancel');
-              if (args['complete'] == true && failComplete)
+              if (args['complete'] == true ? failComplete : failCancel)
                 throw PlatformException(
                   code: 'private',
                   message: 'private diagnostic',
@@ -274,6 +275,13 @@ void main() {
       expect(nativeCalls, ['select', 'cancel']);
     },
   );
+  test('unconfirmed withdrawal of a malformed scope reports uncertainty', () async {
+    scope['epoch'] = 99;
+    failCancel = true;
+    await expectLater(authorize(), code('core_15'));
+    expect(api.calls, 0);
+    expect(nativeCalls, ['select', 'cancel']);
+  });
   test('lost successful DTO closes registration-owned result without guessing a writer', () async {
     api.fail = PlatformException(
       code: 'private',

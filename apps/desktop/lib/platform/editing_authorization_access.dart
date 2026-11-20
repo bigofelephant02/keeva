@@ -77,30 +77,24 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     }
     final registration = raw['registration'];
     if (!_positive(registration)) throw _invalidScope();
-    final scopeRegistration = registration as int;
-    final source = raw['source'], ticket = raw['ticket'];
+    final matchesRequest = raw['selection'] == selection &&
+        raw['host'] == session.host &&
+        raw['handle'] == session.handle &&
+        raw['epoch'] == session.epoch;
+    final ticket = raw['ticket'];
     final previousWriter = raw['previousWriter'];
     final previousAuthority = raw['previousAuthority'];
-    if (raw['selection'] != selection ||
-        raw['host'] != session.host ||
-        raw['handle'] != session.handle ||
-        raw['epoch'] != session.epoch ||
-        !_positive(source) ||
-        ticket is! String ||
-        ticket.isEmpty ||
-        ((previousWriter != null || previousAuthority != null) &&
-            (!_positive(previousWriter) || !_positive(previousAuthority)))) {
-      await close(scopeRegistration, complete: false);
-      throw _stale();
-    }
+    // Preserve the registration so Rust can withdraw a malformed reply.
     return EditingSessionScope(
-      source: source as int,
-      registration: scopeRegistration,
-      ticket: ticket,
-      previousWriter: previousWriter as int?,
-      previousAuthority: previousAuthority as int?,
+      source: matchesRequest ? _wireIdentifier(raw['source']) : 0,
+      registration: registration as int,
+      ticket: ticket is String ? ticket : '',
+      previousWriter: previousWriter == null ? null : _wireIdentifier(previousWriter),
+      previousAuthority: previousAuthority == null ? null : _wireIdentifier(previousAuthority),
     );
   }
+
+  static int _wireIdentifier(Object? value) => _positive(value) ? value as int : 0;
 
   static bool _positive(Object? value) =>
       value is int && value > 0 && value <= 0x7fffffffffffffff;

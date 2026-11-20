@@ -908,7 +908,14 @@ class SyntheticRustApi implements RustLibApi {
     }
     var completed = false;
     try {
-      if (session == null) throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      if (session == null ||
+          scope.source == BigInt.zero ||
+          scope.ticket.isEmpty ||
+          (scope.previousWriter == null) != (scope.previousAuthority == null) ||
+          scope.previousWriter == BigInt.zero ||
+          scope.previousAuthority == BigInt.zero) {
+        throw frb.BridgeEditingAuthorizationError.staleEpoch;
+      }
       await crateApiRunEditingHandoff(
         host: session.host,
         source: scope.source,

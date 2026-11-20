@@ -515,7 +515,12 @@ where
     };
     let registration = scope.registration;
     let result = match session {
-        Some(session) => editing(
+        Some(session) if scope.source != 0
+            && !scope.ticket.is_empty()
+            && matches!(
+                (scope.previous_writer, scope.previous_authority),
+                (None, None) | (Some(1..), Some(1..))
+            ) => editing(
             session.host,
             scope.source,
             registration,
@@ -530,7 +535,7 @@ where
         )
         .await
         .map(|_| true),
-        None => Err(Error::StaleEpoch),
+        _ => Err(Error::StaleEpoch),
     };
     if result.is_err() && !close(registration, false).await {
         return Err(Error::CommitUncertain);
