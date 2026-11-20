@@ -145,6 +145,12 @@ private struct SystemClipboardWithdrawal {
     var alreadyRetired = false
 }
 
+private struct SelectionPublicationWitness {
+    let encrypted: Data
+    var candidate: UInt64 = 0
+    var attemptedPublication = false
+}
+
 private func systemLockRetiresAllHosts(_ encrypted: Data) throws {
     let first = try host()
     defer { _ = kl_host_destroy(first) }
@@ -245,6 +251,33 @@ private func scopedSelection(_ encrypted: Data) throws {
     var unused: UInt64 = 0
     try check(kl_source_create(cancelledHost, &unused) == KL_INVALID_HANDLE)
     try check(kl_source_create(previous, &unused) == KL_OK)
+
+    var uncommitted: UInt64 = 0
+    try check(kl_scoped_selection_begin(&uncommitted) == KL_OK)
+    defer { _ = kl_scoped_selection_revoke(uncommitted) }
+    try identity.withUnsafeBufferPointer {
+        try check(kl_scoped_selection_ready(uncommitted, $0.baseAddress, nil) == KL_OK)
+    }
+    var witness = SelectionPublicationWitness(encrypted: encrypted)
+    try check(kl_scoped_selection_activate(uncommitted, previous, true, 0, 0, 0, { raw, step, host, facts in
+        guard let witness = raw?.assumingMemoryBound(to: SelectionPublicationWitness.self), let facts else {
+            return UInt32(KL_INVALID_ARGUMENT)
+        }
+        switch step {
+        case UInt32(KL_SELECTION_CURRENT): facts.pointee.available = true
+        case UInt32(KL_SELECTION_SOURCE):
+            witness.pointee.candidate = host
+            guard let prepared = try? source(host, witness.pointee.encrypted) else { return UInt32(KL_INTERNAL) }
+            facts.pointee.source = prepared
+        case UInt32(KL_SELECTION_PUBLISH): witness.pointee.attemptedPublication = true
+        default: break
+        }
+        return UInt32(KL_OK)
+    }, &witness) == KL_STALE_EPOCH)
+    try check(witness.attemptedPublication && witness.candidate != 0)
+    var checkSource: UInt64 = 0
+    try check(kl_source_create(witness.candidate, &checkSource) == KL_INVALID_HANDLE)
+    try check(kl_source_create(previous, &checkSource) == KL_OK)
 
     var adopted: UInt64 = 0, candidate: UInt64 = 0
     try check(kl_scoped_selection_begin(&adopted) == KL_OK)

@@ -18,20 +18,25 @@ struct Intent {
     finished: bool,
     source_ready: bool,
     candidate: Option<Candidate>,
+    committed: Option<(u64, u64)>,
 }
 
 static INTENTS: Mutex<BTreeMap<u64, Arc<Mutex<Intent>>>> = Mutex::new(BTreeMap::new());
+
+fn intent_handle(ticket: u64) -> Result<Arc<Mutex<Intent>>, Status> {
+    INTENTS
+        .lock()
+        .map_err(|_| Status::Internal)?
+        .get(&ticket)
+        .cloned()
+        .ok_or(Status::StaleEpoch)
+}
 
 fn with_intent<T>(
     ticket: u64,
     action: impl FnOnce(&mut Intent) -> Result<T, Status>,
 ) -> Result<T, Status> {
-    let intent = INTENTS
-        .lock()
-        .map_err(|_| Status::Internal)?
-        .get(&ticket)
-        .cloned()
-        .ok_or(Status::StaleEpoch)?;
+    let intent = intent_handle(ticket)?;
     let mut state = intent.lock().map_err(|_| Status::Internal)?;
     if state.revoked {
         return Err(Status::StaleEpoch);
@@ -55,6 +60,7 @@ impl Intent {
     fn commit(&mut self, source: u64, current: Option<u64>) -> Result<(), Status> {
         let candidate = self.admission(current)?;
         adopt_vault_source(candidate.host, source, candidate.previous).map_err(Status::from)?;
+        self.committed = Some((candidate.host, source));
         self.candidate = None;
         self.finished = true;
         Ok(())
@@ -636,7 +642,17 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                 writable.set(can_write);
                 Ok(source)
             },
-            |host, _source| std::future::ready(call(AccessStep::Publish, host, writable.get()).map(|_| Some(()))),
+            |host, source| std::future::ready((|| {
+                // Keep this exact intent alive across the owner-thread callback.
+                // A successful native reply alone cannot establish Core adoption.
+                let intent = intent_handle(ticket).map_err(|error| error as u32)?;
+                call(AccessStep::Publish, host, writable.get())?;
+                let state = intent.lock().map_err(|_| Status::Internal as u32)?;
+                if state.committed != Some((host, source)) {
+                    return Err(Status::StaleEpoch as u32);
+                }
+                Ok(Some(()))
+            })()),
             // The same finalizer also runs after publication or failed admission.
             |_| Ok(()),
         );
