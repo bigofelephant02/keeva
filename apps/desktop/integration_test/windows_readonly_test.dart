@@ -508,13 +508,12 @@ void main() {
         epoch: session.epoch.toInt(),
         ticket: 1,
       ), isFalse);
-      final locked = services.systemLockEvents!.first;
       const channel = MethodChannel('dev.keeplune/window');
-      // The stream installs its native subscription asynchronously.
-      await Future<void>.delayed(Duration.zero);
+      const lockChannel = MethodChannel('dev.keeplune/session-lock');
+      await lockChannel.invokeMethod<void>('cancel');
       await channel.invokeMethod<void>('postSyntheticSystemLock');
-      await locked.timeout(const Duration(seconds: 10));
       expect((await core.hostStateTyped(hostHandle: host)).sessions, isEmpty);
+      await services.systemLockEvents!.first.timeout(const Duration(seconds: 10));
       expect(await windows.invokeMethod<bool>('closeAttachmentExportScope', {
         'host': host.toInt(), 'registration': exportScope['registration'],
       }), isFalse);

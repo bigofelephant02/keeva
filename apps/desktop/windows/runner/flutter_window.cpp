@@ -126,6 +126,7 @@ bool FlutterWindow::OnCreate() {
 #endif
       listening_for_lock_ = true;
       result->Success();
+      PublishSystemLockReceipt();
     } else if (call.method_name() == "cancel") {
       listening_for_lock_ = false;
       result->Success();
@@ -153,11 +154,25 @@ void FlutterWindow::OnDestroy() {
   clipboard_events_ = nullptr;
   revoke_clipboard_ = nullptr;
   listening_for_lock_ = false;
+  pending_lock_receipt_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::PublishSystemLockReceipt() {
+  if (!flutter_controller_ || !listening_for_lock_ || !pending_lock_receipt_) return;
+  const auto& codec = flutter::StandardMethodCodec::GetInstance();
+  const bool confirmed = *pending_lock_receipt_;
+  const auto envelope = confirmed
+      ? codec.EncodeSuccessEnvelope()
+      : codec.EncodeErrorEnvelope("vault_revocation_unconfirmed", "", nullptr);
+  // Preserve an outstanding failure across stream replacement.
+  if (confirmed) pending_lock_receipt_.reset();
+  flutter_controller_->engine()->messenger()->Send(
+      "dev.keeplune/session-lock", envelope->data(), envelope->size());
 }
 
 bool FlutterWindow::PostApprovedClose() {
@@ -206,15 +221,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND) ||
       (message == WM_ENDSESSION && wparam != FALSE)) {
-    const bool retired = RetireWindowsSessions(revoke_clipboard_);
-    if (flutter_controller_ && listening_for_lock_) {
-      const auto& codec = flutter::StandardMethodCodec::GetInstance();
-      const auto envelope = retired
-          ? codec.EncodeSuccessEnvelope()
-          : codec.EncodeErrorEnvelope("vault_revocation_unconfirmed", "", nullptr);
-      flutter_controller_->engine()->messenger()->Send(
-          "dev.keeplune/session-lock", envelope->data(), envelope->size());
-    }
+    pending_lock_receipt_ = RetireWindowsSessions(revoke_clipboard_);
+    PublishSystemLockReceipt();
   }
   if (message == WM_CLOSE && flutter_controller_ && workspace_ready_ &&
       !close_approved_) {

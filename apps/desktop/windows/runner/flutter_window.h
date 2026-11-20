@@ -2,6 +2,7 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <functional>
+#include <optional>
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
@@ -29,6 +30,8 @@ class FlutterWindow : public Win32Window {
   std::function<bool()> revoke_clipboard_;
   bool session_notifications_ = false;
   bool listening_for_lock_ = false;
+  std::optional<bool> pending_lock_receipt_;
+  void PublishSystemLockReceipt();
   void RequestClose();
   bool PostApprovedClose();
   // The project to run.

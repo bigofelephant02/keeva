@@ -4,6 +4,7 @@
 #include <dlfcn.h>
 #include <unistd.h>
 #include <initializer_list>
+#include <optional>
 
 #include "keeplune.h"
 
@@ -22,7 +23,7 @@ struct SessionEvents {
   guint lock = 0;
   guint hint = 0;
   bool listening = false;
-  bool revocation_unconfirmed = false;
+  std::optional<bool> pending_receipt = std::nullopt;
 };
 
 void stop(SessionEvents* events) {
@@ -34,9 +35,16 @@ void stop(SessionEvents* events) {
   g_clear_object(&events->bus);
 }
 
-void report_unconfirmed(SessionEvents* events) {
-  fl_event_channel_send_error(events->channel, "vault_revocation_unconfirmed",
-                              "", nullptr, nullptr, nullptr);
+void publish_receipt(SessionEvents* events) {
+  if (!events->listening || !events->pending_receipt) return;
+  if (!*events->pending_receipt) {
+    fl_event_channel_send_error(events->channel, "vault_revocation_unconfirmed",
+                                "", nullptr, nullptr, nullptr);
+    return;
+  }
+  events->pending_receipt.reset();
+  g_autoptr(FlValue) event = fl_value_new_null();
+  fl_event_channel_send(events->channel, event, nullptr, nullptr);
 }
 
 void on_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
@@ -48,15 +56,9 @@ void on_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
     if (!g_variant_lookup(changed, "LockedHint", "b", &locked) || !locked) return;
   }
   // Also revoke on resume if the main loop was suspended before delivery.
-  events->revocation_unconfirmed = events->lock_sessions(
-      [](void*) { return revoke_sensitive_clipboard(); }, nullptr) != KL_OK;
-  if (!events->listening) return;
-  if (events->revocation_unconfirmed) {
-    report_unconfirmed(events);
-    return;
-  }
-  g_autoptr(FlValue) event = fl_value_new_null();
-  fl_event_channel_send(events->channel, event, nullptr, nullptr);
+  events->pending_receipt = events->lock_sessions(
+      [](void*) { return revoke_sensitive_clipboard(); }, nullptr) == KL_OK;
+  publish_receipt(events);
 }
 
 void start(SessionEvents* events) {
@@ -98,7 +100,7 @@ FlMethodErrorResponse* listen(FlEventChannel*, FlValue*, gpointer data) {
     return fl_method_error_response_new("session_lock_unavailable", nullptr, nullptr);
   }
   events->listening = true;
-  if (events->revocation_unconfirmed) report_unconfirmed(events);
+  publish_receipt(events);
   return nullptr;
 }
 
