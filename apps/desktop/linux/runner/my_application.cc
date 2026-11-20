@@ -215,14 +215,6 @@ DirectoryGrant* open_backup_directory() {
   return DirectoryGrant::OpenPrivate(path);
 }
 
-void source_identity(const char* canonical_path, uint8_t (&identity)[32]) {
-  auto* hash = g_checksum_new(G_CHECKSUM_SHA256);
-  g_checksum_update(hash, reinterpret_cast<const guchar*>(canonical_path), -1);
-  gsize size = sizeof(identity);
-  g_checksum_get_digest(hash, identity, &size);
-  g_checksum_free(hash);
-}
-
 enum class DocumentScopeKind { Read, Restore, Save };
 
 void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
@@ -248,8 +240,10 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           dlsym(library, "kl_recovery_read_scope_register"));
       auto register_save = reinterpret_cast<decltype(&kl_local_save_port_register)>(
           dlsym(library, "kl_local_save_port_register"));
+      auto derive_identity = reinterpret_cast<decltype(&kl_document_recovery_identity)>(
+          dlsym(library, "kl_document_recovery_identity"));
       const bool registered = save ? register_save != nullptr
-          : (read_only ? register_read != nullptr : register_scope != nullptr);
+          : derive_identity != nullptr && (read_only ? register_read != nullptr : register_scope != nullptr);
       if (!registered) {
         dlclose(library);
         fl_method_call_respond_not_implemented(call, nullptr);
@@ -286,8 +280,11 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           } else if (store != nullptr) {
             g_autofree gchar* identity_path = g_build_filename(canonical, basename, nullptr);
             uint8_t identity[32];
-            source_identity(identity_path, identity);
-            if (read_only) {
+            status = derive_identity(reinterpret_cast<const uint8_t*>(identity_path),
+                strlen(identity_path), identity);
+            if (status != KL_OK) {
+              DirectoryGrant::Release(store);
+            } else if (read_only) {
               const auto port = store->OutputPort();
               status = register_read(host, source, identity,
                   {1, 0, port.context, port.retain, port.release, port.with_scope},

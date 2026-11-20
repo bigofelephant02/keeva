@@ -66,25 +66,31 @@ Java_dev_keeplune_keeplune_ContentActions_consumeWebsite(JNIEnv *env, jobject ad
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_dev_keeplune_keeplune_VaultDocuments_registerRecoveryRead(
-    JNIEnv* env, jobject, jlong host, jlong source, jstring path, jbyteArray identity) {
-  if (host <= 0 || source <= 0 || !path || !identity ||
-      env->GetArrayLength(identity) != 32) return 0;
+    JNIEnv* env, jobject, jlong host, jlong source, jstring path, jbyteArray locator) {
+  if (host <= 0 || source <= 0 || !path || !locator) return 0;
+  const auto size = env->GetArrayLength(locator);
+  if (size == 0) return 0;
   void* library = dlopen("libvault_native.so", RTLD_NOW | RTLD_NOLOAD);
   if (!library) return -1;
   auto reg = reinterpret_cast<decltype(&kl_recovery_read_scope_register)>(
       dlsym(library, "kl_recovery_read_scope_register"));
-  if (!reg) { dlclose(library); return -1; }
+  auto derive_identity = reinterpret_cast<decltype(&kl_document_recovery_identity)>(
+      dlsym(library, "kl_document_recovery_identity"));
+  if (!reg || !derive_identity) { dlclose(library); return -1; }
+  auto* bytes = env->GetByteArrayElements(locator, nullptr);
+  if (!bytes) { dlclose(library); return 0; }
+  uint8_t identity[32]{};
+  const auto status = derive_identity(reinterpret_cast<const uint8_t*>(bytes), size, identity);
+  env->ReleaseByteArrayElements(locator, bytes, JNI_ABORT);
+  if (status != KL_OK) { dlclose(library); return 0; }
   const char* directory = env->GetStringUTFChars(path, nullptr);
   if (!directory) { dlclose(library); return 0; }
   auto* grant = DirectoryGrant::OpenPrivate(directory);
   env->ReleaseStringUTFChars(path, directory);
   uint64_t registration = 0;
   if (grant) {
-    jbyte bytes[32];
-    env->GetByteArrayRegion(identity, 0, 32, bytes);
     const auto port = grant->OutputPort();
-    if (!env->ExceptionCheck() && reg(host, source,
-            reinterpret_cast<const uint8_t*>(bytes),
+    if (reg(host, source, identity,
             {1, 0, port.context, port.retain, port.release, port.with_scope},
             &registration) != KL_OK) registration = 0;
     DirectoryGrant::Release(grant);

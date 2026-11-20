@@ -10,12 +10,11 @@ import android.system.OsConstants
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
 /** SAF authorization and encrypted byte transport only. No credentials or vault rules. */
 class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
-    private external fun registerRecoveryRead(host: Long, source: Long, path: String, identity: ByteArray): Long
+    private external fun registerRecoveryRead(host: Long, source: Long, path: String, locator: ByteArray): Long
     private external fun unregisterRecoveryRead(host: Long, registration: Long): Int
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -117,10 +116,9 @@ class VaultDocuments(private val activity: Activity, channel: MethodChannel) {
             } catch (error: ErrnoException) {
                 if (error.errno != OsConstants.EEXIST) throw error
             }
-            val identity = MessageDigest.getInstance("SHA-256")
-                .digest(selection.uri.toString().toByteArray(Charsets.UTF_8))
+            val locator = selection.uri.toString().toByteArray(Charsets.UTF_8)
             System.loadLibrary("keeplune_android_bridge")
-            val registration = registerRecoveryRead(host, source, directory.path, identity)
+            val registration = registerRecoveryRead(host, source, directory.path, locator)
             when {
                 registration > 0 -> result.success(registration)
                 registration < 0 -> result.notImplemented()

@@ -52,6 +52,33 @@ fn resolve(
     decode(record)
 }
 
+/// Historical recovery directory key for platforms whose locator is a canonical
+/// path or SAF URI. Keep raw bytes because these keys already name saved drafts.
+const MAX_LEGACY_LOCATOR_BYTES: usize = 1024 * 1024;
+
+/// # Safety
+/// The caller supplies a readable locator and a disjoint writable 32-byte result.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_document_recovery_identity(
+    locator: *const u8,
+    length: usize,
+    out_identity: *mut u8,
+) -> u32 {
+    guard(|| {
+        if out_identity.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        unsafe { out_identity.write_bytes(0, 32) };
+        let locator = unsafe { bytes(locator, length, MAX_LEGACY_LOCATOR_BYTES)? };
+        if locator.is_empty() {
+            return Err(Status::InvalidArgument);
+        }
+        let identity = Sha256::digest(locator);
+        unsafe { out_identity.copy_from_nonoverlapping(identity.as_ptr(), 32) };
+        Ok(())
+    })
+}
+
 type Read = unsafe extern "C" fn(*mut c_void, *const c_char, *mut u8, usize) -> u32;
 type Create = unsafe extern "C" fn(*mut c_void, *const c_char, *const u8, usize) -> u32;
 

@@ -100,6 +100,17 @@ struct RecoveryWorkspaceSmoke {
             oldBytes.append(contentsOf: SHA256.hash(data: oldBytes))
             try oldBytes.write(to: legacyURL)
             try check(chmod(legacyURL.path, 0o600) == 0)
+            for locator in ["/合成目录/口令.kdbx", "content://dev.synthetic/资料%2F密码"] {
+                let bytes = Data(locator.utf8)
+                var key = Data(count: 32)
+                let status = bytes.withUnsafeBytes { source in
+                    key.withUnsafeMutableBytes { output in
+                        kl_document_recovery_identity(source.bindMemory(to: UInt8.self).baseAddress,
+                            source.count, output.bindMemory(to: UInt8.self).baseAddress)
+                    }
+                }
+                try check(status == UInt32(KL_OK) && key == Data(SHA256.hash(data: bytes)))
+            }
             let old = try store.location(sourceID: other)
             try check(old?.version == Data(SHA256.hash(data: oldBytes)) && old?.location.lastOpened == opened)
             try check(old?.location.filename == "不同.kdbx" && old?.location.readBookmark == legacyRead)
