@@ -338,11 +338,13 @@ mod tests {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn finish_submitted<O, OF, S, SF, C, CF>(
     host: u64,
     session: u64,
     epoch: u64,
     expected: Option<u64>,
+    recovery_can_renew: Option<bool>,
     observe: O,
     save: S,
     current: C,
@@ -360,14 +362,15 @@ where
         return Ok(Outcome::Cancelled);
     }
     let state = query_session_write_state(host, session, epoch)?;
-    let (revision, needs_recovery, dirty) = (state.revision, state.needs_recovery, state.dirty);
+    let (revision, needs_recovery, dirty, can_save) =
+        (state.revision, state.needs_recovery, state.dirty, state.can_save);
     if !observe(state).await || !current().await {
         return Ok(Outcome::Cancelled);
     }
     if expected.is_some_and(|expected| expected != revision) {
         return Err(BridgeReadError::Conflict);
     }
-    if needs_recovery {
+    if needs_recovery || recovery_can_renew.is_some_and(|can_renew| !dirty || !(can_save || can_renew)) {
         return Err(BridgeReadError::RecoveryRequired);
     }
     if !dirty {

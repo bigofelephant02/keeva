@@ -1179,14 +1179,6 @@ class SyntheticRustApi implements RustLibApi {
   void crateApiLockVaultSessions({required BigInt hostHandle}) {}
 
   @override
-  bool crateApiCanResumeSubmittedUnlockSave({
-    required bool dirty,
-    required bool needsRecovery,
-    required bool canSave,
-    required bool canAuthorize,
-  }) => dirty && !needsRecovery && (canSave || canAuthorize);
-
-  @override
   Future<frb.BridgeUnlockWorkflowResult> crateApiRunUnlockWorkflow({
     required bool usingPassword,
     required FutureOr<frb.BridgeUnlockPreflight> Function() refreshSource,
@@ -3167,6 +3159,7 @@ class SyntheticRustApi implements RustLibApi {
     required bool workspaceAvailable,
     required FutureOr<bool> Function() conflict,
     BigInt? expectedRevision,
+    bool? recoveryCanRenew,
     required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
     required FutureOr<frb.BridgeSubmittedSaveResult> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
@@ -3184,7 +3177,8 @@ class SyntheticRustApi implements RustLibApi {
     if (expectedRevision != null && state.revision != expectedRevision) {
       throw frb.BridgeReadError.conflict;
     }
-    if (state.needsRecovery) throw frb.BridgeReadError.recoveryRequired;
+    if (state.needsRecovery || recoveryCanRenew != null &&
+        (!state.dirty || !(state.canSave || recoveryCanRenew))) throw frb.BridgeReadError.recoveryRequired;
     if (!state.dirty) return frb.BridgeSubmittedSaveResult.complete;
     final result = await save(state.revision);
     if (!await isCurrent()) return frb.BridgeSubmittedSaveResult.cancelled;

@@ -137,6 +137,7 @@ Future<bool> finishSubmittedWindowSave({
   required bool workspaceAvailable,
   required bool Function() current,
   int? expectedRevision,
+  bool? recoveryCanRenew,
   void Function(frb.BridgeSessionWriteState)? observe,
   Future<bool> Function(int revision)? save,
   Future<void> Function(bool Function())? conflict,
@@ -149,6 +150,7 @@ Future<bool> finishSubmittedWindowSave({
         host: BigInt.from(session.host), session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch),
       ),
       workspaceAvailable: workspaceAvailable, isCurrent: current,
+      recoveryCanRenew: recoveryCanRenew,
       expectedRevision: expectedRevision == null ? null : BigInt.from(expectedRevision),
       observe: (state) {
         if (!current()) return false;
@@ -191,7 +193,9 @@ Future<bool> finishSubmittedWindowSave({
       frb.BridgeReadError.conflict =>
         PlatformException(code: 'core_10', message: '条目已改变，请刷新后重试'),
       frb.BridgeReadError.recoveryRequired =>
-        PlatformException(code: 'core_14', message: '上次修改仍需恢复，请锁定后重新解锁密码库。'),
+        PlatformException(code: 'core_14', message: recoveryCanRenew == null
+          ? '上次修改仍需恢复，请锁定后重新解锁密码库。'
+          : '恢复状态已改变，请重新打开密码库核对。'),
       frb.BridgeReadError.commitUncertain =>
         PlatformException(code: 'core_15', message: '无法确认修改已保存，请重新打开核对。'),
       _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),

@@ -4433,16 +4433,6 @@ pub async fn run_unlock_workflow(
     .await
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn can_resume_submitted_unlock_save(
-    dirty: bool,
-    needs_recovery: bool,
-    can_save: bool,
-    can_authorize: bool,
-) -> bool {
-    dirty && !needs_recovery && (can_save || can_authorize)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeRecoveryDirectoryTask { Inspect, Cleanup, RetireForUnlock }
 
@@ -5454,6 +5444,7 @@ impl BridgeMutationCoordinator {
                 session,
                 epoch,
                 Some(target.revision),
+                None,
                 &observe,
                 |revision| async move {
                     if save(revision).await {
@@ -5818,6 +5809,7 @@ pub async fn run_attachment_change(
         scope.session,
         scope.epoch,
         Some(revision),
+        None,
         &observe,
         save,
         &is_current,
@@ -6133,10 +6125,12 @@ pub enum BridgeSubmittedSaveResult {
     Failed,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn finish_submitted_save(
     scope: Option<BridgeEditingSessionIdentity>,
     workspace_available: bool,
     expected_revision: Option<u64>,
+    recovery_can_renew: Option<bool>,
     observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
     save: impl Fn(u64) -> DartFnFuture<BridgeSubmittedSaveResult>,
     conflict: impl Fn() -> DartFnFuture<bool>,
@@ -6147,7 +6141,7 @@ pub async fn finish_submitted_save(
         return Ok(Outcome::Cancelled);
     }
     let Some(scope) = scope else {
-        return Ok(Outcome::Complete);
+        return Ok(if recovery_can_renew.is_some() { Outcome::Cancelled } else { Outcome::Complete });
     };
     if !workspace_available {
         return Ok(Outcome::Cancelled);
@@ -6157,6 +6151,7 @@ pub async fn finish_submitted_save(
         scope.session,
         scope.epoch,
         expected_revision,
+        recovery_can_renew,
         observe,
         save,
         &is_current,

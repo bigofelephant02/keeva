@@ -718,6 +718,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   Future<bool> finishSubmittedChanges({
     required bool Function() isCommandCurrent,
     int? expectedRevision,
+    bool resumeRecovery = false,
     void Function(core.BridgeSessionWriteState)? onObserved,
     Future<bool> Function(int revision)? saveRevision,
     Future<void> Function(bool Function() isCurrent)? onSaveConflict,
@@ -725,6 +726,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool current() => active && isCommandCurrent();
     return finishSubmittedWindowSave(
       session: session, workspaceAvailable: true, current: current, expectedRevision: expectedRevision,
+      recoveryCanRenew: resumeRecovery ? editingGrant != null : null,
       observe: onObserved, conflict: onSaveConflict,
       save: saveRevision ?? (revision) async {
         await saveWorkspace(expectedRevision: revision, isCommandCurrent: current);

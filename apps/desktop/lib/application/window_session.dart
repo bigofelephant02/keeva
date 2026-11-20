@@ -15,7 +15,7 @@ import '../src/rust/api.dart' show
     BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
     BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    canResumeSubmittedUnlockSave, classifyUnlockStepFailure, consumeSaveConflictExit,  probeVaultSessionConnection,
+    classifyUnlockStepFailure, consumeSaveConflictExit,  probeVaultSessionConnection,
     runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
@@ -781,24 +781,11 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     try {
       onStarted?.call();
       if (!current()) return null;
-      final state = await access.writeState(isCommandCurrent: current);
-      if (!current()) return null;
-      if (!canResumeSubmittedUnlockSave(
-        dirty: state.dirty,
-        needsRecovery: state.needsRecovery,
-        canSave: state.canSave,
-        canAuthorize: access.authorizeWrite != null,
-      )) {
-        throw PlatformException(
-          code: 'core_14',
-          message: '恢复状态已改变，请重新打开密码库核对。',
-        );
-      }
-      await access.saveWorkspace(
-        expectedRevision: state.revision.toInt(),
+      final saved = await access.finishSubmittedChanges(
         isCommandCurrent: current,
+        resumeRecovery: true,
       );
-      return current() ? const RecoveredSaveOutcome() : null;
+      return saved && current() ? const RecoveredSaveOutcome() : null;
     } on PlatformException catch (failure) {
       if (!current()) return null;
       final outcome = RecoveredSaveOutcome(failure: failure);

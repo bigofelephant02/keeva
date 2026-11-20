@@ -1023,18 +1023,6 @@ Future<BridgeUnlockWorkflowResult> runUnlockWorkflow({
   isCurrent: isCurrent,
 );
 
-bool canResumeSubmittedUnlockSave({
-  required bool dirty,
-  required bool needsRecovery,
-  required bool canSave,
-  required bool canAuthorize,
-}) => RustLib.instance.api.crateApiCanResumeSubmittedUnlockSave(
-  dirty: dirty,
-  needsRecovery: needsRecovery,
-  canSave: canSave,
-  canAuthorize: canAuthorize,
-);
-
 Future<BridgeRecoveryDisposition?> runScopedRecovery({
   required BridgeRecoveryDirectoryTask task,
   String? selection,
@@ -1559,6 +1547,7 @@ Future<BridgeSubmittedSaveResult> finishSubmittedSave({
   BridgeEditingSessionIdentity? scope,
   required bool workspaceAvailable,
   BigInt? expectedRevision,
+  bool? recoveryCanRenew,
   required FutureOr<bool> Function(BridgeSessionWriteState) observe,
   required FutureOr<BridgeSubmittedSaveResult> Function(BigInt) save,
   required FutureOr<bool> Function() conflict,
@@ -1567,6 +1556,7 @@ Future<BridgeSubmittedSaveResult> finishSubmittedSave({
   scope: scope,
   workspaceAvailable: workspaceAvailable,
   expectedRevision: expectedRevision,
+  recoveryCanRenew: recoveryCanRenew,
   observe: observe,
   save: save,
   conflict: conflict,
