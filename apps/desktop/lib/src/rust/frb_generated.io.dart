@@ -325,12 +325,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  FutureOr<BridgeSaveState?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-    dynamic raw,
-  );
-
-  @protected
   FutureOr<BridgeStagedAttachment?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     dynamic raw,
@@ -438,6 +432,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<bool> Function(List<String>)
   dco_decode_DartFn_Inputs_list_String_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<bool> Function(int)
+  dco_decode_DartFn_Inputs_u_32_Output_bool_AnyhowException(dynamic raw);
+
+  @protected
+  FutureOr<BridgeSaveScopeReply> Function(int)
+  dco_decode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+    dynamic raw,
+  );
 
   @protected
   FutureOr<bool> Function(BigInt)
@@ -596,6 +600,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationScope dco_decode_box_autoadd_bridge_creation_scope(dynamic raw);
+
+  @protected
+  BridgeCredentialMutation dco_decode_box_autoadd_bridge_credential_mutation(
+    dynamic raw,
+  );
 
   @protected
   BridgeDocumentSource dco_decode_box_autoadd_bridge_document_source(
@@ -898,6 +907,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationSubmission dco_decode_bridge_creation_submission(dynamic raw);
+
+  @protected
+  BridgeCredentialMutation dco_decode_bridge_credential_mutation(dynamic raw);
 
   @protected
   BridgeCredentialPreparationError
@@ -1530,6 +1542,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCredentialMutation?
+  dco_decode_opt_box_autoadd_bridge_credential_mutation(dynamic raw);
+
+  @protected
   BridgeDocumentSource? dco_decode_opt_box_autoadd_bridge_document_source(
     dynamic raw,
   );
@@ -1946,6 +1962,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCredentialMutation sse_decode_box_autoadd_bridge_credential_mutation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeDocumentSource sse_decode_box_autoadd_bridge_document_source(
     SseDeserializer deserializer,
   );
@@ -2320,6 +2341,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeCreationSubmission sse_decode_bridge_creation_submission(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeCredentialMutation sse_decode_bridge_credential_mutation(
     SseDeserializer deserializer,
   );
 
@@ -3152,6 +3178,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeCredentialMutation?
+  sse_decode_opt_box_autoadd_bridge_credential_mutation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeDocumentSource? sse_decode_opt_box_autoadd_bridge_document_source(
     SseDeserializer deserializer,
   );
@@ -3694,13 +3726,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-    FutureOr<BridgeSaveState?> Function() self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     FutureOr<BridgeStagedAttachment?> Function() self,
     SseSerializer serializer,
@@ -3827,6 +3852,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs_list_String_Output_bool_AnyhowException(
     FutureOr<bool> Function(List<String>) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_DartFn_Inputs_u_32_Output_bool_AnyhowException(
+    FutureOr<bool> Function(int) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+    FutureOr<BridgeSaveScopeReply> Function(int) self,
     SseSerializer serializer,
   );
 
@@ -4025,6 +4063,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_bridge_creation_scope(
     BridgeCreationScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_credential_mutation(
+    BridgeCredentialMutation self,
     SseSerializer serializer,
   );
 
@@ -4463,6 +4507,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_creation_submission(
     BridgeCreationSubmission self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_credential_mutation(
+    BridgeCredentialMutation self,
     SseSerializer serializer,
   );
 
@@ -5498,6 +5548,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_bridge_creation_scope(
     BridgeCreationScope? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_credential_mutation(
+    BridgeCredentialMutation? self,
     SseSerializer serializer,
   );
 

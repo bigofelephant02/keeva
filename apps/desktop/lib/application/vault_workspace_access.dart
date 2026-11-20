@@ -12,7 +12,7 @@ import '../bridge/entry_workspace.dart';
 import '../bridge/safe_save.dart';
 import '../bridge/mutations.dart';
 import '../bridge/structural_undo.dart';
-import '../bridge/master_password.dart';
+import '../bridge/master_password.dart' as credentials;
 import '../platform/attachment_staging_access.dart' show AttachmentStagingAccess;
 import '../platform/safe_write_access.dart';
 import '../platform/editing_authorization_access.dart';
@@ -280,7 +280,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) => submitWorkspaceMutation(
     session,
     mutation,
-    access: () => (_writeAccess ?? _missingPlatformCapability('SafeWriteAccess'))(),
+    access: _newWriter,
     expectedRevision: expectedRevision,
     grant: editingGrant,
     isCurrent: () => active && isCurrent(),
@@ -472,71 +472,16 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  Future<core.BridgeSaveState> credentialState({
-    bool Function()? isCommandCurrent,
-  }) async {
-    final access = _requireWriteAccess()();
-    return withWriteAccess(session, access, () => readSaveState(
-      session,
-      access: access,
-      isCurrent: () => active && (isCommandCurrent?.call() ?? true),
-    ));
-  }
-
   Future<core.BridgeSaveState?> prepareCredentialChange({
     required bool Function() isCommandCurrent,
     required Future<void> Function(BigInt revision) save,
-  }) async {
-    bool current() => active && isCommandCurrent();
-    Object? failure;
-    StackTrace? trace;
-    void observe(Object error, StackTrace stack) {
-      failure = error;
-      trace = stack;
-    }
-    try {
-      final state = await core.prepareCredentialChange(
-        host: BigInt.from(session.host),
-        session: BigInt.from(session.handle),
-        epoch: BigInt.from(session.epoch),
-        renew: () async {
-          try {
-            return await authorizeWrite?.call() ?? false;
-          } catch (error, stack) {
-            observe(error, stack);
-            return false;
-          }
-        },
-        read: () async {
-          try {
-            return await credentialState(isCommandCurrent: current);
-          } catch (error, stack) {
-            observe(error, stack);
-            return null;
-          }
-        },
-        save: (revision) async {
-          try {
-            await save(revision);
-            return true;
-          } catch (error, stack) {
-            observe(error, stack);
-            return false;
-          }
-        },
-        isCurrent: current,
-      );
-      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
-      return state;
-    } on core.BridgeCredentialPreparationError catch (error) {
-      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
-      throw PlatformException(code: switch (error) {
-        core.BridgeCredentialPreparationError.dirty => 'dirty',
-        core.BridgeCredentialPreparationError.uncertain => 'core_15',
-        core.BridgeCredentialPreparationError.stateUnavailable => 'credential_state_unavailable',
-      });
-    }
-  }
+  }) => credentials.prepareCredentialChange(
+    session,
+    access: _newWriter,
+    editingGrant: editingGrant,
+    isCurrent: () => active && isCommandCurrent(),
+    save: save,
+  );
 
   Future<int> changeMasterPassword(
     core.BridgeSaveState expected,
@@ -544,15 +489,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isSelected,
     void Function(int revision)? onAccepted,
   }) async {
-    final access = _requireWriteAccess()();
-    bool current() => active && isSelected();
-    return withWriteAccess(session, access, () async {
-      final revision = await changeMasterPasswordCandidate(
-        session, expected, password, access: access, isCurrent: current,
-      );
-      if (current()) onAccepted?.call(revision);
-      return revision;
-    });
+    final state = await _mutate(
+      core.BridgeWorkspaceMutation(
+        credential: core.BridgeCredentialMutation(
+          expected: expected,
+          password: password,
+        ),
+      ),
+      isCurrent: isSelected,
+      onCommitted: (state) => onAccepted?.call(state.revision.toInt()),
+    );
+    return state.revision.toInt();
   }
 
   Future<bool> runAttachmentChange(
@@ -802,6 +749,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       onAccepted: onAccepted,
     );
   }
+
+  SafeWriteAccess _newWriter() =>
+      (_writeAccess ?? _missingPlatformCapability('SafeWriteAccess'))();
 
   SafeWriteAccess Function() _requireWriteAccess() {
     _current();

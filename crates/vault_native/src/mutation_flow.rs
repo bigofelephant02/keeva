@@ -1,6 +1,7 @@
 //! Accepted mutation receipts and retry admission outlive UI presentation state.
 use crate::api::{
-    BridgeAttachmentRetirementScope, BridgeEntryContentMutation, BridgeEntryContentMutationKind,
+    BridgeAttachmentRetirementScope, BridgeCredentialMutation, BridgeEditorBaseError,
+    BridgeEntryContentMutation, BridgeEntryContentMutationKind, BridgeInputCheck,
     BridgeEntryMutation, BridgeGroupMutation, BridgeMutationExecution,
     BridgeMutationRetryAction as Action, BridgeRecycleActionPlan, BridgeSafeSavePolicy,
     BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply, BridgeSaveState,
@@ -21,6 +22,7 @@ pub(crate) enum WorkspaceMutation {
     Metadata(BridgeVaultMetadataMutation),
     Recycle(BridgeRecycleActionPlan),
     Structural(BridgeStructuralHistoryMutation),
+    Credential(zeroize::Zeroizing<BridgeCredentialMutation>),
 }
 
 impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
@@ -28,13 +30,15 @@ impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
 
     fn try_from(value: BridgeWorkspaceMutation) -> Result<Self, Self::Error> {
         use WorkspaceMutation::*;
-        match (value.entries, value.group, value.content, value.metadata, value.recycle, value.structural) {
-            (Some(entries), None, None, None, None, None) => Ok(Entries(entries)),
-            (None, Some(group), None, None, None, None) => Ok(Group(group)),
-            (None, None, Some(content), None, None, None) => Ok(Content(content)),
-            (None, None, None, Some(metadata), None, None) => Ok(Metadata(metadata)),
-            (None, None, None, None, Some(plan), None) => Ok(Recycle(plan)),
-            (None, None, None, None, None, Some(history)) => Ok(Structural(history)),
+        let credential = value.credential.map(zeroize::Zeroizing::new);
+        match (value.entries, value.group, value.content, value.metadata, value.recycle, value.structural, credential) {
+            (Some(entries), None, None, None, None, None, None) => Ok(Entries(entries)),
+            (None, Some(group), None, None, None, None, None) => Ok(Group(group)),
+            (None, None, Some(content), None, None, None, None) => Ok(Content(content)),
+            (None, None, None, Some(metadata), None, None, None) => Ok(Metadata(metadata)),
+            (None, None, None, None, Some(plan), None, None) => Ok(Recycle(plan)),
+            (None, None, None, None, None, Some(history), None) => Ok(Structural(history)),
+            (None, None, None, None, None, None, Some(credential)) => Ok(Credential(credential)),
             _ => Err(BridgeSaveError::InvalidArgument),
         }
     }
@@ -45,26 +49,41 @@ impl WorkspaceMutation {
         &self,
         scope: BridgeAttachmentRetirementScope,
         supplied: Option<u64>,
-    ) -> Result<Option<u64>, BridgeSaveError> {
+    ) -> Result<Option<u64>, SubmissionFailure> {
+        use SubmissionFailure as Error;
         let (host, session, epoch, revision) = match self {
             Self::Recycle(plan) => (plan.host, plan.session, plan.epoch, plan.revision),
             Self::Structural(history) => {
                 let request = history.expected.scope;
                 (request.host_handle, request.session_handle, request.epoch, history.expected.revision)
             }
+            Self::Credential(credential) => {
+                if !u32::try_from(credential.password.len()).is_ok_and(|bytes| {
+                    matches!(crate::api::check_master_password_input(bytes, true), BridgeInputCheck::Valid)
+                }) {
+                    return Err(Error::Scope("master_password_required".into()));
+                }
+                return crate::api::validate_editor_base_revision(&credential.expected, scope.epoch, supplied)
+                    .map(Some)
+                    .map_err(|error| match error {
+                        BridgeEditorBaseError::Stale => Error::Save(BridgeSaveError::StaleEpoch),
+                        BridgeEditorBaseError::Dirty => Error::Scope("dirty".into()),
+                        BridgeEditorBaseError::RevisionChanged => Error::Save(BridgeSaveError::Conflict),
+                    });
+            }
             _ => return Ok(supplied),
         };
         if (host, session, epoch) != (scope.host, scope.session, scope.epoch) {
-            return Err(BridgeSaveError::StaleEpoch);
+            return Err(Error::Save(BridgeSaveError::StaleEpoch));
         }
         if supplied.is_some_and(|supplied| supplied != revision) {
-            return Err(BridgeSaveError::Conflict);
+            return Err(Error::Save(BridgeSaveError::Conflict));
         }
         Ok(Some(revision))
     }
 
     pub(crate) fn requires_clean(&self) -> bool {
-        matches!(self, Self::Metadata(_) | Self::Structural(_))
+        matches!(self, Self::Metadata(_) | Self::Structural(_) | Self::Credential(_))
     }
 
     pub(crate) fn apply(
@@ -82,6 +101,8 @@ impl WorkspaceMutation {
             Self::Recycle(plan) => apply_recycle_action(request, plan, policy),
             Self::Structural(history) =>
                 execute_structural_history(request, &history.expected, history.direction, policy),
+            Self::Credential(mut credential) =>
+                change_master_password(request, revision, std::mem::take(&mut credential.password), policy),
         }
     }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/master_password.dart';
+import 'package:keeplune/bridge/mutations.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -86,7 +87,10 @@ void main() {
     current = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          // Platform is asked for scope identity only: never a password command.
+          if (call.method == 'writeStatus') return null;
+          if (call.method == 'editingState') {
+            return {'revision': 7, 'authorized': true};
+          }
           expectSync(call.method, 'saveScopeIdentity');
           expectSync(call.arguments, {'handle': 1, 'epoch': 1});
           return {
@@ -102,18 +106,33 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<int> stage() => changeMasterPasswordCandidate(
+  Future<frb.BridgeSaveState?> prepare() => prepareCredentialChange(
     session,
-    state(),
-    'synthetic credential only',
-    access: macosSafeWriteAccess,
+    access: () => macosSafeWriteAccess,
+    editingGrant: null,
     isCurrent: () => current,
+    save: (_) async => fail('unexpected dirty credential state'),
   );
-  test('typed query and password command bind full identity, policy and observed revision', () async {
-    expect(
-      (await readSaveState(session, access: macosSafeWriteAccess, isCurrent: () => current)).revision,
-      BigInt.from(7),
+  Future<int> stage({
+    frb.BridgeSaveState? expected,
+    String password = 'synthetic credential only',
+  }) async {
+    final accepted = await submitWorkspaceMutation(
+      session,
+      frb.BridgeWorkspaceMutation(
+        credential: frb.BridgeCredentialMutation(
+          expected: expected ?? state(),
+          password: password,
+        ),
+      ),
+      access: () => macosSafeWriteAccess,
+      isCurrent: () => current,
     );
+    return accepted.revision.toInt();
+  }
+
+  test('typed query and password command bind full identity, policy and observed revision', () async {
+    expect((await prepare())?.revision, BigInt.from(7));
     expect(await stage(), 8);
     expect(api.reads, 1);
     expect(api.calls, 1);
@@ -121,10 +140,7 @@ void main() {
   for (final value in [state(epoch: 2), state(revision: -1), state(saved: 8)]) {
     test('invalid initial state is never accepted ${value.hashCode}', () async {
       api.queryResponse = value;
-      await expectLater(
-        readSaveState(session, access: macosSafeWriteAccess, isCurrent: () => current),
-        throwsA(isA<PlatformException>()),
-      );
+      await expectLater(prepare(), throwsA(isA<PlatformException>()));
       expect(api.calls, 0);
     });
   }
@@ -133,13 +149,7 @@ void main() {
       'empty or oversized UTF8 password rejected without transport ${password.isEmpty}',
       () async {
         await expectLater(
-          changeMasterPasswordCandidate(
-            session,
-            state(),
-            password,
-            access: macosSafeWriteAccess,
-            isCurrent: () => current,
-          ),
+          stage(password: password),
           throwsA(
             isA<PlatformException>().having(
               (e) => e.code,
@@ -154,12 +164,12 @@ void main() {
   }
   test('an already dirty candidate cannot be silently rekeyed', () async {
     await expectLater(
-      changeMasterPasswordCandidate(
-        session,
-        state(revision: 8, saved: 7, phase: frb.BridgeSavePhase.dirty),
-        'synthetic credential only',
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
+      stage(
+        expected: state(
+          revision: 8,
+          saved: 7,
+          phase: frb.BridgeSavePhase.dirty,
+        ),
       ),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'dirty')),
     );
@@ -169,7 +179,9 @@ void main() {
     api.failure = frb.BridgeSaveError.commitUncertain;
     await expectLater(
       stage(),
-      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
+      throwsA(
+        isA<PlatformException>().having((e) => e.code, 'code', 'core_15'),
+      ),
     );
     expect(api.calls, 1);
   });
@@ -191,7 +203,7 @@ void main() {
           isA<PlatformException>().having(
             (e) => e.code,
             'code',
-            'credential_unconfirmed',
+            'mutation_unconfirmed',
           ),
         ),
       );

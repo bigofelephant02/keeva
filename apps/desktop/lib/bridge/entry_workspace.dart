@@ -20,30 +20,6 @@ void _current(bool Function() current) {
     throw PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁');
 }
 
-int requireEditorBaseRevision(
-  BridgeUnlockState session,
-  frb.BridgeSaveState state, {
-  required int? observed,
-  required String dirtyMessage,
-  required String changedMessage,
-}) {
-  try {
-    return frb.editorBaseRevision(
-      state: state,
-      epoch: BigInt.from(session.epoch),
-      observed: observed == null ? null : BigInt.from(observed),
-    ).toInt();
-  } on frb.BridgeEditorBaseError catch (error) {
-    throw switch (error) {
-      frb.BridgeEditorBaseError.stale => PlatformException(code: 'core_4'),
-      frb.BridgeEditorBaseError.dirty =>
-        PlatformException(code: 'dirty', message: dirtyMessage),
-      frb.BridgeEditorBaseError.revisionChanged =>
-        PlatformException(code: 'core_10', message: changedMessage),
-    };
-  }
-}
-
 Future<WorkspaceCommitReceipt> commitEntryWorkspace(
   BridgeUnlockState session,
   int expectedRevision,

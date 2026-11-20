@@ -442,6 +442,42 @@ where
     Ok(exit().await)
 }
 
+pub(crate) async fn credential_save_state<O, OF, L, LF, C, CF>(
+    scope: BridgeAttachmentRetirementScope,
+    ticket: u32,
+    open: O,
+    close: std::sync::Arc<L>,
+    current: C,
+) -> Result<BridgeSaveState, BridgeCredentialPreparationError>
+where
+    O: Fn(u32) -> OF,
+    OF: Future<Output = BridgeSaveScopeReply>,
+    L: Fn(u32) -> LF + Send + Sync + 'static,
+    LF: Future<Output = bool> + Send + 'static,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+{
+    use BridgeCredentialPreparationError as Error;
+    let opened = crate::attachment_handoff::prepare_write_scope(scope, || open(ticket), current).await;
+    let state = match (opened.request, opened.failure) {
+        (Some(request), None) => query_save_state(request).map_err(|error| match error {
+            BridgeSaveError::CommitUncertain | BridgeSaveError::RecoveryRequired => Error::Uncertain,
+            BridgeSaveError::ExternalModification => Error::ExternalModification,
+            _ => Error::StateUnavailable,
+        }),
+        (_, Some(code)) if !revoked(&code) => Err(Error::ScopeUnavailable),
+        _ => Err(Error::StateUnavailable),
+    };
+    if !close(ticket).await {
+        if crate::attachment_handoff::defer_close(scope, Box::new(move || Box::pin(close(ticket)))).is_err() {
+            let _ = observe_session_mutation(scope.host, scope.session, scope.epoch, None, true);
+            return Err(Error::AuthorizationUnconfirmed);
+        }
+        return state.and(Err(Error::ScopeUnavailable));
+    }
+    state
+}
+
 pub(crate) async fn prepare_credentials<R, RF, S, SF, C, CF>(
     observed_epoch: u64,
     observed_revision: u64,
@@ -451,7 +487,7 @@ pub(crate) async fn prepare_credentials<R, RF, S, SF, C, CF>(
 ) -> Result<Option<crate::api::BridgeSaveState>, crate::api::BridgeCredentialPreparationError>
 where
     R: Fn() -> RF,
-    RF: std::future::Future<Output = Option<crate::api::BridgeSaveState>>,
+    RF: std::future::Future<Output = Result<BridgeSaveState, BridgeCredentialPreparationError>>,
     S: Fn(u64) -> SF,
     SF: std::future::Future<Output = bool>,
     C: Fn() -> CF,
@@ -466,7 +502,7 @@ where
     if !current().await {
         return Ok(None);
     }
-    let mut state = first.ok_or(Error::StateUnavailable)?;
+    let mut state = first?;
     if state.epoch != observed_epoch || state.revision != observed_revision {
         return Err(Error::StateUnavailable);
     }
@@ -489,7 +525,7 @@ where
         if !current().await {
             return Ok(None);
         }
-        state = reread.ok_or(Error::StateUnavailable)?;
+        state = reread?;
         if state.epoch != epoch || state.revision != revision || !clean(&state) {
             return Err(Error::StateUnavailable);
         }
@@ -516,7 +552,7 @@ mod credential_tests {
             4,
             || {
                 let first = read_count.replace(read_count.get() + 1) == 0;
-                ready(Some(BridgeSaveState {
+                ready(Ok(BridgeSaveState {
                     epoch: 7,
                     revision: if first { 4 } else { 5 },
                     saved_revision: if first { 3 } else { 5 },

@@ -43,7 +43,9 @@ String credentialsErrorMessage(
         ? '新主密码已保留，尚未写入密码库。无法创建备份，请检查备份位置、磁盘连接、空间与权限后重试保存'
         : '无法创建安全备份，主密码未更改。请检查备份位置、磁盘连接、空间与权限后重试',
   'credential_state_unavailable' => '无法读取当前密码库状态，请重新打开密码库后重试',
-  'credential_unconfirmed' => '无法确认主密码修改结果，请关闭后重新打开密码库核对',
+  'credential_unconfirmed' ||
+  'mutation_unconfirmed' ||
+  'save_grant_unconfirmed' => '无法确认主密码修改结果，请关闭后重新打开密码库核对',
   'save_unconfirmed' =>
     staged ? '无法确认保存结果，请重试保存；不会再次更改主密码' : '无法确认主密码修改结果，请关闭后重新打开密码库核对',
   'core_13' || 'file_access' =>

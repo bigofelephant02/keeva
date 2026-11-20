@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `commit_workspace_draft`, `failed`, `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `commit_workspace_draft`, `failed`, `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `validate_editor_base_revision`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
   required BigInt hostHandle,
@@ -445,23 +445,30 @@ Future<BridgeSaveState> querySaveState({
 }) => RustLib.instance.api.crateApiQuerySaveState(request: request);
 
 Future<BridgeSaveState?> prepareCredentialChange({
-  required BigInt host,
-  required BigInt session,
-  required BigInt epoch,
-  required FutureOr<bool> Function() renew,
-  required FutureOr<BridgeSaveState?> Function() read,
+  required BridgeAttachmentRetirementScope scope,
+  String? selection,
+  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  adoptGrant,
+  required FutureOr<String?> Function(BigInt, bool) closeGrant,
+  required FutureOr<BridgeSaveScopeReply> Function(int) open,
+  required FutureOr<bool> Function(int) close,
   required FutureOr<bool> Function(BigInt) save,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareCredentialChange(
-  host: host,
-  session: session,
-  epoch: epoch,
-  renew: renew,
-  read: read,
+  scope: scope,
+  selection: selection,
+  selectGrant: selectGrant,
+  adoptGrant: adoptGrant,
+  closeGrant: closeGrant,
+  open: open,
+  close: close,
   save: save,
   isCurrent: isCurrent,
 );
 
+/// Stage a pure master password only after creating a mandatory protection
+/// point. The shared save flow persists the accepted candidate revision.
 Future<BridgeSaveState> changeMasterPassword({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -2611,9 +2618,35 @@ class BridgeCreationSubmission {
           error == other.error;
 }
 
-/// Stage a pure master password only after a mandatory high-risk protection
-/// point. The caller saves precisely the returned candidate revision.
-enum BridgeCredentialPreparationError { dirty, uncertain, stateUnavailable }
+class BridgeCredentialMutation {
+  final BridgeSaveState expected;
+  final String password;
+
+  const BridgeCredentialMutation({
+    required this.expected,
+    required this.password,
+  });
+
+  @override
+  int get hashCode => expected.hashCode ^ password.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeCredentialMutation &&
+          runtimeType == other.runtimeType &&
+          expected == other.expected &&
+          password == other.password;
+}
+
+enum BridgeCredentialPreparationError {
+  dirty,
+  uncertain,
+  stateUnavailable,
+  externalModification,
+  authorizationUnconfirmed,
+  scopeUnavailable,
+}
 
 class BridgeDocumentSource {
   final BigInt host;
@@ -5538,6 +5571,7 @@ class BridgeWorkspaceMutation {
   final BridgeVaultMetadataMutation? metadata;
   final BridgeRecycleActionPlan? recycle;
   final BridgeStructuralHistoryMutation? structural;
+  final BridgeCredentialMutation? credential;
 
   const BridgeWorkspaceMutation({
     this.entries,
@@ -5546,6 +5580,7 @@ class BridgeWorkspaceMutation {
     this.metadata,
     this.recycle,
     this.structural,
+    this.credential,
   });
 
   @override
@@ -5555,7 +5590,8 @@ class BridgeWorkspaceMutation {
       content.hashCode ^
       metadata.hashCode ^
       recycle.hashCode ^
-      structural.hashCode;
+      structural.hashCode ^
+      credential.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -5567,7 +5603,8 @@ class BridgeWorkspaceMutation {
           content == other.content &&
           metadata == other.metadata &&
           recycle == other.recycle &&
-          structural == other.structural;
+          structural == other.structural &&
+          credential == other.credential;
 }
 
 class BridgeWorkspaceMutationResult {

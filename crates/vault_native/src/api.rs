@@ -453,6 +453,17 @@ pub struct BridgeStructuralHistoryMutation {
     pub direction: BridgeStructuralHistoryDirection,
 }
 
+pub struct BridgeCredentialMutation {
+    pub expected: BridgeSaveState,
+    pub password: String,
+}
+
+impl zeroize::Zeroize for BridgeCredentialMutation {
+    fn zeroize(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.password);
+    }
+}
+
 /// Exactly one operation is supplied. Recycle and history carry their original
 /// session and base revision in the Rust-issued plan.
 pub struct BridgeWorkspaceMutation {
@@ -462,6 +473,7 @@ pub struct BridgeWorkspaceMutation {
     pub metadata: Option<BridgeVaultMetadataMutation>,
     pub recycle: Option<BridgeRecycleActionPlan>,
     pub structural: Option<BridgeStructuralHistoryMutation>,
+    pub credential: Option<BridgeCredentialMutation>,
 }
 
 #[derive(Default)]
@@ -503,8 +515,12 @@ pub async fn run_workspace_mutation(
             result.save_error = Some(BridgeSaveError::InvalidArgument);
             return result;
         }
-        Err(error) => {
+        Err(SubmissionFailure::Save(error)) => {
             result.save_error = Some(error);
+            return result;
+        }
+        Err(SubmissionFailure::Scope(code)) => {
+            result.failure = Some(code);
             return result;
         }
     };
@@ -635,6 +651,14 @@ pub enum BridgeEditorBaseError {
 #[flutter_rust_bridge::frb(sync)]
 pub fn editor_base_revision(
     state: BridgeSaveState,
+    epoch: u64,
+    observed: Option<u64>,
+) -> Result<u64, BridgeEditorBaseError> {
+    validate_editor_base_revision(&state, epoch, observed)
+}
+
+pub(crate) fn validate_editor_base_revision(
+    state: &BridgeSaveState,
     epoch: u64,
     observed: Option<u64>,
 ) -> Result<u64, BridgeEditorBaseError> {
@@ -1523,27 +1547,36 @@ pub fn query_save_state(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
-/// Stage a pure master password only after a mandatory high-risk protection
-/// point. The caller saves precisely the returned candidate revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeCredentialPreparationError {
     Dirty,
     Uncertain,
     StateUnavailable,
+    ExternalModification,
+    AuthorizationUnconfirmed,
+    ScopeUnavailable,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn prepare_credential_change(
-    host: u64,
-    session: u64,
-    epoch: u64,
-    renew: impl Fn() -> DartFnFuture<bool>,
-    read: impl Fn() -> DartFnFuture<Option<BridgeSaveState>>,
+    scope: BridgeAttachmentRetirementScope,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+    open: impl Fn(u32) -> DartFnFuture<BridgeSaveScopeReply>,
+    close: impl Fn(u32) -> DartFnFuture<bool> + Send + Sync + 'static,
     save: impl Fn(u64) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeSaveState>, BridgeCredentialPreparationError> {
     use BridgeCredentialPreparationError as Error;
+    use BridgeWorkspaceGrantError as GrantError;
+    let (host, session, epoch) = (scope.host, scope.session, scope.epoch);
     if !is_current().await {
         return Ok(None);
+    }
+    if session_save_conflicted(host, session, epoch).map_err(|_| Error::StateUnavailable)? {
+        return Err(Error::ExternalModification);
     }
     let inspect =
         || query_session_write_state(host, session, epoch).map_err(|_| Error::StateUnavailable);
@@ -1558,7 +1591,30 @@ pub async fn prepare_credential_change(
         {
             return Err(Error::StateUnavailable);
         }
-        if !renew().await || !is_current().await {
+        if selection.is_none() {
+            return Ok(None);
+        }
+        if let Some(code) = super::save_handoff::renew_writer(
+            selection,
+            BridgeEditingSessionIdentity { host, session, epoch },
+            before.revision,
+            select_grant,
+            adopt_grant,
+            close_grant,
+            &is_current,
+        )
+        .await
+        {
+            return match super::save_handoff::grant_error(&code) {
+                GrantError::Denied | GrantError::Revoked => Ok(None),
+                GrantError::ExternalModification => Err(Error::ExternalModification),
+                GrantError::Recovery => Err(Error::Uncertain),
+                GrantError::Uncertain => Err(Error::AuthorizationUnconfirmed),
+                GrantError::Unavailable => Err(Error::ScopeUnavailable),
+                GrantError::Conflict => Err(Error::StateUnavailable),
+            };
+        }
+        if !is_current().await {
             return Ok(None);
         }
         let after = inspect()?;
@@ -1569,6 +1625,12 @@ pub async fn prepare_credential_change(
             return Err(Error::StateUnavailable);
         }
     }
+    let next_read = std::sync::atomic::AtomicU32::new(0);
+    let close = std::sync::Arc::new(close);
+    let read = || {
+        let ticket = next_read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        super::save_handoff::credential_save_state(scope, ticket, &open, close.clone(), &is_current)
+    };
     let prepared =
         super::save_handoff::prepare_credentials(epoch, before.revision, read, save, &is_current)
             .await?;
@@ -1593,6 +1655,8 @@ pub async fn prepare_credential_change(
     Ok(Some(prepared))
 }
 
+/// Stage a pure master password only after creating a mandatory protection
+/// point. The shared save flow persists the accepted candidate revision.
 pub fn change_master_password(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,
@@ -5862,7 +5926,7 @@ pub fn classify_mutation_failure(accepted: bool, code: String) -> BridgeMutation
 pub fn credential_retry_blocked(code: String) -> bool {
     matches!(
         code.as_str(),
-        "credential_unconfirmed" | "core_14" | "core_15"
+        "credential_unconfirmed" | "mutation_unconfirmed" | "save_grant_unconfirmed" | "core_14" | "core_15"
     )
 }
 

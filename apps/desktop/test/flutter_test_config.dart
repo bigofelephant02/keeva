@@ -545,7 +545,7 @@ class SyntheticRustApi implements RustLibApi {
   }) => _creationFlows.submit(flow: flow, title: title, password: password, open: open, renew: renew, activate: activate, close: close, isCurrent: isCurrent);
   @override
   bool crateApiCredentialRetryBlocked({required String code}) =>
-      const ['credential_unconfirmed', 'core_14', 'core_15'].contains(code);
+      const ['credential_unconfirmed', 'mutation_unconfirmed', 'save_grant_unconfirmed', 'core_14', 'core_15'].contains(code);
   @override
   frb.BridgeMutationFailureKind crateApiClassifyMutationFailure({
     required bool accepted,
@@ -909,33 +909,105 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<frb.BridgeSaveState?> crateApiPrepareCredentialChange({
-    required BigInt host, required BigInt session, required BigInt epoch,
-    required FutureOr<bool> Function() renew,
-    required FutureOr<frb.BridgeSaveState?> Function() read,
+    required frb.BridgeAttachmentRetirementScope scope,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function(int) open,
+    required FutureOr<bool> Function(int) close,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (!await isCurrent()) return null;
-    var state = await read();
+    Future<frb.BridgeSessionWriteState> inspect() => crateApiQuerySessionWriteState(
+      hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+    );
+    final before = await inspect();
+    if (before.needsRecovery) throw frb.BridgeCredentialPreparationError.uncertain;
+    if (!before.canSave) {
+      if (!before.readOnlyReasons.contains(frb.BridgeReadOnlyReason.writePermissionRequired)) {
+        throw frb.BridgeCredentialPreparationError.stateUnavailable;
+      }
+      if (selection == null) return null;
+      String? grantFailure;
+      try {
+        final granted = await crateApiRunSelectedEditingAuthorization(
+          selection: selection,
+          expectedRevision: before.revision,
+          session: frb.BridgeEditingSessionIdentity(host: scope.host, session: scope.session, epoch: scope.epoch),
+          select: (id) async {
+            final selected = await selectGrant(id);
+            grantFailure = selected.failure;
+            return selected.scope;
+          },
+          adopt: (ticket, receipt) async => await adoptGrant(ticket, receipt) == null,
+          close: (registration, complete) async => await closeGrant(registration, complete) == null,
+          isCurrent: isCurrent,
+        );
+        if (grantFailure == 'external_modification') {
+          throw frb.BridgeCredentialPreparationError.externalModification;
+        }
+        if (grantFailure != null) throw frb.BridgeCredentialPreparationError.scopeUnavailable;
+        if (!granted || !await isCurrent()) return null;
+      } on frb.BridgeEditingAuthorizationError catch (error) {
+        if (error == frb.BridgeEditingAuthorizationError.staleEpoch) return null;
+        if (error == frb.BridgeEditingAuthorizationError.conflict) {
+          throw frb.BridgeCredentialPreparationError.stateUnavailable;
+        }
+        throw frb.BridgeCredentialPreparationError.authorizationUnconfirmed;
+      }
+      final after = await inspect();
+      if (after.needsRecovery) throw frb.BridgeCredentialPreparationError.uncertain;
+      if (!after.canSave || after.revision != before.revision) {
+        throw frb.BridgeCredentialPreparationError.stateUnavailable;
+      }
+    }
+    Future<frb.BridgeSaveState> read(int ticket) async {
+      try {
+        final opened = await crateApiPrepareSessionWriteScope(
+          scope: scope, open: () => open(ticket), current: isCurrent,
+        );
+        if (opened.failure != null) {
+          throw frb.BridgeCredentialPreparationError.scopeUnavailable;
+        }
+        return await crateApiQuerySaveState(request: opened.request!);
+      } on frb.BridgeSaveError {
+        throw frb.BridgeCredentialPreparationError.stateUnavailable;
+      } finally {
+        if (!await close(ticket)) {
+          (_pendingAttachmentCleanup[scope] ??= []).add(() async => await close(ticket));
+          throw frb.BridgeCredentialPreparationError.scopeUnavailable;
+        }
+      }
+    }
+    var state = await read(0);
     if (!await isCurrent()) return null;
-    if (state == null) throw frb.BridgeCredentialPreparationError.stateUnavailable;
+    if (state.epoch != scope.epoch || state.revision != before.revision) {
+      throw frb.BridgeCredentialPreparationError.stateUnavailable;
+    }
     if (state.phase == frb.BridgeSavePhase.uncertain) {
       throw frb.BridgeCredentialPreparationError.uncertain;
     }
     bool clean(frb.BridgeSaveState state) =>
         state.phase == frb.BridgeSavePhase.clean && state.revision == state.savedRevision;
     if (state.phase == frb.BridgeSavePhase.dirty && state.revision > state.savedRevision) {
-      final revision = state.revision, epoch = state.epoch;
+      final revision = state.revision;
       final saved = await save(revision);
       if (!await isCurrent()) return null;
       if (!saved) throw frb.BridgeCredentialPreparationError.stateUnavailable;
-      state = await read();
+      state = await read(1);
       if (!await isCurrent()) return null;
-      if (state == null || state.revision != revision || state.epoch != epoch || !clean(state)) {
+      if (state.revision != revision || state.epoch != scope.epoch || !clean(state)) {
         throw frb.BridgeCredentialPreparationError.stateUnavailable;
       }
     }
     if (!clean(state)) throw frb.BridgeCredentialPreparationError.dirty;
+    final confirmed = await inspect();
+    if (confirmed.needsRecovery) throw frb.BridgeCredentialPreparationError.uncertain;
+    if (!confirmed.canSave || confirmed.dirty || confirmed.revision != before.revision) {
+      throw frb.BridgeCredentialPreparationError.stateUnavailable;
+    }
     return state;
   }
 
@@ -3516,7 +3588,28 @@ class SyntheticRustApi implements RustLibApi {
         (original.hostHandle != scope.host || original.sessionHandle != scope.session || original.epoch != scope.epoch)) {
       return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.staleEpoch);
     }
-    final revision = recycle?.revision ?? expected?.revision;
+    final credential = mutation.credential;
+    if (credential != null) {
+      final check = crateApiCheckMasterPasswordInput(
+        bytes: utf8.encode(credential.password).length, confirmationMatches: true,
+      );
+      if (check != frb.BridgeInputCheck.valid) {
+        return const frb.BridgeWorkspaceMutationResult(failure: 'master_password_required');
+      }
+      try {
+        crateApiEditorBaseRevision(state: credential.expected, epoch: scope.epoch, observed: expectedRevision);
+      } on frb.BridgeEditorBaseError catch (error) {
+        return switch (error) {
+          frb.BridgeEditorBaseError.stale =>
+            const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.staleEpoch),
+          frb.BridgeEditorBaseError.dirty =>
+            const frb.BridgeWorkspaceMutationResult(failure: 'dirty'),
+          frb.BridgeEditorBaseError.revisionChanged =>
+            const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.conflict),
+        };
+      }
+    }
+    final revision = recycle?.revision ?? expected?.revision ?? credential?.expected.revision;
     if (revision != null && expectedRevision != null && revision != expectedRevision) {
       return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.conflict);
     }
@@ -3524,7 +3617,8 @@ class SyntheticRustApi implements RustLibApi {
     try {
       grant = await crateApiPrepareWorkspaceMutation(
         hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
-        expectedRevision: revision ?? expectedRevision, requireClean: mutation.metadata != null || structural != null,
+        expectedRevision: revision ?? expectedRevision,
+        requireClean: mutation.metadata != null || structural != null || credential != null,
         selection: selection, selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant,
         isCurrent: dispatch,
       );
@@ -3560,6 +3654,8 @@ class SyntheticRustApi implements RustLibApi {
               crateApiApplyRecycleAction(request: request, plan: recycle, policy: settings),
             frb.BridgeWorkspaceMutation(structural: final history?) =>
               crateApiExecuteStructuralHistory(request: request, expected: history.expected, direction: history.direction, policy: settings),
+            frb.BridgeWorkspaceMutation(credential: final credential?) =>
+              crateApiChangeMasterPassword(request: request, expectedRevision: revision, newPassword: credential.password, policy: settings),
             _ => throw frb.BridgeSaveError.invalidArgument,
           };
         }

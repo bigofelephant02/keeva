@@ -145,19 +145,6 @@ Future<frb.BridgeSafeSaveRequest> openPreparedWriteScope(
   };
 }
 
-Future<frb.BridgeSafeSavePolicy> readSafeWritePolicy(
-  SafeWriteAccess access,
-  bool Function() isCurrent,
-) async {
-  if (!isCurrent()) throw _revoked();
-  final policy = await access.readPolicy();
-  if (!isCurrent()) throw _revoked();
-  if (policy.retentionLimit < 1 || policy.retentionLimit > 0xffffffff) {
-    throw PlatformException(code: 'preferences', message: '备份保留数量无效，请检查应用设置。');
-  }
-  return policy;
-}
-
 Future<frb.BridgeSaveState> safeSaveVault(
   BridgeUnlockState session, {
   required bool Function() isCurrent,

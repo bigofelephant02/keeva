@@ -875,11 +875,14 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<BridgeSaveState?> crateApiPrepareCredentialChange({
-    required BigInt host,
-    required BigInt session,
-    required BigInt epoch,
-    required FutureOr<bool> Function() renew,
-    required FutureOr<BridgeSaveState?> Function() read,
+    required BridgeAttachmentRetirementScope scope,
+    String? selection,
+    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+    adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<BridgeSaveScopeReply> Function(int) open,
+    required FutureOr<bool> Function(int) close,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -6972,11 +6975,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<BridgeSaveState?> crateApiPrepareCredentialChange({
-    required BigInt host,
-    required BigInt session,
-    required BigInt epoch,
-    required FutureOr<bool> Function() renew,
-    required FutureOr<BridgeSaveState?> Function() read,
+    required BridgeAttachmentRetirementScope scope,
+    String? selection,
+    required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+    adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<BridgeSaveScopeReply> Function(int) open,
+    required FutureOr<bool> Function(int) close,
     required FutureOr<bool> Function(BigInt) save,
     required FutureOr<bool> Function() isCurrent,
   }) {
@@ -6984,15 +6990,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_u_64(host, serializer);
-          sse_encode_u_64(session, serializer);
-          sse_encode_u_64(epoch, serializer);
-          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
-            renew,
+          sse_encode_box_autoadd_bridge_attachment_retirement_scope(
+            scope,
             serializer,
           );
-          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-            read,
+          sse_encode_opt_String(selection, serializer);
+          sse_encode_DartFn_Inputs_String_Output_bridge_save_grant_reply_AnyhowException(
+            selectGrant,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_bridge_editing_authorization_Output_opt_String_AnyhowException(
+            adoptGrant,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowException(
+            closeGrant,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+            open,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_u_32_Output_bool_AnyhowException(
+            close,
             serializer,
           );
           sse_encode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
@@ -7015,7 +7035,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_credential_preparation_error,
         ),
         constMeta: kCrateApiPrepareCredentialChangeConstMeta,
-        argValues: [host, session, epoch, renew, read, save, isCurrent],
+        argValues: [
+          scope,
+          selection,
+          selectGrant,
+          adoptGrant,
+          closeGrant,
+          open,
+          close,
+          save,
+          isCurrent,
+        ],
         apiImpl: this,
       ),
     );
@@ -7025,11 +7055,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "prepare_credential_change",
         argNames: [
-          "host",
-          "session",
-          "epoch",
-          "renew",
-          "read",
+          "scope",
+          "selection",
+          "selectGrant",
+          "adoptGrant",
+          "closeGrant",
+          "open",
+          "close",
           "save",
           "isCurrent",
         ],
@@ -11540,42 +11572,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int)
-  encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-    FutureOr<BridgeSaveState?> Function() raw,
-  ) {
-    return (callId) async {
-      Box<BridgeSaveState?>? rawOutput;
-      Box<AnyhowException>? rawError;
-      try {
-        rawOutput = Box(await raw());
-      } catch (e, s) {
-        rawError = Box(AnyhowException("$e\n\n$s"));
-      }
-
-      final serializer = SseSerializer(generalizedFrbRustBinding);
-      assert((rawOutput != null) ^ (rawError != null));
-      if (rawOutput != null) {
-        serializer.buffer.putUint8(0);
-        sse_encode_opt_box_autoadd_bridge_save_state(
-          rawOutput.value,
-          serializer,
-        );
-      } else {
-        serializer.buffer.putUint8(1);
-        sse_encode_AnyhowException(rawError!.value, serializer);
-      }
-      final output = serializer.intoRaw();
-
-      generalizedFrbRustBinding.dartFnDeliverOutput(
-        callId: callId,
-        ptr: output.ptr,
-        rustVecLen: output.rustVecLen,
-        dataLen: output.dataLen,
-      );
-    };
-  }
-
-  Future<void> Function(int)
   encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     FutureOr<BridgeStagedAttachment?> Function() raw,
   ) {
@@ -12227,6 +12223,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
         sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_u_32_Output_bool_AnyhowException(
+    FutureOr<bool> Function(int) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_u_32(rawArg0);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+    FutureOr<BridgeSaveScopeReply> Function(int) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_u_32(rawArg0);
+
+      Box<BridgeSaveScopeReply>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bridge_save_scope_reply(rawOutput.value, serializer);
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -13074,15 +13140,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  FutureOr<BridgeSaveState?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    throw UnimplementedError('');
-  }
-
-  @protected
   FutureOr<BridgeStagedAttachment?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     dynamic raw,
@@ -13246,6 +13303,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<bool> Function(List<String>)
   dco_decode_DartFn_Inputs_list_String_Output_bool_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<bool> Function(int)
+  dco_decode_DartFn_Inputs_u_32_Output_bool_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<BridgeSaveScopeReply> Function(int)
+  dco_decode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -13518,6 +13591,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_bridge_creation_scope(raw);
+  }
+
+  @protected
+  BridgeCredentialMutation dco_decode_box_autoadd_bridge_credential_mutation(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_bridge_credential_mutation(raw);
   }
 
   @protected
@@ -14205,6 +14286,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       location: dco_decode_opt_box_autoadd_bridge_created_location(arr[0]),
       outcome: dco_decode_bridge_creation_outcome(arr[1]),
       error: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  BridgeCredentialMutation dco_decode_bridge_credential_mutation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgeCredentialMutation(
+      expected: dco_decode_bridge_save_state(arr[0]),
+      password: dco_decode_String(arr[1]),
     );
   }
 
@@ -15841,8 +15934,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeWorkspaceMutation dco_decode_bridge_workspace_mutation(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BridgeWorkspaceMutation(
       entries: dco_decode_opt_list_bridge_entry_mutation(arr[0]),
       group: dco_decode_opt_box_autoadd_bridge_group_mutation(arr[1]),
@@ -15854,6 +15947,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       structural: dco_decode_opt_box_autoadd_bridge_structural_history_mutation(
         arr[5],
       ),
+      credential: dco_decode_opt_box_autoadd_bridge_credential_mutation(arr[6]),
     );
   }
 
@@ -16126,6 +16220,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_bridge_creation_scope(raw);
+  }
+
+  @protected
+  BridgeCredentialMutation?
+  dco_decode_opt_box_autoadd_bridge_credential_mutation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_bridge_credential_mutation(raw);
   }
 
   @protected
@@ -16951,6 +17054,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BridgeCredentialMutation sse_decode_box_autoadd_bridge_credential_mutation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_bridge_credential_mutation(deserializer));
+  }
+
+  @protected
   BridgeDocumentSource sse_decode_box_autoadd_bridge_document_source(
     SseDeserializer deserializer,
   ) {
@@ -17707,6 +17818,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       location: var_location,
       outcome: var_outcome,
       error: var_error,
+    );
+  }
+
+  @protected
+  BridgeCredentialMutation sse_decode_bridge_credential_mutation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_expected = sse_decode_bridge_save_state(deserializer);
+    var var_password = sse_decode_String(deserializer);
+    return BridgeCredentialMutation(
+      expected: var_expected,
+      password: var_password,
     );
   }
 
@@ -19682,6 +19806,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_decode_opt_box_autoadd_bridge_structural_history_mutation(
           deserializer,
         );
+    var var_credential = sse_decode_opt_box_autoadd_bridge_credential_mutation(
+      deserializer,
+    );
     return BridgeWorkspaceMutation(
       entries: var_entries,
       group: var_group,
@@ -19689,6 +19816,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       metadata: var_metadata,
       recycle: var_recycle,
       structural: var_structural,
+      credential: var_credential,
     );
   }
 
@@ -20105,6 +20233,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_bridge_creation_scope(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BridgeCredentialMutation?
+  sse_decode_opt_box_autoadd_bridge_credential_mutation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_bridge_credential_mutation(deserializer));
     } else {
       return null;
     }
@@ -21342,21 +21484,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-    FutureOr<BridgeSaveState?> Function() self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_DartOpaque(
-      encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_save_state_AnyhowException(
-        self,
-      ),
-      serializer,
-    );
-  }
-
-  @protected
-  void
   sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_staged_attachment_AnyhowException(
     FutureOr<BridgeStagedAttachment?> Function() self,
     SseSerializer serializer,
@@ -21622,6 +21749,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs_list_String_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_DartFn_Inputs_u_32_Output_bool_AnyhowException(
+    FutureOr<bool> Function(int) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_u_32_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+    FutureOr<BridgeSaveScopeReply> Function(int) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_u_32_Output_bridge_save_scope_reply_AnyhowException(
+        self,
+      ),
       serializer,
     );
   }
@@ -21989,6 +22143,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_creation_scope(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_bridge_credential_mutation(
+    BridgeCredentialMutation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_credential_mutation(self, serializer);
   }
 
   @protected
@@ -22701,6 +22864,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     sse_encode_bridge_creation_outcome(self.outcome, serializer);
     sse_encode_opt_String(self.error, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_credential_mutation(
+    BridgeCredentialMutation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bridge_save_state(self.expected, serializer);
+    sse_encode_String(self.password, serializer);
   }
 
   @protected
@@ -24312,6 +24485,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       self.structural,
       serializer,
     );
+    sse_encode_opt_box_autoadd_bridge_credential_mutation(
+      self.credential,
+      serializer,
+    );
   }
 
   @protected
@@ -24679,6 +24856,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_bridge_creation_scope(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_credential_mutation(
+    BridgeCredentialMutation? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_bridge_credential_mutation(self, serializer);
     }
   }
 
