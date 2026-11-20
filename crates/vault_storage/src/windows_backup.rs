@@ -35,6 +35,14 @@ impl DirectoryLease {
         }
         Ok(())
     }
+
+    /// Flush metadata for the same pinned directory used for publication.
+    pub fn sync(&self) -> Result<(), StorageError> {
+        self.check()?;
+        self.directory
+            .sync_all()
+            .map_err(|_| StorageError::CommitUncertain)
+    }
 }
 pub fn lease_directory(root: &Path) -> Result<DirectoryLease, StorageError> {
     let probe = root.join(".keeplune-backup-directory");
@@ -232,10 +240,7 @@ impl vault_application::backup::workflow::BackupPort for BackupWorkspace<'_> {
     }
     fn sync(&self) -> Result<(), StorageError> {
         self.check()?;
-        self.directory
-            .directory
-            .sync_all()
-            .map_err(|_| StorageError::CommitUncertain)
+        self.directory.sync()
     }
 }
 

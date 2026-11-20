@@ -87,6 +87,10 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
     if migrate_only && path.symlink_metadata().is_ok() {
         return Ok(());
     }
+    #[cfg(all(test, any(unix, windows)))]
+    if FAIL_BACKUP_LOCATION_WRITE.with(|fail| fail.replace(false)) {
+        return Err(Status::StorageUnavailable);
+    }
     let mut staged =
         tempfile::NamedTempFile::new_in(directory).map_err(|_| Status::StorageUnavailable)?;
     staged
@@ -107,7 +111,7 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
 }
 
 fn sync_directory(directory: &Path) -> Result<(), Status> {
-    #[cfg(all(test, unix))]
+    #[cfg(all(test, any(unix, windows)))]
     if FAIL_DIRECTORY_SYNC.with(|fail| fail.replace(false)) {
         return Err(Status::CommitUncertain);
     }
@@ -115,14 +119,24 @@ fn sync_directory(directory: &Path) -> Result<(), Status> {
     File::open(directory)
         .and_then(|file| file.sync_all())
         .map_err(|_| Status::CommitUncertain)?;
-    #[cfg(not(unix))]
-    let _ = directory;
-    Ok(())
+    #[cfg(windows)]
+    vault_storage::windows_backup::lease_directory(directory)
+        .and_then(|lease| lease.sync())
+        .map_err(|_| Status::CommitUncertain)?;
+    #[cfg(any(unix, windows))]
+    return Ok(());
+    #[cfg(not(any(unix, windows)))]
+    {
+        // TODO: Supply a durable directory flush on this platform.
+        let _ = directory;
+        Err(Status::CommitUncertain)
+    }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, any(unix, windows)))]
 thread_local! {
     static FAIL_DIRECTORY_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FAIL_BACKUP_LOCATION_WRITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The selected directory cannot change while a save holds a lease. Hosts
@@ -336,10 +350,12 @@ fn select_locked(directory: &Path, reference: &[u8]) -> Result<(), Status> {
     let write = save_locked(directory, reference, false);
     match read() {
         Ok(Some(actual)) if actual == reference => {
-            if matches!(write, Err(Status::CommitUncertain)) {
-                return Err(Status::CommitUncertain);
+            match write {
+                Ok(()) | Err(Status::CommitUncertain) => write,
+                // Bytes already visible after an earlier attempt do not prove
+                // that the directory entry reached durable storage.
+                Err(_) => sync_directory(directory),
             }
-            Ok(())
         }
         Ok(actual) if previous.as_ref().is_ok_and(|before| before == &actual) => {
             write.and(Err(Status::CommitUncertain))
@@ -377,6 +393,30 @@ mod tests {
         state.recover(|_| load_committed(directory).map(|_| ())).unwrap();
         assert!(state.can_change());
         assert_eq!(load_committed(directory).unwrap(), b"next-reference");
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_failed_reselection_cannot_confirm_preexisting_bytes_without_sync() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let reference = b"synthetic-opaque-reference";
+        FAIL_DIRECTORY_SYNC.with(|fail| fail.set(true));
+        assert_eq!(
+            select(directory, reference, || Ok(())),
+            Err(Status::CommitUncertain)
+        );
+        assert_eq!(load(directory).unwrap(), reference);
+
+        FAIL_BACKUP_LOCATION_WRITE.with(|fail| fail.set(true));
+        FAIL_DIRECTORY_SYNC.with(|fail| fail.set(true));
+        assert_eq!(
+            select(directory, reference, || Ok(())),
+            Err(Status::CommitUncertain)
+        );
+        FAIL_BACKUP_LOCATION_WRITE.with(|fail| fail.set(true));
+        assert_eq!(select(directory, reference, || Ok(())), Ok(()));
+        assert_eq!(load_committed(directory).unwrap(), reference);
     }
 
     #[test]
