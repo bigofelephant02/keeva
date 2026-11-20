@@ -5,6 +5,37 @@ use crate::api::{
 };
 use std::future::Future;
 
+pub(crate) fn reconcile_observation(
+    presentation: &str,
+    operation: &str,
+    direct: Option<crate::api::BridgeBackupLocationObservation>,
+    pushed: Option<crate::api::BridgeBackupLocationObservation>,
+    intervening_event: bool,
+    readback: bool,
+) -> Reply {
+    let confirms = |snapshot: &crate::api::BridgeBackupLocationObservation| {
+        snapshot.presentation == presentation
+            && snapshot.write.as_ref().is_some_and(|write| {
+                write.presentation == presentation
+                    && write.operation == operation
+                    && write.path == snapshot.value.path
+                    && write.is_default == snapshot.value.is_default
+            })
+    };
+    let snapshot = pushed
+        .filter(|snapshot| {
+            intervening_event
+                && snapshot.presentation == presentation
+                && (readback || confirms(snapshot))
+        })
+        .or_else(|| direct.filter(|snapshot| snapshot.presentation == presentation));
+    Reply {
+        confirmed: snapshot.as_ref().is_some_and(confirms),
+        value: snapshot.map(|observation| observation.value),
+        cancelled: false,
+    }
+}
+
 pub(crate) async fn change<A, AF, R, RF, C, CF>(
     original: Option<Location>,
     action: A,
@@ -97,6 +128,41 @@ mod tests {
             can_change: true,
         }
     }
+    #[test]
+    fn newer_native_observation_must_match_the_requested_write_to_confirm_it() {
+        use crate::api::{BridgeBackupLocationObservation as Observation, BridgeBackupLocationWrite};
+        let observation = |operation: &str, available| {
+            let mut value = location("/synthetic/backup");
+            value.available = available;
+            Observation {
+                presentation: "current".into(),
+                write: Some(BridgeBackupLocationWrite {
+                    presentation: "current".into(),
+                    operation: operation.into(),
+                    path: value.path.clone(),
+                    is_default: value.is_default,
+                }),
+                value,
+            }
+        };
+        for (operation, readback, confirmed, available) in [
+            ("requested", false, true, false),
+            ("older", false, true, true),
+            ("older", true, false, false),
+        ] {
+            let reply = reconcile_observation(
+                "current",
+                "requested",
+                Some(observation("requested", true)),
+                Some(observation(operation, false)),
+                true,
+                readback,
+            );
+            assert_eq!(reply.confirmed, confirmed);
+            assert_eq!(reply.value.unwrap().available, available);
+        }
+    }
+
     #[test]
     fn cancelled_picker_requires_same_location_before_reenabling_changes() {
         let result = run(change(

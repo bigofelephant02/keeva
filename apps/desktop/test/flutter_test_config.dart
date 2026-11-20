@@ -438,6 +438,38 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  frb.BridgeBackupLocationReply crateApiReconcileBackupLocationObservation({
+    required String presentation,
+    required String operation,
+    frb.BridgeBackupLocationObservation? direct,
+    frb.BridgeBackupLocationObservation? pushed,
+    required int eventsAtRequest,
+    required int eventsAtReply,
+    required bool readback,
+  }) {
+    bool confirms(frb.BridgeBackupLocationObservation snapshot) {
+      final write = snapshot.write;
+      return snapshot.presentation == presentation &&
+          write != null &&
+          write.presentation == presentation &&
+          write.operation == operation &&
+          write.path == snapshot.value.path &&
+          write.isDefault == snapshot.value.isDefault;
+    }
+    final selected = eventsAtRequest != eventsAtReply &&
+            pushed != null &&
+            pushed.presentation == presentation &&
+            (readback || confirms(pushed))
+        ? pushed
+        : direct?.presentation == presentation ? direct : null;
+    return frb.BridgeBackupLocationReply(
+      confirmed: selected != null && confirms(selected),
+      value: selected?.value,
+      cancelled: false,
+    );
+  }
+
+  @override
   Future<frb.BridgeBackupLocationResult?> crateApiChangeBackupLocation({
     frb.BridgeBackupLocation? original,
     required FutureOr<frb.BridgeBackupLocationReply> Function() action,

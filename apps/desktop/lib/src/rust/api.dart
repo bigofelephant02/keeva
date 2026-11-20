@@ -1592,6 +1592,24 @@ Future<BridgeAppPreferences> confirmPreferencesSave({
   isCurrent: isCurrent,
 );
 
+BridgeBackupLocationReply reconcileBackupLocationObservation({
+  required String presentation,
+  required String operation,
+  BridgeBackupLocationObservation? direct,
+  BridgeBackupLocationObservation? pushed,
+  required int eventsAtRequest,
+  required int eventsAtReply,
+  required bool readback,
+}) => RustLib.instance.api.crateApiReconcileBackupLocationObservation(
+  presentation: presentation,
+  operation: operation,
+  direct: direct,
+  pushed: pushed,
+  eventsAtRequest: eventsAtRequest,
+  eventsAtReply: eventsAtReply,
+  readback: readback,
+);
+
 Future<BridgeBackupLocationResult?> changeBackupLocation({
   BridgeBackupLocation? original,
   required FutureOr<BridgeBackupLocationReply> Function() action,
@@ -2367,6 +2385,30 @@ class BridgeBackupLocation {
           canChange == other.canChange;
 }
 
+class BridgeBackupLocationObservation {
+  final String presentation;
+  final BridgeBackupLocation value;
+  final BridgeBackupLocationWrite? write;
+
+  const BridgeBackupLocationObservation({
+    required this.presentation,
+    required this.value,
+    this.write,
+  });
+
+  @override
+  int get hashCode => presentation.hashCode ^ value.hashCode ^ write.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeBackupLocationObservation &&
+          runtimeType == other.runtimeType &&
+          presentation == other.presentation &&
+          value == other.value &&
+          write == other.write;
+}
+
 class BridgeBackupLocationReply {
   final BridgeBackupLocation? value;
   final bool confirmed;
@@ -2414,6 +2456,37 @@ enum BridgeBackupLocationWarning {
   cancellationUnconfirmed,
   changeUnconfirmed,
   unavailable,
+}
+
+class BridgeBackupLocationWrite {
+  final String presentation;
+  final String operation;
+  final String path;
+  final bool isDefault;
+
+  const BridgeBackupLocationWrite({
+    required this.presentation,
+    required this.operation,
+    required this.path,
+    required this.isDefault,
+  });
+
+  @override
+  int get hashCode =>
+      presentation.hashCode ^
+      operation.hashCode ^
+      path.hashCode ^
+      isDefault.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeBackupLocationWrite &&
+          runtimeType == other.runtimeType &&
+          presentation == other.presentation &&
+          operation == other.operation &&
+          path == other.path &&
+          isDefault == other.isDefault;
 }
 
 class BridgeClipboardWindow {

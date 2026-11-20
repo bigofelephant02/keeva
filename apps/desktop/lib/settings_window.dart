@@ -70,17 +70,25 @@ bool _matchesWriteReceipt(Object? raw, String origin, String operation) =>
     raw['presentation'] == origin &&
     raw['operation'] == operation;
 
-bool _locationReceipt(
-  _SettingsSnapshot snapshot,
-  String origin,
-  String operation,
-) {
+core.BridgeBackupLocationObservation? _locationObservation(_SettingsSnapshot? snapshot) {
+  if (snapshot == null) return null;
   final raw = snapshot.backupLocationWrite;
-  return snapshot.presentation == origin &&
-      raw is Map &&
-      _matchesWriteReceipt(raw, origin, operation) &&
-      raw['path'] == snapshot.backupLocation.path &&
-      raw['isDefault'] == snapshot.backupLocation.isDefault;
+  core.BridgeBackupLocationWrite? write;
+  if (raw case {
+    'presentation': final String presentation,
+    'operation': final String operation,
+    'path': final String path,
+    'isDefault': final bool isDefault,
+  }) {
+    write = core.BridgeBackupLocationWrite(
+      presentation: presentation, operation: operation, path: path, isDefault: isDefault,
+    );
+  }
+  return core.BridgeBackupLocationObservation(
+    presentation: snapshot.presentation,
+    value: snapshot.backupLocation.toCore(),
+    write: write,
+  );
 }
 
 /// This engine initializes its Rust bridge for shared rules, but never creates
@@ -108,7 +116,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   bool get changingLocation => locationState.changing;
   String? get locationError => locationState.error;
   int locationRevision = 0;
-  BackupLocationSnapshot? deferredLocation;
   bool? quickUnlockAvailable;
   QuickUnlockPresentation? quickUnlock;
   Object? quickUnlockRequest;
@@ -152,7 +159,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         if (snapshot != null) {
           accept(snapshot);
           snapshotEvents++;
-          if (changingLocation) deferredLocation = snapshot.backupLocation;
         } else {
           setState(() => locationState.error = '无法读取最新设置状态，请重新打开设置核对。');
         }
@@ -163,7 +169,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
   void accept(
     _SettingsSnapshot snapshot, {
     bool updatePreferences = true,
-    ({String? warning})? locationAcknowledgment,
   }) {
     final newPresentation = snapshot.presentation;
     final reopened = presentation != null && presentation != newPresentation;
@@ -174,7 +179,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         saveState.reset();
         locationState.reset();
         pendingWork.reset();
-        deferredLocation = null;
         quickUnlockRequest = null;
         actionError = null;
       }
@@ -185,12 +189,12 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
       if (reopened ||
           (updatePreferences &&
               !saving &&
-              (!changingLocation || locationAcknowledgment != null) &&
+              !changingLocation &&
               saveError == null))
         saveState.value = snapshot.preferences;
-      if (!changingLocation || locationAcknowledgment != null) {
+      if (!changingLocation) {
         locationState.location = snapshot.backupLocation;
-        locationState.error = locationAcknowledgment?.warning;
+        locationState.error = null;
       }
       loadError = null;
     });
@@ -312,27 +316,32 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         operation = 'backup-location-$locationRevision';
     bool current() =>
         mounted && started == locationRevision && presentation == origin;
-    deferredLocation = null;
-    core.BridgeBackupLocationReply describe(_SettingsSnapshot? snapshot) =>
-        core.BridgeBackupLocationReply(
-          value: snapshot?.backupLocation.toCore(),
-          confirmed:
-              snapshot != null && _locationReceipt(snapshot, origin, operation),
-          cancelled: false,
+    core.BridgeBackupLocationReply describe(Object? raw, int events, {required bool readback}) =>
+        core.reconcileBackupLocationObservation(
+          presentation: origin,
+          operation: operation,
+          direct: _locationObservation(_settingsSnapshot(raw)),
+          pushed: _locationObservation(latestSnapshot),
+          eventsAtRequest: events,
+          eventsAtReply: snapshotEvents,
+          readback: readback,
         );
     await locationState.run(
       action: () async {
+        final events = snapshotEvents;
         final raw = await action(presentation: origin, operation: operation);
         if (raw == null)
           return const core.BridgeBackupLocationReply(
             confirmed: false,
             cancelled: true,
           );
-        final snapshot = _settingsSnapshot(raw);
-        return describe(snapshot?.presentation == origin ? snapshot : null);
+        return describe(raw, events, readback: false);
       },
-      readBack: () async =>
-          describe(await readConfirmationSnapshot(origin, current)),
+      readBack: () async {
+        final events = snapshotEvents;
+        final raw = await widget.access.read();
+        return describe(raw, events, readback: true);
+      },
       isCurrent: current,
       update: setState,
     );

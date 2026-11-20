@@ -515,6 +515,33 @@ void main() {
     },
   );
   testWidgets(
+    'same-operation push preserves newer capabilities over a delayed save reply',
+    (tester) async {
+      final backend = LocationBackend()..choosing = Completer<Object?>();
+      await mount(tester, backend);
+      await tap(tester, find.byKey(const Key('choose-backup-location')));
+      backend.currentLocation = location(isDefault: false);
+      final staleReply = backend.acknowledgeLocation();
+      backend.currentLocation = location(
+        isDefault: false,
+        available: false,
+        canChange: false,
+      );
+      await pushed(tester, backend.snapshot());
+      backend.choosing!.complete(staleReply);
+      await tester.pumpAndSettle();
+      expect(find.text('/Volumes/Synthetic/Backups'), findsOneWidget);
+      expect(find.textContaining('备份文件夹暂时不可用'), findsOneWidget);
+      expect(
+        tester.widget<TextButton>(
+          find.byKey(const Key('choose-backup-location')),
+        ).onPressed,
+        isNull,
+      );
+      expect(backend.chooses, 1);
+    },
+  );
+  testWidgets(
     'termination flush waits for pending location without choosing twice',
     (tester) async {
       final backend = LocationBackend()..choosing = Completer<Object?>();

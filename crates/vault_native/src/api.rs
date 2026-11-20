@@ -6492,6 +6492,33 @@ pub struct BridgeBackupLocationReply {
     pub confirmed: bool,
     pub cancelled: bool,
 }
+pub struct BridgeBackupLocationObservation {
+    pub presentation: String,
+    pub value: BridgeBackupLocation,
+    pub write: Option<BridgeBackupLocationWrite>,
+}
+pub struct BridgeBackupLocationWrite {
+    pub presentation: String,
+    pub operation: String,
+    pub path: String,
+    pub is_default: bool,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn reconcile_backup_location_observation(
+    presentation: String,
+    operation: String,
+    direct: Option<BridgeBackupLocationObservation>,
+    pushed: Option<BridgeBackupLocationObservation>,
+    events_at_request: u32,
+    events_at_reply: u32,
+    readback: bool,
+) -> BridgeBackupLocationReply {
+    crate::settings_flow::reconcile_observation(
+        &presentation, &operation, direct, pushed, events_at_request != events_at_reply, readback,
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BridgeBackupLocationWarning {
     None,

@@ -579,8 +579,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeBackupLocationObservation
+  dco_decode_box_autoadd_bridge_backup_location_observation(dynamic raw);
+
+  @protected
   BridgeBackupLocationResult
   dco_decode_box_autoadd_bridge_backup_location_result(dynamic raw);
+
+  @protected
+  BridgeBackupLocationWrite dco_decode_box_autoadd_bridge_backup_location_write(
+    dynamic raw,
+  );
 
   @protected
   BridgeCreatedAuthentication
@@ -853,6 +862,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeBackupLocation dco_decode_bridge_backup_location(dynamic raw);
 
   @protected
+  BridgeBackupLocationObservation dco_decode_bridge_backup_location_observation(
+    dynamic raw,
+  );
+
+  @protected
   BridgeBackupLocationReply dco_decode_bridge_backup_location_reply(
     dynamic raw,
   );
@@ -864,6 +878,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeBackupLocationWarning dco_decode_bridge_backup_location_warning(
+    dynamic raw,
+  );
+
+  @protected
+  BridgeBackupLocationWrite dco_decode_bridge_backup_location_write(
     dynamic raw,
   );
 
@@ -1558,8 +1577,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeBackupLocationObservation?
+  dco_decode_opt_box_autoadd_bridge_backup_location_observation(dynamic raw);
+
+  @protected
   BridgeBackupLocationResult?
   dco_decode_opt_box_autoadd_bridge_backup_location_result(dynamic raw);
+
+  @protected
+  BridgeBackupLocationWrite?
+  dco_decode_opt_box_autoadd_bridge_backup_location_write(dynamic raw);
 
   @protected
   BridgeCreatedAuthentication?
@@ -1972,8 +1999,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeBackupLocationObservation
+  sse_decode_box_autoadd_bridge_backup_location_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeBackupLocationResult
   sse_decode_box_autoadd_bridge_backup_location_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeBackupLocationWrite sse_decode_box_autoadd_bridge_backup_location_write(
     SseDeserializer deserializer,
   );
 
@@ -2318,6 +2356,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeBackupLocationObservation sse_decode_bridge_backup_location_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeBackupLocationReply sse_decode_bridge_backup_location_reply(
     SseDeserializer deserializer,
   );
@@ -2329,6 +2372,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeBackupLocationWarning sse_decode_bridge_backup_location_warning(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeBackupLocationWrite sse_decode_bridge_backup_location_write(
     SseDeserializer deserializer,
   );
 
@@ -3233,8 +3281,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeBackupLocationObservation?
+  sse_decode_opt_box_autoadd_bridge_backup_location_observation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeBackupLocationResult?
   sse_decode_opt_box_autoadd_bridge_backup_location_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeBackupLocationWrite?
+  sse_decode_opt_box_autoadd_bridge_backup_location_write(
     SseDeserializer deserializer,
   );
 
@@ -4119,8 +4179,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_bridge_backup_location_observation(
+    BridgeBackupLocationObservation self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_bridge_backup_location_result(
     BridgeBackupLocationResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_bridge_backup_location_write(
+    BridgeBackupLocationWrite self,
     SseSerializer serializer,
   );
 
@@ -4515,6 +4587,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_backup_location_observation(
+    BridgeBackupLocationObservation self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_backup_location_reply(
     BridgeBackupLocationReply self,
     SseSerializer serializer,
@@ -4529,6 +4607,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_backup_location_warning(
     BridgeBackupLocationWarning self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_backup_location_write(
+    BridgeBackupLocationWrite self,
     SseSerializer serializer,
   );
 
@@ -5658,8 +5742,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_backup_location_observation(
+    BridgeBackupLocationObservation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bridge_backup_location_result(
     BridgeBackupLocationResult? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_backup_location_write(
+    BridgeBackupLocationWrite? self,
     SseSerializer serializer,
   );
 
