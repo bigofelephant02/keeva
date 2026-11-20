@@ -169,6 +169,23 @@ fn toggle_favorite(state: &mut Favorites, id: String) -> Result<(), Error> {
     Ok(())
 }
 
+pub(crate) fn select_legacy_favorites(
+    load: impl Fn(u32) -> Result<Option<Vec<u8>>, crate::Status>,
+) -> Result<Favorites, crate::Status> {
+    use crate::Status;
+    if let Some(current) = load(2)? {
+        let state: Favorites = serde_json::from_slice(&current).map_err(|_| Status::InvalidArgument)?;
+        if state.version > i64::MAX as u64 {
+            return Err(Status::InvalidArgument);
+        }
+        return Ok(state);
+    }
+    let favorites = load(1)?
+        .map(|data| serde_json::from_slice(&data).map_err(|_| Status::InvalidArgument))
+        .transpose()?.unwrap_or_default();
+    Ok(Favorites { version: 0, favorites })
+}
+
 static FAVORITE_COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
 
 /// The legacy adapter is consulted only when neither Rust storage nor its

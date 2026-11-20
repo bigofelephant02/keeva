@@ -28,8 +28,8 @@ private func refuses(_ action: () throws -> Void) throws {
             try refuses { _ = try store.read(source: Data(), isCurrent: { true }) }
             defaults.set(["version": true, "favorites": [String]()], forKey: "KeepluneEntryMetadata.v2." + suffix)
             try refuses { _ = try store.read(source: a, isCurrent: { true }) }
-            try refuses { _ = try NativeEntryMetadataStore.versionArgument(true) }
-            try refuses { _ = try NativeEntryMetadataStore.versionArgument(1.5) }
+            defaults.set(["version": 1.5, "favorites": [String]()], forKey: "KeepluneEntryMetadata.v2." + suffix)
+            try refuses { _ = try store.read(source: a, isCurrent: { true }) }
             print("PASS: read-only legacy favorites migration, source isolation and malformed refusal")
         } catch { fputs("Metadata storage invariant failed: \(error)\n", stderr); exit(1) }
     }

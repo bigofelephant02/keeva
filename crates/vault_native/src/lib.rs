@@ -284,6 +284,39 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
     })
 }
 
+type LegacyFavoritesSnapshot = unsafe extern "C" fn(*mut std::ffi::c_void, u32, *mut u8, usize, *mut usize) -> u32;
+/// # Safety
+/// Buffers are disjoint and the callback borrows its arguments synchronously.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_select_legacy_favorites(
+    read: Option<LegacyFavoritesSnapshot>,
+    context: *mut std::ffi::c_void,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    const LIMIT: usize = 512 * 1024;
+    guard(|| unsafe {
+        json_output_limited(buffer, capacity, out_len, LIMIT, || {
+            let read = read.ok_or(Status::InvalidArgument)?;
+            let state = workspace_metadata::select_legacy_favorites(|format| {
+                let mut data = vec![0; LIMIT];
+                let mut len = 0;
+                match read(context, format, data.as_mut_ptr(), data.len(), &mut len) {
+                    0 if len <= LIMIT => {
+                        data.truncate(len);
+                        Ok(Some(data))
+                    }
+                    code if code == Status::NotFound as u32 => Ok(None),
+                    code if code == Status::ResourceLimit as u32 || code == 0 => Err(Status::ResourceLimit),
+                    _ => Err(Status::InvalidArgument),
+                }
+            })?;
+            serde_json::to_vec(&state).map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// # Safety
 /// Payload and 32-byte source are readable. Output buffers are disjoint.
 #[unsafe(no_mangle)]

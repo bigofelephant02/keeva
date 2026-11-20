@@ -259,6 +259,11 @@ uint32_t kl_scoped_selection_effect(uint64_t ticket, uint64_t candidate_host,
 /* V29: set navigation availability for the app's private metadata directory.
  * Disabling atomically clears saved locations and retires old imports. */
 uint32_t kl_set_workspace_navigation_enabled(const uint8_t *directory, size_t len, uint32_t previous, uint32_t enabled, uint32_t *out_clear_legacy);
+/* Import the v2 snapshot first. Query v1 only if v2 returns KL_NOT_FOUND.
+ * Callback borrows the output and writes the actual bounded size. */
+typedef uint32_t (*KlLegacyFavoritesSnapshot)(void *, uint32_t, uint8_t *, size_t, size_t *);
+uint32_t kl_select_legacy_favorites(KlLegacyFavoritesSnapshot, void *context,
+    uint8_t *out, size_t capacity, size_t *out_len);
 /* Parse a historical macOS navigation snapshot and select the first matching
  * source. Output is the JSON location or null. Input is bounded to 8192 bytes. */
 uint32_t kl_select_legacy_navigation(const uint8_t *payload, size_t length,
