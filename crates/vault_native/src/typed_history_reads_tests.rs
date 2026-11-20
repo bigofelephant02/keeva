@@ -17,9 +17,9 @@ impl Fixture {
         use keepass::db::Value;
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        db.meta.recyclebin_enabled = Some(true);
         let parent = if recycled {
             let bin = db.root_mut().add_group().id();
-            db.meta.recyclebin_enabled = Some(true);
             db.meta.recyclebin_uuid = Some(bin.uuid());
             bin
         } else {
@@ -185,6 +185,28 @@ fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group(
             assert!(matches!(result, Err(BridgeRecyclePlanError::Unavailable)));
         }
         crate::destroy_host(owner).unwrap();
+    }
+}
+
+#[test]
+fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
+    use crate::api::{BridgeRecycleAction, BridgeRecyclePlanError, prepare_recycle_action};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    for recycled in [false, true] {
+        let f = Fixture::with_recycle_state(recycled);
+        for action in [BridgeRecycleAction::Trash, BridgeRecycleAction::Delete] {
+            let result = futures::executor::block_on(prepare_recycle_action(
+                f.owner, f.token.handle, f.token.epoch, action, Some(f.id.clone()),
+                false, false, |_| panic!("there is no restore destination"),
+                || Box::pin(async { true }),
+            ));
+            if (action == BridgeRecycleAction::Delete) == recycled {
+                assert!(matches!(result, Ok(Some(plan)) if plan.confirm == recycled));
+            } else {
+                assert!(matches!(result, Err(BridgeRecyclePlanError::Unavailable)));
+            }
+        }
     }
 }
 

@@ -3418,6 +3418,18 @@ pub async fn prepare_recycle_action(
             BridgeTrashDisposition::Recycle => (),
         }
     }
+    if matches!(effective, Trash | Delete) {
+        let host = crate::hosts().get(host_handle).map_err(BridgeReadError::from)?;
+        host.validate_recycle_removals(
+            vault_application::SessionToken { handle: session_handle, epoch },
+            revision,
+            &[vault_domain::RecycleRemoval {
+                id: id.as_deref().ok_or(PlanError::Unavailable)?,
+                group,
+                permanent: effective == Delete,
+            }],
+        ).map_err(BridgeReadError::from)?;
+    }
     let mut restore_path = None;
     let mut restore_root = false;
     let mut destination = None;
@@ -4002,6 +4014,16 @@ mod tests {
                     available: false,
                 }),
             }))
+        }
+        fn validate_recycle_removal(
+            &self,
+            target: vault_domain::RecycleRemoval<'_>,
+        ) -> Result<(), CoreError> {
+            if target.id == "synthetic-recycled" && target.permanent && !target.group {
+                Ok(())
+            } else {
+                Err(CoreError::NotFound)
+            }
         }
         fn entry_icon(&self, id: &str) -> Result<Option<vault_domain::EntryIcon>, CoreError> {
             Ok(Some(if id == "custom" {

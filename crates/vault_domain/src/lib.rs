@@ -253,6 +253,13 @@ pub struct VaultMetadataEdit<'a> {
     pub confirm_history_pruning: bool,
 }
 
+#[derive(Clone, Copy)]
+pub struct RecycleRemoval<'a> {
+    pub id: &'a str,
+    pub group: bool,
+    pub permanent: bool,
+}
+
 /// User-requested recoverable changes. Borrowed inputs, never log commands.
 #[derive(Clone, Copy)]
 pub enum VaultMutation<'a> {
@@ -352,6 +359,20 @@ pub enum VaultMutation<'a> {
         operations: &'a [VaultMutation<'a>],
     },
 }
+
+impl<'a> VaultMutation<'a> {
+    pub fn recycle_removal(&self) -> Option<RecycleRemoval<'a>> {
+        let (id, group, permanent) = match self {
+            Self::TrashEntry { id } => (*id, false, false),
+            Self::TrashGroup { id } => (*id, true, false),
+            Self::DeleteEntry { id } => (*id, false, true),
+            Self::DeleteGroup { id } => (*id, true, true),
+            _ => return None,
+        };
+        Some(RecycleRemoval { id, group, permanent })
+    }
+}
+
 #[derive(Serialize)]
 pub struct GroupSummary {
     pub id: String,

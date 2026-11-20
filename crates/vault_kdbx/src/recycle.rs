@@ -156,16 +156,40 @@ fn restore_target(
         _ => Err(CoreError::InvalidArgument),
     }
 }
+pub(super) fn validate_removal(
+    database: &Database,
+    target: vault_domain::RecycleRemoval<'_>,
+) -> Result<(), CoreError> {
+    let uuid = target.id.parse().map_err(|_| CoreError::InvalidArgument)?;
+    let group = if target.group {
+        let id = GroupId::from_uuid(uuid);
+        database.group(id).ok_or(CoreError::NotFound)?;
+        if id == database.root().id() || bin(database).is_some_and(|bin| under(database, bin, id)) {
+            return Err(CoreError::InvalidArgument);
+        }
+        id
+    } else {
+        database.entry(keepass::db::EntryId::from_uuid(uuid))
+            .ok_or(CoreError::NotFound)?.parent().id()
+    };
+    let recycled = is_recycled(database, group);
+    if target.permanent {
+        if !recycled && database.meta.recyclebin_enabled != Some(false) {
+            return Err(CoreError::InvalidArgument);
+        }
+    } else {
+        if recycled || database.meta.recyclebin_enabled == Some(false) {
+            return Err(CoreError::InvalidArgument);
+        }
+        if database.meta.recyclebin_uuid == Some(database.root().id().uuid()) {
+            return Err(CoreError::UnsupportedFormat);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(feature = "local-write")]
 fn ensure_bin(database: &mut Database) -> Result<GroupId, CoreError> {
-    // A trash request is never consent to override an existing disabled policy,
-    // nor consent to permanently delete the selected content.
-    if database.meta.recyclebin_enabled == Some(false) {
-        return Err(CoreError::InvalidArgument);
-    }
-    if database.meta.recyclebin_uuid == Some(database.root().id().uuid()) {
-        return Err(CoreError::UnsupportedFormat);
-    }
     let id = if let Some(id) = bin(database) {
         id
     } else {
@@ -193,18 +217,16 @@ pub(super) fn apply(
     mutation: vault_domain::VaultMutation<'_>,
 ) -> Result<(), CoreError> {
     use vault_domain::VaultMutation as M;
+    if let Some(target) = mutation.recycle_removal() {
+        validate_removal(database, target)?;
+    }
     match mutation {
         M::TrashEntry { id } | M::RestoreEntry { id, .. } | M::DeleteEntry { id } => {
             let id = EntryId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?);
             let selected = database.entry(id).ok_or(CoreError::NotFound)?;
             let recycled = is_recycled(database, selected.parent().id());
             let target = match mutation {
-                M::TrashEntry { .. } => {
-                    if recycled {
-                        return Err(CoreError::InvalidArgument);
-                    }
-                    ensure_bin(database)?
-                }
+                M::TrashEntry { .. } => ensure_bin(database)?,
                 M::RestoreEntry { destination, .. } => {
                     let bin = bin(database)
                         .filter(|_| recycled)
@@ -217,9 +239,7 @@ pub(super) fn apply(
                     )?
                 }
                 M::DeleteEntry { .. } => {
-                    if (!recycled && database.meta.recyclebin_enabled != Some(false))
-                        || !database.delete_entry_permanently(id)
-                    {
+                    if !database.delete_entry_permanently(id) {
                         return Err(CoreError::InvalidArgument);
                     }
                     return Ok(());
@@ -235,20 +255,12 @@ pub(super) fn apply(
         M::TrashGroup { id } | M::RestoreGroup { id, .. } | M::DeleteGroup { id } => {
             let id = GroupId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?);
             let selected = database.group(id).ok_or(CoreError::NotFound)?;
-            if id == database.root().id() || bin(database) == Some(id) {
-                return Err(CoreError::InvalidArgument);
-            }
             let recycled = is_recycled(database, id);
             let target = match mutation {
-                M::TrashGroup { .. } => {
-                    if recycled || bin(database).is_some_and(|b| under(database, b, id)) {
-                        return Err(CoreError::InvalidArgument);
-                    }
-                    ensure_bin(database)?
-                }
+                M::TrashGroup { .. } => ensure_bin(database)?,
                 M::RestoreGroup { destination, .. } => {
                     let bin = bin(database)
-                        .filter(|_| recycled)
+                        .filter(|bin| recycled && *bin != id)
                         .ok_or(CoreError::InvalidArgument)?;
                     restore_target(
                         database,
@@ -258,12 +270,7 @@ pub(super) fn apply(
                     )?
                 }
                 M::DeleteGroup { .. } => {
-                    if bin(database).is_some_and(|b| under(database, b, id)) {
-                        return Err(CoreError::InvalidArgument);
-                    }
-                    if (!recycled && database.meta.recyclebin_enabled != Some(false))
-                        || !database.delete_group_permanently(id)
-                    {
+                    if !database.delete_group_permanently(id) {
                         return Err(CoreError::InvalidArgument);
                     }
                     return Ok(());

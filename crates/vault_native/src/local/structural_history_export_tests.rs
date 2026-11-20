@@ -850,6 +850,30 @@ fn verified_structural_commits_survive_transport_failure_and_same_revision_retry
 }
 
 #[test]
+fn invalid_permanent_entry_delete_refuses_backup_before_mutation() {
+    use crate::api::{BridgeEntryMutation, BridgeEntryMutationKind, mutate_entries};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let (bytes, targets) = seed();
+    let f = Fixture::new(&bytes);
+    f.reset_mask();
+    let result = mutate_entries(
+        f.request(),
+        0,
+        vec![BridgeEntryMutation {
+            kind: BridgeEntryMutationKind::Delete,
+            id: targets.entry_primary,
+            target_group: None,
+            tags: Vec::new(),
+        }],
+        policy(),
+    );
+    assert!(matches!(result, Err(BridgeSaveError::InvalidArgument)));
+    assert_eq!(f.requested_mask(), 0);
+    assert!(f.bytes() == bytes);
+}
+
+#[test]
 fn a_second_clear_of_the_recycle_bin_borrows_no_backup_or_recovery_scope() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
     let (bytes, _) = seed();

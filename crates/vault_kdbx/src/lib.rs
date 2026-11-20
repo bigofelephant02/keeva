@@ -508,6 +508,13 @@ impl VaultDocument for KdbxDocument {
         ))
     }
 
+    fn validate_recycle_removal(
+        &self,
+        target: vault_domain::RecycleRemoval<'_>,
+    ) -> Result<(), CoreError> {
+        recycle::validate_removal(&self.database, target)
+    }
+
     fn clearable_recycle_entry_count(&self) -> Result<u64, CoreError> {
         recycle::clearable_entry_count(&self.database)
     }

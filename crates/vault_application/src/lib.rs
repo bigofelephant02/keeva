@@ -148,6 +148,13 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
+    fn validate_recycle_removal(
+        &self,
+        _target: vault_domain::RecycleRemoval<'_>,
+    ) -> Result<(), CoreError> {
+        Err(CoreError::UnsupportedFormat)
+    }
+
     fn clearable_recycle_entry_count(&self) -> Result<u64, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }

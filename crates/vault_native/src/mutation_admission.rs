@@ -17,6 +17,10 @@ pub(crate) enum Admission<'a> {
     CleanWorkspace,
     HighRisk,
     EmptyRecycleBin,
+    RecycleRemoval {
+        targets: &'a [vault_domain::RecycleRemoval<'a>],
+        high_risk: bool,
+    },
     Attachment { id: &'a str },
     History {
         id: &'a str,
@@ -68,6 +72,10 @@ impl Admission<'_> {
                 flow.host.clearable_recycle_entry_count(flow.token, flow.revision)?;
                 true
             }
+            Self::RecycleRemoval { targets, high_risk } => {
+                flow.host.validate_recycle_removals(flow.token, flow.revision, targets)?;
+                high_risk
+            }
             Self::HighRisk => true,
             _ => false,
         };
@@ -76,6 +84,7 @@ impl Admission<'_> {
             Self::CleanWorkspace
                 | Self::HighRisk
                 | Self::EmptyRecycleBin
+                | Self::RecycleRemoval { high_risk: true, .. }
                 | Self::Structural { .. }
                 | Self::History { deleting: true, .. }
         ) && !state.is_clean_at(flow.revision)
