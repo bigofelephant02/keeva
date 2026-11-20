@@ -3943,7 +3943,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       Future<bool?> Function() submit,
     ) async {
       final applied = await access.runAttachmentChange(
-        revision, isCommandCurrent: currentDialog,
+        id, revision, isCommandCurrent: currentDialog,
         observe: observeWriteState,
         saveRevision: (accepted) => saveBoundSession(
           current, expectedRevision: accepted, isCommandCurrent: currentDialog,
@@ -3983,7 +3983,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
     );
 
-    final editable = canWriteVault && !selectedRecycled;
+    final editable = canWriteVault && selectedDetail?.contentMutationAllowed == true;
     final route = entryAttachmentsRoute(
       context,
       access: access,
@@ -4083,7 +4083,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         );
 
         final editable =
-            canWriteVault && selectedDetail?.historyMutationAllowed == true;
+            canWriteVault && selectedDetail?.contentMutationAllowed == true;
         return entryHistoryDialog(
           access: workspace,
           id: id,

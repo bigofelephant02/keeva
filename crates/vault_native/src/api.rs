@@ -117,7 +117,7 @@ pub struct BridgeEntryDetail {
     pub id: String,
     pub fields: Vec<BridgeEntryField>,
     pub tags: Vec<String>,
-    pub history_mutation_allowed: bool,
+    pub content_mutation_allowed: bool,
     pub location: Option<BridgeEntryLocation>,
     pub icon: Option<BridgeEntryIcon>,
 }
@@ -3184,7 +3184,7 @@ pub fn query_entry_detail(
             })
             .collect(),
         tags: detail.tags,
-        history_mutation_allowed: vault_domain::allows_history_mutation(detail.location.as_ref()),
+        content_mutation_allowed: vault_domain::allows_entry_content_mutation(detail.location.as_ref()),
         location: detail.location.map(|location| BridgeEntryLocation {
             group: location.group,
             name: location.name,
@@ -6707,6 +6707,21 @@ pub async fn add_staged_entry_attachment(
     if retry(scope).await.is_err() {
         return reply(false, Some("attachment_unavailable".into()));
     }
+    if !current().await || !live(&scope) {
+        return reply(false, None);
+    }
+    let check_target = || check_attachment_edit_target(scope, &entry, revision).map_err(|error| {
+        let code = match error {
+            BridgeWorkspaceGrantError::Conflict => "core_10",
+            BridgeWorkspaceGrantError::Revoked => "core_4",
+            BridgeWorkspaceGrantError::ExternalModification => "external_modification",
+            _ => "attachment_unavailable",
+        };
+        code.to_owned()
+    });
+    if let Err(code) = check_target() {
+        return reply(false, Some(code));
+    }
     let opened = open().await;
     let request = opened.request;
     let owner = BridgeAttachmentHandoff::new();
@@ -6736,6 +6751,7 @@ pub async fn add_staged_entry_attachment(
                     && r.registration != 0
             })
             .ok_or("save_scope_invalid")?;
+        check_target()?;
         let pick_failure = Arc::new(Mutex::new(None));
         let captured = pick_failure.clone();
         let selected = owner
@@ -6779,6 +6795,7 @@ pub async fn add_staged_entry_attachment(
                             if !current().await || !live(&scope) || !held.owns(&token) {
                                 return Ok(false);
                             }
+                            check_target()?;
                             let workspace = BridgeEntryWorkspace {
                                 id: Some(entry.clone()),
                                 group: None,
@@ -6889,6 +6906,27 @@ pub(crate) fn save_error_code(error: BridgeSaveError) -> &'static str {
     }
 }
 
+fn check_attachment_edit_target(
+    scope: BridgeAttachmentRetirementScope,
+    entry: &str,
+    revision: u64,
+) -> Result<(), BridgeWorkspaceGrantError> {
+    use vault_domain::CoreError;
+    if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
+        return Err(BridgeWorkspaceGrantError::ExternalModification);
+    }
+    let host = crate::hosts().get(scope.host).map_err(BridgeReadError::from)?;
+    host.validate_entry_content_target(
+        vault_application::SessionToken { handle: scope.session, epoch: scope.epoch },
+        entry,
+        revision,
+    )
+    .map_err(|error| match error {
+        CoreError::NotFound | CoreError::InvalidArgument => BridgeWorkspaceGrantError::Conflict,
+        _ => BridgeReadError::from(error).into(),
+    })
+}
+
 /// Add and remove use the same clean, writable base before touching a staged
 /// file or entry. A dialog becoming stale invalidates the whole pending command.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -6902,6 +6940,7 @@ pub enum BridgeAttachmentChangeOutcome {
 #[allow(clippy::too_many_arguments)]
 pub async fn run_attachment_change(
     scope: BridgeEditingSessionIdentity,
+    entry_id: String,
     revision: u64,
     selection: Option<String>,
     observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
@@ -6913,6 +6952,11 @@ pub async fn run_attachment_change(
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeAttachmentChangeOutcome, BridgeWorkspaceGrantError> {
     use BridgeAttachmentChangeOutcome as Outcome;
+    let target = BridgeAttachmentRetirementScope { host: scope.host, session: scope.session, epoch: scope.epoch };
+    if !is_current().await {
+        return Ok(Outcome::Cancelled);
+    }
+    check_attachment_edit_target(target, &entry_id, revision)?;
     match super::save_handoff::finish_submitted(
         scope.host,
         scope.session,
@@ -6964,9 +7008,7 @@ pub async fn run_attachment_change(
     if !observe(state).await || !is_current().await {
         return Ok(Outcome::Cancelled);
     }
-    if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
-        return Err(BridgeWorkspaceGrantError::ExternalModification);
-    }
+    check_attachment_edit_target(target, &entry_id, revision)?;
     let result = submit().await;
     Ok(if is_current().await {
         result

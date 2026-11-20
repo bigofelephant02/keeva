@@ -2713,7 +2713,7 @@ class SyntheticRustApi implements RustLibApi {
     }
     final location = raw['location'] as Map?, icon = raw['icon'] as Map?;
     return frb.BridgeEntryDetail(
-      historyMutationAllowed: location?['recycled'] != true,
+      contentMutationAllowed: location?['recycled'] != true,
       epoch: BigInt.from(raw['epoch'] as int),
       revision: BigInt.from((raw['revision'] as int?) ?? 0),
       id: (raw['id'] as String?) ?? entryId,
@@ -3876,6 +3876,7 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<frb.BridgeAttachmentChangeOutcome> crateApiRunAttachmentChange({
     required frb.BridgeEditingSessionIdentity scope,
+    required String entryId,
     required BigInt revision,
     String? selection,
     required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
@@ -3886,6 +3887,19 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<frb.BridgeAttachmentChangeOutcome> Function() submit,
     required FutureOr<bool> Function() isCurrent,
   }) async {
+    Future<void> checkTarget() async {
+      if (crateApiSessionSaveConflicted(host: scope.host, session: scope.session, epoch: scope.epoch)) {
+        throw frb.BridgeWorkspaceGrantError.externalModification;
+      }
+      final detail = await crateApiQueryEntryDetail(
+        hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch, entryId: entryId,
+      );
+      if (detail.revision != revision || !detail.contentMutationAllowed) {
+        throw frb.BridgeWorkspaceGrantError.conflict;
+      }
+    }
+    if (!await isCurrent()) return frb.BridgeAttachmentChangeOutcome.cancelled;
+    await checkTarget();
     final outcome = await crateApiFinishSubmittedSave(scope: scope, workspaceAvailable: true,
         expectedRevision: revision, observe: observe, save: save, conflict: () => false, isCurrent: isCurrent);
     if (outcome == frb.BridgeSubmittedSaveResult.cancelled) return frb.BridgeAttachmentChangeOutcome.cancelled;
@@ -3909,9 +3923,7 @@ class SyntheticRustApi implements RustLibApi {
       expectedRevision: revision, requireWriter: true,
     );
     if (!await observe(state) || !await isCurrent()) return frb.BridgeAttachmentChangeOutcome.cancelled;
-    if (crateApiSessionSaveConflicted(host: scope.host, session: scope.session, epoch: scope.epoch)) {
-      throw frb.BridgeWorkspaceGrantError.externalModification;
-    }
+    await checkTarget();
     final result = await submit();
     return await isCurrent() ? result : frb.BridgeAttachmentChangeOutcome.cancelled;
   }
@@ -4657,7 +4669,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         entryId: target.entryId,
       );
       if (detail.revision != target.revision) throw frb.BridgeReadError.conflict;
-      if (!detail.historyMutationAllowed) throw frb.BridgeReadError.invalidArgument;
+      if (!detail.contentMutationAllowed) throw frb.BridgeReadError.invalidArgument;
       final page = await frb.queryEntryHistoryPage(
         hostHandle: target.host, sessionHandle: target.session, epoch: target.epoch,
         entryId: target.entryId, expectedRevision: target.revision,

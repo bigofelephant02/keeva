@@ -990,8 +990,10 @@ fn attachment_change_checks_external_conflict_after_session_observation() {
     let session = fixture.unlock("fixture-only", false).unwrap();
     let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
     let revision = fixture.host.session_revision(token).unwrap();
+    let id = fixture.host.page(token, 0, 1).unwrap().entries[0].id.clone();
     let outcome = ready_future(run_attachment_change(
         BridgeEditingSessionIdentity { host: fixture.owner, session: token.handle, epoch: token.epoch },
+        id,
         revision,
         Some("synthetic-selection".into()),
         |_| {

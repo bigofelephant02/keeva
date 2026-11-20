@@ -513,6 +513,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }
 
   Future<bool> runAttachmentChange(
+    String id,
     int revision, {
     required bool Function() isCommandCurrent,
     required void Function(core.BridgeSessionWriteState) observe,
@@ -526,6 +527,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       final outcome = await core.runAttachmentChange(
         scope: core.BridgeEditingSessionIdentity(host: BigInt.from(session.host),
             session: BigInt.from(session.handle), epoch: BigInt.from(session.epoch)),
+        entryId: id,
         revision: BigInt.from(revision),
         selection: editingGrant == null ? null : session.selection,
         selectGrant: grants.select, adoptGrant: grants.adopt, closeGrant: grants.close,

@@ -162,7 +162,7 @@ fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
             f.token.epoch,
             f.id.clone(),
         ).unwrap();
-        assert_eq!(detail.history_mutation_allowed, !recycled);
+        assert_eq!(detail.content_mutation_allowed, !recycled);
         let total = f.page(0, 1).unwrap().total;
         let (index, expected) = if recycled {
             assert!(f.detail(0).is_ok());
@@ -198,6 +198,46 @@ fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
             assert_eq!(f.page(0, 1).unwrap().total, total);
         }
     }
+}
+
+#[test]
+fn recycled_attachment_target_stops_before_borrowing_or_opening_a_write_scope() {
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEditingSessionIdentity, BridgeWorkspaceGrantError,
+        add_staged_entry_attachment, run_attachment_change,
+    };
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::with_recycle_state(true);
+    let result = futures::executor::block_on(run_attachment_change(
+        BridgeEditingSessionIdentity { host: f.owner, session: f.token.handle, epoch: f.token.epoch },
+        f.id.clone(),
+        0,
+        Some("synthetic-selection".into()),
+        |_| panic!("the target must be checked before observing write state"),
+        |_| panic!("a recycled entry must not initiate a save"),
+        |_| panic!("a recycled entry must not request an editing grant"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to close"),
+        || panic!("a recycled entry must not dispatch an attachment change"),
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
+
+    let result = futures::executor::block_on(add_staged_entry_attachment(
+        BridgeAttachmentRetirementScope { host: f.owner, session: f.token.handle, epoch: f.token.epoch },
+        f.id.clone(),
+        0,
+        || panic!("direct intake must check the target before opening a scope"),
+        || panic!("no attachment picker may open"),
+        || panic!("no scope to close"),
+        |_| panic!("no attachment was accepted"),
+        |_| panic!("nothing to save"),
+        |_| panic!("nothing to retry"),
+        || Box::pin(async { true }),
+    ));
+    assert!(!result.changed);
+    assert_eq!(result.failure.as_deref(), Some("core_10"));
 }
 
 #[test]

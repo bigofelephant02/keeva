@@ -1490,12 +1490,38 @@ impl CoreHost {
             })
         })
     }
+    pub fn validate_entry_content_target(
+        &self,
+        token: SessionToken,
+        id: &str,
+        expected: u64,
+    ) -> Result<(), CoreError> {
+        self.query_entry_content_target(token, id, expected, |_| Ok(()))
+    }
+
     pub fn validate_history_mutation_target(
         &self,
         token: SessionToken,
         id: &str,
         index: u64,
         expected: u64,
+    ) -> Result<(), CoreError> {
+        self.query_entry_content_target(token, id, expected, |model| {
+            // Query the count without projecting historical field metadata.
+            let (total, _) = model.history_page(id, u64::MAX, 1)?;
+            if index >= total {
+                return Err(CoreError::NotFound);
+            }
+            Ok(())
+        })
+    }
+
+    fn query_entry_content_target(
+        &self,
+        token: SessionToken,
+        id: &str,
+        expected: u64,
+        query: impl FnOnce(&dyn VaultDocument) -> Result<(), CoreError>,
     ) -> Result<(), CoreError> {
         if id.is_empty() || id.len() > 256 || id.contains('\0') {
             return Err(CoreError::InvalidArgument);
@@ -1504,15 +1530,10 @@ impl CoreHost {
             if revision != expected {
                 return Err(CoreError::Conflict);
             }
-            if !vault_domain::allows_history_mutation(model.entry_location(id)?.as_ref()) {
+            if !vault_domain::allows_entry_content_mutation(model.entry_location(id)?.as_ref()) {
                 return Err(CoreError::InvalidArgument);
             }
-            // Query the count without projecting historical field metadata.
-            let (total, _) = model.history_page(id, u64::MAX, 1)?;
-            if index >= total {
-                return Err(CoreError::NotFound);
-            }
-            Ok(())
+            query(model)
         })
     }
 

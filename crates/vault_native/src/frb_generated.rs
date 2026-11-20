@@ -7917,6 +7917,7 @@ fn wire__crate__api__run_attachment_change_impl(
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_scope = <crate::api::BridgeEditingSessionIdentity>::sse_decode(&mut deserializer);
+let api_entry_id = <String>::sse_decode(&mut deserializer);
 let api_revision = <u64>::sse_decode(&mut deserializer);
 let api_selection = <Option<String>>::sse_decode(&mut deserializer);
 let api_observe = decode_DartFn_Inputs_bridge_session_write_state_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
@@ -7927,7 +7928,7 @@ let api_close_grant = decode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowExc
 let api_submit = decode_DartFn_Inputs__Output_bridge_attachment_change_outcome_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, crate::api::BridgeWorkspaceGrantError>((move || async move {
-                         let output_ok = crate::api::run_attachment_change(api_scope, api_revision, api_selection, api_observe, api_save, api_select_grant, api_adopt_grant, api_close_grant, api_submit, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::run_attachment_change(api_scope, api_entry_id, api_revision, api_selection, api_observe, api_save, api_select_grant, api_adopt_grant, api_close_grant, api_submit, api_is_current).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }
@@ -12178,7 +12179,7 @@ impl SseDecode for crate::api::BridgeEntryDetail {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_fields = <Vec<crate::api::BridgeEntryField>>::sse_decode(deserializer);
         let mut var_tags = <Vec<String>>::sse_decode(deserializer);
-        let mut var_historyMutationAllowed = <bool>::sse_decode(deserializer);
+        let mut var_contentMutationAllowed = <bool>::sse_decode(deserializer);
         let mut var_location = <Option<crate::api::BridgeEntryLocation>>::sse_decode(deserializer);
         let mut var_icon = <Option<crate::api::BridgeEntryIcon>>::sse_decode(deserializer);
         return crate::api::BridgeEntryDetail {
@@ -12187,7 +12188,7 @@ impl SseDecode for crate::api::BridgeEntryDetail {
             id: var_id,
             fields: var_fields,
             tags: var_tags,
-            history_mutation_allowed: var_historyMutationAllowed,
+            content_mutation_allowed: var_contentMutationAllowed,
             location: var_location,
             icon: var_icon,
         };
@@ -17179,7 +17180,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryDetail {
             self.id.into_into_dart().into_dart(),
             self.fields.into_into_dart().into_dart(),
             self.tags.into_into_dart().into_dart(),
-            self.history_mutation_allowed.into_into_dart().into_dart(),
+            self.content_mutation_allowed.into_into_dart().into_dart(),
             self.location.into_into_dart().into_dart(),
             self.icon.into_into_dart().into_dart(),
         ]
@@ -21322,7 +21323,7 @@ impl SseEncode for crate::api::BridgeEntryDetail {
         <String>::sse_encode(self.id, serializer);
         <Vec<crate::api::BridgeEntryField>>::sse_encode(self.fields, serializer);
         <Vec<String>>::sse_encode(self.tags, serializer);
-        <bool>::sse_encode(self.history_mutation_allowed, serializer);
+        <bool>::sse_encode(self.content_mutation_allowed, serializer);
         <Option<crate::api::BridgeEntryLocation>>::sse_encode(self.location, serializer);
         <Option<crate::api::BridgeEntryIcon>>::sse_encode(self.icon, serializer);
     }

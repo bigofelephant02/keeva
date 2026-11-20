@@ -531,7 +531,7 @@ class _ReadOnlyDetailCore extends _EditingCore {
     required BigInt epoch,
     required String entryId,
   }) async => BridgeEntryDetail(
-    historyMutationAllowed: true,
+    contentMutationAllowed: true,
     epoch: epoch,
     revision: BigInt.one,
     id: entryId,
@@ -625,7 +625,7 @@ class _WorkspaceSaveCore extends _EditingCore {
     required BigInt epoch,
     required String entryId,
   }) async => BridgeEntryDetail(
-    historyMutationAllowed: true,
+    contentMutationAllowed: true,
     epoch: epoch,
     revision: BigInt.from(saves),
     id: entryId,

@@ -166,7 +166,7 @@ pub struct EntryLocation {
     pub recycle_origin: Option<RecycleOrigin>,
 }
 
-pub fn allows_history_mutation(location: Option<&EntryLocation>) -> bool {
+pub fn allows_entry_content_mutation(location: Option<&EntryLocation>) -> bool {
     !location.is_some_and(|location| location.recycled)
 }
 

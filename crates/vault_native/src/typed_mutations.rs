@@ -108,6 +108,9 @@ fn perform(
             index: *index,
             deleting: true,
         },
+        VaultMutation::AddAttachment { id, .. } | VaultMutation::RemoveAttachment { id, .. } => {
+            Admission::Attachment { id: *id }
+        }
         _ if high_risk => Admission::HighRisk,
         _ => Admission::Ordinary,
     };

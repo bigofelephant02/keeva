@@ -425,10 +425,17 @@ impl CoreHost {
         store: &dyn RecoveryStore,
         expected: Option<u64>,
     ) -> Result<SavePlan, CoreError> {
-        if let vault_domain::VaultMutation::RestoreHistory { id, index, revision }
-            | vault_domain::VaultMutation::DeleteHistory { id, index, revision } = &mutation
-        {
-            self.validate_history_mutation_target(token, id, *index, expected.unwrap_or(*revision))?;
+        use vault_domain::VaultMutation;
+        match &mutation {
+            VaultMutation::RestoreHistory { id, index, revision }
+            | VaultMutation::DeleteHistory { id, index, revision } => {
+                self.validate_history_mutation_target(token, id, *index, expected.unwrap_or(*revision))?;
+            }
+            VaultMutation::AddAttachment { id, revision, .. }
+            | VaultMutation::RemoveAttachment { id, revision, .. } => {
+                self.validate_entry_content_target(token, id, expected.unwrap_or(*revision))?;
+            }
+            _ => (),
         }
         self.prepare_using_revision(
             token,

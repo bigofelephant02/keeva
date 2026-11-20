@@ -16,6 +16,7 @@ pub(crate) enum Admission<'a> {
     Ordinary,
     CleanWorkspace,
     HighRisk,
+    Attachment { id: &'a str },
     History {
         id: &'a str,
         index: u64,
@@ -54,6 +55,10 @@ impl Admission<'_> {
                 direction,
                 cursor,
             )?,
+            Self::Attachment { id } => {
+                flow.host.validate_entry_content_target(flow.token, id, flow.revision)?;
+                false
+            }
             Self::History { id, index, deleting } => {
                 flow.host.validate_history_mutation_target(flow.token, id, index, flow.revision)?;
                 deleting
