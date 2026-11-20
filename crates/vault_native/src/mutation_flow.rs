@@ -1,5 +1,11 @@
 //! Accepted mutation receipts and retry admission outlive UI presentation state.
-use crate::api::{BridgeMutationExecution, BridgeMutationRetryAction as Action};
+use crate::api::{
+    BridgeAttachmentRetirementScope, BridgeEntryContentMutation, BridgeEntryContentMutationKind,
+    BridgeEntryMutation, BridgeGroupMutation, BridgeMutationExecution,
+    BridgeMutationRetryAction as Action, BridgeRecycleActionPlan, BridgeSafeSavePolicy,
+    BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply, BridgeSaveState,
+    BridgeStructuralHistoryMutation, BridgeVaultMetadataMutation, BridgeWorkspaceMutation,
+};
 use std::{
     future::Future,
     sync::{
@@ -7,6 +13,118 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
+
+pub(crate) enum WorkspaceMutation {
+    Entries(Vec<BridgeEntryMutation>),
+    Group(BridgeGroupMutation),
+    Content(BridgeEntryContentMutation),
+    Metadata(BridgeVaultMetadataMutation),
+    Recycle(BridgeRecycleActionPlan),
+    Structural(BridgeStructuralHistoryMutation),
+}
+
+impl TryFrom<BridgeWorkspaceMutation> for WorkspaceMutation {
+    type Error = BridgeSaveError;
+
+    fn try_from(value: BridgeWorkspaceMutation) -> Result<Self, Self::Error> {
+        use WorkspaceMutation::*;
+        match (value.entries, value.group, value.content, value.metadata, value.recycle, value.structural) {
+            (Some(entries), None, None, None, None, None) => Ok(Entries(entries)),
+            (None, Some(group), None, None, None, None) => Ok(Group(group)),
+            (None, None, Some(content), None, None, None) => Ok(Content(content)),
+            (None, None, None, Some(metadata), None, None) => Ok(Metadata(metadata)),
+            (None, None, None, None, Some(plan), None) => Ok(Recycle(plan)),
+            (None, None, None, None, None, Some(history)) => Ok(Structural(history)),
+            _ => Err(BridgeSaveError::InvalidArgument),
+        }
+    }
+}
+
+impl WorkspaceMutation {
+    pub(crate) fn expected_revision(
+        &self,
+        scope: BridgeAttachmentRetirementScope,
+        supplied: Option<u64>,
+    ) -> Result<Option<u64>, BridgeSaveError> {
+        let (host, session, epoch, revision) = match self {
+            Self::Recycle(plan) => (plan.host, plan.session, plan.epoch, plan.revision),
+            Self::Structural(history) => {
+                let request = history.expected.scope;
+                (request.host_handle, request.session_handle, request.epoch, history.expected.revision)
+            }
+            _ => return Ok(supplied),
+        };
+        if (host, session, epoch) != (scope.host, scope.session, scope.epoch) {
+            return Err(BridgeSaveError::StaleEpoch);
+        }
+        if supplied.is_some_and(|supplied| supplied != revision) {
+            return Err(BridgeSaveError::Conflict);
+        }
+        Ok(Some(revision))
+    }
+
+    pub(crate) fn requires_clean(&self) -> bool {
+        matches!(self, Self::Metadata(_) | Self::Structural(_))
+    }
+
+    pub(crate) fn apply(
+        self,
+        request: BridgeSafeSaveRequest,
+        revision: u64,
+        policy: BridgeSafeSavePolicy,
+    ) -> Result<BridgeSaveState, BridgeSaveError> {
+        use crate::api::*;
+        match self {
+            Self::Entries(operations) => mutate_entries(request, revision, operations, policy),
+            Self::Group(group) => mutate_group(request, revision, group, policy),
+            Self::Content(content) => mutate_entry_content(request, revision, content, policy),
+            Self::Metadata(metadata) => mutate_metadata(request, revision, metadata, policy),
+            Self::Recycle(plan) => apply_recycle_action(request, plan, policy),
+            Self::Structural(history) =>
+                execute_structural_history(request, &history.expected, history.direction, policy),
+        }
+    }
+}
+
+pub(crate) enum SubmissionFailure {
+    Scope(String),
+    Save(BridgeSaveError),
+}
+
+pub(crate) async fn with_write_scope<O, OF, P, PF, C, CF>(
+    scope: BridgeAttachmentRetirementScope,
+    open: O,
+    policy: P,
+    current: C,
+    apply: impl FnOnce(BridgeSafeSaveRequest, BridgeSafeSavePolicy) -> Result<BridgeSaveState, BridgeSaveError>,
+) -> Result<BridgeSaveState, SubmissionFailure>
+where
+    O: Fn() -> OF,
+    OF: Future<Output = BridgeSaveScopeReply>,
+    P: Fn() -> PF,
+    PF: Future<Output = Option<BridgeSafeSavePolicy>>,
+    C: Fn() -> CF,
+    CF: Future<Output = bool>,
+{
+    use SubmissionFailure as Error;
+    let opened = crate::attachment_handoff::prepare_write_scope(scope, open, &current).await;
+    if let Some(code) = opened.failure {
+        return Err(Error::Scope(if crate::save_handoff::revoked(&code) {
+            "core_4".into()
+        } else {
+            code
+        }));
+    }
+    let request = opened
+        .request
+        .ok_or_else(|| Error::Scope("save_scope_invalid".into()))?;
+    let policy = policy().await;
+    if !current().await || !crate::attachment_handoff::live(&scope) {
+        return Err(Error::Scope("core_4".into()));
+    }
+    let policy = policy.ok_or_else(|| Error::Scope("preferences".into()))?;
+    apply(request, policy).map_err(Error::Save)
+}
 
 pub(crate) async fn submit_history<O, OF, P, PF, C, CF>(
     target: &crate::api::BridgeHistoryMutationTarget,
@@ -22,22 +140,10 @@ where
     C: Fn() -> CF,
     CF: Future<Output = bool>,
 {
-    use crate::api::{BridgeAttachmentRetirementScope, BridgeEntryContentMutation, BridgeEntryContentMutationKind};
     let (host, session, epoch) = (target.host, target.session, target.epoch);
     let scope = BridgeAttachmentRetirementScope { host, session, epoch };
-    let opened = crate::attachment_handoff::prepare_write_scope(scope, open, &current).await;
-    if let Some(code) = opened.failure {
-        return Err(code);
-    }
-    let request = opened.request.ok_or("save_scope_invalid")?;
-    let policy = policy().await.ok_or("preferences")?;
-    if !current().await {
-        return Err("core_4".into());
-    }
-    let result = crate::api::mutate_entry_content(
-        request,
-        target.revision,
-        BridgeEntryContentMutation {
+    let result = with_write_scope(scope, open, policy, current, |request, policy| {
+        let mutation = BridgeEntryContentMutation {
             kind: if target.deleting {
                 BridgeEntryContentMutationKind::DeleteHistory
             } else {
@@ -46,10 +152,14 @@ where
             id: target.entry_id.clone(),
             index: Some(target.index),
             name: None,
-        },
-        policy,
-    )
-    .map_err(crate::api::save_error_code)?;
+        };
+        crate::api::mutate_entry_content(request, target.revision, mutation, policy)
+    })
+    .await
+    .map_err(|error| match error {
+        SubmissionFailure::Scope(code) => code,
+        SubmissionFailure::Save(error) => crate::api::save_error_code(error).into(),
+    })?;
     Ok(result.revision)
 }
 

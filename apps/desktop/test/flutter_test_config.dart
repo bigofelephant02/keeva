@@ -3486,6 +3486,99 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeWorkspaceMutationResult> crateApiRunWorkspaceMutation({
+    required frb.BridgeAttachmentRetirementScope scope,
+    BigInt? expectedRevision,
+    required frb.BridgeWorkspaceMutation mutation,
+    String? selection,
+    required FutureOr<frb.BridgeSaveGrantReply> Function(String) selectGrant,
+    required FutureOr<String?> Function(String, frb.BridgeEditingAuthorization) adoptGrant,
+    required FutureOr<String?> Function(BigInt, bool) closeGrant,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<frb.BridgeSafeSavePolicy?> Function() policy,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() current,
+    required FutureOr<bool> Function() canDispatch,
+  }) async {
+    const revoked = frb.BridgeWorkspaceMutationResult(grantError: frb.BridgeWorkspaceGrantError.revoked);
+    Future<bool> dispatch() async => await current() && await canDispatch();
+    if (!await dispatch()) return revoked;
+    if (crateApiSessionSaveConflicted(host: scope.host, session: scope.session, epoch: scope.epoch)) {
+      return const frb.BridgeWorkspaceMutationResult(grantError: frb.BridgeWorkspaceGrantError.externalModification);
+    }
+    final recycle = mutation.recycle;
+    final structural = mutation.structural;
+    final expected = structural?.expected;
+    final original = expected?.scope;
+    if (recycle != null &&
+        (recycle.host != scope.host || recycle.session != scope.session || recycle.epoch != scope.epoch) ||
+        original != null &&
+        (original.hostHandle != scope.host || original.sessionHandle != scope.session || original.epoch != scope.epoch)) {
+      return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.staleEpoch);
+    }
+    final revision = recycle?.revision ?? expected?.revision;
+    if (revision != null && expectedRevision != null && revision != expectedRevision) {
+      return const frb.BridgeWorkspaceMutationResult(saveError: frb.BridgeSaveError.conflict);
+    }
+    final frb.BridgeWorkspaceWriteGrant grant;
+    try {
+      grant = await crateApiPrepareWorkspaceMutation(
+        hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+        expectedRevision: revision ?? expectedRevision, requireClean: mutation.metadata != null || structural != null,
+        selection: selection, selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant,
+        isCurrent: dispatch,
+      );
+    } on frb.BridgeWorkspaceGrantError catch (error) {
+      return frb.BridgeWorkspaceMutationResult(grantError: error);
+    }
+    frb.BridgeSaveState? accepted;
+    frb.BridgeSaveError? error;
+    String? failure;
+    try {
+      final opened = await crateApiPrepareSessionWriteScope(scope: scope, open: open, current: dispatch);
+      failure = opened.failure;
+      if (const {'stale', 'closed', 'core_2', 'core_3', 'core_4'}.contains(failure)) failure = 'core_4';
+      if (failure == null) {
+        final request = opened.request!;
+        final settings = await policy();
+        if (!await dispatch()) {
+          failure = 'core_4';
+        } else if (settings == null) {
+          failure = 'preferences';
+        } else {
+          final revision = grant.revision;
+          accepted = await switch (mutation) {
+            frb.BridgeWorkspaceMutation(entries: final operations?) =>
+              crateApiMutateEntries(request: request, expectedRevision: revision, operations: operations, policy: settings),
+            frb.BridgeWorkspaceMutation(group: final group?) =>
+              crateApiMutateGroup(request: request, expectedRevision: revision, mutation: group, policy: settings),
+            frb.BridgeWorkspaceMutation(content: final content?) =>
+              crateApiMutateEntryContent(request: request, expectedRevision: revision, mutation: content, policy: settings),
+            frb.BridgeWorkspaceMutation(metadata: final metadata?) =>
+              crateApiMutateMetadata(request: request, expectedRevision: revision, mutation: metadata, policy: settings),
+            frb.BridgeWorkspaceMutation(recycle: final recycle?) =>
+              crateApiApplyRecycleAction(request: request, plan: recycle, policy: settings),
+            frb.BridgeWorkspaceMutation(structural: final history?) =>
+              crateApiExecuteStructuralHistory(request: request, expected: history.expected, direction: history.direction, policy: settings),
+            _ => throw frb.BridgeSaveError.invalidArgument,
+          };
+        }
+      }
+    } on frb.BridgeSaveError catch (issue) {
+      error = issue;
+    } finally {
+      if (!await close()) {
+        (_pendingAttachmentCleanup[scope] ??= []).add(() async => await close());
+        if (error == null) failure ??= 'save_scope_unavailable';
+      }
+    }
+    if (!await current()) return revoked;
+    return frb.BridgeWorkspaceMutationResult(
+      accepted: accepted, authorization: grant.newlyObservedWritable, saveError: error, failure: failure,
+    );
+  }
+
+  @override
   Future<frb.BridgeWorkspaceWriteGrant> crateApiPrepareWorkspaceMutation({
     required BigInt hostHandle,
     required BigInt sessionHandle,

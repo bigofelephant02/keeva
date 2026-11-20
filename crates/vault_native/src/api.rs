@@ -448,6 +448,132 @@ pub struct BridgeWorkspaceWriteGrant {
     pub newly_observed_writable: Option<bool>,
 }
 
+pub struct BridgeStructuralHistoryMutation {
+    pub expected: BridgeStructuralHistory,
+    pub direction: BridgeStructuralHistoryDirection,
+}
+
+/// Exactly one operation is supplied. Recycle and history carry their original
+/// session and base revision in the Rust-issued plan.
+pub struct BridgeWorkspaceMutation {
+    pub entries: Option<Vec<BridgeEntryMutation>>,
+    pub group: Option<BridgeGroupMutation>,
+    pub content: Option<BridgeEntryContentMutation>,
+    pub metadata: Option<BridgeVaultMetadataMutation>,
+    pub recycle: Option<BridgeRecycleActionPlan>,
+    pub structural: Option<BridgeStructuralHistoryMutation>,
+}
+
+#[derive(Default)]
+pub struct BridgeWorkspaceMutationResult {
+    pub accepted: Option<BridgeSaveState>,
+    pub authorization: Option<bool>,
+    pub grant_error: Option<BridgeWorkspaceGrantError>,
+    pub save_error: Option<BridgeSaveError>,
+    pub failure: Option<String>,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn run_workspace_mutation(
+    scope: BridgeAttachmentRetirementScope,
+    expected_revision: Option<u64>,
+    mutation: BridgeWorkspaceMutation,
+    selection: Option<String>,
+    select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
+    adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
+    close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
+    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+    policy: impl Fn() -> DartFnFuture<Option<BridgeSafeSavePolicy>>,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+    current: impl Fn() -> DartFnFuture<bool>,
+    can_dispatch: impl Fn() -> DartFnFuture<bool>,
+) -> BridgeWorkspaceMutationResult {
+    use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
+    let mut result = BridgeWorkspaceMutationResult::default();
+    let mutation = match WorkspaceMutation::try_from(mutation) {
+        Ok(mutation) => mutation,
+        Err(error) => {
+            result.save_error = Some(error);
+            return result;
+        }
+    };
+    let revision = match mutation.expected_revision(scope, expected_revision) {
+        Ok(revision) if revision.is_none_or(|revision| revision <= i64::MAX as u64) => revision,
+        Ok(_) => {
+            result.save_error = Some(BridgeSaveError::InvalidArgument);
+            return result;
+        }
+        Err(error) => {
+            result.save_error = Some(error);
+            return result;
+        }
+    };
+    let dispatch = || async { current().await && can_dispatch().await };
+    if !dispatch().await {
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+        return result;
+    }
+    let (host, session, epoch) = (scope.host, scope.session, scope.epoch);
+    match session_save_conflicted(host, session, epoch) {
+        Ok(false) => (),
+        Ok(true) => {
+            result.grant_error = Some(BridgeWorkspaceGrantError::ExternalModification);
+            return result;
+        }
+        Err(error) => {
+            result.grant_error = Some(error.into());
+            return result;
+        }
+    }
+    let grant = match prepare_workspace_mutation(
+        host,
+        session,
+        epoch,
+        revision,
+        mutation.requires_clean(),
+        selection,
+        select_grant,
+        adopt_grant,
+        close_grant,
+        &dispatch,
+    )
+    .await
+    {
+        Ok(grant) => grant,
+        Err(error) => {
+            result.grant_error = Some(error);
+            return result;
+        }
+    };
+    result.authorization = grant.newly_observed_writable;
+    match crate::mutation_flow::with_write_scope(scope, open, policy, dispatch, |request, policy| {
+        mutation.apply(request, grant.revision, policy)
+    })
+    .await
+    {
+        Ok(state) => result.accepted = Some(state),
+        Err(SubmissionFailure::Scope(code)) => result.failure = Some(code),
+        Err(SubmissionFailure::Save(error)) => result.save_error = Some(error),
+    }
+    if !close().await {
+        if crate::attachment_handoff::defer_close(scope, Box::new(close)).is_ok() {
+            if result.save_error.is_none() {
+                result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
+            }
+        } else {
+            let _ = observe_session_mutation(host, session, epoch, None, true);
+            result.failure = Some("save_grant_unconfirmed".into());
+        }
+    }
+    if !current().await || !crate::attachment_handoff::live(&scope) {
+        return BridgeWorkspaceMutationResult {
+            grant_error: Some(BridgeWorkspaceGrantError::Revoked),
+            ..Default::default()
+        };
+    }
+    result
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn prepare_workspace_mutation(
     host_handle: u64,

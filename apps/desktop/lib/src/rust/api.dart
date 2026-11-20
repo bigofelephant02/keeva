@@ -112,6 +112,35 @@ Future<BridgeSessionWriteState> queryCleanSessionWriteState({
   requireWriter: requireWriter,
 );
 
+Future<BridgeWorkspaceMutationResult> runWorkspaceMutation({
+  required BridgeAttachmentRetirementScope scope,
+  BigInt? expectedRevision,
+  required BridgeWorkspaceMutation mutation,
+  String? selection,
+  required FutureOr<BridgeSaveGrantReply> Function(String) selectGrant,
+  required FutureOr<String?> Function(String, BridgeEditingAuthorization)
+  adoptGrant,
+  required FutureOr<String?> Function(BigInt, bool) closeGrant,
+  required FutureOr<BridgeSaveScopeReply> Function() open,
+  required FutureOr<BridgeSafeSavePolicy?> Function() policy,
+  required FutureOr<bool> Function() close,
+  required FutureOr<bool> Function() current,
+  required FutureOr<bool> Function() canDispatch,
+}) => RustLib.instance.api.crateApiRunWorkspaceMutation(
+  scope: scope,
+  expectedRevision: expectedRevision,
+  mutation: mutation,
+  selection: selection,
+  selectGrant: selectGrant,
+  adoptGrant: adoptGrant,
+  closeGrant: closeGrant,
+  open: open,
+  policy: policy,
+  close: close,
+  current: current,
+  canDispatch: canDispatch,
+);
+
 Future<BridgeWorkspaceWriteGrant> prepareWorkspaceMutation({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -4988,6 +5017,27 @@ enum BridgeStructuralHistoryBlocked { none, unsavedChanges, commitUncertain }
 
 enum BridgeStructuralHistoryDirection { undo, redo }
 
+class BridgeStructuralHistoryMutation {
+  final BridgeStructuralHistory expected;
+  final BridgeStructuralHistoryDirection direction;
+
+  const BridgeStructuralHistoryMutation({
+    required this.expected,
+    required this.direction,
+  });
+
+  @override
+  int get hashCode => expected.hashCode ^ direction.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeStructuralHistoryMutation &&
+          runtimeType == other.runtimeType &&
+          expected == other.expected &&
+          direction == other.direction;
+}
+
 enum BridgeSubmittedSaveResult { complete, cancelled, conflict, failed }
 
 class BridgeTagSelection {
@@ -5477,6 +5527,85 @@ enum BridgeWorkspaceGrantError {
   recovery,
   unavailable,
   uncertain,
+}
+
+/// Exactly one operation is supplied. Recycle and history carry their original
+/// session and base revision in the Rust-issued plan.
+class BridgeWorkspaceMutation {
+  final List<BridgeEntryMutation>? entries;
+  final BridgeGroupMutation? group;
+  final BridgeEntryContentMutation? content;
+  final BridgeVaultMetadataMutation? metadata;
+  final BridgeRecycleActionPlan? recycle;
+  final BridgeStructuralHistoryMutation? structural;
+
+  const BridgeWorkspaceMutation({
+    this.entries,
+    this.group,
+    this.content,
+    this.metadata,
+    this.recycle,
+    this.structural,
+  });
+
+  @override
+  int get hashCode =>
+      entries.hashCode ^
+      group.hashCode ^
+      content.hashCode ^
+      metadata.hashCode ^
+      recycle.hashCode ^
+      structural.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeWorkspaceMutation &&
+          runtimeType == other.runtimeType &&
+          entries == other.entries &&
+          group == other.group &&
+          content == other.content &&
+          metadata == other.metadata &&
+          recycle == other.recycle &&
+          structural == other.structural;
+}
+
+class BridgeWorkspaceMutationResult {
+  final BridgeSaveState? accepted;
+  final bool? authorization;
+  final BridgeWorkspaceGrantError? grantError;
+  final BridgeSaveError? saveError;
+  final String? failure;
+
+  const BridgeWorkspaceMutationResult({
+    this.accepted,
+    this.authorization,
+    this.grantError,
+    this.saveError,
+    this.failure,
+  });
+
+  static Future<BridgeWorkspaceMutationResult> default_() =>
+      RustLib.instance.api.crateApiBridgeWorkspaceMutationResultDefault();
+
+  @override
+  int get hashCode =>
+      accepted.hashCode ^
+      authorization.hashCode ^
+      grantError.hashCode ^
+      saveError.hashCode ^
+      failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeWorkspaceMutationResult &&
+          runtimeType == other.runtimeType &&
+          accepted == other.accepted &&
+          authorization == other.authorization &&
+          grantError == other.grantError &&
+          saveError == other.saveError &&
+          failure == other.failure;
 }
 
 class BridgeWorkspaceWriteGrant {

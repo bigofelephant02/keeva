@@ -224,16 +224,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(
-    expectedRevision,
-    isCurrent,
-    (access, confirmed, current, dispatch) => mutateVaultEntries(
-      session,
-      [mutation],
-      access: access,
-      expectedRevision: confirmed,
-      isCurrent: current,
-      canDispatch: dispatch,
-    ),
+    core.BridgeWorkspaceMutation(entries: [mutation]),
+    expectedRevision: expectedRevision,
+    isCurrent: isCurrent,
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
   );
@@ -245,16 +238,9 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(
-    revision,
-    isCurrent,
-    (access, confirmed, current, dispatch) => mutateVaultEntryContent(
-      session,
-      mutation,
-      access: access,
-      expectedRevision: confirmed,
-      isCurrent: current,
-      canDispatch: dispatch,
-    ),
+    core.BridgeWorkspaceMutation(content: mutation),
+    expectedRevision: revision,
+    isCurrent: isCurrent,
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
   );
@@ -265,10 +251,8 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCommandCurrent,
     required void Function(core.BridgeSaveState) onCommitted,
   }) => _mutate(
-    plan.revision.toInt(),
-    isCurrent,
-    (access, _, current, dispatch) =>
-        applyRecycleActionPlan(session, plan, access: access, isCurrent: current, canDispatch: dispatch),
+    core.BridgeWorkspaceMutation(recycle: plan),
+    isCurrent: isCurrent,
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
   );
@@ -280,49 +264,30 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     bool Function()? isCommandCurrent,
     void Function(core.BridgeSaveState)? onCommitted,
   }) => _mutate(
-    expectedRevision,
-    isCurrent,
-    (access, confirmed, current, dispatch) => mutateVaultGroup(
-      session,
-      mutation,
-      access: access,
-      expectedRevision: confirmed,
-      isCurrent: current,
-      canDispatch: dispatch,
-    ),
+    core.BridgeWorkspaceMutation(group: mutation),
+    expectedRevision: expectedRevision,
+    isCurrent: isCurrent,
     isCommandCurrent: isCommandCurrent,
     onCommitted: onCommitted,
   );
 
   Future<core.BridgeSaveState> _mutate(
-    int? revision,
-    bool Function() isCurrent,
-    Future<core.BridgeSaveState> Function(
-      SafeWriteAccess,
-      int,
-      bool Function() isCurrent,
-      bool Function() canDispatch,
-    ) run, {
+    core.BridgeWorkspaceMutation mutation, {
+    int? expectedRevision,
+    required bool Function() isCurrent,
     bool Function()? isCommandCurrent,
-    bool requireCleanRevision = false,
     void Function(core.BridgeSaveState)? onCommitted,
-  }) async {
-    bool current() => active && isCurrent();
-    bool canDispatch() => current() && (isCommandCurrent?.call() ?? true);
-    if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
-    final access = _requireWriteAccess()();
-    return withWriteAccess(session, access, () async {
-      final confirmed = await _authorizeMutation(
-        revision,
-        canDispatch,
-        requireCleanRevision: requireCleanRevision,
-      );
-      if (!canDispatch()) throw PlatformException(code: 'core_4', message: '操作已失效');
-      final result = await run(access, confirmed, current, canDispatch);
-      if (current()) onCommitted?.call(result);
-      return result;
-    });
-  }
+  }) => submitWorkspaceMutation(
+    session,
+    mutation,
+    access: () => (_writeAccess ?? _missingPlatformCapability('SafeWriteAccess'))(),
+    expectedRevision: expectedRevision,
+    grant: editingGrant,
+    isCurrent: () => active && isCurrent(),
+    canDispatch: isCommandCurrent,
+    onAuthorizationChanged: onWriteAuthorizationChanged,
+    onCommitted: onCommitted,
+  );
 
   Future<core.BridgeStructuralHistory> structuralHistory({
     required bool Function() isCommandCurrent,
@@ -347,25 +312,20 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return coordinator.run(
       isCurrent: current,
       execute: () async {
-        await _authorizeMutation(
-          expected.revision.toInt(),
-          current,
-          requireCleanRevision: true,
+        final state = await _mutate(
+          core.BridgeWorkspaceMutation(
+            structural: core.BridgeStructuralHistoryMutation(
+              expected: expected,
+              direction: redo
+                  ? core.BridgeStructuralHistoryDirection.redo
+                  : core.BridgeStructuralHistoryDirection.undo,
+            ),
+          ),
+          isCurrent: current,
+          onCommitted: (state) =>
+              coordinator.recordAccepted(state.revision.toInt(), onAccepted: onAccepted),
         );
-        final access = _requireWriteAccess()();
-        return withWriteAccess(session, access, () async {
-          final revision = await executeStructuralHistory(
-            session,
-            expected,
-            redo
-                ? core.BridgeStructuralHistoryDirection.redo
-                : core.BridgeStructuralHistoryDirection.undo,
-            access: access,
-            isCurrent: current,
-          );
-          if (current()) coordinator.recordAccepted(revision, onAccepted: onAccepted);
-          return revision;
-        });
+        return state.revision.toInt();
       },
       onAccepted: onAccepted,
       save: saveRevision,
@@ -388,18 +348,10 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
       staged: staged,
       isCurrent: current,
       submit: () => _mutate(
-        snapshot.revision,
-        sessionCurrent,
-        (access, confirmed, stillCurrent, dispatch) => mutateVaultMetadata(
-          session,
-          mutation,
-          access: access,
-          expectedRevision: confirmed,
-          isCurrent: stillCurrent,
-          canDispatch: dispatch,
-        ),
+        core.BridgeWorkspaceMutation(metadata: mutation),
+        expectedRevision: snapshot.revision,
+        isCurrent: sessionCurrent,
         isCommandCurrent: isCommandCurrent,
-        requireCleanRevision: true,
         onCommitted: (result) => coordinator.recordAccepted(result, onStaged),
       ),
       save: saveRevision,

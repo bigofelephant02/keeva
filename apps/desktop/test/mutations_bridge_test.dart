@@ -109,13 +109,19 @@ void main() {
   const channel = MethodChannel('dev.keeplune/core');
   late MutationApi api;
   late bool current;
+  late int revision;
   setUp(() {
     RustLib.dispose();
     api = MutationApi();
     RustLib.initMock(api: api);
     current = true;
+    revision = 9;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'writeStatus') return null;
+          if (call.method == 'editingState') {
+            return {'revision': revision, 'authorized': true};
+          }
           expect(call.method, 'saveScopeIdentity');
           expect(call.arguments, {'handle': 1, 'epoch': 1});
           return {
@@ -132,10 +138,10 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
   Future<frb.BridgeSaveState> mutateEntries(List<frb.BridgeEntryMutation> operations) =>
-      mutateVaultEntries(
+      submitWorkspaceMutation(
         session,
-        operations,
-        access: macosSafeWriteAccess,
+        frb.BridgeWorkspaceMutation(entries: operations),
+        access: () => macosSafeWriteAccess,
         expectedRevision: 9,
         isCurrent: () => current,
       );
@@ -163,10 +169,10 @@ void main() {
     });
   }
   Future<frb.BridgeSaveState> mutateGroup(frb.BridgeGroupMutation mutation) =>
-      mutateVaultGroup(
+      submitWorkspaceMutation(
         session,
-        mutation,
-        access: macosSafeWriteAccess,
+        frb.BridgeWorkspaceMutation(group: mutation),
+        access: () => macosSafeWriteAccess,
         expectedRevision: 9,
         isCurrent: () => current,
       );
@@ -209,16 +215,19 @@ void main() {
   test(
     'metadata preserves observed revision and signed unlimited values',
     () async {
-      await mutateVaultMetadata(
+      revision = 4;
+      await submitWorkspaceMutation(
         session,
-        const frb.BridgeVaultMetadataMutation(
-          name: 'Name',
-          historyMaxItems: -1,
-          historyMaxSize: 9223372036854775807,
-          confirmHistoryPruning: true,
-          recycleBinEnabled: false,
+        const frb.BridgeWorkspaceMutation(
+          metadata: frb.BridgeVaultMetadataMutation(
+            name: 'Name',
+            historyMaxItems: -1,
+            historyMaxSize: 9223372036854775807,
+            confirmHistoryPruning: true,
+            recycleBinEnabled: false,
+          ),
         ),
-        access: macosSafeWriteAccess,
+        access: () => macosSafeWriteAccess,
         expectedRevision: 4,
         isCurrent: () => current,
       );
@@ -241,10 +250,11 @@ void main() {
         index: history ? BigInt.from(2) : null,
         name: history ? null : 'field',
       );
-      await mutateVaultEntryContent(
+      revision = 3;
+      await submitWorkspaceMutation(
         session,
-        mutation,
-        access: macosSafeWriteAccess,
+        frb.BridgeWorkspaceMutation(content: mutation),
+        access: () => macosSafeWriteAccess,
         expectedRevision: 3,
         isCurrent: () => current,
       );
@@ -255,10 +265,22 @@ void main() {
     });
   }
   test('empty recycle uses own typed endpoint', () async {
-    await emptyVaultRecycleBin(
+    await submitWorkspaceMutation(
       session,
-      access: macosSafeWriteAccess,
-      expectedRevision: 9,
+      frb.BridgeWorkspaceMutation(
+        recycle: frb.BridgeRecycleActionPlan(
+          host: BigInt.from(session.host),
+          session: BigInt.from(session.handle),
+          epoch: BigInt.from(session.epoch),
+          revision: BigInt.from(revision),
+          action: frb.BridgeRecycleAction.empty,
+          confirm: true,
+          binDisabled: false,
+          group: false,
+          restoreRoot: false,
+        ),
+      ),
+      access: () => macosSafeWriteAccess,
       isCurrent: () => current,
     );
     expect(api.endpoint, 'empty');

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/structural_undo.dart';
+import 'package:keeplune/bridge/mutations.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -101,6 +102,10 @@ void main() {
     current = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'writeStatus') return null;
+          if (call.method == 'editingState') {
+            return {'revision': 7, 'authorized': true};
+          }
           expect(call.method, 'saveScopeIdentity');
           expect(call.arguments, {'handle': 1, 'epoch': 1});
           return {
@@ -116,6 +121,21 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
+  Future<int> execute(frb.BridgeStructuralHistory expected) async {
+    final state = await submitWorkspaceMutation(
+      session,
+      frb.BridgeWorkspaceMutation(
+        structural: frb.BridgeStructuralHistoryMutation(
+          expected: expected,
+          direction: frb.BridgeStructuralHistoryDirection.undo,
+        ),
+      ),
+      access: () => macosSafeWriteAccess,
+      isCurrent: () => current,
+    );
+    return state.revision.toInt();
+  }
+
   test('query returns bounded safe availability and execute binds exact cursor/revision', () async {
     final value = await readStructuralHistory(
       session,
@@ -125,13 +145,7 @@ void main() {
     expect(value.undoCount, 1);
     expect(structuralActionTitle(value.undoKind), '移动条目');
     expect(
-      await executeStructuralHistory(
-        session,
-        value,
-        frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
-      ),
+      await execute(value),
       8,
     );
     expect(api.executions, 1);
@@ -139,10 +153,7 @@ void main() {
   test('uncertain Rust receipt is surfaced without replay', () async {
     api.failure = frb.BridgeSaveError.commitUncertain;
     await expectLater(
-      executeStructuralHistory(
-        session, history(), frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess, isCurrent: () => current,
-      ),
+      execute(history()),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
     expect(api.executions, 1);
@@ -150,26 +161,14 @@ void main() {
   test('lock during execute rejects late result', () async {
     api.completing = () => current = false;
     await expectLater(
-      executeStructuralHistory(
-        session,
-        history(),
-        frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
-      ),
+      execute(history()),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
     );
   });
   test('conflict maps stable error without retry', () async {
     api.failure = frb.BridgeSaveError.conflict;
     await expectLater(
-      executeStructuralHistory(
-        session,
-        history(),
-        frb.BridgeStructuralHistoryDirection.undo,
-        access: macosSafeWriteAccess,
-        isCurrent: () => current,
-      ),
+      execute(history()),
       throwsA(
         isA<PlatformException>().having((e) => e.code, 'code', 'core_10'),
       ),

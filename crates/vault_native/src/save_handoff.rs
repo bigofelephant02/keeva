@@ -269,7 +269,7 @@ fn renewal_outcome(issue: Option<&str>, writable: bool) -> Result<(), Failure> {
     })
 }
 
-fn revoked(code: &str) -> bool {
+pub(crate) fn revoked(code: &str) -> bool {
     matches!(code, "stale" | "closed" | "core_2" | "core_3" | "core_4")
 }
 fn renewable(code: &str) -> bool {
