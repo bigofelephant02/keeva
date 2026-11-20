@@ -2422,7 +2422,7 @@ pub async fn update_workspace_pane_widths(
     directory: String,
     widths: BridgePaneWidths,
 ) -> Result<(), BridgeReadError> {
-    super::pane_widths::write_widths(directory.as_ref(), widths).await
+    super::pane_widths::write_widths(directory.as_ref(), widths)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

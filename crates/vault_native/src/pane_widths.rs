@@ -1,10 +1,11 @@
 //! Application layout preferences, shared by every UI and platform.
 use crate::{
     api::{BridgePaneWidthState as State, BridgePaneWidths as Widths, BridgeReadError as Error},
+    app_preferences::wait_for_observation,
     recent_vaults::lock,
     workspace_metadata::{persist, read},
 };
-use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
+use futures::future::BoxFuture;
 use std::path::Path;
 
 const INDEX: &str = "workspace-pane-widths-v1.json";
@@ -17,22 +18,20 @@ fn valid(value: &Widths) -> bool {
         && value.entries > 0.0
 }
 
-static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
-
 pub(crate) async fn read_widths(
     directory: &Path,
     legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
 ) -> Result<State, Error> {
-    let _command = COMMANDS.lock().await;
     if let Some(state) = load(directory, None)? {
         return Ok(state);
     }
-    let payload = legacy().await.ok_or(Error::StorageUnavailable)?;
-    load(directory, Some(&payload))?.ok_or(Error::Internal)
+    // The host observation must not delay a new width commit. Recheck the
+    // stored record under the same file lock used by a writer before importing.
+    let payload = wait_for_observation(legacy()).await.flatten();
+    load(directory, payload.as_deref())?.ok_or(Error::StorageUnavailable)
 }
 
-pub(crate) async fn write_widths(directory: &Path, widths: Widths) -> Result<(), Error> {
-    let _command = COMMANDS.lock().await;
+pub(crate) fn write_widths(directory: &Path, widths: Widths) -> Result<(), Error> {
     save(directory, widths)
 }
 
@@ -85,6 +84,41 @@ fn save(directory: &Path, widths: Widths) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_delayed_migration_cannot_block_or_replace_a_new_width_commit() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::cell::RefCell;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let (started, entered) = oneshot::channel();
+        let (reply, observed) = oneshot::channel::<String>();
+        let observation = RefCell::new(Some((started, observed)));
+        let migrate = read_widths(directory, || {
+            let (started, observed) = observation.borrow_mut().take().unwrap();
+            started.send(()).unwrap();
+            Box::pin(async move { observed.await.ok() })
+        });
+        let update = async {
+            entered.await.unwrap();
+            write_widths(
+                directory,
+                Widths {
+                    sidebar: 240.0,
+                    entries: 380.0,
+                },
+            )
+            .unwrap();
+            reply
+                .send(r#"{"sidebar":190,"entries":300}"#.into())
+                .unwrap();
+        };
+        let (result, ()) = block_on(async { join!(migrate, update) });
+        let widths = result.unwrap().widths.unwrap();
+        assert_eq!(widths.sidebar, 240.0);
+        assert_eq!(widths.entries, 380.0);
+    }
 
     #[test]
     fn migration_is_once_including_absent_preferences_and_updates_survive_reopen() {
