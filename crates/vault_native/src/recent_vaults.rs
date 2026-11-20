@@ -3,6 +3,7 @@ use crate::api::{BridgeReadError as Error, BridgeRecentVault as Entry};
 use std::{
     collections::HashSet,
     fs::{File, OpenOptions},
+    future::Future,
     io::{ErrorKind, Read, Write},
     path::Path,
 };
@@ -241,6 +242,21 @@ pub(crate) fn read(
     Ok(Some(index.entries))
 }
 
+pub(crate) async fn read_with_legacy<R: Future<Output = Option<Vec<Entry>>>>(
+    directory: &Path,
+    legacy: impl FnOnce() -> R,
+) -> Result<Option<Vec<Entry>>, Error> {
+    if let Some(entries) = read(directory, None)? {
+        return Ok(Some(entries));
+    }
+    let observed = crate::app_preferences::wait_for_observation(legacy())
+        .await
+        .flatten();
+    // Recheck even without a legacy reply: another command may have already
+    // committed the current index while the observation was pending.
+    read(directory, observed)
+}
+
 #[cfg(test)]
 pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>, Error> {
     remember_with_cleanup(directory, entry, false)
@@ -461,6 +477,29 @@ mod tests {
             format: None,
             read_only: false,
         }
+    }
+
+    #[test]
+    fn missing_legacy_reply_does_not_hide_a_concurrent_recent_commit() {
+        use futures::{channel::oneshot, executor::block_on, join};
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let (requested, entered) = oneshot::channel();
+        let (reply, observed) = oneshot::channel();
+        let reading = read_with_legacy(directory, || {
+            requested.send(()).unwrap();
+            async move { observed.await.unwrap() }
+        });
+        let saving = async {
+            entered.await.unwrap();
+            remember(directory, entry("recent-new", "New.kdbx")).unwrap();
+            reply.send(None).unwrap();
+        };
+        let (result, ()) = block_on(async { join!(reading, saving) });
+        let entries = result.unwrap().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].reference, "recent-new");
     }
 
     #[cfg(windows)]

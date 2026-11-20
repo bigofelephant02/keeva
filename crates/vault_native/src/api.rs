@@ -2597,11 +2597,9 @@ pub async fn read_recent_vault_history(
         let _process_guard = super::recent_vaults::lock_grants(directory)?;
         super::recent_vaults::finish_retirements(directory, release).await?;
     }
-    if let Some(entries) = super::recent_vaults::read(directory, None)? {
-        return Ok(entries);
-    }
-    let legacy = legacy().await.ok_or(BridgeReadError::StorageUnavailable)?;
-    super::recent_vaults::read(directory, Some(legacy))?.ok_or(BridgeReadError::StorageUnavailable)
+    super::recent_vaults::read_with_legacy(directory, legacy)
+        .await?
+        .ok_or(BridgeReadError::StorageUnavailable)
 }
 
 pub async fn remove_recent_vault(
@@ -2629,12 +2627,8 @@ pub async fn remember_recent_vault_with_grant(
     release: impl Fn(String) -> DartFnFuture<bool>,
 ) -> Result<BridgeRecentVault, BridgeReadError> {
     let path = std::path::Path::new(&directory);
-    if super::recent_vaults::read(path, None)?.is_none() {
-        // A missing legacy index cannot prevent recording a new usable file.
-        if let Some(legacy) = legacy().await {
-            super::recent_vaults::read(path, Some(legacy))?;
-        }
-    }
+    // A missing legacy index cannot prevent recording a new usable file.
+    super::recent_vaults::read_with_legacy(path, legacy).await?;
     super::recent_vaults::remember_with_grant(
         directory.as_ref(),
         identify,
