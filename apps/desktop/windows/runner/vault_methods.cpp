@@ -453,12 +453,14 @@ bool OpenWebsite(HWND owner, const Value* arguments) {
 }  // namespace
 
 std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
-    flutter::BinaryMessenger* messenger, HWND owner) {
+    flutter::BinaryMessenger* messenger, HWND owner,
+    std::function<bool()>& revoke_clipboard) {
   flutter::MethodChannel<Value> channel(
       messenger, "dev.keeplune/windows", &flutter::StandardMethodCodec::GetInstance());
   flutter::MethodChannel<Value> content(
       messenger, "dev.keeplune/content", &flutter::StandardMethodCodec::GetInstance());
   auto clipboard = std::make_shared<Clipboard>();
+  revoke_clipboard = [owner, clipboard] { return clipboard->Revoke(owner); };
   content.SetMethodCallHandler(
       [owner, clipboard](const auto& call, auto result) {
         if (call.method_name() == "clipboardContext") {

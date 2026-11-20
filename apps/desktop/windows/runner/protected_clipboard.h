@@ -2,7 +2,6 @@
 #define RUNNER_PROTECTED_CLIPBOARD_H_
 
 #include <windows.h>
-#include <wtsapi32.h>
 
 #include <climits>
 #include <cstdint>
@@ -79,13 +78,7 @@ struct Clipboard {
       }
       return true;
     }
-    if ((message == WM_WTSSESSION_CHANGE &&
-         (event == WTS_SESSION_LOCK || event == WTS_CONSOLE_DISCONNECT ||
-          event == WTS_REMOTE_DISCONNECT || event == WTS_SESSION_LOGOFF)) ||
-        (message == WM_POWERBROADCAST && event == PBT_APMSUSPEND) ||
-        (message == WM_ENDSESSION && event != FALSE) || message == WM_DESTROY) {
-      Revoke(owner);
-    }
+    if (message == WM_DESTROY) Revoke(owner);
     return false;
   }
 

@@ -337,6 +337,10 @@ uint32_t kl_host_lock_all(uint64_t host);
  * destroyed during delivery needs no further action. Returns KL_OK only if
  * all remaining hosts confirm retirement. */
 uint32_t kl_system_lock_sessions(void);
+/* Lock live sessions, then call the platform's clipboard withdrawal exactly
+ * once, even if retiring a host returned an error. The callback is borrowed. */
+typedef bool (*KlSystemClipboardClear)(void *context);
+uint32_t kl_system_lock_sessions_with_clipboard(KlSystemClipboardClear clear, void *context);
 #ifdef _WIN32
 uint32_t kl_windows_lock_sessions(void);
 #endif

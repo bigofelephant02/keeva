@@ -108,6 +108,15 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
         nil, &notify) == KL_OK)
 }
 
+private struct SystemClipboardWithdrawal {
+    var firstHost: UInt64
+    var firstSession: UInt64
+    var secondHost: UInt64
+    var secondSession: UInt64
+    var calls = 0
+    var alreadyRetired = false
+}
+
 private func systemLockRetiresAllHosts(_ encrypted: Data) throws {
     let first = try host()
     defer { _ = kl_host_destroy(first) }
@@ -118,12 +127,25 @@ private func systemLockRetiresAllHosts(_ encrypted: Data) throws {
     let firstSession = try unlock(first, firstSource, 0, editable: false)
     let secondSession = try unlock(second, secondSource, 0, editable: false)
 
-    try check(kl_system_lock_sessions() == KL_OK)
+    var withdrawal = SystemClipboardWithdrawal(firstHost: first, firstSession: firstSession.handle,
+                                               secondHost: second, secondSession: secondSession.handle)
+    try check(kl_system_lock_sessions_with_clipboard({ raw in
+        guard let raw else { return false }
+        let witness = raw.assumingMemoryBound(to: SystemClipboardWithdrawal.self)
+        witness.pointee.calls += 1
+        var status = KlSessionStatus()
+        witness.pointee.alreadyRetired =
+            kl_session_status(witness.pointee.firstHost, witness.pointee.firstSession, &status) == KL_INVALID_HANDLE &&
+            kl_session_status(witness.pointee.secondHost, witness.pointee.secondSession, &status) == KL_INVALID_HANDLE
+        return false
+    }, &withdrawal) == KL_STORAGE_UNAVAILABLE)
+    try check(withdrawal.calls == 1 && withdrawal.alreadyRetired)
     var status = KlSessionStatus()
     try check(kl_session_status(first, firstSession.handle, &status) == KL_INVALID_HANDLE)
     try check(kl_session_status(second, secondSession.handle, &status) == KL_INVALID_HANDLE)
     _ = try unlock(first, firstSource, 0, editable: false)
     _ = try unlock(second, secondSource, 0, editable: false)
+    try check(kl_system_lock_sessions() == KL_OK)
 }
 
 private func scopedSelection(_ encrypted: Data) throws {

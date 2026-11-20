@@ -753,15 +753,37 @@ pub extern "C" fn kl_host_lock_sessions(handle: u64) -> u32 {
 /// Apply an OS session-lock event to all currently registered vault hosts.
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_system_lock_sessions() -> u32 {
-    guard(|| {
-        let mut result = Ok(());
-        for handle in hosts().handles().map_err(Status::from)? {
-            match lock_host_sessions(handle) {
-                Ok(()) | Err(CoreError::InvalidHandle) => {}
-                Err(error) => result = Err(Status::from(error)),
-            }
+    guard(retire_system_sessions)
+}
+
+fn retire_system_sessions() -> Result<(), Status> {
+    let mut result = Ok(());
+    for handle in hosts().handles().map_err(Status::from)? {
+        match lock_host_sessions(handle) {
+            Ok(()) | Err(CoreError::InvalidHandle) => {}
+            Err(error) => result = Err(Status::from(error)),
         }
-        result
+    }
+    result
+}
+
+/// Fence all live sessions before requesting the platform's clipboard cleanup.
+/// # Safety
+/// The callback and context are borrowed synchronously; the callback must not
+/// unwind into Rust. No host mutex is held when calling it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_system_lock_sessions_with_clipboard(
+    clear: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> bool>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    guard(|| {
+        let clear = clear.ok_or(Status::InvalidArgument)?;
+        let retired = retire_system_sessions();
+        if unsafe { clear(context) } {
+            retired
+        } else {
+            Err(Status::StorageUnavailable)
+        }
     })
 }
 

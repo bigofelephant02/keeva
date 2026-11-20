@@ -10,17 +10,25 @@
 #include "../../../../crates/vault_native/include/keeplune.h"
 
 namespace {
-bool RetireWindowsSessions() {
+bool RetireWindowsSessions(std::function<bool()>& clear) {
   const auto dll = GetModuleHandleW(L"vault_native.dll");
-  if (!dll) return true;
-  const auto retire = reinterpret_cast<decltype(&kl_windows_lock_sessions)>(
-      GetProcAddress(dll, "kl_windows_lock_sessions"));
-  return retire && retire() == KL_OK;
+  if (!dll) return clear && clear();
+  const auto retire = reinterpret_cast<decltype(&kl_system_lock_sessions_with_clipboard)>(
+      GetProcAddress(dll, "kl_system_lock_sessions_with_clipboard"));
+  if (!retire) {
+    if (clear) clear();
+    return false;
+  }
+  return retire([](void* context) {
+    const auto& clear = *static_cast<const std::function<bool()>*>(context);
+    return clear && clear();
+  }, &clear) == KL_OK;
 }
 }  // namespace
 
 std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
-    flutter::BinaryMessenger* messenger, HWND owner);
+    flutter::BinaryMessenger* messenger, HWND owner,
+    std::function<bool()>& revoke_clipboard);
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -44,7 +52,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   clipboard_events_ = RegisterWindowsVaultMethods(
-      flutter_controller_->engine()->messenger(), GetHandle());
+      flutter_controller_->engine()->messenger(), GetHandle(), revoke_clipboard_);
   flutter::MethodChannel<flutter::EncodableValue> workspace_channel(
       flutter_controller_->engine()->messenger(), "dev.keeplune/window",
       &flutter::StandardMethodCodec::GetInstance());
@@ -143,6 +151,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   clipboard_events_ = nullptr;
+  revoke_clipboard_ = nullptr;
   listening_for_lock_ = false;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -197,7 +206,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND) ||
       (message == WM_ENDSESSION && wparam != FALSE)) {
-    const bool retired = RetireWindowsSessions();
+    const bool retired = RetireWindowsSessions(revoke_clipboard_);
     if (flutter_controller_ && listening_for_lock_) {
       const auto& codec = flutter::StandardMethodCodec::GetInstance();
       const auto envelope = retired

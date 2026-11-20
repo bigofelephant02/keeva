@@ -26,6 +26,7 @@ class FlutterWindow : public Win32Window {
 
  private:
   std::function<bool(UINT, WPARAM)> clipboard_events_;
+  std::function<bool()> revoke_clipboard_;
   bool session_notifications_ = false;
   bool listening_for_lock_ = false;
   void RequestClose();

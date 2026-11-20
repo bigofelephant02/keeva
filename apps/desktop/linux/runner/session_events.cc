@@ -16,7 +16,7 @@ constexpr char session[] = "org.freedesktop.login1.Session";
 struct SessionEvents {
   FlEventChannel* channel;
   void* library;
-  decltype(&kl_system_lock_sessions) lock_sessions = nullptr;
+  decltype(&kl_system_lock_sessions_with_clipboard) lock_sessions = nullptr;
   GDBusConnection* bus = nullptr;
   guint sleep = 0;
   guint lock = 0;
@@ -48,9 +48,8 @@ void on_signal(GDBusConnection*, const gchar*, const gchar*, const gchar*,
     if (!g_variant_lookup(changed, "LockedHint", "b", &locked) || !locked) return;
   }
   // Also revoke on resume if the main loop was suspended before delivery.
-  const bool sessions_retired = events->lock_sessions() == KL_OK;
-  const bool clipboard_revoked = revoke_sensitive_clipboard();
-  events->revocation_unconfirmed = !sessions_retired || !clipboard_revoked;
+  events->revocation_unconfirmed = events->lock_sessions(
+      [](void*) { return revoke_sensitive_clipboard(); }, nullptr) != KL_OK;
   if (!events->listening) return;
   if (events->revocation_unconfirmed) {
     report_unconfirmed(events);
@@ -124,8 +123,9 @@ void register_session_events(FlView* view, void* (*open_vault_library)(int flags
   // Hold the same Rust library that FRB opens, even before the first vault.
   auto* events = new SessionEvents{channel, open_vault_library(RTLD_NOW | RTLD_LOCAL)};
   if (events->library != nullptr) {
-    events->lock_sessions = reinterpret_cast<decltype(&kl_system_lock_sessions)>(
-        dlsym(events->library, "kl_system_lock_sessions"));
+    events->lock_sessions =
+        reinterpret_cast<decltype(&kl_system_lock_sessions_with_clipboard)>(
+            dlsym(events->library, "kl_system_lock_sessions_with_clipboard"));
   }
   fl_event_channel_set_stream_handlers(channel, listen, cancel, events, dispose);
   if (events->lock_sessions != nullptr) start(events);
