@@ -35,6 +35,7 @@ final class NativeProtectedClipboard {
     private let board: NSPasteboard
     private let clearContents: (NSPasteboard) -> Void
     private let writeItem: (NSPasteboard, NSPasteboardItem) -> Bool
+    private let now: () -> Date
     private var count: Int?
     private var ticket = UUID()
     private var deadline: Date?
@@ -50,11 +51,13 @@ final class NativeProtectedClipboard {
     init(
         board: NSPasteboard = .general,
         clearContents: @escaping (NSPasteboard) -> Void = { _ = $0.clearContents() },
-        writeItem: @escaping (NSPasteboard, NSPasteboardItem) -> Bool = { $0.writeObjects([$1]) }
+        writeItem: @escaping (NSPasteboard, NSPasteboardItem) -> Bool = { $0.writeObjects([$1]) },
+        now: @escaping () -> Date = { Date() }
     ) {
         self.board = board
         self.clearContents = clearContents
         self.writeItem = writeItem
+        self.now = now
     }
     deinit {
         timer?.invalidate()
@@ -89,16 +92,17 @@ final class NativeProtectedClipboard {
     }
     func write(_ text: String, window: NativeClipboardWriteWindow) throws {
         guard text.utf8.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
-        guard window.contains(Date().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
+        guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         let item = NSPasteboardItem()
         guard item.setString(text, forType: .string),
               item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")),
               clear() else {
             throw FileAccessFailure.unavailable
         }
-        guard window.contains(Date().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
+        guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         let prepared = board.prepareForNewContents(with: .currentHostOnly)
         guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
+        guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         guard writeItem(board, item) else {
             if board.changeCount == prepared {
                 count = prepared
@@ -109,9 +113,14 @@ final class NativeProtectedClipboard {
         // A later count may already belong to another application.
         guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
         count = prepared
+        let completed = now()
+        guard window.contains(completed.timeIntervalSince1970) else {
+            if !clear() { scheduleExpiry(after: Self.clearRetryInterval) }
+            throw NativeClipboardWindowFailure.expired
+        }
         let deadline = Date(timeIntervalSince1970: Double(window.notAfterUnixSeconds))
         self.deadline = deadline
-        scheduleExpiry(after: max(0, deadline.timeIntervalSinceNow))
+        scheduleExpiry(after: deadline.timeIntervalSince(completed))
     }
 
     private func scheduleExpiry(after lifetime: TimeInterval) {

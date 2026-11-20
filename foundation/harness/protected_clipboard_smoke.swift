@@ -89,6 +89,30 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   try check(replaced.noticeSeconds == nil && replaced.clear())
   try check(retryBoard.string(forType: .string) == "synthetic-other-owner")
 
+  let edge = window(60)
+  let validTime = Date(timeIntervalSince1970: Double(edge.notBeforeUnixSeconds))
+  let expiredTime = Date(timeIntervalSince1970: Double(edge.notAfterUnixSeconds))
+  var timeChecks = 0
+  let lateBeforeWrite = NativeProtectedClipboard(board: retryBoard, writeItem: { _, _ in
+   fatalError("expired text must not reach the clipboard")
+  }, now: {
+   timeChecks += 1
+   return timeChecks < 3 ? validTime : expiredTime
+  })
+  do { try lateBeforeWrite.write("synthetic-expired-before-write", window: edge); throw Failed.invariant(#line) }
+  catch NativeClipboardWindowFailure.expired {}
+  try check(timeChecks == 3 && retryBoard.string(forType: .string) == nil)
+
+  var currentTime = validTime
+  let lateAfterWrite = NativeProtectedClipboard(board: retryBoard, writeItem: { board, item in
+   let written = board.writeObjects([item])
+   currentTime = expiredTime
+   return written
+  }, now: { currentTime })
+  do { try lateAfterWrite.write("synthetic-expired-during-write", window: edge); throw Failed.invariant(#line) }
+  catch NativeClipboardWindowFailure.expired {}
+  try check(retryBoard.string(forType: .string) == nil && lateAfterWrite.noticeSeconds == nil)
+
   let firstWindow = window(15)
   try clipboard.write("synthetic-first",window:firstWindow)
   RunLoop.main.run(until:Date().addingTimeInterval(1))
