@@ -1701,16 +1701,14 @@ class CoreBridge {
                 result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
                 return
             }
-            work(result, publish: { payload in
-                guard let scope = payload as? NativeRecoveryReadScopeRegistration else { throw FileAccessFailure.unavailable }
-                guard self.selectionID == selectionID, self.binding === source,
-                      self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
-                self.recoveryReadScope = scope
-                return ["host": self.host, "source": source.source, "registration": scope.registration, "selection": selectionID]
-            }) {
-                return try NativeRecoveryReadScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
+            // Registration stores callbacks. File access happens only when Rust invokes them.
+            // Withdraw, register and record the new owner in the same channel turn.
+            do {
+                let scope = try NativeRecoveryReadScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                     access: workspace.recoveryAccess, capability: workspace.recovery)
-            }
+                recoveryReadScope = scope
+                result(["host": scope.host, "source": scope.source, "registration": scope.registration, "selection": selectionID])
+            } catch { result(failure(error)) }
         case "closeRecoveryReadScope":
             guard let registration = args["registration"] as? UInt64,
                   let scope = recoveryReadScope, scope.registration == registration else { result(false); return }
@@ -1931,17 +1929,14 @@ class CoreBridge {
             }
             let withdrawn = withdraw(&recoveryCleanupCapability) { $0.scope.close() }
             guard withdrawn == KL_OK else { respondScopeWithdrawal(withdrawn, result); return }
-            work(result, publish: { payload in
-                guard let capability = payload as? RecoveryCleanupCapability else { throw FileAccessFailure.unavailable }
-                self.recoveryCleanupCapability = capability
-                return ["host": self.host, "source": source.source, "selection": selectionID,
-                        "registration": capability.scope.registration]
-            }) {
+            do {
                 let scope = try NativeRestoreScopeRegistration(host: source.host, source: source.source, sourceID: sourceID,
                     name: url.lastPathComponent, original: original,
                     recoveryAccess: workspace.recoveryAccess, recovery: workspace.recovery)
-                return RecoveryCleanupCapability(scope: scope)
-            }
+                recoveryCleanupCapability = RecoveryCleanupCapability(scope: scope)
+                result(["host": scope.host, "source": scope.source, "selection": selectionID,
+                        "registration": scope.registration])
+            } catch { result(failure(error)) }
         case "closeCleanupRecoveryScope":
             guard let capability = recoveryCleanupCapability,
                   args["registration"] as? UInt64 == capability.scope.registration else {
