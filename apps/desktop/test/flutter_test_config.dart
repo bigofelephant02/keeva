@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:keeplune/bridge/safe_save.dart' show saveError;
 import 'package:keeplune/src/rust/api.dart' as frb;
@@ -4707,6 +4708,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
 
 class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
   final _unavailable = <String>{};
+  Map<String, String> _references = const {};
 
   @override
   frb.BridgeVaultOpenFeedback failed({
@@ -4718,7 +4720,8 @@ class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
     required bool accessExpired,
   }) {
     if (!selectionStarted) return frb.BridgeVaultOpenFeedback.operationFailure;
-    if (id != null && (accessExpired || code == 'core_6' || code == 'core_7')) {
+    if (id != null && _references.containsKey(id) &&
+        (accessExpired || code == 'core_6' || code == 'core_7')) {
       _unavailable.add(id);
     }
     if (startup) return frb.BridgeVaultOpenFeedback.operationFailure;
@@ -4743,7 +4746,15 @@ class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
   }
 
   @override
-  void retain({required List<String> ids}) => _unavailable.retainAll(ids);
+  List<String> replaceReferences({required List<String> references}) {
+    final ids = references.map((reference) => sha256.convert(utf8.encode(reference)).toString()).toList();
+    _references = Map.fromIterables(ids, references);
+    _unavailable.retainAll(ids);
+    return ids;
+  }
+
+  @override
+  String? reference({required String id}) => _references[id];
 
   @override
   List<String> unavailable() => _unavailable.toList();

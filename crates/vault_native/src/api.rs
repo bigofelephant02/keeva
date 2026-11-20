@@ -2535,29 +2535,64 @@ pub enum BridgeVaultOpenFeedback {
 /// recent list remains the source for membership and identity.
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeRecentOpenState {
-    unavailable: std::sync::Mutex<std::collections::BTreeSet<String>>,
+    snapshot: std::sync::Mutex<RecentOpenSnapshot>,
+}
+
+struct RecentOpenSnapshot {
+    references: std::collections::BTreeMap<String, String>,
+    unavailable: std::collections::BTreeSet<String>,
 }
 
 impl BridgeRecentOpenState {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
         Self {
-            unavailable: Default::default(),
+            snapshot: std::sync::Mutex::new(RecentOpenSnapshot {
+                references: Default::default(),
+                unavailable: Default::default(),
+            }),
         }
     }
 
     #[flutter_rust_bridge::frb(sync)]
-    pub fn retain(&self, ids: Vec<String>) {
-        let ids: std::collections::HashSet<_> = ids.into_iter().collect();
-        let mut unavailable = self.unavailable.lock().unwrap_or_else(|e| e.into_inner());
-        unavailable.retain(|id| ids.contains(id));
+    pub fn replace_references(&self, references: Vec<String>) -> Vec<String> {
+        use sha2::{Digest, Sha256};
+        use std::fmt::Write;
+
+        let ids: Vec<_> = references
+            .iter()
+            .map(|reference| {
+                let mut id = String::with_capacity(64);
+                for byte in Sha256::digest(reference.as_bytes()) {
+                    write!(&mut id, "{byte:02x}").expect("writing to a String cannot fail");
+                }
+                id
+            })
+            .collect();
+        let references: std::collections::BTreeMap<_, _> =
+            ids.iter().cloned().zip(references).collect();
+        let mut snapshot = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+        snapshot.unavailable.retain(|id| references.contains_key(id));
+        snapshot.references = references;
+        ids
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn reference(&self, id: String) -> Option<String> {
+        self.snapshot
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .references
+            .get(&id)
+            .cloned()
     }
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn unavailable(&self) -> Vec<String> {
-        self.unavailable
+        self.snapshot
             .lock()
             .unwrap_or_else(|e| e.into_inner())
+            .unavailable
             .iter()
             .cloned()
             .collect()
@@ -2565,9 +2600,10 @@ impl BridgeRecentOpenState {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn opened(&self, id: String) {
-        self.unavailable
+        self.snapshot
             .lock()
             .unwrap_or_else(|e| e.into_inner())
+            .unavailable
             .remove(&id);
     }
 
@@ -2601,10 +2637,10 @@ impl BridgeRecentOpenState {
         if let Some(id) = id
             && (matches!(feedback, InvalidFormat | UnsupportedFormat) || access_expired)
         {
-            self.unavailable
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(id);
+            let mut snapshot = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snapshot.references.contains_key(&id) {
+                snapshot.unavailable.insert(id);
+            }
         }
         if startup { OperationFailure } else { feedback }
     }
@@ -3531,12 +3567,15 @@ mod tests {
     fn recent_open_failure_updates_only_the_attempted_record() {
         use super::{BridgeRecentOpenState, BridgeVaultOpenFeedback};
         let state = BridgeRecentOpenState::new();
-        let id = Some("synthetic-recent".to_string());
+        let ids = state.replace_references(vec!["abc".into(), "synthetic-other".into()]);
+        let id = ids[0].clone();
+        assert_eq!(id, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(state.reference(id.clone()).as_deref(), Some("abc"));
         let unavailable = Some("file_access".to_string());
         let missing = Some("notFound".to_string());
         assert_eq!(
             state.failed(
-                id.clone(),
+                Some(id.clone()),
                 false,
                 false,
                 unavailable.clone(),
@@ -3547,13 +3586,16 @@ mod tests {
         );
         assert!(state.unavailable().is_empty());
         assert_eq!(
-            state.failed(id, true, true, unavailable, missing, true),
+            state.failed(Some(id.clone()), true, true, unavailable.clone(), missing.clone(), true),
             BridgeVaultOpenFeedback::OperationFailure
         );
-        assert_eq!(state.unavailable(), vec!["synthetic-recent".to_string()]);
-        state.opened("another-record".into());
+        assert_eq!(state.unavailable(), vec![id.clone()]);
+        state.opened(ids[1].clone());
         assert_eq!(state.unavailable().len(), 1);
-        state.opened("synthetic-recent".into());
+        let retained = state.replace_references(vec!["synthetic-other".into()]);
+        assert_eq!(retained, vec![ids[1].clone()]);
+        assert!(state.reference(id.clone()).is_none());
+        state.failed(Some(id), true, false, unavailable, missing, true);
         assert!(state.unavailable().is_empty());
     }
 

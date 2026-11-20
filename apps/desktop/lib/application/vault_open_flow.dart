@@ -1,7 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 
 import 'package:flutter/services.dart' show PlatformException;
 
@@ -193,9 +190,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   int _recentRequest = 0;
 
   ({String selection, VaultFileReference file})? _currentRecent;
-  Map<String, String> _recentReferences = const {};
-
-  String _recentId(String reference) => sha256.convert(utf8.encode(reference)).toString();
 
   @override
   Future<void> refreshRecent() async {
@@ -223,17 +217,18 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     }
   }
 
-  void _publishRecent(List<VaultFileReference> files) {
-    final references = {for (final file in files) _recentId(file.reference): file.reference};
-    _recentOpenStatus.retain(ids: references.keys.toList(growable: false));
-    _recentReferences = references;
-    recentVaults = files.map((file) {
+  List<String> _publishRecent(List<VaultFileReference> files) {
+    final ids = _recentOpenStatus.replaceReferences(
+      references: files.map((file) => file.reference).toList(growable: false),
+    );
+    recentVaults = List.generate(files.length, (index) {
+      final file = files[index];
       final current = _currentRecent;
       final isCurrent = current != null &&
           current.selection == _retainedSelection() &&
           file.reference == current.file.reference;
       return (
-        id: _recentId(file.reference),
+        id: ids[index],
         filename: file.filename,
         title: file.title,
         directory: file.directory,
@@ -241,25 +236,29 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         current: isCurrent,
         readOnly: isCurrent ? current.file.readOnly : file.readOnly,
       );
-    }).toList(growable: false);
+    }, growable: false);
     _onOpeningChanged?.call();
+    return ids;
   }
 
   @override
   Future<void> removeRecent(String id) async {
     final history = _history;
-    final reference = _recentReferences[id];
+    final reference = _recentOpenStatus.reference(id: id);
     if (history == null || reference == null || opening || _windowOperation() < 0) return;
     await history.remove(reference);
     await refreshRecent();
   }
 
   @override
-  Future<bool> requestRecent(String id) {
-    final reference = _recentReferences[id];
+  Future<bool> requestRecent(String id) => _requestRecent(id);
+
+  Future<bool> _requestRecent(String id, {BigInt? startup}) {
+    final reference = _recentOpenStatus.reference(id: id);
     if (reference == null) return Future.value(false);
     return _requestOpen(
       recentId: id,
+      startup: startup,
       readLocation: (selection) =>
           _readExisting(() => _files.reopen(reference, currentSelection: selection)),
     );
@@ -745,8 +744,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           try {
             final files = await _history?.read() ?? const <VaultFileReference>[];
             if (!canRestore()) return null;
-            _publishRecent(files);
-            return files.map((file) => file.reference).toList(growable: false);
+            return _publishRecent(files);
           } on PlatformFailure catch (failure) {
             historyFailure = failure;
           } catch (error, trace) {
@@ -755,15 +753,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           }
           return null;
         },
-        reopen: (reference) async {
+        reopen: (id) async {
           try {
-            return await _requestOpen(
-              recentId: _recentId(reference),
-              readLocation: (selection) => _readExisting(
-                () => _files.reopen(reference, currentSelection: selection),
-              ),
-              startup: startup,
-            );
+            return await _requestRecent(id, startup: startup);
           } catch (error, trace) {
             transportError = error;
             transportTrace = trace;
