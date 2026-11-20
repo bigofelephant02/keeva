@@ -2639,6 +2639,40 @@ void main() {
     expect(core.mutations, 2);
     expect(core.entryRecycled, isTrue);
   });
+  testWidgets('recycle planning refuses a stale displayed entry or bin', (
+    tester,
+  ) async {
+    final core = SyntheticCore()
+      ..entryRecycled = true
+      ..groupItems.add({
+        'id': 'bin',
+        'parent': 'root',
+        'name': '回收站',
+        'depth': 1,
+        'entries': 1,
+        'recycle_bin': true,
+        'recycled': true,
+      });
+    await prepare(tester, core);
+    core.historyRevision++;
+    await openEntryAction(tester, '永久删除…');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+    expect(core.entryDeleted, isFalse);
+
+    final clearBin = find.byKey(const Key('empty-recycle-bin'));
+    await tester.tap(clearBin);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-recycle')), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    core.historyRevision++;
+    await tester.tap(clearBin);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('confirm-recycle')), findsNothing);
+    expect(core.mutations, 0);
+    expect(core.saves, 0);
+  });
   testWidgets('lock rejects a late recycle result', (
     tester,
   ) async {

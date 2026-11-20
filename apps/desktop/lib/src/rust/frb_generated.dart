@@ -964,6 +964,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
+    required BigInt expectedRevision,
     required BridgeRecycleAction action,
     String? id,
     required bool group,
@@ -7735,6 +7736,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
+    required BigInt expectedRevision,
     required BridgeRecycleAction action,
     String? id,
     required bool group,
@@ -7749,6 +7751,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_64(hostHandle, serializer);
           sse_encode_u_64(sessionHandle, serializer);
           sse_encode_u_64(epoch, serializer);
+          sse_encode_u_64(expectedRevision, serializer);
           sse_encode_bridge_recycle_action(action, serializer);
           sse_encode_opt_String(id, serializer);
           sse_encode_bool(group, serializer);
@@ -7778,6 +7781,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           hostHandle,
           sessionHandle,
           epoch,
+          expectedRevision,
           action,
           id,
           group,
@@ -7797,6 +7801,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "hostHandle",
           "sessionHandle",
           "epoch",
+          "expectedRevision",
           "action",
           "id",
           "group",

@@ -677,6 +677,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       !leaving;
   bool get canEditEntry =>
       !mutationBlocked && canActOnEntry && canWriteVault;
+  bool get canEditEntryRevision => canEditEntry && detailRevision != null;
   bool entrySelectionShortcutContext({bool activation = false}) {
     if (!mounted ||
         token == null ||
@@ -1057,20 +1058,19 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               execute: () => toggleFavorite(selected!),
             ),
             AppCommand.moveEntry: CommandBinding(
-              enabled: () =>
-                  canEditEntry && detailRevision != null && !selectedRecycled,
+              enabled: () => canEditEntryRevision && !selectedRecycled,
               execute: () => moveItem(),
             ),
             AppCommand.trashEntry: CommandBinding(
-              enabled: () => canEditEntry && !selectedRecycled,
+              enabled: () => canEditEntryRevision && !selectedRecycled,
               execute: () => changeRecycle(BridgeRecycleAction.trash),
             ),
             AppCommand.restoreEntry: CommandBinding(
-              enabled: () => canEditEntry && selectedRecycled,
+              enabled: () => canEditEntryRevision && selectedRecycled,
               execute: () => changeRecycle(BridgeRecycleAction.restore),
             ),
             AppCommand.deleteEntry: CommandBinding(
-              enabled: () => canEditEntry && selectedRecycled,
+              enabled: () => canEditEntryRevision && selectedRecycled,
               execute: () => changeRecycle(BridgeRecycleAction.delete),
             ),
             AppCommand.attachments: CommandBinding(
@@ -1201,7 +1201,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 GroupOperation.delete => BridgeRecycleAction.delete,
                 GroupOperation.emptyRecycleBin => BridgeRecycleAction.empty,
                 GroupOperation.move => throw StateError('handled above'),
-              }, group: group);
+              }, group: group, groupRevision: request.revision);
             },
           ),
         );
@@ -3125,10 +3125,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (!mounted || busy || editing || leaving || !canWriteVault)
       return false;
     final group = groupIndex[request.id];
-    if (group == null) return false;
-    if (request.operation == GroupOperation.move && request.revision == null) {
-      return false;
-    }
+    if (group == null || request.revision == null) return false;
     if (request.destination case final targetID?) {
       if (request.operation != GroupOperation.move) return false;
       if (!eligibleGroupMoveTargets(request.id, groupIndex.values).contains(targetID)) {
@@ -3415,6 +3412,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> changeRecycle(
     BridgeRecycleAction intent, {
     Map<String, dynamic>? group,
+    int? groupRevision,
     bool trashOnly = false,
   }) async {
     if (trashOnly &&
@@ -3426,9 +3424,11 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     if (busy || editing || leaving || !canWriteVault) return;
     final started = operation, current = token;
     final access = workspaceAccess;
-    if (current == null || access == null) return;
+    final revision = group == null ? detailRevision : groupRevision;
+    if (current == null || access == null || revision == null) return;
     final id = group?['id'] as String? ?? selected;
     if (intent != BridgeRecycleAction.empty && id == null) return;
+    final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
     final selectionStamp = selectionRequest;
     final coordinator = mutationCoordinator(current, started);
     bool staged = false, conflict = false;
@@ -3436,7 +3436,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         mounted && started == operation && identical(token, current);
     bool valid() =>
         sameSession() &&
-        (!trashOnly || staged || selectionStamp == selectionRequest);
+        (group != null || staged || selectionStamp == selectionRequest);
     bool matchesSelection() =>
         staged ||
         group != null ||
@@ -3446,19 +3446,26 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     setState(() => editing = true);
     try {
       bool currentAction() => valid() && matchesSelection();
-      final itemTitle = group?['name'] as String? ?? selectedTitle ?? '条目';
       final plan = await prepareRecyclePlan(
-        session: current, action: intent, id: id, group: group != null,
+        session: current, revision: revision, action: intent, id: id,
+        group: group != null,
         trashOnly: trashOnly,
         isCurrent: currentAction,
         choose: (revision) async {
           if (!groupList.isAtRevision(revision)) await loadGroups();
-          if (!currentAction()) return null;
+          if (!currentAction() || !groupList.isAtRevision(revision)) return null;
+          var candidates = groups;
           final choice = await draftDialogs.show<WorkspaceGroupChoice>(
             context,
             (_) => workspaceGroupPicker(
-              initial: null, groups: () => groups, isCurrent: currentAction,
-              hasMore: () => groupList.hasMore, loadMore: () => loadGroups(more: true),
+              initial: null,
+              groups: () {
+                if (groupList.isAtRevision(revision)) candidates = groups;
+                return candidates;
+              },
+              isCurrent: currentAction,
+              hasMore: () => groupList.isAtRevision(revision) && groupList.hasMore,
+              loadMore: () => loadGroups(more: true),
               restoreItem: itemTitle,
             ),
           );
@@ -3593,6 +3600,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       }
     } on PlatformException catch (e) {
+      if (e.code == 'recycle_reselect' && valid() && matchesSelection()) {
+        await loadGroups();
+        if (!valid() || !matchesSelection()) return;
+        await page(offset);
+        if (sameSession()) setState(() => failure(e));
+        return;
+      }
       if (valid()) setState(() => failure(e));
     } finally {
       if (sameSession()) {
@@ -4441,7 +4455,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final hasGroupContents = group != null &&
         (group.entries > BigInt.zero || group.hasChildren);
     final emptyRequest = atRecycleRoot && hasGroupContents && group != null
-        ? GroupOperationRequest(group.id, GroupOperation.emptyRecycleBin)
+        ? GroupOperationRequest(
+            group.id, GroupOperation.emptyRecycleBin, revision: groupList.revision,
+          )
         : null;
     final groupTitle = group == null || atRecycleRoot
         ? null

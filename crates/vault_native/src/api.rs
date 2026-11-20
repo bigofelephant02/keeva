@@ -3367,6 +3367,7 @@ pub async fn prepare_recycle_action(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
+    expected_revision: u64,
     action: BridgeRecycleAction,
     id: Option<String>,
     group: bool,
@@ -3387,7 +3388,7 @@ pub async fn prepare_recycle_action(
         return Err(BridgeRecyclePlanError::Unavailable);
     }
     use BridgeRecyclePlanError as PlanError;
-    // Capture the revision for the confirmation without acquiring write access.
+    // Bind confirmation to the observed revision without acquiring write access.
     let clean_revision = || {
         let state = query_session_write_state(host_handle, session_handle, epoch)?;
         if state.needs_recovery {
@@ -3402,6 +3403,9 @@ pub async fn prepare_recycle_action(
         Ok(state.revision)
     };
     let revision = clean_revision()?;
+    if revision != expected_revision {
+        return Err(PlanError::Conflict);
+    }
     let mut effective = action;
     if action == Trash {
         let plan = plan_recycle_trash(host_handle, session_handle, epoch, trash_only)?;
@@ -3437,6 +3441,9 @@ pub async fn prepare_recycle_action(
             let choice = choose(revision).await;
             if !is_current().await {
                 return Ok(None);
+            }
+            if clean_revision()? != revision {
+                return Err(PlanError::Conflict);
             }
             let Some(choice) = choice else {
                 return Ok(None);
@@ -3713,7 +3720,7 @@ mod tests {
             let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
             let asked = Cell::new(false);
             let result = futures::executor::block_on(super::prepare_recycle_action(
-                owner, token.handle, token.epoch, BridgeRecycleAction::Restore,
+                owner, token.handle, token.epoch, 0, BridgeRecycleAction::Restore,
                 Some("synthetic-recycled".into()), false, false,
                 |_| {
                     asked.set(true);
@@ -3745,6 +3752,7 @@ mod tests {
             owner,
             token.handle,
             token.epoch,
+            state.revision,
             BridgeRecycleAction::Delete,
             Some("synthetic-recycled".into()),
             false,

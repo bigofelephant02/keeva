@@ -6257,6 +6257,7 @@ fn wire__crate__api__prepare_recycle_action_impl(
             let api_host_handle = <u64>::sse_decode(&mut deserializer);
 let api_session_handle = <u64>::sse_decode(&mut deserializer);
 let api_epoch = <u64>::sse_decode(&mut deserializer);
+let api_expected_revision = <u64>::sse_decode(&mut deserializer);
 let api_action = <crate::api::BridgeRecycleAction>::sse_decode(&mut deserializer);
 let api_id = <Option<String>>::sse_decode(&mut deserializer);
 let api_group = <bool>::sse_decode(&mut deserializer);
@@ -6264,7 +6265,7 @@ let api_trash_only = <bool>::sse_decode(&mut deserializer);
 let api_choose = decode_DartFn_Inputs_u_64_Output_opt_box_autoadd_bridge_recycle_restore_choice_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
                     transform_result_sse::<_, crate::api::BridgeRecyclePlanError>((move || async move {
-                         let output_ok = crate::api::prepare_recycle_action(api_host_handle, api_session_handle, api_epoch, api_action, api_id, api_group, api_trash_only, api_choose, api_is_current).await?;   std::result::Result::Ok(output_ok)
+                         let output_ok = crate::api::prepare_recycle_action(api_host_handle, api_session_handle, api_epoch, api_expected_revision, api_action, api_id, api_group, api_trash_only, api_choose, api_is_current).await?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
 }

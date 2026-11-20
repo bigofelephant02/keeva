@@ -2761,6 +2761,7 @@ class SyntheticRustApi implements RustLibApi {
   @override
   Future<frb.BridgeRecycleActionPlan?> crateApiPrepareRecycleAction({
     required BigInt hostHandle, required BigInt sessionHandle, required BigInt epoch,
+    required BigInt expectedRevision,
     required frb.BridgeRecycleAction action, String? id, required bool group,
     required bool trashOnly,
     required FutureOr<frb.BridgeRecycleRestoreChoice?> Function(BigInt) choose,
@@ -2779,6 +2780,7 @@ class SyntheticRustApi implements RustLibApi {
     }
 
     final revision = await cleanRevision();
+    if (revision != expectedRevision) throw frb.BridgeRecyclePlanError.conflict;
     final trash = action == frb.BridgeRecycleAction.trash
         ? await crateApiPlanRecycleTrash(hostHandle: hostHandle, sessionHandle: sessionHandle,
             epoch: epoch, trashOnly: trashOnly) : null;
@@ -2796,7 +2798,9 @@ class SyntheticRustApi implements RustLibApi {
       location = await restore(null);
       if (location.chooseDestination) {
         final choice = await choose(revision);
-        if (choice == null || !await isCurrent()) return null;
+        if (!await isCurrent()) return null;
+        if (await cleanRevision() != revision) throw frb.BridgeRecyclePlanError.conflict;
+        if (choice == null) return null;
         location = await restore(choice);
       }
     }

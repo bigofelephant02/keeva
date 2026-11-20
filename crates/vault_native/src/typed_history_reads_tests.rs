@@ -172,6 +172,7 @@ fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group(
             owner,
             token.handle,
             token.epoch,
+            0,
             BridgeRecycleAction::Empty,
             None,
             false,
@@ -197,7 +198,7 @@ fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
         let f = Fixture::with_recycle_state(recycled);
         for action in [BridgeRecycleAction::Trash, BridgeRecycleAction::Delete] {
             let result = futures::executor::block_on(prepare_recycle_action(
-                f.owner, f.token.handle, f.token.epoch, action, Some(f.id.clone()),
+                f.owner, f.token.handle, f.token.epoch, 0, action, Some(f.id.clone()),
                 false, false, |_| panic!("there is no restore destination"),
                 || Box::pin(async { true }),
             ));
@@ -208,6 +209,34 @@ fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
             }
         }
     }
+}
+
+#[test]
+fn recycle_planning_rejects_outdated_entry_and_group_projections() {
+    use crate::api::{BridgeRecycleAction as Action, BridgeRecyclePlanError, prepare_recycle_action};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let fixture = Fixture::with_recycle_state(true);
+    for (action, id, group) in [
+        (Action::Restore, Some(fixture.id.clone()), false),
+        (Action::Delete, Some(fixture.id.clone()), false),
+        (Action::Empty, None, true),
+    ] {
+        let result = futures::executor::block_on(prepare_recycle_action(
+            fixture.owner,
+            fixture.token.handle,
+            fixture.token.epoch,
+            1,
+            action,
+            id,
+            group,
+            false,
+            |_| panic!("an outdated selection cannot ask for a destination"),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(result, Err(BridgeRecyclePlanError::Conflict)));
+    }
+    assert_eq!(fixture.host.session_revision(fixture.token).unwrap(), 0);
 }
 
 #[test]
@@ -268,6 +297,7 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
                 scope.host,
                 scope.session,
                 scope.epoch,
+                0,
                 BridgeRecycleAction::Restore,
                 Some(f.id.clone()),
                 false,

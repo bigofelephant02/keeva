@@ -9,6 +9,7 @@ import 'mutation_save.dart';
 
 Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
   required BridgeUnlockState session,
+  required int revision,
   required core.BridgeRecycleAction action,
   required String? id,
   required bool group,
@@ -20,7 +21,8 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
   try {
     final plan = await core.prepareRecycleAction(
       hostHandle: BigInt.from(session.host), sessionHandle: BigInt.from(session.handle),
-      epoch: BigInt.from(session.epoch), action: action, id: id, group: group,
+      epoch: BigInt.from(session.epoch), expectedRevision: BigInt.from(revision),
+      action: action, id: id, group: group,
       trashOnly: trashOnly,
       isCurrent: isCurrent,
       choose: (revision) async {
@@ -36,7 +38,7 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
       core.BridgeRecyclePlanError.disabled => PlatformException(
         code: 'recycle_disabled', message: '回收站已关闭，无法移入回收站。请先在当前密码库设置中启用回收站。',
       ),
-      core.BridgeRecyclePlanError.conflict => PlatformException(code: 'core_10', message: conflict),
+      core.BridgeRecyclePlanError.conflict => PlatformException(code: 'recycle_reselect', message: conflict),
       core.BridgeRecyclePlanError.stale => PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁。'),
       core.BridgeRecyclePlanError.externalModification =>
         workspaceGrantException(core.BridgeWorkspaceGrantError.externalModification, conflict),
