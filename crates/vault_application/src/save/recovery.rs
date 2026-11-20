@@ -320,6 +320,17 @@ impl RecoveryBlob {
             Err(StorageError::Conflict)
         }
     }
+
+    pub fn saved_fingerprint(
+        &self,
+        source: RecoveryId,
+        observed: &[u8],
+    ) -> Result<[u8; 32], StorageError> {
+        match self.disposition(source, observed)? {
+            RecoveryDisposition::AlreadySaved => Ok(self.fingerprint()),
+            RecoveryDisposition::Unsaved => Err(StorageError::Conflict),
+        }
+    }
 }
 
 impl CoreHost {

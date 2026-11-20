@@ -70,7 +70,7 @@ use std::{
 };
 use vault_application::{
     save::{
-        RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId, RecoveryPublication,
+        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication,
         RecoveryStore, SavePhase, SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
@@ -1229,17 +1229,6 @@ fn inspect_recovery_record(
     crate::recovery_inspection::inspect(store.read(), id, observed)
 }
 
-fn require_saved_recovery(
-    blob: &RecoveryBlob,
-    id: RecoveryId,
-    observed: &[u8],
-) -> Result<(), Status> {
-    match blob.disposition(id, observed).map_err(storage)? {
-        RecoveryDisposition::AlreadySaved => Ok(()),
-        RecoveryDisposition::Unsaved => Err(Status::Conflict),
-    }
-}
-
 #[cfg(any(test, feature = "legacy-write-harness"))]
 unsafe fn recovery_inspection(
     recovery: KlLocalScope,
@@ -1313,10 +1302,9 @@ pub unsafe extern "C" fn kl_local_recovery_retire_saved(
         let state = RecoveryFileState::new(fd, id, &fence).map_err(storage)?;
         let store = state.bind(fd, &fence).map_err(storage)?;
         let blob = store.read().map_err(|error| fence.error(storage(error)))?;
-        if blob.fingerprint() != expected {
+        if blob.saved_fingerprint(id, observed).map_err(storage)? != expected {
             return Err(Status::Conflict);
         }
-        require_saved_recovery(&blob, id, observed)?;
         drop(blob);
         store
             .retire(expected)

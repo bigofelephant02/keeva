@@ -150,11 +150,10 @@ impl RecoveryDirectory<'_> {
         host: &vault_application::CoreHost,
         ticket: vault_application::recovery_retirement::RecoveryRetirementTicket,
         original: &Path,
-        fingerprint: [u8; 32],
         grant: &std::sync::Mutex<bool>,
         check_file: impl FnOnce(&std::fs::File) -> Result<(), StorageError>,
+        record_effect: impl Fn(),
     ) -> Result<(), StorageError> {
-        use vault_application::save::RecoveryDisposition;
         use vault_application::storage::MAX_SNAPSHOT_BYTES;
         let original = WindowsFile {
             destination: original,
@@ -180,77 +179,68 @@ impl RecoveryDirectory<'_> {
         let (parent, _directories) = file.pin_destination()?;
         let directory = open_directory_for_sync(parent)?;
         let _lock = lock_regular_file(&parent.join(format!("{name}.lock")))?;
-        let hex: String = fingerprint
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        let archive = parent.join(format!("{name}.{hex}.retired"));
-        let archived = WindowsFile {
-            destination: &archive,
-        };
-        let active_bytes = match RecoveryBlob::read(self, &name) {
-            Ok((record, _))
-                if record.fingerprint() == fingerprint
-                    && record.disposition(self.id, observed)?
-                        == RecoveryDisposition::AlreadySaved =>
-            {
-                record
-            }
-            Ok(_) => return Err(StorageError::Conflict),
-            Err(StorageError::NotFound) => {
-                use sha2::{Digest, Sha256};
-                let (snapshot, _archive_guard) = archived.read_guarded(MAX_SNAPSHOT_BYTES)?;
-                let digest: [u8; 32] = Sha256::digest(&snapshot.bytes).into();
-                if digest != fingerprint {
-                    return Err(StorageError::Conflict);
-                }
-                directory
-                    .sync_all()
-                    .map_err(|_| StorageError::CommitUncertain)?;
-                return check();
-            }
-            Err(error) => return Err(error),
-        };
-        let mut staged = Some(stage_encrypted(parent, active_bytes.encoded())?);
-        check()?;
-        match host
-            .publish_recovery_retirement(ticket, || {
-                let active = grant.lock().map_err(|_| StorageError::Unavailable)?;
-                if !*active {
-                    return Err(StorageError::Unavailable);
-                }
-                publish_staged_file(&mut staged, &archive, false)
-            })
-            .map_err(|_| StorageError::Conflict)?
-        {
-            Ok(()) | Err(StorageError::Conflict) => {}
-            Err(error) => return Err(error),
-        }
-        drop(staged);
-        // Keep the verified archive protected through removal of the active record.
-        let (archive_snapshot, _archive_guard) = archived.read_guarded(MAX_SNAPSHOT_BYTES)?;
-        if archive_snapshot.bytes != active_bytes.encoded() {
-            return Err(StorageError::Conflict);
-        }
-        directory
-            .sync_all()
-            .map_err(|_| StorageError::CommitUncertain)?;
-        let (current, _) = RecoveryBlob::read(self, &name)?;
-        if current.fingerprint() != fingerprint {
-            return Err(StorageError::Conflict);
-        }
-        check()?;
-        host.publish_recovery_retirement(ticket, || {
-            let granted = grant.lock().map_err(|_| StorageError::Unavailable)?;
-            if !*granted {
-                return Err(StorageError::Unavailable);
-            }
-            std::fs::remove_file(&active).map_err(|_| StorageError::CommitUncertain)
-        })
-        .map_err(|_| StorageError::Conflict)??;
-        directory
-            .sync_all()
-            .map_err(|_| StorageError::CommitUncertain)
+        vault_application::recovery_retirement::retire_saved_record(
+            self.id,
+            observed,
+            || RecoveryBlob::read(self, &name).map(|(record, _)| record),
+            || Ok(()),
+            check,
+            |active_bytes, fingerprint| {
+                let hex: String = fingerprint
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect();
+                let archive = parent.join(format!("{name}.{hex}.retired"));
+                let archived = WindowsFile {
+                    destination: &archive,
+                };
+                vault_application::recovery_retirement::archive_recovery_record(
+                    fingerprint,
+                    || match RecoveryBlob::read(self, &name) {
+                        Ok((record, _)) => Ok(Some((record.fingerprint(), ()))),
+                        Err(StorageError::NotFound) => Ok(None),
+                        Err(error) => Err(error),
+                    },
+                    || {
+                        use sha2::{Digest, Sha256};
+                        match archived.read_guarded(MAX_SNAPSHOT_BYTES) {
+                            Ok((snapshot, guard)) => Ok(Some((Sha256::digest(&snapshot.bytes).into(), guard))),
+                            Err(StorageError::NotFound) => Ok(None),
+                            Err(error) => Err(error),
+                        }
+                    },
+                    || {
+                        let mut staged = Some(stage_encrypted(parent, active_bytes.encoded())?);
+                        check()?;
+                        let result = host.publish_recovery_retirement(ticket, || {
+                            let active = grant.lock().map_err(|_| StorageError::Unavailable)?;
+                            if !*active {
+                                return Err(StorageError::Unavailable);
+                            }
+                            publish_staged_file(&mut staged, &archive, false)
+                        }).map_err(|_| StorageError::Conflict)?;
+                        if result.is_ok() {
+                            record_effect();
+                        }
+                        result
+                    },
+                    || directory.sync_all().map_err(|_| StorageError::CommitUncertain),
+                    || {
+                        check()?;
+                        host.publish_recovery_retirement(ticket, || {
+                            let granted = grant.lock().map_err(|_| StorageError::Unavailable)?;
+                            if !*granted {
+                                return Err(StorageError::Unavailable);
+                            }
+                            std::fs::remove_file(&active).map_err(|_| StorageError::CommitUncertain)?;
+                            record_effect();
+                            Ok(())
+                        }).map_err(|_| StorageError::Conflict)?
+                    },
+                )
+            },
+            || directory.sync_all().map_err(|_| StorageError::CommitUncertain),
+        )
     }
 }
 
@@ -585,12 +575,12 @@ mod tests {
                 &host,
                 ticket,
                 &destination,
-                record.fingerprint(),
                 &grant,
                 |_| {
                     *grant.lock().unwrap() = false;
                     Ok(())
-                }
+                },
+                || {},
             ),
             Err(StorageError::Unavailable)
         );
@@ -607,9 +597,9 @@ mod tests {
                 &host,
                 ticket,
                 &destination,
-                record.fingerprint(),
                 &grant,
                 |_| Ok(()),
+                || {},
             )
             .unwrap();
         }

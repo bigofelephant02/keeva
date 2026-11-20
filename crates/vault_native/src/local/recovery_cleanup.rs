@@ -2,23 +2,13 @@
 use super::*;
 use crate::api::{BridgeRecoveryCleanupError, BridgeRecoveryCleanupResult};
 use vault_application::recovery_retirement::RecoveryRetirementTicket;
-struct Reservation {
-    host: Arc<CoreHost>,
-    ticket: Option<RecoveryRetirementTicket>,
-}
-impl Drop for Reservation {
-    fn drop(&mut self) {
-        if let Some(ticket) = self.ticket.take() {
-            let _ = self.host.finish_recovery_retirement(ticket);
-        }
-    }
-}
+use crate::recovery_cleanup_flow::{self, Effects, Scope};
 struct Call<'a> {
     reg: &'a Registration,
     ticket: RecoveryRetirementTicket,
     thread: std::thread::ThreadId,
     count: AtomicUsize,
-    published: AtomicBool,
+    effects: &'a Effects,
     result: Mutex<Option<Result<(), Status>>>,
 }
 fn check(call: &Call<'_>) -> Result<(), Status> {
@@ -63,7 +53,7 @@ unsafe extern "C" fn publish_scope(raw: *mut c_void, action: Action, context: *m
                 if !p.call.reg.active.load(Ordering::SeqCst) {
                     return Status::StaleEpoch as u32;
                 }
-                p.call.published.store(true, Ordering::SeqCst);
+                p.call.effects.record();
                 unsafe {
                     p.original.callbacks.publish.expect("validated scope")(
                         p.original.callbacks.context,
@@ -120,29 +110,20 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let (rfd, rfence) = unsafe { scope(r.borrowed())? };
     let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
     let store = recovery.bind(rfd, &rfence).map_err(storage)?;
-    let fingerprint = match store.read() {
-        Ok(blob) => {
-            require_saved_recovery(&blob, id, &before.bytes)?;
-            Some(blob.fingerprint())
-        }
-        Err(StorageError::NotFound) => None,
-        Err(e) => return Err(rfence.error(storage(e))),
-    };
-    original.settle_published(&file, &call.reg.name, &before.bytes).map_err(storage)?;
-    if original.read(&file, &call.reg.name).map_err(storage)?.bytes != before.bytes {
-        return Err(Status::Conflict);
-    }
-    if fingerprint.is_none() && !matches!(store.read(), Err(StorageError::NotFound)) {
-        return Err(Status::Conflict);
-    }
-    if let Some(fingerprint) = fingerprint {
-        store
-            .retire(fingerprint)
-            .map_err(|e| rfence.error(storage(e)))?;
-    }
-    if original.read(&file, &call.reg.name).map_err(storage)?.bytes != before.bytes {
-        return Err(Status::Conflict);
-    }
+    vault_application::recovery_retirement::retire_saved_record(
+        id,
+        &before.bytes,
+        || store.read(),
+        || original.settle_published(&file, &call.reg.name, &before.bytes),
+        || {
+            if original.read(&file, &call.reg.name)?.bytes != before.bytes {
+                return Err(StorageError::Conflict);
+            }
+            Ok(())
+        },
+        |_, fingerprint| store.retire(fingerprint),
+        || Ok(()),
+    ).map_err(|error| rfence.error(storage(error)))?;
     check(call)
 }
 unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlLocalScope) -> u32 {
@@ -170,74 +151,48 @@ pub(crate) fn cleanup(
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        let ticket = reg
-            .host
-            .prepare_recovery_retirement(source, reg.source_epoch, reg.generation)
-            .map_err(Status::from)?;
-        let mut reservation = Reservation {
-            host: reg.host.clone(),
-            ticket: Some(ticket),
-        };
-        let call = Call {
-            reg: &reg,
-            ticket,
-            thread: std::thread::current().id(),
-            count: AtomicUsize::new(0),
-            published: AtomicBool::new(false),
-            result: Mutex::new(None),
-        };
-        let outer = unsafe {
-            reg.port.0.with_scopes.expect("validated provider")(
-                reg.port.0.context,
-                action,
-                std::ptr::from_ref(&call).cast_mut().cast(),
-            )
-        };
-        let result = call.result.lock().map_err(|_| Status::Internal)?.take();
-        let tail = check(&call)
-            .and_then(|()| raw_status(outer))
-            .and_then(|()| {
-                if call.count.load(Ordering::SeqCst) == 1 {
-                    Ok(())
-                } else {
-                    Err(Status::InvalidArgument)
-                }
-            });
-        let outcome = match result {
-            Some(Ok(())) => tail.map_err(|_| Status::CommitUncertain),
-            Some(Err(e)) => Err(e),
-            None => tail.and(Err(Status::InvalidArgument)),
-        };
-        if let Err(e) = outcome {
-            return Err(if call.published.load(Ordering::SeqCst) {
-                Status::CommitUncertain
-            } else {
-                e
-            });
-        }
-        let epoch = reg
-            .host
-            .finish_recovery_retirement(ticket)
-            .map_err(|_| Status::CommitUncertain)?;
-        reservation.ticket = None;
-        Ok(BridgeRecoveryCleanupResult {
-            host: owner,
+        let scope = Scope {
+            owner,
             source,
             registration,
-            source_epoch: epoch,
+            epoch: reg.source_epoch,
+            generation: reg.generation,
+        };
+        recovery_cleanup_flow::run(&reg.host, scope, |ticket, effects| {
+            let call = Call {
+                reg: &reg,
+                ticket,
+                thread: std::thread::current().id(),
+                count: AtomicUsize::new(0),
+                effects,
+                result: Mutex::new(None),
+            };
+            let outer = unsafe {
+                reg.port.0.with_scopes.expect("validated provider")(
+                    reg.port.0.context,
+                    action,
+                    std::ptr::from_ref(&call).cast_mut().cast(),
+                )
+            };
+            let result = call.result.lock().map_err(|_| Status::Internal)?.take();
+            let tail = check(&call)
+                .and_then(|()| raw_status(outer))
+                .and_then(|()| {
+                    if call.count.load(Ordering::SeqCst) == 1 {
+                        Ok(())
+                    } else {
+                        Err(Status::InvalidArgument)
+                    }
+                });
+            match result {
+                Some(Ok(())) => {
+                    effects.record();
+                    tail
+                }
+                Some(Err(error)) => Err(error),
+                None => tail.and(Err(Status::InvalidArgument)),
+            }
         })
     };
-    operation().map_err(|e| match e {
-        Status::InvalidArgument => BridgeRecoveryCleanupError::InvalidArgument,
-        Status::InvalidHandle => BridgeRecoveryCleanupError::InvalidHandle,
-        Status::Locked => BridgeRecoveryCleanupError::Locked,
-        Status::StaleEpoch => BridgeRecoveryCleanupError::StaleEpoch,
-        Status::Conflict => BridgeRecoveryCleanupError::Conflict,
-        Status::NotFound => BridgeRecoveryCleanupError::NotFound,
-        Status::ResourceLimit | Status::BufferTooSmall => BridgeRecoveryCleanupError::ResourceLimit,
-        Status::StorageUnavailable => BridgeRecoveryCleanupError::StorageUnavailable,
-        Status::RecoveryRequired => BridgeRecoveryCleanupError::RecoveryRequired,
-        Status::CommitUncertain => BridgeRecoveryCleanupError::CommitUncertain,
-        _ => BridgeRecoveryCleanupError::Internal,
-    })
+    operation().map_err(recovery_cleanup_flow::cleanup_error)
 }

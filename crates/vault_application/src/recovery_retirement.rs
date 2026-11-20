@@ -144,10 +144,147 @@ impl CoreHost {
     }
 }
 
+/// Retire an already-saved envelope, or prove there is still no active record.
+/// The transport holds any OS leases and verifies the exact envelope before removal.
+pub fn retire_saved_record(
+    source: crate::save::RecoveryId,
+    original: &[u8],
+    read: impl Fn() -> Result<crate::save::RecoveryBlob, crate::storage::StorageError>,
+    settle_original: impl FnOnce() -> Result<(), crate::storage::StorageError>,
+    check_original: impl Fn() -> Result<(), crate::storage::StorageError>,
+    retire: impl FnOnce(crate::save::RecoveryBlob, [u8; 32]) -> Result<(), crate::storage::StorageError>,
+    confirm_absence: impl FnOnce() -> Result<(), crate::storage::StorageError>,
+) -> Result<(), crate::storage::StorageError> {
+    use crate::storage::StorageError;
+    let observed = match read() {
+        Ok(record) => {
+            let fingerprint = record.saved_fingerprint(source, original)?;
+            Some((record, fingerprint))
+        }
+        Err(StorageError::NotFound) => None,
+        Err(error) => return Err(error),
+    };
+    settle_original()?;
+    check_original()?;
+    if let Some((record, fingerprint)) = observed {
+        retire(record, fingerprint)?;
+        return check_original().map_err(|_| StorageError::CommitUncertain);
+    }
+    match read() {
+        Err(StorageError::NotFound) => confirm_absence()?,
+        Ok(_) => return Err(StorageError::Conflict),
+        Err(error) => return Err(error),
+    }
+    check_original()
+}
+
+/// Publish and verify the exact archive before removing an active envelope.
+/// The caller holds the directory lock. The archive witness stays live until
+/// removal and its final sync finish.
+pub fn archive_recovery_record<Identity: Eq, Archive>(
+    expected: [u8; 32],
+    read_active: impl Fn() -> Result<Option<([u8; 32], Identity)>, crate::storage::StorageError>,
+    read_archive: impl Fn() -> Result<Option<([u8; 32], Archive)>, crate::storage::StorageError>,
+    publish_archive: impl FnOnce() -> Result<(), crate::storage::StorageError>,
+    sync: impl Fn() -> Result<(), crate::storage::StorageError>,
+    remove_active: impl FnOnce() -> Result<(), crate::storage::StorageError>,
+) -> Result<(), crate::storage::StorageError> {
+    use crate::storage::StorageError;
+    let active = read_active()?;
+    let archived = read_archive()?;
+    if active.as_ref().is_some_and(|(hash, _)| *hash != expected)
+        || archived.as_ref().is_some_and(|(hash, _)| *hash != expected)
+    {
+        return Err(StorageError::Conflict);
+    }
+    let Some(current) = active else {
+        return if archived.is_some() {
+            sync().map_err(|_| StorageError::CommitUncertain)
+        } else {
+            Err(StorageError::NotFound)
+        };
+    };
+    if archived.is_none() {
+        match publish_archive() {
+            Ok(()) | Err(StorageError::Conflict) => (),
+            Err(error) => return Err(error),
+        }
+    }
+    drop(archived);
+    sync()?;
+    let (hash, _archive_witness) = read_archive()?.ok_or(StorageError::RecoveryRequired)?;
+    if hash != expected || read_active()?.as_ref() != Some(&current) {
+        return Err(StorageError::Conflict);
+    }
+    remove_active().map_err(|_| StorageError::CommitUncertain)?;
+    sync().map_err(|_| StorageError::CommitUncertain)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    #[test]
+    fn archive_readback_must_match_before_removing_active_record() {
+        use crate::storage::StorageError;
+        use std::cell::Cell;
+
+        let expected = [1; 32];
+        for matches in [false, true] {
+            let archive = Cell::new(None);
+            let removed = Cell::new(false);
+            let result = archive_recovery_record(
+                expected,
+                || Ok(Some((expected, ()))),
+                || Ok(archive.get().map(|hash| (hash, ()))),
+                || {
+                    archive.set(Some(if matches { expected } else { [2; 32] }));
+                    Ok(())
+                },
+                || Ok(()),
+                || {
+                    removed.set(true);
+                    Ok(())
+                },
+            );
+            assert_eq!(removed.get(), matches);
+            assert_eq!(result, if matches { Ok(()) } else { Err(StorageError::Conflict) });
+        }
+    }
+
+    #[test]
+    fn absence_must_be_observed_again_before_retirement_succeeds() {
+        use crate::{save::RecoveryId, storage::StorageError};
+        use std::cell::Cell;
+
+        for changes in [false, true] {
+            let reads = Cell::new(0);
+            let confirmed = Cell::new(false);
+            let result = retire_saved_record(
+                RecoveryId::new([1; 32]).unwrap(),
+                b"synthetic",
+                || {
+                    let previous = reads.replace(reads.get() + 1);
+                    if changes && previous == 1 {
+                        Err(StorageError::Conflict)
+                    } else {
+                        Err(StorageError::NotFound)
+                    }
+                },
+                || Ok(()),
+                || Ok(()),
+                |_, _| panic!("no record was observed to retire"),
+                || {
+                    confirmed.set(true);
+                    Ok(())
+                },
+            );
+            assert_eq!(reads.get(), 2);
+            assert_eq!(confirmed.get(), !changes);
+            assert_eq!(result, if changes { Err(StorageError::Conflict) } else { Ok(()) });
+        }
+    }
+
     struct NeverDecode(AtomicUsize);
     impl VaultCodec for NeverDecode {
         fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {

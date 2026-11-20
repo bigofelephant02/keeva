@@ -26,6 +26,8 @@ mod clipboard_policy;
 #[cfg(any(windows, all(unix, feature = "local-product")))]
 mod creation_receipt;
 mod document_entry;
+#[cfg(any(windows, all(unix, feature = "local-product")))]
+mod recovery_cleanup_flow;
 mod recovery_directory;
 #[cfg(any(windows, all(unix, feature = "local-product")))]
 mod recovery_inspection;

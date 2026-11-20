@@ -278,62 +278,47 @@ pub(crate) fn cleanup(
     source: u64,
     registration: u64,
 ) -> Result<crate::api::BridgeRecoveryCleanupResult, crate::api::BridgeRecoveryCleanupError> {
-    use crate::api::{BridgeRecoveryCleanupError as Failure, BridgeRecoveryCleanupResult};
+    use crate::recovery_cleanup_flow::{self, Scope};
     use vault_application::storage::StorageError;
     use vault_storage::windows_recovery::RecoveryDirectory;
 
-    let lease = LEASES
-        .lock()
-        .map_err(|_| Failure::Internal)?
-        .get(&registration)
-        .filter(|lease| lease.owner == owner && lease.source == source && lease.cleanup)
-        .cloned()
-        .ok_or(Failure::InvalidHandle)?;
-    let host = hosts().get(owner).map_err(|_| Failure::InvalidHandle)?;
-    let directory = RecoveryDirectory {
-        directory: &lease.directory,
-        id: lease.id,
+    let operation = || {
+        let lease = LEASES
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .get(&registration)
+            .filter(|lease| lease.owner == owner && lease.source == source && lease.cleanup)
+            .cloned()
+            .ok_or(Status::InvalidHandle)?;
+        let host = hosts().get(owner)?;
+        let directory = RecoveryDirectory {
+            directory: &lease.directory,
+            id: lease.id,
+        };
+        let scope = Scope { owner, source, registration, epoch: lease.epoch, generation: lease.generation };
+        recovery_cleanup_flow::run(&host, scope, |ticket, effects| {
+            directory.retire_saved(
+                &host,
+                ticket,
+                &lease.original,
+                &lease.active,
+                |file| {
+                    crate::document_entry::check_open_file(owner, source, &lease.original, file)
+                        .map_err(|_| StorageError::Conflict)
+                },
+                || effects.record(),
+            ).map_err(|error| match error {
+                StorageError::Conflict | StorageError::ExternalModification => Status::Conflict,
+                StorageError::NotFound => Status::NotFound,
+                StorageError::ResourceLimit => Status::ResourceLimit,
+                StorageError::RecoveryRequired => Status::RecoveryRequired,
+                StorageError::CommitUncertain => Status::CommitUncertain,
+                StorageError::InvalidLocator => Status::InvalidArgument,
+                _ => Status::StorageUnavailable,
+            })
+        })
     };
-    let (record, _) =
-        RecoveryBlob::read(&directory, &lease.id.file_name()).map_err(cleanup_error)?;
-    let ticket = host
-        .prepare_recovery_retirement(source, lease.epoch, lease.generation)
-        .map_err(|error| match error {
-            vault_domain::CoreError::Conflict => Failure::Conflict,
-            _ => Failure::StaleEpoch,
-        })?;
-    let retired = directory.retire_saved(
-        &host,
-        ticket,
-        &lease.original,
-        record.fingerprint(),
-        &lease.active,
-        |file| {
-            crate::document_entry::check_open_file(owner, source, &lease.original, file)
-                .map_err(|_| StorageError::Conflict)
-        },
-    );
-    let epoch = host.finish_recovery_retirement(ticket);
-    retired.map_err(cleanup_error)?;
-    let source_epoch = epoch.map_err(|_| Failure::CommitUncertain)?;
-    return Ok(BridgeRecoveryCleanupResult {
-        host: owner,
-        source,
-        registration,
-        source_epoch,
-    });
-
-    fn cleanup_error(error: StorageError) -> Failure {
-        match error {
-            StorageError::Conflict => Failure::Conflict,
-            StorageError::NotFound => Failure::NotFound,
-            StorageError::ResourceLimit => Failure::ResourceLimit,
-            StorageError::RecoveryRequired => Failure::RecoveryRequired,
-            StorageError::CommitUncertain => Failure::CommitUncertain,
-            StorageError::InvalidLocator => Failure::InvalidArgument,
-            _ => Failure::StorageUnavailable,
-        }
-    }
+    operation().map_err(recovery_cleanup_flow::cleanup_error)
 }
 
 #[cfg(test)]
@@ -455,9 +440,13 @@ mod cleanup_tests {
         let result = cleanup_saved_recovery(owner, source, cleanup).unwrap();
         assert_eq!(result.registration, cleanup);
         assert_eq!(kl_recovery_read_scope_unregister(owner, cleanup), 0);
+        let retry = register(source, true);
+        let repeated = cleanup_saved_recovery(owner, source, retry).unwrap();
+        assert!(repeated.source_epoch > result.source_epoch);
+        assert_eq!(kl_recovery_read_scope_unregister(owner, retry), 0);
         let reading = register(source, false);
         let state = query(owner, source, reading).unwrap();
-        assert_eq!(state.source_epoch, result.source_epoch);
+        assert_eq!(state.source_epoch, repeated.source_epoch);
         assert!(matches!(
             state.disposition,
             crate::api::BridgeRecoveryDisposition::None

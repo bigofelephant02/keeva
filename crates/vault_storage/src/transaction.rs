@@ -645,54 +645,28 @@ impl<D: Directory> Transaction<D> {
             }
         }
         let archive = self.directory.retirement_location(&paths, hash)?;
-        let current = self
-            .directory
-            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp);
-        let archived = self
-            .directory
-            .load(&archive, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp);
-        if current.as_ref().is_some_and(|file| file.hash != hash)
-            || archived.as_ref().is_some_and(|file| file.hash != hash)
-        {
-            return Err(StorageError::Conflict);
-        }
-        let Some(current) = current else {
-            if archived.is_none() {
-                return Err(StorageError::NotFound);
-            }
-            // Retry after an unlink whose directory sync result was lost.
-            return self.directory.sync();
-        };
-        if archived.is_none() {
-            // link is create-only. A crash before unlink retains the active
-            // draft; a crash after unlink retains the already-synced archive.
-            self.directory
-                .link(&paths.target, &archive)
-                .map_err(|error| self.directory.failed_io(error))?;
-        }
-        self.directory.sync()?;
-        let preserved = self
-            .directory
-            .load(&archive, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp)
-            .ok_or(StorageError::RecoveryRequired)?;
-        let checked = self
-            .directory
-            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp)
-            .ok_or(StorageError::Conflict)?;
-        // Creating a hard link changes ctime, so compare identity and content.
-        if preserved.hash != hash
-            || checked.hash != hash
-            || checked.dev != current.dev
-            || checked.inode != current.inode
-        {
-            return Err(StorageError::Conflict);
-        }
-        self.directory.remove(&paths.target).map_err(uncertain)?;
-        self.directory.sync().map_err(uncertain)?;
+        vault_application::recovery_retirement::archive_recovery_record(
+            hash,
+            || {
+                self.directory.load(&paths.target, MAX_SNAPSHOT_BYTES).map(|file| {
+                    // Linking changes ctime, but not this identity or the content hash.
+                    file.map(|file| (file.stamp.hash, (file.stamp.dev, file.stamp.inode)))
+                })
+            },
+            || {
+                self.directory.load(&archive, MAX_SNAPSHOT_BYTES)
+                    .map(|file| file.map(|file| (file.stamp.hash, ())))
+            },
+            || self.directory.link(&paths.target, &archive).map_err(|error| {
+                if error.kind() == io::ErrorKind::AlreadyExists {
+                    StorageError::Conflict
+                } else {
+                    self.directory.failed_io(error)
+                }
+            }),
+            || self.directory.sync(),
+            || self.directory.remove(&paths.target),
+        )?;
         self.observed
             .lock()
             .map_err(|_| StorageError::CommitUncertain)?
