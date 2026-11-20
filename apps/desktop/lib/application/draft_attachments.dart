@@ -89,6 +89,7 @@ Future<T> attachmentHandoff<T>(
       code: 'attachment_unavailable',
       message: switch (error) {
         BridgeReadError.invalidArgument => '无法读取附件信息，请重新选择文件',
+        BridgeReadError.conflict => '已有同名附件待添加。请先移除它，或选择名称不同的文件。',
         BridgeReadError.resourceLimit => '本次编辑添加的附件数量已达上限，请先移除一项待添加的附件。',
         _ => '无法确认附件暂存权限，请重试',
       },

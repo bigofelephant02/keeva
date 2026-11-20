@@ -4341,7 +4341,7 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
   _SyntheticAttachmentHandoff(this.api);
 
   final SyntheticRustApi api;
-  final _tokens = <String>{};
+  final _tokens = <String, String>{};
   bool _retired = false;
 
   FutureOr<bool> Function()? _closeScope;
@@ -4401,18 +4401,24 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     final item = await select();
     if (item == null) return null;
     final live = await current(), token = item.token;
-    if (_tokens.contains(token)) return null;
+    if (_tokens.containsKey(token)) return null;
+    final name = item.name;
     final atCapacity = _tokens.length >= maximum;
+    final duplicateName = _tokens.containsValue(name);
     if (live && !_retired && token != null && token.isNotEmpty &&
-        item.name != null && item.bytes != null && !atCapacity) {
-      _tokens.add(token);
+        name != null && item.bytes != null && !atCapacity && !duplicateName) {
+      _tokens[token] = name;
       return item;
     }
     if (token != null && token.isNotEmpty) {
       await api._enqueueAttachmentCleanup(scope, () async => await discard([token]));
     }
     if (live && !_retired) {
-      throw atCapacity ? frb.BridgeReadError.resourceLimit : frb.BridgeReadError.invalidArgument;
+      if (name == null || item.bytes == null || token == null || token.isEmpty) {
+        throw frb.BridgeReadError.invalidArgument;
+      }
+      if (duplicateName) throw frb.BridgeReadError.conflict;
+      throw frb.BridgeReadError.resourceLimit;
     }
     return null;
   }
@@ -4422,9 +4428,9 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     required String token,
     required FutureOr<bool> Function(List<String>) discard,
   }) async {
-    if (!_tokens.contains(token)) return false;
+    if (!_tokens.containsKey(token)) return false;
     if (!await discard([token])) throw frb.BridgeReadError.storageUnavailable;
-    return _tokens.remove(token);
+    return _tokens.remove(token) != null;
   }
 
   @override
@@ -4432,7 +4438,7 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     required String token,
     required FutureOr<BigInt?> Function() apply,
   }) async {
-    if (!_tokens.contains(token)) return null;
+    if (!_tokens.containsKey(token)) return null;
     final result = await apply();
     if (result != null) _tokens.remove(token);
     return result;
@@ -4447,7 +4453,7 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
   }) async {
     if (_retired) return;
     _retired = true;
-    final tokens = consumed ? <String>[] : _tokens.toList();
+    final tokens = consumed ? <String>[] : _tokens.keys.toList();
     _tokens.clear();
     final release = _closeScope ?? close;
     _closeScope = null;

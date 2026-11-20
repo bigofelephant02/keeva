@@ -4,7 +4,7 @@ use crate::api::{
 };
 use futures::{future::BoxFuture, lock::Mutex as AsyncMutex};
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     sync::{Arc, Mutex},
 };
 
@@ -22,7 +22,7 @@ pub(crate) enum Admission {
 
 #[derive(Default)]
 pub(crate) struct Owner {
-    tokens: BTreeSet<String>,
+    tokens: BTreeMap<String, String>,
     scope: Option<Scope>,
     retired: bool,
     pub(crate) scope_close: Option<Close>,
@@ -41,16 +41,22 @@ impl Owner {
         let Some(token) = item.token.as_ref().filter(|token| !token.is_empty()) else {
             return Admission::Rejected(BridgeReadError::InvalidArgument);
         };
-        if self.tokens.contains(token) {
+        if self.tokens.contains_key(token) {
             return Admission::Duplicate;
         }
-        if self.retired || !live || item.name.is_none() || item.bytes.is_none() {
+        let Some(name) = &item.name else {
             return Admission::Rejected(BridgeReadError::InvalidArgument);
+        };
+        if self.retired || !live || item.bytes.is_none() {
+            return Admission::Rejected(BridgeReadError::InvalidArgument);
+        }
+        if self.tokens.values().any(|pending| pending == name) {
+            return Admission::Rejected(BridgeReadError::Conflict);
         }
         if let Err(error) = self.check_pick_capacity() {
             return Admission::Rejected(error);
         }
-        self.tokens.insert(token.clone());
+        self.tokens.insert(token.clone(), name.clone());
         Admission::Accepted
     }
 
@@ -62,7 +68,7 @@ impl Owner {
     }
 
     pub(crate) fn owns(&self, token: &str) -> bool {
-        !self.retired && self.tokens.contains(token)
+        !self.retired && self.tokens.contains_key(token)
     }
 
     pub(crate) fn is_retired(&self) -> bool {
@@ -70,7 +76,7 @@ impl Owner {
     }
 
     pub(crate) fn transfer(&mut self, token: &str) -> bool {
-        self.tokens.remove(token)
+        self.tokens.remove(token).is_some()
     }
 
     pub(crate) fn retire(&mut self, consumed: bool) -> Option<Vec<String>> {
@@ -81,7 +87,7 @@ impl Owner {
         Some(if consumed {
             Vec::new()
         } else {
-            tokens.into_iter().collect()
+            tokens.into_keys().collect()
         })
     }
 }
@@ -302,9 +308,30 @@ mod tests {
     }
 
     #[test]
-    fn retirement_rejects_late_results_and_only_releases_unconsumed_tokens() {
+    fn duplicate_attachment_name_preserves_the_first_token_until_removed() {
         let attachment = |token: &str| BridgeStagedAttachment {
             name: Some("synthetic.bin".into()),
+            bytes: Some(0),
+            token: Some(token.into()),
+        };
+        let mut owner = Owner::default();
+        assert!(matches!(owner.admit(&attachment("first"), true), Admission::Accepted));
+        assert!(matches!(owner.admit(&attachment("first"), true), Admission::Duplicate));
+        assert!(matches!(
+            owner.admit(&attachment("second"), true),
+            Admission::Rejected(BridgeReadError::Conflict)
+        ));
+        assert!(owner.owns("first"));
+        assert!(!owner.owns("second"));
+        assert!(owner.transfer("first"));
+        assert!(matches!(owner.admit(&attachment("replacement"), true), Admission::Accepted));
+        assert_eq!(owner.retire(false), Some(vec!["replacement".into()]));
+    }
+
+    #[test]
+    fn retirement_rejects_late_results_and_only_releases_unconsumed_tokens() {
+        let attachment = |token: &str| BridgeStagedAttachment {
+            name: Some(format!("synthetic-{token}.bin")),
             bytes: Some(0),
             token: Some(token.into()),
         };

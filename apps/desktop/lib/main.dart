@@ -1962,7 +1962,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       if (staging == null) {
         throw PlatformException(code: 'attachment_unavailable', message: '无法添加附件');
       }
-      await draftAttachmentsController.pick(instance, isCurrent: currentDraft);
+      final added = await draftAttachmentsController.pick(instance, isCurrent: currentDraft);
+      if (added && currentDraft()) setState(() => workspaceError = null);
     } on PlatformException catch (e) {
       if (currentDraft()) setState(() => workspaceError = e.message ?? '无法添加附件');
     } finally {
@@ -1982,11 +1983,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         draftLifecycleController.accepts(instance);
     setState(() => selectingWorkspaceAttachment = true);
     try {
-      await draftAttachmentsController.remove(
+      final removed = await draftAttachmentsController.remove(
         instance,
         attachmentToken,
         isCurrent: currentDraft,
       );
+      if (removed && currentDraft()) setState(() => workspaceError = null);
     } on PlatformException catch (e) {
       if (currentDraft()) {
         setState(() => workspaceError = e.message ?? '无法移除暂存附件，请重试');
