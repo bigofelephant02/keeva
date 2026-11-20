@@ -5,7 +5,7 @@ import '../src/rust/api.dart' as core;
 import 'draft_submission.dart';
 import 'accepted_mutation_save.dart';
 
-enum DraftSaveResult { saved, revoked }
+enum DraftSaveResult { saved, unchanged, revoked }
 
 typedef DraftSaveFailureKind = core.BridgeMutationFailureKind;
 DraftSaveFailureKind classifyDraftSaveFailure(
@@ -33,19 +33,23 @@ class DraftSaveCoordinator {
     required DraftSubmission submission,
     required AcceptedMutationSaveCoordinator receipt,
     required bool Function() isCurrent,
-    required Future<int> Function(DraftSubmission) accept,
+    required Future<int?> Function(DraftSubmission) accept,
     required Future<void> Function(int) save,
     required void Function(int) onAccepted,
   }) async {
     if (!isCurrent()) return DraftSaveResult.revoked;
-    final saved = await receipt.run(
+    var unchanged = false;
+    final completed = await receipt.run(
       isCurrent: isCurrent,
-      execute: () => accept(submission),
+      execute: () async {
+        final revision = await accept(submission);
+        unchanged = revision == null;
+        return revision;
+      },
       save: save,
       onAccepted: onAccepted,
     );
-    return saved && isCurrent()
-        ? DraftSaveResult.saved
-        : DraftSaveResult.revoked;
+    if (!completed || !isCurrent()) return DraftSaveResult.revoked;
+    return unchanged ? DraftSaveResult.unchanged : DraftSaveResult.saved;
   }
 }

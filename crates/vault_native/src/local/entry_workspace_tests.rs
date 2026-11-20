@@ -96,6 +96,47 @@ pub(super) fn commit_staged_attachment(
     .map(|result| result.state)
 }
 
+#[test]
+fn unchanged_draft_at_its_exact_revision_never_borrows_a_writer() {
+    use std::future::ready;
+    let f = fixture();
+    let request = f.request();
+    let read = |revision| futures::executor::block_on(run_draft_workspace_commit(
+        BridgeEditingSessionIdentity {
+            host: request.host_handle,
+            session: request.session_handle,
+            epoch: request.epoch,
+        },
+        revision,
+        BridgeDraftWorkspaceSubmission {
+            id: Some(id(&f)),
+            fields: vec![BridgeDraftMutationField {
+                name: "Title".into(),
+                original_name: Some("Title".into()),
+                value: "synthetic original".into(),
+                protected: false,
+                remove: false,
+            }],
+            ..Default::default()
+        },
+        None,
+        None,
+        |_| panic!("unchanged draft requested authorization"),
+        |_, _| panic!("unchanged draft adopted a grant"),
+        |_, _| panic!("unchanged draft retired a grant"),
+        || panic!("unchanged draft opened a writer scope"),
+        || panic!("unchanged draft closed a writer scope"),
+        || Box::pin(ready(true)),
+    ));
+    let base = revision(&f);
+    let unchanged = read(base);
+    assert!(unchanged.unchanged && unchanged.receipt.is_none());
+    assert_eq!(revision(&f), base);
+    let stale = read(base + 1);
+    assert!(!stale.unchanged);
+    assert_eq!(stale.grant_error, Some(BridgeWorkspaceGrantError::Conflict));
+}
+
 fn save(f: &Fixture, n: u64) {
     crate::api::safe_save(
         f.request(),

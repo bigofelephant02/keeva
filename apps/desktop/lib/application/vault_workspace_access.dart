@@ -699,21 +699,20 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     );
   }
 
-  Future<WorkspaceCommitReceipt> commitDraft(
+  Future<WorkspaceCommitReceipt?> commitDraft(
     int revision,
     DraftSubmission submission, {
     required bool Function() isSelected,
     DraftAttachmentGrant? attachmentGrant,
     void Function(WorkspaceCommitReceipt)? onCommitted,
   }) async {
-    final access = _requireWriteAccess();
     bool current() => active && isSelected();
     if (!current()) throw PlatformException(code: 'core_4', message: '编辑操作已失效');
     return commitEntryWorkspace(
       session,
       revision,
       submission,
-      access: attachmentGrant?.writer ?? access(),
+      access: () => attachmentGrant?.writer ?? _newWriter(),
       retainedScope: attachmentGrant?.scope,
       editingGrant: editingGrant,
       onCommitted: onCommitted,
@@ -749,7 +748,7 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
             });
           },
         );
-        return committed.revision;
+        return committed?.revision;
       },
       save: saveRevision,
       onAccepted: onAccepted,

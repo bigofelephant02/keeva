@@ -81,9 +81,31 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() current,
   }) async {
-    if (!await current()) return const frb.BridgeDraftCommitResult(grantError: frb.BridgeWorkspaceGrantError.revoked);
+    if (!await current()) return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.revoked);
+    final plan = await planSyntheticDraft(session, revision, draft);
+    if (!await current()) {
+      return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.revoked);
+    }
+    if (plan.failure != null) {
+      return frb.BridgeDraftCommitResult(unchanged: false, failure: plan.failure);
+    }
+    final workspace = plan.workspace;
+    if (workspace == null) {
+      try {
+        await crateApiQueryCleanSessionWriteState(
+          hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+          expectedRevision: revision, requireWriter: false,
+        );
+      } on frb.BridgeReadError {
+        return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.conflict);
+      }
+      return const frb.BridgeDraftCommitResult(unchanged: true);
+    }
     if (draft.attachmentTokens.isNotEmpty && retained == null) {
-      return const frb.BridgeDraftCommitResult(failure: 'attachment_unavailable');
+      return const frb.BridgeDraftCommitResult(unchanged: false, failure: 'attachment_unavailable');
+    }
+    if (crateApiSessionSaveConflicted(host: session.host, session: session.session, epoch: session.epoch)) {
+      return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.externalModification);
     }
     try {
       await crateApiPrepareWorkspaceMutation(
@@ -92,69 +114,109 @@ class SyntheticRustApi implements RustLibApi {
         selectGrant: selectGrant, adoptGrant: adoptGrant, closeGrant: closeGrant, isCurrent: current,
       );
     } on frb.BridgeWorkspaceGrantError catch (error) {
-      return frb.BridgeDraftCommitResult(grantError: error);
+      return frb.BridgeDraftCommitResult(unchanged: false, grantError: error);
     }
     try {
       await _retryAttachmentRetirements(frb.BridgeAttachmentRetirementScope(
         host: session.host, session: session.session, epoch: session.epoch,
       ));
     } on frb.BridgeReadError {
-      return const frb.BridgeDraftCommitResult(failure: 'attachment_unavailable');
+      return const frb.BridgeDraftCommitResult(unchanged: false, failure: 'attachment_unavailable');
     }
     try {
       final scope = retained != null ? frb.BridgeSaveScopeReply(request: retained) : await open();
-      if (!await current()) return const frb.BridgeDraftCommitResult(grantError: frb.BridgeWorkspaceGrantError.revoked);
-      if (scope.request == null) return frb.BridgeDraftCommitResult(failure: scope.failure ?? 'save_scope_invalid');
-      final receipt = await _commitWorkspaceDraft(request: scope.request!, expectedRevision: revision, draft: draft);
-      return frb.BridgeDraftCommitResult(receipt: receipt);
+      if (!await current()) return const frb.BridgeDraftCommitResult(unchanged: false, grantError: frb.BridgeWorkspaceGrantError.revoked);
+      if (scope.request == null) return frb.BridgeDraftCommitResult(unchanged: false, failure: scope.failure ?? 'save_scope_invalid');
+      final receipt = await crateApiCommitEntryWorkspace(request: scope.request!, expectedRevision: revision, workspace: workspace);
+      return frb.BridgeDraftCommitResult(unchanged: false, receipt: receipt);
     } on frb.BridgeSaveError catch (error) {
-      return frb.BridgeDraftCommitResult(saveError: error);
+      return frb.BridgeDraftCommitResult(unchanged: false, saveError: error);
     } finally {
       if (retained == null) await close();
     }
   }
 
-  Future<frb.BridgeEntryWorkspaceResult> _commitWorkspaceDraft({
-    required frb.BridgeSafeSaveRequest request,
-    required BigInt expectedRevision,
-    required frb.BridgeDraftWorkspaceSubmission draft,
-  }) {
-    final id = draft.id, group = draft.group, rootGroup = draft.rootGroup;
-    final tags = draft.tags, fields = draft.fields;
-    final groupChanged = draft.groupChanged, tagsChanged = draft.tagsChanged;
-    final attachmentTokens = draft.attachmentTokens, removedAttachments = draft.removedAttachments;
-    final result = <frb.BridgeEntryFieldInput>[];
+  Future<({frb.BridgeEntryWorkspace? workspace, String? failure})> planSyntheticDraft(
+    frb.BridgeEditingSessionIdentity session,
+    BigInt revision,
+    frb.BridgeDraftWorkspaceSubmission draft,
+  ) async {
+    final id = draft.id;
     final creating = id == null;
-    for (final field in fields) {
-      if (creating && field.remove) continue;
+    final base = id == null ? null : await crateApiQueryEntryDetail(
+      hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch, entryId: id,
+    );
+    if (base != null && base.revision != revision) return (workspace: null, failure: 'core_10');
+    final baseFields = {for (final field in base?.fields ?? <frb.BridgeEntryField>[]) field.name: field};
+    final fields = <frb.BridgeEntryFieldInput>[];
+    var tooLong = false, titleRequired = false;
+    for (final field in draft.fields) {
       final old = field.originalName;
-      final renamed = !creating && old != null && old != field.name;
-      if (renamed) {
-        result.add(frb.BridgeEntryFieldInput(name: old, value: '', remove: true));
+      final stored = creating ? null : baseFields[old];
+      if (stored == null && field.remove) continue;
+      if (!field.remove) {
+        final check = crateApiCheckDraftField(
+          name: field.name, bytes: utf8.encode(field.value).length,
+          blank: field.value.trim().isEmpty, isNew: stored == null,
+        );
+        tooLong |= check == frb.BridgeDraftFieldCheck.tooLong;
+        titleRequired |= check == frb.BridgeDraftFieldCheck.titleRequired;
+        if (!creating && check == frb.BridgeDraftFieldCheck.omit) continue;
       }
-      if (renamed && field.remove) continue;
-      result.add(frb.BridgeEntryFieldInput(
+      final renamed = !creating && old != null && old != field.name;
+      final protectionChanged = stored != null && field.protected != stored.protected;
+      if (id != null && stored != null && !renamed && !field.remove && !protectionChanged) {
+        final value = await crateApiQueryEntryField(
+          hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch,
+          entryId: id, fieldName: field.name, expectedRevision: revision,
+        );
+        if (value.value == field.value) continue;
+      }
+      if (renamed) {
+        fields.add(frb.BridgeEntryFieldInput(name: old, value: '', remove: true));
+        if (field.remove) continue;
+      }
+      fields.add(frb.BridgeEntryFieldInput(
         name: field.name,
         value: field.remove ? '' : field.value,
         protected: field.remove || (creating && !field.protected)
             ? null
-            : creating || old == null || renamed || field.protected != field.originalProtected
+            : creating || stored == null || renamed || protectionChanged
             ? field.protected
             : null,
         remove: field.remove,
       ));
     }
-    return crateApiCommitEntryWorkspace(
-      request: request,
-      expectedRevision: expectedRevision,
+    var group = draft.group;
+    List<String>? tags = draft.tags;
+    if (base != null) {
+      if (group == null && base.location != null) {
+        final page = await crateApiQueryGroupPage(
+          hostHandle: session.host, sessionHandle: session.session, epoch: session.epoch, offset: BigInt.zero,
+        );
+        group = page.groups.where((group) => group.parent == null).firstOrNull?.id;
+      }
+      if (group == base.location?.group) group = null;
+      final originalTags = base.tags.toSet().toList();
+      if (draft.tags.length == originalTags.length &&
+          Iterable<int>.generate(draft.tags.length).every((index) => draft.tags[index] == originalTags[index])) {
+        tags = null;
+      }
+      if (fields.isEmpty && group == null && tags == null &&
+          draft.attachmentTokens.isEmpty && draft.removedAttachments.isEmpty) {
+        return (workspace: null, failure: null);
+      }
+    }
+    if (tooLong) return (workspace: null, failure: 'draft_field_too_long');
+    if (titleRequired || creating && !fields.any((field) => field.name == 'Title')) {
+      return (workspace: null, failure: 'draft_title_required');
+    }
+    return (
       workspace: frb.BridgeEntryWorkspace(
-        id: id,
-        group: creating ? group : groupChanged ? group ?? rootGroup : null,
-        tags: creating || tagsChanged ? tags : null,
-        fields: result,
-        attachmentTokens: attachmentTokens,
-        removeAttachments: removedAttachments,
+        id: id, group: group, tags: tags, fields: fields,
+        attachmentTokens: draft.attachmentTokens, removeAttachments: draft.removedAttachments,
       ),
+      failure: null,
     );
   }
 
@@ -4176,7 +4238,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
           }
           failure ??= 'save_scope_unavailable';
         }
-        return frb.BridgeMutationExecution(revision: revision, failure: failure);
+        return frb.BridgeMutationExecution(unchanged: false, revision: revision, failure: failure);
       },
       save: save,
       accepted: accepted,
@@ -4206,6 +4268,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         recordFailure(code: result.failure!);
         return false;
       }
+      if (result.unchanged && result.revision == null) return await isCurrent();
       if (result.revision == null) {
         recordFailure(code: 'mutation_unconfirmed');
         return false;

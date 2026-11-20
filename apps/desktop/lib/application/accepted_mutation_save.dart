@@ -58,7 +58,7 @@ class AcceptedMutationSaveCoordinator {
 
   Future<bool> run({
     required bool Function() isCurrent,
-    required Future<int> Function() execute,
+    required Future<int?> Function() execute,
     required Future<void> Function(int) save,
     void Function(int)? onAccepted,
     bool staged = false,
@@ -67,11 +67,16 @@ class AcceptedMutationSaveCoordinator {
     StackTrace? trace;
     Future<BridgeMutationExecution> submit() async {
       try {
-        return BridgeMutationExecution(revision: BigInt.from(await execute()));
+        final revision = await execute();
+        return BridgeMutationExecution(
+          unchanged: revision == null,
+          revision: revision == null ? null : BigInt.from(revision),
+        );
       } catch (error, stack) {
         failure = error;
         trace = stack;
         return BridgeMutationExecution(
+          unchanged: false,
           failure: error is PlatformException
               ? error.code
               : error is UnimplementedError

@@ -1078,7 +1078,6 @@ pub struct BridgeDraftMutationField {
     pub original_name: Option<String>,
     pub value: String,
     pub protected: bool,
-    pub original_protected: bool,
     pub remove: bool,
 }
 
@@ -1092,11 +1091,8 @@ impl zeroize::Zeroize for BridgeDraftMutationField {
 pub struct BridgeDraftWorkspaceSubmission {
     pub id: Option<String>,
     pub group: Option<String>,
-    pub root_group: Option<String>,
     pub tags: Vec<String>,
     pub fields: Vec<BridgeDraftMutationField>,
-    pub group_changed: bool,
-    pub tags_changed: bool,
     pub attachment_tokens: Vec<String>,
     pub removed_attachments: Vec<String>,
 }
@@ -1110,6 +1106,7 @@ impl zeroize::Zeroize for BridgeDraftWorkspaceSubmission {
 }
 
 pub struct BridgeDraftCommitResult {
+    pub unchanged: bool,
     pub receipt: Option<BridgeEntryWorkspaceResult>,
     pub save_error: Option<BridgeSaveError>,
     pub grant_error: Option<BridgeWorkspaceGrantError>,
@@ -1130,22 +1127,59 @@ pub async fn run_draft_workspace_commit(
     close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeDraftCommitResult {
-    let mut draft = zeroize::Zeroizing::new(draft);
     let mut result = BridgeDraftCommitResult {
+        unchanged: false,
         receipt: None,
         save_error: None,
         grant_error: None,
         failure: None,
     };
+    let draft = zeroize::Zeroizing::new(draft);
     if !current().await {
         result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
         return result;
     }
-    if !draft.attachment_tokens.is_empty() && retained.is_none() {
+    let (host, session, epoch) = (session.host, session.session, session.epoch);
+    let token = vault_application::SessionToken { handle: session, epoch };
+    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let planned = super::draft_submission::plan(host, token, revision, draft);
+    if !current().await || !crate::attachment_handoff::live(&retirement) {
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+        return result;
+    }
+    let mut workspace = match planned {
+        Ok(Some(workspace)) => workspace,
+        Ok(None) => {
+            match query_clean_session_write_state(host, session, epoch, Some(revision), false) {
+                Ok(_) => result.unchanged = true,
+                Err(issue) => result.grant_error = Some(issue.into()),
+            }
+            return result;
+        }
+        Err(super::draft_submission::Error::Read(issue)) => {
+            result.grant_error = Some(issue.into());
+            return result;
+        }
+        Err(super::draft_submission::Error::Validation(code)) => {
+            result.failure = Some(code.into());
+            return result;
+        }
+    };
+    if !workspace.attachment_tokens.is_empty() && retained.is_none() {
         result.failure = Some("attachment_unavailable".into());
         return result;
     }
-    let (host, session, epoch) = (session.host, session.session, session.epoch);
+    match session_save_conflicted(host, session, epoch) {
+        Ok(false) => (),
+        Ok(true) => {
+            result.grant_error = Some(BridgeWorkspaceGrantError::ExternalModification);
+            return result;
+        }
+        Err(issue) => {
+            result.grant_error = Some(issue.into());
+            return result;
+        }
+    }
     if let Err(issue) = prepare_workspace_mutation(
         host,
         session,
@@ -1163,11 +1197,6 @@ pub async fn run_draft_workspace_commit(
         result.grant_error = Some(issue);
         return result;
     }
-    let retirement = BridgeAttachmentRetirementScope {
-        host,
-        session,
-        epoch,
-    };
     if crate::attachment_handoff::retry(retirement).await.is_err() {
         result.failure = Some("attachment_unavailable".into());
         return result;
@@ -1192,7 +1221,7 @@ pub async fn run_draft_workspace_commit(
             && request.writer != 0
             && request.registration != 0
     }) {
-        match commit_workspace_draft(request, revision, std::mem::take(&mut *draft)) {
+        match commit_entry_workspace(request, revision, std::mem::take(&mut *workspace)) {
             Ok(receipt) => result.receipt = Some(receipt),
             Err(issue) => result.save_error = Some(issue),
         }
@@ -1207,90 +1236,14 @@ pub async fn run_draft_workspace_commit(
             .failure
             .get_or_insert_with(|| "save_scope_unavailable".into());
     }
+    if !current().await || !crate::attachment_handoff::live(&retirement) {
+        result.receipt = None;
+        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+    }
     result
 }
 
-fn commit_workspace_draft(
-    request: BridgeSafeSaveRequest,
-    expected_revision: u64,
-    draft: BridgeDraftWorkspaceSubmission,
-) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
-    commit_entry_workspace(
-        request,
-        expected_revision,
-        prepare_workspace_submission(draft),
-    )
-}
-
-fn prepare_workspace_submission(draft: BridgeDraftWorkspaceSubmission) -> BridgeEntryWorkspace {
-    let BridgeDraftWorkspaceSubmission {
-        id,
-        group,
-        root_group,
-        tags,
-        fields,
-        group_changed,
-        tags_changed,
-        attachment_tokens,
-        removed_attachments,
-    } = draft;
-    let creating = id.is_none();
-    let mut input = zeroize::Zeroizing::new(fields);
-    let mut fields = Vec::new();
-    for field in input.iter_mut() {
-        if creating && field.remove {
-            continue;
-        }
-        let original = field.original_name.take();
-        let renamed = !creating && original.as_deref().is_some_and(|name| name != field.name);
-        let is_new = original.is_none();
-        let named_new = is_new || renamed;
-        if renamed && let Some(name) = original {
-            fields.push(BridgeEntryFieldInput {
-                name,
-                value: String::new(),
-                protected: None,
-                remove: true,
-            });
-        }
-        if field.remove && renamed {
-            continue;
-        }
-        let protected = if field.remove || creating && !field.protected {
-            None
-        } else if creating || named_new || field.protected != field.original_protected {
-            Some(field.protected)
-        } else {
-            None
-        };
-        fields.push(BridgeEntryFieldInput {
-            name: std::mem::take(&mut field.name),
-            value: if field.remove {
-                String::new()
-            } else {
-                std::mem::take(&mut field.value)
-            },
-            protected,
-            remove: field.remove,
-        });
-    }
-    let group = if creating {
-        group
-    } else if group_changed {
-        group.or(root_group)
-    } else {
-        None
-    };
-    BridgeEntryWorkspace {
-        id,
-        group,
-        tags: (creating || tags_changed).then_some(tags),
-        fields,
-        remove_attachments: removed_attachments,
-        attachment_tokens,
-    }
-}
-
+#[derive(Default)]
 pub struct BridgeEntryWorkspace {
     pub id: Option<String>,
     pub group: Option<String>,
@@ -5639,6 +5592,7 @@ pub async fn run_save_handoff(
 }
 
 pub struct BridgeMutationExecution {
+    pub unchanged: bool,
     pub revision: Option<u64>,
     pub failure: Option<String>,
 }
@@ -5861,9 +5815,9 @@ impl BridgeMutationCoordinator {
                     if self.receipt.record(revision) && is_current().await {
                         accepted(revision).await;
                     }
-                    BridgeMutationExecution { revision: Some(revision), failure: None }
+                    BridgeMutationExecution { unchanged: false, revision: Some(revision), failure: None }
                 }
-                Err(code) => BridgeMutationExecution { revision: None, failure: Some(code) },
+                Err(code) => BridgeMutationExecution { unchanged: false, revision: None, failure: Some(code) },
             };
             if !close().await {
                 let pending_close = close.clone();

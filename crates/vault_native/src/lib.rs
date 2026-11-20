@@ -54,6 +54,7 @@ mod attachment_handoff;
 mod attachment_stage_store;
 mod attachments;
 mod document_source_handoff;
+mod draft_submission;
 #[cfg(all(unix, feature = "local-product"))]
 pub mod enrollment_namespace;
 #[cfg(any(

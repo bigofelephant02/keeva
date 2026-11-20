@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `commit_workspace_draft`, `failed`, `intents`, `lock_state`, `prepare_workspace_submission`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `validate_editor_base_revision`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `failed`, `intents`, `lock_state`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `validate_editor_base_revision`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -2673,12 +2673,14 @@ class BridgeDocumentSource {
 }
 
 class BridgeDraftCommitResult {
+  final bool unchanged;
   final BridgeEntryWorkspaceResult? receipt;
   final BridgeSaveError? saveError;
   final BridgeWorkspaceGrantError? grantError;
   final String? failure;
 
   const BridgeDraftCommitResult({
+    required this.unchanged,
     this.receipt,
     this.saveError,
     this.grantError,
@@ -2687,6 +2689,7 @@ class BridgeDraftCommitResult {
 
   @override
   int get hashCode =>
+      unchanged.hashCode ^
       receipt.hashCode ^
       saveError.hashCode ^
       grantError.hashCode ^
@@ -2697,6 +2700,7 @@ class BridgeDraftCommitResult {
       identical(this, other) ||
       other is BridgeDraftCommitResult &&
           runtimeType == other.runtimeType &&
+          unchanged == other.unchanged &&
           receipt == other.receipt &&
           saveError == other.saveError &&
           grantError == other.grantError &&
@@ -2710,7 +2714,6 @@ class BridgeDraftMutationField {
   final String? originalName;
   final String value;
   final bool protected;
-  final bool originalProtected;
   final bool remove;
 
   const BridgeDraftMutationField({
@@ -2718,7 +2721,6 @@ class BridgeDraftMutationField {
     this.originalName,
     required this.value,
     required this.protected,
-    required this.originalProtected,
     required this.remove,
   });
 
@@ -2728,7 +2730,6 @@ class BridgeDraftMutationField {
       originalName.hashCode ^
       value.hashCode ^
       protected.hashCode ^
-      originalProtected.hashCode ^
       remove.hashCode;
 
   @override
@@ -2740,29 +2741,22 @@ class BridgeDraftMutationField {
           originalName == other.originalName &&
           value == other.value &&
           protected == other.protected &&
-          originalProtected == other.originalProtected &&
           remove == other.remove;
 }
 
 class BridgeDraftWorkspaceSubmission {
   final String? id;
   final String? group;
-  final String? rootGroup;
   final List<String> tags;
   final List<BridgeDraftMutationField> fields;
-  final bool groupChanged;
-  final bool tagsChanged;
   final List<String> attachmentTokens;
   final List<String> removedAttachments;
 
   const BridgeDraftWorkspaceSubmission({
     this.id,
     this.group,
-    this.rootGroup,
     required this.tags,
     required this.fields,
-    required this.groupChanged,
-    required this.tagsChanged,
     required this.attachmentTokens,
     required this.removedAttachments,
   });
@@ -2774,11 +2768,8 @@ class BridgeDraftWorkspaceSubmission {
   int get hashCode =>
       id.hashCode ^
       group.hashCode ^
-      rootGroup.hashCode ^
       tags.hashCode ^
       fields.hashCode ^
-      groupChanged.hashCode ^
-      tagsChanged.hashCode ^
       attachmentTokens.hashCode ^
       removedAttachments.hashCode;
 
@@ -2789,11 +2780,8 @@ class BridgeDraftWorkspaceSubmission {
           runtimeType == other.runtimeType &&
           id == other.id &&
           group == other.group &&
-          rootGroup == other.rootGroup &&
           tags == other.tags &&
           fields == other.fields &&
-          groupChanged == other.groupChanged &&
-          tagsChanged == other.tagsChanged &&
           attachmentTokens == other.attachmentTokens &&
           removedAttachments == other.removedAttachments;
 }
@@ -3360,6 +3348,9 @@ class BridgeEntryWorkspace {
     required this.removeAttachments,
     required this.attachmentTokens,
   });
+
+  static Future<BridgeEntryWorkspace> default_() =>
+      RustLib.instance.api.crateApiBridgeEntryWorkspaceDefault();
 
   @override
   int get hashCode =>
@@ -3939,19 +3930,25 @@ class BridgeMoveGroup {
 }
 
 class BridgeMutationExecution {
+  final bool unchanged;
   final BigInt? revision;
   final String? failure;
 
-  const BridgeMutationExecution({this.revision, this.failure});
+  const BridgeMutationExecution({
+    required this.unchanged,
+    this.revision,
+    this.failure,
+  });
 
   @override
-  int get hashCode => revision.hashCode ^ failure.hashCode;
+  int get hashCode => unchanged.hashCode ^ revision.hashCode ^ failure.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is BridgeMutationExecution &&
           runtimeType == other.runtimeType &&
+          unchanged == other.unchanged &&
           revision == other.revision &&
           failure == other.failure;
 }

@@ -32,12 +32,7 @@ DraftSubmission submission({bool otp = false}) => DraftSubmission(
     template: EntryTemplate.login,
     tags: [],
   ),
-  creating: false,
   id: 'synthetic',
-  revision: 1,
-  initialGroup: 'root',
-  initialTags: [],
-  rootGroup: 'root',
   attachmentTokens: [],
   removedAttachments: [],
 );

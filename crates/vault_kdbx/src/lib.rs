@@ -668,6 +668,11 @@ impl VaultDocument for KdbxDocument {
         }
         Ok(value.clone())
     }
+    fn field_matches(&self, id: &str, name: &str, proposed: &str) -> Result<bool, CoreError> {
+        let entry = self.selected_entry(id)?;
+        let stored = entry.fields.get(name).ok_or(CoreError::NotFound)?.get();
+        Ok(stored.as_str() == proposed)
+    }
     fn search(
         &self,
         query: &str,

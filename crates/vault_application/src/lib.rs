@@ -3,6 +3,7 @@
 
 #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
 pub mod save;
+pub mod entry_draft;
 
 #[cfg(feature = "local-write")]
 pub mod creation;
@@ -302,6 +303,10 @@ pub trait VaultDocument: Send {
     }
     fn field_value(&self, _id: &str, _field: &str) -> Result<String, CoreError> {
         Err(CoreError::UnsupportedFormat)
+    }
+    fn field_matches(&self, id: &str, name: &str, proposed: &str) -> Result<bool, CoreError> {
+        let stored = zeroize::Zeroizing::new(self.field_value(id, name)?);
+        Ok(stored.as_str() == proposed)
     }
     fn entries_by_tag(
         &self,

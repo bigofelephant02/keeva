@@ -612,8 +612,22 @@ class _WorkspaceSaveCore extends _EditingCore {
     epoch: epoch,
     revision: BigInt.from(saves),
     id: entryId,
-    fields: const [],
+    fields: const [
+      BridgeEntryField(name: 'Title', protected: false, empty: false),
+    ],
     tags: const [],
+  );
+
+  @override
+  Future<BridgeEntryFieldValue> crateApiQueryEntryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required String fieldName,
+    required BigInt expectedRevision,
+  }) async => BridgeEntryFieldValue(
+    epoch: epoch, revision: expectedRevision, value: 'Previous title',
   );
 
   @override
@@ -1028,12 +1042,7 @@ void main() {
         template: EntryTemplate.login,
         tags: const [],
       ),
-      creating: false,
       id: 'entry',
-      revision: 0,
-      initialGroup: null,
-      initialTags: const [],
-      rootGroup: null,
       attachmentTokens: const [],
       removedAttachments: const [],
     );
@@ -1045,7 +1054,7 @@ void main() {
         0,
         submission,
         isSelected: () => true,
-      )).revision,
+      ))?.revision,
       save: (revision) async {
         await access.saveWorkspace(expectedRevision: revision);
       },

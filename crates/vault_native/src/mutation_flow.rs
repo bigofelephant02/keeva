@@ -382,6 +382,9 @@ impl Receipt {
                     self.failure(&error);
                     return false;
                 }
+                if result.unchanged && result.revision.is_none() && self.revision().is_none() {
+                    return current().await;
+                }
                 let Some(revision) = result.revision else {
                     self.failure("mutation_unconfirmed");
                     return false;
@@ -428,6 +431,7 @@ mod tests {
                 Some(target),
                 || {
                     ready(BridgeMutationExecution {
+                        unchanged: false,
                         revision: Some(9),
                         failure: None,
                     })
@@ -512,6 +516,7 @@ mod tests {
                 || {
                     submits.set(submits.get() + 1);
                     ready(BridgeMutationExecution {
+                        unchanged: false,
                         revision: Some(4),
                         failure: None,
                     })

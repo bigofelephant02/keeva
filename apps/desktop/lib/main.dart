@@ -2565,34 +2565,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final draft = _snapshotWorkspace();
     final submission = DraftSubmission(
       draft: draft,
-      creating: workspaceCreating,
-      id: id,
-      revision: detailRevision,
-      initialGroup: workspaceInitialGroup,
-      initialTags: workspaceInitialTags,
-      rootGroup:
-          groups
-                  .where(
-                    (group) =>
-                        group['parent'] == null && group['recycle_bin'] != true,
-                  )
-                  .firstOrNull?['id']
-              as String?,
+      id: workspaceCreating ? null : id,
       attachmentTokens: [
         for (final attachment in workspaceAddedAttachments)
           if (attachment['token'] is String) attachment['token'] as String,
       ],
       removedAttachments: workspaceRemovedAttachments.toList(),
     );
-    if (!workspaceStaged && !submission.hasChanges) {
-      await closeEntryWorkspace();
-      return;
-    }
-    final validationError = submission.validationError;
-    if (!workspaceStaged && validationError != null) {
-      setState(() => workspaceError = validationError);
-      return;
-    }
     if (!draftLifecycleController.beginSave(instance)) return;
     setState(() {
       workspaceError = null;
@@ -2633,6 +2612,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return;
       switch (result) {
         case DraftSaveResult.revoked:
+          return;
+        case DraftSaveResult.unchanged:
+          setState(() {
+            retireWorkspace();
+            editing = false;
+          });
           return;
         case DraftSaveResult.saved:
           break;

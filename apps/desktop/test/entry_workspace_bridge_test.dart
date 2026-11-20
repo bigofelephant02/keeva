@@ -44,6 +44,39 @@ class WorkspaceApi extends SyntheticRustApi {
   }
 
   @override
+  Future<frb.BridgeEntryDetail> crateApiQueryEntryDetail({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+  }) async => frb.BridgeEntryDetail(
+    epoch: epoch,
+    revision: BigInt.from(7),
+    id: entryId,
+    fields: const [
+      frb.BridgeEntryField(name: 'Title', protected: false, empty: false),
+      frb.BridgeEntryField(name: 'Password', protected: true, empty: false),
+      frb.BridgeEntryField(name: 'remove', protected: true, empty: false),
+    ],
+    tags: const [],
+    location: const frb.BridgeEntryLocation(group: 'root', name: 'Root', recycled: false),
+  );
+
+  @override
+  Future<frb.BridgeEntryFieldValue> crateApiQueryEntryField({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required String fieldName,
+    required BigInt expectedRevision,
+  }) async => frb.BridgeEntryFieldValue(
+    epoch: epoch,
+    revision: expectedRevision,
+    value: fieldName == 'Title' ? 'old' : 'unchanged',
+  );
+
+  @override
   Future<frb.BridgeEntryWorkspaceResult> crateApiCommitEntryWorkspace({
     required frb.BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
@@ -110,12 +143,7 @@ DraftSubmission draft({bool creating = false}) => DraftSubmission(
     template: EntryTemplate.login,
     tags: ['tag'],
   ),
-  creating: creating,
   id: creating ? null : 'entry',
-  revision: 7,
-  initialGroup: 'root',
-  initialTags: [],
-  rootGroup: 'root',
   attachmentTokens: ['opaque-token'],
   removedAttachments: creating ? [] : ['old.bin'],
 );
@@ -131,6 +159,10 @@ void main() {
     current = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'writeStatus') return null;
+          if (call.method == 'editingState') {
+            return {'revision': 7, 'authorized': true};
+          }
           expectSync(call.method, 'saveScopeIdentity');
           return {
             'host': 2,
@@ -145,14 +177,17 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<WorkspaceCommitReceipt> commit({bool creating = false}) =>
-      commitEntryWorkspace(
+  Future<WorkspaceCommitReceipt> commit({bool creating = false}) async {
+    final scope = await macosSafeWriteAccess.scope(session);
+    return (await commitEntryWorkspace(
         session,
         7,
         draft(creating: creating),
-        access: macosSafeWriteAccess,
+        access: () => macosSafeWriteAccess,
+        retainedScope: scope,
         isCurrent: () => current,
-      );
+      ))!;
+  }
   test(
     'edit sends deltas and attachment tokens in one scoped typed operation',
     () async {
