@@ -212,7 +212,8 @@ typedef uint32_t (*KlSelectionAccessEffect)(void *, uint32_t, uint64_t, KlSelect
  * returns the first unconfirmed withdrawal before the original outcome. */
 /* Lock all sessions, or detach only the native presentation of an already
  * revoked exact unlock. All required effects are attempted synchronously on
- * the owner thread, even after a cleanup error. The callback borrows context. */
+ * the owner thread, even after a cleanup error. Full lock revokes the Rust
+ * session before the first native effect. The callback borrows context. */
 enum { KL_LOCK_SELECTION = 1, KL_LOCK_RECOVERY_CLEANUP, KL_LOCK_INVALIDATE_WORK,
     KL_LOCK_RESTORE_SCOPE, KL_LOCK_CREATION_SCOPE, KL_LOCK_HIDE_SESSION, KL_LOCK_CLIPBOARD,
     KL_LOCK_ORDINARY_UNLOCK, KL_LOCK_RECOVERY_READ, KL_LOCK_EDITING_AUTHORIZATION,

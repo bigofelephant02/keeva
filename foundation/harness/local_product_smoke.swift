@@ -64,6 +64,50 @@ private func source(_ host: UInt64, _ encrypted: Data) throws -> UInt64 {
     return source
 }
 private func host() throws -> UInt64 { var host: UInt64 = 0; try check(kl_host_create(&host) == KL_OK); return host }
+
+private struct LockWitness {
+    let host: UInt64
+    let session: UInt64
+    var revokedBeforeCleanup = false
+    var hidAfterFailure = false
+}
+
+private func observeLock(_ raw: UnsafeMutableRawPointer?, _ step: UInt32) -> UInt32 {
+    guard let witness = raw?.assumingMemoryBound(to: LockWitness.self) else {
+        return UInt32(KL_INVALID_ARGUMENT)
+    }
+    if step == UInt32(KL_LOCK_SELECTION) {
+        var status = KlSessionStatus()
+        witness.pointee.revokedBeforeCleanup =
+            kl_session_status(witness.pointee.host, witness.pointee.session, &status) == KL_INVALID_HANDLE
+        return UInt32(KL_INTERNAL)
+    }
+    if step == UInt32(KL_LOCK_HIDE_SESSION) { witness.pointee.hidAfterFailure = true }
+    return UInt32(KL_OK)
+}
+
+private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
+    let owner = try host()
+    defer { _ = kl_host_destroy(owner) }
+    let selected = try source(owner, encrypted)
+    let first = try unlock(owner, selected, 0, editable: false)
+    var lock = LockWitness(host: owner, session: first.handle)
+    try check(kl_scoped_window_lock(owner, true, observeLock, &lock) == KL_INTERNAL)
+    try check(lock.revokedBeforeCleanup && lock.hidAfterFailure)
+
+    let second = try unlock(owner, selected, 0, editable: false)
+    var departure = LockWitness(host: owner, session: second.handle)
+    var notify = false
+    try check(kl_scoped_source_departure(owner, nil, 0, UInt32(KL_DEPART_RELEASE),
+        observeLock, &departure, &notify) == KL_INTERNAL)
+    try check(departure.revokedBeforeCleanup && departure.hidAfterFailure)
+    var ticket = KlSourceReadTicket()
+    try check(kl_source_read_begin(owner, selected, &ticket) == KL_INVALID_HANDLE)
+    try check(kl_scoped_source_departure(owner, nil, 0, UInt32(KL_DEPART_RETRY),
+        { _, step in step == UInt32(KL_LOCK_SELECTION) ? UInt32(KL_OK) : UInt32(KL_INTERNAL) },
+        nil, &notify) == KL_OK)
+}
+
 private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_created_location(0, 0, 0, { _, _ in
         fatalError("an invalid creation receipt must not borrow a file grant")
@@ -782,6 +826,7 @@ struct LocalProductSmoke {
             try check(CommandLine.arguments.count == 5)
             let inputs = try CommandLine.arguments.dropFirst().map { try Data(contentsOf: URL(fileURLWithPath: $0)) }
             try scopedSelection(inputs[0])
+            try revokeBeforeNativeCleanup(inputs[0])
             for mode in 0...3 { try roundtrip(inputs[mode], mode) }
             try permissionAndConflict(inputs[0])
             try postSaveRevocation(inputs[0])

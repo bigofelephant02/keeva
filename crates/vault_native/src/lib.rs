@@ -614,8 +614,8 @@ fn retire_host_capabilities(handle: u64) {
 
 fn destroy_host(handle: u64) -> Result<(), CoreError> {
     let host = hosts().remove(handle)?;
-    retire_host_capabilities(handle);
     host.shutdown();
+    retire_host_capabilities(handle);
     Ok(())
 }
 
@@ -643,6 +643,20 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
+        #[cfg(all(unix, feature = "local-product"))]
+        let result = local::attachment_lifecycle(|| {
+            let result = host(handle)?.lock_all().map_err(Status::from);
+            attachment_handoff::revoke(handle, None);
+            local::clear_staged_host(Some(handle));
+            local::clear_source_registrations(Some(handle));
+            result
+        });
+        #[cfg(not(all(unix, feature = "local-product")))]
+        let result = {
+            let result = host(handle).and_then(|host| host.lock_all().map_err(Status::from));
+            attachment_handoff::revoke(handle, None);
+            result
+        };
         protected_keychain::registration::clear(Some(handle), None, true);
         #[cfg(any(
             all(unix, feature = "local-product"),
@@ -656,54 +670,23 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
-        #[cfg(all(unix, feature = "local-product"))]
-        {
-            local::attachment_lifecycle(|| {
-                let result = host(handle)?.lock_all().map_err(Status::from);
-                attachment_handoff::revoke(handle, None);
-                local::clear_staged_host(Some(handle));
-                local::clear_source_registrations(Some(handle));
-                typed_website::clear_host(Some(handle));
-                typed_unlock::attempts::clear(Some(handle));
-                result
-            })
-        }
-        #[cfg(not(all(unix, feature = "local-product")))]
-        {
-            let result = host(handle)?.lock_all().map_err(Status::from);
-            attachment_handoff::revoke(handle, None);
-            typed_website::clear_host(Some(handle));
-            typed_unlock::attempts::clear(Some(handle));
-            result
-        }
+        result
     })
 }
 
 /// Revoke session capabilities while retaining the selected ciphertext source.
 fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
-    protected_keychain::registration::clear(Some(handle), None, false);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
-    typed_quick::clear(Some(handle), None);
-    typed_website::clear_host(Some(handle));
-    typed_unlock::attempts::clear(Some(handle));
     #[cfg(all(unix, feature = "local-product"))]
-    {
-        local::attachment_lifecycle(|| {
-            let result = hosts().get(handle)?.lock_sessions();
-            attachment_handoff::revoke(handle, None);
-            local::clear_staged_host(Some(handle));
-            local::clear_source_registrations(Some(handle));
-            typed_website::clear_host(Some(handle));
-            typed_unlock::attempts::clear(Some(handle));
-            result
-        })
-    }
-    #[cfg(not(all(unix, feature = "local-product")))]
-    {
+    let result = local::attachment_lifecycle(|| {
         let result = hosts().get(handle)?.lock_sessions();
+        attachment_handoff::revoke(handle, None);
+        local::clear_staged_host(Some(handle));
+        local::clear_source_registrations(Some(handle));
+        result
+    });
+    #[cfg(not(all(unix, feature = "local-product")))]
+    let result = {
+        let result = hosts().get(handle).and_then(|host| host.lock_sessions());
         attachment_handoff::revoke(handle, None);
         #[cfg(windows)]
         {
@@ -714,10 +697,17 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
             windows_attachment::clear(handle);
             creation_flow::clear(Some(handle));
         }
-        typed_website::clear_host(Some(handle));
-        typed_unlock::attempts::clear(Some(handle));
         result
-    }
+    };
+    protected_keychain::registration::clear(Some(handle), None, false);
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
+    typed_quick::clear(Some(handle), None);
+    typed_website::clear_host(Some(handle));
+    typed_unlock::attempts::clear(Some(handle));
+    result
 }
 
 /// Lock sessions while retaining source handles for a same-file unlock.

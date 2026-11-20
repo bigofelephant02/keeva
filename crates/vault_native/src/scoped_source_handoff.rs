@@ -432,8 +432,8 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
 
 /// A full lock fences every in-flight selection and clears all sessions. An
 /// exact unlock withdrawal has already retired its Rust receipt and must leave
-/// unrelated newer selections and creations alone. Always attempt all required
-/// withdrawals, including Core lock, before reporting the first failure.
+/// unrelated newer selections and creations alone. Fence Core access before
+/// native cleanup can block. Always attempt every required withdrawal.
 ///
 /// # Safety
 /// effect runs synchronously on the owner thread. It cannot unwind or retain
@@ -447,6 +447,11 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
     context: *mut c_void,
 ) -> u32 {
     std::panic::catch_unwind(|| {
+        let locked = if full && host != 0 {
+            crate::kl_host_lock_sessions(host)
+        } else {
+            0
+        };
         let withdrawal = collect_effects(effect, context, |mut run| {
             if full {
                 run(LockEffect::Selection);
@@ -460,11 +465,6 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
             run(LockEffect::HideSession);
             run(LockEffect::ClearClipboard);
         });
-        let locked = if full && host != 0 {
-            crate::kl_host_lock_sessions(host)
-        } else {
-            0
-        };
         kl_scoped_withdrawal_outcome(locked, withdrawal, 0)
     })
     .unwrap_or(Status::Internal as u32)
@@ -790,6 +790,9 @@ fn retire_source(
             entry
         }
     };
+    if attempt.core {
+        attempt.core = crate::kl_host_lock_all(host) != 0;
+    }
     let mut failure = 0;
     attempt.effects.retain(|step| {
         let status = effect(*step);
@@ -798,12 +801,8 @@ fn retire_source(
         }
         status != 0
     });
-    if attempt.core {
-        let status = crate::kl_host_lock_all(host);
-        attempt.core = status != 0;
-        if failure == 0 && attempt.core {
-            failure = Status::CommitUncertain as u32;
-        }
+    if failure == 0 && attempt.core {
+        failure = Status::CommitUncertain as u32;
     }
     let mut pending = PENDING_RETIREMENTS.lock().map_err(|_| Status::Internal)?;
     if failure == 0 {
