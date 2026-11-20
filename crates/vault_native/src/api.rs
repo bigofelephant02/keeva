@@ -1954,7 +1954,7 @@ pub struct BridgeAppPreferencesUpdate {
 pub enum BridgePreferenceEffect {
     ClearClipboard,
     Publish,
-    PublishAndClearLegacyNavigation,
+    ClearLegacyNavigation,
 }
 
 #[flutter_rust_bridge::frb(opaque)]

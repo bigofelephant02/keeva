@@ -89,7 +89,7 @@ PlatformServices _documentServices({
   required VaultRecentHistory recentHistory,
   required MethodChannel metadataChannel,
   required PreferenceReader preferences,
-  Future<void> Function(Map<String, dynamic>, bool)? publishPreferences,
+  Future<void> Function(Map<String, dynamic>)? publishPreferences,
   Future<String?> Function()? legacyPaneWidths,
   BackupLocationAccess? backupLocation,
   VaultCreationAccess? creation,
@@ -176,7 +176,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
       metadataChannel: channel,
       preferences: const JsonPreferenceReader(channel),
-      publishPreferences: (preferences, _) async {
+      publishPreferences: (preferences) async {
         final accepted = await window.invokeMethod<bool>('applyAppearance', preferences['appearance']);
         if (accepted != true) throw PlatformException(code: 'appearance_unavailable');
       },
@@ -296,15 +296,12 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
             _privateMetadataDirectory(channel, 'vaultMetadataDirectory'),
         legacy: const ChannelPreferenceReader(channel),
         clearClipboard: clipboard.clearOwned,
-        hasLegacyNavigation: true,
-        publish: (preferences, clearLegacyNavigation) async {
-          final accepted = await channel.invokeMethod<bool>(
-            'applyPreferencesPresentation',
-            {
-              'preferences': preferences,
-              'clearLegacyNavigation': clearLegacyNavigation,
-            },
-          );
+        clearLegacyNavigation: () async {
+          final accepted = await channel.invokeMethod<bool>('clearLegacyNavigation');
+          if (accepted != true) throw PlatformException(code: 'preferences');
+        },
+        publish: (preferences) async {
+          final accepted = await channel.invokeMethod<bool>('applyPreferencesPresentation', preferences);
           if (accepted != true) throw PlatformException(code: 'preferences');
         },
       ),

@@ -47,6 +47,7 @@ os_content = [
 ]
 private_storage_and_legacy_reads = [
   "vaultMetadataDirectory", "preferences", "windowPaneWidths", "navigationLocation", "entryMetadata",
+  "clearLegacyNavigation",
 ]
 
 [windows]

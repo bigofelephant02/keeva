@@ -1537,14 +1537,16 @@ class CoreBridge {
             result(legacy.transport)
             return
         }
+        if call.method == "clearLegacyNavigation" {
+            navigationStore.clearLegacy()
+            result(true)
+            return
+        }
         if call.method == "applyPreferencesPresentation" {
-            guard let payload = call.arguments as? [String: Any],
-                  let raw = payload["preferences"] as? [String: Any],
-                  let value = NativeAppPreferences(transport: raw),
-                  let clearLegacy = payload["clearLegacyNavigation"] as? Bool else {
+            guard let raw = call.arguments as? [String: Any],
+                  let value = NativeAppPreferences(transport: raw) else {
                 result(false); return
             }
-            if clearLegacy { navigationStore.clearLegacy() }
             preferences = value
             applyAppearance()
             result(true)

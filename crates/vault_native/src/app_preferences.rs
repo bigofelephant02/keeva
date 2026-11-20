@@ -32,12 +32,12 @@ impl Presentation {
         use crate::api::BridgePreferenceEffect::*;
         if self.clear_clipboard {
             Some(ClearClipboard)
-        } else if self.presented {
-            None
         } else if self.clear_legacy_navigation {
-            Some(PublishAndClearLegacyNavigation)
-        } else {
+            Some(ClearLegacyNavigation)
+        } else if !self.presented {
             Some(Publish)
+        } else {
+            None
         }
     }
 
@@ -48,10 +48,8 @@ impl Presentation {
         }
         match effect {
             ClearClipboard => self.clear_clipboard = false,
-            Publish | PublishAndClearLegacyNavigation => {
-                self.clear_legacy_navigation = false;
-                self.presented = true;
-            }
+            ClearLegacyNavigation => self.clear_legacy_navigation = false,
+            Publish => self.presented = true,
         }
     }
 
@@ -71,8 +69,7 @@ impl Presentation {
             let requested = match effect {
                 ClearClipboard if manages_clipboard => Some(ClearClipboard),
                 Publish if presents_preferences => Some(Publish),
-                PublishAndClearLegacyNavigation if has_legacy_navigation => Some(effect),
-                PublishAndClearLegacyNavigation if presents_preferences => Some(Publish),
+                ClearLegacyNavigation if has_legacy_navigation => Some(ClearLegacyNavigation),
                 _ => None,
             };
             if let Some(requested) = requested
@@ -190,9 +187,11 @@ mod tests {
         presentation.acknowledge(ClearClipboard);
         assert!(matches!(
             presentation.next(),
-            Some(PublishAndClearLegacyNavigation)
+            Some(ClearLegacyNavigation)
         ));
-        presentation.acknowledge(PublishAndClearLegacyNavigation);
+        presentation.acknowledge(ClearLegacyNavigation);
+        assert!(matches!(presentation.next(), Some(Publish)));
+        presentation.acknowledge(Publish);
         assert!(presentation.next().is_none());
     }
 
@@ -211,15 +210,15 @@ mod tests {
         let observed = AtomicUsize::new(0);
         let first = |effect, _| -> BoxFuture<'static, bool> {
             observed.fetch_add(1, Ordering::SeqCst);
-            Box::pin(std::future::ready(matches!(effect, ClearClipboard)))
+            Box::pin(std::future::ready(!matches!(effect, Publish)))
         };
         assert_eq!(
             block_on(presentation.flush(&value, first, true, true, true)),
             Err(Error::StorageUnavailable)
         );
-        assert_eq!(observed.load(Ordering::SeqCst), 2);
+        assert_eq!(observed.load(Ordering::SeqCst), 3);
         let next = |effect, _| -> BoxFuture<'static, bool> {
-            assert!(matches!(effect, PublishAndClearLegacyNavigation));
+            assert!(matches!(effect, Publish));
             Box::pin(std::future::ready(true))
         };
         assert!(block_on(presentation.flush(&value, next, true, true, true)).is_ok());

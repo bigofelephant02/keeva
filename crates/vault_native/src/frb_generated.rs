@@ -12196,7 +12196,7 @@ impl SseDecode for crate::api::BridgePreferenceEffect {
         return match inner {
             0 => crate::api::BridgePreferenceEffect::ClearClipboard,
             1 => crate::api::BridgePreferenceEffect::Publish,
-            2 => crate::api::BridgePreferenceEffect::PublishAndClearLegacyNavigation,
+            2 => crate::api::BridgePreferenceEffect::ClearLegacyNavigation,
             _ => unreachable!("Invalid variant for BridgePreferenceEffect: {}", inner),
         };
     }
@@ -16918,7 +16918,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgePreferenceEffect {
         match self {
             Self::ClearClipboard => 0.into_dart(),
             Self::Publish => 1.into_dart(),
-            Self::PublishAndClearLegacyNavigation => 2.into_dart(),
+            Self::ClearLegacyNavigation => 2.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -20184,7 +20184,7 @@ impl SseEncode for crate::api::BridgePreferenceEffect {
             match self {
                 crate::api::BridgePreferenceEffect::ClearClipboard => 0,
                 crate::api::BridgePreferenceEffect::Publish => 1,
-                crate::api::BridgePreferenceEffect::PublishAndClearLegacyNavigation => 2,
+                crate::api::BridgePreferenceEffect::ClearLegacyNavigation => 2,
                 _ => {
                     unimplemented!("");
                 }

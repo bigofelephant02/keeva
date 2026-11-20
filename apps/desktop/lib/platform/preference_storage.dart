@@ -78,14 +78,14 @@ class RustPreferenceStorage implements PreferenceStorage {
     required this.legacy,
     this.clearClipboard,
     this.publish,
-    this.hasLegacyNavigation = false,
+    this.clearLegacyNavigation,
   });
 
   final Future<String> Function() directory;
   final PreferenceReader legacy;
   final Future<void> Function()? clearClipboard;
-  final Future<void> Function(Map<String, dynamic>, bool)? publish;
-  final bool hasLegacyNavigation;
+  final Future<void> Function(Map<String, dynamic>)? publish;
+  final Future<void> Function()? clearLegacyNavigation;
   late final _presentation = core.BridgePreferencePresentation.create();
 
   Map<String, dynamic> _transport(core.BridgeAppPreferences value) => {
@@ -113,9 +113,9 @@ class RustPreferenceStorage implements PreferenceStorage {
             case core.BridgePreferenceEffect.clearClipboard:
               await clearClipboard!();
             case core.BridgePreferenceEffect.publish:
-              await publish!(_transport(value), false);
-            case core.BridgePreferenceEffect.publishAndClearLegacyNavigation:
-              await publish!(_transport(value), true);
+              await publish!(_transport(value));
+            case core.BridgePreferenceEffect.clearLegacyNavigation:
+              await clearLegacyNavigation!();
           }
           return true;
         } catch (error, trace) {
@@ -150,7 +150,7 @@ class RustPreferenceStorage implements PreferenceStorage {
         apply: apply,
         managesClipboard: clearClipboard != null,
         presentsPreferences: publish != null,
-        hasLegacyNavigation: hasLegacyNavigation,
+        hasLegacyNavigation: clearLegacyNavigation != null,
       );
     } on core.BridgeReadError {
       if (legacyFailure != null) Error.throwWithStackTrace(legacyFailure!, legacyTrace!);
@@ -175,6 +175,6 @@ class RustPreferenceStorage implements PreferenceStorage {
         apply: apply,
         managesClipboard: clearClipboard != null,
         presentsPreferences: publish != null,
-        hasLegacyNavigation: hasLegacyNavigation,
+        hasLegacyNavigation: clearLegacyNavigation != null,
       ));
 }

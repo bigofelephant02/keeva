@@ -3967,11 +3967,7 @@ class BridgePasswordOptions {
           excluded == other.excluded;
 }
 
-enum BridgePreferenceEffect {
-  clearClipboard,
-  publish,
-  publishAndClearLegacyNavigation,
-}
+enum BridgePreferenceEffect { clearClipboard, publish, clearLegacyNavigation }
 
 class BridgePreferenceOptions {
   final Uint32List idle;
