@@ -5603,25 +5603,42 @@ impl BridgeCreationForm {
     }
 }
 
-pub enum BridgeWriteScopeOutcome {
-    Completed,
-    OperationFailed,
-    ReleaseFailed,
-}
+pub async fn read_structural_history_scoped(
+    scope: BridgeAttachmentRetirementScope,
+    open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
+    close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
+    current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<BridgeStructuralHistory, BridgeSaveError> {
+    use crate::attachment_handoff::{defer_close, live, prepare_write_scope};
+    use BridgeSaveError as Error;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Always return the borrowed OS grant. An uncertain operation result retains
-/// priority over a secondary release error on every platform.
-pub async fn with_write_scope(
-    operation: impl Fn() -> DartFnFuture<bool>,
-    release: impl Fn() -> DartFnFuture<bool>,
-) -> BridgeWriteScopeOutcome {
-    let completed = operation().await;
-    let released = release().await;
-    match (completed, released) {
-        (false, _) => BridgeWriteScopeOutcome::OperationFailed,
-        (true, false) => BridgeWriteScopeOutcome::ReleaseFailed,
-        (true, true) => BridgeWriteScopeOutcome::Completed,
+    let attempted = AtomicBool::new(false);
+    let opened = prepare_write_scope(scope, || {
+        attempted.store(true, Ordering::Relaxed);
+        open()
+    }, &current).await;
+    let result = match (opened.failure.as_deref(), opened.request) {
+        (None, Some(request)) => query_structural_history(request),
+        (Some(code), _) if super::save_handoff::revoked(code) => Err(Error::StaleEpoch),
+        (Some("core_10"), _) => Err(Error::Conflict),
+        (Some("core_14"), _) => Err(Error::RecoveryRequired),
+        (Some("core_15"), _) => Err(Error::CommitUncertain),
+        (None | Some("save_scope_invalid"), _) => Err(Error::InvalidArgument),
+        _ => Err(Error::StorageUnavailable),
+    };
+    let cleanup = if attempted.load(Ordering::Relaxed) && !close().await {
+        match defer_close(scope, Box::new(close)) {
+            Ok(()) => Err(Error::StorageUnavailable),
+            Err(_) => Err(Error::CommitUncertain),
+        }
+    } else {
+        Ok(())
+    };
+    if !current().await || !live(&scope) {
+        return Err(Error::StaleEpoch);
     }
+    result.and_then(|history| cleanup.map(|()| history))
 }
 
 pub struct BridgeSaveScopeReply {

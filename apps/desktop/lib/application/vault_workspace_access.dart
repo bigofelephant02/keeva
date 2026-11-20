@@ -307,11 +307,11 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     required bool Function() isCommandCurrent,
   }) {
     final access = _requireWriteAccess()();
-    return withWriteAccess(session, access, () => readStructuralHistory(
+    return readStructuralHistory(
       session,
       access: access,
       isCurrent: () => active && isCommandCurrent(),
-    ));
+    );
   }
 
   Future<bool> applyStructuralHistory({

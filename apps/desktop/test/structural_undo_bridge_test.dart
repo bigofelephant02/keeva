@@ -44,13 +44,14 @@ frb.BridgeStructuralHistory history({
 
 class UndoApi extends SyntheticRustApi {
   late frb.BridgeStructuralHistory state = history();
-  int executions = 0;
+  int executions = 0, queries = 0;
   frb.BridgeSaveError? failure;
   void Function()? completing;
   @override
   Future<frb.BridgeStructuralHistory> crateApiQueryStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
   }) async {
+    queries++;
     expect(request.registration, BigInt.from(23));
     return state;
   }
@@ -81,6 +82,24 @@ class UndoApi extends SyntheticRustApi {
           savedRevision: BigInt.from(7),
           phase: frb.BridgeSavePhase.dirty,
         );
+  }
+}
+
+class _UndoAccess implements SafeWriteAccess {
+  _UndoAccess({this.failedClosures = 0});
+
+  final int failedClosures;
+  int opens = 0, closes = 0;
+
+  @override
+  Future<SafeWriteScope> scope(BridgeUnlockState session) {
+    opens++;
+    return macosSafeWriteAccess.scope(session);
+  }
+
+  @override
+  Future<void> close(BridgeUnlockState session) async {
+    if (++closes <= failedClosures) throw PlatformException(code: 'file_access');
   }
 }
 
@@ -159,6 +178,26 @@ void main() {
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_15')),
     );
     expect(api.executions, 1);
+  });
+  test('structural read retries the exact previous scope before borrowing another', () async {
+    final previous = _UndoAccess(failedClosures: 2);
+    final next = _UndoAccess();
+    Future<frb.BridgeStructuralHistory> read(SafeWriteAccess access) =>
+        readStructuralHistory(session, access: access, isCurrent: () => current);
+    final unavailable = throwsA(
+      isA<PlatformException>().having((error) => error.code, 'code', 'core_13'),
+    );
+
+    await expectLater(read(previous), unavailable);
+    await expectLater(read(next), unavailable);
+    expect(api.queries, 1);
+    expect(next.opens, 0);
+    expect(next.closes, 0);
+
+    expect((await read(next)).undoCount, 1);
+    expect(previous.closes, 3);
+    expect(next.opens, 1);
+    expect(next.closes, 1);
   });
   test('lock during execute rejects late result', () async {
     api.completing = () => current = false;

@@ -7,11 +7,6 @@ import 'safe_save.dart';
 
 PlatformException _unconfirmed() =>
     PlatformException(code: 'undo_unconfirmed', message: '无法确认撤销状态，请重新打开密码库核对');
-void _current(bool Function() current) {
-  if (!current())
-    throw PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁');
-}
-
 String structuralActionTitle(frb.BridgeStructuralActionKind? kind) =>
     switch (kind) {
       frb.BridgeStructuralActionKind.entryMove => '移动条目',
@@ -32,16 +27,39 @@ Future<frb.BridgeStructuralHistory> readStructuralHistory(
   required SafeWriteAccess access,
   required bool Function() isCurrent,
 }) async {
-  final scope = await prepareSafeWriteScope(
-    session,
-    isCurrent: isCurrent,
-    access: access,
-  );
+  UnimplementedError? unavailable;
   try {
-    final state = await frb.queryStructuralHistory(request: scope.request);
-    _current(isCurrent);
-    return state;
+    return await frb.readStructuralHistoryScoped(
+      scope: attachmentRetirementScope(session),
+      current: isCurrent,
+      open: () async {
+        try {
+          return frb.BridgeSaveScopeReply(
+            request: (await access.scope(session)).request,
+          );
+        } on UnimplementedError catch (error) {
+          unavailable = error;
+          return const frb.BridgeSaveScopeReply(failure: 'unavailable');
+        } on PlatformException catch (error) {
+          return frb.BridgeSaveScopeReply(failure: error.code);
+        } catch (_) {
+          return const frb.BridgeSaveScopeReply(failure: 'save_scope_unavailable');
+        }
+      },
+      close: () async {
+        try {
+          await access.close(session);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+    );
   } on frb.BridgeSaveError catch (error) {
+    if (error == frb.BridgeSaveError.storageUnavailable && unavailable != null) {
+      throw unavailable!;
+    }
+    if (error == frb.BridgeSaveError.invalidArgument) throw invalidSafeWriteScope();
     if (error == frb.BridgeSaveError.conflict)
       throw PlatformException(
         code: 'core_10',

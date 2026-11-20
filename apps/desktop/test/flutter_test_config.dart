@@ -41,14 +41,44 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeWriteScopeOutcome> crateApiWithWriteScope({
-    required FutureOr<bool> Function() operation,
-    required FutureOr<bool> Function() release,
+  Future<frb.BridgeStructuralHistory> crateApiReadStructuralHistoryScoped({
+    required frb.BridgeAttachmentRetirementScope scope,
+    required FutureOr<frb.BridgeSaveScopeReply> Function() open,
+    required FutureOr<bool> Function() close,
+    required FutureOr<bool> Function() current,
   }) async {
-    final completed = await operation();
-    final released = await release();
-    if (!completed) return frb.BridgeWriteScopeOutcome.operationFailed;
-    return released ? frb.BridgeWriteScopeOutcome.completed : frb.BridgeWriteScopeOutcome.releaseFailed;
+    var attempted = false, completed = false;
+    try {
+      final reply = await crateApiPrepareSessionWriteScope(
+        scope: scope,
+        current: current,
+        open: () {
+          attempted = true;
+          return open();
+        },
+      );
+      if (reply.failure case final code?) {
+        throw switch (code) {
+          'stale' || 'closed' || 'core_2' || 'core_3' || 'core_4' =>
+            frb.BridgeSaveError.staleEpoch,
+          'core_10' => frb.BridgeSaveError.conflict,
+          'core_14' => frb.BridgeSaveError.recoveryRequired,
+          'core_15' => frb.BridgeSaveError.commitUncertain,
+          'save_scope_invalid' => frb.BridgeSaveError.invalidArgument,
+          _ => frb.BridgeSaveError.storageUnavailable,
+        };
+      }
+      final history = await crateApiQueryStructuralHistory(request: reply.request!);
+      completed = true;
+      return history;
+    } finally {
+      final released = !attempted || await close();
+      if (!released) {
+        (_pendingAttachmentCleanup[scope] ??= []).add(() async => await close());
+      }
+      if (!await current()) throw frb.BridgeSaveError.staleEpoch;
+      if (completed && !released) throw frb.BridgeSaveError.storageUnavailable;
+    }
   }
 
   final _mutationReports = <(BigInt, BigInt, BigInt), BigInt>{};

@@ -1445,14 +1445,16 @@ Future<BridgeCreationSubmission> submitCreationFlow({
   isCurrent: isCurrent,
 );
 
-/// Always return the borrowed OS grant. An uncertain operation result retains
-/// priority over a secondary release error on every platform.
-Future<BridgeWriteScopeOutcome> withWriteScope({
-  required FutureOr<bool> Function() operation,
-  required FutureOr<bool> Function() release,
-}) => RustLib.instance.api.crateApiWithWriteScope(
-  operation: operation,
-  release: release,
+Future<BridgeStructuralHistory> readStructuralHistoryScoped({
+  required BridgeAttachmentRetirementScope scope,
+  required FutureOr<BridgeSaveScopeReply> Function() open,
+  required FutureOr<bool> Function() close,
+  required FutureOr<bool> Function() current,
+}) => RustLib.instance.api.crateApiReadStructuralHistoryScoped(
+  scope: scope,
+  open: open,
+  close: close,
+  current: current,
 );
 
 Future<BridgeSaveHandoffResult> runSaveHandoff({
@@ -5813,5 +5815,3 @@ class BridgeWorkspaceWriteGrant {
           revision == other.revision &&
           newlyObservedWritable == other.newlyObservedWritable;
 }
-
-enum BridgeWriteScopeOutcome { completed, operationFailed, releaseFailed }

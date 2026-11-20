@@ -1473,9 +1473,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeWriteScopeOutcome dco_decode_bridge_write_scope_outcome(dynamic raw);
-
-  @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
@@ -3129,11 +3126,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeWorkspaceWriteGrant sse_decode_bridge_workspace_write_grant(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeWriteScopeOutcome sse_decode_bridge_write_scope_outcome(
     SseDeserializer deserializer,
   );
 
@@ -5539,12 +5531,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_workspace_write_grant(
     BridgeWorkspaceWriteGrant self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_write_scope_outcome(
-    BridgeWriteScopeOutcome self,
     SseSerializer serializer,
   );
 
