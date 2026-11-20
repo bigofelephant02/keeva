@@ -77,13 +77,7 @@ where
             return Err(Failure::Code("core_4"));
         }
         if let Some(error) = reply.failure.as_deref() {
-            return Err(Failure::Code(if revoked(error) {
-                "core_4"
-            } else if error == "save_scope_invalid" {
-                "save_scope_invalid"
-            } else {
-                "save_scope_unavailable"
-            }));
+            return Err(scope_failure(error));
         }
         let request = reply.request.ok_or(Failure::Code("save_scope_invalid"))?;
         if request.host_handle != host
@@ -282,7 +276,18 @@ pub(crate) fn revoked(code: &str) -> bool {
     matches!(code, "stale" | "closed" | "core_2" | "core_3" | "core_4")
 }
 fn renewable(code: &str) -> bool {
-    !revoked(code) && !matches!(code, "save_scope_invalid" | "unavailable")
+    matches!(code, "grant_missing" | "file_access")
+}
+
+fn scope_failure(code: &str) -> Failure {
+    Failure::Code(match code {
+        code if revoked(code) => "core_4",
+        "core_10" => "core_10",
+        "core_14" => "core_14",
+        "core_15" | "save_unconfirmed" => "save_unconfirmed",
+        "save_scope_invalid" => "save_scope_invalid",
+        _ => "save_scope_unavailable",
+    })
 }
 #[cfg(test)]
 mod tests {
@@ -296,19 +301,29 @@ mod tests {
     }
 
     #[test]
-    fn invalid_or_revoked_scopes_never_qualify_for_renewal() {
+    fn only_access_failures_qualify_for_scope_renewal() {
         for code in [
             "stale",
             "closed",
             "core_2",
             "core_3",
             "core_4",
+            "core_10",
+            "core_14",
+            "core_15",
+            "busy",
+            "cancelled",
             "save_scope_invalid",
             "unavailable",
+            "write_unavailable",
         ] {
             assert!(!renewable(code));
         }
         assert!(renewable("file_access"));
+        assert!(renewable("grant_missing"));
+        assert!(matches!(scope_failure("core_10"), Failure::Code("core_10")));
+        assert!(matches!(scope_failure("core_14"), Failure::Code("core_14")));
+        assert!(matches!(scope_failure("core_15"), Failure::Code("save_unconfirmed")));
     }
 
     #[test]

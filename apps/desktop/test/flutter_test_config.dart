@@ -724,21 +724,21 @@ class SyntheticRustApi implements RustLibApi {
       if (needsGrant) await renewOnce();
       var reply = await scope();
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
-      if (!needsGrant && reply.failure != null &&
-          !const [
-            'stale',
-            'closed',
-            'core_2',
-            'core_3',
-            'core_4',
-            'save_scope_invalid',
-            'unavailable',
-          ].contains(reply.failure) && await isCurrent()) {
+      if (!needsGrant &&
+          const {'grant_missing', 'file_access'}.contains(reply.failure) &&
+          await isCurrent()) {
         await renewOnce();
         reply = await scope();
       }
       if (!await isCurrent()) throw const PlatformExceptionFixture('core_4');
-      if (reply.failure != null) throw PlatformExceptionFixture(reply.failure!);
+      if (reply.failure case final issue?) {
+        throw PlatformExceptionFixture(switch (issue) {
+          'stale' || 'closed' || 'core_2' || 'core_3' || 'core_4' => 'core_4',
+          'core_10' || 'core_14' || 'save_scope_invalid' => issue,
+          'core_15' || 'save_unconfirmed' => 'save_unconfirmed',
+          _ => 'save_scope_unavailable',
+        });
+      }
       final request = reply.request!;
       if (request.hostHandle != host ||
           request.sessionHandle != session ||

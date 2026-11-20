@@ -340,6 +340,29 @@ void main() {
     });
   }
 
+  for (final (scopeError, expectedError) in [
+    ('core_10', 'core_10'),
+    ('core_14', 'core_14'),
+    ('core_15', 'save_unconfirmed'),
+    ('write_unavailable', 'save_scope_unavailable'),
+  ]) {
+    test('save scope failure $scopeError returns without another grant', () async {
+      scopeWait = () async => throw PlatformException(code: scopeError);
+      final saving = safeSaveVault(
+        session,
+        expectedRevision: 4,
+        access: macosSafeWriteAccess,
+        readPolicy: readPolicy,
+        isCurrent: () => current,
+        grant: _RenewalGrant(() => fail('This scope error cannot request a new grant')),
+      );
+      await expectLater(saving, throwsA(
+        isA<PlatformException>().having((error) => error.code, 'code', expectedError),
+      ));
+      expect(api.calls, 0);
+    });
+  }
+
   for (final outcome in ['claimed', 'rejected', 'password', 'late lock', 'close failure']) {
     test('document recovery hands off only a current claimed session: $outcome', () async {
       final recovery = RecoverySaveApi()..rejectClaim = outcome == 'rejected';
