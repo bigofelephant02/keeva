@@ -139,7 +139,6 @@ pub struct BridgeWorkspaceEntryOptions {
     pub search: String,
     pub group: Option<String>,
     pub tag: Option<String>,
-    pub favorites: Option<Vec<String>>,
     pub order: BridgeEntryOrder,
     pub descending: bool,
 }
@@ -2839,6 +2838,53 @@ pub fn query_entry_page(
     offset: u64,
     query: BridgeEntryQuery,
 ) -> Result<BridgeEntryPage, BridgeReadError> {
+    entry_page(host_handle, session_handle, epoch, offset, query, None)
+}
+
+pub async fn query_favorite_entry_page(
+    directory: String,
+    scope: BridgeMetadataScope,
+    legacy: impl Fn() -> DartFnFuture<Option<String>>,
+    offset: u64,
+    search: String,
+    order: BridgeEntryOrder,
+    descending: bool,
+) -> Result<BridgeEntryPage, BridgeReadError> {
+    let favorites = super::workspace_metadata::favorite_command(
+        directory.as_ref(),
+        scope.clone(),
+        legacy,
+        None,
+    )
+    .await?;
+    entry_page(
+        scope.host,
+        scope.session,
+        scope.epoch,
+        offset,
+        BridgeEntryQuery {
+            kind: BridgeEntryQueryKind::All,
+            value: String::new(),
+            workspace: Some(BridgeWorkspaceEntryOptions {
+                search,
+                group: None,
+                tag: None,
+                order,
+                descending,
+            }),
+        },
+        Some(&favorites.favorites),
+    )
+}
+
+fn entry_page(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    offset: u64,
+    query: BridgeEntryQuery,
+    favorites: Option<&[String]>,
+) -> Result<BridgeEntryPage, BridgeReadError> {
     let host = super::hosts()
         .get(host_handle)
         .map_err(BridgeReadError::from)?;
@@ -2857,7 +2903,7 @@ pub fn query_entry_page(
                 search: &options.search,
                 group: options.group.as_deref(),
                 tag: options.tag.as_deref(),
-                favorites: options.favorites.as_deref(),
+                favorites,
                 order: match options.order {
                     BridgeEntryOrder::Title => EntryOrder::Title,
                     BridgeEntryOrder::Created => EntryOrder::Created,

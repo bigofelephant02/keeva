@@ -42,7 +42,7 @@ void main() {
     final older = Completer<BridgeEntryPage>();
     final newer = Completer<BridgeEntryPage>();
     Future<void> load(Completer<BridgeEntryPage> result) => list.load(
-      read: (_, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) => result.future,
+      read: (_, {query = '', group, tag, favoritesOnly = false, order = EntryOrder.title, descending = false}) => result.future,
       location: const VaultNavigationLocation(VaultNavigationSection.all),
       query: '',
       order: EntryOrder.title,
@@ -87,12 +87,11 @@ void main() {
       location: const VaultNavigationLocation(VaultNavigationSection.favorites),
       query: 'match',
       tag: 'previous-tag',
-      favorites: const ['favorite'],
-      read: (offset, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) async {
+      read: (offset, {query = '', group, tag, favoritesOnly = false, order = EntryOrder.title, descending = false}) async {
         expect(query, 'match');
         expect(group, isNull);
         expect(tag, isNull);
-        expect(favorites, ['favorite']);
+        expect(favoritesOnly, isTrue);
         return BridgeEntryPage(
           epoch: 1,
           revision: 1,
@@ -117,7 +116,7 @@ void main() {
     final result = await readWorkspaceEntryPage(
       location: const VaultNavigationLocation(VaultNavigationSection.group, group: 'group-id'),
       query: 'needle',
-      read: (offset, {query = '', group, tag, favorites, order = EntryOrder.title, descending = false}) async {
+      read: (offset, {query = '', group, tag, favoritesOnly = false, order = EntryOrder.title, descending = false}) async {
         offsets.add(offset);
         expect(query, 'needle');
         expect(group, 'group-id');

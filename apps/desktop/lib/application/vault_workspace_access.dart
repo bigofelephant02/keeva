@@ -98,7 +98,7 @@ abstract interface class VaultWorkspaceAccess {
     String query = '',
     String? group,
     String? tag,
-    List<String>? favorites,
+    bool favoritesOnly = false,
     EntryOrder order = EntryOrder.title,
     bool descending = false,
   });
@@ -1006,13 +1006,17 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     String query = '',
     String? group,
     String? tag,
-    List<String>? favorites,
+    bool favoritesOnly = false,
     EntryOrder order = EntryOrder.title,
     bool descending = false,
-  }) => _read(() => readEntryPage(
-    session, offset, query: query, group: group, tag: tag,
-    favorites: favorites, order: order, descending: descending,
-  ));
+  }) => _read(() => favoritesOnly
+      ? _metadata().favoriteEntries(
+          session, offset, query: query, order: order, descending: descending,
+        )
+      : readEntryPage(
+          session, offset, query: query, group: group, tag: tag,
+          order: order, descending: descending,
+        ));
 
   Future<List<String>> tags() => _read(() => core.queryTagCatalog(
     hostHandle: BigInt.from(session.host),

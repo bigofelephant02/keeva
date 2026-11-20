@@ -12,7 +12,6 @@ Future<BridgeEntryPage> readEntryPage(
   String query = '',
   String? group,
   String? tag,
-  List<String>? favorites,
   EntryOrder order = EntryOrder.title,
   bool descending = false,
 }) async {
@@ -27,23 +26,33 @@ Future<BridgeEntryPage> readEntryPage(
     kind: kind,
     value: value,
     workspace: frb.BridgeWorkspaceEntryOptions(
-      search: query, group: group, tag: tag, favorites: favorites,
-      order: switch (order) {
-        EntryOrder.title => frb.BridgeEntryOrder.title,
-        EntryOrder.created => frb.BridgeEntryOrder.created,
-        EntryOrder.modified => frb.BridgeEntryOrder.modified,
-      },
+      search: query, group: group, tag: tag,
+      order: entryOrderToCore(order),
       descending: descending,
     ),
   );
-  try {
-    final typed = await frb.queryEntryPage(
+  return readEntryProjection(session, offset, () => frb.queryEntryPage(
       hostHandle: BigInt.from(session.host),
       sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch),
       offset: BigInt.from(offset),
       query: request,
-    );
+  ));
+}
+
+frb.BridgeEntryOrder entryOrderToCore(EntryOrder order) => switch (order) {
+  EntryOrder.title => frb.BridgeEntryOrder.title,
+  EntryOrder.created => frb.BridgeEntryOrder.created,
+  EntryOrder.modified => frb.BridgeEntryOrder.modified,
+};
+
+Future<BridgeEntryPage> readEntryProjection(
+  BridgeUnlockState session,
+  int offset,
+  Future<frb.BridgeEntryPage> Function() read,
+) async {
+  try {
+    final typed = await read();
     if (typed.epoch != BigInt.from(session.epoch)) {
       throw PlatformException(
         code: 'staleEpoch',

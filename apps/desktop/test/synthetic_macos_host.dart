@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/preference_storage.dart';
+import 'package:keeplune/platform/rust_workspace_metadata.dart';
 import 'package:keeplune/platform/secure_input_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/bridge/entry_page.dart';
 import 'package:keeplune/bridge/local_entry_metadata.dart';
 import 'package:keeplune/application/vault_navigation_location.dart';
+import 'package:keeplune/application/entry_order.dart';
 import 'package:keeplune/platform/vault_navigation_store.dart';
 
 import 'synthetic_recent_history.dart';
@@ -115,6 +118,16 @@ class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
   @override
   Future<EntryMetadata> toggle(BridgeUnlockState session, String id) =>
       _favorites('syntheticToggleFavorite', {..._scope(session), 'id': id});
+
+  @override
+  Future<BridgeEntryPage> favoriteEntries(
+    BridgeUnlockState session,
+    int offset, {
+    required String query,
+    required EntryOrder order,
+    required bool descending,
+  }) => RustWorkspaceMetadata(() async => 'synthetic', legacy: coreChannel)
+      .favoriteEntries(session, offset, query: query, order: order, descending: descending);
 
   @override
   Future<VaultNavigationLocation?> readLocation(BridgeUnlockState session) async =>

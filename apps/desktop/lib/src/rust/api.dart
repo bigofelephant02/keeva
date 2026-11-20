@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `failed`, `intents`, `lock_state`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `validate_editor_base_revision`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `entry_page`, `failed`, `intents`, `lock_state`, `project_host_state`, `release_one`, `retry`, `save_error_code`, `validate_editor_base_revision`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -819,6 +819,24 @@ Future<BridgeEntryPage> queryEntryPage({
   epoch: epoch,
   offset: offset,
   query: query,
+);
+
+Future<BridgeEntryPage> queryFavoriteEntryPage({
+  required String directory,
+  required BridgeMetadataScope scope,
+  required FutureOr<String?> Function() legacy,
+  required BigInt offset,
+  required String search,
+  required BridgeEntryOrder order,
+  required bool descending,
+}) => RustLib.instance.api.crateApiQueryFavoriteEntryPage(
+  directory: directory,
+  scope: scope,
+  legacy: legacy,
+  offset: offset,
+  search: search,
+  order: order,
+  descending: descending,
 );
 
 Future<List<String>> queryTagCatalog({
@@ -5836,7 +5854,6 @@ class BridgeWorkspaceEntryOptions {
   final String search;
   final String? group;
   final String? tag;
-  final List<String>? favorites;
   final BridgeEntryOrder order;
   final bool descending;
 
@@ -5844,7 +5861,6 @@ class BridgeWorkspaceEntryOptions {
     required this.search,
     this.group,
     this.tag,
-    this.favorites,
     required this.order,
     required this.descending,
   });
@@ -5854,7 +5870,6 @@ class BridgeWorkspaceEntryOptions {
       search.hashCode ^
       group.hashCode ^
       tag.hashCode ^
-      favorites.hashCode ^
       order.hashCode ^
       descending.hashCode;
 
@@ -5866,7 +5881,6 @@ class BridgeWorkspaceEntryOptions {
           search == other.search &&
           group == other.group &&
           tag == other.tag &&
-          favorites == other.favorites &&
           order == other.order &&
           descending == other.descending;
 }

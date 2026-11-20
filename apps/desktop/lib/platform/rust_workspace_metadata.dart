@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../application/entry_order.dart';
 import '../application/vault_navigation_location.dart';
 import '../bridge/editing_state.dart';
+import '../bridge/entry_page.dart';
+import '../bridge/entry_queries.dart';
 import '../bridge/local_entry_metadata.dart';
 import '../src/rust/api.dart' as core;
 import 'vault_navigation_store.dart';
@@ -100,6 +103,27 @@ class RustWorkspaceMetadata
   @override
   Future<EntryMetadata> toggle(BridgeUnlockState session, String id) =>
       _favorites(session, id);
+
+  @override
+  Future<BridgeEntryPage> favoriteEntries(
+    BridgeUnlockState session,
+    int offset, {
+    required String query,
+    required EntryOrder order,
+    required bool descending,
+  }) => readEntryProjection(session, offset, () => _withLegacy(
+    'entryMetadata',
+    session,
+    (readLegacy) async => core.queryFavoriteEntryPage(
+      directory: await directory(),
+      scope: _scope(session),
+      legacy: readLegacy,
+      offset: BigInt.from(offset),
+      search: query,
+      order: entryOrderToCore(order),
+      descending: descending,
+    ),
+  ));
 
   core.BridgeNavigationLocation _location(VaultNavigationLocation location) =>
       core.BridgeNavigationLocation(

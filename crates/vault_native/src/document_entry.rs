@@ -2671,10 +2671,10 @@ mod tests {
         assert!(unlock_and_claim(owner, source, "fixture-only", false).is_err());
     }
     #[test]
-    fn workspace_query_intersects_search_group_and_favorites_before_sorting() {
+    fn workspace_queries_use_the_group_or_persisted_favorites_before_sorting() {
         use crate::api::{
             BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind, BridgeWorkspaceEntryOptions,
-            query_entry_page,
+            BridgeMetadataScope, query_entry_page, query_favorite_entry_page, workspace_favorites,
         };
 
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
@@ -2693,6 +2693,13 @@ mod tests {
         let favorite_id = favorite.id().uuid().to_string();
         group.add_entry().set_unprotected("Title", "Alice needle");
         group.add_entry().set_unprotected("Title", "Bob");
+        let mut bin = root.add_group();
+        let bin_id = bin.id().uuid();
+        let mut recycled = bin.add_entry();
+        recycled.set_unprotected("Title", "Recycled needle");
+        let recycled_id = recycled.id().uuid().to_string();
+        db.meta.recyclebin_uuid = Some(bin_id);
+        db.meta.recyclebin_enabled = Some(true);
         let path = directory.path().join("workspace.kdbx");
         db.save(
             &mut std::fs::File::create(&path).unwrap(),
@@ -2701,35 +2708,68 @@ mod tests {
         .unwrap();
         let source = open(owner, path.to_str().unwrap()).unwrap();
         let session = unlock_and_claim(owner, source, "fixture-only", false).unwrap();
-        let query = |favorites| {
-            query_entry_page(
-                owner,
-                session.session_handle,
-                session.epoch,
-                0,
-                BridgeEntryQuery {
-                    kind: BridgeEntryQueryKind::All,
-                    value: String::new(),
-                    workspace: Some(BridgeWorkspaceEntryOptions {
-                        search: "needle".into(),
-                        group: Some(group_id.clone()),
-                        tag: None,
-                        favorites,
-                        order: BridgeEntryOrder::Title,
-                        descending: false,
-                    }),
-                },
-            )
-            .unwrap()
-        };
-        let matches = query(None);
+        let matches = query_entry_page(
+            owner,
+            session.session_handle,
+            session.epoch,
+            0,
+            BridgeEntryQuery {
+                kind: BridgeEntryQueryKind::All,
+                value: String::new(),
+                workspace: Some(BridgeWorkspaceEntryOptions {
+                    search: "needle".into(),
+                    group: Some(group_id),
+                    tag: None,
+                    order: BridgeEntryOrder::Title,
+                    descending: false,
+                }),
+            },
+        )
+        .unwrap();
         assert_eq!(matches.total, 2);
         assert_eq!(matches.entries[0].title.as_deref(), Some("Alice needle"));
         assert_eq!(matches.entries[1].title_group.as_deref(), Some("Z"));
-        assert_eq!(
-            query(Some(vec![favorite_id.clone()])).entries[0].id,
-            favorite_id
-        );
+        let metadata_directory = directory.path().to_str().unwrap().to_owned();
+        let scope = BridgeMetadataScope {
+            host: owner,
+            session: session.session_handle,
+            epoch: session.epoch,
+        };
+        for id in [&favorite_id, &recycled_id] {
+            futures::executor::block_on(workspace_favorites(
+                metadata_directory.clone(),
+                scope.clone(),
+                || Box::pin(async { Some("null".into()) }),
+                Some(id.clone()),
+            ))
+            .unwrap();
+        }
+        let favorites = |search: &str, offset| {
+            futures::executor::block_on(query_favorite_entry_page(
+                metadata_directory.clone(),
+                scope.clone(),
+                || panic!("an existing Rust record must supersede the legacy provider"),
+                offset,
+                search.into(),
+                BridgeEntryOrder::Title,
+                false,
+            ))
+        };
+        let matching = favorites("needle", 100).unwrap();
+        assert_eq!(matching.total, 1);
+        assert_eq!(matching.offset, 0);
+        assert_eq!(matching.entries[0].id, favorite_id);
+        assert_eq!(favorites("elsewhere", 0).unwrap().total, 0);
+        futures::executor::block_on(workspace_favorites(
+            metadata_directory.clone(),
+            scope.clone(),
+            || panic!("legacy migration already completed"),
+            Some(favorite_id),
+        ))
+        .unwrap();
+        assert_eq!(favorites("needle", 0).unwrap().total, 0);
+        lock_vault_sessions(owner).unwrap();
+        assert!(favorites("", 0).is_err());
         assert_eq!(crate::kl_host_destroy(owner), 0);
     }
 

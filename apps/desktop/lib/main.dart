@@ -71,6 +71,7 @@ import 'group_editor_dialog.dart';
 import 'group_labels.dart';
 import 'entry_templates.dart';
 import 'bridge/editing_state.dart';
+import 'bridge/local_entry_metadata.dart' show EntryMetadata;
 import 'bridge/structural_undo.dart';
 import 'application/structural_undo_save.dart';
 import 'application/accepted_mutation_save.dart';
@@ -659,6 +660,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
+  int? favoriteVersion;
   bool get favoritesOnly => sidebarLocation.favorites;
   String? get tagFilter => navigation.tagFilter;
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
@@ -1486,6 +1488,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     }
     groupList.reset();
     favoriteIDs.clear();
+    favoriteVersion = null;
 
     dirty = false;
     authorized = false;
@@ -2034,14 +2037,23 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     try {
       final value = await access.entryMetadata();
       if (!isCurrent()) return;
-      setState(() {
-        favoriteIDs
-          ..clear()
-          ..addAll(value.favorites);
-      });
+      publishFavorites(value);
     } on PlatformException catch (failure) {
       if (isCurrent()) setState(() => error ??= failure.message ?? '无法读取收藏状态，请重试。');
     }
+  }
+
+  bool publishFavorites(EntryMetadata value) {
+    if (favoriteVersion case final version? when value.version <= version) {
+      return false;
+    }
+    setState(() {
+      favoriteVersion = value.version;
+      favoriteIDs
+        ..clear()
+        ..addAll(value.favorites);
+    });
+    return true;
   }
 
   Future<void> toggleFavorite(String id) async {
@@ -2052,12 +2064,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         mounted && started == operation && identical(current, token);
     try {
       final value = await access.entryMetadata(toggle: id);
-      if (isCurrent())
-        setState(() {
-          favoriteIDs
-            ..clear()
-            ..addAll(value.favorites);
-        });
+      if (isCurrent() && publishFavorites(value) && favoritesOnly) {
+        await page(offset, started: started);
+      }
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
     }
@@ -2074,7 +2083,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       access: access,
       navigation: navigationController,
       query: filter.text,
-      favorites: favoriteIDs,
       offset: next,
       sessionIsCurrent: () => mounted && generation == operation,
       update: setState,

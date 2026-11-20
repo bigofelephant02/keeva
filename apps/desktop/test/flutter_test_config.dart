@@ -2254,6 +2254,46 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt epoch,
     required BigInt offset,
     required frb.BridgeEntryQuery query,
+  }) => _queryFixtureEntryPage(
+    hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+    offset: offset, query: query,
+  );
+
+  @override
+  Future<frb.BridgeEntryPage> crateApiQueryFavoriteEntryPage({
+    required String directory,
+    required frb.BridgeMetadataScope scope,
+    required FutureOr<String?> Function() legacy,
+    required BigInt offset,
+    required String search,
+    required frb.BridgeEntryOrder order,
+    required bool descending,
+  }) async {
+    final raw = await legacy();
+    final state = raw == null ? null : jsonDecode(raw) as Map?;
+    return _queryFixtureEntryPage(
+      hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
+      offset: offset,
+      query: frb.BridgeEntryQuery(
+        kind: search.isEmpty
+            ? frb.BridgeEntryQueryKind.all
+            : frb.BridgeEntryQueryKind.search,
+        value: search,
+        workspace: frb.BridgeWorkspaceEntryOptions(
+          search: search, order: order, descending: descending,
+        ),
+      ),
+      favorites: (state?['favorites'] as List?)?.cast<String>().toSet() ?? {},
+    );
+  }
+
+  Future<frb.BridgeEntryPage> _queryFixtureEntryPage({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required BigInt offset,
+    required frb.BridgeEntryQuery query,
+    Set<String>? favorites,
   }) async {
     Future<Map?> readFixturePage(int offset) async {
       try {
@@ -2287,13 +2327,12 @@ class SyntheticRustApi implements RustLibApi {
       }
     }
 
-    final state = await readFixturePage(offset.toInt());
+    final state = await readFixturePage(favorites == null ? offset.toInt() : 0);
     final options = query.workspace;
     final entries = List<Map>.from(state?['entries'] as List? ?? []);
-    final favorites = options?.favorites?.toSet();
     if (favorites != null) {
       final total = state?['total'] as int? ?? 0;
-      var next = offset.toInt() + entries.length;
+      var next = entries.length;
       entries.removeWhere((entry) => !favorites.contains(entry['id']));
       while (next < total && entries.length < favorites.length) {
         final page = await readFixturePage(next);
@@ -2325,15 +2364,18 @@ class SyntheticRustApi implements RustLibApi {
         return options.descending ? -order : order;
       });
     }
+    const pageSize = 100;
+    final total = favorites == null ? (state?['total'] as int? ?? 0) : entries.length;
+    final pageOffset = favorites == null || offset < BigInt.from(total)
+        ? offset.toInt()
+        : total == 0 ? 0 : ((total - 1) ~/ pageSize) * pageSize;
     return frb.BridgeEntryPage(
       epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
       revision: BigInt.from((state?['revision'] as int?) ?? 0),
-      offset: offset,
-      total: BigInt.from(
-        favorites == null ? (state?['total'] as int? ?? 0) : entries.length,
-      ),
+      offset: BigInt.from(pageOffset),
+      total: BigInt.from(total),
       entries: [
-        for (final entry in entries)
+        for (final entry in favorites == null ? entries : entries.skip(pageOffset).take(pageSize))
           frb.BridgeEntrySummary(
             id: entry['id'] as String,
             title: entry['title'] as String?,

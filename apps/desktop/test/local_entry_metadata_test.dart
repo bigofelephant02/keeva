@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keeplune/application/entry_order.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
+import 'package:keeplune/bridge/entry_page.dart';
 import 'package:keeplune/bridge/local_entry_metadata.dart';
 
 const session = BridgeUnlockState(
@@ -23,6 +25,15 @@ class Store implements EntryMetadataStore {
   @override
   Future<EntryMetadata> toggle(BridgeUnlockState session, String id) =>
       change(session, id);
+
+  @override
+  Future<BridgeEntryPage> favoriteEntries(
+    BridgeUnlockState session,
+    int offset, {
+    required String query,
+    required EntryOrder order,
+    required bool descending,
+  }) => throw UnimplementedError('This fixture only exercises metadata changes');
 }
 
 void main() {
