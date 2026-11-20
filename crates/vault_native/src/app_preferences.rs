@@ -1,8 +1,8 @@
 use crate::{
     api::{
-        BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgePreferenceEffect,
-        BridgePreferenceReadPurpose, BridgePreferenceSnapshot, BridgeReadError as Error,
-        BridgeIdleLockReadBudget, BridgeSafeSavePolicy,
+        BridgeAppPreferences as Preferences, BridgeAppPreferencesUpdate, BridgeIdleLockReadBudget,
+        BridgePreferenceEffect, BridgePreferenceReadPurpose, BridgePreferenceSnapshot,
+        BridgeReadError as Error, BridgeSafeSavePolicy,
     },
     interaction_policy::{CLIPBOARD_LIFETIMES, DEFAULT_CLIPBOARD_LIFETIME},
     recent_vaults::lock,
@@ -14,25 +14,30 @@ use futures::{
     lock::Mutex as AsyncMutex,
 };
 use serde::{Deserialize, Serialize};
-use std::{future::Future, path::Path, sync::mpsc, task::Poll, time::Duration};
+use std::{
+    collections::BTreeMap,
+    future::Future,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, mpsc},
+    task::Poll,
+    time::Duration,
+};
 
 pub(crate) const INDEX: &str = "app-preferences-v1.json";
 pub(crate) const LOCK: &str = "app-preferences.lock";
 pub(crate) const IDLE_MINUTES: [u32; 6] = [1, 2, 5, 10, 15, 30];
 pub(crate) const BACKUP_LIMITS: [u32; 4] = [1, 3, 6, 12];
-pub(crate) static COMMANDS: AsyncMutex<()> = AsyncMutex::new(());
+pub(crate) static COMMANDS: AsyncMutex<PlatformEffects> = AsyncMutex::new(PlatformEffects::new());
 const OBSERVATION_WAIT: Duration = Duration::from_secs(1);
+const PLATFORM_EFFECT_WAIT: Duration = Duration::from_secs(1);
 
 /// Bound read-only observations and notifications whose late completion cannot
 /// modify platform resources. Dropping the guard stops the timer thread.
 pub(crate) async fn wait_for_observation<T>(reply: impl Future<Output = T>) -> Option<T> {
-    wait_for_observation_with_deadline(reply, OBSERVATION_WAIT).await
+    wait_for_reply(reply, OBSERVATION_WAIT).await
 }
 
-async fn wait_for_observation_with_deadline<T>(
-    reply: impl Future<Output = T>,
-    limit: Duration,
-) -> Option<T> {
+async fn wait_for_reply<T>(reply: impl Future<Output = T>, limit: Duration) -> Option<T> {
     futures::pin_mut!(reply);
     if let Poll::Ready(value) = futures::poll!(reply.as_mut()) {
         return Some(value);
@@ -145,7 +150,44 @@ fn finish_navigation_cleanup(directory: &Path, stored: &mut StoredPreferences) {
 
 #[derive(Default)]
 pub(crate) struct Presentation {
-    presented: Option<Preferences>,
+    presented: Arc<Mutex<Option<Preferences>>>,
+}
+
+pub(crate) struct PlatformEffects {
+    active: BTreeMap<PathBuf, InFlightEffect>,
+    wait: Duration,
+}
+
+struct InFlightEffect {
+    operation: PlatformEffect,
+    reply: BoxFuture<'static, bool>,
+}
+
+enum PlatformEffect {
+    Cleanup(BridgePreferenceEffect, u64),
+    Publish {
+        presenter: Arc<Mutex<Option<Preferences>>>,
+        value: Preferences,
+    },
+}
+
+impl PlatformEffects {
+    const fn new() -> Self {
+        Self {
+            active: BTreeMap::new(),
+            wait: PLATFORM_EFFECT_WAIT,
+        }
+    }
+
+    fn start(
+        &mut self,
+        directory: &Path,
+        operation: PlatformEffect,
+        reply: BoxFuture<'static, bool>,
+    ) {
+        self.active
+            .insert(directory.to_owned(), InFlightEffect { operation, reply });
+    }
 }
 
 impl BridgePreferenceSnapshot {
@@ -182,6 +224,7 @@ impl Presentation {
     pub(crate) async fn flush(
         &mut self,
         directory: &Path,
+        effects: &mut PlatformEffects,
         mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
         manages_clipboard: bool,
         presents_preferences: bool,
@@ -195,6 +238,39 @@ impl Presentation {
                 read_stored(directory)?.ok_or(Error::NotFound)?
             };
             let value = stored.value;
+            if let Some(in_flight) = effects.active.get_mut(directory) {
+                // Keep ownership of the original future after a timeout. No
+                // replacement can reach the platform until this reply settles.
+                let Some(confirmed) = wait_for_reply(in_flight.reply.as_mut(), effects.wait).await
+                else {
+                    return Ok(BridgePreferenceSnapshot {
+                        value,
+                        confirmed: false,
+                    });
+                };
+                let settled = effects.active.remove(directory).ok_or(Error::Internal)?;
+                match settled.operation {
+                    PlatformEffect::Cleanup(effect, sequence) => {
+                        if !confirmed || acknowledge(directory, effect, sequence).is_err() {
+                            failed.push((effect, sequence));
+                        }
+                    }
+                    PlatformEffect::Publish {
+                        presenter,
+                        value: published,
+                    } => {
+                        if confirmed {
+                            *presenter.lock().map_err(|_| Error::Internal)? = Some(published);
+                        } else if Arc::ptr_eq(&presenter, &self.presented) && published == value {
+                            return Ok(BridgePreferenceSnapshot {
+                                value,
+                                confirmed: false,
+                            });
+                        }
+                    }
+                }
+                continue;
+            }
             if let Some((effect, sequence)) = stored
                 .effects
                 .pending()
@@ -205,26 +281,36 @@ impl Presentation {
                     ClearLegacyNavigation => has_legacy_navigation,
                     Publish => false,
                 };
-                if (supported && !apply(effect, value).await)
-                    || acknowledge(directory, effect, sequence).is_err()
-                {
+                if supported {
+                    effects.start(
+                        directory,
+                        PlatformEffect::Cleanup(effect, sequence),
+                        apply(effect, value),
+                    );
+                } else if acknowledge(directory, effect, sequence).is_err() {
                     failed.push((effect, sequence));
                 }
                 continue;
             }
-            if self.presented.as_ref() == Some(&value) {
+            if self.presented.lock().map_err(|_| Error::Internal)?.as_ref() == Some(&value) {
                 return Ok(BridgePreferenceSnapshot {
                     value,
                     confirmed: stored.effects.pending().next().is_none(),
                 });
             }
-            if presents_preferences && !apply(Publish, value.clone()).await {
-                return Ok(BridgePreferenceSnapshot {
-                    value,
-                    confirmed: false,
-                });
+            if presents_preferences {
+                let reply = apply(Publish, value.clone());
+                effects.start(
+                    directory,
+                    PlatformEffect::Publish {
+                        presenter: self.presented.clone(),
+                        value,
+                    },
+                    reply,
+                );
+            } else {
+                *self.presented.lock().map_err(|_| Error::Internal)? = Some(value);
             }
-            self.presented = Some(value);
         }
     }
 
@@ -232,6 +318,7 @@ impl Presentation {
     pub(crate) async fn write(
         &mut self,
         directory: &Path,
+        effects: &mut PlatformEffects,
         expected: Preferences,
         committed: impl FnOnce() -> BoxFuture<'static, ()>,
         mut apply: impl FnMut(BridgePreferenceEffect, Preferences) -> BoxFuture<'static, bool>,
@@ -257,6 +344,7 @@ impl Presentation {
             let publication = self
                 .flush(
                     directory,
+                    effects,
                     &mut apply,
                     manages_clipboard,
                     presents_preferences,
@@ -370,10 +458,7 @@ mod tests {
     #[test]
     fn a_missing_observation_cannot_block_the_preferences_workflow() {
         use futures::executor::block_on;
-        assert!(block_on(wait_for_observation_with_deadline(
-            std::future::pending::<()>(),
-            Duration::ZERO,
-        )).is_none());
+        assert!(block_on(wait_for_reply(std::future::pending::<()>(), Duration::ZERO,)).is_none());
         assert_eq!(
             block_on(wait_for_observation(std::future::ready("synthetic"))),
             Some("synthetic"),
@@ -467,8 +552,15 @@ mod tests {
             observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(!matches!(effect, ClearClipboard)))
         };
-        let published =
-            block_on(Presentation::default().flush(path, first, true, true, true)).unwrap();
+        let published = block_on(Presentation::default().flush(
+            path,
+            &mut PlatformEffects::new(),
+            first,
+            true,
+            true,
+            true,
+        ))
+        .unwrap();
         assert!(matches!(
             BridgePreferenceSnapshot {
                 value: published.value.clone(),
@@ -477,7 +569,9 @@ mod tests {
             .for_read(BridgePreferenceReadPurpose::Clipboard),
             Err(Error::StorageUnavailable)
         ));
-        let published = published.for_read(BridgePreferenceReadPurpose::Startup).unwrap();
+        let published = published
+            .for_read(BridgePreferenceReadPurpose::Startup)
+            .unwrap();
         assert!(!published.confirmed);
         assert!(published.value == Preferences::default());
         assert!(observed.borrow().as_slice() == [ClearClipboard, ClearLegacyNavigation, Publish]);
@@ -486,8 +580,15 @@ mod tests {
             observed.borrow_mut().push(effect);
             Box::pin(std::future::ready(true))
         };
-        let published =
-            block_on(Presentation::default().flush(path, next, true, true, true)).unwrap();
+        let published = block_on(Presentation::default().flush(
+            path,
+            &mut PlatformEffects::new(),
+            next,
+            true,
+            true,
+            true,
+        ))
+        .unwrap();
         assert!(published.confirmed);
         assert!(observed.borrow().as_slice() == [ClearClipboard, Publish]);
         assert!(
@@ -534,6 +635,7 @@ mod tests {
         };
         let result = block_on(Presentation::default().write(
             path,
+            &mut PlatformEffects::new(),
             expected.clone(),
             committed,
             apply,
@@ -553,6 +655,74 @@ mod tests {
         let _writer = lock(path, LOCK).unwrap();
         assert_eq!(idle_remaining_ms(path, 60_000), 0);
         assert_eq!(idle_remaining_ms(&path.join("unavailable"), 0), 0);
+    }
+
+    #[test]
+    fn timeout_retains_the_original_effect_across_settings_presentations() {
+        use futures::executor::block_on;
+        use std::cell::Cell;
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        load(path, Some(r#"{"clipboardSeconds":15}"#)).unwrap();
+        save(path, Preferences::default()).unwrap();
+        let (settle, reply) = oneshot::channel::<bool>();
+        let mut reply = Some(reply);
+        let mut effects = PlatformEffects {
+            wait: Duration::ZERO,
+            ..PlatformEffects::new()
+        };
+        let first = block_on(Presentation::default().flush(
+            path,
+            &mut effects,
+            |effect, _| -> BoxFuture<'static, bool> {
+                assert!(matches!(effect, BridgePreferenceEffect::ClearClipboard));
+                let reply = reply.take().unwrap();
+                Box::pin(async move { reply.await.unwrap_or(false) })
+            },
+            true,
+            false,
+            false,
+        ))
+        .unwrap();
+        assert!(!first.confirmed);
+
+        let updated = Preferences {
+            clipboard_seconds: 60,
+            ..first.value
+        };
+        let mut replacement = Presentation::default();
+        let written = block_on(replacement.write(
+            path,
+            &mut effects,
+            updated.clone(),
+            || Box::pin(std::future::ready(())),
+            |_, _| panic!("a replacement must wait for the original effect"),
+            true,
+            false,
+            false,
+        ));
+        assert!(matches!(written, Err(Error::StorageUnavailable)));
+        assert!(read_stored(path).unwrap().unwrap().value == updated);
+        settle.send(true).unwrap();
+
+        let calls = Cell::new(0);
+        let confirmed = block_on(replacement.flush(
+            path,
+            &mut effects,
+            |effect, value| -> BoxFuture<'static, bool> {
+                assert!(matches!(effect, BridgePreferenceEffect::ClearClipboard));
+                assert_eq!(value.clipboard_seconds, 60);
+                calls.set(calls.get() + 1);
+                Box::pin(std::future::ready(true))
+            },
+            true,
+            false,
+            false,
+        ))
+        .unwrap();
+        assert!(confirmed.confirmed);
+        assert_eq!(calls.get(), 1);
     }
 
     #[test]

@@ -2318,7 +2318,7 @@ impl BridgePreferencePresentation {
         presents_preferences: bool,
         has_legacy_navigation: bool,
     ) -> Result<BridgePreferenceSnapshot, BridgeReadError> {
-        let _command = super::app_preferences::COMMANDS.lock().await;
+        let mut effects = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
         if super::app_preferences::load(directory, None)?.is_none() {
@@ -2332,6 +2332,7 @@ impl BridgePreferencePresentation {
         let snapshot = presentation
             .flush(
                 directory,
+                &mut effects,
                 apply,
                 manages_clipboard,
                 presents_preferences,
@@ -2352,12 +2353,13 @@ impl BridgePreferencePresentation {
         presents_preferences: bool,
         has_legacy_navigation: bool,
     ) -> Result<BridgeAppPreferences, BridgeReadError> {
-        let _command = super::app_preferences::COMMANDS.lock().await;
+        let mut effects = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
         presentation
             .write(
                 directory,
+                &mut effects,
                 value,
                 committed,
                 apply,
