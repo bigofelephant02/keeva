@@ -687,9 +687,27 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
   @override
   void initState() {
     super.initState();
-    final access = widget.backupLocationAccess;
-    if (access != null) updateLocation(access.read);
+    if (widget.backupLocationAccess != null) refreshLocation();
   }
+
+  Future<void> refreshLocation() => pendingWork.run(() async {
+    final access = widget.backupLocationAccess;
+    if (access == null || !mounted) return;
+    setState(() {
+      locationState.changing = true;
+      locationState.error = null;
+    });
+    try {
+      final location = await access.read();
+      if (mounted) setState(() => locationState.location = location);
+    } on Exception {
+      if (mounted) {
+        setState(() => locationState.error = '暂时无法读取备份位置，请重试。');
+      }
+    } finally {
+      if (mounted) setState(() => locationState.changing = false);
+    }
+  });
 
   Future<void> updateLocation(
     Future<BackupLocationSnapshot?> Function() action,
@@ -756,8 +774,7 @@ class _PreferencesAutosaveDialogState extends State<PreferencesAutosaveDialog> {
                   action: KTextAction(
                     onPressed: saving || changingLocation
                         ? null
-                        : () =>
-                              updateLocation(widget.backupLocationAccess!.read),
+                        : refreshLocation,
                     child: const Text('重新读取'),
                   ),
                 ),
