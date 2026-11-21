@@ -24,6 +24,7 @@ import 'package:keeplune/application/workspace_entry_detail.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
+import 'flutter_test_config.dart' show SyntheticGroupPage;
 import 'editing_test.dart' show SyntheticCore, prepare;
 import 'synthetic_macos_host.dart' show SyntheticSecureInput;
 import 'history_restore_save_test.dart' show nativeEvent;
@@ -61,8 +62,7 @@ class _UsernameOnlyAccess extends RustVaultWorkspaceAccess {
     entries: [{'id': entryId, 'title': 'Synthetic entry'}],
   );
 
-  @override
-  Future<BridgeGroupPage> groups(int offset) async => BridgeGroupPage(
+  Future<SyntheticGroupPage> groups(int offset) async => SyntheticGroupPage(
     epoch: BigInt.one, revision: BigInt.one, offset: BigInt.zero,
     total: BigInt.zero, groups: const [],
   );
@@ -160,7 +160,7 @@ class _FailedGroupReadAccess extends _UsernameOnlyAccess {
   int groupReads = 0;
 
   @override
-  Future<BridgeGroupPage> groups(int offset) {
+  Future<SyntheticGroupPage> groups(int offset) {
     if (++groupReads == 1) throw StateError('Synthetic group read failure');
     return super.groups(offset);
   }
@@ -170,9 +170,9 @@ class _PagedGroupAccess extends _UsernameOnlyAccess {
   final offsets = <int>[];
 
   @override
-  Future<BridgeGroupPage> groups(int offset) async {
+  Future<SyntheticGroupPage> groups(int offset) async {
     offsets.add(offset);
-    return BridgeGroupPage(
+    return SyntheticGroupPage(
       epoch: BigInt.one,
       revision: BigInt.one,
       total: BigInt.from(101),

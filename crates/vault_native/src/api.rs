@@ -3747,7 +3747,7 @@ pub fn query_workspace_groups(
     })
 }
 
-pub fn query_group_page(
+fn query_group_page(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,

@@ -21,7 +21,7 @@ void main() {
         .setMockMethodCallHandler(channel, null),
   );
 
-  test('group query forwards exact session and page offset', () async {
+  test('group projection resumes from the acknowledged prefix', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'groups');
@@ -49,9 +49,15 @@ void main() {
         ],
       });
     });
-    final page = await readGroupPage(session, 7);
+    final page = await readWorkspaceGroups(
+      session,
+      count: 1,
+      previousIDs: [for (var i = 0; i < 7; i++) 'prefix-$i'],
+      previousRevision: BigInt.zero,
+      previousTotal: 8,
+    );
     expect(page.total, BigInt.from(8));
-    expect(page.offset, BigInt.from(7));
+    expect(page.append, isTrue);
     final group = page.groups.single;
     expect(group.parent, 'root');
     expect(group.hasChildren && group.recycled && !group.recycleBin, isTrue);
@@ -68,7 +74,7 @@ void main() {
           throw PlatformException(code: code);
         });
         await expectLater(
-          readGroupPage(session, 0),
+          readWorkspaceGroups(session, count: 1),
           throwsA(isA<PlatformException>()),
         );
         expect(calls, 1);
@@ -83,7 +89,7 @@ void main() {
       (call) async => jsonEncode({'epoch': 55, 'total': 0, 'groups': []}),
     );
     await expectLater(
-      readGroupPage(session, 0),
+      readWorkspaceGroups(session, count: 1),
       throwsA(isA<PlatformException>()),
     );
   });

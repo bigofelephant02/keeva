@@ -1136,9 +1136,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeGroupOperation dco_decode_bridge_group_operation(dynamic raw);
 
   @protected
-  BridgeGroupPage dco_decode_bridge_group_page(dynamic raw);
-
-  @protected
   BridgeGroupSlice dco_decode_bridge_group_slice(dynamic raw);
 
   @protected
@@ -1222,6 +1219,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePaneWidths dco_decode_bridge_pane_widths(dynamic raw);
+
+  @protected
+  BridgePasswordGeneratorLimits dco_decode_bridge_password_generator_limits(
+    dynamic raw,
+  );
 
   @protected
   BridgePasswordOptions dco_decode_bridge_password_options(dynamic raw);
@@ -2765,9 +2767,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  BridgeGroupPage sse_decode_bridge_group_page(SseDeserializer deserializer);
-
-  @protected
   BridgeGroupSlice sse_decode_bridge_group_slice(SseDeserializer deserializer);
 
   @protected
@@ -2881,6 +2880,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgePaneWidths sse_decode_bridge_pane_widths(SseDeserializer deserializer);
+
+  @protected
+  BridgePasswordGeneratorLimits sse_decode_bridge_password_generator_limits(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgePasswordOptions sse_decode_bridge_password_options(
@@ -5181,12 +5185,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_bridge_group_page(
-    BridgeGroupPage self,
-    SseSerializer serializer,
-  );
-
-  @protected
   void sse_encode_bridge_group_slice(
     BridgeGroupSlice self,
     SseSerializer serializer,
@@ -5333,6 +5331,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_pane_widths(
     BridgePaneWidths self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_password_generator_limits(
+    BridgePasswordGeneratorLimits self,
     SseSerializer serializer,
   );
 

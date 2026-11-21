@@ -104,7 +104,6 @@ abstract interface class VaultWorkspaceAccess {
     EntryOrder order = EntryOrder.title,
     bool descending = false,
   });
-  Future<core.BridgeGroupPage> groups(int offset);
   Future<core.BridgeEntryDetail> detail(String id);
   Future<String> field(
     String id,
@@ -1018,10 +1017,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     sessionHandle: BigInt.from(session.handle),
     epoch: BigInt.from(session.epoch),
   ));
-
-  @override
-  Future<core.BridgeGroupPage> groups(int offset) =>
-      _read(() => readGroupPage(session, offset));
 
   Future<core.BridgeGroupSlice> workspaceGroups({
     required int count,

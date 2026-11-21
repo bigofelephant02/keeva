@@ -19,6 +19,19 @@ frb.BridgeRecycleOrigin? _recycleOrigin(Object? value) => value is Map
       )
     : null;
 
+class SyntheticGroupPage {
+  const SyntheticGroupPage({
+    required this.epoch,
+    required this.revision,
+    required this.offset,
+    required this.total,
+    required this.groups,
+  });
+
+  final BigInt epoch, revision, offset, total;
+  final List<frb.BridgeGroupSummary> groups;
+}
+
 class SyntheticRustApi implements RustLibApi {
   @override
   Future<List<frb.BridgeRecentVault>> crateApiImportLegacyFileReferences({
@@ -2582,7 +2595,7 @@ class SyntheticRustApi implements RustLibApi {
     required bool group,
     frb.BridgeRecycleRestoreChoice? choice,
   }) async {
-    Future<frb.BridgeGroupPage> readGroups(BigInt offset) => crateApiQueryGroupPage(
+    Future<SyntheticGroupPage> readGroups(BigInt offset) => crateApiQueryGroupPage(
       hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, offset: offset,
     );
     Future<frb.BridgeGroupSummary?> findGroup(String? id) async {
@@ -2666,8 +2679,7 @@ class SyntheticRustApi implements RustLibApi {
     throw StateError('Unreachable synthetic group retry');
   }
 
-  @override
-  Future<frb.BridgeGroupPage> crateApiQueryGroupPage({
+  Future<SyntheticGroupPage> crateApiQueryGroupPage({
     required BigInt hostHandle,
     required BigInt sessionHandle,
     required BigInt epoch,
@@ -2689,7 +2701,7 @@ class SyntheticRustApi implements RustLibApi {
       throw frb.BridgeReadError.internal;
     }
     final state = raw == null ? null : jsonDecode(raw) as Map;
-    return frb.BridgeGroupPage(
+    return SyntheticGroupPage(
       epoch: BigInt.from((state?['epoch'] as int?) ?? epoch.toInt()),
       revision: BigInt.from((state?['revision'] as int?) ?? 0),
       offset: offset,

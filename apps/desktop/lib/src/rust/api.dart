@@ -7,8 +7,8 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `attachment_discard_receipt`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `editing_authorization_error`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `queue`, `recovery_unlock_error`, `release_one`, `retry`, `revalidate_recycle_plan`, `run_save_state`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `structural_history_blocked`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `attachment_discard_receipt`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `editing_authorization_error`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `queue`, `recovery_unlock_error`, `release_one`, `retry`, `revalidate_recycle_plan`, `run_save_state`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `structural_history_blocked`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 Future<BridgeGeneratedPassword> generatePassword({
@@ -945,18 +945,6 @@ Future<BridgeGroupSlice> queryWorkspaceGroups({
   hostHandle: hostHandle,
   sessionHandle: sessionHandle,
   request: request,
-);
-
-Future<BridgeGroupPage> queryGroupPage({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt offset,
-}) => RustLib.instance.api.crateApiQueryGroupPage(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  offset: offset,
 );
 
 Future<BridgeRecoveryUnlock> restoreVault({
@@ -3675,41 +3663,6 @@ enum BridgeGroupMutationKind { create, rename, move, trash, restore, delete }
 enum BridgeGroupNameCheck { valid, missing, tooLong, invalid }
 
 enum BridgeGroupOperation { move, trash, restore, delete, emptyRecycleBin }
-
-class BridgeGroupPage {
-  final BigInt epoch;
-  final BigInt revision;
-  final BigInt offset;
-  final BigInt total;
-  final List<BridgeGroupSummary> groups;
-
-  const BridgeGroupPage({
-    required this.epoch,
-    required this.revision,
-    required this.offset,
-    required this.total,
-    required this.groups,
-  });
-
-  @override
-  int get hashCode =>
-      epoch.hashCode ^
-      revision.hashCode ^
-      offset.hashCode ^
-      total.hashCode ^
-      groups.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BridgeGroupPage &&
-          runtimeType == other.runtimeType &&
-          epoch == other.epoch &&
-          revision == other.revision &&
-          offset == other.offset &&
-          total == other.total &&
-          groups == other.groups;
-}
 
 class BridgeGroupSlice {
   final List<BridgeGroupSummary> groups;
