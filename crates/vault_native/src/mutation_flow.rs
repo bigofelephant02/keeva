@@ -567,9 +567,8 @@ impl Receipt {
         true
     }
     pub(crate) fn action(&self, staged: bool) -> Action {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.blocked || (staged && state.revision.is_none()) {
-            state.blocked = true;
             return Action::RequireConfirmation;
         }
         if state.revision.is_some() {
@@ -714,7 +713,10 @@ impl Receipt {
             state.target = history_target;
         }
         match self.action(staged) {
-            Action::RequireConfirmation => return false,
+            Action::RequireConfirmation => {
+                self.failure("mutation_unconfirmed");
+                return false;
+            }
             Action::Submit => {
                 let result = execute().await;
                 if let Some(error) = result.failure {
@@ -857,6 +859,7 @@ mod tests {
         receipt.failure("core_10");
         assert!(!receipt.blocked());
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
+        assert!(!receipt.blocked());
     }
 
     #[test]
