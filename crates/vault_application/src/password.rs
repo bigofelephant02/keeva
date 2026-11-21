@@ -88,19 +88,25 @@ pub fn generate_phrase_separated(
     }
     Ok(std::mem::take(&mut *phrase))
 }
+pub const MIN_PASSWORD_LENGTH: u32 = 8;
+pub const MAX_PASSWORD_LENGTH: u32 = 128;
+pub const MIN_PASSPHRASE_WORDS: u32 = 6;
+pub const MAX_PASSPHRASE_WORDS: u32 = 12;
+pub const MAX_PASSWORD_EXCLUSIONS: u32 = 96;
+
 pub fn phrase_entropy_floor(word_count: u32) -> Result<u32, CoreError> {
-    if !(6..=12).contains(&word_count) {
+    if !(MIN_PASSPHRASE_WORDS..=MAX_PASSPHRASE_WORDS).contains(&word_count) {
         return Err(CoreError::InvalidArgument);
     }
     Ok((f64::from(word_count) * (EFF_WORDS as f64).log2()).floor() as u32)
 }
 
 pub fn valid_password_exclusions(excluded: &str) -> bool {
-    excluded.len() <= 96 && excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+    excluded.len() <= MAX_PASSWORD_EXCLUSIONS as usize && excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
 }
 
 fn alphabet(options: PasswordOptions, excluded: &str) -> Result<Vec<(u8, u32)>, CoreError> {
-    if !(8..=128).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
+    if !(MIN_PASSWORD_LENGTH..=MAX_PASSWORD_LENGTH).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
         return Err(CoreError::InvalidArgument);
     }
     if !valid_password_exclusions(excluded) {

@@ -53,6 +53,9 @@ Future<BridgeGeneratedPassword> generateDraftPassword({
   words: words,
 );
 
+BridgePasswordGeneratorLimits passwordGeneratorLimits() =>
+    RustLib.instance.api.crateApiPasswordGeneratorLimits();
+
 bool validPasswordExclusions({required String excluded}) =>
     RustLib.instance.api.crateApiValidPasswordExclusions(excluded: excluded);
 
@@ -4287,6 +4290,41 @@ class BridgePaneWidths {
           runtimeType == other.runtimeType &&
           sidebar == other.sidebar &&
           entries == other.entries;
+}
+
+class BridgePasswordGeneratorLimits {
+  final int minLength;
+  final int maxLength;
+  final int minWords;
+  final int maxWords;
+  final int maxExclusions;
+
+  const BridgePasswordGeneratorLimits({
+    required this.minLength,
+    required this.maxLength,
+    required this.minWords,
+    required this.maxWords,
+    required this.maxExclusions,
+  });
+
+  @override
+  int get hashCode =>
+      minLength.hashCode ^
+      maxLength.hashCode ^
+      minWords.hashCode ^
+      maxWords.hashCode ^
+      maxExclusions.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgePasswordGeneratorLimits &&
+          runtimeType == other.runtimeType &&
+          minLength == other.minLength &&
+          maxLength == other.maxLength &&
+          minWords == other.minWords &&
+          maxWords == other.maxWords &&
+          maxExclusions == other.maxExclusions;
 }
 
 class BridgePasswordOptions {

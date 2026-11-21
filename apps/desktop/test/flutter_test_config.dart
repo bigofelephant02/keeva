@@ -4385,6 +4385,12 @@ class SyntheticRustApi implements RustLibApi {
   }) async => '4.1';
 
   @override
+  frb.BridgePasswordGeneratorLimits crateApiPasswordGeneratorLimits() =>
+      const frb.BridgePasswordGeneratorLimits(
+        minLength: 8, maxLength: 128, minWords: 6, maxWords: 12, maxExclusions: 96,
+      );
+
+  @override
   bool crateApiValidPasswordExclusions({required String excluded}) =>
       excluded.length <= 96 &&
       excluded.codeUnits.every((unit) => unit >= 0x20 && unit <= 0x7e);

@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'src/rust/api.dart' show validPasswordExclusions;
+import 'src/rust/api.dart' show passwordGeneratorLimits, validPasswordExclusions;
 
 class GeneratedPassword {
   const GeneratedPassword(this.value, this.entropyBits);
@@ -46,7 +46,10 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   );
   final TextEditingController excludedController = TextEditingController();
   final ExpansibleController exclusions = ExpansibleController();
-  int length = 24, classes = 15, words = 6, request = 0;
+  late final limits = passwordGeneratorLimits();
+  late int length = 24.clamp(limits.minLength, limits.maxLength).toInt();
+  late int words = limits.minWords;
+  int classes = 15, request = 0;
   String separator = '-';
   bool excludeSimilar = true, busy = false, phraseMode = false;
   GeneratedPassword? preview;
@@ -176,7 +179,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
           (widget.inline || portal.isShowing)) {
         setState(
           () => error = failure.code == 'core_1'
-              ? (phraseMode ? '请选择 6 至 12 个单词' : '排除字符后没有可用的字符，请调整选项')
+              ? (phraseMode ? '请选择 ${limits.minWords} 至 ${limits.maxWords} 个单词' : '排除字符后没有可用的字符，请调整选项')
               : '暂时无法生成密码，请重试',
         );
       }
@@ -341,7 +344,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
       KTextInput(
         key: const Key('generator-excluded'),
         controller: excludedController,
-        maxLength: 96,
+        maxLength: limits.maxExclusions,
         enabled: !busy && widget.enabled,
         decoration: const InputDecoration(hintText: '例如 @#%', counterText: ''),
         onChanged: (_) => updateOptions(() {}),
@@ -457,9 +460,9 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
           child: KSlider(
             key: const Key('generator-length'),
             value: length.toDouble(),
-            min: 8,
-            max: 128,
-            divisions: 120,
+            min: limits.minLength.toDouble(),
+            max: limits.maxLength.toDouble(),
+            divisions: limits.maxLength - limits.minLength,
             semanticFormatterCallback: (value) => '${value.round()} 个字符',
             onChanged: canChange ? _changeLength : null,
             onChangeEnd: canChange
@@ -542,7 +545,7 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
             isExpanded: true,
             value: words,
             items: [
-              for (var n = 6; n <= 12; n++)
+              for (var n = limits.minWords; n <= limits.maxWords; n++)
                 DropdownMenuItem(value: n, child: Text('$n 个单词')),
             ],
             onChanged: canChange

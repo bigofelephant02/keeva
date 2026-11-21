@@ -321,6 +321,26 @@ pub struct BridgeStandalonePassword {
     pub entropy_bits: u32,
 }
 
+pub struct BridgePasswordGeneratorLimits {
+    pub min_length: u32,
+    pub max_length: u32,
+    pub min_words: u32,
+    pub max_words: u32,
+    pub max_exclusions: u32,
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn password_generator_limits() -> BridgePasswordGeneratorLimits {
+    use vault_application::password::*;
+    BridgePasswordGeneratorLimits {
+        min_length: MIN_PASSWORD_LENGTH,
+        max_length: MAX_PASSWORD_LENGTH,
+        min_words: MIN_PASSPHRASE_WORDS,
+        max_words: MAX_PASSPHRASE_WORDS,
+        max_exclusions: MAX_PASSWORD_EXCLUSIONS,
+    }
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn valid_password_exclusions(excluded: String) -> bool {
     let excluded = zeroize::Zeroizing::new(excluded);
