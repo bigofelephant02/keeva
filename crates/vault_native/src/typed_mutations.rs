@@ -234,6 +234,12 @@ mod tests {
         let mut wrong = entry(Kind::Trash, "one");
         wrong.tags.push("unexpected".into());
         assert!(entry_operations(&[wrong]).is_err());
+        let mut invalid_tags = entry(Kind::AddTags, "two");
+        invalid_tags.tags = vec!["same".into(), "same".into()];
+        assert!(matches!(
+            entry_operations(&[entry(Kind::Copy, "one"), invalid_tags]),
+            Err(Status::InvalidArgument)
+        ));
         assert!(matches!(
             entry_operations(&[entry(Kind::Copy, "one")]).unwrap()[0],
             VaultMutation::CopyEntry { .. }

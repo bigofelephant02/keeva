@@ -74,15 +74,6 @@ pub(crate) fn attachment_removal_name(
     text(name, 4096)?;
     Ok(name)
 }
-fn tags(values: &[String]) -> Result<(), crate::Status> {
-    if values.len() > 64 || values.is_empty() {
-        return Err(crate::Status::InvalidArgument);
-    }
-    for value in values {
-        text(value, 4096)?;
-    }
-    Ok(())
-}
 pub(crate) fn entry_operations(
     input: &[BridgeEntryMutation],
 ) -> Result<Vec<vault_domain::VaultMutation<'_>>, crate::Status> {
@@ -121,14 +112,14 @@ pub(crate) fn entry_operations(
                     VaultMutation::MoveEntry { id, group }
                 }
                 Kind::AddTags => {
-                    tags(&operation.tags)?;
+                    vault_domain::input_policy::validate_tag_edit_payload(&operation.tags)?;
                     VaultMutation::AddTags {
                         id,
                         tags: &operation.tags,
                     }
                 }
                 Kind::RemoveTags => {
-                    tags(&operation.tags)?;
+                    vault_domain::input_policy::validate_tag_edit_payload(&operation.tags)?;
                     VaultMutation::RemoveTags {
                         id,
                         tags: &operation.tags,

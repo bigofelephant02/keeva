@@ -116,6 +116,13 @@ pub fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
     Ok(bytes)
 }
 
+pub fn validate_tag_edit_payload(tags: &[String]) -> Result<(), CoreError> {
+    if tags.is_empty() || tags.len() > MAX_ENTRY_TAGS {
+        return Err(CoreError::InvalidArgument);
+    }
+    checked_tags(tags).map(|_| ())
+}
+
 pub fn select_tag(mut selected: Vec<String>, name: String, choose: bool) -> (Vec<String>, Check) {
     if !choose {
         selected.retain(|tag| tag != &name);

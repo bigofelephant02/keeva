@@ -61,10 +61,7 @@ pub(super) fn validate_tag_edit(
     edit: vault_domain::EntryTagEdit<'_>,
 ) -> Result<(), CoreError> {
     let entry = document.entry_for_edit(edit.id)?;
-    if edit.tags.is_empty() || edit.tags.len() > vault_domain::input_policy::MAX_ENTRY_TAGS {
-        return Err(CoreError::InvalidArgument);
-    }
-    vault_domain::input_policy::checked_tags(edit.tags)?;
+    vault_domain::input_policy::validate_tag_edit_payload(edit.tags)?;
     if edit.add {
         let mut additions = new_tags(&entry.tags, edit.tags).peekable();
         if additions.peek().is_some() {
