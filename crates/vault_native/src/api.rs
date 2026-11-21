@@ -1747,7 +1747,7 @@ pub async fn prepare_credential_change(
     let close = std::sync::Arc::new(close);
     let read = || {
         let ticket = next_read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        super::save_handoff::credential_save_state(scope, ticket, &open, close.clone(), &is_current)
+        super::save_handoff::credential_save_state(scope, before.revision, ticket, &open, close.clone(), &is_current)
     };
     let prepared =
         super::save_handoff::prepare_credentials(epoch, before.revision, read, save, &is_current)

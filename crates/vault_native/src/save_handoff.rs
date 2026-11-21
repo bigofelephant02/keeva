@@ -493,6 +493,7 @@ where
 
 pub(crate) async fn credential_save_state<O, OF, L, LF, C, CF>(
     scope: BridgeAttachmentRetirementScope,
+    expected_revision: u64,
     ticket: u32,
     open: O,
     close: std::sync::Arc<L>,
@@ -507,13 +508,26 @@ where
     CF: Future<Output = bool>,
 {
     use BridgeCredentialPreparationError as Error;
-    let opened = crate::attachment_handoff::prepare_write_scope(scope, || open(ticket), current).await;
+    let open_current = || async {
+        match query_session_write_state(scope.host, scope.session, scope.epoch) {
+            Ok(state) if state.needs_recovery => BridgeSaveScopeReply {
+                request: None,
+                failure: Some("core_14".into()),
+            },
+            Ok(state) if state.revision == expected_revision && state.can_save => {
+                open(ticket).await
+            }
+            _ => BridgeSaveScopeReply { request: None, failure: Some("core_4".into()) },
+        }
+    };
+    let opened = crate::attachment_handoff::prepare_write_scope(scope, open_current, current).await;
     let state = match (opened.request, opened.failure) {
         (Some(request), None) => query_save_state(request).map_err(|error| match error {
             BridgeSaveError::CommitUncertain | BridgeSaveError::RecoveryRequired => Error::Uncertain,
             BridgeSaveError::ExternalModification => Error::ExternalModification,
             _ => Error::StateUnavailable,
         }),
+        (_, Some(code)) if code == "core_14" => Err(Error::Uncertain),
         (_, Some(code)) if !revoked(&code) => Err(Error::ScopeUnavailable),
         _ => Err(Error::StateUnavailable),
     };

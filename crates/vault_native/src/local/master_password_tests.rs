@@ -8,6 +8,48 @@ use vault_application::save::CommitOutcome;
 const OLD_PASSWORD: &str = "fixture-only";
 const NEW_PASSWORD: &str = "changed-synthetic-only";
 const MODES: [&str; 4] = ["password", "combo", "keyfile", "empty-combo"];
+
+#[test]
+fn credential_preparation_does_not_open_scope_after_cleanup_changes_revision() {
+    use std::future::ready;
+    use std::sync::Arc;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let (bytes, _) = input("password");
+    let f = Fixture::new_with_credentials(&bytes, old_credentials("password", &[]));
+    let request = f.request();
+    let writer = context(request.host_handle, request.writer).unwrap();
+    let revision = writer.host.session_revision(writer.token).unwrap();
+    let mut page = writer.host.page(writer.token, 0, 1).unwrap();
+    let entry = page.entries.remove(0).id;
+    let scope = BridgeAttachmentRetirementScope {
+        host: request.host_handle,
+        session: request.session_handle,
+        epoch: request.epoch,
+    };
+    crate::attachment_handoff::defer_close(scope, Box::new(move || {
+        writer.host
+            .edit_title(writer.token, writer.binding, &entry, "synthetic revised")
+            .unwrap();
+        Box::pin(ready(true))
+    }))
+    .unwrap();
+    let result = futures::executor::block_on(crate::save_handoff::credential_save_state(
+        scope,
+        revision,
+        0,
+        |_| -> std::future::Ready<BridgeSaveScopeReply> {
+            panic!("a stale credential preparation must not open a writer")
+        },
+        Arc::new(|_| ready(true)),
+        || ready(true),
+    ));
+    assert!(matches!(
+        result,
+        Err(BridgeCredentialPreparationError::StateUnavailable)
+    ));
+}
+
 fn policy() -> BridgeSafeSavePolicy {
     BridgeSafeSavePolicy {
         automatic_enabled: false,
