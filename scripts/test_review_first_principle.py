@@ -20,6 +20,38 @@ class ReviewTests(unittest.TestCase):
         gate.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "-c", "core.hooksPath=.unused", "commit", "-qm", "base")
 
+    @unittest.skipUnless(os.name == "posix", "Git hook fixture uses a POSIX shell")
+    def test_automatic_merge_uses_the_same_review_hook(self):
+        base = gate.parent()
+        original_branch = gate.git("symbolic-ref", "--short", "HEAD")
+        gate.git("switch", "-c", "incoming")
+        Path("incoming").write_text("incoming")
+        gate.git("add", "incoming")
+        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
+        gate.git(*identity, "commit", "-qm", "incoming")
+        gate.git("switch", original_branch)
+
+        hooks = Path(gate.__file__).resolve().parents[1] / ".githooks"
+        fixture_bin = Path("fixture-bin").resolve()
+        fixture_bin.mkdir()
+        reviewer = fixture_bin / "python3"
+        reviewer.write_text(
+            "#!/bin/sh\n"
+            '[ "$1" = scripts/review_first_principle.py ] || exit 2\n'
+            'git diff --cached --name-only > reviewed-paths\n'
+            "exit 1\n"
+        )
+        reviewer.chmod(0o755)
+        env = dict(os.environ, PATH=str(fixture_bin) + os.pathsep + os.environ["PATH"])
+        result = subprocess.run(
+            ["git", *identity, "-c", f"core.hooksPath={hooks}",
+             "merge", "--no-ff", "-m", "automatic merge", "incoming"],
+            env=env, capture_output=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(Path("reviewed-paths").read_text().splitlines(), ["incoming"])
+        self.assertEqual(gate.parent(), base)
+
     def test_reviewer_timeout_blocks_without_reading_a_result(self):
         with patch.object(
             gate.subprocess, "run",
