@@ -15,7 +15,7 @@ internal object SystemLockEvents {
     private const val channelName = "dev.keeplune/session-lock"
     private var registered = false
     private var listening: EventChannel.EventSink? = null
-    private var bound: BinaryMessenger? = null
+    private var binding: EventChannel? = null
     private var pending: Boolean? = null
     private external fun retireSessions(): Int
 
@@ -47,12 +47,13 @@ internal object SystemLockEvents {
         if (power?.isInteractive == false || keyguard?.isDeviceLocked == true) retire()
     }
 
-    fun bind(messenger: BinaryMessenger) {
-        bound?.let(::unbind)
-        bound = messenger
-        EventChannel(messenger, channelName).setStreamHandler(object : EventChannel.StreamHandler {
+    fun bind(messenger: BinaryMessenger): EventChannel {
+        binding?.let(::unbind)
+        val channel = EventChannel(messenger, channelName)
+        binding = channel
+        channel.setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                if (bound !== messenger) return
+                if (binding !== channel) return
                 if (!registered) {
                     events.error("system_lock_unavailable", null, null)
                     return
@@ -62,16 +63,17 @@ internal object SystemLockEvents {
             }
 
             override fun onCancel(arguments: Any?) {
-                if (bound === messenger) listening = null
+                if (binding === channel) listening = null
             }
         })
+        return channel
     }
 
-    fun unbind(messenger: BinaryMessenger) {
-        if (bound !== messenger) return
-        EventChannel(messenger, channelName).setStreamHandler(null)
+    fun unbind(channel: EventChannel) {
+        if (binding !== channel) return
+        channel.setStreamHandler(null)
         listening = null
-        bound = null
+        binding = null
     }
 
     private fun retire() {
