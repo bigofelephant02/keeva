@@ -15,6 +15,8 @@
 #include <cwchar>
 #include <memory>
 #include <map>
+#include <optional>
+#include <string>
 
 #include "protected_clipboard.h"
 #include "utils.h"
@@ -431,23 +433,23 @@ uint32_t LaunchWebsite(void* raw, const uint8_t* bytes, size_t size, uint64_t re
   return status;
 }
 
-bool OpenWebsite(HWND owner, const Value* arguments) {
+std::optional<uint32_t> OpenWebsite(HWND owner, const Value* arguments) {
   const auto* parameters = arguments ? std::get_if<flutter::EncodableMap>(arguments) : nullptr;
-  if (!parameters || parameters->size() != 4) return false;
+  if (!parameters || parameters->size() != 4) return KL_INVALID_ARGUMENT;
   const auto host = ReadIntegerArgument(arguments, "host");
   const KlSessionToken token{ReadIntegerArgument(arguments, "handle"),
                              ReadIntegerArgument(arguments, "epoch")};
   const auto ticket = ReadIntegerArgument(arguments, "ticket");
-  if (!host || !token.handle || !token.epoch || !ticket) return false;
+  if (!host || !token.handle || !token.epoch || !ticket) return KL_INVALID_ARGUMENT;
   const auto dll = GetModuleHandleW(L"vault_native.dll");
-  if (!dll) return false;
+  if (!dll) return std::nullopt;
   const auto consume = reinterpret_cast<decltype(&kl_website_consume)>(
       GetProcAddress(dll, "kl_website_consume"));
   const auto revision = reinterpret_cast<decltype(&kl_session_revision)>(
       GetProcAddress(dll, "kl_session_revision"));
+  if (!consume || !revision) return std::nullopt;
   WebsiteLaunch request{owner, host, token, revision};
-  return consume && revision &&
-      consume(host, token, ticket, LaunchWebsite, &request) == KL_OK;
+  return consume(host, token, ticket, LaunchWebsite, &request);
 }
 
 }  // namespace
@@ -485,7 +487,14 @@ std::function<bool(UINT, WPARAM)> RegisterWindowsVaultMethods(
           PasteQrImage(owner, *result);
 #endif
         } else if (call.method_name() == "openPreparedWebsite") {
-          result->Success(Value(OpenWebsite(owner, call.arguments())));
+          const auto status = OpenWebsite(owner, call.arguments());
+          if (!status) {
+            result->NotImplemented();
+          } else if (*status == KL_OK) {
+            result->Success(Value(true));
+          } else {
+            result->Error("core_" + std::to_string(*status));
+          }
         } else {
           result->NotImplemented();
         }
