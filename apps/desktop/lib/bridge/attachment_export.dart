@@ -49,10 +49,8 @@ Future<bool> exportEntryAttachment({
         try {
           await scope?.release();
           return true;
-        } on UnimplementedError catch (error) {
-          failure = error;
-          return false;
         } catch (_) {
+          // Rust decides whether a failed release leaves the export unconfirmed.
           return false;
         }
       },
