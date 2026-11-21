@@ -217,7 +217,13 @@ class VaultDocuments(private val activity: Activity, private val channel: Method
             result.error("file_access", "无法撤销密码库恢复目录授权。", null)
             return
         }
-        when (unregisterRecoveryRead(host, registration)) {
+        val status = try {
+            unregisterRecoveryRead(host, registration)
+        } catch (_: UnsatisfiedLinkError) {
+            result.notImplemented()
+            return
+        }
+        when (status) {
             0 -> result.success(true)
             2 -> result.success(false) // Rust has already revoked this registration.
             -1 -> result.notImplemented()
