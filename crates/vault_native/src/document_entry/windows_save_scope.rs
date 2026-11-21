@@ -1059,7 +1059,7 @@ pub(crate) fn restore_from_request(
     )
 }
 
-pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<(), crate::Status> {
+pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, crate::Status> {
     use crate::Status;
     let host = crate::hosts().get(value.host)?;
     let token = vault_application::SessionToken {
@@ -1084,7 +1084,7 @@ pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<
     if result.is_err() {
         let _ = recovery_receipt::discard(&host, token, receipt.binding);
     }
-    result
+    result.map(|()| receipt.witness())
 }
 
 pub(crate) fn abandon_restore(
@@ -1099,18 +1099,30 @@ pub(crate) fn abandon_restore(
         handle: session,
         epoch,
     };
-    let receipt = {
+    let pending = {
         let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
         let id = restores.iter().find_map(|(&id, scope)| {
             (scope.owner == owner && scope.pending.contains(|value| {
                 value.token == token && value.writer == writer
             }).ok() == Some(true)).then_some(id)
-        }).ok_or(Status::InvalidHandle)?;
-        let scope = restores.remove(&id).ok_or(Status::InvalidHandle)?;
-        scope.keep(false);
-        scope.pending.withdraw().ok_or(Status::InvalidHandle)?
+        });
+        id.and_then(|id| remove_restore(&mut restores, id))
+            .and_then(|scope| scope.pending.withdraw())
     };
-    recovery_receipt::discard(&host, receipt.identity.token, receipt.binding)
+    if let Some(receipt) = pending {
+        return recovery_receipt::discard(&host, receipt.identity.token, receipt.binding);
+    }
+
+    // A late handoff failure can arrive after the provisional scope was
+    // replaced by its exact claimed writer registration.
+    let claimed = REGISTRATIONS.lock().map_err(|_| Status::Internal)?
+        .values().any(|scope| scope.owner == owner && scope.token == token && scope.binding == writer);
+    if !claimed {
+        return Err(Status::InvalidHandle);
+    }
+    let result = recovery_receipt::discard(&host, token, writer);
+    clear_session(owner, token);
+    result
 }
 
 pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) {

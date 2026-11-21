@@ -394,38 +394,40 @@ where
             return Err(BridgeReadError::StaleEpoch);
         }
         if let Some(recovery) = authentication.recovery {
-            claim_recovery(&recovery)?;
-        } else {
-            let attempt = unlock_attempt.ok_or(BridgeReadError::InvalidArgument)?;
-            crate::typed_unlock::attempts::claim(
-                host,
-                source,
-                attempt,
-                vault_application::SessionToken {
-                    handle: state.unlock.session_handle,
-                    epoch: state.unlock.epoch,
-                },
-            )?;
+            return claim_recovery(&recovery).map(Some);
         }
-        Ok(())
+        let attempt = unlock_attempt.ok_or(BridgeReadError::InvalidArgument)?;
+        crate::typed_unlock::attempts::claim(
+            host,
+            source,
+            attempt,
+            vault_application::SessionToken {
+                handle: state.unlock.session_handle,
+                epoch: state.unlock.epoch,
+            },
+        )?;
+        Ok(None)
     }
     .await;
     // Always close the exact platform lease. A failed close cannot publish a session.
     let result = if !close().await {
         Err(BridgeReadError::RetirementUnconfirmed)
-    } else if result.is_err() {
-        result
-    } else if !current().await {
-        Err(BridgeReadError::StaleEpoch)
     } else {
-        // Host revocation takes precedence over a live presentation callback.
-        owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
-            crate::hosts().get(host)?.session_revision(vault_application::SessionToken {
-                handle: state.unlock.session_handle,
-                epoch: state.unlock.epoch,
-            })?;
-            Ok(())
-        })
+        match result {
+            Err(error) => Err(error),
+            Ok(_) if !current().await => Err(BridgeReadError::StaleEpoch),
+            Ok(recovery_check) => owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
+                let live = crate::hosts().get(host)?;
+                live.session_revision(vault_application::SessionToken {
+                    handle: state.unlock.session_handle,
+                    epoch: state.unlock.epoch,
+                })?;
+                if let Some(check) = recovery_check {
+                    check(&live)?;
+                }
+                Ok(())
+            }),
+        }
     };
     if let Err(error) = result {
         if let Some(state) = owned.as_mut() {
@@ -716,38 +718,25 @@ where
     Ok(value)
 }
 
-pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeReadError> {
+pub(crate) fn claim_recovery(
+    value: &BridgeRecoveryUnlock,
+) -> Result<impl FnOnce(&vault_application::CoreHost) -> Result<(), BridgeReadError> + use<>, BridgeReadError> {
     #[cfg(all(unix, feature = "local-product"))]
-    {
-        let status = crate::local::kl_restore_scope_unlock_claim(
-            value.host,
-            value.source,
-            value.registration,
-            crate::KlSessionToken {
-                handle: value.session_handle,
-                epoch: value.epoch,
-            },
-            value.writer,
-            value.authority,
-        );
-        if status == 0 {
-            Ok(())
-        } else {
-            Err(BridgeReadError::StaleEpoch)
-        }
-    }
+    let witness = crate::local::claim_recovery_typed(value).map_err(|_| BridgeReadError::StaleEpoch)?;
     #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+    let witness = crate::document_entry::windows_save_scope::claim_restore(value)
+        .map_err(|_| BridgeReadError::StaleEpoch)?;
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
-        crate::document_entry::windows_save_scope::claim_restore(value)
-            .map_err(|_| BridgeReadError::StaleEpoch)
+        Ok(move |host: &vault_application::CoreHost| {
+            host.check_editing_authorization_live(witness).map_err(|_| BridgeReadError::StaleEpoch)
+        })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = value;
-        Err(BridgeReadError::UnsupportedFormat)
+        type Check = fn(&vault_application::CoreHost) -> Result<(), BridgeReadError>;
+        Err::<Check, _>(BridgeReadError::UnsupportedFormat)
     }
 }
 fn claim_editing(

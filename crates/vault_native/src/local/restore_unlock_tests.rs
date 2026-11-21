@@ -677,6 +677,56 @@ fn claim_restore(value: &BridgeRecoveryUnlock) -> u32 {
         value.authority,
     )
 }
+
+#[test]
+fn recovery_handoff_rejects_authority_revoked_during_scope_close() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, _provider, registration) = prepared();
+    let recovery = recover(&f, source, registration, PASSWORD).unwrap();
+    let writer = context(recovery.host, recovery.writer).unwrap();
+    let original = f.bytes();
+    let withdrawn = std::cell::Cell::new(false);
+    let result = futures::executor::block_on(crate::unlock_handoff::run(
+        recovery.host,
+        source,
+        true,
+        false,
+        None,
+        Some(registration),
+        || std::future::ready(crate::api::BridgeUnlockAuthentication {
+            unlock: Some(crate::api::BridgeVaultUnlock {
+                host: recovery.host,
+                source,
+                session_handle: recovery.session_handle,
+                epoch: recovery.epoch,
+                editable: true,
+                vault_name: recovery.vault_name.clone(),
+            }),
+            recovery: Some(recovery.clone()),
+        }),
+        |_| std::future::ready(None),
+        |_, _| std::future::ready(true),
+        |_| {
+            withdrawn.set(true);
+            std::future::ready(true)
+        },
+        || {
+            writer.host.save_revoke_authority(writer.binding, recovery.authority).unwrap();
+            assert!(writer.host.session_revision(writer.token).is_ok());
+            std::future::ready(kl_restore_scope_unregister(recovery.host, registration) == 0)
+        },
+        || std::future::ready(true),
+    ));
+    assert!(matches!(result, Err(crate::api::BridgeReadError::StaleEpoch)));
+    assert!(withdrawn.get());
+    assert!(context(recovery.host, recovery.writer).is_err());
+    assert!(writer.host.session_revision(writer.token).is_err());
+    assert!(f.recovery_blob().is_ok());
+    assert!(f.bytes() == original);
+}
+
 #[test]
 fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     let _gate = crate::ABI_TEST_GATE

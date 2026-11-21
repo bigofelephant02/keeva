@@ -390,6 +390,31 @@ pub(crate) fn restore(
 }
 /// Transfer only the exact restore receipt after native observer installation.
 /// The operation lock is never waited on: close may cancel a KDF immediately.
+fn claim_restore(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    identity: Identity,
+) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, Status> {
+    let reg = get(owner, registration)?;
+    if reg.fence.source != source {
+        return Err(Status::InvalidHandle);
+    }
+    let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+    reg.pending_restore.claim(&reg.fence.host, identity, |context| {
+        check_receipt_context(&reg, identity.writer, context)
+    }).map(|receipt| receipt.witness())
+}
+
+pub(crate) fn claim_recovery_typed(
+    value: &BridgeRecoveryUnlock,
+) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, Status> {
+    claim_restore(value.host, value.source, value.registration, Identity {
+        token: SessionToken { handle: value.session_handle, epoch: value.epoch },
+        writer: value.writer, authority: value.authority,
+    })
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_restore_scope_unlock_claim(
     owner: u64,
@@ -399,19 +424,10 @@ pub extern "C" fn kl_restore_scope_unlock_claim(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| {
-        let reg = get(owner, registration)?;
-        if reg.fence.source != source {
-            return Err(Status::InvalidHandle);
-        }
-        let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        reg.pending_restore.claim(
-            &reg.fence.host,
-            Identity { token: SessionToken { handle: token.handle, epoch: token.epoch }, writer, authority },
-            |context| check_receipt_context(&reg, writer, context),
-        )?;
-        Ok(())
-    })
+    guard(|| claim_restore(owner, source, registration, Identity {
+        token: SessionToken { handle: token.handle, epoch: token.epoch },
+        writer, authority,
+    }).map(|_| ()))
 }
 pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Result<(), Status> {
     let c = context(owner, writer)?;
