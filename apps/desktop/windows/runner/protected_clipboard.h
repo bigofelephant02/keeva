@@ -24,10 +24,16 @@ struct Clipboard {
   }
   uint64_t copied_at = 0;
   uint64_t lifetime = 0;
+  uint64_t expires_at = 0;
 
   uint64_t Remaining() const {
+    const auto now = static_cast<uint64_t>(std::time(nullptr));
+    if (now >= expires_at) return 0;
     const auto elapsed = (GetTickCount64() - copied_at) / 1000;
-    return lifetime > elapsed ? lifetime - elapsed : 0;
+    if (elapsed >= lifetime) return 0;
+    const auto monotonic_remaining = lifetime - elapsed;
+    const auto wall_remaining = expires_at - now;
+    return monotonic_remaining < wall_remaining ? monotonic_remaining : wall_remaining;
   }
 
   bool OwnsCopy(HWND owner) const {
@@ -130,6 +136,7 @@ struct Clipboard {
           copied_sensitive_text = copied;
           copied_at = GetTickCount64();
           lifetime = end - now;
+          expires_at = end;
         }
         if (!copied_sensitive_text) KillTimer(owner, kTimer);
       }
