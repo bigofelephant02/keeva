@@ -159,6 +159,47 @@ fn one_shot_replacement_and_host_identity_never_expose_urls_to_dart() {
     assert_eq!(probe.calls, 1);
     assert!(TICKETS.lock().unwrap().len() <= 16);
 }
+
+#[test]
+fn a_late_read_cannot_replace_or_revive_a_newer_launch_ticket() {
+    use std::{cell::Cell, rc::Rc};
+
+    let _gate = gate();
+    for consume_during_read in [false, true] {
+        let f = Rc::new(Fixture::new("https://synthetic.invalid/"));
+        let newer_nonce = Rc::new(Cell::new(0));
+        AFTER_READ.with(|hook| {
+            let f = f.clone();
+            let newer_nonce = newer_nonce.clone();
+            *hook.borrow_mut() = Some(Box::new(move || {
+                let newer = f.prepare().unwrap();
+                newer_nonce.set(newer.launch_token);
+                if consume_during_read {
+                    let mut probe = Probe::default();
+                    assert_eq!(
+                        f.consume(newer.launch_token, &mut probe),
+                        Status::Ok as u32
+                    );
+                    assert_eq!(probe.calls, 1);
+                }
+            }));
+        });
+
+        assert!(matches!(f.prepare(), Err(BridgeReadError::Conflict)));
+        let mut probe = Probe::default();
+        if consume_during_read {
+            assert!(!TICKETS.lock().unwrap().contains_key(&f.owner));
+            assert_eq!(
+                f.consume(newer_nonce.get(), &mut probe),
+                Status::NotFound as u32
+            );
+            assert_eq!(probe.calls, 0);
+        } else {
+            assert_eq!(f.consume(newer_nonce.get(), &mut probe), Status::Ok as u32);
+            assert_eq!(probe.calls, 1);
+        }
+    }
+}
 #[test]
 fn bounds_parameters_and_callback_failure_are_fail_closed_and_one_shot() {
     let _gate = gate();
@@ -287,6 +328,7 @@ fn lifecycle_before_and_after_read_never_invokes_callback() {
             }))
         });
         assert!(f.prepare().is_err());
+        assert!(!TICKETS.lock().unwrap().contains_key(&f.owner));
     }
 }
 #[test]

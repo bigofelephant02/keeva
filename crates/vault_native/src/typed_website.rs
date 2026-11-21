@@ -9,19 +9,21 @@ use vault_application::{CoreHost, SessionToken};
 use vault_domain::CoreError;
 
 struct Ticket {
-    owner: u64,
-    session: u64,
     epoch: u64,
     revision: u64,
     id: String,
-    nonce: u64,
 }
 impl Drop for Ticket {
     fn drop(&mut self) {
         zeroize::Zeroize::zeroize(&mut self.id);
     }
 }
-static TICKETS: Mutex<BTreeMap<u64, Ticket>> = Mutex::new(BTreeMap::new());
+struct LaunchSlot {
+    session: u64,
+    nonce: u64,
+    ticket: Option<Ticket>,
+}
+static TICKETS: Mutex<BTreeMap<u64, LaunchSlot>> = Mutex::new(BTreeMap::new());
 #[cfg(test)]
 thread_local! {static AFTER_READ:std::cell::RefCell<Option<Box<dyn FnOnce()>>>=const{std::cell::RefCell::new(None)};}
 pub(crate) fn clear_host(owner: Option<u64>) {
@@ -36,7 +38,7 @@ pub(crate) fn clear_session(owner: u64, session: u64) {
     let mut tickets = TICKETS.lock().unwrap_or_else(|error| error.into_inner());
     if tickets
         .get(&owner)
-        .is_some_and(|ticket| ticket.session == session)
+        .is_some_and(|slot| slot.session == session)
     {
         tickets.remove(&owner);
     }
@@ -123,39 +125,40 @@ pub(crate) fn prepare(
         handle: session,
         epoch,
     };
-    // Read and bound now, then discard. Consumption re-reads the authoritative
-    // field rather than retaining plaintext across the asynchronous UI handoff.
-    drop(read(owner, &host, token, &id, revision).map_err(BridgeReadError::from)?);
-    let nonce = vault_application::allocate_handle().map_err(BridgeReadError::from)?;
-    {
+    current(owner, &host, token, revision).map_err(BridgeReadError::from)?;
+    // Reserve the owner's slot before reading so an older read cannot publish
+    // after a newer request replaces it or consumes its own ticket.
+    let nonce = {
         let mut tickets = TICKETS.lock().map_err(|_| BridgeReadError::Internal)?;
         if !tickets.contains_key(&owner) && tickets.len() >= 16 {
             return Err(BridgeReadError::ResourceLimit);
         }
+        let nonce = vault_application::allocate_handle().map_err(BridgeReadError::from)?;
         tickets.insert(
             owner,
-            Ticket {
-                owner,
+            LaunchSlot {
                 session,
-                epoch,
-                revision,
-                id,
                 nonce,
+                ticket: None,
             },
         );
-    }
-    // A concurrent lifecycle change cannot resurrect a usable ticket after its
-    // clearing pass. Remove only this ticket, never a newer replacement.
-    if let Err(error) = current(owner, &host, token, revision) {
-        let mut tickets = TICKETS.lock().map_err(|_| BridgeReadError::Internal)?;
-        if tickets
-            .get(&owner)
-            .is_some_and(|ticket| ticket.nonce == nonce)
-        {
+        nonce
+    };
+    // Drop the bounded URL now. Consumption reads it again from the same revision.
+    let validated = read(owner, &host, token, &id, revision).map(drop);
+    let mut tickets = TICKETS.lock().map_err(|_| BridgeReadError::Internal)?;
+    let slot = tickets.get_mut(&owner).filter(|slot| slot.nonce == nonce);
+    if let Err(error) = validated {
+        if slot.is_some() {
             tickets.remove(&owner);
         }
         return Err(BridgeReadError::from(error));
     }
+    slot.ok_or(BridgeReadError::Conflict)?.ticket = Some(Ticket {
+        epoch,
+        revision,
+        id,
+    });
     Ok(BridgeWebsiteLaunch {
         epoch,
         revision,
@@ -171,17 +174,18 @@ pub(crate) unsafe fn consume(
     consumer: Consumer,
     context: *mut c_void,
 ) -> Result<(), crate::Status> {
-    let ticket = {
+    let (session, ticket) = {
         let mut tickets = TICKETS.lock().map_err(|_| crate::Status::Internal)?;
         if tickets
             .get(&owner)
-            .is_none_or(|ticket| ticket.nonce != nonce)
+            .is_none_or(|slot| slot.nonce != nonce || slot.ticket.is_none())
         {
             return Err(crate::Status::NotFound);
         }
-        tickets.remove(&owner).ok_or(crate::Status::NotFound)?
+        let slot = tickets.remove(&owner).ok_or(crate::Status::NotFound)?;
+        (slot.session, slot.ticket.ok_or(crate::Status::NotFound)?)
     };
-    if ticket.owner != owner || ticket.session != token.handle || ticket.epoch != token.epoch {
+    if session != token.handle || ticket.epoch != token.epoch {
         return Err(crate::Status::StaleEpoch);
     }
     let host = crate::hosts().get(owner).map_err(crate::Status::from)?;
