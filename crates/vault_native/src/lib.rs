@@ -87,6 +87,8 @@ mod recent_vaults;
 mod safe_save_flow;
 #[cfg(all(unix, feature = "local-product"))]
 mod scoped_source_handoff;
+#[cfg(any(all(unix, feature = "local-product"), windows))]
+mod source_departure;
 mod reference_reopen;
 mod source_identity;
 mod source_locations;
@@ -655,8 +657,8 @@ fn retire_windows_grants(handle: u64) {
 
 fn retire_host_capabilities(handle: u64) {
     recent_vaults::forget_title_source(handle);
-    #[cfg(all(unix, feature = "local-product"))]
-    scoped_source_handoff::forget_host(handle);
+    #[cfg(any(all(unix, feature = "local-product"), windows))]
+    source_departure::forget_host(handle);
     attachment_handoff::revoke(handle, None);
     #[cfg(windows)]
     document_entry::clear_paths(handle);
