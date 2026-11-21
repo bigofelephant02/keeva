@@ -171,6 +171,42 @@ fn save(f: &Fixture, n: u64) {
     .unwrap();
 }
 #[test]
+fn shared_mutation_scope_rejects_a_revision_changed_during_cleanup() {
+    use crate::mutation_flow::{SubmissionFailure, with_write_scope};
+    use std::future::ready;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let request = f.request();
+    let base = revision(&f);
+    let entry_id = id(&f);
+    let writer = context(request.host_handle, request.writer).unwrap();
+    let scope = BridgeAttachmentRetirementScope {
+        host: request.host_handle,
+        session: request.session_handle,
+        epoch: request.epoch,
+    };
+    crate::attachment_handoff::defer_close(scope, Box::new(move || {
+        writer.host
+            .edit_title(writer.token, writer.binding, &entry_id, "synthetic changed")
+            .unwrap();
+        Box::pin(ready(true))
+    }))
+    .unwrap();
+    let result = futures::executor::block_on(with_write_scope(
+        scope,
+        base,
+        || -> std::future::Ready<BridgeSaveScopeReply> {
+            panic!("an outdated edit must not open a platform scope")
+        },
+        || ready(None),
+        || ready(true),
+        |_, _| panic!("an outdated edit must not be applied"),
+    ));
+    assert!(matches!(result, Err(SubmissionFailure::Scope(code)) if code == "core_10"));
+}
+
+#[test]
 fn lock_during_previous_scope_cleanup_blocks_draft_writer_open() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
     let f = fixture();

@@ -38,6 +38,9 @@ Future<frb.BridgeSaveState> submitWorkspaceMutation(
       current: isCurrent,
       canDispatch: canDispatch ?? () => true,
       open: () async {
+        if (!isCurrent() || canDispatch?.call() == false) {
+          return const frb.BridgeSaveScopeReply(failure: 'core_4');
+        }
         try {
           final scope = await (writer ??= access()).scope(session);
           return frb.BridgeSaveScopeReply(request: scope.request);

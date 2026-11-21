@@ -433,6 +433,7 @@ pub(crate) enum SubmissionFailure {
 
 pub(crate) async fn with_write_scope<O, OF, P, PF, C, CF>(
     scope: BridgeAttachmentRetirementScope,
+    expected_revision: u64,
     open: O,
     policy: P,
     current: C,
@@ -447,7 +448,22 @@ where
     CF: Future<Output = bool>,
 {
     use SubmissionFailure as Error;
-    let opened = crate::attachment_handoff::prepare_write_scope(scope, open, &current).await;
+    let open_current = || async {
+        let revision = crate::hosts().get(scope.host).and_then(|host| {
+            host.session_revision(vault_application::SessionToken {
+                handle: scope.session,
+                epoch: scope.epoch,
+            })
+        });
+        let failure = match revision {
+            Ok(revision) if revision == expected_revision => return open().await,
+            Ok(_) => "core_10",
+            Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::Locked | vault_domain::CoreError::StaleEpoch) => "core_4",
+            Err(_) => "save_scope_unavailable",
+        };
+        BridgeSaveScopeReply { request: None, failure: Some(failure.into()) }
+    };
+    let opened = crate::attachment_handoff::prepare_write_scope(scope, open_current, &current).await;
     if let Some(code) = opened.failure {
         return Err(Error::Scope(if crate::save_handoff::revoked(&code) {
             "core_4".into()
@@ -482,7 +498,7 @@ where
 {
     let (host, session, epoch) = (target.host, target.session, target.epoch);
     let scope = BridgeAttachmentRetirementScope { host, session, epoch };
-    let result = with_write_scope(scope, open, policy, current, |request, policy| {
+    let result = with_write_scope(scope, target.revision, open, policy, current, |request, policy| {
         let mutation = BridgeEntryContentMutation {
             kind: if target.deleting {
                 BridgeEntryContentMutationKind::DeleteHistory

@@ -586,7 +586,7 @@ pub async fn run_workspace_mutation(
         }
     };
     result.authorization = grant.newly_observed_writable;
-    match crate::mutation_flow::with_write_scope(scope, open, policy, dispatch, |request, policy| {
+    match crate::mutation_flow::with_write_scope(scope, grant.revision, open, policy, dispatch, |request, policy| {
         mutation.apply(request, grant.revision, policy)
     })
     .await
