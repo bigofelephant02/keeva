@@ -28,6 +28,7 @@ Future<bool> exportEntryAttachment({
       attachmentName: attachmentName,
       revision: expectedRevision,
       open: () async {
+        if (!isCurrent()) return null;
         try {
           scope = await access.open(session, attachmentName);
           final value = scope;

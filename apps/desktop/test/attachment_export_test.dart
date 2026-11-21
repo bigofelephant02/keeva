@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/attachment_export_access.dart';
@@ -101,13 +103,13 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null),
   );
-  Future<bool> export() => exportEntryAttachment(
+  Future<bool> export({bool Function()? isCurrent}) => exportEntryAttachment(
     access: const ChannelAttachmentExportAccess(MethodChannel('dev.keeplune/core')),
     session: session,
     entryId: 'synthetic-entry',
     attachmentName: 'synthetic.bin',
     expectedRevision: BigInt.from(5),
-    isCurrent: () => current,
+    isCurrent: isCurrent ?? () => current,
   );
   Matcher code(String value) =>
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', value));
@@ -146,6 +148,18 @@ void main() {
     current = false;
     await expectLater(export(), code('core_4'));
     expect(prepares, 0);
+  });
+  test('revocation in transit to the picker callback prevents opening it', () async {
+    await expectLater(
+      export(isCurrent: () {
+        if (current) scheduleMicrotask(() => current = false);
+        return current;
+      }),
+      code('core_4'),
+    );
+    expect(prepares, 0);
+    expect(api.calls, 0);
+    expect(closes, 0);
   });
   test(
     'lock during panel refuses dispatch and closes exact registration',
