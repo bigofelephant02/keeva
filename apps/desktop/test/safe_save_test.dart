@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/platform/editing_authorization_access.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
-import 'package:keeplune/platform/linux_documents.dart';
+import 'synthetic_linux_save_access.dart';
 import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show unlockRecoveredDocument;
 import 'package:keeplune/bridge/editing_state.dart';
@@ -428,7 +428,7 @@ void main() {
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-    final access = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final access = SyntheticLinuxSaveAccess(17, channel: linux);
     final stale = throwsA(
       isA<PlatformException>().having((error) => error.code, 'code', 'stale'),
     );
@@ -466,14 +466,14 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
 
-    final refused = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final refused = SyntheticLinuxSaveAccess(17, channel: linux);
     final refusal = expectLater(
       refused.scope(session),
       throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'file_access')),
     );
     await started.future;
     final closing = refused.close(session);
-    final fresh = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final fresh = SyntheticLinuxSaveAccess(17, channel: linux);
     final next = fresh.scope(session);
     pending.completeError(PlatformException(
       code: 'file_access', details: 'save_scope_not_registered',
@@ -495,7 +495,7 @@ void main() {
       throw PlatformException(code: 'file_access');
     });
     addTearDown(() => messenger.setMockMethodCallHandler(linux, null));
-    final access = LinuxDocumentSafeWriteAccess(17, channel: linux);
+    final access = SyntheticLinuxSaveAccess(17, channel: linux);
     final unconfirmed = throwsA(
       isA<PlatformException>().having((error) => error.code, 'code', 'file_access'),
     );
@@ -533,7 +533,7 @@ void main() {
       final uncertain = outcome.startsWith('uncertain');
       if (uncertain) api.failure = frb.BridgeSaveError.commitUncertain;
       final revoked = outcome.endsWith('revoked');
-      final scope = LinuxDocumentSafeWriteAccess(
+      final scope = SyntheticLinuxSaveAccess(
         17,
         channel: linux,
       );

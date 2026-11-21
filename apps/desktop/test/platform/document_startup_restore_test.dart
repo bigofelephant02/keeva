@@ -30,6 +30,7 @@ import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/preferences_dialog.dart' show AppPreferences;
 import 'package:flutter/services.dart';
 import 'package:keeplune/platform/linux_documents.dart';
+import '../synthetic_linux_save_access.dart';
 import 'package:keeplune/platform/android_documents.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
@@ -838,7 +839,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      editingSaveAccess: SyntheticLinuxSaveAccess.new,
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: false, retentionLimit: 5),
     );
     addTearDown(model.dispose);
@@ -896,7 +897,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      editingSaveAccess: SyntheticLinuxSaveAccess.new,
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
@@ -927,7 +928,7 @@ void main() {
       windowSession: controller,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => controller.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      editingSaveAccess: SyntheticLinuxSaveAccess.new,
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
 
@@ -994,7 +995,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel),
+      editingSaveAccess: (writer) => SyntheticLinuxSaveAccess(writer, channel: channel),
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
@@ -1035,7 +1036,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      editingSaveAccess: SyntheticLinuxSaveAccess.new,
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
@@ -1287,7 +1288,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      recoverySaveAccess: LinuxDocumentSafeWriteAccess.new,
+      recoverySaveAccess: SyntheticLinuxSaveAccess.new,
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
@@ -1362,7 +1363,7 @@ void main() {
       recentHistory: _documentHistory(),
       systemLockEvents: locks.stream,
       preferences: const _Preferences(),
-      documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      documentEditingSaveAccess: SyntheticLinuxSaveAccess.new,
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [platformServicesProvider.overrideWithValue(services)],
@@ -1454,7 +1455,7 @@ void main() {
       windowSession: window,
       resolveConflict: (_) async => fail('unexpected save conflict'),
       prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      editingSaveAccess: (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel),
+      editingSaveAccess: (writer) => SyntheticLinuxSaveAccess(writer, channel: channel),
       readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
     );
     addTearDown(model.dispose);
@@ -1613,7 +1614,7 @@ void main() {
         systemLockEvents: locks.stream,
         preferences: const _Preferences(),
         documentEditingSaveAccess: authorized
-            ? (writer) => LinuxDocumentSafeWriteAccess(writer, channel: channel)
+            ? (writer) => SyntheticLinuxSaveAccess(writer, channel: channel)
             : null,
       );
       await tester.pumpWidget(ProviderScope(

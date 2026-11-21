@@ -15,7 +15,7 @@ import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
-import 'package:keeplune/platform/linux_documents.dart';
+import '../synthetic_linux_save_access.dart';
 
 import '../synthetic_preference_storage.dart';
 
@@ -206,7 +206,7 @@ void main() {
     final services = PlatformServices(
       secureInput: const SyntheticSecureInput(),
       preferences: const SyntheticPreferenceStorage(channel),
-      documentEditingSaveAccess: LinuxDocumentSafeWriteAccess.new,
+      documentEditingSaveAccess: SyntheticLinuxSaveAccess.new,
     );
     await tester.pumpWidget(entryApp(entry, services: services));
     await tester.pumpAndSettle();

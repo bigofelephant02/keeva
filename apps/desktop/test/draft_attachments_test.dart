@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/attachment_staging_access.dart';
-import 'package:keeplune/platform/linux_documents.dart';
+import 'synthetic_linux_save_access.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' show BridgeAttachmentHandoff, BridgeSafeSaveRequest;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -164,7 +164,7 @@ void main() {
       final attachments = container.read(draftAttachmentsProvider.notifier);
       final instance = lifecycle.begin(creating: true);
       attachments.begin(instance);
-      final writer = LinuxDocumentSafeWriteAccess(
+      final writer = SyntheticLinuxSaveAccess(
         17,
         channel: channel,
       );
