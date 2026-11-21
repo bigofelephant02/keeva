@@ -116,8 +116,6 @@ class RustPreferenceStorage implements PreferenceStorage {
     )
     execute,
   ) async {
-    Object? transportError;
-    StackTrace? transportTrace;
     try {
       return await execute((effect, value) async {
         try {
@@ -130,15 +128,12 @@ class RustPreferenceStorage implements PreferenceStorage {
               await clearLegacyNavigation!();
           }
           return true;
-        } catch (error, trace) {
-          transportError = error;
-          transportTrace = trace;
+        } catch (_) {
+          // Rust retains the effect and determines the publication outcome.
           return false;
         }
       });
     } on core.BridgeReadError {
-      if (transportError != null)
-        Error.throwWithStackTrace(transportError!, transportTrace!);
       throw PlatformException(code: 'preferences', message: '无法确认应用设置，请重试。');
     }
   }
