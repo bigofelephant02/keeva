@@ -49,6 +49,30 @@ class ReviewTests(unittest.TestCase):
             with patch.object(gate, "ask_codex", side_effect=inspect):
                 self.assertEqual(gate.review(), 0)
 
+    def test_candidate_ignores_machine_git_configuration(self):
+        config = Path("custom-gitconfig").resolve()
+        config.write_text("[diff]\n\texternal = machine-local-diff\n")
+
+        def inspect(work, env):
+            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+            self.assertEqual(env["GIT_ATTR_NOSYSTEM"], "1")
+            for name in ("diff.external", "review.injected"):
+                lookup = subprocess.run(
+                    ["git", "config", "--get", name], cwd=work, env=env,
+                    capture_output=True,
+                )
+                self.assertEqual(lookup.returncode, 1)
+            return {"verdict": "pass", "reason": "Reviewed exact tree"}
+
+        with patch.dict(os.environ, {
+            "GIT_CONFIG_GLOBAL": str(config),
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "review.injected",
+            "GIT_CONFIG_VALUE_0": "true",
+        }), patch.object(gate, "ask_codex", side_effect=inspect):
+            self.assertEqual(gate.review(), 0)
+
     def test_index_change_invalidates_pass(self):
         def change_candidate(work, env):
             Path("entry").write_text("late change")
