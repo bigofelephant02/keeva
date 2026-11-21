@@ -116,6 +116,25 @@ pub fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
     Ok(bytes)
 }
 
+/// Preserve stored order and budget only the tags visible to clients.
+pub fn project_entry_tags(stored: &[String]) -> Result<Vec<String>, CoreError> {
+    let mut seen = std::collections::HashSet::new();
+    let mut tags = Vec::new();
+    for tag in stored {
+        if tag.is_empty() || tag.len() > MAX_TAG_BYTES {
+            return Err(CoreError::ResourceLimit);
+        }
+        if seen.insert(tag.as_str()) {
+            if tags.len() == MAX_ENTRY_TAGS {
+                return Err(CoreError::ResourceLimit);
+            }
+            tags.push(tag.as_str());
+        }
+    }
+    tag_payload(tags.iter().copied())?;
+    Ok(tags.into_iter().map(str::to_owned).collect())
+}
+
 pub fn validate_tag_edit_payload(tags: &[String]) -> Result<(), CoreError> {
     if tags.is_empty() || tags.len() > MAX_ENTRY_TAGS {
         return Err(CoreError::InvalidArgument);

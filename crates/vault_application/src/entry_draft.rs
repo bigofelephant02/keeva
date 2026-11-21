@@ -84,9 +84,7 @@ impl CoreHost {
             } else {
                 None
             };
-            let mut tags = document.entry_tags(id)?;
-            let mut seen = HashSet::new();
-            tags.retain(|tag| seen.insert(tag.clone()));
+            let tags = document.entry_tags(id)?;
             Ok(EntryDraftBase {
                 fields,
                 group,

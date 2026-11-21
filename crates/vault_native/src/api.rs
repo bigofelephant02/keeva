@@ -4193,7 +4193,7 @@ mod tests {
             Ok(synthetic_fields())
         }
         fn entry_tags(&self, _: &str) -> Result<Vec<String>, CoreError> {
-            Ok(vec!["direct".into(), "direct".into()])
+            vault_domain::input_policy::project_entry_tags(&["direct".into(), "direct".into()])
         }
         fn entry_location(
             &self,

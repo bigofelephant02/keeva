@@ -333,6 +333,7 @@ pub trait VaultDocument: Send {
     fn entry_fields(&self, _id: &str) -> Result<Vec<vault_domain::EntryField>, CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
+    /// Entry tag projection in storage order, using the shared tag policy.
     fn entry_tags(&self, _id: &str) -> Result<Vec<String>, CoreError> {
         Ok(Vec::new())
     }
@@ -1762,10 +1763,7 @@ impl CoreHost {
             return Err(CoreError::ResourceLimit);
         }
         self.query_document(token, |model, revision| {
-            // Deduplicate entry tags for every UI while preserving source order.
-            let mut seen = std::collections::HashSet::new();
-            let mut tags = model.entry_tags(id)?;
-            tags.retain(|tag| seen.insert(tag.clone()));
+            let tags = model.entry_tags(id)?;
             Ok(vault_domain::EntryDetail {
                 epoch: token.epoch,
                 revision,
