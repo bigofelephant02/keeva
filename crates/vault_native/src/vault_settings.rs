@@ -31,7 +31,9 @@ fn limit(input: &BridgeVaultSettingsLimit, current: Option<i64>, unit: i64) -> O
                 text.parse::<i64>().ok()?
             };
             (value >= 0).then_some(())?;
-            Some(Some(value.checked_mul(unit)?))
+            let value = value.checked_mul(unit)?;
+            vault_domain::input_policy::validate_history_limit(value).ok()?;
+            Some(Some(value))
         }
     }
 }
@@ -121,5 +123,13 @@ mod tests {
 
         input.history_size.text = i64::MAX.to_string();
         assert!(matches!(compare(settings(), &input), Plan::Invalid));
+    }
+
+    #[test]
+    fn planned_history_limit_must_fit_the_metadata_model_after_unit_conversion() {
+        let input = |text: String| BridgeVaultSettingsLimit { mode: Mode::Limited, text };
+        let maximum = isize::MAX as i64;
+        assert_eq!(limit(&input(maximum.to_string()), None, 1), Some(Some(maximum)));
+        assert_eq!(limit(&input((maximum / 1024 + 1).to_string()), None, 1024), None);
     }
 }

@@ -41,6 +41,14 @@ pub fn vault_name(name: &str) -> Check {
     }
 }
 
+/// Values representable by the KDBX history metadata model.
+pub fn validate_history_limit(value: i64) -> Result<(), CoreError> {
+    if value < -1 || isize::try_from(value).is_err() {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 pub const MAX_ATTACHMENT_NAME_BYTES: usize = 255;
 
 pub fn validate_attachment_name(name: &str) -> Result<(), CoreError> {

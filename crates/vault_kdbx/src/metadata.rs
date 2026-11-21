@@ -40,9 +40,7 @@ pub(super) fn validate(edit: &VaultMetadataEdit<'_>) -> Result<(), CoreError> {
         .into_iter()
         .flatten()
     {
-        if value < -1 || isize::try_from(value).is_err() {
-            return Err(CoreError::InvalidArgument);
-        }
+        vault_domain::input_policy::validate_history_limit(value)?;
     }
     if (edit.history_max_items.is_some() || edit.history_max_size.is_some())
         && !edit.confirm_history_pruning
