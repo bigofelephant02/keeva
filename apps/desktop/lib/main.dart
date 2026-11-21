@@ -1856,7 +1856,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     Future<BridgeSaveState> Function(void Function(BridgeSaveState)) submit, {
     required bool Function() isCurrent,
   }) async {
-    final coordinator = mutationCoordinator(current, operation);
+    final started = operation;
+    final coordinator = mutationCoordinator(current, started);
     var staged = false;
     void onStaged(bool _) {
       staged = true;
@@ -1934,13 +1935,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         }
       },
     );
+    if (!isCurrent() || started != operation) return null;
     switch (outcome) {
       case BridgeConfirmedMutationOutcome.saved:
         return true;
       case BridgeConfirmedMutationOutcome.revoked:
         return null;
       case BridgeConfirmedMutationOutcome.conflict:
-        await resolveSaveConflict(operation);
+        await resolveSaveConflict(started, isCommandCurrent: isCurrent);
         return null;
       case BridgeConfirmedMutationOutcome.failed:
         if (failure case (final error, final trace)) {
