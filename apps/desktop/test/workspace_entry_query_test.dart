@@ -25,7 +25,7 @@ void main() {
   test('new search clears the old page and advances the request', () {
     final list = WorkspaceEntryListState();
     final request = list.begin();
-    list.publish((entries: [{'id': 'old'}], total: 101, offset: 100));
+    list.publish((entries: [{'id': 'old'}], total: 101, offset: 100, previousOffset: 0, nextOffset: null));
     list.beginSearch(() async {});
     expect(list.request, request + 1);
     expect(list.entries, isEmpty);

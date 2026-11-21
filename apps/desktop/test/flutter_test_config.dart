@@ -2549,6 +2549,8 @@ class SyntheticRustApi implements RustLibApi {
       revision: BigInt.from((state?['revision'] as int?) ?? 0),
       offset: BigInt.from(pageOffset),
       total: BigInt.from(total),
+      previousOffset: pageOffset > 0 ? BigInt.from((pageOffset - pageSize).clamp(0, pageOffset)) : null,
+      nextOffset: pageOffset + pageSize < total ? BigInt.from(pageOffset + pageSize) : null,
       entries: [
         for (final entry in favorites == null ? entries : entries.skip(pageOffset).take(pageSize))
           frb.BridgeEntrySummary(

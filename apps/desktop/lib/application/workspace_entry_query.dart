@@ -24,12 +24,12 @@ Map<String, dynamic>? adjacentWorkspaceEntry(
   return next == index ? null : entries[next];
 }
 
-const workspaceEntryPageSize = 100;
-
 typedef WorkspaceEntryPage = ({
   List<Map<String, dynamic>> entries,
   int total,
   int offset,
+  int? previousOffset,
+  int? nextOffset,
 });
 
 /// One window's visible Rust query projection and its in-flight request.
@@ -38,6 +38,7 @@ class WorkspaceEntryListState {
 
   List<Map<String, dynamic>> entries = const [];
   int total = 0, offset = 0, request = 0;
+  int? previousOffset, nextOffset;
   bool loading;
   String? error;
   final _search = KSearchDebounce();
@@ -157,8 +158,7 @@ class WorkspaceEntryListState {
   void beginSearch(Future<void> Function() reload, {bool immediate = false}) {
     _search.cancel();
     begin(clearVisible: true);
-    total = 0;
-    offset = 0;
+    _clearPage();
     if (!immediate) _search.schedule(() => unawaited(reload()));
   }
 
@@ -166,6 +166,8 @@ class WorkspaceEntryListState {
     entries = page.entries;
     total = page.total;
     offset = page.offset;
+    previousOffset = page.previousOffset;
+    nextOffset = page.nextOffset;
   }
 
   void fail(Object failure) {
@@ -179,6 +181,8 @@ class WorkspaceEntryListState {
     entries = const [];
     total = 0;
     offset = 0;
+    previousOffset = null;
+    nextOffset = null;
   }
 
   void reset() {
@@ -221,6 +225,7 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
     descending: descending,
   );
   return isCurrent()
-      ? (entries: page.entries, total: page.total, offset: page.offset)
+      ? (entries: page.entries, total: page.total, offset: page.offset,
+          previousOffset: page.previousOffset, nextOffset: page.nextOffset)
       : null;
 }

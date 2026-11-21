@@ -3351,6 +3351,8 @@ class BridgeEntryPage {
   final BigInt revision;
   final BigInt offset;
   final BigInt total;
+  final BigInt? previousOffset;
+  final BigInt? nextOffset;
   final List<BridgeEntrySummary> entries;
 
   const BridgeEntryPage({
@@ -3358,6 +3360,8 @@ class BridgeEntryPage {
     required this.revision,
     required this.offset,
     required this.total,
+    this.previousOffset,
+    this.nextOffset,
     required this.entries,
   });
 
@@ -3367,6 +3371,8 @@ class BridgeEntryPage {
       revision.hashCode ^
       offset.hashCode ^
       total.hashCode ^
+      previousOffset.hashCode ^
+      nextOffset.hashCode ^
       entries.hashCode;
 
   @override
@@ -3378,6 +3384,8 @@ class BridgeEntryPage {
           revision == other.revision &&
           offset == other.offset &&
           total == other.total &&
+          previousOffset == other.previousOffset &&
+          nextOffset == other.nextOffset &&
           entries == other.entries;
 }
 

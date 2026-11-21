@@ -12417,12 +12417,16 @@ impl SseDecode for crate::api::BridgeEntryPage {
         let mut var_revision = <u64>::sse_decode(deserializer);
         let mut var_offset = <u64>::sse_decode(deserializer);
         let mut var_total = <u64>::sse_decode(deserializer);
+        let mut var_previousOffset = <Option<u64>>::sse_decode(deserializer);
+        let mut var_nextOffset = <Option<u64>>::sse_decode(deserializer);
         let mut var_entries = <Vec<crate::api::BridgeEntrySummary>>::sse_decode(deserializer);
         return crate::api::BridgeEntryPage {
             epoch: var_epoch,
             revision: var_revision,
             offset: var_offset,
             total: var_total,
+            previous_offset: var_previousOffset,
+            next_offset: var_nextOffset,
             entries: var_entries,
         };
     }
@@ -17481,6 +17485,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEntryPage {
             self.revision.into_into_dart().into_dart(),
             self.offset.into_into_dart().into_dart(),
             self.total.into_into_dart().into_dart(),
+            self.previous_offset.into_into_dart().into_dart(),
+            self.next_offset.into_into_dart().into_dart(),
             self.entries.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -21530,6 +21536,8 @@ impl SseEncode for crate::api::BridgeEntryPage {
         <u64>::sse_encode(self.revision, serializer);
         <u64>::sse_encode(self.offset, serializer);
         <u64>::sse_encode(self.total, serializer);
+        <Option<u64>>::sse_encode(self.previous_offset, serializer);
+        <Option<u64>>::sse_encode(self.next_offset, serializer);
         <Vec<crate::api::BridgeEntrySummary>>::sse_encode(self.entries, serializer);
     }
 }

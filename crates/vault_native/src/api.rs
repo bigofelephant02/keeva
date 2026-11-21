@@ -33,6 +33,8 @@ pub struct BridgeEntryPage {
     pub revision: u64,
     pub offset: u64,
     pub total: u64,
+    pub previous_offset: Option<u64>,
+    pub next_offset: Option<u64>,
     pub entries: Vec<BridgeEntrySummary>,
 }
 
@@ -3183,11 +3185,15 @@ fn entry_page(
         }
     }
     .map_err(BridgeReadError::from)?;
+    let size = u64::from(vault_domain::MAX_PAGE_SIZE);
+    let next = page.offset.saturating_add(size);
     Ok(BridgeEntryPage {
         epoch: page.epoch,
         revision: page.revision,
         offset: page.offset,
         total: page.total,
+        previous_offset: (page.offset > 0).then(|| page.offset.saturating_sub(size)),
+        next_offset: (next < page.total).then_some(next),
         entries: page
             .entries
             .into_iter()

@@ -28,16 +28,22 @@ class BridgeEntryPage {
     required this.entries,
     required this.revision,
     this.offset = 0,
+    this.previousOffset,
+    this.nextOffset,
   });
   final int epoch;
   final int revision;
   final int offset;
   final int total;
+  final int? previousOffset, nextOffset;
   final List<Map<String, dynamic>> entries;
 
   static BridgeEntryPage? fromFrb(frb.BridgeEntryPage page) {
     final maxInt = BigInt.from(0x7fffffffffffffff);
-    if (page.epoch < BigInt.zero ||
+    bool invalidOffset(BigInt? offset) =>
+        offset != null && (offset < BigInt.zero || offset > maxInt);
+    if (invalidOffset(page.previousOffset) || invalidOffset(page.nextOffset) ||
+        page.epoch < BigInt.zero ||
         page.epoch > maxInt ||
         page.offset < BigInt.zero ||
         page.offset > maxInt ||
@@ -51,6 +57,8 @@ class BridgeEntryPage {
       revision: page.revision.toInt(),
       offset: page.offset.toInt(),
       total: page.total.toInt(),
+      previousOffset: page.previousOffset?.toInt(),
+      nextOffset: page.nextOffset?.toInt(),
       entries: [
         for (final entry in page.entries)
           {'id': entry.id, 'title': entry.title, 'titleGroup': entry.titleGroup, 'username': entry.username, 'iconIndex': entry.iconIndex, 'entryType': entry.entryType, 'createdAt': entry.createdAt?.toInt(), 'modifiedAt': entry.modifiedAt?.toInt(), if (entry.recycleOrigin != null) 'recycleOrigin': entry.recycleOrigin},

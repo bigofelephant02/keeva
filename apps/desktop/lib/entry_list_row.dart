@@ -9,7 +9,6 @@ import 'bridge/entry_detail.dart' show decodeEntryIcon;
 import 'application/vault_workspace_access.dart';
 import 'entry_list_header.dart';
 import 'application/entry_order.dart';
-import 'application/workspace_entry_query.dart';
 import 'application/vault_navigation_location.dart';
 
 /// The list column keeps the same navigation and reading order in every host.
@@ -32,7 +31,8 @@ class EntryListPane extends StatelessWidget {
     required bool loading,
     required List<Map<String, dynamic>> entries,
     required int total,
-    required int offset,
+    required int? previousOffset,
+    required int? nextOffset,
     required bool compact,
     Widget? leading,
     Set<String> favorites = const {},
@@ -104,8 +104,8 @@ class EntryListPane extends StatelessWidget {
       content: wrapContent?.call(content) ?? content,
       footer: EntryListFooter(
         total: total,
-        offset: offset,
-        visibleCount: entries.length,
+        previousOffset: previousOffset,
+        nextOffset: nextOffset,
         onPage: onPage,
       ),
     );
@@ -353,26 +353,27 @@ class EntryListFooter extends StatelessWidget {
   const EntryListFooter({
     super.key,
     required this.total,
-    required this.offset,
-    required this.visibleCount,
+    required this.previousOffset,
+    required this.nextOffset,
     required this.onPage,
   });
 
-  final int total, offset, visibleCount;
+  final int total;
+  final int? previousOffset, nextOffset;
   final ValueChanged<int>? onPage;
 
   @override
   Widget build(BuildContext context) {
-    final previous = offset > 0;
-    final next = offset + visibleCount < total;
-    final paging = previous || next;
+    final previous = previousOffset;
+    final next = nextOffset;
+    final paging = previous != null || next != null;
     final change = onPage;
     return Row(
       children: [
         if (paging)
           KIconButton(
-            onPressed: previous && change != null
-                ? () => change(offset - workspaceEntryPageSize)
+            onPressed: previous != null && change != null
+                ? () => change(previous)
                 : null,
             tooltip: '上一页条目',
             icon: const Icon(Icons.chevron_left, semanticLabel: '上一页条目'),
@@ -385,8 +386,8 @@ class EntryListFooter extends StatelessWidget {
         ),
         if (paging)
           KIconButton(
-            onPressed: next && change != null
-                ? () => change(offset + workspaceEntryPageSize)
+            onPressed: next != null && change != null
+                ? () => change(next)
                 : null,
             tooltip: '下一页条目',
             icon: const Icon(Icons.chevron_right, semanticLabel: '下一页条目'),

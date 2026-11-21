@@ -4526,7 +4526,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       ),
       wrapContent: (content) => Focus(focusNode: entryListFocus, child: content),
       total: total,
-      offset: offset,
+      previousOffset: entryList.previousOffset,
+      nextOffset: entryList.nextOffset,
       onPage: busy || editing || loadingFilteredEntries
           ? null
           : (next) => navigateEntries(offset: next),
