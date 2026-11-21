@@ -2271,6 +2271,9 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
     let Some(source) = groups.get(id.as_str()) else {
         return Vec::new();
     };
+    if source.parent.is_none() || source.recycled || source.recycle_bin {
+        return Vec::new();
+    }
     let mut valid = HashMap::new();
     let mut targets = Vec::new();
     for target in groups.values() {
@@ -2289,6 +2292,9 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
             let Some(group) = groups.get(next) else {
                 break false;
             };
+            if group.recycled || group.recycle_bin {
+                break false;
+            }
             match group.parent.as_deref() {
                 Some(parent) => next = parent,
                 None => break true,
@@ -2300,6 +2306,33 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
         }
     }
     targets
+}
+
+#[cfg(test)]
+#[test]
+fn projected_group_move_targets_reject_protected_sources_and_destination_ancestors() {
+    let groups = || {
+        [
+            ("root", None, false, false),
+            ("source", Some("root"), false, false),
+            ("valid", Some("root"), false, false),
+            ("recycle", Some("root"), false, true),
+            ("recycled", Some("recycle"), true, false),
+            ("partial", Some("recycled"), false, false),
+        ]
+        .into_iter()
+        .map(|(id, parent, recycled, recycle_bin)| BridgeMoveGroup {
+            id: id.into(),
+            parent: parent.map(str::to_owned),
+            recycled,
+            recycle_bin,
+        })
+        .collect()
+    };
+    for source in ["root", "recycle", "recycled"] {
+        assert!(group_move_targets(source.into(), groups()).is_empty());
+    }
+    assert_eq!(group_move_targets("source".into(), groups()), ["valid"]);
 }
 
 pub fn mutate_group(
