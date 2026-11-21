@@ -3254,7 +3254,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         identical(token, current) &&
         (groupID != null ||
             (selected == id && selectionStamp == selectionRequest));
-    if (!await mayLeave() || !valid()) return;
+    if (!await mayLeave() || !valid() || busy || editing || leaving || !canWriteVault) return;
     if (groupID != null && dropTarget != null) {
       setState(() => busy = true);
       try {
