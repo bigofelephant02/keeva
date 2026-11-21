@@ -142,6 +142,9 @@ Future<TotpCopyResult> copyEntryTotp(
       now: () async => BigInt.from(totpUnixSeconds().clamp(0, 0x7fffffffffffffff)),
       isCurrent: () async => isCurrent(),
       copy: (code) async {
+        // The selection or clipboard context can change while Rust's callback
+        // is in transit. Never submit it using the replacement context.
+        if (!isCurrent()) return false;
         try {
           return await copy(EntryTotp(
             code: code.code,

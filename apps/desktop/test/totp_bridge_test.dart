@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -23,6 +25,28 @@ class TotpApi extends SyntheticRustApi {
   bool transportFailure = false, absent = false, valid = true;
   int queries = 0, validations = 0;
   void Function()? completing;
+  void Function()? beforeCopyDelivery;
+
+  @override
+  Future<frb.BridgeTotpCopyResult> crateApiCopyEntryTotp({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+    required FutureOr<BigInt> Function() now,
+    required FutureOr<bool> Function(frb.BridgeEntryTotp) copy,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    expect(await isCurrent(), isTrue);
+    beforeCopyDelivery?.call();
+    final copied = await copy(code());
+    if (!await isCurrent()) return frb.BridgeTotpCopyResult.revoked;
+    return copied
+        ? frb.BridgeTotpCopyResult.copied
+        : frb.BridgeTotpCopyResult.unavailable;
+  }
+
   @override
   Future<frb.BridgeTotpMetadata?> crateApiValidateTotpUri({
     required String uri,
@@ -133,6 +157,25 @@ void main() {
     await expectLater(query(), throwsA(isA<PlatformException>()));
     expect(api.queries, 0);
   });
+  test(
+    'copy revoked during callback delivery never reaches the platform',
+    () async {
+      api.beforeCopyDelivery = () => current = false;
+      var writes = 0;
+      final result = await copyEntryTotp(
+        session,
+        'entry',
+        7,
+        isCurrent: () => current,
+        copy: (_) async {
+          writes++;
+          return true;
+        },
+      );
+      expect(result, TotpCopyResult.revoked);
+      expect(writes, 0);
+    },
+  );
   test(
     'errors are stable and do not expose transport diagnostics or URI',
     () async {
