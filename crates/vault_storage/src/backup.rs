@@ -238,7 +238,17 @@ impl<'a> BackupWorkspace<'a> {
         kind: BackupKind,
         bytes: &[u8],
     ) -> Result<BackupDescriptor, BackupError> {
-        let _guard = self.operation_lock.lock().map_err(|_| BackupError::Io)?;
+        self.ensure_snapshot_for_save(now, kind, bytes).map_err(workflow_error)
+    }
+
+    pub fn ensure_snapshot_for_save(
+        &self,
+        now: u64,
+        kind: BackupKind,
+        bytes: &[u8],
+    ) -> Result<BackupDescriptor, vault_application::storage::StorageError> {
+        let _guard = self.operation_lock.lock()
+            .map_err(|_| vault_application::storage::StorageError::Unavailable)?;
         vault_application::backup::workflow::ensure_snapshot(
             self,
             &self.vault_id,
@@ -247,7 +257,6 @@ impl<'a> BackupWorkspace<'a> {
             kind,
             bytes,
         )
-        .map_err(workflow_error)
     }
 
     #[cfg(test)]

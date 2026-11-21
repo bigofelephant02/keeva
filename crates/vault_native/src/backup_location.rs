@@ -13,6 +13,19 @@ use std::{
 };
 
 const INDEX: &str = "backup-location-v1";
+#[cfg(any(
+    all(windows, any(test, feature = "windows-local-write")),
+    all(unix, feature = "local-product")
+))]
+pub(crate) fn save_backup_error(error: vault_application::storage::StorageError) -> Status {
+    use vault_application::storage::StorageError;
+    match error {
+        StorageError::CommitUncertain => Status::CommitUncertain,
+        StorageError::RecoveryRequired => Status::RecoveryRequired,
+        _ => Status::BackupFailed,
+    }
+}
+
 const LOCK: &str = "backup-location.lock";
 pub(crate) const MAX_REFERENCE: usize = 1024 * 1024 + 65536;
 

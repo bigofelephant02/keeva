@@ -214,14 +214,7 @@ pub(crate) fn ensure(
         )
     })();
     lease.observe(backend.available(&selected));
-    result.map_err(|_| Status::BackupFailed)?;
-    lease.check()?;
-    flow.host.save_scope_publication(
-        flow.token,
-        flow.binding,
-        flow.authority,
-        flow.revision,
-        || (),
-    )?;
+    result.map_err(backup_location::save_backup_error)?;
+    check().map_err(|_| Status::CommitUncertain)?;
     Ok(())
 }

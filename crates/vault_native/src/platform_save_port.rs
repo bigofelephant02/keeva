@@ -377,9 +377,9 @@ unsafe fn ensure_scoped_backup(
         vault_storage::backup::BackupWorkspace::bind(fd, &fence, &vault_id, retention_limit)
             .map_err(|_| Status::BackupFailed)?;
     workspace
-        .ensure_snapshot(now, kind, encrypted)
-        .map_err(|_| Status::BackupFailed)?;
-    fence.check().map_err(|_| Status::StaleEpoch)
+        .ensure_snapshot_for_save(now, kind, encrypted)
+        .map_err(crate::backup_location::save_backup_error)?;
+    fence.check().map_err(|_| Status::CommitUncertain)
 }
 pub(crate) fn safe_save_typed(
     request: &crate::api::BridgeSafeSaveRequest,
@@ -1571,7 +1571,7 @@ mod tests {
                 b"invalid synthetic index",
             )
             .unwrap();
-            assert!(matches!(f.save(true), Err(BridgeSaveError::BackupFailed)));
+            assert!(matches!(f.save(true), Err(BridgeSaveError::RecoveryRequired)));
             assert_eq!(f.original(), b"old encrypted synthetic");
             let c = context(f.request.host_handle, f.request.writer).unwrap();
             assert_eq!(

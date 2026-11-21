@@ -50,7 +50,7 @@ fn retire(
         if entry.vault_id != index.vault_id() || index.entries().contains(entry) {
             return Err(StorageError::RecoveryRequired);
         }
-        port.check()?;
+        port.check().map_err(|_| StorageError::CommitUncertain)?;
         match port.remove(
             &entry
                 .file_name()
@@ -61,6 +61,24 @@ fn retire(
         }
     }
     Ok(())
+}
+
+fn finish_committed(
+    port: &dyn BackupPort,
+    index: &BackupIndex,
+    removed: &[BackupDescriptor],
+    pending_name: &str,
+) -> Result<(), StorageError> {
+    let uncertain = |_| StorageError::CommitUncertain;
+    port.sync().map_err(uncertain)?;
+    retire(port, index, removed)?;
+    if !removed.is_empty() {
+        port.sync().map_err(uncertain)?;
+    }
+    port.check().map_err(uncertain)?;
+    port.remove(pending_name).map_err(uncertain)?;
+    port.sync().map_err(uncertain)?;
+    port.check().map_err(uncertain)
 }
 
 /// Caller holds the same destination lease and serialization guard throughout.
@@ -103,26 +121,21 @@ pub fn ensure_snapshot(
                 return Err(StorageError::RecoveryRequired);
             }
             if index.entries().contains(point) {
-                port.sync()?;
-                let same_request = point.kind == kind && expected == fingerprint;
-                if same_request {
-                    verify(
-                        port,
-                        &point
-                            .file_name()
-                            .map_err(|_| StorageError::InvalidLocator)?,
-                        encrypted,
-                    )?;
+                let name = point
+                    .file_name()
+                    .map_err(|_| StorageError::RecoveryRequired)?;
+                let committed = port.read(&name, MAX_SNAPSHOT_BYTES).map_err(|error| match error {
+                    StorageError::NotFound | StorageError::ResourceLimit => StorageError::RecoveryRequired,
+                    _ => StorageError::CommitUncertain,
+                })?;
+                let committed_fingerprint: [u8; 32] = Sha256::digest(committed).into();
+                if expected != committed_fingerprint {
+                    return Err(StorageError::RecoveryRequired);
                 }
-                if let Some(retired) = retired {
-                    retire(port, &index, retired.entries())?;
-                    port.sync()?;
-                }
-                port.check()?;
-                port.remove(&pending_name)?;
-                port.sync()?;
-                if same_request {
-                    port.check().map_err(|_| StorageError::CommitUncertain)?;
+                finish_committed(
+                    port, &index, retired.as_ref().map_or(&[], BackupIndex::entries), &pending_name,
+                )?;
+                if point.kind == kind && expected == fingerprint {
                     return Ok(point.clone());
                 }
                 None
@@ -211,15 +224,7 @@ pub fn ensure_snapshot(
     port.replace(&index_name, &encoded)
         .map_err(|_| StorageError::CommitUncertain)?;
     verify(port, &index_name, &encoded).map_err(|_| StorageError::CommitUncertain)?;
-    port.sync()?;
-    retire(port, &index, &removed)?;
-    if !removed.is_empty() {
-        port.sync()?;
-    }
-    port.check()?;
-    port.remove(&pending_name)
-        .map_err(|_| StorageError::CommitUncertain)?;
-    port.sync()?;
+    finish_committed(port, &index, &removed, &pending_name)?;
     Ok(point)
 }
 
@@ -367,5 +372,26 @@ mod tests {
                 .borrow()
                 .contains_key(&format!("pending-{ID}.json"))
         );
+    }
+
+    #[test]
+    fn shared_rotation_keeps_old_backup_if_committed_replacement_is_missing() {
+        let port = MemoryPort::default();
+        let old = ensure_snapshot(&port, ID, 1, 1, BackupKind::HighRisk, b"old").unwrap();
+        port.fail_retire.set(true);
+        assert_eq!(
+            ensure_snapshot(&port, ID, 1, 2, BackupKind::HighRisk, b"replacement"),
+            Err(StorageError::CommitUncertain)
+        );
+        let committed = load_index(&port, ID, 1).unwrap();
+        let replacement = committed.entries()[0].file_name().unwrap();
+        port.files.borrow_mut().remove(&replacement);
+
+        assert_eq!(
+            ensure_snapshot(&port, ID, 1, 3, BackupKind::Automatic, b"another request"),
+            Err(StorageError::RecoveryRequired)
+        );
+        assert!(port.files.borrow().contains_key(&old.file_name().unwrap()));
+        assert!(port.files.borrow().contains_key(&format!("pending-{ID}.json")));
     }
 }
