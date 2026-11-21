@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart'
-    show BridgeMutationRetryAction, BridgeSaveState, acceptedMutationRevision;
+    show BridgeSaveState, acceptedMutationRevision;
 import 'accepted_mutation_save.dart';
 
 enum MutationSaveResult { saved, revoked, editUnconfirmed }
@@ -49,11 +49,6 @@ class MutationSaveCoordinator {
     required void Function(bool dirty) onStaged,
   }) async {
     if (!isCurrent()) return MutationSaveResult.revoked;
-    if (receipt.nextAction(staged: staged) ==
-        BridgeMutationRetryAction.requireConfirmation) {
-      _notifyBlocked();
-      return MutationSaveResult.editUnconfirmed;
-    }
     try {
       final saved = await receipt.run(
         isCurrent: isCurrent,
@@ -62,7 +57,12 @@ class MutationSaveCoordinator {
         onAccepted: (_) => onStaged(true),
         save: save,
       );
-      return saved ? MutationSaveResult.saved : MutationSaveResult.revoked;
+      if (saved) return MutationSaveResult.saved;
+      if (isCurrent() && retryBlocked) {
+        _notifyBlocked();
+        return MutationSaveResult.editUnconfirmed;
+      }
+      return MutationSaveResult.revoked;
     } on _UnconfirmedMutation {
       _notifyBlocked();
       return isCurrent()
