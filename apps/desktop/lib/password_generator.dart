@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'src/rust/api.dart' show validPasswordExclusions;
+
 class GeneratedPassword {
   const GeneratedPassword(this.value, this.entropyBits);
   final String value;
@@ -51,9 +53,8 @@ class _PasswordGeneratorState extends State<PasswordGenerator> {
   String? error;
   bool copiedPreview = false, lengthChanging = false;
   Timer? regeneration;
-  bool get validExclusion => excludedController.text.runes.every(
-    (rune) => rune >= 0x20 && rune <= 0x7e,
-  );
+  bool get validExclusion =>
+      validPasswordExclusions(excluded: excludedController.text);
 
   @override
   void didUpdateWidget(covariant PasswordGenerator oldWidget) {

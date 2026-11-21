@@ -95,11 +95,15 @@ pub fn phrase_entropy_floor(word_count: u32) -> Result<u32, CoreError> {
     Ok((f64::from(word_count) * (EFF_WORDS as f64).log2()).floor() as u32)
 }
 
+pub fn valid_password_exclusions(excluded: &str) -> bool {
+    excluded.len() <= 96 && excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+}
+
 fn alphabet(options: PasswordOptions, excluded: &str) -> Result<Vec<(u8, u32)>, CoreError> {
     if !(8..=128).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
         return Err(CoreError::InvalidArgument);
     }
-    if excluded.len() > 96 || !excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte)) {
+    if !valid_password_exclusions(excluded) {
         return Err(CoreError::InvalidArgument);
     }
     let mut alphabet = Vec::with_capacity(96);

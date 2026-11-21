@@ -4385,6 +4385,11 @@ class SyntheticRustApi implements RustLibApi {
   }) async => '4.1';
 
   @override
+  bool crateApiValidPasswordExclusions({required String excluded}) =>
+      excluded.length <= 96 &&
+      excluded.codeUnits.every((unit) => unit >= 0x20 && unit <= 0x7e);
+
+  @override
   Future<frb.BridgeStandalonePassword> crateApiGenerateStandalonePassword({
     required frb.BridgePasswordOptions options,
   }) async => const frb.BridgeStandalonePassword(

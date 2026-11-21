@@ -321,6 +321,12 @@ pub struct BridgeStandalonePassword {
     pub entropy_bits: u32,
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn valid_password_exclusions(excluded: String) -> bool {
+    let excluded = zeroize::Zeroizing::new(excluded);
+    vault_application::password::valid_password_exclusions(&excluded)
+}
+
 pub fn generate_standalone_password(
     options: BridgePasswordOptions,
 ) -> Result<BridgeStandalonePassword, BridgeReadError> {

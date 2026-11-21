@@ -53,6 +53,9 @@ Future<BridgeGeneratedPassword> generateDraftPassword({
   words: words,
 );
 
+bool validPasswordExclusions({required String excluded}) =>
+    RustLib.instance.api.crateApiValidPasswordExclusions(excluded: excluded);
+
 Future<BridgeStandalonePassword> generateStandalonePassword({
   required BridgePasswordOptions options,
 }) => RustLib.instance.api.crateApiGenerateStandalonePassword(options: options);
