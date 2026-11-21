@@ -190,7 +190,7 @@ abstract interface class WorkspaceWindow {
     void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
-    Future<bool> Function(bool conflictExit)? onCloseRequested,
+    Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
     Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
     bool Function(bool enabled, String presentation)? onQuickUnlockChange,
     void Function()? onQuickUnlockRefresh,

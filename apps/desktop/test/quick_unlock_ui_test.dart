@@ -360,7 +360,11 @@ void main() {
             .handlePlatformMessage(
               coreChannel.name,
               const StandardMethodCodec().encodeMethodCall(
-                const MethodCall('requestClose', false),
+                MethodCall('requestClose', {
+                  for (final key in ['selection', 'handle', 'epoch'])
+                    key: core.reportedInterface?[key],
+                  'conflictExit': false,
+                }),
               ),
               (data) {
                 if (data != null)

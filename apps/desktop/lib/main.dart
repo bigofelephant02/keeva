@@ -1396,8 +1396,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     ));
   }
 
-  Future<bool> requestWindowClose(bool conflictExit) =>
-      sessionController.approveWindowClose(
+  Future<bool> requestWindowClose(bool conflictExit, WindowCommandContext context) async {
+    final session = sessionController.value.session;
+    if (context.selection != sourceSelection ||
+        context.handle != session?.handle || context.epoch != session?.epoch) {
+      return false;
+    }
+    return sessionController.approveWindowClose(
         conflictExit: conflictExit,
         isWindowActive: () => mounted,
         prepareClose: (current) async {
@@ -1411,6 +1416,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           return mayLeave(selectionIsCurrent: current, reportFailure: true);
         },
       );
+  }
 
   @override
   void dispose() {

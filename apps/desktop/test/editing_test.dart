@@ -1172,14 +1172,22 @@ Future<void> stageGroup(WidgetTester tester, SyntheticCore core) async {
   core.saves = 0;
 }
 
-Future<Object?> requestWindowCloseFromNative({bool conflictExit = false}) {
+Future<Object?> requestWindowCloseFromNative(
+  SyntheticCore core, {
+  bool conflictExit = false,
+  Map<String, Object?>? captured,
+}) {
   final reply = Completer<Object?>();
   unawaited(
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
           coreChannel.name,
           const StandardMethodCodec().encodeMethodCall(
-            MethodCall('requestClose', conflictExit),
+            MethodCall('requestClose', {
+              for (final key in ['selection', 'handle', 'epoch'])
+                key: (captured ?? core.reportedInterface)?[key],
+              'conflictExit': conflictExit,
+            }),
           ),
           (bytes) => reply.complete(
             bytes == null
@@ -1192,12 +1200,28 @@ Future<Object?> requestWindowCloseFromNative({bool conflictExit = false}) {
 }
 
 void main() {
+  testWidgets('native close for a different session leaves the current draft open', (tester) async {
+    final core = SyntheticCore();
+    await prepare(tester, core);
+    await startEdit(tester);
+    final close = requestWindowCloseFromNative(core, captured: {
+      'selection': core.reportedInterface!['selection'],
+      'handle': core.reportedInterface!['handle'],
+      'epoch': (core.reportedInterface!['epoch'] as int) + 1,
+    });
+    await tester.pumpAndSettle();
+    expect(await close, false);
+    expect(find.text('放弃未保存的草稿？'), findsNothing);
+    expect(find.byKey(const Key('workspace-save')), findsOneWidget);
+    expect(core.saves, 0);
+  });
+
   testWidgets('clean window close needs no save or discard work', (
     tester,
   ) async {
     final core = SyntheticCore();
     await prepare(tester, core);
-    final close = requestWindowCloseFromNative();
+    final close = requestWindowCloseFromNative(core);
     await tester.pumpAndSettle();
     expect(await close, true);
     expect(core.saves + core.discardPreparations + core.discards, 0);
@@ -1209,14 +1233,14 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.saveCompletion = Completer<Object?>();
-    final close = requestWindowCloseFromNative();
+    final close = requestWindowCloseFromNative(core);
     var replied = false;
     unawaited(close.then((_) => replied = true));
     await tester.pump();
     expect(core.saves, 1);
     expect(replied, isFalse);
     expect(find.text('保存对密码库的修改？'), findsNothing);
-    final duplicate = requestWindowCloseFromNative();
+    final duplicate = requestWindowCloseFromNative(core);
     await tester.pump();
     expect(await duplicate, false);
     expect(core.saves, 1);
@@ -1232,7 +1256,7 @@ void main() {
     await prepare(tester, core);
     await stageGroup(tester, core);
     core.failSave = true;
-    final close = requestWindowCloseFromNative();
+    final close = requestWindowCloseFromNative(core);
     await tester.pumpAndSettle();
     expect(await close, false);
     expect(core.saves, 1);
@@ -1269,7 +1293,7 @@ void main() {
         final input = tester
             .widget<TextField>(find.byKey(const Key('workspace-Title')))
             .controller!;
-        final close = requestWindowCloseFromNative();
+        final close = requestWindowCloseFromNative(core);
         await tester.pumpAndSettle();
         expect(find.text('放弃未保存的草稿？'), findsOneWidget);
         await tester.tap(find.text(discard ? '放弃草稿' : '继续编辑'));
@@ -1294,7 +1318,7 @@ void main() {
       await prepare(tester, core);
       await tester.tap(find.byKey(const Key('edit-entry-workspace')));
       await tester.pumpAndSettle();
-      final close = requestWindowCloseFromNative();
+      final close = requestWindowCloseFromNative(core);
       await tester.pumpAndSettle();
       expect(await close, isTrue);
       expect(find.text('放弃未保存的草稿？'), findsNothing);
@@ -2236,10 +2260,10 @@ void main() {
     await tester.tap(find.text('退出应用'));
     await tester.pumpAndSettle();
     expect(core.quitRequests, 1);
-    final approved = requestWindowCloseFromNative(conflictExit: true);
+    final approved = requestWindowCloseFromNative(core, conflictExit: true);
     await tester.pumpAndSettle();
     expect(await approved, isTrue);
-    final repeated = requestWindowCloseFromNative(conflictExit: true);
+    final repeated = requestWindowCloseFromNative(core, conflictExit: true);
     await tester.pumpAndSettle();
     expect(await repeated, isFalse);
     core.quitReply.complete(true);

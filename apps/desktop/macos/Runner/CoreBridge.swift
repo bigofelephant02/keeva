@@ -1182,7 +1182,9 @@ class CoreBridge {
         let handle = activeSession?.handle
         let epoch = activeSession?.epoch
         closePending = true
-        channel.invokeMethod("requestClose", arguments: conflictExit) { value in
+        var arguments = commandStamp()
+        arguments["conflictExit"] = conflictExit
+        channel.invokeMethod("requestClose", arguments: arguments) { value in
             self.closePending = false
             let allowed = value as? Bool == true &&
                 self.generation == started && self.locationIntent === intent &&

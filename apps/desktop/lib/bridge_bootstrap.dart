@@ -29,7 +29,8 @@ class _BridgeBootstrapState extends State<BridgeBootstrap> {
     super.initState();
     // There is no editable vault until the workspace takes over this channel.
     _detachWindowEvents = widget.window?.handleEvents(
-      onCloseRequested: (conflictExit) async => mounted && !conflictExit,
+      onCloseRequested: (conflictExit, context) async =>
+          mounted && !conflictExit && context.selection == null && context.handle == null,
     );
     start();
   }

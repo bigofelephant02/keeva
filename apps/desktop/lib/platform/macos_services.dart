@@ -332,7 +332,7 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
     void Function()? onClipboardContextChanged,
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
-    Future<bool> Function(bool conflictExit)? onCloseRequested,
+    Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
     Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
     bool Function(bool enabled, String presentation)? onQuickUnlockChange,
     void Function()? onQuickUnlockRefresh,
@@ -360,11 +360,11 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
           // TODO: Register the shared close handler when composing the window.
           throw UnimplementedError('Window close handler is not registered');
         }
-        final conflictExit = call.arguments;
-        if (conflictExit is! bool) {
-          throw PlatformException(code: 'invalid_window_close_request');
-        }
-        return onCloseRequested(conflictExit);
+        final raw = call.arguments;
+        final conflictExit = raw is Map ? raw['conflictExit'] : null;
+        final context = _commandContext(raw);
+        if (conflictExit is! bool || context == null) return false;
+        return onCloseRequested(conflictExit, context);
       }
       if (call.method == 'saveApplicationPreferences') {
         if (onSavePreferences == null) {
