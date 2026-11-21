@@ -50,6 +50,7 @@ Future<WorkspaceCommitReceipt?> commitEntryWorkspace(
       closeGrant: grant.close,
       current: isCurrent,
       open: () async {
+        if (!isCurrent()) return const frb.BridgeSaveScopeReply(failure: 'core_4');
         try {
           return frb.BridgeSaveScopeReply(
             request: (await (writer ??= access()).scope(session)).request,

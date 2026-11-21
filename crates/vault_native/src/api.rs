@@ -1311,6 +1311,10 @@ pub async fn run_draft_workspace_commit(
         result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
         return result;
     }
+    if let Err(issue) = query_clean_session_write_state(host, session, epoch, Some(revision), true) {
+        result.grant_error = Some(issue.into());
+        return result;
+    }
     let opened = match retained {
         Some(request) => BridgeSaveScopeReply {
             request: Some(request),

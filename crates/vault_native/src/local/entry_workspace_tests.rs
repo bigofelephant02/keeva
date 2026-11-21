@@ -171,6 +171,56 @@ fn save(f: &Fixture, n: u64) {
     .unwrap();
 }
 #[test]
+fn lock_during_previous_scope_cleanup_blocks_draft_writer_open() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let request = f.request();
+    let host = crate::hosts().get(request.host_handle).unwrap();
+    let session = request.session_handle;
+    crate::attachment_handoff::defer_close(
+        BridgeAttachmentRetirementScope {
+            host: request.host_handle,
+            session,
+            epoch: request.epoch,
+        },
+        Box::new(move || {
+            host.lock(session).unwrap();
+            Box::pin(std::future::ready(true))
+        }),
+    )
+    .unwrap();
+    let result = futures::executor::block_on(run_draft_workspace_commit(
+        BridgeEditingSessionIdentity {
+            host: request.host_handle,
+            session,
+            epoch: request.epoch,
+        },
+        revision(&f),
+        BridgeDraftWorkspaceSubmission {
+            id: Some(id(&f)),
+            fields: vec![BridgeDraftMutationField {
+                name: "Title".into(),
+                original_name: Some("Title".into()),
+                value: "synthetic changed".into(),
+                protected: false,
+                remove: false,
+            }],
+            ..Default::default()
+        },
+        None,
+        None,
+        |_| panic!("existing writer does not need another grant"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to close"),
+        || panic!("lock must prevent writer scope acquisition"),
+        || panic!("no writer scope was opened"),
+        || Box::pin(std::future::ready(true)),
+    ));
+    assert_eq!(result.grant_error, Some(BridgeWorkspaceGrantError::Revoked));
+    assert!(result.receipt.is_none());
+}
+
+#[test]
 fn draft_attachment_tokens_are_checked_before_authorization() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
     let f = fixture();
