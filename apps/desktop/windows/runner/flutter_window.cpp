@@ -53,10 +53,12 @@ bool CloseWindowsStartup(std::function<bool()>& clear) {
 
 bool RetireWindowsSessions(std::function<bool()>& clear) {
   const auto dll = GetModuleHandleW(L"vault_native.dll");
-  if (!dll) return clear && clear();
-  const auto retire = reinterpret_cast<decltype(&kl_system_lock_sessions_with_clipboard)>(
-      GetProcAddress(dll, "kl_system_lock_sessions_with_clipboard"));
+  const auto retire = dll
+      ? reinterpret_cast<decltype(&kl_system_lock_sessions_with_clipboard)>(
+            GetProcAddress(dll, "kl_system_lock_sessions_with_clipboard"))
+      : nullptr;
   if (!retire) {
+    // An OS clipboard cleanup cannot confirm Rust session retirement.
     if (clear) clear();
     return false;
   }
