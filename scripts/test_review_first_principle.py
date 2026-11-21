@@ -59,6 +59,19 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
                 gate.review()
 
+    def test_invalid_reviewer_contract_stops_commit(self):
+        for result in (
+            None,
+            {"reason": "No verdict"},
+            {"verdict": "unknown", "reason": "Invalid verdict"},
+            {"verdict": "pass", "reason": " ", "unexpected": True},
+            {"verdict": "pass", "reason": "Reviewed entry", "unexpected": True},
+        ):
+            with self.subTest(result=result):
+                with patch.object(gate, "ask_codex", return_value=result):
+                    with self.assertRaises(ValueError):
+                        gate.review()
+
     def test_missing_evidence_or_block_stops_commit(self):
         with patch.object(gate, "ask_codex", return_value={"verdict": "pass"}):
             with self.assertRaises(ValueError):

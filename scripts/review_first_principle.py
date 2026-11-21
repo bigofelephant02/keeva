@@ -84,10 +84,14 @@ def review():
             subprocess.run(["git", "update-ref", "HEAD", base], cwd=work, env=env, check=True)
         subprocess.run(["git", "read-tree", "--reset", "-u", tree], cwd=work, env=env, check=True)
         result = ask_codex(work, env)
-        if not isinstance(result, dict) or not isinstance(result.get("reason"), str) or not result["reason"].strip():
+        if not isinstance(result, dict) or result.keys() != SCHEMA["properties"].keys():
+            raise ValueError("AI 审查结果字段不符合约定")
+        if result["verdict"] not in SCHEMA["properties"]["verdict"]["enum"]:
+            raise ValueError("AI 未返回有效的审查结论")
+        if not isinstance(result["reason"], str) or not result["reason"].strip():
             raise ValueError("AI 未返回审查依据")
         print(result["reason"], file=sys.stderr)
-        if result.get("verdict") != "pass":
+        if result["verdict"] != "pass":
             return 1
     if parent() != base or git("write-tree") != tree:
         raise RuntimeError("审查期间提交内容已改变，请重新提交")
