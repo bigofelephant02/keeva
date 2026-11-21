@@ -279,15 +279,22 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
     'lockRequested': AppCommand.lock,
   };
   static WindowCommandContext? _commandContext(Object? raw) {
-    if (raw is! Map) return null;
+    if (raw is! Map ||
+        !raw.containsKey('selection') ||
+        !raw.containsKey('handle') ||
+        !raw.containsKey('epoch')) {
+      return null;
+    }
     final selection = raw['selection'];
     final handle = raw['handle'], epoch = raw['epoch'];
     final stamp = raw['entryActionStamp'];
-    if ((selection != null && selection is! String) ||
-        (handle != null && handle is! int) ||
-        (epoch != null && epoch is! int) ||
-        (stamp != null && stamp is! int))
+    if ((selection != null && (selection is! String || selection.isEmpty)) ||
+        (handle == null) != (epoch == null) ||
+        (handle != null && (handle is! int || handle <= 0)) ||
+        (epoch != null && (epoch is! int || epoch <= 0)) ||
+        (stamp != null && (stamp is! int || stamp < 0 || handle == null))) {
       return null;
+    }
     return (
       selection: selection as String?,
       handle: handle as int?,
