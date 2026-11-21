@@ -1847,16 +1847,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     if client.is_some() {
         run_client("show", &path, &["Synthetic confirmed publication"]);
     }
-    windows_save_scope::confirm_editing(
-        restart_owner,
-        source,
-        registration,
-        token,
-        renewed.writer,
-        renewed.authority,
-        true,
-    )
-    .unwrap();
+    for claim in [false, true] {
+        windows_save_scope::confirm_editing(
+            restart_owner,
+            source,
+            registration,
+            token,
+            renewed.writer,
+            renewed.authority,
+            claim,
+        )
+        .unwrap();
+    }
     let renewed_request = windows_save_scope::request_for_session(restart_owner, token).unwrap();
     let next_plan = restored_host
         .edit_prepare_recoverable(token, binding, &entry.id, &fields, recovery_id, &recovery)
@@ -1990,16 +1992,18 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
     .unwrap();
     let authorization =
         windows_save_scope::authorize_editing(owner, source, registration, token, 0, None).unwrap();
-    windows_save_scope::confirm_editing(
-        owner,
-        source,
-        registration,
-        token,
-        authorization.writer,
-        authorization.authority,
-        true,
-    )
-    .unwrap();
+    for claim in [false, true] {
+        windows_save_scope::confirm_editing(
+            owner,
+            source,
+            registration,
+            token,
+            authorization.writer,
+            authorization.authority,
+            claim,
+        )
+        .unwrap();
+    }
     assert!(!intent.exists());
     assert_eq!(std::fs::read(&path).unwrap(), interrupted_plan.encrypted());
     crate::api::close_document_host(owner).unwrap();

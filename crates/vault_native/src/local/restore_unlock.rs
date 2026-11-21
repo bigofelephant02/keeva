@@ -3,7 +3,7 @@ use super::*;
 use crate::api::{
     BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge,
 };
-use crate::{recovery_receipt::{self, Identity, Pending, Receipt}, typed_unlock::SourceFence};
+use crate::{recovery_receipt::{self, Editing, Identity, Pending, Receipt}, typed_unlock::SourceFence};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -27,8 +27,7 @@ impl Drop for OwnedPort {
 }
 struct Registration {
     pending_restore: Pending<Arc<Context>>,
-    pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
-    confirmed_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
+    editing: Editing<editing_authorization::PendingAuthorization>,
     fence: SourceFence,
     id: [u8; 32],
     name: String,
@@ -186,8 +185,7 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             pending_restore: Pending::default(),
-            pending_authorization: Mutex::new(None),
-            confirmed_authorization: Mutex::new(None),
+            editing: Editing::default(),
             fence,
             id,
             name,

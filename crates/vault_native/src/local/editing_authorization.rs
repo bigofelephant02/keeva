@@ -1,14 +1,20 @@
 //! Fresh-grant binding/reauthorization; pending results owned by the scope.
 use super::*;
 use crate::api::editing_authorization_error as bridge;
+use crate::recovery_receipt::{EditingStep, Identity};
 use crate::api::{BridgeEditingAuthorization, BridgeEditingAuthorizationError};
 use vault_application::editing_authorization::EditingAuthorizationWitness;
+#[derive(Clone)]
 pub(super) struct PendingAuthorization {
     context: Arc<Context>,
     writer: u64,
     authority: u64,
     reused: bool,
-    witness: Option<EditingAuthorizationWitness>,
+}
+impl PendingAuthorization {
+    fn identity(&self) -> Identity {
+        Identity { token: self.context.token, writer: self.writer, authority: self.authority }
+    }
 }
 fn abandon_pending(p: PendingAuthorization) -> Result<(), Status> {
     let detached = match p.context.host.abandon_editing_authorization(
@@ -43,21 +49,8 @@ fn abandon_pending(p: PendingAuthorization) -> Result<(), Status> {
     Ok(())
 }
 pub(super) fn withdraw(reg: &Registration) {
-    let pending = reg
-        .pending_authorization
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .take();
-    if let Some(p) = pending {
-        let _ = abandon_pending(p);
-    }
-    let confirmed = reg
-        .confirmed_authorization
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .take();
-    if let Some(p) = confirmed {
-        let _ = abandon_pending(p);
+    if let Some(pending) = reg.editing.withdraw() {
+        let _ = abandon_pending(pending);
     }
 }
 fn check(reg: &Registration, w: EditingAuthorizationWitness) -> Result<(), Status> {
@@ -203,17 +196,15 @@ fn run(
             })?;
             let c = context(call.reg.fence.owner, writer)?;
             // Register cleanup BEFORE any subsequent check can fail or lose a receipt.
-            *call
-                .reg
-                .pending_authorization
-                .lock()
-                .map_err(|_| Status::Internal)? = Some(PendingAuthorization {
-                context: c.clone(),
-                writer,
-                authority,
-                reused: false,
-                witness: Some(initial),
-            });
+            let pending = PendingAuthorization {
+                context: c.clone(), writer, authority, reused: false,
+            };
+            if let Err(error) = call.reg.editing.prepare(pending.clone(), || {
+                check_receipt_context(call.reg, writer, &c)
+            }) {
+                let _ = abandon_pending(pending);
+                return Err(error);
+            }
             let receipt = c
                 .host
                 .accept_editing_binding(initial, c.binding, authority)
@@ -221,18 +212,16 @@ fn run(
             (writer, authority, receipt, c, false)
         };
     *call.witness.lock().map_err(|_| Status::Internal)? = receipt.witness;
-    *call
-        .reg
-        .pending_authorization
-        .lock()
-        .map_err(|_| Status::Internal)? = Some(PendingAuthorization {
-        context: c,
-        writer,
-        authority,
-        reused,
-        witness: Some(receipt.witness),
-    });
-    check(call.reg, receipt.witness)?;
+    let pending = PendingAuthorization { context: c, writer, authority, reused };
+    if let Err(error) = call.reg.editing.publish(
+        &call.reg.fence.host, pending.identity(), receipt.witness, pending.clone(),
+        |value| check_receipt_context(call.reg, writer, &value.context),
+    ) {
+        if reused {
+            let _ = abandon_pending(pending);
+        }
+        return Err(error);
+    }
     Ok(BridgeEditingAuthorization {
         host: call.reg.fence.owner,
         source: call.reg.fence.source,
@@ -284,20 +273,7 @@ pub(crate) fn authorize(
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        if reg
-            .pending_authorization
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .is_some()
-        {
-            return Err(Status::Conflict);
-        }
-        if reg
-            .confirmed_authorization
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .is_some()
-        {
+        if reg.editing.contains(|_| true)? {
             return Err(Status::Conflict);
         }
         let token = SessionToken {
@@ -402,43 +378,11 @@ pub(crate) fn confirm(
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        let mut confirmed = reg
-            .confirmed_authorization
-            .lock()
-            .map_err(|_| Status::Internal)?;
-        if confirmed.is_some() {
-            return Err(Status::Conflict);
-        }
-        let mut pending = reg
-            .pending_authorization
-            .lock()
-            .map_err(|_| Status::Internal)?;
-        let p = pending.as_ref().ok_or(Status::NotFound)?;
-        if p.writer != writer
-            || p.authority != authority
-            || p.context.token
-                != (SessionToken {
-                    handle: session,
-                    epoch,
-                })
-        {
-            return Err(Status::StaleEpoch);
-        }
-        let witness = p.witness.ok_or(Status::InvalidArgument)?;
-        check(&reg, witness)?;
-        let owned_context = p.context.clone();
-        reg.fence.host
-            .publish_live_editing_authorization(witness, || {
-                if !reg.active.load(Ordering::SeqCst)
-                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
-                    || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
-                {
-                    return Err(Status::StaleEpoch);
-                }
-                *confirmed = pending.take();
-                Ok(())
-            })
-            .map_err(Status::from)?
+        let identity = Identity { token: SessionToken { handle: session, epoch }, writer, authority };
+        reg.editing.advance(&reg.fence.host, identity, EditingStep::Confirm, |value| {
+            check_receipt_context(&reg, writer, &value.context)
+        })?;
+        Ok(())
     })()
     .map_err(bridge)
 }
@@ -465,7 +409,6 @@ pub(crate) fn abandon(
             writer,
             authority,
             reused,
-            witness: None,
         };
         abandon_pending(pending)
     })()
@@ -491,44 +434,11 @@ fn platform_adoption(
         return Err(Status::InvalidHandle);
     }
     let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-    let slot = if claim {
-        &reg.confirmed_authorization
-    } else {
-        &reg.pending_authorization
-    };
-    let mut pending = slot.lock().map_err(|_| Status::Internal)?;
-    let p = pending.as_ref().ok_or(Status::NotFound)?;
-    if p.writer != writer
-        || p.authority != authority
-        || p.context.token
-            != (SessionToken {
-                handle: token.handle,
-                epoch: token.epoch,
-            })
-        || !Arc::ptr_eq(&p.context.host, &reg.fence.host)
-        || !Arc::ptr_eq(&context(owner, writer)?, &p.context)
-    {
-        return Err(Status::StaleEpoch);
-    }
-    let witness = p.witness.ok_or(Status::InvalidArgument)?;
-    check(&reg, witness)?;
-    let owned_context = p.context.clone();
-    // Reauthorization can advance the source epoch inside this same scope.
-    // Its updated witness is authoritative. Transfer is atomic with live checks.
-    reg.fence.host
-        .publish_live_editing_authorization(witness, || {
-            if !reg.active.load(Ordering::SeqCst)
-                || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
-                || !Arc::ptr_eq(&context(owner, writer)?, &owned_context)
-            {
-                return Err(Status::StaleEpoch);
-            }
-            if claim {
-                pending.take();
-            }
-            Ok(())
-        })
-        .map_err(Status::from)??;
+    let identity = Identity { token: SessionToken { handle: token.handle, epoch: token.epoch }, writer, authority };
+    let step = if claim { EditingStep::Claim } else { EditingStep::Check };
+    reg.editing.advance(&reg.fence.host, identity, step, |value| {
+        check_receipt_context(&reg, writer, &value.context)
+    })?;
     Ok(())
 }
 #[unsafe(no_mangle)]

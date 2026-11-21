@@ -159,16 +159,18 @@ fn renew_dirty_writer(
     assert_ne!(renewed.authority, cancelled.authority);
     assert_eq!(renewed.revision, before.revision);
     assert_eq!(renewed.saved_revision, before.saved_revision);
-    windows_save_scope::confirm_editing(
-        owner,
-        renewed.source,
-        renewed.registration,
-        token,
-        writer,
-        renewed.authority,
-        true,
-    )
-    .unwrap();
+    for claim in [false, true] {
+        windows_save_scope::confirm_editing(
+            owner,
+            renewed.source,
+            renewed.registration,
+            token,
+            writer,
+            renewed.authority,
+            claim,
+        )
+        .unwrap();
+    }
     assert!(matches!(
         query_save_state(old),
         Err(BridgeSaveError::InvalidHandle)
@@ -221,16 +223,24 @@ fn writer(
         let authorized =
             windows_save_scope::authorize_editing(owner, source, registration, token, 0, None)
                 .unwrap();
-        windows_save_scope::confirm_editing(
-            owner,
-            source,
-            registration,
-            token,
-            authorized.writer,
-            authorized.authority,
-            true,
-        )
-        .unwrap();
+        assert!(matches!(
+            windows_save_scope::confirm_editing(
+                owner, source, registration, token, authorized.writer, authorized.authority, true,
+            ),
+            Err(crate::Status::StaleEpoch)
+        ));
+        for claim in [false, true] {
+            windows_save_scope::confirm_editing(
+                owner,
+                source,
+                registration,
+                token,
+                authorized.writer,
+                authorized.authority,
+                claim,
+            )
+            .unwrap();
+        }
         assert_eq!(
             crate::windows_save_bridge::kl_windows_close_restore(owner, registration),
             crate::Status::InvalidHandle as u32
