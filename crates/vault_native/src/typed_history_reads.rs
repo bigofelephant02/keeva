@@ -159,11 +159,14 @@ pub(crate) fn history_page(
         .history_page(read.token, id, offset, limit)
         .map_err(BridgeReadError::from)?;
     read.finish(page.revision)?;
+    let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
     Ok(BridgeHistoryPage {
         epoch: page.epoch,
         revision: page.revision,
         total: page.total,
         offset: page.offset,
+        previous_offset,
+        next_offset,
         history: page
             .history
             .into_iter()
@@ -229,11 +232,14 @@ pub(crate) fn attachments(
         .attachments(read.token, id, offset, limit)
         .map_err(BridgeReadError::from)?;
     read.finish(page.revision)?;
+    let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
     Ok(BridgeAttachmentPage {
         epoch: page.epoch,
         revision: page.revision,
         total: page.total,
         offset: page.offset,
+        previous_offset,
+        next_offset,
         attachments: page
             .attachments
             .into_iter()

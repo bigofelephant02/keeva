@@ -105,7 +105,8 @@ class HistoryDialog extends StatefulWidget {
 class _HistoryDialogState extends State<HistoryDialog> {
   List<BridgeHistorySummary> history = [];
   List<BridgeEntryField> fields = [];
-  int offset = 0, total = 0, revision = 0, view = 0;
+  int? previousOffset, nextOffset;
+  int total = 0, revision = 0, view = 0;
   int? selected;
   int copyRequest = 0;
   bool loading = true,
@@ -176,7 +177,8 @@ class _HistoryDialogState extends State<HistoryDialog> {
         history = data.history;
         revision = data.revision.toInt();
         total = data.total.toInt();
-        offset = next;
+        previousOffset = data.previousOffset?.toInt();
+        nextOffset = data.nextOffset?.toInt();
       });
     } on UnimplementedError {
       rethrow;
@@ -513,7 +515,10 @@ class _HistoryDialogState extends State<HistoryDialog> {
                         );
 
   @override
-  Widget build(BuildContext context) => KAlertDialog(
+  Widget build(BuildContext context) {
+    final previous = previousOffset;
+    final next = nextOffset;
+    return KAlertDialog(
     title: const Text('历史记录'),
     constraints: const BoxConstraints(maxWidth: 808),
     content: SizedBox(
@@ -561,18 +566,18 @@ class _HistoryDialogState extends State<HistoryDialog> {
                     : '恢复${selectedVersionLabel()}的版本？当前内容会先保留为历史。',
               ),
             ),
-          if (!loading && !readFailed && total > 100)
+          if (!loading && !readFailed && (previous != null || next != null))
             Row(
             children: [
               KIconButton(
                 tooltip: '上一页历史',
                 onPressed:
-                    offset > 0 &&
+                    previous != null &&
                         !loading &&
                         !restoring &&
                         !staged &&
                         !retryBlocked
-                    ? () => load(offset - 100)
+                    ? () => load(previous)
                     : null,
                 icon: const Icon(Icons.chevron_left, semanticLabel: '上一页历史'),
               ),
@@ -582,12 +587,12 @@ class _HistoryDialogState extends State<HistoryDialog> {
               KIconButton(
                 tooltip: '下一页历史',
                 onPressed:
-                    offset + history.length < total &&
+                    next != null &&
                         !loading &&
                         !restoring &&
                         !staged &&
                         !retryBlocked
-                    ? () => load(offset + 100)
+                    ? () => load(next)
                     : null,
                 icon: const Icon(Icons.chevron_right, semanticLabel: '下一页历史'),
               ),
@@ -661,5 +666,6 @@ class _HistoryDialogState extends State<HistoryDialog> {
           ),
         ),
     ],
-  );
+    );
+  }
 }

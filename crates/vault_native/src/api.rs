@@ -863,6 +863,8 @@ pub struct BridgeHistoryPage {
     pub revision: u64,
     pub total: u64,
     pub offset: u64,
+    pub previous_offset: Option<u64>,
+    pub next_offset: Option<u64>,
     pub history: Vec<BridgeHistorySummary>,
 }
 pub struct BridgeHistoryDetail {
@@ -917,6 +919,8 @@ pub struct BridgeAttachmentPage {
     pub revision: u64,
     pub total: u64,
     pub offset: u64,
+    pub previous_offset: Option<u64>,
+    pub next_offset: Option<u64>,
     pub attachments: Vec<BridgeAttachmentSummary>,
 }
 pub fn query_entry_history_page(
@@ -3130,6 +3134,12 @@ pub async fn query_favorite_entry_page(
     )
 }
 
+pub(crate) fn adjacent_page_offsets(offset: u64, total: u64, limit: u32) -> (Option<u64>, Option<u64>) {
+    let limit = u64::from(limit);
+    let next = offset.saturating_add(limit);
+    ((offset > 0).then(|| offset.saturating_sub(limit)), (next < total).then_some(next))
+}
+
 fn entry_page(
     host_handle: u64,
     session_handle: u64,
@@ -3185,15 +3195,14 @@ fn entry_page(
         }
     }
     .map_err(BridgeReadError::from)?;
-    let size = u64::from(vault_domain::MAX_PAGE_SIZE);
-    let next = page.offset.saturating_add(size);
+    let (previous_offset, next_offset) = adjacent_page_offsets(page.offset, page.total, vault_domain::MAX_PAGE_SIZE);
     Ok(BridgeEntryPage {
         epoch: page.epoch,
         revision: page.revision,
         offset: page.offset,
         total: page.total,
-        previous_offset: (page.offset > 0).then(|| page.offset.saturating_sub(size)),
-        next_offset: (next < page.total).then_some(next),
+        previous_offset,
+        next_offset,
         entries: page
             .entries
             .into_iter()

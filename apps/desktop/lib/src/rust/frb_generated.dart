@@ -15094,14 +15094,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeAttachmentPage dco_decode_bridge_attachment_page(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BridgeAttachmentPage(
       epoch: dco_decode_u_64(arr[0]),
       revision: dco_decode_u_64(arr[1]),
       total: dco_decode_u_64(arr[2]),
       offset: dco_decode_u_64(arr[3]),
-      attachments: dco_decode_list_bridge_attachment_summary(arr[4]),
+      previousOffset: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      nextOffset: dco_decode_opt_box_autoadd_u_64(arr[5]),
+      attachments: dco_decode_list_bridge_attachment_summary(arr[6]),
     );
   }
 
@@ -15988,14 +15990,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeHistoryPage dco_decode_bridge_history_page(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return BridgeHistoryPage(
       epoch: dco_decode_u_64(arr[0]),
       revision: dco_decode_u_64(arr[1]),
       total: dco_decode_u_64(arr[2]),
       offset: dco_decode_u_64(arr[3]),
-      history: dco_decode_list_bridge_history_summary(arr[4]),
+      previousOffset: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      nextOffset: dco_decode_opt_box_autoadd_u_64(arr[5]),
+      history: dco_decode_list_bridge_history_summary(arr[6]),
     );
   }
 
@@ -18952,6 +18956,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_revision = sse_decode_u_64(deserializer);
     var var_total = sse_decode_u_64(deserializer);
     var var_offset = sse_decode_u_64(deserializer);
+    var var_previousOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_nextOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_attachments = sse_decode_list_bridge_attachment_summary(
       deserializer,
     );
@@ -18960,6 +18966,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       revision: var_revision,
       total: var_total,
       offset: var_offset,
+      previousOffset: var_previousOffset,
+      nextOffset: var_nextOffset,
       attachments: var_attachments,
     );
   }
@@ -19997,12 +20005,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_revision = sse_decode_u_64(deserializer);
     var var_total = sse_decode_u_64(deserializer);
     var var_offset = sse_decode_u_64(deserializer);
+    var var_previousOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_nextOffset = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_history = sse_decode_list_bridge_history_summary(deserializer);
     return BridgeHistoryPage(
       epoch: var_epoch,
       revision: var_revision,
       total: var_total,
       offset: var_offset,
+      previousOffset: var_previousOffset,
+      nextOffset: var_nextOffset,
       history: var_history,
     );
   }
@@ -24499,6 +24511,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.revision, serializer);
     sse_encode_u_64(self.total, serializer);
     sse_encode_u_64(self.offset, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.previousOffset, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.nextOffset, serializer);
     sse_encode_list_bridge_attachment_summary(self.attachments, serializer);
   }
 
@@ -25317,6 +25331,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_64(self.revision, serializer);
     sse_encode_u_64(self.total, serializer);
     sse_encode_u_64(self.offset, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.previousOffset, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.nextOffset, serializer);
     sse_encode_list_bridge_history_summary(self.history, serializer);
   }
 

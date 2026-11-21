@@ -11660,6 +11660,8 @@ impl SseDecode for crate::api::BridgeAttachmentPage {
         let mut var_revision = <u64>::sse_decode(deserializer);
         let mut var_total = <u64>::sse_decode(deserializer);
         let mut var_offset = <u64>::sse_decode(deserializer);
+        let mut var_previousOffset = <Option<u64>>::sse_decode(deserializer);
+        let mut var_nextOffset = <Option<u64>>::sse_decode(deserializer);
         let mut var_attachments =
             <Vec<crate::api::BridgeAttachmentSummary>>::sse_decode(deserializer);
         return crate::api::BridgeAttachmentPage {
@@ -11667,6 +11669,8 @@ impl SseDecode for crate::api::BridgeAttachmentPage {
             revision: var_revision,
             total: var_total,
             offset: var_offset,
+            previous_offset: var_previousOffset,
+            next_offset: var_nextOffset,
             attachments: var_attachments,
         };
     }
@@ -12790,12 +12794,16 @@ impl SseDecode for crate::api::BridgeHistoryPage {
         let mut var_revision = <u64>::sse_decode(deserializer);
         let mut var_total = <u64>::sse_decode(deserializer);
         let mut var_offset = <u64>::sse_decode(deserializer);
+        let mut var_previousOffset = <Option<u64>>::sse_decode(deserializer);
+        let mut var_nextOffset = <Option<u64>>::sse_decode(deserializer);
         let mut var_history = <Vec<crate::api::BridgeHistorySummary>>::sse_decode(deserializer);
         return crate::api::BridgeHistoryPage {
             epoch: var_epoch,
             revision: var_revision,
             total: var_total,
             offset: var_offset,
+            previous_offset: var_previousOffset,
+            next_offset: var_nextOffset,
             history: var_history,
         };
     }
@@ -16375,6 +16383,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeAttachmentPage {
             self.revision.into_into_dart().into_dart(),
             self.total.into_into_dart().into_dart(),
             self.offset.into_into_dart().into_dart(),
+            self.previous_offset.into_into_dart().into_dart(),
+            self.next_offset.into_into_dart().into_dart(),
             self.attachments.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -17977,6 +17987,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeHistoryPage {
             self.revision.into_into_dart().into_dart(),
             self.total.into_into_dart().into_dart(),
             self.offset.into_into_dart().into_dart(),
+            self.previous_offset.into_into_dart().into_dart(),
+            self.next_offset.into_into_dart().into_dart(),
             self.history.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -20947,6 +20959,8 @@ impl SseEncode for crate::api::BridgeAttachmentPage {
         <u64>::sse_encode(self.revision, serializer);
         <u64>::sse_encode(self.total, serializer);
         <u64>::sse_encode(self.offset, serializer);
+        <Option<u64>>::sse_encode(self.previous_offset, serializer);
+        <Option<u64>>::sse_encode(self.next_offset, serializer);
         <Vec<crate::api::BridgeAttachmentSummary>>::sse_encode(self.attachments, serializer);
     }
 }
@@ -21810,6 +21824,8 @@ impl SseEncode for crate::api::BridgeHistoryPage {
         <u64>::sse_encode(self.revision, serializer);
         <u64>::sse_encode(self.total, serializer);
         <u64>::sse_encode(self.offset, serializer);
+        <Option<u64>>::sse_encode(self.previous_offset, serializer);
+        <Option<u64>>::sse_encode(self.next_offset, serializer);
         <Vec<crate::api::BridgeHistorySummary>>::sse_encode(self.history, serializer);
     }
 }

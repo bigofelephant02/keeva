@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `attachment_discard_receipt`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `editing_authorization_error`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `queue`, `recovery_unlock_error`, `release_one`, `retry`, `revalidate_recycle_plan`, `run_save_state`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `structural_history_blocked`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `attachment_discard_receipt`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `editing_authorization_error`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `queue`, `recovery_unlock_error`, `release_one`, `retry`, `revalidate_recycle_plan`, `run_save_state`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `structural_history_blocked`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -2306,6 +2306,8 @@ class BridgeAttachmentPage {
   final BigInt revision;
   final BigInt total;
   final BigInt offset;
+  final BigInt? previousOffset;
+  final BigInt? nextOffset;
   final List<BridgeAttachmentSummary> attachments;
 
   const BridgeAttachmentPage({
@@ -2313,6 +2315,8 @@ class BridgeAttachmentPage {
     required this.revision,
     required this.total,
     required this.offset,
+    this.previousOffset,
+    this.nextOffset,
     required this.attachments,
   });
 
@@ -2322,6 +2326,8 @@ class BridgeAttachmentPage {
       revision.hashCode ^
       total.hashCode ^
       offset.hashCode ^
+      previousOffset.hashCode ^
+      nextOffset.hashCode ^
       attachments.hashCode;
 
   @override
@@ -2333,6 +2339,8 @@ class BridgeAttachmentPage {
           revision == other.revision &&
           total == other.total &&
           offset == other.offset &&
+          previousOffset == other.previousOffset &&
+          nextOffset == other.nextOffset &&
           attachments == other.attachments;
 }
 
@@ -3919,6 +3927,8 @@ class BridgeHistoryPage {
   final BigInt revision;
   final BigInt total;
   final BigInt offset;
+  final BigInt? previousOffset;
+  final BigInt? nextOffset;
   final List<BridgeHistorySummary> history;
 
   const BridgeHistoryPage({
@@ -3926,6 +3936,8 @@ class BridgeHistoryPage {
     required this.revision,
     required this.total,
     required this.offset,
+    this.previousOffset,
+    this.nextOffset,
     required this.history,
   });
 
@@ -3935,6 +3947,8 @@ class BridgeHistoryPage {
       revision.hashCode ^
       total.hashCode ^
       offset.hashCode ^
+      previousOffset.hashCode ^
+      nextOffset.hashCode ^
       history.hashCode;
 
   @override
@@ -3946,6 +3960,8 @@ class BridgeHistoryPage {
           revision == other.revision &&
           total == other.total &&
           offset == other.offset &&
+          previousOffset == other.previousOffset &&
+          nextOffset == other.nextOffset &&
           history == other.history;
 }
 

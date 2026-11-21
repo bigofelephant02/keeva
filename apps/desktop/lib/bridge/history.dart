@@ -102,6 +102,8 @@ Future<frb.BridgeHistoryPage> readHistoryPage(
     _current(isCurrent);
     _identity(page.epoch, page.revision, session, revision);
     historyTransportInt(page.total);
+    if (page.previousOffset case final previous?) historyTransportInt(previous);
+    if (page.nextOffset case final next?) historyTransportInt(next);
     if (historyTransportInt(page.offset) != offset) {
       throw StateError('History reply does not match the requested offset');
     }

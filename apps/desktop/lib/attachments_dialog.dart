@@ -30,7 +30,8 @@ class AttachmentsDialog extends StatefulWidget {
 
 class _AttachmentsDialogState extends State<AttachmentsDialog> {
   List<BridgeAttachmentSummary> items = [];
-  int offset = 0, total = 0, revision = 0, request = 0;
+  int? previousOffset, nextOffset;
+  int total = 0, revision = 0, request = 0;
   bool loading = true, working = false, submissionBlocked = false, readFailed = false;
   String? error, status, removing, previewName;
   final previewText = TextEditingController();
@@ -99,7 +100,8 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         throw PlatformException(code: 'core_10');
       setState(() {
         items = data.attachments;
-        offset = next;
+        previousOffset = data.previousOffset?.toInt();
+        nextOffset = data.nextOffset?.toInt();
         total = data.total.toInt();
         revision = data.revision.toInt();
       });
@@ -163,7 +165,10 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
       ? '${(bytes / 1024).toStringAsFixed(1)} KB'
       : '$bytes 字节';
   @override
-  Widget build(BuildContext context) => KAlertDialog(
+  Widget build(BuildContext context) {
+    final previous = previousOffset;
+    final next = nextOffset;
+    return KAlertDialog(
     title: Text(previewName ?? '附件'),
     content: SizedBox(
       width: 600,
@@ -288,21 +293,21 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
             ),
           if (status != null) Text(status!),
           if (working) const LinearProgressIndicator(),
-          if (previewName == null && !loading && !readFailed && total > 100)
+          if (previewName == null && !loading && !readFailed && (previous != null || next != null))
             Row(
             children: [
               KIconButton(
                 tooltip: '上一页附件',
-                onPressed: offset > 0 && !working && !loading
-                    ? () => load(offset - 100)
+                onPressed: previous != null && !working && !loading
+                    ? () => load(previous)
                     : null,
                 icon: const Icon(Icons.chevron_left, semanticLabel: '上一页附件'),
               ),
               Expanded(child: Text('$total 个附件', textAlign: TextAlign.center)),
               KIconButton(
                 tooltip: '下一页附件',
-                onPressed: offset + items.length < total && !working && !loading
-                    ? () => load(offset + 100)
+                onPressed: next != null && !working && !loading
+                    ? () => load(next)
                     : null,
                 icon: const Icon(Icons.chevron_right, semanticLabel: '下一页附件'),
               ),
@@ -346,5 +351,6 @@ class _AttachmentsDialogState extends State<AttachmentsDialog> {
         child: const Text('关闭'),
       ),
     ],
-  );
+    );
+  }
 }

@@ -34,6 +34,8 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
     if (page.revision != BigInt.from(revision))
       throw PlatformException(code: 'core_10', message: '条目已改变，请刷新附件列表');
     historyTransportInt(page.total);
+    if (page.previousOffset case final previous?) historyTransportInt(previous);
+    if (page.nextOffset case final next?) historyTransportInt(next);
     if (historyTransportInt(page.offset) != offset) {
       throw StateError('Attachment reply does not match the requested offset');
     }

@@ -3526,11 +3526,15 @@ class SyntheticRustApi implements RustLibApi {
       'offset': offset.toInt(),
       'limit': limit,
     });
+    final start = (raw['offset'] as int?) ?? offset.toInt();
+    final total = raw['total'] as int;
     return frb.BridgeHistoryPage(
       epoch: BigInt.from(raw['epoch'] as int),
       revision: BigInt.from(raw['revision'] as int),
-      total: BigInt.from(raw['total'] as int),
-      offset: BigInt.from(raw['offset'] as int),
+      total: BigInt.from(total),
+      offset: BigInt.from(start),
+      previousOffset: start > 0 ? BigInt.from(start < limit ? 0 : start - limit) : null,
+      nextOffset: start + limit < total ? BigInt.from(start + limit) : null,
       history: [
         for (final item in raw['history'] as List)
           frb.BridgeHistorySummary(
@@ -3626,11 +3630,15 @@ class SyntheticRustApi implements RustLibApi {
       'offset': offset.toInt(),
       'limit': limit,
     });
+    final start = (raw['offset'] as int?) ?? offset.toInt();
+    final total = raw['total'] as int;
     return frb.BridgeAttachmentPage(
       epoch: BigInt.from(raw['epoch'] as int),
       revision: BigInt.from(raw['revision'] as int),
-      total: BigInt.from(raw['total'] as int),
-      offset: BigInt.from((raw['offset'] as int?) ?? offset.toInt()),
+      total: BigInt.from(total),
+      offset: BigInt.from(start),
+      previousOffset: start > 0 ? BigInt.from(start < limit ? 0 : start - limit) : null,
+      nextOffset: start + limit < total ? BigInt.from(start + limit) : null,
       attachments: [
         for (final item in raw['attachments'] as List)
           frb.BridgeAttachmentSummary(
