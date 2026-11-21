@@ -26,8 +26,10 @@ where
 
     let perform = &perform;
     let fail = |reply| async move {
-        if using_password && reply != Reply::Interrupted {
-            perform(Step::CloseFailedSource).await;
+        if using_password && reply != Reply::Interrupted
+            && perform(Step::CloseFailedSource).await != Reply::Done
+        {
+            return Result::RetirementUnconfirmed;
         }
         Result::Failed
     };
@@ -88,7 +90,7 @@ where
                 return if perform(Step::CloseFailedSource).await == Reply::Done {
                     Result::RecoveryUnavailable
                 } else {
-                    Result::Failed
+                    Result::RetirementUnconfirmed
                 };
             }
             Action::ResumeSubmittedSave => true,
@@ -918,6 +920,19 @@ mod workflow_tests {
             BridgeUnlockWorkflowResult::ExternalModification
         ));
         assert!(steps.is_empty());
+    }
+
+    #[test]
+    fn failed_authentication_reports_unconfirmed_source_retirement() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::None], |step| match step {
+            Step::AuthenticateWithWriter => Reply::Failed,
+            Step::CloseFailedSource => Reply::Interrupted,
+            _ => panic!("unexpected unlock effect"),
+        });
+        assert!(matches!(result, BridgeUnlockWorkflowResult::RetirementUnconfirmed));
+        assert!(matches!(steps.as_slice(), [Step::AuthenticateWithWriter, Step::CloseFailedSource]));
     }
 
     #[test]

@@ -1080,6 +1080,38 @@ fn background_retires_matching_authentication_before_late_receipt_publication() 
 }
 
 #[test]
+fn background_lock_retires_quick_unlock_during_final_presentation() {
+    use crate::api::{
+        BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+    };
+    use std::cell::Cell;
+
+    let window = BridgeWindowSelection::new();
+    window.publish("synthetic-selection".into(), false).unwrap();
+    let rejected = Cell::new(false);
+    let result = ready_future(crate::api::run_unlock_workflow(
+        &window,
+        false,
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Preflight::Ready }),
+        || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
+        |step| {
+            match step {
+                Step::FinishPresentation => assert!(window.begin_background_lock().unwrap().is_some()),
+                Step::RejectReceipt => rejected.set(true),
+                Step::PrepareQuickMetadata | Step::AuthenticateWithWriter | Step::PublishOrdinary => {}
+                _ => panic!("unexpected unlock effect"),
+            }
+            Box::pin(async { Reply::Done })
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(result, Outcome::Cancelled));
+    assert!(rejected.get());
+}
+
+#[test]
 fn retired_unlocks_reject_authentication_without_ui_fencing() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,

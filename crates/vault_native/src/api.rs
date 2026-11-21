@@ -5409,7 +5409,7 @@ async fn run_window_unlock_workflow(
         Preflight::Cancelled => return Outcome::Cancelled,
         Preflight::Failed => return Outcome::Failed,
     };
-    // Keep the attempt active between authentication and publication. Preflight
+    // Keep the attempt active through presentation and any revocation. Preflight
     // can show a system file picker before quick authentication starts.
     let activity = WindowUnlockActivity { window, generation };
     let tracked_step = |step| {
@@ -5440,9 +5440,6 @@ async fn run_window_unlock_workflow(
             // Any non-confirming revocation reply leaves the exact receipt unresolved.
             let unconfirmed = reply == Reply::Interrupted || (rejecting && reply != Reply::Done);
             if unconfirmed && document_is_current() { activity.interrupt(); }
-            if publishing || (authenticating && reply != Reply::Done) {
-                activity.finish();
-            }
             reply
         }
     };
