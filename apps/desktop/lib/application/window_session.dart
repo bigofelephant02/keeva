@@ -15,8 +15,8 @@ import '../src/rust/api.dart' show
     BridgeDocumentSourceOwner, BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
     BridgeUnlockStep, BridgeWindowLockOutcome,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
-    classifyUnlockStepFailure, consumeSaveConflictExit,  probeVaultSessionConnection,
-    runSaveConflictExit, runUnlockWorkflow;
+    BridgeEditingSessionIdentity, classifyUnlockStepFailure, prepareWindowClose,
+    probeVaultSessionConnection, runSaveConflictExit, runUnlockWorkflow;
 import 'vault_workspace_access.dart';
 import 'window_navigation.dart';
 
@@ -384,24 +384,26 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool conflictExit,
     required bool Function() isWindowActive,
     required Future<bool> Function(bool Function() isCurrent) prepareClose,
+    required Future<bool> Function(bool Function() isCurrent) saveSubmitted,
   }) async {
     final closing = value;
     bool current() => !_disposed && isWindowActive() && identical(value, closing);
-    if (!current()) return false;
-    if (conflictExit) {
-      final session = closing.session;
-      if (session == null) return false;
-      try {
-        return consumeSaveConflictExit(
+    final session = closing.session;
+    try {
+      return await prepareWindowClose(
+        session: session == null ? null : BridgeEditingSessionIdentity(
           host: BigInt.from(session.host),
           session: BigInt.from(session.handle),
           epoch: BigInt.from(session.epoch),
-        );
-      } on BridgeReadError {
-        return false;
-      }
+        ),
+        conflictExit: conflictExit,
+        settleInteractions: () => prepareClose(current),
+        saveSubmitted: () => saveSubmitted(current),
+        isCurrent: current,
+      );
+    } on BridgeReadError {
+      return false;
     }
-    return await prepareClose(current) && current();
   }
 
   Future<bool> finishSubmittedChanges({

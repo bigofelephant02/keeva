@@ -1412,9 +1412,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             if (!current()) return false;
           }
           if (workspaceOpen) await closeEntryWorkspace();
-          if (!current() || workspaceOpen) return false;
-          return mayLeave(selectionIsCurrent: current, reportFailure: true);
+          return current() && !workspaceOpen;
         },
+        saveSubmitted: (current) =>
+            mayLeave(selectionIsCurrent: current, reportFailure: true),
       );
   }
 

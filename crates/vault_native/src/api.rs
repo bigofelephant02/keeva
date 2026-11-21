@@ -1831,7 +1831,7 @@ pub fn safe_save(
             let result = super::document_entry::windows_save_scope::save_from_request(
                 &request, &policy, expected_revision,
             );
-            if matches!(result, Err(Status::ExternalModification)) {
+            if matches!(result, Err(super::Status::ExternalModification)) {
                 let _ = owner.record_save_conflict(token);
             }
             result
@@ -7674,6 +7674,47 @@ pub fn consume_save_conflict_exit(
             handle: session,
             epoch,
         })?)
+}
+
+pub async fn prepare_window_close(
+    session: Option<BridgeEditingSessionIdentity>,
+    conflict_exit: bool,
+    settle_interactions: impl Fn() -> DartFnFuture<bool>,
+    save_submitted: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> DartFnFuture<bool>,
+) -> Result<bool, BridgeReadError> {
+    if !is_current().await {
+        return Ok(false);
+    }
+    if conflict_exit {
+        let Some(session) = session else {
+            return Ok(false);
+        };
+        return consume_save_conflict_exit(session.host, session.session, session.epoch);
+    }
+    if !settle_interactions().await || !is_current().await {
+        return Ok(false);
+    }
+    Ok(save_submitted().await && is_current().await)
+}
+
+#[cfg(test)]
+#[test]
+fn window_close_preparation_does_not_save_after_interaction_revocation() {
+    use std::{cell::Cell, future::ready};
+
+    let current = Cell::new(true);
+    let approved = futures::executor::block_on(prepare_window_close(
+        None,
+        false,
+        || {
+            current.set(false);
+            Box::pin(ready(true))
+        },
+        || panic!("a retired close request cannot start a save"),
+        || Box::pin(ready(current.get())),
+    ));
+    assert!(matches!(approved, Ok(false)));
 }
 
 #[allow(clippy::too_many_arguments)]

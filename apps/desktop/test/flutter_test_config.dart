@@ -302,6 +302,25 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<bool> crateApiPrepareWindowClose({
+    frb.BridgeEditingSessionIdentity? session,
+    required bool conflictExit,
+    required FutureOr<bool> Function() settleInteractions,
+    required FutureOr<bool> Function() saveSubmitted,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    if (!await isCurrent()) return false;
+    if (conflictExit) {
+      if (session == null) return false;
+      return crateApiConsumeSaveConflictExit(
+        host: session.host, session: session.session, epoch: session.epoch,
+      );
+    }
+    return await settleInteractions() && await isCurrent() &&
+        await saveSubmitted() && await isCurrent();
+  }
+
+  @override
   Future<bool> crateApiRunSaveConflictExit({
     required BigInt host,
     required BigInt session,
