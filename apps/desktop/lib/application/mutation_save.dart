@@ -6,7 +6,9 @@ import 'accepted_mutation_save.dart';
 
 enum MutationSaveResult { saved, revoked, editUnconfirmed }
 
-class _UnconfirmedMutation implements Exception {}
+class _UnconfirmedMutation extends PlatformException {
+  _UnconfirmedMutation() : super(code: 'mutation_unconfirmed');
+}
 
 /// One interaction owns the existing accepted-revision receipt. UI `staged`
 /// is presentation only: it must never reconstruct or replace a save revision.
@@ -62,19 +64,13 @@ class MutationSaveCoordinator {
       );
       return saved ? MutationSaveResult.saved : MutationSaveResult.revoked;
     } on _UnconfirmedMutation {
-      receipt.recordFailure('mutation_unconfirmed');
       _notifyBlocked();
       return isCurrent()
           ? MutationSaveResult.editUnconfirmed
           : MutationSaveResult.revoked;
-    } on PlatformException catch (error) {
-      receipt.recordFailure(error.code);
-      _notifyBlocked();
-      rethrow;
     } on UnimplementedError {
       rethrow;
     } catch (_) {
-      receipt.recordFailure('unknown');
       _notifyBlocked();
       rethrow;
     }

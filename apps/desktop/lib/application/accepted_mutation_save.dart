@@ -22,7 +22,6 @@ class AcceptedMutationSaveCoordinator {
   bool get retryBlocked => _core.retryBlocked();
   BridgeMutationRetryAction nextAction({bool staged = false}) =>
       _core.nextAction(staged: staged);
-  void recordFailure(String code) => _core.recordFailure(code: code);
   void recordAccepted(int revision, {void Function(int)? onAccepted}) {
     if (_core.recordAccepted(revision: BigInt.from(revision)))
       onAccepted?.call(revision);
