@@ -2654,11 +2654,28 @@ pub async fn workspace_pane_widths(
     super::pane_widths::read_widths(directory.as_ref(), legacy).await
 }
 
-pub async fn update_workspace_pane_widths(
-    directory: String,
-    widths: BridgePaneWidths,
-) -> Result<(), BridgeReadError> {
-    super::pane_widths::write_widths(directory.as_ref(), widths)
+#[flutter_rust_bridge::frb(opaque)]
+pub struct BridgePaneWidthWriter(super::pane_widths::WriteOrder);
+
+impl BridgePaneWidthWriter {
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn new() -> Self {
+        Self(Default::default())
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn begin(&self) -> Result<u64, BridgeReadError> {
+        self.0.begin()
+    }
+
+    pub fn write(
+        &self,
+        directory: String,
+        ticket: u64,
+        widths: BridgePaneWidths,
+    ) -> Result<(), BridgeReadError> {
+        self.0.write(directory.as_ref(), ticket, widths)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

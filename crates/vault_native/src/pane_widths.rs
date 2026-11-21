@@ -6,7 +6,7 @@ use crate::{
     workspace_metadata::{persist, read},
 };
 use futures::future::BoxFuture;
-use std::path::Path;
+use std::{path::Path, sync::Mutex};
 
 const INDEX: &str = "workspace-pane-widths-v1.json";
 const LOCK: &str = "workspace-pane-widths.lock";
@@ -31,8 +31,24 @@ pub(crate) async fn read_widths(
     load(directory, payload.as_deref())?.ok_or(Error::StorageUnavailable)
 }
 
-pub(crate) fn write_widths(directory: &Path, widths: Widths) -> Result<(), Error> {
-    save(directory, widths)
+#[derive(Default)]
+pub(crate) struct WriteOrder(Mutex<u64>);
+
+impl WriteOrder {
+    pub(crate) fn begin(&self) -> Result<u64, Error> {
+        let mut latest = self.0.lock().map_err(|_| Error::Internal)?;
+        *latest = latest.checked_add(1).ok_or(Error::ResourceLimit)?;
+        Ok(*latest)
+    }
+
+    pub(crate) fn write(&self, directory: &Path, ticket: u64, widths: Widths) -> Result<(), Error> {
+        let mut latest = self.0.lock().map_err(|_| Error::Internal)?;
+        if ticket == 0 || *latest != ticket {
+            return Ok(());
+        }
+        *latest = latest.checked_add(1).ok_or(Error::ResourceLimit)?;
+        save(directory, widths)
+    }
 }
 
 fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<State>, Error> {
@@ -86,6 +102,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_delayed_write_cannot_replace_the_latest_resize() {
+        let root = tempfile::tempdir().unwrap();
+        let order = WriteOrder::default();
+        let earlier = order.begin().unwrap();
+        let later = order.begin().unwrap();
+        order.write(root.path(), later, Widths { sidebar: 240.0, entries: 380.0 }).unwrap();
+        order.write(root.path(), earlier, Widths { sidebar: 190.0, entries: 300.0 }).unwrap();
+        let saved = load(root.path(), None).unwrap().unwrap().widths.unwrap();
+        assert_eq!((saved.sidebar, saved.entries), (240.0, 380.0));
+    }
+
+    #[test]
     fn a_delayed_migration_cannot_block_or_replace_a_new_width_commit() {
         use futures::{channel::oneshot, executor::block_on, join};
         use std::cell::RefCell;
@@ -102,7 +130,7 @@ mod tests {
         });
         let update = async {
             entered.await.unwrap();
-            write_widths(
+            save(
                 directory,
                 Widths {
                     sidebar: 240.0,

@@ -5,6 +5,7 @@ import 'contracts.dart';
 class RustPaneWidths implements WorkspacePaneWidthStorage {
   RustPaneWidths({required this.directory, this.legacy});
 
+  late final _writer = core.BridgePaneWidthWriter();
   final Future<String> Function() directory;
   final Future<String?> Function()? legacy;
   @override
@@ -36,7 +37,9 @@ class RustPaneWidths implements WorkspacePaneWidthStorage {
 
   @override
   Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    await core.updateWorkspacePaneWidths(
+    final ticket = _writer.begin();
+    await _writer.write(
+      ticket: ticket,
       directory: await directory(),
       widths: core.BridgePaneWidths(
         sidebar: widths.sidebar,

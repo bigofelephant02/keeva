@@ -621,14 +621,6 @@ Future<BridgePaneWidthState> workspacePaneWidths({
   legacy: legacy,
 );
 
-Future<void> updateWorkspacePaneWidths({
-  required String directory,
-  required BridgePaneWidths widths,
-}) => RustLib.instance.api.crateApiUpdateWorkspacePaneWidths(
-  directory: directory,
-  widths: widths,
-);
-
 Future<BridgeRecentStartupOutcome> runRecentStartup({
   required FutureOr<bool?> Function() preference,
   required FutureOr<List<String>?> Function() history,
@@ -1981,6 +1973,20 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeNavigationWrite>>
 abstract class BridgeNavigationWrite implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePaneWidthWriter>>
+abstract class BridgePaneWidthWriter implements RustOpaqueInterface {
+  BigInt begin();
+
+  factory BridgePaneWidthWriter() =>
+      RustLib.instance.api.crateApiBridgePaneWidthWriterNew();
+
+  Future<void> write({
+    required String directory,
+    required BigInt ticket,
+    required BridgePaneWidths widths,
+  });
+}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgePreferencePresentation>>
 abstract class BridgePreferencePresentation implements RustOpaqueInterface {
