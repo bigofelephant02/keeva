@@ -1,6 +1,5 @@
 //! Bounded group projections and private staged creation, no platform types.
 use super::*;
-use keepass::db::GroupId;
 pub(super) fn group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
     match id {
         None => Ok(document.database.root().id()),
@@ -246,42 +245,9 @@ pub(super) fn entries_by_tag(
     limit: u32,
 ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
     let scope = scope.map(|id| group(document, Some(id))).transpose()?;
-    let mut total = 0;
-    let mut entries = Vec::new();
-    for id in &document.order {
-        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
-        if !entry.tags.iter().any(|value| value == tag) {
-            continue;
-        }
-        let parent = entry.parent().id();
-        let in_scope = match scope {
-            Some(group) => parent == group,
-            None => !recycle::is_recycled(&document.database, parent),
-        };
-        if !in_scope {
-            continue;
-        }
-        if total >= offset && entries.len() < limit as usize {
-            entries.push(EntrySummary {
-                id: id.uuid().to_string(),
-                title: summary_field(entry.fields.get(fields::TITLE)),
-                username: summary_field(entry.fields.get(fields::USERNAME)),
-                icon_index: match entry.icon() {
-                    Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
-                    _ => None,
-                },
-                entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                modified_at: entry
-                    .times
-                    .last_modification
-                    .map(|time| time.and_utc().timestamp()),
-                recycle_origin: None,
-            });
-        }
-        total += 1;
-    }
-    Ok((total, entries))
+    document.workspace_entry_candidates(scope, offset, limit, |entry, _| {
+        entry.tags.iter().any(|value| value == tag)
+    })
 }
 
 pub(super) fn page(
@@ -291,33 +257,7 @@ pub(super) fn page(
     limit: u32,
 ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
     let group = group(document, Some(id))?;
-    let mut total = 0;
-    let mut entries = Vec::new();
-    for id in &document.order {
-        let entry = document.database.entry(*id).ok_or(CoreError::Internal)?;
-        if entry.parent().id() == group {
-            if total >= offset && entries.len() < limit as usize {
-                entries.push(EntrySummary {
-                    id: id.uuid().to_string(),
-                    title: summary_field(entry.fields.get(fields::TITLE)),
-                    username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() {
-                        Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
-                        _ => None,
-                    },
-                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                    created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry
-                        .times
-                        .last_modification
-                        .map(|time| time.and_utc().timestamp()),
-                    recycle_origin: None,
-                });
-            }
-            total += 1;
-        }
-    }
-    Ok((total, entries))
+    document.workspace_entry_candidates(Some(group), offset, limit, |_, _| true)
 }
 #[cfg(feature = "local-write")]
 pub(super) fn stage(

@@ -47,7 +47,7 @@ pub use synthetic_edit::SyntheticEditCodec;
 use keepass::{
     Database, DatabaseKey,
     config::DatabaseVersion,
-    db::{DatabaseOpenError, EntryId, Value, fields},
+    db::{DatabaseOpenError, EntryId, EntryRef, GroupId, Value, fields},
 };
 use std::{
     cell::{Cell, RefCell},
@@ -359,7 +359,52 @@ fn summary_field(value: Option<&Value<String>>) -> Option<String> {
     }
 }
 
+fn entry_summary(entry: &EntryRef<'_>) -> EntrySummary {
+    EntrySummary {
+        id: entry.id().uuid().to_string(),
+        title: summary_field(entry.fields.get(fields::TITLE)),
+        username: summary_field(entry.fields.get(fields::USERNAME)),
+        icon_index: match entry.icon() {
+            Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
+            _ => None,
+        },
+        entry_type: summary_field(entry.fields.get("Keeplune.Type")),
+        created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
+        modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+        recycle_origin: None,
+    }
+}
+
 impl KdbxDocument {
+    fn workspace_entry_candidates(
+        &self,
+        group: Option<GroupId>,
+        offset: u64,
+        limit: u32,
+        matches: impl Fn(&EntryRef<'_>, GroupId) -> bool,
+    ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
+        let bin = if group.is_none() { recycle::bin(&self.database) } else { None };
+        let mut total = 0;
+        let mut entries = Vec::new();
+        for id in &self.order {
+            let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
+            let parent = entry.parent().id();
+            let in_scope = match group {
+                Some(selected) => parent == selected,
+                None => !bin.is_some_and(|bin| recycle::under(&self.database, parent, bin)),
+            };
+            if !in_scope || !matches(&entry, parent) {
+                continue;
+            }
+            if total >= offset && entries.len() < limit as usize {
+                entries.push(entry_summary(&entry));
+            }
+            total += 1;
+        }
+        Ok((total, entries))
+    }
+
+
     fn entry_for_edit(&self, id: &str) -> Result<keepass::db::EntryRef<'_>, CoreError> {
         let entry = self.selected_entry(id)?;
         recycle::require_not_recycled(&self.database, entry.parent().id())?;
@@ -751,47 +796,14 @@ impl VaultDocument for KdbxDocument {
             (false, Some(group)) => (search_groups::selected_path_matches(&self.database, group, &query)?, None),
             (false, None) => (false, Some(search_groups::matching(&self.database, &query)?)),
         };
-        let mut total = 0u64;
-        let mut result = Vec::new();
-        for id in &self.order {
-            let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
-            let parent = entry.parent().id();
-            let in_scope = match group {
-                Some(group) => parent == group,
-                None => !recycle::is_recycled(&self.database, parent),
-            };
-            if !in_scope {
-                continue;
-            }
-            let matches = query.is_empty()
+        self.workspace_entry_candidates(group, offset, limit, |entry, parent| {
+            query.is_empty()
                 || selected_matches
                 || matching_groups.as_ref().is_some_and(|groups| groups.contains(parent))
                 || [fields::TITLE, fields::USERNAME, fields::URL].iter().any(|key| {
-                matches!(entry.fields.get(*key), Some(Value::Unprotected(value)) if value.to_lowercase().contains(&query))
-            });
-            if matches {
-                if total >= offset && result.len() < limit as usize {
-                    result.push(vault_domain::EntrySummary {
-                        id: id.uuid().to_string(),
-                        title: summary_field(entry.fields.get(fields::TITLE)),
-                        username: summary_field(entry.fields.get(fields::USERNAME)),
-                        icon_index: match entry.icon() {
-                            Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
-                            _ => None,
-                        },
-                        entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                        created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                        modified_at: entry
-                            .times
-                            .last_modification
-                            .map(|time| time.and_utc().timestamp()),
-                        recycle_origin: None,
-                    });
-                }
-                total += 1;
-            }
-        }
-        Ok((total, result))
+                    matches!(entry.fields.get(*key), Some(Value::Unprotected(value)) if value.to_lowercase().contains(&query))
+                })
+        })
     }
 
     fn format_restrictions(&self) -> Vec<ReadOnlyReason> {
@@ -836,22 +848,7 @@ impl VaultDocument for KdbxDocument {
             .iter()
             .map(|id| {
                 let entry = self.database.entry(*id).ok_or(CoreError::Internal)?;
-                Ok(EntrySummary {
-                    id: id.uuid().to_string(),
-                    title: summary_field(entry.fields.get(fields::TITLE)),
-                    username: summary_field(entry.fields.get(fields::USERNAME)),
-                    icon_index: match entry.icon() {
-                        Some(keepass::db::Icon::BuiltIn(index)) => u32::try_from(*index).ok(),
-                        _ => None,
-                    },
-                    entry_type: summary_field(entry.fields.get("Keeplune.Type")),
-                    created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-                    modified_at: entry
-                        .times
-                        .last_modification
-                        .map(|time| time.and_utc().timestamp()),
-                    recycle_origin: None,
-                })
+                Ok(entry_summary(&entry))
             })
             .collect::<Result<_, CoreError>>()?;
         Ok((self.order.len() as u64, entries))

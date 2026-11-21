@@ -185,6 +185,8 @@ mod tests {
         assert_eq!(nested.total, 1);
         assert_eq!(nested.entries[0].id, child_entry);
         assert!(nested.entries[0].recycle_origin.is_some());
+        assert!(workspace_search(&bin, "").unwrap().entries == top.entries);
+        assert!(workspace_search(&recycled_child, "").unwrap().entries == nested.entries);
         assert_eq!(workspace_search(&bin, "合成root").unwrap().total, 0);
         assert_eq!(workspace_search(&recycled_child, "合成root").unwrap().total, 0);
         assert_eq!(workspace_search(&active_group, "合成root").unwrap().total, 205);
@@ -211,14 +213,8 @@ mod tests {
         assert_eq!(live.total, 1);
         assert_eq!(live.entries[0].id, active_entry);
         assert_eq!(workspace_tag(None, "deleted").unwrap().total, 0);
-        assert_eq!(
-            workspace_tag(Some(&bin), "").unwrap().entries[0].id,
-            deleted_entry
-        );
-        assert_eq!(
-            workspace_tag(Some(&recycled_child), "deleted").unwrap().entries[0].id,
-            child_entry
-        );
+        assert!(workspace_tag(Some(&bin), "").unwrap().entries == top.entries);
+        assert!(workspace_tag(Some(&recycled_child), "deleted").unwrap().entries == nested.entries);
         for query in ["synthetic secret query", "synthetic protected username"] {
             assert_eq!(workspace_search(&recycled_child, query).unwrap().total, 0);
         }
