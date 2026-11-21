@@ -68,10 +68,8 @@ Future<frb.BridgeRecoveryDisposition?> scopedRecovery(
         try {
           await lease!.release();
           return true;
-        } on UnimplementedError catch (error) {
-          missing = error;
-          return false;
         } catch (_) {
+          // Core must classify an unconfirmed release after a possible mutation.
           return false;
         }
       },
