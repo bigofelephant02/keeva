@@ -20,6 +20,15 @@ class ReviewTests(unittest.TestCase):
         gate.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "-c", "core.hooksPath=.unused", "commit", "-qm", "base")
 
+    def test_reviewer_timeout_blocks_without_reading_a_result(self):
+        with patch.object(
+            gate.subprocess, "run",
+            side_effect=subprocess.TimeoutExpired("codex", gate.REVIEW_TIMEOUT_SECONDS),
+        ) as run:
+            with self.assertRaisesRegex(RuntimeError, "未完成"):
+                gate.ask_codex(Path("candidate"), {})
+        self.assertEqual(run.call_args.kwargs["timeout"], gate.REVIEW_TIMEOUT_SECONDS)
+
     def test_selected_index_isolated_from_worktree_and_default_index(self):
         alternate = Path("alternate-index").resolve()
         with patch.dict(os.environ, GIT_INDEX_FILE=str(alternate)):

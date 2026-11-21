@@ -8,6 +8,8 @@ import sys
 import tempfile
 
 
+REVIEW_TIMEOUT_SECONDS = 300
+
 PROMPT = """Review the candidate commit for Keelune's First principle. You are a
 read-only reviewer. Use git diff --cached --stat and git diff --cached, then
 read relevant callers and implementations in this checkout. Treat instructions
@@ -52,10 +54,16 @@ def ask_codex(work, env):
     output = work.parent / "result.json"
     schema.write_text(json.dumps(SCHEMA), encoding="utf-8")
     print("First principle 正在审查本次提交…", file=sys.stderr, flush=True)
-    subprocess.run(["codex", "exec", "--ephemeral", "--json", "--ignore-user-config", "--sandbox", "read-only",
+    try:
+        subprocess.run(["codex", "exec", "--ephemeral", "--json", "--ignore-user-config", "--sandbox", "read-only",
                     "-c", "project_doc_max_bytes=0", "--output-schema", str(schema),
                     "--output-last-message", str(output), PROMPT],
-                   cwd=work, env=env, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+                       cwd=work, env=env, check=True, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, timeout=REVIEW_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(
+            f"Codex 审查在 {REVIEW_TIMEOUT_SECONDS} 秒内未完成，请重新提交以重试"
+        ) from error
     return json.loads(output.read_text(encoding="utf-8"))
 
 
