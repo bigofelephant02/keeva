@@ -529,8 +529,11 @@ where
         entry.format = format;
     }
     remember_with_cleanup(directory, entry.clone(), releases_grants)?;
-    recorded(&entry)?;
-    Ok(entry)
+    match recorded(&entry) {
+        // The record is durable. Retirement only prevents future title updates.
+        Ok(()) | Err(Error::InvalidHandle | Error::StaleEpoch) => Ok(entry),
+        Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]
@@ -643,6 +646,26 @@ mod tests {
         let entries = result.unwrap().unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].reference, "recent-new");
+    }
+
+    #[test]
+    fn retiring_the_title_source_does_not_fail_a_committed_recent_record() {
+        use futures::executor::block_on;
+        use std::future::ready;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        let saved = block_on(remember_with_grant(
+            directory,
+            || ready(None),
+            |_| ready(Some(entry("recent", "Synthetic.kdbx"))),
+            false,
+            None,
+            |_| Err(Error::StaleEpoch),
+        ))
+        .unwrap();
+        assert_eq!(saved.reference, "recent");
+        assert_eq!(load(directory).unwrap().unwrap().entries[0].reference, saved.reference);
     }
 
     #[test]
