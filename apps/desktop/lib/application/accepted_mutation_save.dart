@@ -126,6 +126,7 @@ class AcceptedMutationSaveCoordinator {
         adoptGrant: history.grant.adopt,
         closeGrant: history.grant.close,
         open: () async {
+          if (!isCurrent()) return const BridgeSaveScopeReply(failure: 'core_4');
           try {
             return BridgeSaveScopeReply(request: (await history.open()).request);
           } on UnimplementedError catch (error) {
