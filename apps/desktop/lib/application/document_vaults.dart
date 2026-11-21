@@ -403,6 +403,7 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   }) async {
     final recovery = files.requireRecoveryRead();
     final cleanup = files.recoveryCleanup;
+    final recoveryWriter = files.recoveryWriter;
     final authorization = editingAuthorizationAccess;
     final UnlockedWorkspaceFactory bindWorkspace = (receipt, sessionCurrent, writeAccess) {
       return RustVaultWorkspaceAccess(
@@ -459,23 +460,17 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
           bindWorkspace: bindWorkspace,
           rejectUnlock: null,
           authorizeRecovery: null,
-          authenticateRecovery: password == null ? null : (selection, current) {
-            if (recoverySaveAccess == null) {
-              // TODO: Supply the recovery save destination on remaining hosts.
-              throw PlatformException(
-                code: 'core_13',
-                message: '当前版本暂时无法接续上次保存。上次修改仍保留在恢复记录中。',
-              );
-            }
-            return unlockRecoveredDocument(
-              host: owner,
-              source: source,
-              selection: selection,
-              password: password,
-              access: files.requireRecoveryWriter(),
-              isCurrent: current,
-            );
-          },
+          authenticateRecovery:
+              password == null || recoveryWriter == null || recoverySaveAccess == null
+              ? null
+              : (selection, current) => unlockRecoveredDocument(
+                host: owner,
+                source: source,
+                selection: selection,
+                password: password,
+                access: recoveryWriter,
+                isCurrent: current,
+              ),
           authenticate: (selection, isCurrent, {required allowWriter}) => unlockDocumentVault(
             host: owner,
             source: source,

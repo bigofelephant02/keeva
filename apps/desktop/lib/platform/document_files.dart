@@ -57,14 +57,11 @@ extension DocumentFileCapabilities on DocumentFiles {
     _ => null,
   };
 
-  DocumentRestoreAccess requireRecoveryWriter() {
-    final Object transport = this;
-    if (transport is DocumentRestoreAccess) return transport;
-    // TODO: Supply recovery writer grants on the remaining document hosts.
-    throw UnimplementedError(
-      'Document recovery save access is not configured for this host',
-    );
-  }
+  // TODO: Supply recovery writer grants on the remaining document hosts.
+  DocumentRestoreAccess? get recoveryWriter => switch (this) {
+    DocumentRestoreAccess access => access,
+    _ => null,
+  };
 
   DocumentEditingAccess requireEditingWriter() {
     final Object transport = this;
