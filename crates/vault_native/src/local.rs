@@ -10,8 +10,8 @@ pub(super) use recovery_read::query_recovery_state_typed;
 mod restore_unlock;
 pub(super) use restore_unlock::{
     abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
-    authorize_vault_editing_typed, cleanup_saved_recovery_typed,
-    confirm_editing_authorization_typed, kl_restore_scope_editing_claim,
+    authorize_vault_editing_typed, claim_editing_authorization_typed, cleanup_saved_recovery_typed,
+    confirm_editing_authorization_typed,
     kl_restore_scope_unlock_claim, restore as restore_vault_typed,
 };
 pub(super) fn clear_source_registrations(owner: Option<u64>) {

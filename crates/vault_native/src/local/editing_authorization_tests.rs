@@ -536,6 +536,40 @@ fn proof_claim(value: &BridgeEditingAuthorization) -> u32 {
         value.authority,
     )
 }
+
+#[test]
+fn editing_handoff_rejects_authority_revoked_by_the_final_platform_callback() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = AuthFixture::new();
+    let owner = f.f.request.host_handle;
+    let host = f.f.owner().host.clone();
+    let writer = std::cell::Cell::new(None);
+    let result = futures::executor::block_on(crate::unlock_handoff::editing(
+        owner,
+        f.source,
+        f.reg,
+        f.token.handle,
+        f.token.epoch,
+        Some(0),
+        None,
+        None,
+        |_| std::future::ready(true),
+        |value| {
+            let context = context(owner, value.writer).unwrap();
+            host.save_revoke_authority(context.binding, value.authority).unwrap();
+            writer.set(Some(value.writer));
+            std::future::ready(true)
+        },
+        || std::future::ready(true),
+    ));
+    assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+    assert!(context(owner, writer.get().unwrap()).is_err());
+    assert_eq!(host.session_revision(f.token).unwrap(), 0);
+    f.close();
+}
+
 #[test]
 fn typed_editing_platform_proofs_require_pending_then_confirmed_exact_identity_and_single_claim() {
     let _gate = crate::ABI_TEST_GATE

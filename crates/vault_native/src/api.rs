@@ -5173,6 +5173,7 @@ pub fn confirm_editing_authorization(
             authority,
             false,
         )
+        .map(|_| ())
         .map_err(editing_authorization_error)
     }
     #[cfg(not(any(

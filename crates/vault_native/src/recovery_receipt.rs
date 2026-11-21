@@ -35,6 +35,12 @@ pub(crate) struct Receipt<P> {
     witness: EditingAuthorizationWitness,
 }
 
+impl<P> Receipt<P> {
+    pub(crate) fn witness(&self) -> EditingAuthorizationWitness {
+        self.witness
+    }
+}
+
 pub(crate) struct Pending<P>(Mutex<Option<Receipt<P>>>);
 
 impl<P> Default for Pending<P> {
@@ -163,7 +169,7 @@ impl<P> Editing<P> {
         identity: Identity,
         step: EditingStep,
         check: impl FnOnce(&P) -> Result<(), Status>,
-    ) -> Result<Option<P>, Status> {
+    ) -> Result<Option<Receipt<P>>, Status> {
         let (expected, witness) = {
             let slot = self.0.lock().map_err(|_| Status::Internal)?;
             let receipt = match slot.as_ref() {
@@ -191,7 +197,7 @@ impl<P> Editing<P> {
                     *slot = Some(EditingState::Confirmed(receipt));
                     Ok(None)
                 }
-                (EditingStep::Claim, Some(EditingState::Confirmed(receipt))) => Ok(Some(receipt.platform)),
+                (EditingStep::Claim, Some(EditingState::Confirmed(receipt))) => Ok(Some(receipt)),
                 (_, state) => { *slot = state; Err(Status::StaleEpoch) }
             }
         })

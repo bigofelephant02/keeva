@@ -689,7 +689,7 @@ where
             value.writer,
             value.authority,
         )?;
-        claim_editing(&value)?;
+        let check_claim = claim_editing(&value)?;
         if !current().await {
             return Err(Error::StaleEpoch);
         }
@@ -699,9 +699,13 @@ where
         if !current().await {
             return Err(Error::StaleEpoch);
         }
-        // Recheck after asynchronous platform work; never return a revoked authority.
-        if read_revision()? != current_revision { return Err(Error::Conflict); }
-        Ok(())
+        if read_revision()? != current_revision {
+            return Err(Error::Conflict);
+        }
+        if !std::sync::Arc::ptr_eq(&live, &crate::hosts().get(host).map_err(|_| Error::StaleEpoch)?) {
+            return Err(Error::StaleEpoch);
+        }
+        check_claim(&live)
     }
     .await;
     if let Err(error) = result {
@@ -748,49 +752,42 @@ pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<(), BridgeR
 }
 fn claim_editing(
     value: &BridgeEditingAuthorization,
-) -> Result<(), BridgeEditingAuthorizationError> {
+) -> Result<
+    impl FnOnce(&vault_application::CoreHost) -> Result<(), BridgeEditingAuthorizationError>,
+    BridgeEditingAuthorizationError,
+> {
+    use BridgeEditingAuthorizationError as Error;
     #[cfg(all(unix, feature = "local-product"))]
-    {
-        let status = crate::local::kl_restore_scope_editing_claim(
-            value.host,
-            value.source,
-            value.registration,
-            crate::KlSessionToken {
-                handle: value.session_handle,
-                epoch: value.epoch,
-            },
-            value.writer,
-            value.authority,
-        );
-        if status == 0 {
-            Ok(())
-        } else {
-            Err(BridgeEditingAuthorizationError::StaleEpoch)
-        }
-    }
+    let witness = crate::local::claim_editing_authorization_typed(value)
+        .map_err(editing_authorization_error)?;
     #[cfg(all(windows, feature = "windows-local-write"))]
+    let witness = crate::document_entry::windows_save_scope::confirm_editing(
+        value.host,
+        value.source,
+        value.registration,
+        vault_application::SessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        },
+        value.writer,
+        value.authority,
+        true,
+    )
+    .map_err(editing_authorization_error)?
+    .ok_or(Error::StaleEpoch)?;
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
     {
-        crate::document_entry::windows_save_scope::confirm_editing(
-            value.host,
-            value.source,
-            value.registration,
-            vault_application::SessionToken {
-                handle: value.session_handle,
-                epoch: value.epoch,
-            },
-            value.writer,
-            value.authority,
-            true,
-        )
-        .map_err(editing_authorization_error)
+        Ok(move |host: &vault_application::CoreHost| {
+            host.check_editing_authorization_live(witness)
+                .map_err(crate::Status::from)
+                .map_err(editing_authorization_error)
+        })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
     {
         let _ = value;
-        Err(BridgeEditingAuthorizationError::UnsupportedFormat)
+        type Check = fn(&vault_application::CoreHost) -> Result<(), Error>;
+        Err::<Check, _>(Error::UnsupportedFormat)
     }
 }
 

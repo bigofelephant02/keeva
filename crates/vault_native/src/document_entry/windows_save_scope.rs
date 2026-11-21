@@ -1551,7 +1551,7 @@ pub(crate) fn confirm_editing(
     writer: u64,
     authority: u64,
     claim: bool,
-) -> Result<(), crate::Status> {
+) -> Result<Option<vault_application::editing_authorization::EditingAuthorizationWitness>, crate::Status> {
     use crate::Status;
     let host = crate::hosts().get(owner)?;
     let scope = RESTORES
@@ -1566,9 +1566,9 @@ pub(crate) fn confirm_editing(
     let step = if claim { EditingStep::Claim } else { EditingStep::Confirm };
     let claimed = scope.editing.advance(&host, identity, step, |_| scope.require_active())?;
     let Some(claimed) = claimed else {
-        return Ok(());
+        return Ok(None);
     };
-    let reused = claimed.reused;
+    let reused = claimed.platform.reused;
     let result = (|| {
         {
             let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
@@ -1579,7 +1579,7 @@ pub(crate) fn confirm_editing(
     if result.is_err() {
         let _ = host.abandon_editing_authorization(writer, token, authority, reused);
     }
-    result
+    result.map(|()| Some(claimed.witness()))
 }
 
 pub(crate) fn abandon_editing(

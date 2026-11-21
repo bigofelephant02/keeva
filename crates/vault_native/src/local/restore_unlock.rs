@@ -451,7 +451,7 @@ pub(crate) use recovery_cleanup::cleanup as cleanup_saved_recovery_typed;
 #[path = "editing_authorization.rs"]
 mod editing_authorization;
 pub(crate) use editing_authorization::{
-    abandon as abandon_editing_authorization_typed, authorize as authorize_vault_editing_typed,
+    abandon as abandon_editing_authorization_typed, authorize as authorize_vault_editing_typed, claim_typed as claim_editing_authorization_typed,
     confirm as confirm_editing_authorization_typed,
 };
 impl Drop for Registration {
@@ -462,4 +462,5 @@ impl Drop for Registration {
 
 #[cfg(test)]
 pub(super) use editing_authorization::kl_restore_scope_editing_check;
-pub(crate) use editing_authorization::kl_restore_scope_editing_claim;
+#[cfg(test)]
+pub(super) use editing_authorization::kl_restore_scope_editing_claim;

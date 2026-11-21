@@ -423,7 +423,7 @@ fn platform_adoption(
     writer: u64,
     authority: u64,
     claim: bool,
-) -> Result<(), Status> {
+) -> Result<Option<EditingAuthorizationWitness>, Status> {
     let reg = PORTS
         .lock()
         .map_err(|_| Status::Internal)?
@@ -438,9 +438,17 @@ fn platform_adoption(
     let step = if claim { EditingStep::Claim } else { EditingStep::Check };
     reg.editing.advance(&reg.fence.host, identity, step, |value| {
         check_receipt_context(&reg, writer, &value.context)
-    })?;
-    Ok(())
+    }).map(|value| value.map(|receipt| receipt.witness()))
 }
+
+pub(crate) fn claim_typed(value: &crate::api::BridgeEditingAuthorization) -> Result<EditingAuthorizationWitness, Status> {
+    platform_adoption(
+        value.host, value.source, value.registration,
+        KlSessionToken { handle: value.session_handle, epoch: value.epoch },
+        value.writer, value.authority, true,
+    )?.ok_or(Status::StaleEpoch)
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_restore_scope_editing_check(
     owner: u64,
@@ -450,7 +458,7 @@ pub extern "C" fn kl_restore_scope_editing_check(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| platform_adoption(owner, source, registration, token, writer, authority, false))
+    guard(|| platform_adoption(owner, source, registration, token, writer, authority, false).map(|_| ()))
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_restore_scope_editing_claim(
@@ -461,5 +469,5 @@ pub extern "C" fn kl_restore_scope_editing_claim(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| platform_adoption(owner, source, registration, token, writer, authority, true))
+    guard(|| platform_adoption(owner, source, registration, token, writer, authority, true).map(|_| ()))
 }
