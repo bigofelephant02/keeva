@@ -3896,6 +3896,38 @@ mod tests {
     }
 
     #[test]
+    fn recycled_copy_is_rejected_during_workspace_mutation_preparation() {
+        use super::{
+            BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind,
+            BridgeSaveError,
+        };
+        use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let result = WorkspaceMutation::Entries(vec![BridgeEntryMutation {
+            kind: BridgeEntryMutationKind::Copy,
+            id: "synthetic-recycled".into(),
+            target_group: None,
+            tags: Vec::new(),
+        }])
+        .prepare(
+            BridgeAttachmentRetirementScope {
+                host: owner,
+                session: token.handle,
+                epoch: token.epoch,
+            },
+            Some(0),
+        );
+        assert!(matches!(
+            result,
+            Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
+        ));
+        crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
     fn stale_attachment_draft_never_requests_a_writer_or_opens_scope() {
         use super::{BridgeAttachmentRetirementScope, BridgeWorkspaceGrantError};
 

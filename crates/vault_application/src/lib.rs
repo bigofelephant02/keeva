@@ -1469,6 +1469,26 @@ impl CoreHost {
         })
     }
 
+    pub fn validate_entry_copy_targets(
+        &self,
+        token: SessionToken,
+        expected: Option<u64>,
+        ids: &[&str],
+    ) -> Result<u64, CoreError> {
+        self.query_document(token, |document, revision| {
+            if expected.is_some_and(|expected| expected != revision) {
+                return Err(CoreError::Conflict);
+            }
+            for id in ids {
+                let location = document.entry_location(id)?;
+                if !vault_domain::allows_entry_content_mutation(location.as_ref()) {
+                    return Err(CoreError::InvalidArgument);
+                }
+            }
+            Ok(revision)
+        })
+    }
+
     pub fn validate_group_name_edit(
         &self,
         token: SessionToken,

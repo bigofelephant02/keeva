@@ -255,6 +255,7 @@ impl WorkspaceMutation {
             crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
         }
         let mut moves = Vec::new();
+        let mut copies = Vec::new();
         let mut removals = Vec::new();
         let mut restores = Vec::new();
         let mut tag_edits = Vec::new();
@@ -283,6 +284,7 @@ impl WorkspaceMutation {
             Self::Entries(entries) => {
                 for mutation in entry_operations(entries).map_err(save_error)? {
                     match mutation {
+                        VaultMutation::CopyEntry { id } => copies.push(id),
                         VaultMutation::MoveEntry { id, group } => moves.push(vault_domain::MoveTarget {
                             id,
                             destination: group,
@@ -306,6 +308,12 @@ impl WorkspaceMutation {
                 revision = Some(validate().map_err(|error| save_error(error.into()))?);
             }
             _ => (),
+        }
+        if !copies.is_empty() {
+            let validate = || {
+                crate::hosts().get(scope.host)?.validate_entry_copy_targets(token, revision, &copies)
+            };
+            revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         if !moves.is_empty() {
             let validate = || {
