@@ -426,6 +426,18 @@ pub struct SessionToken {
     pub epoch: u64,
 }
 
+pub struct NavigationWriteIntent {
+    token: SessionToken,
+    revision: u64,
+    write: u64,
+}
+
+impl NavigationWriteIntent {
+    pub fn sequence(&self) -> u64 {
+        self.write
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionStatus {
     pub epoch: u64,
@@ -1051,23 +1063,21 @@ impl CoreHost {
     }
 
     /// Register the user's new destination before a caller waits on storage.
-    pub fn begin_navigation_write(&self, token: SessionToken) -> Result<u64, CoreError> {
+    pub fn begin_navigation_write(&self, token: SessionToken) -> Result<NavigationWriteIntent, CoreError> {
         let mut state = self.state()?;
         let session = Self::active_session_mut(&mut state, token)?;
         let write = allocate_handle()?;
         session.navigation_write = Some(write);
-        Ok(write)
+        Ok(NavigationWriteIntent { token, revision: session.revision, write })
     }
 
     /// Consume the current intent at the atomic publication boundary.
     pub fn publish_navigation_metadata<E: From<CoreError>>(
         &self,
-        token: SessionToken,
-        revision: u64,
-        write: u64,
+        intent: &NavigationWriteIntent,
         publish: impl FnOnce() -> Result<(), E>,
     ) -> Result<(), E> {
-        self.publish_metadata(token, Some(revision), Some(write), publish)
+        self.publish_metadata(intent.token, Some(intent.revision), Some(intent.write), publish)
     }
 
     fn publish_metadata<T, E: From<CoreError>>(
@@ -2132,6 +2142,7 @@ mod tests {
             .unlock(&Codec(Arc::new(AtomicUsize::new(0))), b"synthetic", "synthetic")
             .unwrap();
         let observed = host.session_revision(token).unwrap();
+        let navigation = host.begin_navigation_write(token).unwrap();
         host.state()
             .unwrap()
             .sessions
@@ -2148,6 +2159,14 @@ mod tests {
         assert!(host
             .publish_session_metadata::<(), CoreError>(token, Some(observed + 1), || Ok(()))
             .is_ok());
+        assert_eq!(
+            host.publish_navigation_metadata::<CoreError>(&navigation, || {
+                panic!("a navigation intent cannot move to the new revision")
+            }),
+            Err(CoreError::Conflict)
+        );
+        let current = host.begin_navigation_write(token).unwrap();
+        assert!(host.publish_navigation_metadata::<CoreError>(&current, || Ok(())).is_ok());
     }
 
     struct BlockingQueryCodec {

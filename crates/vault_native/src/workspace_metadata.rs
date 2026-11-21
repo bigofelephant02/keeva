@@ -19,7 +19,7 @@ use std::{
     path::Path,
     sync::{Arc, OnceLock},
 };
-use vault_application::{CoreHost, SessionToken};
+use vault_application::{CoreHost, NavigationWriteIntent, SessionToken};
 
 const LIMIT: u64 = 512 * 1024;
 const FAVORITES_LIMIT: usize = 4096;
@@ -36,7 +36,7 @@ pub(crate) struct Scope {
 pub(crate) enum MetadataPublication<'a> {
     Session(&'a Scope),
     Document(&'a Scope),
-    Navigation(&'a Scope, u64),
+    Navigation(&'a Scope, &'a NavigationWriteIntent),
 }
 
 impl Scope {
@@ -131,7 +131,7 @@ pub(crate) fn persist(
             scope.host.publish_session_metadata(scope.token, Some(scope.revision), publish)?;
         }
         Some(MetadataPublication::Navigation(scope, write)) => {
-            scope.host.publish_navigation_metadata(scope.token, scope.revision, write, publish)?;
+            scope.host.publish_navigation_metadata(write, publish)?;
         }
         None => publish()?,
     }
@@ -474,7 +474,7 @@ where
 pub(crate) struct NavigationWrite {
     request: BridgeMetadataScope,
     location: Location,
-    write: u64,
+    write: NavigationWriteIntent,
 }
 
 pub(crate) fn prepare_navigation(
@@ -519,7 +519,7 @@ fn navigation(
     };
     if let (NavigationCommand::Write(intent), Some(change)) = (&command, &index.policy_change)
         && change.process == navigation_process()?
-        && intent.write < change.cutoff
+        && intent.write.sequence() < change.cutoff
     {
         return Err(Error::Conflict);
     }
@@ -569,12 +569,13 @@ fn navigation(
             index.imported.insert(scope.root.clone());
         }
         let witness = match command {
-            NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, intent.write),
+            NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, &intent.write),
             _ => MetadataPublication::Document(&scope),
         };
         let policy_change = index.policy_change.clone();
         preferences.navigation = Some(index);
         persist(directory, app_preferences::INDEX, &preferences, Some(witness))?;
+        scope.check_revision()?;
         return Ok(NavigationRead::Value(Some(NavigationSnapshot {
             location,
             policy_change,
