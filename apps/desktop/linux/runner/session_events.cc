@@ -76,10 +76,9 @@ void start(SessionEvents* events) {
           ? g_variant_new("(u)", static_cast<guint32>(getpid()))
           : g_variant_new("(s)", id),
       G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 750, nullptr, nullptr);
-  if (resolved == nullptr) {
-    stop(events);
-    return;
-  }
+  // Keep the manager's suspend/resume signal even if login1 cannot resolve
+  // this process's session. The listener still reports incomplete coverage.
+  if (resolved == nullptr) return;
   const gchar* path = nullptr;
   g_variant_get(resolved, "(&o)", &path);
   events->lock = g_dbus_connection_signal_subscribe(
@@ -96,7 +95,8 @@ FlMethodErrorResponse* listen(FlEventChannel*, FlValue*, gpointer data) {
   if (events->lock_sessions == nullptr) {
     return fl_method_error_response_new("vault_revocation_unconfirmed", nullptr, nullptr);
   }
-  if (events->bus == nullptr) {
+  if (events->bus == nullptr || events->sleep == 0 || events->lock == 0 ||
+      events->hint == 0) {
     return fl_method_error_response_new("session_lock_unavailable", nullptr, nullptr);
   }
   events->listening = true;
