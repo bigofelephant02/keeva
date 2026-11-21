@@ -197,10 +197,18 @@ impl CoreHost {
         };
         publication.check()?;
         let bytes = model.attachment_bytes(id, name)?;
-        let result = destination.write(bytes, &publication);
-        // A revoked or replaced model never yields a successful late response.
-        publication.check()?;
-        result.map_err(ExportError::Storage)
+        match destination.write(bytes, &publication) {
+            // After a possible publication, revocation cannot prove that no
+            // output was created. Keep uncertainty instead of inviting a retry.
+            Ok(()) => publication
+                .check()
+                .map_err(|_| ExportError::Storage(StorageError::CommitUncertain)),
+            Err(error @ StorageError::CommitUncertain) => Err(ExportError::Storage(error)),
+            Err(error) => {
+                publication.check()?;
+                Err(ExportError::Storage(error))
+            }
+        }
     }
 }
 
@@ -309,6 +317,41 @@ mod tests {
         ));
         assert!(!sink.published.load(Ordering::SeqCst));
     }
+
+    struct LockAfterPublish<'a> {
+        host: &'a CoreHost,
+        token: SessionToken,
+        outcome: Result<(), StorageError>,
+    }
+    impl AttachmentExport for LockAfterPublish<'_> {
+        fn write(
+            &self,
+            _: &[u8],
+            publication: &AttachmentPublication<'_>,
+        ) -> Result<(), StorageError> {
+            publication.publish(|| ()).unwrap();
+            self.host.lock(self.token.handle).unwrap();
+            self.outcome
+        }
+    }
+
+    #[test]
+    fn lock_after_possible_publication_preserves_export_uncertainty() {
+        for outcome in [Ok(()), Err(StorageError::CommitUncertain)] {
+            let host = CoreHost::default();
+            let token = host.unlock(&Codec, b"synthetic", "synthetic").unwrap();
+            let output = LockAfterPublish {
+                host: &host,
+                token,
+                outcome,
+            };
+            assert!(matches!(
+                host.export_attachment(token, "synthetic", "synthetic", 0, &output),
+                Err(ExportError::Storage(StorageError::CommitUncertain))
+            ));
+        }
+    }
+
     struct Never;
     impl AttachmentExport for Never {
         fn write(&self, _: &[u8], _: &AttachmentPublication<'_>) -> Result<(), StorageError> {

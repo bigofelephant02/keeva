@@ -298,23 +298,6 @@ pub unsafe extern "C" fn kl_attachment_export(
     })
 }
 
-struct ObservedExport<'a> {
-    file: vault_storage::attachment::AttachmentFile<'a>,
-    published: std::sync::atomic::AtomicBool,
-}
-impl vault_application::attachments::AttachmentExport for ObservedExport<'_> {
-    fn write(
-        &self,
-        bytes: &[u8],
-        publication: &vault_application::attachments::AttachmentPublication<'_>,
-    ) -> Result<(), StorageError> {
-        let result = self.file.write(bytes, publication);
-        if result.is_ok() || matches!(result, Err(StorageError::CommitUncertain)) {
-            self.published.store(true, Ordering::SeqCst);
-        }
-        result
-    }
-}
 /// Same complete borrowed-scope contract as the public C entrypoint.
 #[allow(clippy::too_many_arguments)]
 pub(super) unsafe fn export_attachment_scoped(
@@ -327,23 +310,14 @@ pub(super) unsafe fn export_attachment_scoped(
     filename: &str,
 ) -> Result<(), Status> {
     let (fd, fence) = unsafe { scope(destination)? };
-    let output = ObservedExport {
-        file: vault_storage::attachment::AttachmentFile {
-            directory: fd,
-            name: filename,
-            fence: &fence,
-        },
-        published: std::sync::atomic::AtomicBool::new(false),
+    let output = vault_storage::attachment::AttachmentFile {
+        directory: fd,
+        name: filename,
+        fence: &fence,
     };
-    let result = host
-        .export_attachment(token, id, name, revision, &output)
+    host.export_attachment(token, id, name, revision, &output)
         .map_err(|e| match e {
             vault_application::attachments::ExportError::Core(e) => Status::from(e),
             vault_application::attachments::ExportError::Storage(e) => fence.error(storage(e)),
-        });
-    if result.is_err() && output.published.load(Ordering::SeqCst) {
-        Err(Status::CommitUncertain)
-    } else {
-        result
-    }
+        })
 }
