@@ -864,12 +864,9 @@ pub(super) fn clear(owner: u64, source: Option<u64>) {
             keep
         });
     });
-    RESTORES
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .retain(|_, scope| {
-            scope.keep(scope.owner != owner || source.is_some_and(|source| scope.source != source))
-        });
+    retire_restores(|scope| {
+        scope.owner == owner && source.is_none_or(|source| scope.source == source)
+    });
 }
 
 pub(crate) fn save_from_request(
@@ -1119,40 +1116,71 @@ pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) 
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .retain(|_, scope| scope.owner != owner || scope.token != token);
-    RESTORES
-        .lock()
-        .unwrap_or_else(|error| error.into_inner())
-        .retain(|_, scope| {
-            let pending = scope.owner == owner
-                && scope.pending.contains(|value| value.token == token).unwrap_or(false);
-            let editing = scope
-                .editing
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            scope.keep(!pending && !editing.as_ref().is_some_and(|value| {
-                value.host == owner
-                    && value.session_handle == token.handle
-                    && value.epoch == token.epoch
-            }))
-        });
+    retire_restores(|scope| {
+        if scope.owner != owner {
+            return false;
+        }
+        let pending = scope.pending.contains(|value| value.token == token).unwrap_or(false);
+        let editing = scope
+            .editing
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        pending || editing.as_ref().is_some_and(|value| {
+            value.session_handle == token.handle && value.epoch == token.epoch
+        })
+    });
+}
+
+fn retire_restores(matches: impl Fn(&RestoreRegistration) -> bool) {
+    let removed = {
+        let mut restores = RESTORES.lock().unwrap_or_else(|error| error.into_inner());
+        let ids: Vec<_> = restores.iter()
+            .filter_map(|(&id, scope)| matches(scope).then_some(id))
+            .collect();
+        ids.into_iter().filter_map(|id| remove_restore(&mut restores, id)).collect::<Vec<_>>()
+    };
+    for scope in removed {
+        let _ = withdraw_restore(&scope);
+    }
+}
+
+fn remove_restore(
+    restores: &mut std::collections::BTreeMap<u64, std::sync::Arc<RestoreRegistration>>,
+    id: u64,
+) -> Option<std::sync::Arc<RestoreRegistration>> {
+    restores.get(&id)?.keep(false);
+    restores.remove(&id)
 }
 
 #[cfg(feature = "windows-local-write")]
 pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crate::Status> {
     use crate::Status;
-    let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
-    let scope = restores
-        .get(&id)
-        .filter(|scope| scope.owner == owner)
-        .cloned()
-        .ok_or(Status::InvalidHandle)?;
-    scope.keep(false);
+    let scope = {
+        let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
+        if restores.get(&id).is_none_or(|scope| scope.owner != owner) {
+            return Err(Status::InvalidHandle);
+        }
+        remove_restore(&mut restores, id).ok_or(Status::InvalidHandle)?
+    };
+    withdraw_restore(&scope)
+}
+
+fn withdraw_restore(scope: &RestoreRegistration) -> Result<(), crate::Status> {
+    use crate::Status;
     let pending = scope.pending.withdraw();
-    let editing = scope.editing.lock().map_err(|_| Status::Internal)?.take();
-    restores.remove(&id);
-    drop(restores);
-    if let Some(receipt) = editing {
-        let host = crate::hosts().get(owner)?;
+    let editing = scope
+        .editing
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take();
+    if pending.is_none() && editing.is_none() {
+        return Ok(());
+    }
+    let host = crate::hosts().get(scope.owner)?;
+    let restore_result = pending.map_or(Ok(()), |receipt| {
+        recovery_receipt::discard(&host, receipt.identity.token, receipt.binding)
+    });
+    let editing_result = editing.map_or(Ok(()), |receipt| {
         let token = vault_application::SessionToken {
             handle: receipt.session_handle,
             epoch: receipt.epoch,
@@ -1163,17 +1191,11 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
             receipt.authority,
             receipt.reused_writer,
         ) {
-            Ok(_)
-            | Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::StaleEpoch) => {
-            }
-            Err(error) => return Err(error.into()),
+            Ok(_) | Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::StaleEpoch) => Ok(()),
+            Err(error) => Err(Status::from(error)),
         }
-    }
-    if let Some(receipt) = pending {
-        let host = crate::hosts().get(owner)?;
-        recovery_receipt::discard(&host, receipt.identity.token, receipt.binding)?;
-    }
-    Ok(())
+    });
+    restore_result.and(editing_result)
 }
 
 fn query_writer<T>(

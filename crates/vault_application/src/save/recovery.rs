@@ -431,7 +431,20 @@ impl CoreHost {
 
     #[cfg(feature = "local-write")]
     pub fn discard_recovery_source(&self, token: SessionToken, binding: u64) -> Result<(), CoreError> {
-        let _ = self.save_detach(binding);
+        {
+            let mut state = self.state()?;
+            if let Some(current) = state.saves.bindings.get(&binding) {
+                if current.token != token {
+                    return Err(CoreError::StaleEpoch);
+                }
+                // A lifecycle event may have closed the session already. The
+                // exact dormant binding must still release its quota.
+                if current.attempt.is_none() {
+                    state.saves.bindings.remove(&binding);
+                    state.changed()?;
+                }
+            }
+        }
         self.close_token(token)
     }
 

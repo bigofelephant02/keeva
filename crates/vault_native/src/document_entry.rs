@@ -1366,16 +1366,19 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
         assert_eq!(std::fs::read(&cold_intent).unwrap(), pending_intent);
         assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
     }
-    let restore_registration = windows_save_scope::register_restore(
-        restart_owner,
-        source,
-        canonical.clone(),
-        directory.path().to_owned(),
-        directory.path().to_owned(),
-        publication.clone(),
-        transaction.clone(),
-    )
-    .unwrap();
+    let register = || {
+        windows_save_scope::register_restore(
+            restart_owner,
+            source,
+            canonical.clone(),
+            directory.path().to_owned(),
+            directory.path().to_owned(),
+            publication.clone(),
+            transaction.clone(),
+        )
+        .unwrap()
+    };
+    let restore_registration = register();
     let restore = |password: &str| {
         crate::api::restore_vault(
             restart_owner,
@@ -1410,16 +1413,20 @@ fn windows_shared_transaction_detects_replacement_and_publishes() {
             .is_err()
     );
     assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
-    let restore_registration = windows_save_scope::register_restore(
+    let pending_registration = register();
+    let pending = crate::api::restore_vault(
         restart_owner,
         source,
-        canonical.clone(),
-        directory.path().to_owned(),
-        directory.path().to_owned(),
-        publication.clone(),
-        transaction.clone(),
+        pending_registration,
+        "fixture-only".into(),
     )
     .unwrap();
+    assert_eq!(crate::kl_host_lock_sessions(restart_owner), 0);
+    assert!(restored_host.save_status(pending.writer).is_err());
+    assert!(crate::unlock_handoff::claim_recovery(&pending).is_err());
+    assert_eq!(read_draft().unwrap().fingerprint(), fingerprint);
+
+    let restore_registration = register();
     let restored = crate::api::restore_vault(
         restart_owner,
         source,
