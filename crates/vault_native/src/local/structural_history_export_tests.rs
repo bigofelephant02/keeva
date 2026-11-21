@@ -768,6 +768,38 @@ fn structural_history_query_rejects_lock_revoke_and_close_after_metadata_read() 
 }
 
 #[test]
+fn scoped_structural_history_rejects_revision_changed_during_scope_cleanup() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (bytes, targets) = seed();
+    let f = Fixture::new(&bytes);
+    let request = f.request();
+    let c = context(request.host_handle, request.writer).unwrap();
+    let result = futures::executor::block_on(read_structural_history_scoped(
+        BridgeAttachmentRetirementScope {
+            host: request.host_handle,
+            session: request.session_handle,
+            epoch: request.epoch,
+        },
+        || {
+            Box::pin(std::future::ready(BridgeSaveScopeReply {
+                request: Some(request),
+                failure: None,
+            }))
+        },
+        move || {
+            c.host
+                .edit_title(c.token, c.binding, &targets.entry_primary, "synthetic changed")
+                .unwrap();
+            Box::pin(std::future::ready(true))
+        },
+        || Box::pin(std::future::ready(true)),
+    ));
+    assert!(matches!(result, Err(BridgeSaveError::Conflict)));
+}
+
+#[test]
 fn verified_structural_commits_survive_transport_failure_and_same_revision_retry_without_replay() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

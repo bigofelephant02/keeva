@@ -1939,6 +1939,26 @@ pub struct BridgeStructuralHistory {
     pub redo_count: u32,
     pub blocked: BridgeStructuralHistoryBlocked,
 }
+
+#[cfg(any(
+    all(unix, feature = "local-product"),
+    all(windows, any(test, feature = "windows-local-write"))
+))]
+fn structural_history_blocked(
+    state: &vault_application::save::StructuralHistoryState,
+) -> BridgeStructuralHistoryBlocked {
+    use vault_application::save::SavePhase;
+    if state.phase == SavePhase::Uncertain {
+        BridgeStructuralHistoryBlocked::CommitUncertain
+    } else if state.phase != SavePhase::Clean
+        || state.pending
+        || state.revision != state.saved_revision
+    {
+        BridgeStructuralHistoryBlocked::UnsavedChanges
+    } else {
+        BridgeStructuralHistoryBlocked::None
+    }
+}
 pub fn query_structural_history(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeStructuralHistory, BridgeSaveError> {
@@ -1968,16 +1988,7 @@ pub fn query_structural_history(
                 Kind::GroupRestore => BridgeStructuralActionKind::GroupRestore,
                 Kind::Batch => BridgeStructuralActionKind::Batch,
             };
-            let blocked = if state.phase == vault_application::save::SavePhase::Uncertain {
-                BridgeStructuralHistoryBlocked::CommitUncertain
-            } else if state.phase != vault_application::save::SavePhase::Clean
-                || state.pending
-                || state.revision != state.saved_revision
-            {
-                BridgeStructuralHistoryBlocked::UnsavedChanges
-            } else {
-                BridgeStructuralHistoryBlocked::None
-            };
+            let blocked = structural_history_blocked(&state);
             output = Some(BridgeStructuralHistory {
                 binding: state.binding,
                 scope: request,
@@ -6370,7 +6381,36 @@ pub async fn read_structural_history_scoped(
     if !current().await || !live(&scope) {
         return Err(Error::StaleEpoch);
     }
-    result.and_then(|history| cleanup.map(|()| history))
+    let history = result?;
+    cleanup?;
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, any(test, feature = "windows-local-write"))
+    ))]
+    {
+        // Scope release may outlive a save or a change to the undo cursor.
+        let refreshed = super::hosts()
+            .get(scope.host)
+            .and_then(|host| {
+                host.structural_history_state(
+                    vault_application::SessionToken {
+                        handle: scope.session,
+                        epoch: scope.epoch,
+                    },
+                    history.binding,
+                )
+            })
+            .map_err(|error| save_error_from_code(super::Status::from(error) as u32))?;
+        if refreshed.revision != history.revision
+            || refreshed.saved_revision != history.saved_revision
+            || refreshed.cursor != history.cursor
+            || refreshed.pending != history.pending
+            || structural_history_blocked(&refreshed) != history.blocked
+        {
+            return Err(Error::Conflict);
+        }
+    }
+    Ok(history)
 }
 
 pub struct BridgeSaveScopeReply {
