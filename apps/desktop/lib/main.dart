@@ -948,7 +948,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       );
       if (!valid() || outcome == BridgeConfirmedMutationOutcome.revoked) return;
       if (outcome == BridgeConfirmedMutationOutcome.conflict) {
-        await resolveSaveConflict(started);
+        await resolveSaveConflict(started, isCommandCurrent: valid);
         return;
       }
       if (outcome == BridgeConfirmedMutationOutcome.failed) {
@@ -2708,7 +2708,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           if (mounted && started == operation) await page(0);
         }
         if (!mounted || started != operation) return;
-        await resolveSaveConflict(started);
+        await resolveSaveConflict(
+          started, isCommandCurrent: () => identical(token, current),
+        );
       } else {
         setState(() {
           draftLifecycleController.saveFailed(instance);
@@ -3242,7 +3244,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       }
     }
     if (conflict && mounted && started == operation) {
-      await resolveSaveConflict(started);
+      await resolveSaveConflict(
+        started, isCommandCurrent: () => identical(token, current),
+      );
     }
   }
 
@@ -3399,8 +3403,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         if (groupID == null) await selectRefreshedEntry(id);
         if (mounted && started == operation) setState(() => failure(issue));
       }
-      if (conflict && mounted && started == operation)
-        await resolveSaveConflict(started);
+      if (conflict && valid())
+        await resolveSaveConflict(started, isCommandCurrent: valid);
       if (accepted == true && mounted && started == operation) {
         setState(() {
           clearSelection();
@@ -3626,7 +3630,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing = false;
       }
     }
-    if (valid() && conflict) await resolveSaveConflict(started);
+    if (valid() && conflict)
+      await resolveSaveConflict(started, isCommandCurrent: valid);
   }
 
   Future<void> showVaultSettings() async {
@@ -3764,7 +3769,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing = false;
       }
     }
-    if (valid() && conflict) await resolveSaveConflict(started);
+    if (valid() && conflict)
+      await resolveSaveConflict(started, isCommandCurrent: valid);
     if (valid() && exit == VaultSettingsExit.credentials)
       await changeCredentials();
   }
@@ -3926,7 +3932,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await reloadSavedContent();
       }
     }
-    if (valid() && conflict) await resolveSaveConflict(started);
+    if (valid() && conflict)
+      await resolveSaveConflict(started, isCommandCurrent: valid);
   }
 
   Future<bool?> addAttachmentAndSave(
@@ -4198,7 +4205,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         editing = false;
       }
     }
-    if (sameSession() && conflict) await resolveSaveConflict(started);
+    if (sameSession() && conflict)
+      await resolveSaveConflict(started, isCommandCurrent: sameSession);
   }
 
   Map<String, dynamic>? get selectedEntrySummary =>
