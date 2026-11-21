@@ -7,25 +7,44 @@ import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import java.util.IdentityHashMap
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        // Engine attachment callbacks run on the main thread.
+        private val channelOwners = IdentityHashMap<FlutterEngine, MainActivity>()
+    }
+
     private var lockEvents: EventChannel? = null
     private var documents: VaultDocuments? = null
+    private var contentActions: ContentActions? = null
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        channelOwners.put(engine, this)?.closeChannels()
+        val messenger = engine.dartExecutor.binaryMessenger
         // TODO: Bind native secure input when its revocable clipboard is available.
-        lockEvents = SystemLockEvents.bind(engine.dartExecutor.binaryMessenger)
-        ContentActions(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/content"))
-        documents?.close()
-        documents = VaultDocuments(this, io.flutter.plugin.common.MethodChannel(engine.dartExecutor.binaryMessenger, "dev.keeplune/documents"))
+        lockEvents = SystemLockEvents.bind(messenger)
+        contentActions = ContentActions(this, MethodChannel(messenger, "dev.keeplune/content"))
+        documents = VaultDocuments(this, MethodChannel(messenger, "dev.keeplune/documents"))
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        if (channelOwners[engine] === this) {
+            channelOwners.remove(engine)
+            closeChannels()
+        }
+        super.cleanUpFlutterEngine(engine)
+    }
+
+    private fun closeChannels() {
         documents?.close()
         documents = null
+        contentActions?.close()
+        contentActions = null
         lockEvents?.let(SystemLockEvents::unbind)
         lockEvents = null
-        super.cleanUpFlutterEngine(engine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {

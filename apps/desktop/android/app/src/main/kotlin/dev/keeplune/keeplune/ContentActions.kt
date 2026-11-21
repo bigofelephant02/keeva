@@ -4,7 +4,7 @@ import android.app.Activity
 import io.flutter.plugin.common.MethodChannel
 
 /** Narrow OS adapter. Never stores vault state, field history or copied text. */
-class ContentActions(private val activity: Activity, channel: MethodChannel) {
+class ContentActions(private val activity: Activity, private val channel: MethodChannel) {
     private external fun consumeWebsite(host: Long, handle: Long, epoch: Long, ticket: Long): Int
     private var bridgeLoaded = false
     // Called synchronously by the Rust one-use ticket consumer on the UI thread.
@@ -14,6 +14,8 @@ class ContentActions(private val activity: Activity, channel: MethodChannel) {
         else { activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addCategory(android.content.Intent.CATEGORY_BROWSABLE)); true }
     } catch (_: Exception) { false }
     private val preferences = activity.getSharedPreferences("app-preferences", Activity.MODE_PRIVATE)
+    fun close() = channel.setMethodCallHandler(null)
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
