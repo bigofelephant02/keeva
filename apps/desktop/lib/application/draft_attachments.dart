@@ -121,6 +121,7 @@ Future<DraftAttachment?> stageDraftAttachment({
     ),
     current: () async => isCurrent(),
     select: () async {
+      if (!isCurrent()) return null;
       Map<Object?, Object?>? raw;
       final selected = await transport(() async {
         try {

@@ -26,10 +26,14 @@ class _Picker implements AttachmentStagingAccess {
   );
 
   final result = Completer<Map<String, dynamic>?>();
+  final opened = Completer<void>();
   final discarded = <String>[];
 
   @override
-  Future<Map<String, dynamic>?> select() => result.future;
+  Future<Map<String, dynamic>?> select() {
+    opened.complete();
+    return result.future;
+  }
 
   @override
   Future<void> discard(List<String> tokens) async => discarded.addAll(tokens);
@@ -95,6 +99,20 @@ void main() {
     expect(calls.last.arguments, {'handle': 2, 'epoch': 3, 'tokens': ['opaque']});
   });
 
+  test('retiring the draft before picker delivery opens no panel', () async {
+    final picker = _Picker()..result.complete(null);
+    var current = true;
+    expect(await stageDraftAttachment(
+      access: picker,
+      owner: BridgeAttachmentHandoff(),
+      isCurrent: () {
+        if (current) scheduleMicrotask(() => current = false);
+        return current;
+      },
+    ), isNull);
+    expect(picker.opened.isCompleted, isFalse);
+  });
+
   for (final revoked in [false, true]) {
     test('unusable picker result releases its exact token: revoked=$revoked', () async {
       final picker = _Picker();
@@ -104,6 +122,7 @@ void main() {
         owner: BridgeAttachmentHandoff(),
         isCurrent: () => current,
       );
+      await picker.opened.future;
       current = !revoked;
       picker.result.complete({'name': 'fixture', 'bytes': revoked ? 0 : -1, 'token': 'opaque'});
       if (revoked) {
