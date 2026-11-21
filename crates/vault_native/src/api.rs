@@ -6024,6 +6024,7 @@ pub fn claim_unlock_attempt(
             epoch,
         },
     )
+    .map(|_| ())
     .map_err(super::typed_unlock::error)
 }
 

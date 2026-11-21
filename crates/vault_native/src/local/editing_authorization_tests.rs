@@ -538,6 +538,54 @@ fn proof_claim(value: &BridgeEditingAuthorization) -> u32 {
 }
 
 #[test]
+fn ordinary_unlock_withdraws_writer_revoked_while_closing_the_attempt() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let f = AuthFixture::new();
+    let owner = f.f.request.host_handle;
+    let source = f.source;
+    let registration = f.reg;
+    let attempt = crate::api::prepare_unlock_attempt(owner, source).unwrap();
+    let writer = std::cell::Cell::new(None);
+    let withdrawn = std::cell::Cell::new(false);
+    let result = futures::executor::block_on(crate::unlock_handoff::run(
+        owner, source, true, true, Some(attempt), None,
+        || std::future::ready(crate::api::BridgeUnlockAuthentication {
+            unlock: Some(crate::api::unlock_vault(owner, source, PASSWORD.into(), true, attempt).unwrap()),
+            recovery: None,
+        }),
+        |unlock| async move {
+            crate::unlock_handoff::editing(
+                owner, source, registration, unlock.session_handle, unlock.epoch,
+                Some(0), None, None, |_| std::future::ready(true), |_| std::future::ready(true),
+                || std::future::ready(true),
+            ).await.ok()
+        },
+        |value, _| {
+            writer.set(value.writer.zip(value.authority));
+            std::future::ready(true)
+        },
+        |_| {
+            withdrawn.set(true);
+            std::future::ready(true)
+        },
+        || {
+            let (writer, authority) = writer.get().unwrap();
+            let context = context(owner, writer).unwrap();
+            context.host.save_revoke_authority(context.binding, authority).unwrap();
+            assert_eq!(context.host.session_revision(context.token).unwrap(), 0);
+            std::future::ready(crate::api::close_unlock_attempt(owner, source, attempt).is_ok())
+        },
+        || std::future::ready(true),
+    ));
+    assert!(matches!(result, Err(crate::api::BridgeReadError::StaleEpoch)));
+    assert!(withdrawn.get());
+    assert!(context(owner, writer.get().unwrap().0).is_err());
+    f.close();
+}
+
+#[test]
 fn editing_handoff_rejects_authority_revoked_by_the_final_platform_callback() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

@@ -153,6 +153,10 @@ fn context(host: u64, id: u64) -> Result<Arc<Context>, Status> {
         .cloned()
         .ok_or(Status::InvalidHandle)
 }
+pub(super) fn binding_for_writer(owner: u64, writer: u64) -> Result<u64, Status> {
+    Ok(context(owner, writer)?.binding)
+}
+
 fn storage(error: StorageError) -> Status {
     match error {
         StorageError::Conflict => Status::Conflict,

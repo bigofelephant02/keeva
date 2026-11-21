@@ -138,6 +138,7 @@ pub extern "C" fn kl_unlock_attempt_claim(
                 epoch: token.epoch,
             },
         )
+        .map(|_| ())
         .map_err(crate::Status::from)
     })
 }
@@ -146,7 +147,7 @@ pub(crate) fn claim(
     source: u64,
     attempt: u64,
     expected: SessionToken,
-) -> Result<(), CoreError> {
+) -> Result<SourceFence, CoreError> {
     let a = get(owner, source, attempt)?;
     let mut state = a.state.lock().map_err(|_| CoreError::Internal)?;
     if !matches!(&*state,State::Receipt(owned) if *owned==expected) {
@@ -154,7 +155,7 @@ pub(crate) fn claim(
     }
     a.fence.check(Some(expected))?;
     *state = State::Claimed;
-    Ok(())
+    Ok(a.fence.clone())
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_unlock_attempt_close(owner: u64, source: u64, attempt: u64) -> u32 {

@@ -1,6 +1,7 @@
 //! UI-independent provisional-session handoff. Callbacks are capability adapters
 //! and presentation liveness only; Rust owns ordering, acceptance and rollback.
-use crate::api::*;
+use crate::{api::*, typed_unlock::SourceFence};
+use vault_application::{CoreHost, SessionToken};
 use std::future::Future;
 
 pub(crate) async fn run_workflow<R, RF, P, PF, C, CF>(
@@ -190,6 +191,69 @@ where
     }
 }
 
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+type WriterWitness = vault_application::editing_authorization::EditingAuthorizationWitness;
+#[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+type WriterWitness = ();
+
+enum UnlockProof {
+    Ordinary(SourceFence, Option<WriterWitness>),
+    Recovery(WriterWitness),
+}
+
+impl UnlockProof {
+    fn check(self, host: u64, token: SessionToken) -> Result<(), BridgeReadError> {
+        let witness = match self {
+            Self::Ordinary(fence, witness) => {
+                fence.check(Some(token))?;
+                witness
+            }
+            Self::Recovery(witness) => Some(witness),
+        };
+        if let Some(witness) = witness {
+            let live = crate::hosts().get(host)?;
+            check_writer_witness(&live, witness)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+fn check_writer_witness(host: &CoreHost, witness: WriterWitness) -> Result<(), BridgeReadError> {
+    host.check_editing_authorization_live(witness).map_err(|_| BridgeReadError::StaleEpoch)
+}
+#[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+fn check_writer_witness(_: &CoreHost, _: WriterWitness) -> Result<(), BridgeReadError> {
+    Err(BridgeReadError::UnsupportedFormat)
+}
+
+fn ordinary_writer_witness(
+    fence: &SourceFence, token: SessionToken, value: &BridgeEditingAuthorization,
+) -> Result<WriterWitness, BridgeReadError> {
+    #[cfg(all(unix, feature = "local-product"))]
+    let binding = crate::local::binding_for_writer(fence.owner, value.writer)
+        .map_err(|_| BridgeReadError::StaleEpoch)?;
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+    let binding = value.writer;
+    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    {
+        if value.source_epoch != fence.epoch {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        let witness = fence.host.prepare_editing_authorization(
+            token, fence.source, fence.epoch, fence.generation, value.revision,
+            Some((binding, value.authority)),
+        )?;
+        check_writer_witness(&fence.host, witness)?;
+        Ok(witness)
+    }
+    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    {
+        let _ = (fence, token, value);
+        Err(BridgeReadError::UnsupportedFormat)
+    }
+}
+
 struct Provisional {
     unlock: BridgeVaultUnlock,
     writer: Option<u64>,
@@ -368,7 +432,7 @@ where
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
-        if state.unlock.editable && can_authorize && authentication.recovery.is_none() {
+        let writer = if state.unlock.editable && can_authorize && authentication.recovery.is_none() {
             let writer = authorize(state.unlock.clone())
                 .await
                 .ok_or(BridgeReadError::Internal)?;
@@ -384,7 +448,10 @@ where
             }
             state.writer = Some(writer.writer);
             state.authority = Some(writer.authority);
-        }
+            Some(writer)
+        } else {
+            None
+        };
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
@@ -394,19 +461,16 @@ where
             return Err(BridgeReadError::StaleEpoch);
         }
         if let Some(recovery) = authentication.recovery {
-            return claim_recovery(&recovery).map(Some);
+            return claim_recovery(&recovery).map(UnlockProof::Recovery);
         }
         let attempt = unlock_attempt.ok_or(BridgeReadError::InvalidArgument)?;
-        crate::typed_unlock::attempts::claim(
-            host,
-            source,
-            attempt,
-            vault_application::SessionToken {
-                handle: state.unlock.session_handle,
-                epoch: state.unlock.epoch,
-            },
-        )?;
-        Ok(None)
+        let token = SessionToken {
+            handle: state.unlock.session_handle,
+            epoch: state.unlock.epoch,
+        };
+        let fence = crate::typed_unlock::attempts::claim(host, source, attempt, token)?;
+        let writer = writer.as_ref().map(|value| ordinary_writer_witness(&fence, token, value)).transpose()?;
+        Ok(UnlockProof::Ordinary(fence, writer))
     }
     .await;
     // Always close the exact platform lease. A failed close cannot publish a session.
@@ -416,16 +480,11 @@ where
         match result {
             Err(error) => Err(error),
             Ok(_) if !current().await => Err(BridgeReadError::StaleEpoch),
-            Ok(recovery_check) => owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
-                let live = crate::hosts().get(host)?;
-                live.session_revision(vault_application::SessionToken {
+            Ok(proof) => owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
+                proof.check(host, SessionToken {
                     handle: state.unlock.session_handle,
                     epoch: state.unlock.epoch,
-                })?;
-                if let Some(check) = recovery_check {
-                    check(&live)?;
-                }
-                Ok(())
+                })
             }),
         }
     };
@@ -718,27 +777,23 @@ where
     Ok(value)
 }
 
-pub(crate) fn claim_recovery(
-    value: &BridgeRecoveryUnlock,
-) -> Result<impl FnOnce(&vault_application::CoreHost) -> Result<(), BridgeReadError> + use<>, BridgeReadError> {
+pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<WriterWitness, BridgeReadError> {
     #[cfg(all(unix, feature = "local-product"))]
-    let witness = crate::local::claim_recovery_typed(value).map_err(|_| BridgeReadError::StaleEpoch)?;
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    let witness = crate::document_entry::windows_save_scope::claim_restore(value)
-        .map_err(|_| BridgeReadError::StaleEpoch)?;
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
     {
-        Ok(move |host: &vault_application::CoreHost| {
-            host.check_editing_authorization_live(witness).map_err(|_| BridgeReadError::StaleEpoch)
-        })
+        crate::local::claim_recovery_typed(value).map_err(|_| BridgeReadError::StaleEpoch)
+    }
+    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
+    {
+        crate::document_entry::windows_save_scope::claim_restore(value)
+            .map_err(|_| BridgeReadError::StaleEpoch)
     }
     #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
     {
         let _ = value;
-        type Check = fn(&vault_application::CoreHost) -> Result<(), BridgeReadError>;
-        Err::<Check, _>(BridgeReadError::UnsupportedFormat)
+        Err(BridgeReadError::UnsupportedFormat)
     }
 }
+
 fn claim_editing(
     value: &BridgeEditingAuthorization,
 ) -> Result<
