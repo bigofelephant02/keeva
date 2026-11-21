@@ -246,7 +246,9 @@ void document_scope(FlMethodCall* call, bool prepare, DocumentScopeKind kind) {
           dlsym(library, "kl_document_recovery_identity"));
       const bool registered = save ? register_save != nullptr
           : derive_identity != nullptr && (read_only ? register_read != nullptr : register_scope != nullptr);
-      if (!registered) {
+      const auto* unregister = dlsym(library, save ? "kl_local_save_port_unregister"
+          : read_only ? "kl_recovery_read_scope_unregister" : "kl_restore_scope_unregister");
+      if (!registered || unregister == nullptr) {
         dlclose(library);
         fl_method_call_respond_not_implemented(call, nullptr);
         return;

@@ -233,9 +233,9 @@ void RecoveryScope(const Value* arguments, bool prepare, bool cleanup, Result& r
     return;
   }
   const auto host = ReadIntegerArgument(arguments, "host");
+  const auto close = reinterpret_cast<decltype(&kl_recovery_read_scope_unregister)>(
+      GetProcAddress(dll, "kl_recovery_read_scope_unregister"));
   if (!prepare) {
-    const auto close = reinterpret_cast<decltype(&kl_recovery_read_scope_unregister)>(
-        GetProcAddress(dll, "kl_recovery_read_scope_unregister"));
     const auto registration = ReadIntegerArgument(arguments, "registration");
     if (!close || !host || !registration) {
       result.Error("recovery_release_unconfirmed");
@@ -256,7 +256,7 @@ void RecoveryScope(const Value* arguments, bool prepare, bool cleanup, Result& r
   const auto source = ReadIntegerArgument(arguments, "source");
   const auto* selection = Argument(arguments, "id");
   const auto* selected = selection ? std::get_if<std::string>(selection) : nullptr;
-  if (!open || root.empty() || !host || !source || !selected || selected->empty()) {
+  if (!open || !close || root.empty() || !host || !source || !selected || selected->empty()) {
     result.Error("recovery_unavailable");
     return;
   }

@@ -88,7 +88,11 @@ Java_dev_keeplune_keeplune_VaultDocuments_registerRecoveryRead(
       dlsym(library, "kl_recovery_read_scope_register"));
   auto derive_identity = reinterpret_cast<decltype(&kl_document_recovery_identity)>(
       dlsym(library, "kl_document_recovery_identity"));
-  if (!reg || !derive_identity) { dlclose(library); return -1; }
+  if (!reg || !derive_identity ||
+      !dlsym(library, "kl_recovery_read_scope_unregister")) {
+    dlclose(library);
+    return -1;
+  }
   auto* bytes = env->GetByteArrayElements(locator, nullptr);
   if (!bytes) { dlclose(library); return 0; }
   uint8_t identity[32]{};
