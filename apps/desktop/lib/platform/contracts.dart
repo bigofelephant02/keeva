@@ -184,6 +184,7 @@ typedef WorkspaceWindowPresentation = ({
 abstract interface class WorkspaceWindow {
   Stream<WindowActivity> get inputActivity;
   Future<void> present(WorkspaceWindowPresentation state);
+  Future<bool> retireSourceForClose();
   /// The returned callback detaches only this registration.
   void Function() handleEvents({
     void Function(WindowTextAction action, String clipboardContext)? onTextAction,

@@ -988,10 +988,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<bool> crateApiPrepareWindowClose({
+    required BridgeWindowSelection window,
     BridgeEditingSessionIdentity? session,
     required bool conflictExit,
     required FutureOr<bool> Function() settleInteractions,
     required FutureOr<bool> Function() saveSubmitted,
+    required FutureOr<bool> Function() retireDocument,
     required FutureOr<bool> Function() isCurrent,
   });
 
@@ -7922,16 +7924,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<bool> crateApiPrepareWindowClose({
+    required BridgeWindowSelection window,
     BridgeEditingSessionIdentity? session,
     required bool conflictExit,
     required FutureOr<bool> Function() settleInteractions,
     required FutureOr<bool> Function() saveSubmitted,
+    required FutureOr<bool> Function() retireDocument,
     required FutureOr<bool> Function() isCurrent,
   }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+            window,
+            serializer,
+          );
           sse_encode_opt_box_autoadd_bridge_editing_session_identity(
             session,
             serializer,
@@ -7943,6 +7951,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
             saveSubmitted,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+            retireDocument,
             serializer,
           );
           sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
@@ -7962,10 +7974,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         ),
         constMeta: kCrateApiPrepareWindowCloseConstMeta,
         argValues: [
+          window,
           session,
           conflictExit,
           settleInteractions,
           saveSubmitted,
+          retireDocument,
           isCurrent,
         ],
         apiImpl: this,
@@ -7976,10 +7990,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiPrepareWindowCloseConstMeta => const TaskConstMeta(
     debugName: "prepare_window_close",
     argNames: [
+      "window",
       "session",
       "conflictExit",
       "settleInteractions",
       "saveSubmitted",
+      "retireDocument",
       "isCurrent",
     ],
   );

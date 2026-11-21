@@ -1,8 +1,11 @@
 #ifndef RUNNER_FLUTTER_WINDOW_H_
 #define RUNNER_FLUTTER_WINDOW_H_
 
+#include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <tuple>
 
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
@@ -40,9 +43,10 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   bool workspace_ready_ = false;
+  std::optional<std::tuple<std::string, int64_t, int64_t>> close_context_;
+  uint64_t close_generation_ = 0;
+  std::optional<uint64_t> close_approved_;
   bool close_pending_ = false;
-  bool close_waiting_for_clipboard_ = false;
-  bool close_approved_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

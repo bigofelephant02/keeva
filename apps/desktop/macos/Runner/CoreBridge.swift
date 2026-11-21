@@ -147,6 +147,8 @@ class CoreBridge {
     private var activityMonitor: Any?
     private var local: NativeLocalWriteBinding?
     private var closePending = false
+    private var workspacePresented = false
+    private var closeWithdrawal: (() -> Bool)?
     // Ephemeral presentation forwarded from Flutter's typed Rust query; never preferences.
     private var quickUnlockPresentation: [String: Any] = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
     var quickUnlockSnapshot: [String: Any] { quickUnlockPresentation }
@@ -1182,21 +1184,46 @@ class CoreBridge {
         let handle = activeSession?.handle
         let epoch = activeSession?.epoch
         closePending = true
+        var retiredGeneration: UInt64?
+        var retiredIntent: LocationIntent?
+        closeWithdrawal = { [weak self] in
+            guard let self, self.generation == started, self.locationIntent === intent,
+                  self.activeSession?.handle == handle, self.activeSession?.epoch == epoch else {
+                return false
+            }
+            let status = self.reset(UInt32(KL_DEPART_WINDOW_CLOSE))
+            guard status == KL_OK else {
+                self.systemLockStream.receipts.record(confirmed: false)
+                return false
+            }
+            retiredGeneration = self.generation
+            retiredIntent = self.locationIntent
+            return true
+        }
         var arguments = commandStamp()
         arguments["conflictExit"] = conflictExit
         channel.invokeMethod("requestClose", arguments: arguments) { value in
             self.closePending = false
-            let allowed = value as? Bool == true &&
-                self.generation == started && self.locationIntent === intent &&
-                self.activeSession?.handle == handle && self.activeSession?.epoch == epoch
-            guard allowed else { completion(false); return }
-            let status = self.reset(UInt32(KL_DEPART_WINDOW_CLOSE))
-            if status != KL_OK {
-                self.systemLockStream.receipts.record(confirmed: false)
+            self.closeWithdrawal = nil
+            if (value as AnyObject?) === FlutterMethodNotImplemented {
+                guard self.generation == started, self.locationIntent === intent else {
+                    completion(false)
+                    return
+                }
+                let effects = ClipboardWithdrawalEffects(self, .source(host: self.host))
+                let status = withExtendedLifetime(effects) {
+                    kl_close_startup_window(self.host, conflictExit, self.workspacePresented,
+                        self.selectionID != nil || self.openCandidate != nil || self.activeSession != nil,
+                        ClipboardWithdrawalEffects.perform, Unmanaged.passUnretained(effects).toOpaque())
+                }
+                completion(status == KL_OK)
+                return
             }
-            completion(status == KL_OK)
+            completion(value as? Bool == true &&
+                retiredGeneration == self.generation && retiredIntent === self.locationIntent)
         }
     }
+
     private func selectVaultWriteScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard args["selection"] as? String == selectionID, let selectionID,
               editingAuthorizationSelection == nil,
@@ -1697,6 +1724,7 @@ class CoreBridge {
                     displayVaultName = nil
                 }
             }
+            workspacePresented = true
             interfaceBlocked = blocked
             clearHistoryPresentation()
             commandAvailability = nextCommands
@@ -1926,6 +1954,10 @@ class CoreBridge {
                 if withdrawal != KL_OK { result(failure(NativeCoreFailure(status: withdrawal))); return }
             }
             respondScopeWithdrawal(status, result)
+        case "retireWindowSource":
+            let withdraw = closeWithdrawal
+            closeWithdrawal = nil
+            result(withdraw?() ?? false)
         case "clearSensitiveClipboard":
             revokePrivacyContext()
             result(clearClipboard())

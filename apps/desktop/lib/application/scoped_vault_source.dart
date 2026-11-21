@@ -46,6 +46,8 @@ VaultEntryBinding bindScopedVaultEntry({
     confirmHost: () => services().revokeScopedVaultSessions(),
     readLockedRecovery: () => services().recoveryReadAccess,
   ),
+  retireDocumentForClose: () async =>
+      await services().workspaceWindow?.retireSourceForClose() == true,
   listen: null,
   dispose: null,
 );

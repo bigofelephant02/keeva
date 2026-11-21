@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <utility>
 #include <wtsapi32.h>
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
@@ -10,6 +11,46 @@
 #include "../../../../crates/vault_native/include/keeplune.h"
 
 namespace {
+using Value = flutter::EncodableValue;
+using CloseContext = std::tuple<std::string, int64_t, int64_t>;
+constexpr WPARAM kApprovedClose = 1;
+
+std::optional<CloseContext> ReadCloseContext(const Value* arguments) {
+  const auto* map = arguments ? std::get_if<flutter::EncodableMap>(arguments) : nullptr;
+  if (!map) return std::nullopt;
+  const auto selection = map->find(Value("selection"));
+  if (selection == map->end()) return std::nullopt;
+  const auto* source = std::get_if<std::string>(&selection->second);
+  if (!source && !selection->second.IsNull()) return std::nullopt;
+  const auto identifier = [map](const char* key) -> std::optional<int64_t> {
+    const auto entry = map->find(Value(key));
+    if (entry == map->end()) return std::nullopt;
+    if (entry->second.IsNull()) return 0;
+    const auto id = entry->second.TryGetLongValue();
+    return id && *id > 0 ? id : std::nullopt;
+  };
+  const auto handle = identifier("handle");
+  const auto epoch = identifier("epoch");
+  if (!handle || !epoch || (*handle == 0) != (*epoch == 0)) return std::nullopt;
+  return CloseContext{source ? *source : std::string(), *handle, *epoch};
+}
+
+bool CloseWindowsStartup(std::function<bool()>& clear) {
+  const auto dll = LoadLibraryExW(L"vault_native.dll", nullptr,
+      LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+  if (!dll) return false;
+  const auto close = reinterpret_cast<decltype(&kl_close_startup_window)>(
+      GetProcAddress(dll, "kl_close_startup_window"));
+  const bool approved = close && close(0, false, false, false,
+      [](void* context, uint32_t step) -> uint32_t {
+        if (step != KL_LOCK_CLIPBOARD) return KL_OK;
+        const auto& clear = *static_cast<const std::function<bool()>*>(context);
+        return clear && clear() ? KL_OK : KL_STORAGE_UNAVAILABLE;
+      }, &clear) == KL_OK;
+  FreeLibrary(dll);
+  return approved;
+}
+
 bool RetireWindowsSessions(std::function<bool()>& clear) {
   const auto dll = GetModuleHandleW(L"vault_native.dll");
   if (!dll) return clear && clear();
@@ -58,6 +99,13 @@ bool FlutterWindow::OnCreate() {
       &flutter::StandardMethodCodec::GetInstance());
   workspace_channel.SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() == "interfaceState") {
+      const auto context = ReadCloseContext(call.arguments());
+      if (!context) {
+        result->Error("invalid_window_context");
+        return;
+      }
+      if (close_context_ != context) ++close_generation_;
+      close_context_ = context;
       workspace_ready_ = true;
       result->Success(flutter::EncodableValue(true));
     } else if (call.method_name() == "applyAppearance") {
@@ -176,25 +224,29 @@ void FlutterWindow::PublishSystemLockReceipt() {
 }
 
 bool FlutterWindow::PostApprovedClose() {
-  if (close_approved_) return true;
-  close_waiting_for_clipboard_ = clipboard_events_ && clipboard_events_(WM_CLOSE, 0);
-  // A busy clipboard is retried by its existing timer. Retain the approval.
-  if (close_waiting_for_clipboard_) return true;
-  close_approved_ = PostMessageW(GetHandle(), WM_CLOSE, 0, 0) != FALSE;
-  return close_approved_;
+  if (close_approved_ == close_generation_) return true;
+  if (PostMessageW(GetHandle(), WM_CLOSE, kApprovedClose, 0) == FALSE) return false;
+  close_approved_ = close_generation_;
+  return true;
 }
 
 void FlutterWindow::RequestClose() {
-  if (close_pending_ || close_waiting_for_clipboard_) return;
+  if (close_pending_ || !close_context_) return;
+  const auto generation = close_generation_;
+  const auto& [selection, handle, epoch] = *close_context_;
   close_pending_ = true;
-  using Value = flutter::EncodableValue;
-  const auto finish = [this](bool approved) {
+  const auto finish = [this, generation](bool approved) {
     close_pending_ = false;
-    if (approved) PostApprovedClose();
+    if (approved && close_generation_ == generation) PostApprovedClose();
   };
   flutter::MethodChannel<Value> channel(flutter_controller_->engine()->messenger(),
       "dev.keeplune/window", &flutter::StandardMethodCodec::GetInstance());
-  channel.InvokeMethod("requestClose", std::make_unique<Value>(false),
+  channel.InvokeMethod("requestClose", std::make_unique<Value>(flutter::EncodableMap{
+          {Value("selection"), selection.empty() ? Value() : Value(selection)},
+          {Value("handle"), handle == 0 ? Value() : Value(handle)},
+          {Value("epoch"), epoch == 0 ? Value() : Value(epoch)},
+          {Value("conflictExit"), Value(false)},
+      }),
       std::make_unique<flutter::MethodResultFunctions<Value>>(
           [finish](const Value* response) {
             const auto* approved = response ? std::get_if<bool>(response) : nullptr;
@@ -209,7 +261,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (message != WM_CLOSE && clipboard_events_ && clipboard_events_(message, wparam)) {
-    if (message == WM_TIMER && close_waiting_for_clipboard_) PostApprovedClose();
     return 0;
   }
   if (message == WM_DESTROY && session_notifications_) {
@@ -221,13 +272,24 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         wparam == WTS_REMOTE_DISCONNECT || wparam == WTS_SESSION_LOGOFF)) ||
       (message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND) ||
       (message == WM_ENDSESSION && wparam != FALSE)) {
+    ++close_generation_;
     pending_lock_receipt_ = RetireWindowsSessions(revoke_clipboard_);
     PublishSystemLockReceipt();
   }
-  if (message == WM_CLOSE && flutter_controller_ && workspace_ready_ &&
-      !close_approved_) {
-    RequestClose();
-    return 0;
+  if (message == WM_CLOSE && flutter_controller_) {
+    if (!workspace_ready_) {
+      if (!CloseWindowsStartup(revoke_clipboard_)) {
+        MessageBoxW(hwnd, L"无法确认窗口已关闭，请重试。", L"Keelune", MB_OK | MB_ICONERROR);
+        return 0;
+      }
+    } else {
+      if (wparam != kApprovedClose) {
+        RequestClose();
+        return 0;
+      }
+      const auto approved = std::exchange(close_approved_, std::nullopt);
+      if (approved != close_generation_) return 0;
+    }
   }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {

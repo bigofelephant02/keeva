@@ -160,6 +160,8 @@ class SyntheticCore {
         }
         return true;
 
+      case 'retireWindowSource':
+        return true;
       case 'interfaceState':
         reportedInterface = args;
         return true;

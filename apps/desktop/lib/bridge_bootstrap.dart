@@ -1,19 +1,15 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 
-import 'platform/contracts.dart';
-
 /// Keeps all vault UI unmounted until the required service has initialized.
 class BridgeBootstrap extends StatefulWidget {
   const BridgeBootstrap({
     super.key,
     required this.initialize,
     required this.child,
-    this.window,
   });
   final Future<void> Function() initialize;
   final Widget child;
-  final WorkspaceWindow? window;
 
   @override
   State<BridgeBootstrap> createState() => _BridgeBootstrapState();
@@ -22,23 +18,11 @@ class BridgeBootstrap extends StatefulWidget {
 class _BridgeBootstrapState extends State<BridgeBootstrap> {
   bool ready = false, failed = false, unsupported = false;
   int attempt = 0;
-  void Function()? _detachWindowEvents;
 
   @override
   void initState() {
     super.initState();
-    // There is no editable vault until the workspace takes over this channel.
-    _detachWindowEvents = widget.window?.handleEvents(
-      onCloseRequested: (conflictExit, context) async =>
-          mounted && !conflictExit && context.selection == null && context.handle == null,
-    );
     start();
-  }
-
-  @override
-  void dispose() {
-    _detachWindowEvents?.call();
-    super.dispose();
   }
 
   Future<void> start() async {

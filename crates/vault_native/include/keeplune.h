@@ -269,6 +269,9 @@ uint32_t kl_scoped_selection_revoke(uint64_t ticket);
 enum { KL_DEPART_TERMINATE, KL_DEPART_RELEASE, KL_DEPART_WINDOW_CLOSE, KL_DEPART_RETRY };
 uint32_t kl_scoped_source_departure(uint64_t host, const uint8_t *selection, size_t len,
     uint32_t mode, KlWindowLockEffect effect, void *context, bool *notify);
+/* Startup close is eligible only before the workspace owns any work. */
+uint32_t kl_close_startup_window(uint64_t host, bool conflict_exit, bool workspace_presented,
+    bool has_source_or_candidate, KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_source_retire(uint64_t host, const uint8_t *selection, size_t len);
 uint32_t kl_scoped_source_retry_retirement(uint64_t host, const uint8_t *selection,
     size_t len, uint8_t platform_idle);

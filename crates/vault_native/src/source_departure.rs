@@ -245,6 +245,34 @@ pub unsafe extern "C" fn kl_scoped_source_departure(
     .unwrap_or(Status::Internal as u32)
 }
 
+/// Close an unmounted startup shell through the shared withdrawal workflow.
+///
+/// # Safety
+/// The callback and context follow the synchronous source departure contract.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_close_startup_window(
+    host: u64,
+    conflict_exit: bool,
+    workspace_presented: bool,
+    has_source_or_candidate: bool,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+) -> u32 {
+    if conflict_exit || workspace_presented || has_source_or_candidate {
+        return Status::InvalidArgument as u32;
+    }
+    #[cfg(windows)]
+    match crate::hosts().handles() {
+        Ok(handles) if handles.is_empty() => {}
+        Ok(_) => return Status::InvalidArgument as u32,
+        Err(error) => return Status::from(error) as u32,
+    }
+    let mut notify = false;
+    unsafe {
+        kl_scoped_source_departure(host, std::ptr::null(), 0, 2, effect, context, &mut notify)
+    }
+}
+
 // Host-only callers retain their ABI. They cannot acknowledge pending native grants.
 /// # Safety
 /// selection must be readable for len bytes unless len is zero.

@@ -6398,6 +6398,9 @@ fn wire__crate__api__prepare_window_close_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_window = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeWindowSelection>,
+            >>::sse_decode(&mut deserializer);
             let api_session =
                 <Option<crate::api::BridgeEditingSessionIdentity>>::sse_decode(&mut deserializer);
             let api_conflict_exit = <bool>::sse_decode(&mut deserializer);
@@ -6407,6 +6410,9 @@ fn wire__crate__api__prepare_window_close_impl(
             let api_save_submitted = decode_DartFn_Inputs__Output_bool_AnyhowException(
                 <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
             );
+            let api_retire_document = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
                 <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
             );
@@ -6414,11 +6420,32 @@ fn wire__crate__api__prepare_window_close_impl(
             move |context| async move {
                 transform_result_sse::<_, crate::api::BridgeReadError>(
                     (move || async move {
+                        let mut api_window_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_window,
+                                    0,
+                                    false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_window_guard =
+                                        Some(api_window.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_window_guard = api_window_guard.unwrap();
                         let output_ok = crate::api::prepare_window_close(
+                            &*api_window_guard,
                             api_session,
                             api_conflict_exit,
                             api_settle_interactions,
                             api_save_submitted,
+                            api_retire_document,
                             api_is_current,
                         )
                         .await?;

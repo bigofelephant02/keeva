@@ -27,7 +27,7 @@ scoped_file_access = [
 ]
 system_authentication = ["quickUnlockContext", "quickUnlockAction"]
 window_presentation = [
-  "windowActivity", "lock", "requestClose", "requestQuit",
+  "windowActivity", "lock", "requestClose", "requestQuit", "retireWindowSource",
   "showSettingsWindow", "snapshot", "interfaceState", "stateChanged", "flush",
   "f", "l", "light", "dark", "saveApplicationPreferences", "savePreferences",
   "applyPreferencesPresentation",

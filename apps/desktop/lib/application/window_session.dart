@@ -385,12 +385,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required bool Function() isWindowActive,
     required Future<bool> Function(bool Function() isCurrent) prepareClose,
     required Future<bool> Function(bool Function() isCurrent) saveSubmitted,
+    required Future<bool> Function() retireDocument,
   }) async {
     final closing = value;
     bool current() => !_disposed && isWindowActive() && identical(value, closing);
     final session = closing.session;
     try {
       return await prepareWindowClose(
+        window: _selection ??= BridgeWindowSelection(),
         session: session == null ? null : BridgeEditingSessionIdentity(
           host: BigInt.from(session.host),
           session: BigInt.from(session.handle),
@@ -399,9 +401,14 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         conflictExit: conflictExit,
         settleInteractions: () => prepareClose(current),
         saveSubmitted: () => saveSubmitted(current),
+        retireDocument: () async => current() && await retireDocument(),
         isCurrent: current,
       );
-    } on BridgeReadError {
+    } on BridgeReadError catch (error) {
+      if (error == BridgeReadError.retirementUnconfirmed && current()) {
+        _filename = null;
+        _clearSessionAndNavigation(revokePending: true);
+      }
       return false;
     }
   }

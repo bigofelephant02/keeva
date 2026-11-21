@@ -1416,6 +1416,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         },
         saveSubmitted: (current) =>
             mayLeave(selectionIsCurrent: current, reportFailure: true),
+        retireDocument: _vaultEntry.retireDocumentForClose,
       );
   }
 

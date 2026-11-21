@@ -253,6 +253,10 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
   @override
   Stream<WindowActivity> get inputActivity => _inputActivity.stream;
 
+  @override
+  Future<bool> retireSourceForClose() async =>
+      await _invokeWindow<bool>('retireWindowSource') == true;
+
   Future<T?> _invokeWindow<T>(String method, [Object? arguments]) async {
     try {
       return await channel.invokeMethod<T>(method, arguments);

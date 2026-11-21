@@ -81,6 +81,9 @@ VaultEntryBinding bindDocumentVaultEntry(VaultEntryUseCase entry) => (
       : null,
   quickUnlockContext: entry is DocumentVaults ? entry.quickUnlockContext : null,
   prepareCreation: () async => _bindDocumentVaultCreation(entry),
+  retireDocumentForClose: entry is DocumentVaults ? entry._retireForClose : () async {
+    return await entry.retire(retainSelection: false) == null;
+  },
   retirement: (
     retire: entry.retire,
     confirmHost: null,
@@ -537,12 +540,19 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
     }
   }
 
-  Future<PlatformException?> _retireWindow(bool retainSelection) async {
+  core.BridgeDocumentRetirement _beginRetirement(
+    bool retainSelection, {
+    Future<bool> Function(String)? release,
+  }) {
     _creation = null;
-    final retirement = _sourceOwner.retire(
+    return _sourceOwner.retire(
       retain: retainSelection, selection: selectedSource, hasClipboard: content.clipboard != null,
-      clear: _clearClipboard, release: _releaseRetired, releaseCreation: _releaseCreation,
+      clear: _clearClipboard, release: release ?? _releaseRetired, releaseCreation: _releaseCreation,
     );
+  }
+
+  Future<PlatformException?> _retireWindow(bool retainSelection) async {
+    final retirement = _beginRetirement(retainSelection);
     // Rust has already fenced every source and creation ticket synchronously.
     PlatformException? issue;
     try {
@@ -563,6 +573,22 @@ class DocumentVaults extends ChangeNotifier implements VaultEntryUseCase {
   Future<PlatformException?> retire({bool retainSelection = true}) {
     _clearOperationFeedback();
     return _retireWindow(retainSelection);
+  }
+
+  Future<bool> _retireForClose() async {
+    try {
+      await _beginRetirement(false, release: (selection) async {
+        try {
+          await files.release(selection);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }).confirmation();
+      return !_disposed;
+    } on core.BridgeReadError {
+      return false;
+    }
   }
 
   @override

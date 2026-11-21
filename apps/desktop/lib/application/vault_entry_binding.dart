@@ -14,6 +14,7 @@ typedef VaultEntryBinding = ({
   ReadQuickUnlockContext? quickUnlockContext,
   Future<VaultCreationFormSession?> Function() prepareCreation,
   VaultSessionRetirement retirement,
+  Future<bool> Function() retireDocumentForClose,
   void Function(VoidCallback)? listen,
   void Function(VoidCallback)? dispose,
 });

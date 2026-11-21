@@ -303,21 +303,32 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<bool> crateApiPrepareWindowClose({
+    required frb.BridgeWindowSelection window,
     frb.BridgeEditingSessionIdentity? session,
     required bool conflictExit,
     required FutureOr<bool> Function() settleInteractions,
     required FutureOr<bool> Function() saveSubmitted,
+    required FutureOr<bool> Function() retireDocument,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     if (!await isCurrent()) return false;
     if (conflictExit) {
-      if (session == null) return false;
-      return crateApiConsumeSaveConflictExit(
+      if (session == null || !crateApiConsumeSaveConflictExit(
         host: session.host, session: session.session, epoch: session.epoch,
-      );
+      )) return false;
+    } else if (!await settleInteractions() || !await isCurrent() ||
+        !await saveSubmitted()) {
+      return false;
     }
-    return await settleInteractions() && await isCurrent() &&
-        await saveSubmitted() && await isCurrent();
+    if (!await isCurrent()) return false;
+    final retired = await retireDocument();
+    if (!await isCurrent()) return false;
+    if (!retired) {
+      window.cancelAuthentication();
+      window.observe();
+      throw frb.BridgeReadError.retirementUnconfirmed;
+    }
+    return true;
   }
 
   @override
@@ -3736,7 +3747,11 @@ class SyntheticRustApi implements RustLibApi {
     var retired = actual == null || await release(actual);
     final different = actual != null && await isCurrent();
     if (ownsSelection) retired = await release(selection) && retired;
-    if (!retired) throw frb.BridgeReadError.retirementUnconfirmed;
+    if (!retired) {
+      window.cancelAuthentication();
+      window.observe();
+      throw frb.BridgeReadError.retirementUnconfirmed;
+    }
     return different
         ? frb.BridgeSourceReloadOutcome.differentSelection
         : frb.BridgeSourceReloadOutcome.notAdopted;

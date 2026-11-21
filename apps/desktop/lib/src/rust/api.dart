@@ -1695,16 +1695,20 @@ bool consumeSaveConflictExit({
 );
 
 Future<bool> prepareWindowClose({
+  required BridgeWindowSelection window,
   BridgeEditingSessionIdentity? session,
   required bool conflictExit,
   required FutureOr<bool> Function() settleInteractions,
   required FutureOr<bool> Function() saveSubmitted,
+  required FutureOr<bool> Function() retireDocument,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiPrepareWindowClose(
+  window: window,
   session: session,
   conflictExit: conflictExit,
   settleInteractions: settleInteractions,
   saveSubmitted: saveSubmitted,
+  retireDocument: retireDocument,
   isCurrent: isCurrent,
 );
 

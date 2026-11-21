@@ -7677,10 +7677,12 @@ pub fn consume_save_conflict_exit(
 }
 
 pub async fn prepare_window_close(
+    window: &BridgeWindowSelection,
     session: Option<BridgeEditingSessionIdentity>,
     conflict_exit: bool,
     settle_interactions: impl Fn() -> DartFnFuture<bool>,
     save_submitted: impl Fn() -> DartFnFuture<bool>,
+    retire_document: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
     if !is_current().await {
@@ -7690,12 +7692,25 @@ pub async fn prepare_window_close(
         let Some(session) = session else {
             return Ok(false);
         };
-        return consume_save_conflict_exit(session.host, session.session, session.epoch);
-    }
-    if !settle_interactions().await || !is_current().await {
+        if !consume_save_conflict_exit(session.host, session.session, session.epoch)? {
+            return Ok(false);
+        }
+    } else if !settle_interactions().await || !is_current().await || !save_submitted().await {
         return Ok(false);
     }
-    Ok(save_submitted().await && is_current().await)
+    if !is_current().await {
+        return Ok(false);
+    }
+    let retired = retire_document().await;
+    if !is_current().await {
+        return Ok(false);
+    }
+    if !retired {
+        window.cancel_authentication();
+        window.observe(None);
+        return Err(BridgeReadError::RetirementUnconfirmed);
+    }
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -7705,6 +7720,7 @@ fn window_close_preparation_does_not_save_after_interaction_revocation() {
 
     let current = Cell::new(true);
     let approved = futures::executor::block_on(prepare_window_close(
+        &BridgeWindowSelection::new(),
         None,
         false,
         || {
@@ -7712,9 +7728,33 @@ fn window_close_preparation_does_not_save_after_interaction_revocation() {
             Box::pin(ready(true))
         },
         || panic!("a retired close request cannot start a save"),
+        || panic!("a retired close request cannot withdraw the document"),
         || Box::pin(ready(current.get())),
     ));
     assert!(matches!(approved, Ok(false)));
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg(test)]
+#[test]
+fn window_close_preparation_requires_the_document_retirement_receipt() {
+    use std::{cell::Cell, future::ready};
+
+    let retired = Cell::new(false);
+    let approved = futures::executor::block_on(prepare_window_close(
+        &BridgeWindowSelection::new(),
+        None,
+        false,
+        || Box::pin(ready(true)),
+        || Box::pin(ready(true)),
+        || {
+            retired.set(true);
+            Box::pin(ready(false))
+        },
+        || Box::pin(ready(true)),
+    ));
+    assert!(retired.get());
+    assert!(matches!(approved, Err(BridgeReadError::RetirementUnconfirmed)));
 }
 
 #[allow(clippy::too_many_arguments)]

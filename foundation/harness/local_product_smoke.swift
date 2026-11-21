@@ -121,6 +121,12 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
     try check(kl_host_destroy(finalOwner) == KL_INVALID_HANDLE)
 
     // Hostless windows have distinct native owners and no common retry record.
+    try check(kl_close_startup_window(0, false, false, false, { _, _ in
+        UInt32(KL_OK)
+    }, nil) == KL_OK)
+    try check(kl_close_startup_window(0, false, true, false, { _, _ in
+        UInt32(KL_OK)
+    }, nil) == KL_INVALID_ARGUMENT)
     try check(kl_scoped_source_departure(0, nil, 0, UInt32(KL_DEPART_TERMINATE), { _, step in
         step == UInt32(KL_LOCK_RECOVERY_READ) ? UInt32(KL_INTERNAL) : UInt32(KL_OK)
     }, nil, &notify) == KL_INTERNAL)

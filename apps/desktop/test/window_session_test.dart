@@ -27,6 +27,7 @@ void main() {
       isWindowActive: () => true,
       prepareClose: (_) => preparation.future,
       saveSubmitted: (_) async => throw StateError('a stale close must not save'),
+      retireDocument: () async => throw StateError('a stale close must not retire'),
     );
     final operation = controller.value.operation;
     controller.publishSelection(const VaultLocation(
