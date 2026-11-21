@@ -82,8 +82,12 @@ impl AuthorizedFileProvider<'_> {
         self.inner.recover(name)
     }
 
-    pub fn read_for_retirement(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
+    pub fn read_with_pending_transaction(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
         self.inner.read_snapshot_checked(name, true, |_, _| Ok(()))
+    }
+
+    pub fn settle_observed(&self, name: &str, version: StorageVersion) -> Result<(), StorageError> {
+        self.inner.settle_observed(name, version)
     }
 
     pub fn settle_published(&self, name: &str, expected: &[u8]) -> Result<(), StorageError> {

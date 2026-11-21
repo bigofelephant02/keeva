@@ -124,6 +124,7 @@ pub trait WindowsTransaction: StorageProvider {
         expected: Option<StorageVersion>,
     ) -> Result<EncryptedSnapshot, StorageError>;
     fn recover(&self, name: &str) -> Result<Recovery, StorageError>;
+    fn settle_observed(&self, name: &str, version: StorageVersion) -> Result<(), StorageError>;
 }
 
 #[cfg(feature = "windows-transaction-probe")]
@@ -167,6 +168,10 @@ where
     }
     fn recover(&self, name: &str) -> Result<Recovery, StorageError> {
         Transaction::recover(self, name)
+    }
+
+    fn settle_observed(&self, name: &str, version: StorageVersion) -> Result<(), StorageError> {
+        Transaction::settle_observed(self, name, version)
     }
 
     fn commit_receipt(

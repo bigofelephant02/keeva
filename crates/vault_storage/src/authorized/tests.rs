@@ -291,7 +291,7 @@ fn retirement_settles_only_a_published_candidate_and_never_restores_a_missing_ta
         let target = dir.path().join(NAME);
         let intent = dir.path().join(Paths::authorized(NAME).unwrap().intent);
         assert!(intent.exists());
-        let observed = provider.read_for_retirement(NAME).unwrap().bytes;
+        let observed = provider.read_with_pending_transaction(NAME).unwrap().bytes;
         if remove_target {
             fs::remove_file(&target).unwrap();
             assert_eq!(provider.settle_published(NAME, &observed), Err(StorageError::ExternalModification));

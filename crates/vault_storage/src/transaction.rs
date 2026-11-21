@@ -471,6 +471,45 @@ impl<D: Directory> Transaction<D> {
         self.cleanup(&paths)
     }
 
+    /// Reconcile scratch files for an authenticated, still-present original.
+    /// The storage observation also fences replacements with identical bytes.
+    #[cfg(any(
+        all(unix, feature = "authorized-storage"),
+        all(windows, feature = "windows-transaction")
+    ))]
+    pub(crate) fn settle_observed(
+        &self,
+        name: &str,
+        version: StorageVersion,
+    ) -> Result<(), StorageError> {
+        let paths = self.directory.paths(name)?;
+        let _lock = self.directory.lock(&paths.lock)?;
+        let current = self
+            .directory
+            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
+            .ok_or(StorageError::ExternalModification)?;
+        if !self
+            .observed
+            .lock()
+            .map_err(|_| StorageError::Unavailable)?
+            .get(name)
+            .is_some_and(|(known, stamp)| *known == version && *stamp == current.stamp)
+        {
+            return Err(StorageError::ExternalModification);
+        }
+        for path in [&paths.intent, &paths.intent_new] {
+            if let Some(journal) = self.directory.load(path, JOURNAL_BYTES)? {
+                let intent = Intent::decode(&journal.bytes)?;
+                if intent.scope != paths.scope
+                    || (intent.old != Some(current.stamp.hash) && intent.new != current.stamp.hash)
+                {
+                    return Err(StorageError::Conflict);
+                }
+            }
+        }
+        self.cleanup(&paths)
+    }
+
     /// Repair just the name displaced by an interrupted Win32 publication.
     /// Keep the intent for the ordinary authenticated recovery to reconcile.
     #[cfg(all(windows, feature = "windows-transaction"))]

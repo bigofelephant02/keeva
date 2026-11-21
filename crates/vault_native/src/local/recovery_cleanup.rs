@@ -104,7 +104,7 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let original = unsafe { OriginalScope::borrow(v.borrowed())? };
     let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
     let file = original.bind_new(id, &call.reg.name)?;
-    let before = original.read_for_retirement(&file, &call.reg.name).map_err(storage)?;
+    let before = original.read_with_pending_transaction(&file, &call.reg.name).map_err(storage)?;
     call.reg
         .fence
         .host

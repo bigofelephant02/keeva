@@ -137,7 +137,7 @@ impl<'a> OriginalScope<'a> {
         Ok(())
     }
 
-    pub(super) fn read_for_retirement(
+    pub(super) fn read_with_pending_transaction(
         &self,
         file: &OriginalFile,
         name: &str,
@@ -145,7 +145,7 @@ impl<'a> OriginalScope<'a> {
         self.verify(file)?;
         match (&self.transport, file) {
             (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) => {
-                state.bind(*fd, &self.fence)?.read_for_retirement(name)
+                state.bind(*fd, &self.fence)?.read_with_pending_transaction(name)
             }
             _ => self.read(file, name),
         }
@@ -162,6 +162,22 @@ impl<'a> OriginalScope<'a> {
             (&self.transport, file)
         {
             state.bind(*fd, &self.fence)?.settle_published(name, expected)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn settle_observed(
+        &self,
+        file: &OriginalFile,
+        name: &str,
+        version: StorageVersion,
+        authority: &dyn NamespaceFence,
+    ) -> Result<(), StorageError> {
+        self.verify(file)?;
+        if let (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) =
+            (&self.transport, file)
+        {
+            state.bind(*fd, authority)?.settle_observed(name, version)?;
         }
         Ok(())
     }

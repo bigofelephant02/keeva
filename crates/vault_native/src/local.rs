@@ -1314,8 +1314,9 @@ pub unsafe extern "C" fn kl_local_recovery_retire_saved(
 
 /// # Safety
 /// Same credential/borrowed scope contract as bind/unlock. All outputs cleared.
-/// Called inside the typed restore scope. The C name is test-only.
-#[cfg_attr(any(test, feature = "legacy-write-harness"), unsafe(no_mangle))]
+/// Legacy harness entry into the shared restore implementation.
+#[cfg(any(test, feature = "legacy-write-harness"))]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_local_restore(
     host_handle: u64,
     source: u64,
@@ -1352,55 +1353,123 @@ pub unsafe extern "C" fn kl_local_restore(
         let creds = unsafe { read_unlock_credentials(flags, p, pl, k, kl)? };
         let name = unsafe { text(name, len, 255)? }.to_owned();
         let id = unsafe { identity(id)? };
-        let host = host(host_handle)?;
-        let original = unsafe { OriginalScope::borrow(vault)? };
-        let (rfd, rfence) = unsafe { scope(recovery)? };
-        let file = original.bind_new(id, &name)?;
-        let observed = original.read(&file, &name).map_err(storage)?;
-        let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
-        let blob = recovery
-            .bind(rfd, &rfence)
-            .map_err(storage)?
-            .read()
-            .map_err(storage)?;
-        let (token, binding) = host
-            .unlock_recovery_source(
-                &vault_kdbx::EditableKdbxCodec,
-                source,
-                id,
-                &blob,
-                &observed,
-                creds,
-            )
-            .map_err(Status::from)?;
-        match register(Context {
-            host_handle,
-            host: host.clone(),
-            token,
-            binding,
-            file,
-            recovery,
-            id,
-            name,
-        }) {
-            Ok((handle, cookie)) => unsafe {
-                token_out.write(KlSessionToken {
-                    handle: token.handle,
-                    epoch: token.epoch,
-                });
-                out.write(handle);
-                authority.write(cookie);
-            },
-            Err(error) => {
-                let _ = host.close_token(token);
-                let _ = host.save_revoke(binding);
-                let _ = host.save_abandon(binding);
-                return Err(error);
-            }
+        let (token, handle, cookie) = unsafe {
+            restore_scoped(host_handle, source, vault, recovery, name, id, creds, None)
+        }?;
+        unsafe {
+            token_out.write(KlSessionToken { handle: token.handle, epoch: token.epoch });
+            out.write(handle);
+            authority.write(cookie);
         }
         Ok(())
     })
 }
+
+struct RestoreSettlement<'a> {
+    platform: &'a Fence,
+    source: &'a crate::typed_unlock::SourceFence,
+    active: &'a std::sync::atomic::AtomicBool,
+    witness: vault_application::editing_authorization::EditingAuthorizationWitness,
+}
+
+impl RestoreSettlement<'_> {
+    fn require_active(&self) -> io::Result<()> {
+        self.platform.check_status(if self.active.load(Ordering::SeqCst) {
+            0
+        } else {
+            Status::StaleEpoch as u32
+        })
+    }
+}
+
+impl NamespaceFence for RestoreSettlement<'_> {
+    fn check(&self) -> io::Result<()> {
+        self.require_active()?;
+        if let Err(error) = self.source.host.check_editing_authorization_live(self.witness) {
+            self.platform.check_status(Status::from(error) as u32)?;
+        }
+        self.platform.check()
+    }
+
+    fn publish(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
+        match self.source.host.publish_editing_authorization(self.witness, || {
+            self.require_active()?;
+            self.platform.publish(operation)
+        }) {
+            Ok(result) => result,
+            Err(error) => self.platform.check_status(Status::from(error) as u32),
+        }
+    }
+
+    fn observe_io_error(&self, error: &io::Error) {
+        self.platform.observe_io_error(error);
+    }
+}
+
+unsafe fn restore_scoped(
+    owner: u64,
+    source: u64,
+    vault: KlLocalScope,
+    recovery: KlLocalScope,
+    name: String,
+    id: RecoveryId,
+    creds: vault_application::UnlockCredentials<'_>,
+    registration: Option<(&crate::typed_unlock::SourceFence, &std::sync::atomic::AtomicBool)>,
+) -> Result<(SessionToken, u64, u64), Status> {
+    let host = host(owner)?;
+    let original = unsafe { OriginalScope::borrow(vault)? };
+    let (rfd, rfence) = unsafe { scope(recovery)? };
+    let file = original.bind_new(id, &name)?;
+    let observed = if registration.is_some() {
+        original.read_with_pending_transaction(&file, &name)
+    } else {
+        original.read(&file, &name)
+    }.map_err(storage)?;
+    let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
+    let blob = recovery.bind(rfd, &rfence).map_err(storage)?.read().map_err(storage)?;
+    let publish = |(file, recovery, name), token, binding| {
+        let (handle, cookie) = register(Context {
+            host_handle: owner, host: host.clone(), token, binding, file, recovery, id, name,
+        })?;
+        Ok((token, handle, cookie))
+    };
+    if let Some((source, active)) = registration {
+        source.check(None)?;
+        if !active.load(Ordering::SeqCst) {
+            return Err(Status::StaleEpoch);
+        }
+        return host.resume_recovery_source(
+            &vault_kdbx::EditableKdbxCodec,
+            vault_application::save::RecoveryResume {
+                source: source.source,
+                epoch: source.epoch,
+                generation: source.generation,
+                id,
+                blob,
+                observed,
+            },
+            creds,
+            (file, recovery, name),
+            |(file, _, name), witness, version| {
+                let authority = RestoreSettlement { platform: &original.fence, source, active, witness };
+                let settled = original.settle_observed(file, name, version, &authority);
+                authority.require_active().map_err(|_| Status::StaleEpoch)?;
+                settled.map_err(|error| original.fence.error(storage(error)))
+            },
+            |capability, token, binding, _| publish(capability, token, binding),
+        );
+    }
+    // The legacy harness has no registered lease. It reads only a clean original.
+    let (token, binding) = host.unlock_recovery_source(
+        &vault_kdbx::EditableKdbxCodec, source, id, &blob, &observed, creds,
+    )?;
+    let result = publish((file, recovery, name), token, binding);
+    if result.is_err() {
+        let _ = host.discard_recovery_source(token, binding);
+    }
+    result
+}
+
 /// # Safety
 /// Explicit IO recovery under a fresh scoped grant. Never uses an old save fence.
 #[cfg(any(test, feature = "legacy-write-harness"))]

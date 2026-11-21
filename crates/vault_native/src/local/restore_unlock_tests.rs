@@ -216,6 +216,28 @@ fn recover(
 ) -> Result<BridgeRecoveryUnlock, BridgeRecoveryUnlockError> {
     crate::api::restore_vault(f.request.host_handle, source, reg, password.into())
 }
+
+#[test]
+fn typed_recovery_authenticates_before_clearing_original_transaction_scratch() {
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    let (f, source, _p, reg) = prepared();
+    let scratch = f.root.path().join("vault/.keeplune-transaction.new");
+    std::fs::write(&scratch, b"interrupted synthetic transaction").unwrap();
+    let original = f.bytes();
+    assert!(matches!(
+        recover(&f, source, reg, "incorrect"),
+        Err(BridgeRecoveryUnlockError::AuthenticationFailed)
+    ));
+    assert!(scratch.exists());
+    assert!(f.bytes() == original);
+    let restored = recover(&f, source, reg, PASSWORD).unwrap();
+    assert!(!scratch.exists());
+    assert!(f.bytes() == original);
+    assert_eq!(kl_restore_scope_unregister(restored.host, reg), 0);
+}
+
 #[test]
 fn typed_recovery_real_draft_password_bounds_and_exact_abandon() {
     let _gate = crate::ABI_TEST_GATE

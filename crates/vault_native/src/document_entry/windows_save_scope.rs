@@ -1,4 +1,6 @@
 use super::{open_checked_path, windows_publication::transaction_file_stamp};
+use crate::recovery_receipt::{self, Identity, Pending};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 fn open_registered_path(
     owner: u64,
@@ -101,10 +103,15 @@ pub(super) fn bind_selected_editing(
     Ok((binding, observed))
 }
 
-fn unlock_selected_recovery(
+fn unlock_selected_recovery<T>(
     scope: &RestoreRegistration,
+    host: &std::sync::Arc<vault_application::CoreHost>,
     credentials: vault_application::UnlockCredentials<'_>,
-) -> Result<(vault_application::SessionToken, u64), crate::Status> {
+    publish: impl FnOnce(
+        vault_application::SessionToken, u64,
+        vault_application::editing_authorization::EditingAuthorizationWitness,
+    ) -> Result<T, crate::Status>,
+) -> Result<T, crate::Status> {
     use crate::Status;
     let RestoreRegistration {
         owner,
@@ -129,49 +136,35 @@ fn unlock_selected_recovery(
     };
     let (draft, _) = vault_application::save::RecoveryBlob::read(&directory, &id.file_name())
         .map_err(crate::recovery_inspection::storage_status)?;
-    let host = crate::hosts().get(owner)?;
-    let (token, writer) = host.unlock_recovery_source(
+    let (generation, epoch) = scope.witness;
+    host.resume_recovery_source(
         &vault_kdbx::EditableKdbxCodec,
-        source,
-        id,
-        &draft,
-        &original,
-        credentials,
-    )?;
-    let cleanup = || -> Result<(), Status> {
-        let name = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or(Status::InvalidArgument)?;
-        let state = host.save_status(writer)?;
-        let (generation, epoch) = scope.witness;
-        let witness = host.prepare_editing_authorization(
-            token,
+        vault_application::save::RecoveryResume {
             source,
             epoch,
             generation,
-            state.revision,
-            Some((writer, state.authority)),
-        )?;
-        let _guard = scope
-            .publication
-            .begin_with(PublicationAuthority::Cleanup(
-                host.clone(),
-                witness,
-                scope.id,
-            ))
-            .map_err(crate::recovery_inspection::storage_status)?;
-        transaction
-            .recover(name)
-            .map_err(crate::recovery_inspection::storage_status)?;
-        Ok(())
-    };
-    if let Err(error) = cleanup() {
-        let _ = host.save_detach(writer);
-        let _ = crate::close_session_token_in(owner, &host, token);
-        return Err(error);
-    }
-    Ok((token, writer))
+            id,
+            blob: draft,
+            observed: original,
+        },
+        credentials,
+        (),
+        |_, witness, version| {
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or(Status::InvalidArgument)?;
+            let _guard = scope
+                .publication
+                .begin_with(PublicationAuthority::Cleanup(host.clone(), witness, scope.id))
+                .map_err(crate::recovery_inspection::storage_status)?;
+            transaction
+                .settle_observed(name, version)
+                .map_err(crate::recovery_inspection::storage_status)?;
+            Ok(())
+        },
+        |(), token, writer, witness| publish(token, writer, witness),
+    )
 }
 
 type SaveAuthority = (
@@ -875,7 +868,7 @@ pub(super) fn clear(owner: u64, source: Option<u64>) {
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .retain(|_, scope| {
-            scope.owner != owner || source.is_some_and(|source| scope.source != source)
+            scope.keep(scope.owner != owner || source.is_some_and(|source| scope.source != source))
         });
 }
 
@@ -928,7 +921,9 @@ fn restore_source_witness(
 
 struct RestoreRegistration {
     id: u64,
-    pending: std::sync::Mutex<Option<crate::api::BridgeRecoveryUnlock>>,
+    pending: Pending<()>,
+    active: AtomicBool,
+    operation: std::sync::Mutex<()>,
     editing: std::sync::Mutex<Option<crate::api::BridgeEditingAuthorization>>,
     witness: (u64, u64),
     owner: u64,
@@ -938,6 +933,23 @@ struct RestoreRegistration {
     app_data: std::path::PathBuf,
     publication: std::sync::Arc<ActivePublication>,
     transaction: std::sync::Arc<dyn vault_storage::windows_transaction::WindowsTransaction>,
+}
+
+impl RestoreRegistration {
+    fn keep(&self, keep: bool) -> bool {
+        if !keep {
+            self.active.store(false, Ordering::SeqCst);
+        }
+        keep
+    }
+
+    fn require_active(&self) -> Result<(), crate::Status> {
+        if self.active.load(Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err(crate::Status::StaleEpoch)
+        }
+    }
 }
 
 static RESTORES: std::sync::Mutex<
@@ -962,7 +974,9 @@ pub(crate) fn register_restore(
         id,
         std::sync::Arc::new(RestoreRegistration {
             id,
-            pending: Default::default(),
+            pending: Pending::default(),
+            active: AtomicBool::new(true),
+            operation: Default::default(),
             editing: Default::default(),
             witness,
             owner,
@@ -980,10 +994,9 @@ pub(crate) fn register_restore(
         .ok()
         .and_then(|current| restore_source_witness(&current, source).ok());
     if current != Some(witness) {
-        RESTORES
-            .lock()
-            .map_err(|_| crate::Status::Internal)?
-            .remove(&id);
+        if let Some(scope) = RESTORES.lock().map_err(|_| crate::Status::Internal)?.remove(&id) {
+            scope.keep(false);
+        }
         return Err(crate::Status::StaleEpoch);
     }
     Ok(id)
@@ -1002,50 +1015,46 @@ pub(crate) fn restore_from_request(
         .filter(|scope| scope.owner == owner && scope.source == source)
         .cloned()
         .ok_or(crate::Status::InvalidHandle)?;
+    let _operation = scope.operation.try_lock().map_err(|_| crate::Status::Conflict)?;
+    if scope.editing.lock().map_err(|_| crate::Status::Internal)?.is_some()
+        || scope.pending.contains(|_| true)?
+    {
+        return Err(crate::Status::Conflict);
+    }
     let host = crate::hosts().get(owner)?;
     if restore_source_witness(&host, source)? != scope.witness {
         return Err(crate::Status::StaleEpoch);
     }
-    let (token, writer) = unlock_selected_recovery(
+    unlock_selected_recovery(
         &scope,
+        &host,
         vault_application::UnlockCredentials {
             password: Some(password),
             keyfile: None,
         },
-    )?;
-    let receipt = (|| {
-        if restore_source_witness(&host, source)? != scope.witness {
-            return Err(crate::Status::StaleEpoch);
-        }
-        let receipt = crate::api::BridgeRecoveryUnlock {
-            host: owner,
-            source,
-            session_handle: token.handle,
-            epoch: token.epoch,
-            vault_name: host.vault_name(token)?,
-            writer,
-            authority: host.save_status(writer)?.authority,
-            registration,
-        };
-        let restores = RESTORES.lock().map_err(|_| crate::Status::Internal)?;
-        if !restores
-            .get(&registration)
-            .is_some_and(|current| std::sync::Arc::ptr_eq(current, &scope))
-        {
-            return Err(crate::Status::StaleEpoch);
-        }
-        let mut pending = scope.pending.lock().map_err(|_| crate::Status::Internal)?;
-        if pending.is_some() {
-            return Err(crate::Status::Conflict);
-        }
-        *pending = Some(receipt.clone());
-        Ok(receipt)
-    })();
-    if receipt.is_err() {
-        let _ = host.save_detach(writer);
-        let _ = crate::close_session_token_in(owner, &host, token);
-    }
-    receipt
+        |token, writer, witness| {
+            let authority = host.save_status(writer)?.authority;
+            let receipt = crate::api::BridgeRecoveryUnlock {
+                host: owner,
+                source,
+                session_handle: token.handle,
+                epoch: token.epoch,
+                vault_name: host.vault_name(token)?,
+                writer,
+                authority,
+                registration,
+            };
+            scope.pending.publish(
+                &host,
+                Identity { token, writer, authority },
+                writer,
+                witness,
+                (),
+                |_| scope.require_active(),
+            )?;
+            Ok(receipt)
+        },
+    )
 }
 
 pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<(), crate::Status> {
@@ -1055,35 +1064,23 @@ pub(crate) fn claim_restore(value: &crate::api::BridgeRecoveryUnlock) -> Result<
         handle: value.session_handle,
         epoch: value.epoch,
     };
-    host.session_revision(token)?;
-    if host.save_status(value.writer)?.authority != value.authority {
-        return Err(Status::StaleEpoch);
-    }
-    let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
-    let scope = restores
+    let scope = RESTORES
+        .lock()
+        .map_err(|_| Status::Internal)?
         .get(&value.registration)
+        .filter(|scope| scope.owner == value.host && scope.source == value.source)
+        .cloned()
         .ok_or(Status::StaleEpoch)?;
-    let pending = scope.pending.lock().map_err(|_| Status::Internal)?;
-    if !pending.as_ref().is_some_and(|receipt| {
-        receipt.host == value.host
-            && receipt.source == value.source
-            && receipt.session_handle == value.session_handle
-            && receipt.epoch == value.epoch
-            && receipt.writer == value.writer
-            && receipt.authority == value.authority
-    }) {
-        return Err(Status::StaleEpoch);
-    }
-    drop(pending);
-    let scope = restores
-        .remove(&value.registration)
-        .ok_or(Status::StaleEpoch)?;
-    drop(restores);
-    let result =
-        register_claimed_writer(&scope, &host, token, value.writer, value.authority, false);
+    let _operation = scope.operation.try_lock().map_err(|_| Status::Conflict)?;
+    let identity = Identity { token, writer: value.writer, authority: value.authority };
+    let receipt = scope.pending.claim(&host, identity, |_| scope.require_active())?;
+    scope.keep(false);
+    let result = (|| {
+        RESTORES.lock().map_err(|_| Status::Internal)?.remove(&value.registration);
+        register_claimed_writer(&scope, &host, token, receipt.binding, identity.authority, false)
+    })();
     if result.is_err() {
-        let _ = host.save_detach(value.writer);
-        let _ = crate::close_session_token_in(value.host, &host, token);
+        let _ = recovery_receipt::discard(&host, token, receipt.binding);
     }
     result
 }
@@ -1100,29 +1097,18 @@ pub(crate) fn abandon_restore(
         handle: session,
         epoch,
     };
-    let scope = {
+    let receipt = {
         let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
-        let id = restores
-            .iter()
-            .find_map(|(&id, scope)| {
-                let pending = scope.pending.lock().ok()?;
-                pending
-                    .as_ref()
-                    .filter(|value| {
-                        value.host == owner
-                            && value.session_handle == session
-                            && value.epoch == epoch
-                            && value.writer == writer
-                    })
-                    .map(|_| id)
-            })
-            .ok_or(Status::InvalidHandle)?;
-        restores.remove(&id).ok_or(Status::InvalidHandle)?
+        let id = restores.iter().find_map(|(&id, scope)| {
+            (scope.owner == owner && scope.pending.contains(|value| {
+                value.token == token && value.writer == writer
+            }).ok() == Some(true)).then_some(id)
+        }).ok_or(Status::InvalidHandle)?;
+        let scope = restores.remove(&id).ok_or(Status::InvalidHandle)?;
+        scope.keep(false);
+        scope.pending.withdraw().ok_or(Status::InvalidHandle)?
     };
-    let _ = host.save_detach(writer);
-    crate::close_session_token_in(owner, &host, token)?;
-    drop(scope);
-    Ok(())
+    recovery_receipt::discard(&host, receipt.identity.token, receipt.binding)
 }
 
 pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) {
@@ -1137,23 +1123,17 @@ pub(crate) fn clear_session(owner: u64, token: vault_application::SessionToken) 
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .retain(|_, scope| {
-            let pending = scope
-                .pending
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
+            let pending = scope.owner == owner
+                && scope.pending.contains(|value| value.token == token).unwrap_or(false);
             let editing = scope
                 .editing
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
-            !editing.as_ref().is_some_and(|value| {
+            scope.keep(!pending && !editing.as_ref().is_some_and(|value| {
                 value.host == owner
                     && value.session_handle == token.handle
                     && value.epoch == token.epoch
-            }) && !pending.as_ref().is_some_and(|value| {
-                value.host == owner
-                    && value.session_handle == token.handle
-                    && value.epoch == token.epoch
-            })
+            }))
         });
 }
 
@@ -1166,7 +1146,8 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
         .filter(|scope| scope.owner == owner)
         .cloned()
         .ok_or(Status::InvalidHandle)?;
-    let pending = scope.pending.lock().map_err(|_| Status::Internal)?.take();
+    scope.keep(false);
+    let pending = scope.pending.withdraw();
     let editing = scope.editing.lock().map_err(|_| Status::Internal)?.take();
     restores.remove(&id);
     drop(restores);
@@ -1190,12 +1171,7 @@ pub(crate) fn close_restore_registration(owner: u64, id: u64) -> Result<(), crat
     }
     if let Some(receipt) = pending {
         let host = crate::hosts().get(owner)?;
-        let token = vault_application::SessionToken {
-            handle: receipt.session_handle,
-            epoch: receipt.epoch,
-        };
-        let _ = host.save_detach(receipt.writer);
-        crate::close_session_token_in(owner, &host, token)?;
+        recovery_receipt::discard(&host, receipt.identity.token, receipt.binding)?;
     }
     Ok(())
 }
@@ -1399,6 +1375,10 @@ pub(crate) fn authorize_editing(
         .filter(|scope| scope.owner == owner && scope.source == source)
         .cloned()
         .ok_or(Status::InvalidHandle)?;
+    let _operation = scope.operation.try_lock().map_err(|_| Status::Conflict)?;
+    if scope.pending.contains(|_| true)? {
+        return Err(Status::Conflict);
+    }
     let host = crate::hosts().get(owner)?;
     if restore_source_witness(&host, source)? != scope.witness {
         return Err(Status::StaleEpoch);
@@ -1567,6 +1547,7 @@ pub(crate) fn confirm_editing(
         .get(&registration)
         .cloned()
         .ok_or(Status::InvalidHandle)?;
+    let _operation = scope.operation.try_lock().map_err(|_| Status::Conflict)?;
     let editing = scope.editing.lock().map_err(|_| Status::Internal)?;
     if !editing.as_ref().is_some_and(|value| {
         value.host == owner
@@ -1583,6 +1564,7 @@ pub(crate) fn confirm_editing(
     }
     let reused = editing.as_ref().is_some_and(|value| value.reused_writer);
     drop(editing);
+    scope.keep(false);
     restores.remove(&registration);
     drop(restores);
     let result = register_claimed_writer(&scope, &host, token, writer, authority, reused);
@@ -1651,7 +1633,7 @@ pub(crate) fn abandon_editing(
         })?;
         let mut restores = RESTORES.lock().map_err(|_| Status::Internal)?;
         restores.retain(|_, scope| {
-            !scope
+            scope.keep(!scope
                 .editing
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
@@ -1662,7 +1644,7 @@ pub(crate) fn abandon_editing(
                         && receipt.epoch == token.epoch
                         && receipt.writer == writer
                         && receipt.authority == authority
-                })
+                }))
         });
     } else {
         clear_session(owner, token);

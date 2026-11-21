@@ -3,6 +3,16 @@ use super::*;
 use crate::byte_budget::{ByteBudget, ByteReservation};
 use std::sync::{Arc, OnceLock};
 
+#[cfg(feature = "local-write")]
+pub struct RecoveryResume {
+    pub source: u64,
+    pub epoch: u64,
+    pub generation: u64,
+    pub id: RecoveryId,
+    pub blob: RecoveryBlob,
+    pub observed: EncryptedSnapshot,
+}
+
 const HEADER: usize = 152;
 pub const MAX_RECOVERY_CIPHERTEXT: usize = MAX_SNAPSHOT_BYTES - HEADER;
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -380,6 +390,51 @@ impl CoreHost {
             ))
         })
     }
+    /// Authenticate a draft, settle the selected file through the supplied
+    /// capability, then publish a provisional receipt. The Rust session owns
+    /// cleanup until publication succeeds.
+    #[cfg(feature = "local-write")]
+    pub fn resume_recovery_source<P, T, E: From<CoreError>>(
+        &self,
+        codec: &dyn crate::VaultCodec,
+        request: RecoveryResume,
+        credentials: UnlockCredentials<'_>,
+        capability: P,
+        settle: impl FnOnce(
+            &P, crate::editing_authorization::EditingAuthorizationWitness, StorageVersion,
+        ) -> Result<(), E>,
+        publish: impl FnOnce(
+            P, SessionToken, u64, crate::editing_authorization::EditingAuthorizationWitness,
+        ) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let RecoveryResume { source, epoch, generation, id, blob, observed } = request;
+        let (token, binding) = self.unlock_recovery_source_at(
+            codec, source, id, &blob, &observed, credentials, Some((epoch, generation)),
+        )?;
+        let version = observed.version;
+        drop(observed);
+        drop(blob);
+        let result = (|| {
+            let state = self.save_status(binding)?;
+            let witness = self.prepare_editing_authorization(
+                token, source, epoch, generation, state.revision, Some((binding, state.authority)),
+            )?;
+            settle(&capability, witness, version)?;
+            self.check_editing_authorization_live(witness)?;
+            publish(capability, token, binding, witness)
+        })();
+        if result.is_err() {
+            let _ = self.discard_recovery_source(token, binding);
+        }
+        result
+    }
+
+    #[cfg(feature = "local-write")]
+    pub fn discard_recovery_source(&self, token: SessionToken, binding: u64) -> Result<(), CoreError> {
+        let _ = self.save_detach(binding);
+        self.close_token(token)
+    }
+
     /// Explicitly reopen an unsaved encrypted draft using fresh credentials and
     /// freshly observed original bytes. Source epoch and global generation fence
     /// the entire decrypt, not just a later attachment. Already-saved or external
@@ -394,6 +449,20 @@ impl CoreHost {
         observed: &EncryptedSnapshot,
         credentials: UnlockCredentials<'_>,
     ) -> Result<(SessionToken, u64), CoreError> {
+        self.unlock_recovery_source_at(codec, source, id, blob, observed, credentials, None)
+    }
+
+    #[cfg(feature = "local-write")]
+    fn unlock_recovery_source_at(
+        &self,
+        codec: &dyn crate::VaultCodec,
+        source: u64,
+        id: RecoveryId,
+        blob: &RecoveryBlob,
+        observed: &EncryptedSnapshot,
+        credentials: UnlockCredentials<'_>,
+        expected: Option<(u64, u64)>,
+    ) -> Result<(SessionToken, u64), CoreError> {
         let permit = self.begin_unlock()?;
         if blob.disposition(id, &observed.bytes) != Ok(RecoveryDisposition::Unsaved)
             || observed.version.0 == 0
@@ -403,6 +472,11 @@ impl CoreHost {
         let (epoch, provider) = {
             let state = self.state()?;
             let current = state.sources.get(&source).ok_or(CoreError::InvalidHandle)?;
+            if expected.is_some_and(|expected| expected != (current.epoch, state.generation))
+                || state.generation != permit.generation
+            {
+                return Err(CoreError::StaleEpoch);
+            }
             if !current.has_snapshot
                 || current.pending.is_some()
                 || state.recovery_retirements.contains_key(&source)

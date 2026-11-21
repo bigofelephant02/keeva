@@ -3,7 +3,7 @@ use super::*;
 use crate::api::{
     BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge,
 };
-use crate::typed_unlock::SourceFence;
+use crate::{recovery_receipt::{self, Identity, Pending, Receipt}, typed_unlock::SourceFence};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -25,14 +25,8 @@ impl Drop for OwnedPort {
         unsafe { self.0.release.expect("validated provider")(self.0.context) }
     }
 }
-struct PendingRestore {
-    context: Arc<Context>,
-    writer: u64,
-    authority: u64,
-    witness: vault_application::editing_authorization::EditingAuthorizationWitness,
-}
 struct Registration {
-    pending_restore: Mutex<Option<PendingRestore>>,
+    pending_restore: Pending<Arc<Context>>,
     pending_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     confirmed_authorization: Mutex<Option<editing_authorization::PendingAuthorization>>,
     fence: SourceFence,
@@ -63,40 +57,38 @@ pub(super) fn clear(owner: Option<u64>) {
         withdraw(&r);
     }
 }
-fn cleanup_owned(p: PendingRestore) {
-    // Token and writer handles are globally unique; a later epoch cannot be
-    // closed by this exact receipt. Retained Context supports lost-reply cleanup
-    // even after a transport context was independently removed.
-    let _ = p.context.host.close_token(p.context.token);
+fn cleanup_owned(p: Receipt<Arc<Context>>) {
+    // The retained native context identifies resources even when the bridge
+    // lost the reply or another lifecycle path removed its writer.
+    let _ = recovery_receipt::discard(&p.platform.host, p.identity.token, p.binding);
     let removed = {
         let mut contexts = CONTEXTS.lock().unwrap_or_else(|p| p.into_inner());
         if contexts
-            .get(&p.writer)
-            .is_some_and(|c| Arc::ptr_eq(c, &p.context))
+            .get(&p.identity.writer)
+            .is_some_and(|c| Arc::ptr_eq(c, &p.platform))
         {
-            contexts.remove(&p.writer)
+            contexts.remove(&p.identity.writer)
         } else {
             None
         }
     };
-    platform_save_port::remove_writer(p.writer);
-    let _ = p
-        .context
-        .host
-        .save_revoke_authority(p.context.binding, p.authority);
-    let _ = p.context.host.save_abandon(p.context.binding);
+    platform_save_port::remove_writer(p.identity.writer);
     drop(removed);
 }
 fn withdraw(r: &Registration) {
-    let pending = r
-        .pending_restore
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .take();
-    if let Some(pending) = pending {
+    if let Some(pending) = r.pending_restore.withdraw() {
         cleanup_owned(pending);
     }
     editing_authorization::withdraw(r);
+}
+fn check_receipt_context(r: &Registration, writer: u64, c: &Arc<Context>) -> Result<(), Status> {
+    if !r.active.load(Ordering::SeqCst)
+        || !Arc::ptr_eq(&hosts().get(r.fence.owner)?, &r.fence.host)
+        || !Arc::ptr_eq(&context(r.fence.owner, writer)?, c)
+    {
+        return Err(Status::StaleEpoch);
+    }
+    Ok(())
 }
 fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), Status> {
     let c = context(r.fence.owner, value.writer)?;
@@ -122,27 +114,14 @@ fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), St
             Some((c.binding, value.authority)),
         )
         .map_err(Status::from)?;
-    let mut pending = r.pending_restore.lock().map_err(|_| Status::Internal)?;
-    if pending.is_some() {
-        return Err(Status::Conflict);
-    }
-    r.fence.host
-        .publish_live_editing_authorization(witness, || {
-            if !r.active.load(Ordering::SeqCst)
-                || !Arc::ptr_eq(&hosts().get(r.fence.owner).map_err(Status::from)?, &r.fence.host)
-                || !Arc::ptr_eq(&context(r.fence.owner, value.writer)?, &c)
-            {
-                return Err(Status::StaleEpoch);
-            }
-            *pending = Some(PendingRestore {
-                context: c.clone(),
-                writer: value.writer,
-                authority: value.authority,
-                witness,
-            });
-            Ok(())
-        })
-        .map_err(Status::from)?
+    r.pending_restore.publish(
+        &r.fence.host,
+        Identity { token: c.token, writer: value.writer, authority: value.authority },
+        c.binding,
+        witness,
+        c,
+        |context| check_receipt_context(r, value.writer, context),
+    )
 }
 fn validate(r: &Registration) -> Result<(), Status> {
     if !r.active.load(Ordering::SeqCst) {
@@ -206,7 +185,7 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         })?;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
-            pending_restore: Mutex::new(None),
+            pending_restore: Pending::default(),
             pending_authorization: Mutex::new(None),
             confirmed_authorization: Mutex::new(None),
             fence,
@@ -282,32 +261,18 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
         let result = (|| {
             validate(call.reg)?;
             let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
-            let original = unsafe { OriginalScope::borrow(vault)? };
-            let file = original.bind_new(id, &call.reg.name)?;
-            original.recover(&file, &call.reg.name).map_err(storage)?;
-            validate(call.reg)?;
-            let mut token = KlSessionToken::default();
-            let mut writer = 0;
-            let mut authority = 0;
-            raw_status(unsafe {
-                kl_local_restore(
+            let (token, writer, authority) = unsafe {
+                restore_scoped(
                     call.reg.fence.owner,
                     call.reg.fence.source,
                     vault,
                     recovery,
-                    call.reg.name.as_ptr(),
-                    call.reg.name.len(),
-                    call.reg.id.as_ptr(),
-                    call.password.as_ptr(),
-                    call.password.len(),
-                    std::ptr::null(),
-                    0,
-                    1,
-                    &mut token,
-                    &mut writer,
-                    &mut authority,
+                    call.reg.name.clone(),
+                    id,
+                    vault_application::UnlockCredentials { password: Some(call.password), keyfile: None },
+                    Some((&call.reg.fence, &call.reg.active)),
                 )
-            })?;
+            }?;
             let mut value = BridgeRecoveryUnlock {
                 host: call.reg.fence.owner,
                 source: call.reg.fence.source,
@@ -364,12 +329,7 @@ pub(crate) fn restore(
             return Err(Status::InvalidHandle);
         }
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        if reg
-            .pending_restore
-            .lock()
-            .map_err(|_| Status::Internal)?
-            .is_some()
-        {
+        if reg.pending_restore.contains(|_| true)? {
             return Err(Status::Conflict);
         }
         let call = Invocation {
@@ -447,32 +407,12 @@ pub extern "C" fn kl_restore_scope_unlock_claim(
             return Err(Status::InvalidHandle);
         }
         let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        let mut pending = reg.pending_restore.lock().map_err(|_| Status::Internal)?;
-        let p = pending.as_ref().ok_or(Status::NotFound)?;
-        if p.writer != writer
-            || p.authority != authority
-            || p.context.token
-                != (SessionToken {
-                    handle: token.handle,
-                    epoch: token.epoch,
-                })
-        {
-            return Err(Status::StaleEpoch);
-        }
-        let witness = p.witness;
-        let c = p.context.clone();
-        reg.fence.host
-            .publish_live_editing_authorization(witness, || {
-                if !reg.active.load(Ordering::SeqCst)
-                    || !Arc::ptr_eq(&hosts().get(owner).map_err(Status::from)?, &reg.fence.host)
-                    || !Arc::ptr_eq(&context(owner, writer)?, &c)
-                {
-                    return Err(Status::StaleEpoch);
-                }
-                pending.take();
-                Ok(())
-            })
-            .map_err(Status::from)?
+        reg.pending_restore.claim(
+            &reg.fence.host,
+            Identity { token: SessionToken { handle: token.handle, epoch: token.epoch }, writer, authority },
+            |context| check_receipt_context(&reg, writer, context),
+        )?;
+        Ok(())
     })
 }
 pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Result<(), Status> {

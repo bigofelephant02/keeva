@@ -31,6 +31,8 @@ mod recovery_cleanup_flow;
 mod recovery_directory;
 #[cfg(any(windows, all(unix, feature = "local-product")))]
 mod recovery_inspection;
+#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+mod recovery_receipt;
 #[cfg(windows)]
 mod windows_attachment;
 #[cfg(windows)]
