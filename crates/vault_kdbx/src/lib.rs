@@ -892,7 +892,7 @@ mod tests {
             group.name = "Child".into();
             group.tags = vec!["group-tag".into(), "shared".into()];
             let mut entry = group.add_entry();
-            entry.tags = vec!["direct".into(), "shared".into()];
+            entry.tags = vec!["direct".into(), String::new(), "shared".into()];
             entry.tags.extend(std::iter::repeat_n(
                 "shared".to_owned(),
                 vault_domain::input_policy::MAX_ENTRY_TAGS,
@@ -916,8 +916,9 @@ mod tests {
         assert_eq!(document.entry_tags(&entry_id).unwrap(), ["direct", "shared"]);
         assert_eq!(
             document.selected_entry(&entry_id).unwrap().tags.len(),
-            vault_domain::input_policy::MAX_ENTRY_TAGS + 2,
+            vault_domain::input_policy::MAX_ENTRY_TAGS + 3,
         );
+        assert!(document.selected_entry(&entry_id).unwrap().tags[1].is_empty());
         assert_eq!(document.tag_catalog().unwrap(), ["direct", "shared"]);
         for tag in ["direct", "shared"] {
             assert_eq!(document.entries_by_tag(tag, None, 0, 10).unwrap().0, 1);

@@ -121,7 +121,11 @@ pub fn project_entry_tags(stored: &[String]) -> Result<Vec<String>, CoreError> {
     let mut seen = std::collections::HashSet::new();
     let mut tags = Vec::new();
     for tag in stored {
-        if tag.is_empty() || tag.len() > MAX_TAG_BYTES {
+        // Legacy delimiters can produce empty segments. They have no tag identity.
+        if tag.is_empty() {
+            continue;
+        }
+        if tag.len() > MAX_TAG_BYTES {
             return Err(CoreError::ResourceLimit);
         }
         if seen.insert(tag.as_str()) {
