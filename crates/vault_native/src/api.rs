@@ -3502,6 +3502,9 @@ pub async fn prepare_recycle_action(
             if !is_current().await {
                 return Ok(None);
             }
+            if clean_revision()? != revision {
+                return Err(PlanError::Conflict);
+            }
             let choice = choose(revision).await;
             if !is_current().await {
                 return Ok(None);
@@ -3793,6 +3796,38 @@ mod tests {
             }
             crate::destroy_host(owner).unwrap();
         }
+    }
+
+    #[test]
+    fn recycle_planning_skips_destination_picker_after_lock_during_observation() {
+        use super::{BridgeRecycleAction, BridgeRecyclePlanError};
+        use std::cell::Cell;
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let observations = Cell::new(0);
+        let result = futures::executor::block_on(super::prepare_recycle_action(
+            owner,
+            token.handle,
+            token.epoch,
+            0,
+            BridgeRecycleAction::Restore,
+            Some("synthetic-recycled".into()),
+            false,
+            false,
+            |_| panic!("a locked vault must not request a destination"),
+            || {
+                observations.set(observations.get() + 1);
+                if observations.get() == 2 {
+                    host.lock(token.handle).unwrap();
+                }
+                Box::pin(std::future::ready(true))
+            },
+        ));
+        assert_eq!(observations.get(), 2);
+        assert!(matches!(result, Err(BridgeRecyclePlanError::Stale)));
+        crate::destroy_host(owner).unwrap();
     }
 
     #[test]

@@ -26,6 +26,7 @@ Future<core.BridgeRecycleActionPlan?> prepareRecyclePlan({
       trashOnly: trashOnly,
       isCurrent: isCurrent,
       choose: (revision) async {
+        if (!isCurrent()) return null;
         try { return await choose(revision.toInt()); } catch (issue) { callbackError = issue; return null; }
       },
     );
