@@ -137,16 +137,7 @@ pub(crate) fn export(
         },
     )
     .map_err(|error| match error {
-        ExportError::Core(error) => match Status::from(error) {
-            Status::InvalidArgument => Error::InvalidArgument,
-            Status::InvalidHandle => Error::InvalidHandle,
-            Status::Locked => Error::Locked,
-            Status::StaleEpoch => Error::StaleEpoch,
-            Status::Conflict => Error::Conflict,
-            Status::NotFound => Error::NotFound,
-            Status::ResourceLimit => Error::ResourceLimit,
-            _ => Error::Internal,
-        },
+        ExportError::Core(error) => error.into(),
         ExportError::Storage(error) => match error {
             StorageError::InvalidLocator => Error::InvalidArgument,
             StorageError::Conflict => Error::Conflict,

@@ -4961,6 +4961,21 @@ pub enum BridgeAttachmentExportError {
     CommitUncertain,
     Internal,
 }
+impl From<vault_domain::CoreError> for BridgeAttachmentExportError {
+    fn from(error: vault_domain::CoreError) -> Self {
+        use vault_domain::CoreError;
+        match error {
+            CoreError::InvalidArgument => Self::InvalidArgument,
+            CoreError::InvalidHandle => Self::InvalidHandle,
+            CoreError::Locked => Self::Locked,
+            CoreError::StaleEpoch => Self::StaleEpoch,
+            CoreError::Conflict => Self::Conflict,
+            CoreError::NotFound => Self::NotFound,
+            CoreError::ResourceLimit => Self::ResourceLimit,
+            _ => Self::Internal,
+        }
+    }
+}
 pub struct BridgeAttachmentExportResult {
     pub host: u64,
     pub session_handle: u64,
@@ -7150,6 +7165,15 @@ pub async fn run_attachment_export(
         if !is_current().await {
             return Err(E::StaleEpoch);
         }
+        crate::hosts().get(host)?.check_attachment_export(
+            vault_application::SessionToken {
+                handle: session,
+                epoch,
+            },
+            &entry_id,
+            &attachment_name,
+            revision,
+        )?;
         let Some(scope) = open().await else {
             return if is_current().await {
                 Ok(false)

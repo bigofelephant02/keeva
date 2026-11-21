@@ -70,6 +70,13 @@ fn is_text_name(name: &str) -> bool {
     )
 }
 
+fn check_export_identity(id: &str, name: &str) -> Result<(), CoreError> {
+    if id.len() > 256 || name.len() > 4096 {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 fn check_attachment_page(
     total: u64,
     offset: u64,
@@ -154,6 +161,23 @@ impl CoreHost {
         })
     }
 
+    /// Check the source without disclosing contents or borrowing an output scope.
+    pub fn check_attachment_export(
+        &self,
+        token: SessionToken,
+        id: &str,
+        name: &str,
+        expected_revision: u64,
+    ) -> Result<(), CoreError> {
+        check_export_identity(id, name)?;
+        self.query_document(token, |model, revision| {
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
+            model.attachment_bytes(id, name).map(|_| ())
+        })
+    }
+
     pub fn export_attachment(
         &self,
         token: SessionToken,
@@ -162,9 +186,7 @@ impl CoreHost {
         revision: u64,
         destination: &dyn AttachmentExport,
     ) -> Result<(), ExportError> {
-        if id.len() > 256 || name.len() > 4096 {
-            return Err(CoreError::InvalidArgument.into());
-        }
+        check_export_identity(id, name)?;
         let document = self.document(token)?;
         let model = document.lock().map_err(|_| CoreError::Internal)?;
         let publication = AttachmentPublication {

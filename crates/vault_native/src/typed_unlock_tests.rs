@@ -9,14 +9,19 @@ struct Fixture {
     host: Arc<CoreHost>,
     source: u64,
     bytes: Vec<u8>,
+    entry_id: String,
 }
 impl Fixture {
     fn new(password: &str) -> Self {
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
-        db.root_mut()
-            .add_entry()
-            .set_unprotected("Title", "synthetic unlock entry");
+        let entry_id = {
+            let mut root = db.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected("Title", "synthetic unlock entry");
+            entry.add_attachment("synthetic.bin", keepass::db::Value::Unprotected(vec![1]));
+            entry.id().uuid().to_string()
+        };
         let mut bytes = Vec::new();
         db.save(
             &mut bytes,
@@ -33,6 +38,7 @@ impl Fixture {
             host,
             source,
             bytes,
+            entry_id,
         }
     }
     fn unlock(
@@ -651,12 +657,15 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
 #[test]
 fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
     use crate::api::BridgeAttachmentExportError;
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", false).unwrap();
     let live = std::sync::atomic::AtomicBool::new(true);
     let result = ready_future(crate::api::run_attachment_export(
-        1,
-        2,
-        3,
-        "synthetic-entry".into(),
+        f.owner,
+        session.session_handle,
+        session.epoch,
+        f.entry_id.clone(),
         "synthetic.bin".into(),
         0,
         || {
@@ -673,6 +682,35 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
         result,
         Err(BridgeAttachmentExportError::StaleEpoch)
     ));
+    assert!(!live.load(Ordering::SeqCst));
+}
+
+#[test]
+fn invalid_export_source_never_opens_the_destination_picker() {
+    use crate::api::BridgeAttachmentExportError as Error;
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", false).unwrap();
+    let run = |name: &str, revision| {
+        ready_future(crate::api::run_attachment_export(
+            f.owner,
+            session.session_handle,
+            session.epoch,
+            f.entry_id.clone(),
+            name.into(),
+            revision,
+            || panic!("an invalid source must not open a destination"),
+            || panic!("no destination was acquired"),
+            || Box::pin(async { true }),
+        ))
+    };
+    assert_eq!(run("synthetic.bin", 1), Err(Error::Conflict));
+    assert_eq!(run("absent.bin", 0), Err(Error::NotFound));
+    f.host.lock(session.session_handle).unwrap();
+    assert!(matches!(
+        run("synthetic.bin", 0),
+        Err(Error::Locked | Error::StaleEpoch)
+    ));
 }
 
 #[test]
@@ -687,7 +725,7 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
         f.owner,
         session.session_handle,
         session.epoch,
-        "synthetic-entry".into(),
+        f.entry_id.clone(),
         "synthetic.bin".into(),
         0,
         || {
@@ -718,7 +756,7 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
         f.owner,
         session.session_handle,
         session.epoch,
-        "synthetic-entry".into(),
+        f.entry_id.clone(),
         "synthetic.bin".into(),
         0,
         || {
