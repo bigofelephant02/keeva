@@ -645,6 +645,14 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
     })
 }
 
+#[cfg(windows)]
+fn retire_windows_grants(handle: u64) {
+    creation_flow::clear(Some(handle));
+    windows_creation::clear(handle);
+    windows_recovery::clear(handle);
+    windows_attachment::clear(handle);
+}
+
 fn retire_host_capabilities(handle: u64) {
     recent_vaults::forget_title_source(handle);
     #[cfg(all(unix, feature = "local-product"))]
@@ -653,13 +661,7 @@ fn retire_host_capabilities(handle: u64) {
     #[cfg(windows)]
     document_entry::clear_paths(handle);
     #[cfg(windows)]
-    creation_flow::clear(Some(handle));
-    #[cfg(windows)]
-    windows_creation::clear(handle);
-    #[cfg(windows)]
-    windows_recovery::clear(handle);
-    #[cfg(windows)]
-    windows_attachment::clear(handle);
+    retire_windows_grants(handle);
     protected_keychain::registration::clear(Some(handle), None, true);
     #[cfg(any(
         all(unix, feature = "local-product"),
@@ -723,6 +725,11 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         let result = {
             let result = host(handle).and_then(|host| host.lock_all().map_err(Status::from));
             attachment_handoff::revoke(handle, None);
+            #[cfg(windows)]
+            {
+                document_entry::clear_paths(handle);
+                retire_windows_grants(handle);
+            }
             result
         };
         protected_keychain::registration::clear(Some(handle), None, true);
@@ -760,10 +767,7 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         {
             #[cfg(any(test, feature = "windows-local-write"))]
             document_entry::clear_save_registrations(handle);
-            windows_creation::clear(handle);
-            windows_recovery::clear(handle);
-            windows_attachment::clear(handle);
-            creation_flow::clear(Some(handle));
+            retire_windows_grants(handle);
         }
         result
     };
