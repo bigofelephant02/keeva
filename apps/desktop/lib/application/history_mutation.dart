@@ -28,6 +28,10 @@ class HistoryMutation {
       error: error,
       retryBlocked: retryBlocked,
     );
+    HistoryRestoreSaveResult unconfirmed() {
+      onUnconfirmed?.call();
+      return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
+    }
 
     if (!isCurrent()) return failed();
     try {
@@ -41,15 +45,13 @@ class HistoryMutation {
       if (saved) {
         return const HistoryRestoreSaveResult(saved: true, staged: true);
       }
+      if (receipt.retryBlocked) return unconfirmed();
       return failed(staged ? '修改已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试');
     } on UnimplementedError {
       rethrow;
     } on PlatformException catch (error) {
       if (!isCurrent()) return failed();
-      if (receipt.retryBlocked) {
-        onUnconfirmed?.call();
-        return failed('无法确认历史修改结果，请关闭后重新打开密码库核对', true);
-      }
+      if (receipt.retryBlocked) return unconfirmed();
       if (classifyMutationFailure(accepted: staged, code: error.code) ==
           BridgeMutationFailureKind.sourceConflict) {
         onConflict();
