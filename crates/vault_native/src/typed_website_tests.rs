@@ -104,6 +104,28 @@ fn gate() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|p| p.into_inner())
 }
 #[test]
+fn native_launch_receives_a_canonical_scheme_and_preserves_the_path() {
+    unsafe extern "C" fn check_address(
+        _: *mut c_void, bytes: *const u8, length: usize, _: u64,
+    ) -> u32 {
+        let address = unsafe { std::slice::from_raw_parts(bytes, length) };
+        if address == b"https://synthetic.invalid/MixedCase" {
+            crate::Status::Ok as u32
+        } else {
+            crate::Status::InvalidArgument as u32
+        }
+    }
+
+    let _gate = gate();
+    let f = Fixture::new("  HtTpS://synthetic.invalid/MixedCase  ");
+    let launch = f.prepare().unwrap();
+    let result = unsafe {
+        consume(f.owner, f.token, launch.launch_token, check_address, std::ptr::null_mut())
+    };
+    assert!(result.is_ok());
+}
+
+#[test]
 fn disallowed_address_never_issues_a_launch_ticket() {
     let _gate = gate();
     for address in [

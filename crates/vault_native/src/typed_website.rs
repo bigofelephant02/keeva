@@ -189,10 +189,13 @@ pub(crate) unsafe fn consume(
         return Err(crate::Status::StaleEpoch);
     }
     let host = crate::hosts().get(owner).map_err(crate::Status::from)?;
-    let value =
+    let mut value =
         read(owner, &host, token, &ticket.id, ticket.revision).map_err(crate::Status::from)?;
     // The platform must still check its generation and exact Rust revision
     // immediately before OS launch; the callback may safely re-enter this ABI.
+    let start = value.len() - value.trim_start().len();
+    let scheme_end = value.find("://").ok_or(crate::Status::InvalidArgument)?;
+    value[start..scheme_end].make_ascii_lowercase();
     let address = value.trim();
     let status = unsafe { consumer(context, address.as_ptr(), address.len(), ticket.revision) };
     match status {
