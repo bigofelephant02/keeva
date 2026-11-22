@@ -88,6 +88,12 @@ failure = "F:platform/services_test.dart#scoped vault revocation reports missing
 cancel = "F:platform/vault_entry_page_test.dart#the standard lock shortcut cancels a pending document unlock"
 late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_and_saved_results"
 retirement_retry = "R:typed_unlock::tests::window_lock_requires_platform_acknowledgement_and_rechecks_after_retry"
+shared = [
+    "R:api::window_close_preparation_does_not_save_after_interaction_revocation",
+    "R:api::window_close_preparation_requires_the_document_retirement_receipt",
+    "F:workspace_responsive_layout_test.dart#idle lock is owned by the current workspace session",
+    "F:workspace_responsive_layout_test.dart#changing idle preference preserves time since activity",
+]
 
 [workspace_queries]
 label = "列表、搜索、分页和分组树"
