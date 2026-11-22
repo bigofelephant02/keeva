@@ -4623,17 +4623,6 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
   }
 
   @override
-  Future<BigInt?> accept({
-    required String token,
-    required FutureOr<BigInt?> Function() apply,
-  }) async {
-    if (!_tokens.containsKey(token)) return null;
-    final result = await apply();
-    if (result != null) _tokens.remove(token);
-    return result;
-  }
-
-  @override
   Future<void> close({
     required frb.BridgeAttachmentRetirementScope scope,
     required bool consumed,

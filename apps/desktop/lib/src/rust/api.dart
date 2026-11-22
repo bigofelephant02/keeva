@@ -1542,11 +1542,6 @@ Future<BridgeBackupLocation?> changeWindowsBackupLocation({
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeAttachmentHandoff>>
 abstract class BridgeAttachmentHandoff implements RustOpaqueInterface {
-  Future<BigInt?> accept({
-    required String token,
-    required FutureOr<BigInt?> Function() apply,
-  });
-
   Future<void> close({
     required BridgeAttachmentRetirementScope scope,
     required bool consumed,

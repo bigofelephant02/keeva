@@ -1706,22 +1706,6 @@ impl BridgeAttachmentHandoff {
         Ok(true)
     }
 
-    pub async fn accept(
-        &self,
-        token: String,
-        apply: impl Fn() -> DartFnFuture<Option<u64>>,
-    ) -> Result<Option<u64>, BridgeReadError> {
-        let mut owner = self.owner.lock().await;
-        if !owner.owns(&token) {
-            return Ok(None);
-        }
-        let revision = apply().await;
-        if revision.is_some() {
-            owner.transfer(&token);
-        }
-        Ok(revision)
-    }
-
     pub async fn close(
         &self,
         scope: BridgeAttachmentRetirementScope,
