@@ -1374,6 +1374,46 @@ fn normal_save_reports_known_and_late_source_conflicts_without_publishing() {
 }
 
 #[test]
+fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
+    use crate::api::BridgeReadError;
+    use std::future::ready;
+
+    let _gate = gate();
+    for lock_during_confirm in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        fixture.host.record_save_conflict(token).unwrap();
+        let outcome = ready_future(crate::save_handoff::conflict_exit(
+            fixture.owner,
+            token,
+            true,
+            true,
+            || {
+                if lock_during_confirm {
+                    fixture.host.lock(token.handle).unwrap();
+                }
+                ready(true)
+            },
+            || panic!("the host owns retirement on approved exit"),
+            || {
+                assert!(!lock_during_confirm);
+                assert!(fixture.host.consume_save_conflict_exit(token).unwrap());
+                assert!(!fixture.host.consume_save_conflict_exit(token).unwrap());
+                ready(true)
+            },
+            || ready(true),
+        ));
+        if lock_during_confirm {
+            assert!(matches!(outcome, Err(BridgeReadError::StaleEpoch)));
+        } else {
+            assert!(matches!(outcome, Ok(true)));
+            assert!(!fixture.host.consume_save_conflict_exit(token).unwrap());
+        }
+    }
+}
+
+#[test]
 fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
     use crate::api::{BridgeReadError, BridgeSaveScopeReply, query_session_write_state};
     use std::future::ready;

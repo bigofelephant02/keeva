@@ -132,6 +132,7 @@ late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_an
 retirement_retry = "R:typed_unlock::tests::next_save_retries_only_the_previous_scope_before_borrowing_another_writer"
 shared = [
     "R:typed_unlock::tests::normal_save_reports_known_and_late_source_conflicts_without_publishing",
+    "R:typed_unlock::tests::conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation",
     "F:editing_test.dart#save conflict requests exit without another write or discard",
     "F:editing_test.dart#locking a conflict dialog cannot later reload or copy",
 ]
