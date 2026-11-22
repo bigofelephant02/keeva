@@ -4718,7 +4718,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     required FutureOr<frb.BridgeSaveScopeReply> Function() open,
     required FutureOr<frb.BridgeSafeSavePolicy?> Function() policy,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(frb.BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,
@@ -4777,7 +4777,11 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     }
     var current = await state();
     if (revision == null && current.dirty) {
-      if (!await save(current.revision)) return incomplete;
+      final saveFailure = await save(current.revision);
+      if (saveFailure != null) {
+        recordFailure(code: saveFailure);
+        return incomplete;
+      }
       current = await state();
       if (current.dirty) throw frb.BridgeReadError.commitUncertain;
     }
@@ -4904,7 +4908,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
   Future<bool> run({
     required bool staged,
     required FutureOr<frb.BridgeMutationExecution> Function() execute,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   }) async {
@@ -4926,11 +4930,13 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       if (recordAccepted(revision: result.revision!) && await isCurrent())
         await accepted(result.revision!);
     }
-    return await isCurrent() &&
-        !blocked &&
-        revision != null &&
-        await save(revision!) &&
-        await isCurrent();
+    if (!await isCurrent() || blocked || revision == null) return false;
+    final failure = await save(revision!);
+    if (failure != null) {
+      recordFailure(code: failure);
+      return false;
+    }
+    return await isCurrent();
   }
 
   @override

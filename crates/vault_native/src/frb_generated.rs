@@ -1345,7 +1345,7 @@ fn wire__crate__api__BridgeMutationCoordinator_run_impl(
                 decode_DartFn_Inputs__Output_bridge_mutation_execution_AnyhowException(
                     <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
                 );
-            let api_save = decode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
+            let api_save = decode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(
                 <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
             );
             let api_accepted = decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(
@@ -1412,7 +1412,7 @@ let api_close_grant = decode_DartFn_Inputs_u_64_bool_Output_opt_String_AnyhowExc
 let api_open = decode_DartFn_Inputs__Output_bridge_save_scope_reply_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_policy = decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_safe_save_policy_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_close = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_save = decode_DartFn_Inputs_u_64_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_save = decode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_accepted = decode_DartFn_Inputs_u_64_Output_unit_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_observe = decode_DartFn_Inputs_bridge_session_write_state_Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
 let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {

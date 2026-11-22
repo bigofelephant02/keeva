@@ -83,15 +83,14 @@ class AcceptedMutationSaveCoordinator {
       }
     }
 
-    Future<bool> persist(BigInt revision) async {
+    Future<String?> persist(BigInt revision) async {
       try {
         await save(revision.toInt());
-        return true;
+        return null;
       } catch (error, stack) {
-        if (error is PlatformException) _core.recordFailure(code: error.code);
         failure = error;
         trace = stack;
-        return false;
+        return error is PlatformException ? error.code : 'unknown';
       }
     }
 
@@ -164,11 +163,10 @@ class AcceptedMutationSaveCoordinator {
         save: (revision) async {
           try {
             await save(revision.toInt());
-            return true;
+            return null;
           } catch (error, trace) {
-            if (error is PlatformException) _core.recordFailure(code: error.code);
             effectFailure ??= (error, trace);
-            return false;
+            return error is PlatformException ? error.code : 'unknown';
           }
         },
         observe: (state) {

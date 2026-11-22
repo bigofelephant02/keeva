@@ -1949,7 +1949,7 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
   Future<bool> run({
     required bool staged,
     required FutureOr<BridgeMutationExecution> Function() execute,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -1964,7 +1964,7 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
     required FutureOr<BridgeSaveScopeReply> Function() open,
     required FutureOr<BridgeSafeSavePolicy?> Function() policy,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,

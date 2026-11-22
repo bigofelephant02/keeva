@@ -665,7 +665,7 @@ impl Receipt {
         E: Fn() -> EF,
         EF: Future<Output = BridgeMutationExecution>,
         S: Fn(u64) -> SF,
-        SF: Future<Output = bool>,
+        SF: Future<Output = Option<String>>,
         A: Fn(u64) -> AF,
         AF: Future<Output = ()>,
         L: Fn() -> LF,
@@ -695,7 +695,7 @@ impl Receipt {
         E: Fn() -> EF,
         EF: Future<Output = BridgeMutationExecution>,
         S: Fn(u64) -> SF,
-        SF: Future<Output = bool>,
+        SF: Future<Output = Option<String>>,
         A: Fn(u64) -> AF,
         AF: Future<Output = ()>,
         L: Fn() -> LF,
@@ -746,7 +746,11 @@ impl Receipt {
         let Some(revision) = self.revision() else {
             return false;
         };
-        save(revision).await && current().await
+        if let Some(code) = save(revision).await {
+            self.failure(&code);
+            return false;
+        }
+        current().await
     }
 }
 #[cfg(test)]
@@ -766,7 +770,7 @@ mod tests {
             index: 1,
             revision: 8,
         };
-        let run = |target, save| {
+        let run = |target, save: bool| {
             block_on(receipt.run(
                 false,
                 Some(target),
@@ -777,7 +781,7 @@ mod tests {
                         failure: None,
                     })
                 },
-                move |_| ready(save),
+                move |_| ready((!save).then(|| "save_unconfirmed".into())),
                 |_| ready(()),
                 || ready(true),
             ))
@@ -896,7 +900,7 @@ mod tests {
                 |revision| {
                     assert_eq!(revision, 4);
                     writes.set(writes.get() + 1);
-                    ready(writes.get() == 2)
+                    ready((writes.get() != 2).then(|| "save_unconfirmed".into()))
                 },
                 |_| ready(()),
                 || ready(true),

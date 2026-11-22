@@ -242,7 +242,7 @@ abstract class RustLibApi extends BaseApi {
     required BridgeMutationCoordinator that,
     required bool staged,
     required FutureOr<BridgeMutationExecution> Function() execute,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -258,7 +258,7 @@ abstract class RustLibApi extends BaseApi {
     required FutureOr<BridgeSaveScopeReply> Function() open,
     required FutureOr<BridgeSafeSavePolicy?> Function() policy,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,
@@ -2821,7 +2821,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BridgeMutationCoordinator that,
     required bool staged,
     required FutureOr<BridgeMutationExecution> Function() execute,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   }) {
@@ -2838,7 +2838,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             execute,
             serializer,
           );
-          sse_encode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
+          sse_encode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(
             save,
             serializer,
           );
@@ -2893,7 +2893,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required FutureOr<BridgeSaveScopeReply> Function() open,
     required FutureOr<BridgeSafeSavePolicy?> Function() policy,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,
@@ -2935,7 +2935,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             close,
             serializer,
           );
-          sse_encode_DartFn_Inputs_u_64_Output_bool_AnyhowException(
+          sse_encode_DartFn_Inputs_u_64_Output_opt_String_AnyhowException(
             save,
             serializer,
           );
@@ -28092,7 +28092,7 @@ class BridgeMutationCoordinatorImpl extends RustOpaque
   Future<bool> run({
     required bool staged,
     required FutureOr<BridgeMutationExecution> Function() execute,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function() isCurrent,
   }) => RustLib.instance.api.crateApiBridgeMutationCoordinatorRun(
@@ -28114,7 +28114,7 @@ class BridgeMutationCoordinatorImpl extends RustOpaque
     required FutureOr<BridgeSaveScopeReply> Function() open,
     required FutureOr<BridgeSafeSavePolicy?> Function() policy,
     required FutureOr<bool> Function() close,
-    required FutureOr<bool> Function(BigInt) save,
+    required FutureOr<String?> Function(BigInt) save,
     required FutureOr<void> Function(BigInt) accepted,
     required FutureOr<bool> Function(BridgeSessionWriteState) observe,
     required FutureOr<bool> Function() isCurrent,

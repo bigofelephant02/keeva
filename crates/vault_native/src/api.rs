@@ -6759,7 +6759,7 @@ impl BridgeMutationCoordinator {
         open: impl Fn() -> DartFnFuture<BridgeSaveScopeReply>,
         policy: impl Fn() -> DartFnFuture<Option<BridgeSafeSavePolicy>>,
         close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
-        save: impl Fn(u64) -> DartFnFuture<bool>,
+        save: impl Fn(u64) -> DartFnFuture<Option<String>>,
         accepted: impl Fn(u64) -> DartFnFuture<()>,
         observe: impl Fn(BridgeSessionWriteState) -> DartFnFuture<bool>,
         is_current: impl Fn() -> DartFnFuture<bool>,
@@ -6814,10 +6814,11 @@ impl BridgeMutationCoordinator {
                 None,
                 &observe,
                 |revision| async move {
-                    if save(revision).await {
-                        BridgeSubmittedSaveResult::Complete
-                    } else {
+                    if let Some(code) = save(revision).await {
+                        self.receipt.failure(&code);
                         BridgeSubmittedSaveResult::Failed
+                    } else {
+                        BridgeSubmittedSaveResult::Complete
                     }
                 },
                 &is_current,
@@ -6935,7 +6936,7 @@ impl BridgeMutationCoordinator {
         &self,
         staged: bool,
         execute: impl Fn() -> DartFnFuture<BridgeMutationExecution>,
-        save: impl Fn(u64) -> DartFnFuture<bool>,
+        save: impl Fn(u64) -> DartFnFuture<Option<String>>,
         accepted: impl Fn(u64) -> DartFnFuture<()>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> bool {
