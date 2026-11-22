@@ -954,7 +954,7 @@ fn revoked_document_editing_open_only_releases_a_returned_registration() {
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
-    for registration in [None, Some(61)] {
+    for (registration, close_confirmed) in [(None, true), (Some(61), true), (Some(61), false)] {
         let current = Cell::new(true);
         let released = Cell::new(None);
         let outcome = ready_future(run_document_editing_authorization(
@@ -971,11 +971,15 @@ fn revoked_document_editing_open_only_releases_a_returned_registration() {
             },
             |value| {
                 assert!(released.replace(Some(value)).is_none());
-                Box::pin(ready(true))
+                Box::pin(ready(close_confirmed))
             },
             || Box::pin(ready(current.get())),
         ));
-        assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+        if close_confirmed {
+            assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+        } else {
+            assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::CommitUncertain)));
+        }
         assert_eq!(released.get(), registration);
     }
 }
