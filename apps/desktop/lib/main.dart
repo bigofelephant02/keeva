@@ -660,6 +660,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   List<Map<String, dynamic>> get entries => entryList.entries;
   final Set<String> favoriteIDs = {};
   int? favoriteVersion;
+  int? visibleFavoriteCount;
+  int _favoriteCountRequest = 0;
   bool get favoritesOnly => sidebarLocation.favorites;
   String? get tagFilter => navigation.tagFilter;
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
@@ -1503,6 +1505,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     groupList.reset();
     favoriteIDs.clear();
     favoriteVersion = null;
+    visibleFavoriteCount = null;
+    _favoriteCountRequest++;
 
     dirty = false;
     authorized = false;
@@ -2057,6 +2061,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final value = await access.entryMetadata();
       if (!isCurrent()) return;
       publishFavorites(value);
+      await refreshFavoriteCount(access);
     } on PlatformException catch (failure) {
       if (isCurrent()) setState(() => error ??= failure.message ?? '无法读取收藏状态，请重试。');
     }
@@ -2075,6 +2080,21 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return true;
   }
 
+  Future<void> refreshFavoriteCount(RustVaultWorkspaceAccess access) async {
+    if (!access.canManageEntryMetadata) return;
+    final request = ++_favoriteCountRequest;
+    int? count;
+    try {
+      count = (await access.entries(0, favoritesOnly: true)).total.toInt();
+    } on PlatformException {
+      // A failed projection has no authoritative count to display.
+    }
+    if (mounted && identical(access, workspaceAccess) &&
+        request == _favoriteCountRequest && visibleFavoriteCount != count) {
+      setState(() => visibleFavoriteCount = count);
+    }
+  }
+
   Future<void> toggleFavorite(String id) async {
     final current = token, started = operation;
     final access = workspaceAccess;
@@ -2083,8 +2103,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         mounted && started == operation && identical(current, token);
     try {
       final value = await access.entryMetadata(toggle: id);
-      if (isCurrent() && publishFavorites(value) && favoritesOnly) {
-        await page(offset, started: started);
+      if (isCurrent() && publishFavorites(value)) {
+        if (favoritesOnly) {
+          await page(offset, started: started);
+        } else {
+          await refreshFavoriteCount(access);
+        }
       }
     } on PlatformException catch (e) {
       if (isCurrent()) setState(() => failure(e));
@@ -2097,6 +2121,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     if (access == null || generation != operation) return;
     unawaited(refreshStructuralHistory());
+    unawaited(refreshFavoriteCount(access));
 
     await entryList.loadForSession(
       access: access,
@@ -4378,7 +4403,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     return VaultSidebarPane.workspace(
       location: sidebarLocation,
       tag: tagFilter,
-      favoriteCount: favoriteIDs.length,
+      favoriteCount: visibleFavoriteCount,
       onEntries: onEntries,
       onFavorites: busy || editing
           ? null
