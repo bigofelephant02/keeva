@@ -4,7 +4,7 @@ import tomllib
 import unittest
 from unittest import mock
 
-from verify_first_principle_regressions import MANIFEST, ROOT, flutter_passes, run_cases, validate
+from verify_first_principle_regressions import MANIFEST, ROOT, collect, flutter_passes, run_cases, validate
 
 
 class RegressionGateTest(unittest.TestCase):
@@ -30,12 +30,27 @@ class RegressionGateTest(unittest.TestCase):
         self.assertEqual(list(validate(matrix, ROOT)), [])
 
     def test_shared_backup_regressions_are_validated_and_collected(self):
-        from verify_first_principle_regressions import collect
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
         cases = matrix["backup_recovery"]["shared"]
         self.assertTrue(set(cases).issubset(collect(matrix)))
         matrix["backup_recovery"]["shared"] = ["R:tests::missing_backup_case"]
         self.assertTrue(any("backup_recovery.shared[0]" in error for error in validate(matrix, ROOT)))
+
+    def test_shared_flutter_regression_requires_its_own_suite_receipt(self):
+        matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
+        case = "F:editing_test.dart#recycle save retry persists the accepted revision without replay"
+        self.assertIn(case, matrix["recycle_organization"]["shared"])
+        self.assertIn(case, collect(matrix))
+        root = ROOT / "apps/desktop"
+        name = case.split("#", 1)[1]
+        events = [
+            {"type": "suite", "suite": {"id": 1, "path": str(root / "test/other_test.dart")}},
+            {"type": "testStart", "test": {"id": 2, "suiteID": 1, "name": name}},
+            {"type": "testDone", "testID": 2, "result": "success", "skipped": False, "hidden": False},
+        ]
+        self.assertEqual(flutter_passes("\n".join(map(json.dumps, events)), {case}, root), set())
+        events[0]["suite"]["path"] = str(root / "test/editing_test.dart")
+        self.assertEqual(flutter_passes("\n".join(map(json.dumps, events)), {case}, root), {case})
 
     def test_dropped_group_or_case_or_windows_gate_is_rejected(self):
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
