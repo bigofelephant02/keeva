@@ -197,6 +197,7 @@ shared = [
     "R:workspace_metadata::tests::invalid_persisted_navigation_never_reaches_ui_preparation",
     "R:workspace_metadata::tests::reenabled_navigation_rejects_intents_from_before_the_policy_change",
     "R:workspace_metadata::tests::pending_legacy_reads_cannot_block_or_reject_new_metadata",
+    "R:tests::revision_bound_metadata_cannot_publish_after_a_document_change",
     "R:workspace_metadata::tests::favorites_are_unique_and_updates_are_versioned",
 ]
 

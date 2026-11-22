@@ -2185,6 +2185,12 @@ mod tests {
         );
         let current = host.begin_navigation_write(token).unwrap();
         assert!(host.publish_navigation_metadata::<CoreError>(&current, || Ok(())).is_ok());
+        assert_eq!(
+            host.publish_navigation_metadata::<CoreError>(&current, || {
+                panic!("a consumed navigation intent reached publication")
+            }),
+            Err(CoreError::Conflict)
+        );
     }
 
     struct BlockingQueryCodec {
