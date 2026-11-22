@@ -1532,7 +1532,8 @@ impl BridgeAttachmentHandoff {
         close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<BridgeSaveScopeReply, BridgeWorkspaceGrantError> {
-        use super::attachment_handoff::{defer_close, prepare_write_scope};
+        use super::attachment_handoff::{defer_close, live, prepare_write_scope};
+        use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
 
         let mut owner = self.owner.lock().await;
         owner.bind_scope(scope)?;
@@ -1553,23 +1554,49 @@ impl BridgeAttachmentHandoff {
         )
         .await?;
 
-        let mut reply = prepare_write_scope(scope, open, &current).await;
+        let check = || {
+            if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
+                return Err(BridgeWorkspaceGrantError::ExternalModification);
+            }
+            query_clean_session_write_state(scope.host, scope.session, scope.epoch, Some(revision), true)?;
+            Ok(())
+        };
+        let attempted = AtomicBool::new(false);
+        let preflight = Mutex::new(None);
+        let mut reply = prepare_write_scope(scope, || async {
+            if let Err(issue) = check() {
+                *preflight.lock().unwrap_or_else(|error| error.into_inner()) = Some(issue);
+                return BridgeSaveScopeReply { request: None, failure: None };
+            }
+            attempted.store(true, Ordering::Relaxed);
+            open().await
+        }, &current).await;
+        if !attempted.load(Ordering::Relaxed) {
+            if !current().await || !live(&scope) {
+                return Err(BridgeWorkspaceGrantError::Revoked);
+            }
+            if let Some(issue) = preflight.into_inner().unwrap_or_else(|error| error.into_inner()) {
+                return Err(issue);
+            }
+            return Ok(reply);
+        }
+
         let confirmed = if reply.failure.is_none() && reply.request.is_some() {
-            (|| {
-                if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
-                    return Err(BridgeWorkspaceGrantError::ExternalModification);
-                }
-                query_clean_session_write_state(scope.host, scope.session, scope.epoch, Some(revision), true)?;
-                Ok(())
-            })()
+            check()
         } else {
             Err(BridgeWorkspaceGrantError::Unavailable)
         };
         if confirmed.is_ok() {
             owner.scope_close = Some(Box::new(close));
         } else {
-            if !close().await {
+            let closed = close().await;
+            if !closed {
                 defer_close(scope, Box::new(close))?;
+            }
+            if !current().await || !live(&scope) {
+                return Err(BridgeWorkspaceGrantError::Revoked);
+            }
+            if !closed {
                 return Ok(BridgeSaveScopeReply {
                     request: None,
                     failure: Some("attachment_unavailable".into()),

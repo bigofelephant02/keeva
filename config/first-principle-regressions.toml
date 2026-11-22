@@ -142,6 +142,10 @@ shared = [
     "R:mutation_flow::tests::unconfirmed_grant_blocks_writing_an_accepted_edit_again",
     "F:draft_save_test.dart#a revoked draft ignores a late save error",
 ]
+macos = [
+    "M:local::platform_save_port::entry_workspace_tests::draft_attachment_scope_rechecks_revision_after_previous_cleanup",
+    "M:local::platform_save_port::entry_workspace_tests::lock_during_previous_scope_cleanup_blocks_draft_writer_open",
+]
 
 [attachments]
 label = "附件暂存、移除和导出"

@@ -207,6 +207,42 @@ fn shared_mutation_scope_rejects_a_revision_changed_during_cleanup() {
 }
 
 #[test]
+fn draft_attachment_scope_rechecks_revision_after_previous_cleanup() {
+    use std::future::ready;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = fixture();
+    let request = f.request();
+    let base = revision(&f);
+    let entry = id(&f);
+    let writer = context(request.host_handle, request.writer).unwrap();
+    let scope = BridgeAttachmentRetirementScope {
+        host: request.host_handle,
+        session: request.session_handle,
+        epoch: request.epoch,
+    };
+    crate::attachment_handoff::defer_close(scope, Box::new(move || {
+        writer.host
+            .edit_title(writer.token, writer.binding, &entry, "synthetic changed")
+            .unwrap();
+        Box::pin(ready(true))
+    }))
+    .unwrap();
+    let result = futures::executor::block_on(BridgeAttachmentHandoff::new().prepare_scope(
+        scope,
+        base,
+        None,
+        |_| panic!("existing writer does not need another grant"),
+        |_, _| panic!("no grant to adopt"),
+        |_, _| panic!("no grant to close"),
+        || panic!("a stale draft must not open a platform scope"),
+        || panic!("no scope was opened for the stale draft"),
+        || Box::pin(ready(true)),
+    ));
+    assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
+}
+
+#[test]
 fn lock_during_previous_scope_cleanup_blocks_draft_writer_open() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
     let f = fixture();
