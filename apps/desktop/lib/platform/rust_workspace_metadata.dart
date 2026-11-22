@@ -131,11 +131,11 @@ class RustWorkspaceMetadata
         group: location.group,
       );
 
-  VaultNavigationLocation? _fromCore(core.BridgeNavigationLocation? value) =>
-      value == null ? null : VaultNavigationLocation.parse({
-        'section': value.section,
-        'group': value.group,
-      });
+  VaultNavigationLocation _fromCore(core.BridgeNavigationLocation value) =>
+      VaultNavigationLocation(
+        VaultNavigationSection.values.byName(value.section),
+        group: value.group,
+      );
 
   @override
   Future<VaultNavigationLocation?> restoreLocation(
@@ -150,10 +150,8 @@ class RustWorkspaceMetadata
           scope: _scope(session),
           legacy: readLegacy,
           prepare: (raw) async {
-            final candidate = _fromCore(raw);
-            if (candidate == null) return false;
             try {
-              return await prepare(candidate);
+              return await prepare(_fromCore(raw));
             } catch (error, trace) {
               prepareError = error;
               prepareTrace = trace;
@@ -164,7 +162,7 @@ class RustWorkspaceMetadata
         if (prepareError != null) {
           Error.throwWithStackTrace(prepareError!, prepareTrace!);
         }
-        return _fromCore(value);
+        return value == null ? null : _fromCore(value);
       }), feature: '浏览位置');
 
   @override

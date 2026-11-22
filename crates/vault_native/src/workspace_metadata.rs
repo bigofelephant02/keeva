@@ -583,6 +583,7 @@ fn navigation(
         })));
     }
     let current = current
+        .filter(valid_location)
         .map(|location| resolve_location(&scope, location))
         .transpose()?;
     scope.check_revision()?;
