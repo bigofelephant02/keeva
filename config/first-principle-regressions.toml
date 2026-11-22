@@ -64,6 +64,14 @@ failure = "R:group_projection::tests::another_revision_change_during_retry_expos
 cancel = "F:workspace_entry_query_test.dart#search coalesces input and retires pending work on reset"
 late = "R:api::tests::typed_entry_page_rejects_result_completed_after_lock_and_shutdown"
 retirement_retry = "-查询没有平台授权待撤销，版本冲突重查由 failure 用例覆盖。"
+shared = [
+    "R:api::tests::typed_query_routes_values_and_preserves_page_contract",
+    "R:api::tests::typed_groups_preserve_paging_and_complete_projection",
+    "R:api::tests::typed_groups_revoke_inflight_results_after_lock_and_shutdown",
+    "R:group_projection::tests::revision_change_replaces_the_complete_previous_prefix_once",
+    "F:workspace_entry_query_test.dart#an older query failure cannot clear a newer pending or visible page",
+    "F:workspace_entry_query_test.dart#workspace takes the single Rust page and keeps both search and group",
+]
 
 [detail_actions]
 label = "条目详情、字段、复制和网址"
