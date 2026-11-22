@@ -115,6 +115,8 @@ shared = [
     "R:api::tests::typed_entry_detail_preserves_metadata_without_reading_values_and_is_host_bound",
     "R:api::tests::typed_entry_detail_rejects_inflight_results_after_lock_and_shutdown",
     "R:typed_history_reads::tests::typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disclosure",
+    "R:typed_history_reads::tests::workspace_field_copy_fences_current_and_historical_values",
+    "F:protected_clipboard_test.dart#copy captures its context and suppresses late failure after lock",
     "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
     "R:autofill::tests::expired_or_replaced_browser_target_cannot_disclose_credentials",
 ]
@@ -231,6 +233,8 @@ shared = [
     "R:typed_totp::tests::typed_totp_late_real_candidate_revision_change_rejects_code_and_absence",
     "R:typed_totp::tests::current_read_resamples_once_when_the_clock_crosses_a_period",
     "R:typed_totp::tests::copy_revoked_while_sampling_time_never_requests_a_clipboard_write",
+    "R:typed_generator::tests::generated_password_copy_invalidates_a_locked_sessions_receipt",
+    "F:totp_bridge_test.dart#copy revoked during callback delivery never reaches the platform",
     "F:totp_bridge_test.dart#absolute deadline survives delayed ticks and denies exact expiry and backwards clock",
     "F:password_generation_bridge_test.dart#late lifecycle revocation discards the result",
 ]
