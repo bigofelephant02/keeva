@@ -141,6 +141,10 @@ retirement_retry = "R:typed_unlock::tests::next_export_retries_failed_destinatio
 shared = [
     "R:typed_history_reads::tests::attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock",
     "R:typed_history_reads::tests::typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload",
+    "R:typed_unlock::tests::invalid_export_source_never_opens_the_destination_picker",
+    "R:attachments::tests::lock_does_not_wait_for_export_io_and_revokes_late_namespace_publication",
+    "R:attachments::tests::lock_after_possible_publication_preserves_export_uncertainty",
+    "R:attachments::tests::stale_revision_and_closed_session_are_rejected_before_export_adapter",
     "R:typed_history_reads::tests::typed_history_and_attachment_reads_reject_late_lifecycle_results_for_every_projection",
 ]
 
