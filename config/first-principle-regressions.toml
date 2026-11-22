@@ -230,6 +230,7 @@ shared = [
     "R:typed_totp::tests::typed_totp_real_cipher_rfc_time_zero_deadline_absence_and_errors",
     "R:typed_totp::tests::typed_totp_late_real_candidate_revision_change_rejects_code_and_absence",
     "R:typed_totp::tests::current_read_resamples_once_when_the_clock_crosses_a_period",
+    "R:typed_totp::tests::copy_revoked_while_sampling_time_never_requests_a_clipboard_write",
     "F:totp_bridge_test.dart#absolute deadline survives delayed ticks and denies exact expiry and backwards clock",
     "F:password_generation_bridge_test.dart#late lifecycle revocation discards the result",
 ]

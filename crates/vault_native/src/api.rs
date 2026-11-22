@@ -1114,6 +1114,9 @@ pub async fn copy_entry_totp(
         return Ok(Outcome::Revoked);
     }
     let sampled = now().await;
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
     let mut code = zeroize::Zeroizing::new(super::typed_totp::query(
         host_handle,
         session_handle,

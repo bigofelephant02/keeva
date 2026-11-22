@@ -296,6 +296,29 @@ fn setup_normalizes_base32_and_rejects_injected_parameters() {
 }
 
 #[test]
+fn copy_revoked_while_sampling_time_never_requests_a_clipboard_write() {
+    use crate::api::{BridgeTotpCopyResult, copy_entry_totp};
+    use std::future::ready;
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let result = futures::executor::block_on(copy_entry_totp(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        f.ids[0].clone(),
+        0,
+        || {
+            f.host.lock(f.token.handle).unwrap();
+            Box::pin(ready(59))
+        },
+        |_| panic!("a revoked code must not reach the clipboard"),
+        || Box::pin(ready(true)),
+    ));
+    assert!(matches!(result, Ok(BridgeTotpCopyResult::Revoked)));
+}
+
+#[test]
 fn current_read_resamples_once_when_the_clock_crosses_a_period() {
     let _gate = crate::ABI_TEST_GATE
         .lock()
