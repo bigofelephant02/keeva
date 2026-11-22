@@ -366,16 +366,18 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
         }),
       );
     } on BridgeReadError catch (error) {
+      if (error == BridgeReadError.retirementUnconfirmed) {
+        throw PlatformException(
+          code: 'unlock_retirement_unconfirmed',
+          message: '无法确认密码库已关闭，请重试。',
+        );
+      }
       if (failure != null) throw failure!;
       if (error == BridgeReadError.storageUnavailable && exit == null) {
         // TODO: Supply application termination when bringing up each host.
         throw UnimplementedError('Application exit is not configured for this host');
       }
-      throw switch (error) {
-        BridgeReadError.retirementUnconfirmed =>
-          PlatformException(code: 'unlock_retirement_unconfirmed', message: '无法确认密码库已关闭，请重试。'),
-        _ => PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。'),
-      };
+      throw PlatformException(code: 'core_4', message: '密码库状态已改变，请重新打开。');
     }
     if (failure != null) throw failure!;
   }
