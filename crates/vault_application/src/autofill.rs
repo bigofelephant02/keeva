@@ -71,6 +71,7 @@ pub struct Candidate {
 }
 
 pub struct Offer {
+    pub revision: u64,
     pub request: u64,
     pub candidates: Vec<Candidate>,
 }
@@ -166,6 +167,7 @@ impl Autofill {
         }
         Ok(Offer {
             request,
+            revision,
             candidates,
         })
     }

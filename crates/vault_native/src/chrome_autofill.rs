@@ -77,7 +77,7 @@ fn respond(
                 Target::new(&origin, document, revision, witness)?,
                 Instant::now(),
             )?;
-            host.publish_session_metadata(token, None, || {
+            host.publish_session_metadata(token, Some(offer.revision), || {
                 reply(Response::Offer {
                     request: offer.request.to_string(),
                     candidates: offer.candidates,
