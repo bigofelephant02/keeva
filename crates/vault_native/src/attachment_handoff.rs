@@ -221,6 +221,20 @@ pub(crate) async fn retry(scope: Scope) -> Result<(), BridgeReadError> {
     Ok(())
 }
 
+pub(crate) async fn retry_current<F: std::future::Future<Output = bool>>(
+    scope: Scope,
+    current: impl Fn() -> F,
+) -> Result<(), BridgeReadError> {
+    if !current().await || !live(&scope) {
+        return Err(BridgeReadError::StaleEpoch);
+    }
+    let cleanup = retry(scope).await;
+    if !current().await || !live(&scope) {
+        return Err(BridgeReadError::StaleEpoch);
+    }
+    cleanup
+}
+
 pub(crate) async fn prepare_write_scope<O, OF, C, CF>(
     scope: Scope,
     open: O,
@@ -236,14 +250,10 @@ where
         request: None,
         failure: Some(code.into()),
     };
-    if !current().await || !live(&scope) {
-        return failure("core_4");
-    }
-    if retry(scope).await.is_err() {
-        return failure("attachment_unavailable");
-    }
-    if !current().await || !live(&scope) {
-        return failure("core_4");
+    match retry_current(scope, &current).await {
+        Ok(()) => {}
+        Err(BridgeReadError::StaleEpoch) => return failure("core_4"),
+        Err(_) => return failure("attachment_unavailable"),
     }
     let reply = open().await;
     if !current().await || !live(&scope) {

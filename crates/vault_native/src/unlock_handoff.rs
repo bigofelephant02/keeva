@@ -580,11 +580,12 @@ async fn editing_revision_after_cleanup<F: std::future::Future<Output = bool>>(
         session: session.session,
         epoch: session.epoch,
     };
-    let cleanup = crate::attachment_handoff::retry(scope).await;
-    if !current().await {
-        return Err(Error::StaleEpoch);
-    }
-    cleanup.map_err(|_| Error::StorageUnavailable)?;
+    crate::attachment_handoff::retry_current(scope, current)
+        .await
+        .map_err(|error| match error {
+            BridgeReadError::StaleEpoch => Error::StaleEpoch,
+            _ => Error::StorageUnavailable,
+        })?;
     editing_revision(session)
 }
 

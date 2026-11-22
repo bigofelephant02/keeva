@@ -1338,13 +1338,16 @@ pub async fn run_draft_workspace_commit(
         result.grant_error = Some(issue);
         return result;
     }
-    if crate::attachment_handoff::retry(retirement).await.is_err() {
-        result.failure = Some("attachment_unavailable".into());
-        return result;
-    }
-    if !current().await {
-        result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
-        return result;
+    match crate::attachment_handoff::retry_current(retirement, &current).await {
+        Ok(()) => {}
+        Err(BridgeReadError::StaleEpoch) => {
+            result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
+            return result;
+        }
+        Err(_) => {
+            result.failure = Some("attachment_unavailable".into());
+            return result;
+        }
     }
     if let Err(issue) = query_clean_session_write_state(host, session, epoch, Some(revision), true) {
         result.grant_error = Some(issue.into());
@@ -4767,6 +4770,51 @@ mod tests {
     }
 
     #[test]
+    fn attachment_cleanup_reports_revocation_before_a_failed_platform_close() {
+        use super::{BridgeAttachmentRetirementScope, BridgeReadError};
+        use crate::attachment_handoff::{defer_close, retry_current};
+        use futures::executor::block_on;
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let scope = BridgeAttachmentRetirementScope {
+            host: owner,
+            session: token.handle,
+            epoch: token.epoch,
+        };
+        let close_attempts = Arc::new(AtomicUsize::new(0));
+        defer_close(
+            scope,
+            Box::new({
+                let close_attempts = close_attempts.clone();
+                move || {
+                    if close_attempts.fetch_add(1, Ordering::SeqCst) == 1 {
+                        host.lock(token.handle).unwrap();
+                    }
+                    Box::pin(std::future::ready(false))
+                }
+            }),
+        )
+        .unwrap();
+
+        assert!(matches!(
+            block_on(retry_current(scope, || std::future::ready(true))),
+            Err(BridgeReadError::StorageUnavailable)
+        ));
+        assert!(matches!(
+            block_on(retry_current(scope, || std::future::ready(true))),
+            Err(BridgeReadError::StaleEpoch)
+        ));
+        assert_eq!(close_attempts.load(Ordering::SeqCst), 2);
+        super::close_document_host(owner).unwrap();
+    }
+
+    #[test]
     fn unlock_refresh_failure_does_not_prepare_or_authenticate() {
         use super::{BridgeUnlockPreflight as Preflight, BridgeUnlockWorkflowResult as Outcome};
         let window = super::BridgeWindowSelection::new();
@@ -6659,12 +6707,10 @@ pub async fn run_save_handoff(
         session,
         epoch,
     };
-    let blocked = if !is_current().await {
-        Some("core_4")
-    } else if super::attachment_handoff::retry(retirement).await.is_err() {
-        Some("save_scope_unavailable")
-    } else {
-        None
+    let blocked = match super::attachment_handoff::retry_current(retirement, &is_current).await {
+        Ok(()) => None,
+        Err(BridgeReadError::StaleEpoch) => Some("core_4"),
+        Err(_) => Some("save_scope_unavailable"),
     };
     if let Some(failure) = blocked {
         return BridgeSaveHandoffResult {
@@ -6825,15 +6871,10 @@ impl BridgeMutationCoordinator {
         let (host, session, epoch) = (target.host, target.session, target.epoch);
         let pending = self.receipt.revision();
         let scope = BridgeAttachmentRetirementScope { host, session, epoch };
-        if crate::attachment_handoff::retry(scope).await.is_err() {
-            return Ok(if is_current().await {
-                BridgeHistoryRunOutcome::failed("save_scope_unavailable".into())
-            } else {
-                incomplete()
-            });
-        }
-        if !is_current().await {
-            return Ok(incomplete());
+        match crate::attachment_handoff::retry_current(scope, &is_current).await {
+            Ok(()) => {}
+            Err(BridgeReadError::StaleEpoch) => return Ok(incomplete()),
+            Err(_) => return Ok(BridgeHistoryRunOutcome::failed("save_scope_unavailable".into())),
         }
         let conflict = || session_save_conflicted(host, session, epoch);
         let external_change = || BridgeHistoryRunOutcome::failed("external_modification".into());
@@ -7072,20 +7113,16 @@ pub async fn add_staged_entry_attachment(
     confirm_retry: impl Fn(BridgeMutationRetryNotice) -> DartFnFuture<bool>,
     current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeAttachmentChangeReply {
-    use crate::attachment_handoff::{live, retry};
+    use crate::attachment_handoff::{live, retry, retry_current};
     use std::sync::{Arc, Mutex};
     let reply = |changed, code: Option<String>| BridgeAttachmentChangeReply {
         changed,
         failure: code,
     };
-    if !current().await || !live(&scope) {
-        return reply(false, None);
-    }
-    if retry(scope).await.is_err() {
-        return reply(false, Some("attachment_unavailable".into()));
-    }
-    if !current().await || !live(&scope) {
-        return reply(false, None);
+    match retry_current(scope, &current).await {
+        Ok(()) => {}
+        Err(BridgeReadError::StaleEpoch) => return reply(false, None),
+        Err(_) => return reply(false, Some("attachment_unavailable".into())),
     }
     let check_target = || check_attachment_edit_target(scope, &entry, revision).map_err(|error| {
         let code = match error {
@@ -7414,15 +7451,12 @@ pub async fn run_attachment_export(
     };
     let mut acquired = false;
     let result = async {
-        if !is_current().await {
-            return Err(E::StaleEpoch);
-        }
-        super::attachment_handoff::retry(retirement)
+        super::attachment_handoff::retry_current(retirement, &is_current)
             .await
-            .map_err(|_| E::StorageUnavailable)?;
-        if !is_current().await {
-            return Err(E::StaleEpoch);
-        }
+            .map_err(|error| match error {
+                BridgeReadError::StaleEpoch => E::StaleEpoch,
+                _ => E::StorageUnavailable,
+            })?;
         crate::hosts().get(host)?.check_attachment_export(
             vault_application::SessionToken {
                 handle: session,
