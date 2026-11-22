@@ -88,6 +88,7 @@ fn generate(
         value: std::mem::take(&mut guarded.value),
     })
 }
+#[cfg(test)]
 pub(crate) fn random(
     owner: u64,
     session: u64,
@@ -96,6 +97,7 @@ pub(crate) fn random(
 ) -> Result<BridgeGeneratedPassword, BridgeReadError> {
     generate(owner, session, epoch, None, Kind::Random(options))
 }
+#[cfg(test)]
 pub(crate) fn phrase(
     owner: u64,
     session: u64,

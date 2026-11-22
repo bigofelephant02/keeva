@@ -278,7 +278,8 @@ impl zeroize::Zeroize for BridgeGeneratedPassword {
         zeroize::Zeroize::zeroize(&mut self.value);
     }
 }
-pub fn generate_password(
+#[cfg(test)]
+pub(crate) fn generate_password(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -287,7 +288,8 @@ pub fn generate_password(
     let options = zeroize::Zeroizing::new(options);
     super::typed_generator::random(host_handle, session_handle, epoch, &options)
 }
-pub fn generate_passphrase(
+#[cfg(test)]
+pub(crate) fn generate_passphrase(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -3066,6 +3068,7 @@ pub fn accepted_mutation_revision(result: BridgeSaveState) -> Option<u64> {
         .filter(|revision| *revision > 0 && *revision <= i64::MAX as u64)
 }
 
+#[flutter_rust_bridge::frb(unignore)]
 pub enum BridgeDraftFieldCheck {
     Keep,
     Omit,
@@ -3076,16 +3079,6 @@ pub enum BridgeDraftFieldCheck {
 #[flutter_rust_bridge::frb(sync)]
 pub fn entry_template_fields(template: BridgeEntryTemplate) -> Vec<BridgeTemplateField> {
     super::interaction_policy::template(template)
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn check_draft_field(
-    name: String,
-    bytes: u32,
-    blank: bool,
-    is_new: bool,
-) -> BridgeDraftFieldCheck {
-    super::interaction_policy::draft_field(&name, bytes, blank, is_new)
 }
 
 #[flutter_rust_bridge::frb(sync)]

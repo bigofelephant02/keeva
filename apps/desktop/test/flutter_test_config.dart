@@ -1463,7 +1463,6 @@ class SyntheticRustApi implements RustLibApi {
       ? result.revision
       : null;
 
-  @override
   frb.BridgeDraftFieldCheck crateApiCheckDraftField({
     required String name,
     required int bytes,
@@ -4468,7 +4467,6 @@ class SyntheticRustApi implements RustLibApi {
     return value;
   }
 
-  @override
   Future<frb.BridgeGeneratedPassword> crateApiGeneratePassword({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -4487,7 +4485,6 @@ class SyntheticRustApi implements RustLibApi {
       'excluded': options.excluded,
     },
   );
-  @override
   Future<frb.BridgeGeneratedPassword> crateApiGeneratePassphrase({
     required BigInt hostHandle,
     required BigInt sessionHandle,
