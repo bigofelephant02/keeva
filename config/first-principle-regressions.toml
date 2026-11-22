@@ -262,6 +262,17 @@ failure = "R:metadata::tests::failed_durable_stage_and_stale_revision_do_not_pub
 cancel = "R:credentials::tests::locking_during_new_key_recovery_io_is_nonblocking_and_prevents_late_acceptance"
 late = "R:metadata::tests::lock_and_shutdown_revoke_in_flight_metadata_recovery_publication"
 retirement_retry = "U:local::platform_save_port::master_password_tests::accepted_master_password_outer_failure_is_recoverable_and_truly_uncertain_blocks_restage"
+shared = [
+    "R:vault_settings::tests::confirmation_depends_on_the_exact_stored_limit",
+    "R:vault_settings::tests::planned_history_limit_must_fit_the_metadata_model_after_unit_conversion",
+    "F:credential_save_test.dart#accepted password receipt is retained when a later revision appears before save retry",
+    "F:credential_save_test.dart#unknown stage reply wipes inputs and blocks all duplicate password submissions",
+    "F:credential_save_test.dart#commit uncertainty never stages or saves again from the credential form",
+]
+macos = [
+    "M:local::platform_save_port::master_password_tests::credential_preparation_does_not_open_scope_after_cleanup_changes_revision",
+    "M:local::platform_save_port::master_password_tests::typed_master_password_backup_failure_external_rewrite_and_stale_revision_never_accept",
+]
 
 [native_window]
 label = "原生窗口、菜单和布局"
