@@ -11,6 +11,37 @@ import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
+import 'package:keeplune/src/rust/api.dart' as core;
+import 'package:keeplune/src/rust/frb_generated.dart';
+
+import '../flutter_test_config.dart' show SyntheticRustApi;
+
+class _FailingPaneWidthWriter implements core.BridgePaneWidthWriter {
+  @override
+  BigInt begin() => BigInt.one;
+
+  @override
+  Future<void> write({
+    required String directory,
+    required BigInt ticket,
+    required core.BridgePaneWidths widths,
+  }) async => throw core.BridgeReadError.storageUnavailable;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FailingPaneWidthApi extends SyntheticRustApi {
+  @override
+  core.BridgePaneWidthWriter crateApiBridgePaneWidthWriterNew() =>
+      _FailingPaneWidthWriter();
+
+  @override
+  Future<core.BridgePaneWidthState> crateApiWorkspacePaneWidths({
+    required String directory,
+    required FutureOr<String?> Function() legacy,
+  }) async => throw core.BridgeReadError.invalidDatabase;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -165,6 +196,24 @@ void main() {
         isA<RustPaneWidths>(),
       );
     }
+  });
+
+  test('pane width storage forwards Rust failures as platform exceptions', () async {
+    RustLib.dispose();
+    RustLib.initMock(api: _FailingPaneWidthApi());
+    addTearDown(() {
+      RustLib.dispose();
+      RustLib.initMock(api: SyntheticRustApi());
+    });
+    final storage = RustPaneWidths(directory: () async => 'synthetic-dir');
+    await expectLater(
+      storage.readPaneWidths(),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'invalidDatabase')),
+    );
+    await expectLater(
+      storage.writePaneWidths((sidebar: 220, entries: 368)),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'storageUnavailable')),
+    );
   });
 
   test('Windows supplies clipboard, system lock and backup capabilities', () {

@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import '../src/rust/api.dart' as core;
 import 'contracts.dart';
 
@@ -29,22 +31,26 @@ class RustPaneWidths implements WorkspacePaneWidthStorage {
       return widths == null
           ? null
           : (sidebar: widths.sidebar, entries: widths.entries);
-    } on core.BridgeReadError {
+    } on core.BridgeReadError catch (error) {
       if (failure != null) Error.throwWithStackTrace(failure!, trace!);
-      rethrow;
+      throw PlatformException(code: error.name);
     }
   }
 
   @override
   Future<void> writePaneWidths(WorkspacePaneWidths widths) async {
-    final ticket = _writer.begin();
-    await _writer.write(
-      ticket: ticket,
-      directory: await directory(),
-      widths: core.BridgePaneWidths(
-        sidebar: widths.sidebar,
-        entries: widths.entries,
-      ),
-    );
+    try {
+      final ticket = _writer.begin();
+      await _writer.write(
+        ticket: ticket,
+        directory: await directory(),
+        widths: core.BridgePaneWidths(
+          sidebar: widths.sidebar,
+          entries: widths.entries,
+        ),
+      );
+    } on core.BridgeReadError catch (error) {
+      throw PlatformException(code: error.name);
+    }
   }
 }
