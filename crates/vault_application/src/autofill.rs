@@ -71,7 +71,6 @@ pub struct Candidate {
 }
 
 pub struct Offer {
-    pub revision: u64,
     pub request: u64,
     pub candidates: Vec<Candidate>,
 }
@@ -111,7 +110,8 @@ impl Autofill {
         token: SessionToken,
         target: Target,
         now: Instant,
-    ) -> Result<Offer, CoreError> {
+        publish: impl FnOnce(Offer) -> Result<(), CoreError>,
+    ) -> Result<(), CoreError> {
         if self.delivered.is_some() {
             return Err(CoreError::Conflict);
         }
@@ -155,6 +155,12 @@ impl Autofill {
             }
         })?;
         let request = allocate_handle()?;
+        host.publish_session_metadata(token, Some(revision), || {
+            publish(Offer {
+                request,
+                candidates,
+            })
+        })?;
         if !entries.is_empty() {
             self.pending = Some(Pending {
                 request,
@@ -165,11 +171,7 @@ impl Autofill {
                 expires: now + LIFETIME,
             });
         }
-        Ok(Offer {
-            request,
-            revision,
-            candidates,
-        })
+        Ok(())
     }
 
     pub fn consume(

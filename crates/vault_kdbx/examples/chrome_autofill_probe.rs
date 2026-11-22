@@ -179,20 +179,28 @@ mod macos {
                     revision,
                     witness,
                 } => {
-                    match Target::new(&origin, document, revision, witness).and_then(|target| {
-                        flow.prepare(&self.host, self.token, target, Instant::now())
-                    }) {
-                        Ok(offer) => frame(Response::Offer {
-                            request: offer.request,
-                            candidates: offer
-                                .candidates
-                                .into_iter()
-                                .map(|candidate| Choice {
-                                    title: candidate.title,
-                                    username: candidate.username,
+                    let mut response = None;
+                    let result = Target::new(&origin, document, revision, witness).and_then(|target| {
+                        flow.prepare(&self.host, self.token, target, Instant::now(), |offer| {
+                            response = Some(
+                                frame(Response::Offer {
+                                    request: offer.request,
+                                    candidates: offer
+                                        .candidates
+                                        .into_iter()
+                                        .map(|candidate| Choice {
+                                            title: candidate.title,
+                                            username: candidate.username,
+                                        })
+                                        .collect(),
                                 })
-                                .collect(),
-                        }),
+                                .map_err(|_| CoreError::Internal)?,
+                            );
+                            Ok(())
+                        })
+                    });
+                    match result {
+                        Ok(()) => response.ok_or(io::ErrorKind::InvalidData.into()),
                         Err(error) => denied(error),
                     }
                 }

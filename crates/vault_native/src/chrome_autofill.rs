@@ -70,20 +70,18 @@ fn respond(
             document,
             revision,
             witness,
-        } => {
-            let offer = flow.prepare(
-                &host,
-                token,
-                Target::new(&origin, document, revision, witness)?,
-                Instant::now(),
-            )?;
-            host.publish_session_metadata(token, Some(offer.revision), || {
+        } => flow.prepare(
+            &host,
+            token,
+            Target::new(&origin, document, revision, witness)?,
+            Instant::now(),
+            |offer| {
                 reply(Response::Offer {
                     request: offer.request.to_string(),
                     candidates: offer.candidates,
                 })
-            })
-        }
+            },
+        ),
         Request::Consume {
             request,
             choice,
