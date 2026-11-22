@@ -327,6 +327,7 @@ shared = [
     "R:workspace_metadata::tests::confirmed_absence_finishes_legacy_navigation_migration",
     "R:workspace_metadata::tests::identical_navigation_consumes_intent_without_replacing_the_index",
     "R:workspace_metadata::tests::reenabled_navigation_rejects_intents_from_before_the_policy_change",
+    "R:workspace_metadata::tests::newer_navigation_in_another_session_fences_delayed_writes_for_the_same_vault",
     "R:workspace_metadata::tests::pending_legacy_reads_cannot_block_or_reject_new_metadata",
     "F:local_entry_metadata_test.dart#a legacy favorites failure cannot mask Rust session revocation",
     "R:tests::revision_bound_metadata_cannot_publish_after_a_document_change",

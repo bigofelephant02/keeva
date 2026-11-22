@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 #[cfg(unix)]
 use std::fs::File;
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fs,
     io::{ErrorKind, Read, Write},
     path::Path,
-    sync::{Arc, OnceLock},
+    sync::{Arc, Mutex, OnceLock, Weak},
 };
 use vault_application::{CoreHost, NavigationWriteIntent, SessionToken};
 
@@ -36,7 +36,7 @@ pub(crate) struct Scope {
 pub(crate) enum MetadataPublication<'a> {
     Session(&'a Scope),
     Document(&'a Scope),
-    Navigation(&'a Scope, &'a NavigationWriteIntent),
+    Navigation(&'a Scope, &'a NavigationWrite),
 }
 
 impl Scope {
@@ -131,7 +131,7 @@ pub(crate) fn persist(
             scope.host.publish_session_metadata(scope.token, Some(scope.revision), publish)?;
         }
         Some(MetadataPublication::Navigation(scope, write)) => {
-            scope.host.publish_navigation_metadata(write, publish)?;
+            write.publish(scope, publish)?;
         }
         None => publish()?,
     }
@@ -485,6 +485,30 @@ pub(crate) struct NavigationWrite {
     request: BridgeMetadataScope,
     location: Location,
     write: NavigationWriteIntent,
+    latest: Arc<Mutex<u64>>,
+}
+
+impl NavigationWrite {
+    fn publish(&self, scope: &Scope, publish: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
+        let latest = self.latest.lock().map_err(|_| Error::Internal)?;
+        if *latest != self.write.sequence() {
+            return Err(Error::Conflict);
+        }
+        scope.host.publish_navigation_metadata(&self.write, publish)
+    }
+}
+
+fn navigation_order(root: String) -> Result<Arc<Mutex<u64>>, Error> {
+    // Only outstanding requests need to remember which intent superseded them.
+    static ROOTS: OnceLock<Mutex<HashMap<String, Weak<Mutex<u64>>>>> = OnceLock::new();
+    let mut roots = ROOTS.get_or_init(Mutex::default).lock().map_err(|_| Error::Internal)?;
+    roots.retain(|_, latest| latest.strong_count() != 0);
+    let latest = roots.get(&root).and_then(Weak::upgrade).unwrap_or_else(|| {
+        let latest = Arc::new(Mutex::new(0));
+        roots.insert(root, Arc::downgrade(&latest));
+        latest
+    });
+    Ok(latest)
 }
 
 pub(crate) fn prepare_navigation(
@@ -494,15 +518,17 @@ pub(crate) fn prepare_navigation(
     if !valid_location(&location) {
         return Err(Error::InvalidArgument);
     }
-    let host = crate::hosts().get(request.host)?;
-    let write = host.begin_navigation_write(SessionToken {
-        handle: request.session,
-        epoch: request.epoch,
-    })?;
+    let scope = Scope::open(request.clone())?;
+    let latest = navigation_order(scope.root)?;
+    let mut version = latest.lock().map_err(|_| Error::Internal)?;
+    let write = scope.host.begin_navigation_write(scope.token)?;
+    *version = write.sequence();
+    drop(version);
     Ok(NavigationWrite {
         request,
         location,
         write,
+        latest,
     })
 }
 
@@ -581,7 +607,7 @@ fn navigation(
                 root == &scope.root && saved == &location
             })
         {
-            scope.host.publish_navigation_metadata(&intent.write, || Ok::<_, Error>(()))?;
+            intent.publish(&scope, || Ok(()))?;
             // A previous publication may have returned before directory sync.
             sync_metadata_directory(directory)?;
             scope.check_revision()?;
@@ -600,7 +626,7 @@ fn navigation(
             index.imported.insert(scope.root.clone());
         }
         let witness = match command {
-            NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, &intent.write),
+            NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, intent),
             _ => MetadataPublication::Document(&scope),
         };
         preferences.navigation = Some(index);
@@ -687,6 +713,11 @@ mod tests {
     }
 
     fn synthetic_scope() -> BridgeMetadataScope {
+        let [scope] = synthetic_scopes();
+        scope
+    }
+
+    fn synthetic_scopes<const N: usize>() -> [BridgeMetadataScope; N] {
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
         let mut fixture = keepass::Database::new();
@@ -698,14 +729,35 @@ mod tests {
                 keepass::DatabaseKey::new().with_password("synthetic-metadata-only"),
             )
             .unwrap();
-        let token = host
-            .unlock(&vault_kdbx::KdbxCodec, &bytes, "synthetic-metadata-only")
-            .unwrap();
-        BridgeMetadataScope {
-            host: owner,
-            session: token.handle,
-            epoch: token.epoch,
-        }
+        std::array::from_fn(|_| {
+            let token = host
+                .unlock(&vault_kdbx::KdbxCodec, &bytes, "synthetic-metadata-only")
+                .unwrap();
+            BridgeMetadataScope {
+                host: owner,
+                session: token.handle,
+                epoch: token.epoch,
+            }
+        })
+    }
+
+    #[test]
+    fn newer_navigation_in_another_session_fences_delayed_writes_for_the_same_vault() {
+        let [first, second] = synthetic_scopes();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+        let favorites = Location { section: "favorites".into(), group: None };
+        let original = prepare_navigation(second.clone(), favorites.clone()).unwrap();
+        write_navigation(path, &original).unwrap();
+        drop(original);
+        let delayed = prepare_navigation(first.clone(), Location { section: "all".into(), group: None }).unwrap();
+        let reaffirmed = prepare_navigation(second, favorites.clone()).unwrap();
+        write_navigation(path, &reaffirmed).unwrap();
+        drop(reaffirmed);
+        assert_eq!(write_navigation(path, &delayed), Err(Error::Conflict));
+        assert!(futures::executor::block_on(restored_location(path, first.clone())) == Some(favorites));
+        crate::api::close_document_host(first.host).unwrap();
     }
 
     #[test]
