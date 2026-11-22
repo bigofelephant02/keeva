@@ -201,6 +201,8 @@ shared = [
     "R:backup::workflow::tests::shared_index_failure_retries_exact_ciphertext_without_another_point",
     "R:backup::workflow::tests::shared_revocation_never_publishes_a_late_index",
     "R:backup::workflow::tests::shared_retirement_retry_preserves_the_committed_protection_point",
+    "R:backup::workflow::tests::shared_rotation_keeps_old_backup_if_committed_replacement_is_missing",
+    "R:recovery_cleanup_flow::tests::failed_retirement_advances_the_epoch_and_preserves_uncertainty_after_an_effect",
     "R:backup_location::lease_tests::cancelled_location_change_retires_only_its_reservation",
     "R:backup_location::lease_tests::active_backup_lease_blocks_destination_change_until_exact_release",
     "R:settings_flow::tests::cancelled_picker_requires_same_location_before_reenabling_changes",
