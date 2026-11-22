@@ -64,12 +64,16 @@ class ArchitectureBoundariesTest(unittest.TestCase):
 
     def test_comments_do_not_hide_platform_imports(self):
         self.write("apps/desktop/lib/screens/io.dart",
-                   "import /* adapter */ 'dart:io';\n")
+                   "import /* adapter; */ 'dart:io';\n")
         self.write("packages/keeplune_ui/lib/location.dart",
-                   "export 'stub.dart' if (dart.library.io) // native\n"
+                   "export 'stub.dart' if (dart.library.io) // native;\n"
                    "  'package:path_provider/path_provider.dart';\n")
+        self.write("apps/desktop/lib/screens/stub.dart",
+                   "import /* import 'dart:io'; */ 'stub.dart';\n")
+        self.write("apps/desktop/lib/screens/tight.dart", "import'dart:io';\n")
         failures = list(check(self.root))
-        self.assertEqual(len(failures), 2)
+        self.assertEqual(len(failures), 3)
+        self.assertTrue(any("tight.dart:1" in failure for failure in failures))
         self.assertTrue(any("screens/io.dart:1" in failure for failure in failures))
         self.assertTrue(any("location.dart:1" in failure for failure in failures))
 

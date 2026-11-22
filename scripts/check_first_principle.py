@@ -16,10 +16,17 @@ CHANNEL_TYPES = re.compile(
     r"\b(?:MethodChannel|EventChannel|BasicMessageChannel)(?:\s*<[^;]+?>)?\s*\("
     r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler)\s*(?:<|\()"
 )
-DART_IMPORT_DIRECTIVE = re.compile(r"^[ \t]*(?:import|export)\b[^;]*;", re.MULTILINE)
-DART_DIRECTIVE_SPACE = r"(?:\s|/\*[\s\S]*?\*/|//[^\n]*(?:\n|$))*"
+DART_DIRECTIVE_COMMENT = r"/\*[\s\S]*?\*/|//[^\n]*"
+DART_DIRECTIVE_STRING = r"""'(?:\\.|[^'\\])*'|["](?:\\.|[^"\\])*["]"""
+DART_IMPORT_DIRECTIVE = re.compile(
+    rf"""^[ \t]*(?:import|export)\b(?:{DART_DIRECTIVE_COMMENT}|{DART_DIRECTIVE_STRING}|[^;'"/]|/(?![/*]))*;""",
+    re.MULTILINE,
+)
+DART_DIRECTIVE_TOKEN = re.compile(
+    rf"(?P<comment>{DART_DIRECTIVE_COMMENT})|{DART_DIRECTIVE_STRING}"
+)
 PLATFORM_IMPORTS = re.compile(
-    rf"""(?:\b(?:import|export)\b|\bif\s*\([^)]*\)){DART_DIRECTIVE_SPACE}"""
+    r"""(?:\b(?:import|export)\b\s*|\bif\s*\([^)]*\)\s*)"""
     r"""['"](?:dart:(?:io|ffi)['"]|package:(?:file_selector|path_provider|shared_preferences|sqflite|sqlite3)/)"""
 )
 CORE_PLATFORM = re.compile(
@@ -96,9 +103,14 @@ def check(root: Path):
             if not is_app or relative[0] != "platform":
                 positions = [found.start() for found in CHANNEL_TYPES.finditer(source)]
                 for directive in DART_IMPORT_DIRECTIVE.finditer(source):
+                    imports = DART_DIRECTIVE_TOKEN.sub(
+                        lambda token: re.sub(r"[^\n]", " ", token.group())
+                        if token.group("comment") else token.group(),
+                        directive.group(),
+                    )
                     positions.extend(
                         directive.start() + found.start()
-                        for found in PLATFORM_IMPORTS.finditer(directive.group())
+                        for found in PLATFORM_IMPORTS.finditer(imports)
                     )
                 for position in positions:
                     line = source.count("\n", 0, position) + 1
