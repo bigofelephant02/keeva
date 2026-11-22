@@ -781,6 +781,35 @@ mod tests {
     }
 
     #[test]
+    fn invalid_persisted_navigation_never_reaches_ui_preparation() {
+        use futures::executor::block_on;
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let scope = synthetic_scope();
+        app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+        let intent = prepare_navigation(
+            scope.clone(),
+            Location { section: "all".into(), group: None },
+        )
+        .unwrap();
+        write_navigation(path, &intent).unwrap();
+        let mut preferences = app_preferences::read_stored(path).unwrap().unwrap();
+        let record = &mut preferences.navigation.as_mut().unwrap().records[0].1;
+        record.section = "unsupported".into();
+        persist(path, app_preferences::INDEX, &preferences, None).unwrap();
+
+        let restored = block_on(restore_navigation(
+            path,
+            scope.clone(),
+            || panic!("a persisted location needs no legacy observation"),
+            |_| -> std::future::Ready<bool> { panic!("invalid location reached the UI") },
+        ))
+        .unwrap();
+        assert!(restored.is_none());
+        crate::api::close_document_host(scope.host).unwrap();
+    }
+
+    #[test]
     fn reenabled_navigation_rejects_intents_from_before_the_policy_change() {
         use futures::executor::block_on;
         let scope = synthetic_scope();
