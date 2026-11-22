@@ -203,6 +203,9 @@ shared = [
     "R:backup::workflow::tests::shared_retirement_retry_preserves_the_committed_protection_point",
     "R:backup_location::lease_tests::cancelled_location_change_retires_only_its_reservation",
     "R:backup_location::lease_tests::active_backup_lease_blocks_destination_change_until_exact_release",
+    "R:settings_flow::tests::cancelled_picker_requires_same_location_before_reenabling_changes",
+    "R:settings_flow::tests::lost_reply_is_reconciled_once",
+    "R:settings_flow::tests::newer_native_observation_must_match_the_requested_write_to_confirm_it",
 ]
 windows = [
     "W:windows_backup_port::tests::selected_destination_is_shared_by_settings_and_active_save_leases",
