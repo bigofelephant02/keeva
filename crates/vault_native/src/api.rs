@@ -7084,7 +7084,11 @@ impl BridgeMutationCoordinator {
             let failure = &failure;
             let save = &save;
             async move {
-                let code = save(revision).await;
+                let code = save(revision).await.or_else(|| {
+                    super::save_handoff::confirm_submitted_save(host, session, epoch, revision)
+                        .err()
+                        .map(|_| "save_unconfirmed".into())
+                });
                 *failure.lock().unwrap_or_else(|error| error.into_inner()) = code.clone();
                 code
             }
@@ -7322,12 +7326,10 @@ pub async fn add_staged_entry_attachment(
                         if let Some(issue) = save(version).await {
                             return Err(issue);
                         }
-                        let state =
-                            query_session_write_state(scope.host, scope.session, scope.epoch)
-                                .map_err(|_| "save_unconfirmed")?;
-                        if state.revision != version || state.dirty || state.needs_recovery {
-                            return Err("save_unconfirmed".into());
-                        }
+                        super::save_handoff::confirm_submitted_save(
+                            scope.host, scope.session, scope.epoch, version,
+                        )
+                        .map_err(|_| "save_unconfirmed")?;
                         Ok(true)
                     }
                     .await;

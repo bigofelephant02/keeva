@@ -1009,6 +1009,22 @@ fn revoked_document_editing_open_only_releases_a_returned_registration() {
 }
 
 #[test]
+fn submitted_save_confirmation_requires_the_exact_live_revision() {
+    use crate::{api::BridgeReadError, save_handoff::confirm_submitted_save};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let confirm = |revision| {
+        confirm_submitted_save(fixture.owner, session.session_handle, session.epoch, revision)
+    };
+    assert!(confirm(0).is_ok());
+    assert!(matches!(confirm(1), Err(BridgeReadError::CommitUncertain)));
+    fixture.host.lock(session.session_handle).unwrap();
+    assert!(confirm(0).is_err());
+}
+
+#[test]
 fn history_command_waits_for_the_previous_write_scope_to_close() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeHistoryMutationTarget, BridgeMutationCoordinator,

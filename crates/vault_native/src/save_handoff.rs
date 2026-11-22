@@ -430,12 +430,22 @@ where
         return Ok(Outcome::Conflict);
     }
     if outcome == Outcome::Complete {
-        let saved = query_session_write_state(host, session, epoch)?;
-        if saved.dirty || saved.needs_recovery || saved.revision != revision {
-            return Err(BridgeReadError::CommitUncertain);
-        }
+        confirm_submitted_save(host, session, epoch, revision)?;
     }
     Ok(outcome)
+}
+
+pub(crate) fn confirm_submitted_save(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    revision: u64,
+) -> Result<(), BridgeReadError> {
+    let state = query_session_write_state(host, session, epoch)?;
+    if state.dirty || state.needs_recovery || state.revision != revision {
+        return Err(BridgeReadError::CommitUncertain);
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -171,6 +171,7 @@ retirement_retry = "U:local::platform_save_port::structural_history_export_tests
 shared = [
     "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
     "R:mutation_flow::tests::inconsistent_mutation_receipts_block_saving_or_replaying",
+    "R:typed_unlock::tests::submitted_save_confirmation_requires_the_exact_live_revision",
     "F:history_delete_save_test.dart#lock discards late disk save acknowledgement",
     "F:structural_undo_ui_test.dart#keyboard and native menu route to the same persisted command",
     "F:structural_undo_ui_test.dart#failure retries the same inverse receipt without executing again",
