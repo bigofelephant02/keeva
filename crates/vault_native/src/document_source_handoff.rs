@@ -542,6 +542,10 @@ impl WindowLock {
         self.authentication_epoch == generation && self.interrupted
     }
     pub(crate) fn owns(&self, ticket: u64) -> bool { self.pending && self.generation == ticket }
+    pub(crate) fn completed_lock_epoch(&self, ticket: u64) -> Option<u64> {
+        (self.generation == ticket && !self.pending && !self.interrupted)
+            .then_some(self.authentication_epoch)
+    }
     pub(crate) fn finish(&mut self, ticket: u64, confirmed: bool) -> crate::api::BridgeWindowLockOutcome {
         use crate::api::BridgeWindowLockOutcome::*;
         if !self.owns(ticket) { return Revoked; }

@@ -1278,6 +1278,36 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
 }
 
 #[test]
+fn recovery_inspection_cannot_publish_a_superseded_window_lock() {
+    use crate::api::{BridgeWindowLockOutcome, BridgeWindowSelection};
+    use std::future::ready;
+
+    for reopen in [false, true] {
+        let window = BridgeWindowSelection::new();
+        window.publish("synthetic-selection".into(), false).unwrap();
+        let ticket = window.begin_lock(None).unwrap();
+        let result = ready_future(window.finish_lock(
+            ticket,
+            Some(true),
+            true,
+            || Box::pin(ready(true)),
+            || panic!("the host already confirmed retirement"),
+            || {
+                if reopen {
+                    window.publish("synthetic-selection".into(), false).unwrap();
+                } else {
+                    window.begin_lock(None).unwrap();
+                }
+                Box::pin(ready(()))
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(result, BridgeWindowLockOutcome::Revoked));
+        assert_eq!(window.permits_authentication(), reopen);
+    }
+}
+
+#[test]
 fn background_retires_matching_authentication_before_late_receipt_publication() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,

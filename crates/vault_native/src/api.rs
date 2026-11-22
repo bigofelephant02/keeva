@@ -8153,9 +8153,19 @@ impl BridgeWindowSelection {
             None => !requires_host_confirmation || revoke_host().await,
         };
         if !is_current().await { return Revoked; }
-        let outcome = self.lock_state().finish(ticket, local && confirmed);
-        if outcome == Locked { inspect().await; }
-        outcome
+        let lock_epoch = {
+            let mut lock = self.lock_state();
+            let outcome = lock.finish(ticket, local && confirmed);
+            if outcome != Locked {
+                return outcome;
+            }
+            lock.completed_lock_epoch(ticket)
+        };
+        inspect().await;
+        if !is_current().await || self.lock_state().completed_lock_epoch(ticket) != lock_epoch {
+            return Revoked;
+        }
+        Locked
     }
 
     #[flutter_rust_bridge::frb(sync)]

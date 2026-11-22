@@ -5081,7 +5081,15 @@ class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
     _pending = false;
     _interrupted |= !local || !host;
     if (_interrupted) return frb.BridgeWindowLockOutcome.unconfirmed;
+    final lockEpoch = _authenticationEpoch;
     await inspect();
+    if (!await isCurrent() ||
+        _pending ||
+        _interrupted ||
+        ticket != _ticket ||
+        lockEpoch != _authenticationEpoch) {
+      return frb.BridgeWindowLockOutcome.revoked;
+    }
     return frb.BridgeWindowLockOutcome.locked;
   }
   bool _interrupted = false;
