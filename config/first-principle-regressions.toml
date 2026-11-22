@@ -64,6 +64,7 @@ shared = [
     "F:quick_unlock_ui_test.dart#late canceled settings intent does not replace a newer successful configuration",
     "F:quick_unlock_ui_test.dart#late close from an older settings presentation cannot cancel a newer operation",
     "F:quick_unlock_ui_test.dart#closing the matching settings presentation before the worker starts prevents enrollment",
+    "F:quick_unlock_ui_test.dart#lost enable ACK is automatically verified without a second enrollment",
 ]
 
 [lock_exit]

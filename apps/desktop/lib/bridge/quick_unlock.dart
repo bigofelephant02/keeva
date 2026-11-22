@@ -17,6 +17,11 @@ PlatformException quickUnlockError(Object error) {
   if (error is frb.BridgeQuickUnlockError) {
     if (error == frb.BridgeQuickUnlockError.cancelled)
       return PlatformException(code: 'cancelled');
+    if (error == frb.BridgeQuickUnlockError.uncertain)
+      return PlatformException(
+        code: 'quick_unlock_unconfirmed',
+        message: '无法确认快速解锁状态，请查看当前设置。',
+      );
     if ({
       frb.BridgeQuickUnlockError.locked,
       frb.BridgeQuickUnlockError.invalidHandle,

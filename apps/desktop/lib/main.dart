@@ -419,7 +419,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       final failure = quick_bridge.quickUnlockError(issue);
       if (valid() && failure.code != 'cancelled' && failure.code != 'core_4')
         setState(
-          () => quickError = enabled
+          () => quickError = failure.code == 'quick_unlock_unconfirmed'
+              ? failure.message
+              : enabled
               ? '无法开启快速解锁，请使用主密码并稍后重试。'
               : '暂时无法关闭快速解锁，请稍后重试。',
         );
