@@ -3170,6 +3170,18 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  bool crateApiRecycleNoticeCanUndo({
+    required frb.BridgeStructuralHistory history,
+    required frb.BridgeEditingSessionIdentity session,
+    required BigInt savedRevision,
+  }) => history.scope.hostHandle == session.host &&
+      history.scope.sessionHandle == session.session &&
+      history.scope.epoch == session.epoch &&
+      history.revision == savedRevision && history.savedRevision == savedRevision &&
+      !history.pending && history.canUndo &&
+      history.undoKind == frb.BridgeStructuralActionKind.entryTrash;
+
+  @override
   Future<frb.BridgeStructuralHistory> crateApiQueryStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
   }) async {
@@ -3188,7 +3200,9 @@ class SyntheticRustApi implements RustLibApi {
       canRedo: raw['canRedo'] == true,
       pending: raw['pending'] == true,
       undoKind: raw['canUndo'] == true
-          ? frb.BridgeStructuralActionKind.entryMove
+          ? (raw['undoKind'] == 'entryTrash'
+              ? frb.BridgeStructuralActionKind.entryTrash
+              : frb.BridgeStructuralActionKind.entryMove)
           : null,
       redoKind: raw['canRedo'] == true
           ? frb.BridgeStructuralActionKind.entryMove

@@ -2041,6 +2041,23 @@ pub struct BridgeStructuralHistory {
     pub blocked: BridgeStructuralHistoryBlocked,
 }
 
+/// A recycle notice can only expose the inverse of its own saved entry move.
+#[flutter_rust_bridge::frb(sync)]
+pub fn recycle_notice_can_undo(
+    history: BridgeStructuralHistory,
+    session: BridgeEditingSessionIdentity,
+    saved_revision: u64,
+) -> bool {
+    history.scope.host_handle == session.host
+        && history.scope.session_handle == session.session
+        && history.scope.epoch == session.epoch
+        && history.saved_revision == saved_revision
+        && history.revision == saved_revision
+        && !history.pending
+        && history.can_undo
+        && matches!(history.undo_kind, Some(BridgeStructuralActionKind::EntryTrash))
+}
+
 #[cfg(any(
     all(unix, feature = "local-product"),
     all(windows, any(test, feature = "windows-local-write"))
@@ -3889,6 +3906,31 @@ fn project_host_state(snapshot: vault_domain::HostStateSnapshot) -> BridgeHostSt
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recycle_notice_undo_requires_its_exact_saved_receipt() {
+        use super::*;
+        let history = |epoch| BridgeStructuralHistory {
+            binding: 1,
+            scope: BridgeSafeSaveRequest {
+                host_handle: 2, session_handle: 3, epoch, writer: 5, registration: 6,
+            },
+            revision: 8,
+            saved_revision: 8,
+            cursor: 1,
+            can_undo: true,
+            can_redo: false,
+            pending: false,
+            undo_kind: Some(BridgeStructuralActionKind::EntryTrash),
+            redo_kind: None,
+            undo_count: 1,
+            redo_count: 0,
+            blocked: BridgeStructuralHistoryBlocked::None,
+        };
+        let session = || BridgeEditingSessionIdentity { host: 2, session: 3, epoch: 4 };
+        assert!(!recycle_notice_can_undo(history(4), session(), 7));
+        assert!(recycle_notice_can_undo(history(4), session(), 8));
+        assert!(!recycle_notice_can_undo(history(5), session(), 8));
+    }
     #[test]
     fn recent_open_failure_updates_only_the_attempted_record() {
         use super::{BridgeRecentOpenState, BridgeVaultOpenFeedback};

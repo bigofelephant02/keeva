@@ -207,6 +207,8 @@ shared = [
     "R:api::tests::recycle_planning_skips_destination_picker_after_lock_during_observation",
     "R:api::tests::recycle_save_failures_require_the_original_accepted_operation",
     "F:editing_test.dart#recycle save retry persists the accepted revision without replay",
+    "F:editing_test.dart#recycle notice only offers undo for its own saved revision",
+    "R:api::tests::recycle_notice_undo_requires_its_exact_saved_receipt",
     "R:api::projected_group_move_targets_reject_protected_sources_and_destination_ancestors",
     "R:typed_history_reads::tests::invalid_group_and_entry_moves_are_refused_before_a_write_grant",
     "R:typed_history_reads::tests::tag_mutation_preflight_checks_the_entry_and_pins_its_revision",

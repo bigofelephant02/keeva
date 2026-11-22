@@ -3550,6 +3550,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           : group == null
           ? '条目'
           : '分组';
+      BigInt? savedRecycleRevision;
       Future<MutationSaveResult> commit(bool Function() isCurrent) async {
         void onStaged(bool _) {
           staged = true;
@@ -3567,11 +3568,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               workspace.applyRecyclePlan(
                 plan, isCurrent: sessionCurrent, isCommandCurrent: isCurrent, onCommitted: onCommitted,
               ), isCommandCurrent: isCurrent),
-          save: (revision) => saveBoundSession(
-            current,
-            expectedRevision: revision,
-            isCommandCurrent: isCurrent,
-          ),
+          save: (revision) async {
+            await saveBoundSession(
+              current,
+              expectedRevision: revision,
+              isCommandCurrent: isCurrent,
+            );
+            savedRecycleRevision = BigInt.from(revision);
+          },
           onStaged: onStaged,
         );
       }
@@ -3637,9 +3641,16 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         await refreshStructuralHistory();
         if (valid()) {
           final history = structuralHistory;
-          final undo = group == null && !restoring && !permanent &&
-              history?.canUndo == true &&
-              history?.undoKind == BridgeStructuralActionKind.entryTrash;
+          final revision = savedRecycleRevision;
+          final undo = history != null && revision != null && recycleNoticeCanUndo(
+            history: history,
+            session: BridgeEditingSessionIdentity(
+              host: BigInt.from(current.host),
+              session: BigInt.from(current.handle),
+              epoch: BigInt.from(current.epoch),
+            ),
+            savedRevision: revision,
+          );
           recycleNoticeTimer?.cancel();
           setState(() {
             recycleNotice = (

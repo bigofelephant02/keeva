@@ -67,6 +67,7 @@ class SyntheticCore {
   bool invalidGeneration = false;
   int metadataVersion = 0;
   int historyTotal = 2, historyRevision = 0, historyReads = 0;
+  int? recycleUndoRevisionOffset;
   Completer<Object?>? historyCompletion;
   int generations = 0;
   int generatedEntropyBits = 120;
@@ -885,12 +886,15 @@ class SyntheticCore {
           'dirty': dirty,
         };
       case 'syntheticStructuralHistory':
+        final trashUndo = entryRecycled && recycleUndoRevisionOffset != null;
+        final revision = historyRevision + (trashUndo ? recycleUndoRevisionOffset! : 0);
         return {
           'epoch': 1,
-          'revision': historyRevision,
-          'savedRevision': historyRevision,
+          'revision': revision,
+          'savedRevision': revision,
           'cursor': 1,
-          'canUndo': false,
+          'canUndo': trashUndo,
+          if (trashUndo) 'undoKind': 'entryTrash',
           'canRedo': false,
           'pending': false,
         };
@@ -2672,6 +2676,18 @@ void main() {
       expect(core.saves, 1);
     },
   );
+  testWidgets('recycle notice only offers undo for its own saved revision', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..recycleUndoRevisionOffset = 1;
+    await prepare(tester, core);
+    await openEntryAction(tester, '移入回收站');
+    await tester.pumpAndSettle();
+    expect(core.entryRecycled, isTrue);
+    expect(core.saves, 1);
+    expect(find.text('已将「Synthetic title」移入回收站'), findsOneWidget);
+    expect(find.text('撤销'), findsNothing);
+  });
   testWidgets('failed recycle action keeps the entry and allows retry', (
     tester,
   ) async {

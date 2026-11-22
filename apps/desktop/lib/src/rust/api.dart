@@ -509,6 +509,17 @@ Future<BridgeSaveState> safeSave({
   expectedRevision: expectedRevision,
 );
 
+/// A recycle notice can only expose the inverse of its own saved entry move.
+bool recycleNoticeCanUndo({
+  required BridgeStructuralHistory history,
+  required BridgeEditingSessionIdentity session,
+  required BigInt savedRevision,
+}) => RustLib.instance.api.crateApiRecycleNoticeCanUndo(
+  history: history,
+  session: session,
+  savedRevision: savedRevision,
+);
+
 Future<BridgeStructuralHistory> queryStructuralHistory({
   required BridgeSafeSaveRequest request,
 }) => RustLib.instance.api.crateApiQueryStructuralHistory(request: request);
