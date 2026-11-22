@@ -7753,8 +7753,10 @@ pub async fn finish_submitted_save(
         &is_current,
     )
     .await?;
-    if result == Outcome::Conflict && is_current().await && conflict().await {
-        return Ok(Outcome::Cancelled);
+    if result == Outcome::Conflict {
+        if !is_current().await || conflict().await || !is_current().await {
+            return Ok(Outcome::Cancelled);
+        }
     }
     Ok(result)
 }

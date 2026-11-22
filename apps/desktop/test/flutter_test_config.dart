@@ -3732,7 +3732,7 @@ class SyntheticRustApi implements RustLibApi {
     if (!await isCurrent()) return frb.BridgeSubmittedSaveResult.cancelled;
     if (result == frb.BridgeSubmittedSaveResult.failed &&
         crateApiSessionSaveConflicted(host: host, session: session, epoch: epoch)) {
-      return await conflict()
+      return await conflict() || !await isCurrent()
           ? frb.BridgeSubmittedSaveResult.cancelled
           : frb.BridgeSubmittedSaveResult.conflict;
     }
@@ -3745,7 +3745,10 @@ class SyntheticRustApi implements RustLibApi {
         throw frb.BridgeReadError.commitUncertain;
       }
     }
-    if (result == frb.BridgeSubmittedSaveResult.conflict && await conflict()) return frb.BridgeSubmittedSaveResult.cancelled;
+    if (result == frb.BridgeSubmittedSaveResult.conflict &&
+        (!await isCurrent() || await conflict() || !await isCurrent())) {
+      return frb.BridgeSubmittedSaveResult.cancelled;
+    }
     return result;
   }
 
