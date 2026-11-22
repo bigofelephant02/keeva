@@ -3762,7 +3762,7 @@ class SyntheticRustApi implements RustLibApi {
         if (!await release(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
         return frb.BridgeSourceReloadOutcome.notAdopted;
       }
-      return await adopt()
+      return await adopt() && await isCurrent()
           ? frb.BridgeSourceReloadOutcome.adopted
           : frb.BridgeSourceReloadOutcome.notAdopted;
     }
@@ -3774,7 +3774,7 @@ class SyntheticRustApi implements RustLibApi {
       window.observe();
       throw frb.BridgeReadError.retirementUnconfirmed;
     }
-    return different
+    return different && await isCurrent()
         ? frb.BridgeSourceReloadOutcome.differentSelection
         : frb.BridgeSourceReloadOutcome.notAdopted;
   }

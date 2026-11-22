@@ -4856,6 +4856,27 @@ mod tests {
     }
 
     #[test]
+    fn revoked_reload_does_not_publish_adoption_or_retire_its_transferred_reference() {
+        use std::{cell::Cell, future::ready};
+        let owner = super::BridgeSelectionRetirements::new();
+        let current = Cell::new(true);
+        let outcome = futures::executor::block_on(super::reload_selected_source(
+            &owner,
+            Some("synthetic-selection".into()),
+            true,
+            |selection| Box::pin(ready(Some(selection))),
+            || {
+                current.set(false);
+                Box::pin(ready(true))
+            },
+            |_| panic!("an adopted reference belongs to the new owner"),
+            || Box::pin(ready(current.get())),
+        ));
+        assert!(matches!(outcome, Ok(super::BridgeSourceReloadOutcome::NotAdopted)));
+        assert!(owner.pending.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn interrupted_reload_preserves_the_owned_and_returned_references() {
         use std::{future::{Future, pending, ready}, task::{Context, Waker}};
 
@@ -8344,7 +8365,7 @@ pub async fn reload_selected_source(
                 }
                 let adopted = adopt().await;
                 pending.settle();
-                return Ok(if adopted { Adopted } else { NotAdopted });
+                return Ok(if adopted && is_current().await { Adopted } else { NotAdopted });
             }
             Some(actual) => {
                 let mut returned = PendingSelection { owner: retirements, selection: Some(&actual) };
@@ -8367,7 +8388,7 @@ pub async fn reload_selected_source(
         retired &= released;
     }
     if retired {
-        Ok(outcome)
+        Ok(if is_current().await { outcome } else { NotAdopted })
     } else {
         Err(BridgeReadError::RetirementUnconfirmed)
     }

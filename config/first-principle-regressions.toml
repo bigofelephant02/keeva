@@ -10,6 +10,7 @@ retirement_retry = "R:recent_vaults::tests::failed_grant_release_retries_only_th
 shared = [
     "R:recent_vaults::tests::retiring_the_title_source_does_not_fail_a_committed_recent_record",
     "R:api::tests::interrupted_reload_preserves_the_owned_and_returned_references",
+    "R:api::tests::revoked_reload_does_not_publish_adoption_or_retire_its_transferred_reference",
     "F:platform/vault_open_flow_test.dart#a failed reload after revocation does not report an obsolete error",
 ]
 windows = [
