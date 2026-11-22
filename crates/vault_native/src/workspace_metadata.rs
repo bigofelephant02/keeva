@@ -834,6 +834,40 @@ mod tests {
     }
 
     #[test]
+    fn identical_navigation_consumes_intent_without_replacing_the_index() {
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let scope = synthetic_scope();
+        app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+        let location = Location { section: "all".into(), group: None };
+        let first = prepare_navigation(scope.clone(), location.clone()).unwrap();
+        write_navigation(path, &first).unwrap();
+        #[cfg(unix)]
+        let index = path.join(app_preferences::INDEX);
+        #[cfg(unix)]
+        let original = File::open(&index).unwrap();
+
+        let duplicate = prepare_navigation(scope.clone(), location).unwrap();
+        write_navigation(path, &duplicate).unwrap();
+        #[cfg(unix)]
+        assert_eq!(fs::metadata(&index).unwrap().ino(), original.metadata().unwrap().ino());
+        assert_eq!(write_navigation(path, &duplicate), Err(Error::Conflict));
+
+        let changed = prepare_navigation(
+            scope.clone(),
+            Location { section: "favorites".into(), group: None },
+        )
+        .unwrap();
+        write_navigation(path, &changed).unwrap();
+        #[cfg(unix)]
+        assert_ne!(fs::metadata(&index).unwrap().ino(), original.metadata().unwrap().ino());
+        crate::api::close_document_host(scope.host).unwrap();
+    }
+
+    #[test]
     fn reenabled_navigation_rejects_intents_from_before_the_policy_change() {
         use futures::executor::block_on;
         let scope = synthetic_scope();
