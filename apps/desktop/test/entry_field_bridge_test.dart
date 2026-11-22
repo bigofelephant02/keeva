@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/bridge/entry_field.dart';
 import 'package:keeplune/bridge/editing_state.dart';
@@ -30,6 +31,7 @@ class FieldApi extends SyntheticRustApi {
     expectSync(fieldName, name);
     expectSync(expectedRevision, BigInt.from(7));
     if (failure != null) throw failure!;
+    if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
     if (transportFailure) throw StateError('PRIVATE_FIELD');
     completing?.call();
     return frb.BridgeEntryFieldValue(

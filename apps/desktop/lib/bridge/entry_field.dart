@@ -62,8 +62,6 @@ Future<String> readEntryField(
       throw frb.BridgeReadError.staleEpoch;
     if (value.revision != BigInt.from(expectedRevision))
       throw frb.BridgeReadError.conflict;
-    if (utf8.encode(value.value).length > 8192)
-      throw frb.BridgeReadError.resourceLimit;
     return value.value;
   } on frb.BridgeReadError catch (e) {
     throw _error(e);

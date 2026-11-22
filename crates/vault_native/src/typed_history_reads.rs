@@ -87,7 +87,7 @@ impl Read {
         Ok(value)
     }
 }
-pub(crate) const MAX_FIELD_VALUE_BYTES: usize = 8192;
+pub(crate) use vault_domain::MAX_INTERACTIVE_FIELD_BYTES as MAX_FIELD_VALUE_BYTES;
 
 fn fields(input: Vec<vault_domain::EntryField>) -> Vec<BridgeEntryField> {
     input
