@@ -731,6 +731,12 @@ impl Receipt {
                     return false;
                 };
                 let fresh = self.record(revision);
+                if self.revision() != Some(revision) {
+                    // A callback can record acceptance before execute returns.
+                    // Conflicting receipts cannot authorize saving either revision.
+                    self.state.lock().unwrap_or_else(|e| e.into_inner()).blocked = true;
+                    return false;
+                }
                 if !current().await {
                     return false;
                 }
@@ -909,6 +915,40 @@ mod tests {
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
         assert!(!run(|_| panic!("unconfirmed withdrawal must block another write")));
         assert_eq!(receipt.revision(), Some(7));
+    }
+
+    #[test]
+    fn inconsistent_mutation_receipts_block_saving_or_replaying() {
+        use futures::executor::block_on;
+        use std::future::{Ready, ready};
+
+        let receipt = Receipt::default();
+        let result = block_on(receipt.run(
+            false,
+            None,
+            || {
+                assert!(receipt.record(4));
+                ready(BridgeMutationExecution {
+                    unchanged: false,
+                    revision: Some(5),
+                    failure: None,
+                })
+            },
+            |_| -> Ready<Option<String>> { panic!("conflicting receipts cannot authorize a save") },
+            |_| -> Ready<()> { panic!("conflicting receipts cannot be published") },
+            || ready(true),
+        ));
+        assert!(!result);
+        assert_eq!(receipt.revision(), Some(4));
+        assert!(receipt.blocked());
+        assert!(!block_on(receipt.run(
+            true,
+            None,
+            || -> Ready<BridgeMutationExecution> { panic!("the accepted mutation cannot be replayed") },
+            |_| -> Ready<Option<String>> { panic!("the conflicting receipt cannot be retried") },
+            |_| -> Ready<()> { panic!("nothing can be published") },
+            || ready(true),
+        )));
     }
 
     #[test]

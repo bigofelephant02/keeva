@@ -170,6 +170,7 @@ late = "U:local::platform_save_port::structural_history_export_tests::structural
 retirement_retry = "U:local::platform_save_port::structural_history_export_tests::verified_structural_commits_survive_transport_failure_and_same_revision_retry_without_replay"
 shared = [
     "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
+    "R:mutation_flow::tests::inconsistent_mutation_receipts_block_saving_or_replaying",
     "F:history_delete_save_test.dart#lock discards late disk save acknowledgement",
     "F:structural_undo_ui_test.dart#keyboard and native menu route to the same persisted command",
     "F:structural_undo_ui_test.dart#failure retries the same inverse receipt without executing again",
