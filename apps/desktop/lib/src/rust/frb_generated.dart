@@ -1102,6 +1102,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt epoch,
     BigInt? writer,
     BigInt? authority,
+    required FutureOr<bool> Function() withdrawPresentation,
   });
 
   Future<BridgeAttachmentChangeOutcome> crateApiRunAttachmentChange({
@@ -8539,6 +8540,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BigInt epoch,
     BigInt? writer,
     BigInt? authority,
+    required FutureOr<bool> Function() withdrawPresentation,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -8549,6 +8551,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_64(epoch, serializer);
           sse_encode_opt_box_autoadd_u_64(writer, serializer);
           sse_encode_opt_box_autoadd_u_64(authority, serializer);
+          sse_encode_DartFn_Inputs__Output_bool_AnyhowException(
+            withdrawPresentation,
+            serializer,
+          );
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -8561,7 +8567,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_bridge_read_error,
         ),
         constMeta: kCrateApiRetireUnlockResultConstMeta,
-        argValues: [hostHandle, sessionHandle, epoch, writer, authority],
+        argValues: [
+          hostHandle,
+          sessionHandle,
+          epoch,
+          writer,
+          authority,
+          withdrawPresentation,
+        ],
         apiImpl: this,
       ),
     );
@@ -8569,7 +8582,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiRetireUnlockResultConstMeta => const TaskConstMeta(
     debugName: "retire_unlock_result",
-    argNames: ["hostHandle", "sessionHandle", "epoch", "writer", "authority"],
+    argNames: [
+      "hostHandle",
+      "sessionHandle",
+      "epoch",
+      "writer",
+      "authority",
+      "withdrawPresentation",
+    ],
   );
 
   @override

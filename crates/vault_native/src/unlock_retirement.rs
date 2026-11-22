@@ -1,6 +1,18 @@
 //! Exact retirement of provisional unlock resources, shared by every UI.
 use crate::api::*;
 
+pub(crate) async fn confirm_withdrawal(
+    retirement: Result<(), BridgeReadError>,
+    withdraw: impl std::future::Future<Output = bool>,
+) -> Result<(), BridgeReadError> {
+    let withdrawn = withdraw.await;
+    if retirement.is_err() || !withdrawn {
+        Err(BridgeReadError::RetirementUnconfirmed)
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) fn retire(
     host: u64,
     session: u64,

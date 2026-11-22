@@ -792,14 +792,16 @@ pub(crate) fn abandon_vault_unlock(
     super::typed_unlock::abandon(host_handle, session_handle, epoch)
 }
 
-pub fn retire_unlock_result(
+pub async fn retire_unlock_result(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
     writer: Option<u64>,
     authority: Option<u64>,
+    withdraw_presentation: impl FnOnce() -> DartFnFuture<bool>,
 ) -> Result<(), BridgeReadError> {
-    super::unlock_retirement::retire(host_handle, session_handle, epoch, writer, authority)
+    let retired = super::unlock_retirement::retire(host_handle, session_handle, epoch, writer, authority);
+    super::unlock_retirement::confirm_withdrawal(retired, withdraw_presentation()).await
 }
 /// A one-shot launch capability; the URL never crosses the Dart bridge.
 pub struct BridgeWebsiteLaunch {

@@ -67,51 +67,6 @@ typedef VerifiedRecoveryAuthority = ({BigInt writer, BigInt authority});
 bool _validUnlockHandle(BigInt value) =>
     value > BigInt.zero && value <= _maximumHandle;
 
-VerifiedRecoveryAuthority verifyRecoveryAuthority(
-  frb.BridgeRecoveryUnlock receipt, {
-  required BigInt registration,
-}) {
-  if (receipt.registration != registration ||
-      !_validUnlockHandle(registration) ||
-      !_validUnlockHandle(receipt.writer) ||
-      !_validUnlockHandle(receipt.authority)) {
-    throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
-  }
-  return (writer: receipt.writer, authority: receipt.authority);
-}
-
-BridgeUnlockState verifyVaultUnlockSession(
-  frb.BridgeVaultUnlock receipt, {
-  required BigInt host,
-  required BigInt source,
-  required String selection,
-  required bool requestEditable,
-}) {
-  if (!_matchesUnlockReceipt(receipt, host, source) ||
-      !_validUnlockHandle(receipt.sessionHandle) ||
-      !_validUnlockHandle(receipt.epoch) ||
-      (receipt.editable && !requestEditable)) {
-    throw PlatformException(code: 'invalid', message: '解锁结果无效，请重试');
-  }
-  return BridgeUnlockState(
-    host: host.toInt(),
-    handle: receipt.sessionHandle.toInt(),
-    epoch: receipt.epoch.toInt(),
-    editable: receipt.editable,
-    selection: selection,
-  );
-}
-
-bool _matchesUnlockReceipt(
-  frb.BridgeVaultUnlock receipt,
-  BigInt host,
-  BigInt source,
-) =>
-    receipt.host == host &&
-    receipt.source == source &&
-    receipt.sessionHandle > BigInt.zero &&
-    receipt.epoch > BigInt.zero;
-
 PlatformException _staleUnlock() =>
     PlatformException(code: 'core_4', message: '解锁操作已失效，请重试');
 
@@ -586,56 +541,32 @@ Future<void> abandonVaultUnlockReceipt(
 }) async {
   final session = result.session;
   final writer = result.writer, authority = result.authority;
+  UnimplementedError? unavailable;
   try {
-    await _abandonRustUnlock(
-      host: BigInt.from(session.host),
-      handle: BigInt.from(session.handle),
+    await frb.retireUnlockResult(
+      hostHandle: BigInt.from(session.host),
+      sessionHandle: BigInt.from(session.handle),
       epoch: BigInt.from(session.epoch),
       writer: writer == null ? null : BigInt.from(writer),
       authority: authority == null ? null : BigInt.from(authority),
+      withdrawPresentation: () async {
+        try {
+          await revokePresentation?.call(result);
+          return true;
+        } on UnimplementedError catch (error) {
+          unavailable = error;
+          return false;
+        } catch (_) {
+          return false;
+        }
+      },
     );
-  } finally {
-    if (revokePresentation != null) await revokePresentation(result);
+  } on UnimplementedError {
+    rethrow;
+  } catch (_) {
+    if (unavailable case final error?) throw error;
+    throw _revocationUnconfirmed();
   }
-}
-
-/// Retire only the session returned for the expected Rust host and source.
-Future<void> abandonUnpublishedUnlock(
-  frb.BridgeVaultUnlock receipt, {
-  required BigInt host,
-  required BigInt source,
-  BigInt? verifiedWriter,
-  BigInt? verifiedAuthority,
-  ({VaultUnlockAccess access, String selection})? presentation,
-}) async {
-  if (!_matchesUnlockReceipt(receipt, host, source)) return;
-  if (presentation != null &&
-      receipt.sessionHandle <= _maximumHandle &&
-      receipt.epoch <= _maximumHandle) {
-    await abandonVaultUnlockReceipt(
-      VaultUnlockReceipt(
-        BridgeUnlockState(
-          selection: presentation.selection,
-          host: host.toInt(),
-          handle: receipt.sessionHandle.toInt(),
-          epoch: receipt.epoch.toInt(),
-          editable: receipt.editable,
-        ),
-        writer: verifiedWriter?.toInt(),
-        authority: verifiedAuthority?.toInt(),
-      ),
-      revokePresentation: (result) =>
-          revokePlatformVaultUnlock(presentation.access, result),
-    );
-    return;
-  }
-  await _abandonRustUnlock(
-    host: host,
-    handle: receipt.sessionHandle,
-    epoch: receipt.epoch,
-    writer: verifiedWriter,
-    authority: verifiedAuthority,
-  );
 }
 
 Future<void> revokePlatformVaultUnlock(
@@ -653,28 +584,6 @@ PlatformException _revocationUnconfirmed() => PlatformException(
   code: 'vault_revocation_unconfirmed',
   message: '无法确认解锁授权已撤销，请重新打开应用。',
 );
-
-Future<void> _abandonRustUnlock({
-  required BigInt host,
-  required BigInt handle,
-  required BigInt epoch,
-  BigInt? writer,
-  BigInt? authority,
-}) async {
-  try {
-    await frb.retireUnlockResult(
-      hostHandle: host,
-      sessionHandle: handle,
-      epoch: epoch,
-      writer: writer,
-      authority: authority,
-    );
-  } on UnimplementedError {
-    rethrow;
-  } catch (_) {
-    throw _revocationUnconfirmed();
-  }
-}
 
 PlatformException _recoveryUnlockError(frb.BridgeRecoveryUnlockError error) =>
     switch (error) {

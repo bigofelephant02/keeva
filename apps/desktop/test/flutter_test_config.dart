@@ -1012,6 +1012,7 @@ class SyntheticRustApi implements RustLibApi {
             epoch: result.unlock.epoch,
             writer: result.writer,
             authority: result.authority,
+            withdrawPresentation: () => true,
           );
         } catch (_) {
           retired = false;
@@ -1336,6 +1337,7 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt epoch,
     BigInt? writer,
     BigInt? authority,
+    required FutureOr<bool> Function() withdrawPresentation,
   }) async {
     try {
       if (writer != null && authority != null) {
@@ -1358,11 +1360,15 @@ class SyntheticRustApi implements RustLibApi {
     } on frb.BridgeRecoveryUnlockError catch (error) {
       if (![frb.BridgeRecoveryUnlockError.invalidHandle, frb.BridgeRecoveryUnlockError.locked, frb.BridgeRecoveryUnlockError.staleEpoch].contains(error)) rethrow;
     } finally {
-      await crateApiAbandonVaultUnlock(
-        hostHandle: hostHandle,
-        sessionHandle: sessionHandle,
-        epoch: epoch,
-      );
+      try {
+        await crateApiAbandonVaultUnlock(
+          hostHandle: hostHandle,
+          sessionHandle: sessionHandle,
+          epoch: epoch,
+        );
+      } finally {
+        if (!await withdrawPresentation()) throw frb.BridgeReadError.retirementUnconfirmed;
+      }
     }
   }
 

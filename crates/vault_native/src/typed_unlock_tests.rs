@@ -583,6 +583,38 @@ fn ready_future<T>(future: impl std::future::Future<Output = T>) -> T {
 }
 
 #[test]
+fn rejected_published_unlock_retires_core_before_withdrawing_presentation() {
+    let _gate = gate();
+    for (authority, withdrawn, confirmed) in [
+        (None, true, true),
+        (None, false, false),
+        (Some(1), true, false),
+    ] {
+        let f = Fixture::new("fixture-only");
+        let unlocked = f.unlock("fixture-only", false).unwrap();
+        let token = SessionToken {
+            handle: unlocked.session_handle,
+            epoch: unlocked.epoch,
+        };
+        let calls = AtomicUsize::new(0);
+        let result = ready_future(crate::api::retire_unlock_result(
+            f.owner, token.handle, token.epoch, None, authority,
+            || {
+                assert!(f.host.session_revision(token).is_err());
+                calls.fetch_add(1, Ordering::SeqCst);
+                Box::pin(std::future::ready(withdrawn))
+            },
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        if confirmed {
+            assert!(result.is_ok());
+        } else {
+            assert!(matches!(result, Err(crate::api::BridgeReadError::RetirementUnconfirmed)));
+        }
+    }
+}
+
+#[test]
 fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
     let _gate = gate();
     for (adopt, close_ok, withdraw_ok, revoke_on_close, revoke_after_scope_check) in [

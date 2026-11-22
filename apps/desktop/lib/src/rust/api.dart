@@ -162,12 +162,14 @@ Future<void> retireUnlockResult({
   required BigInt epoch,
   BigInt? writer,
   BigInt? authority,
+  required FutureOr<bool> Function() withdrawPresentation,
 }) => RustLib.instance.api.crateApiRetireUnlockResult(
   hostHandle: hostHandle,
   sessionHandle: sessionHandle,
   epoch: epoch,
   writer: writer,
   authority: authority,
+  withdrawPresentation: withdrawPresentation,
 );
 
 Future<BridgeWebsiteLaunch> prepareEntryWebsite({

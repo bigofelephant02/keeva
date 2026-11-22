@@ -7076,7 +7076,7 @@ fn wire__crate__api__retire_unlock_result_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "retire_unlock_result",
             port: Some(port_),
@@ -7097,18 +7097,26 @@ fn wire__crate__api__retire_unlock_result_impl(
             let api_epoch = <u64>::sse_decode(&mut deserializer);
             let api_writer = <Option<u64>>::sse_decode(&mut deserializer);
             let api_authority = <Option<u64>>::sse_decode(&mut deserializer);
+            let api_withdraw_presentation = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             deserializer.end();
-            move |context| {
-                transform_result_sse::<_, crate::api::BridgeReadError>((move || {
-                    let output_ok = crate::api::retire_unlock_result(
-                        api_host_handle,
-                        api_session_handle,
-                        api_epoch,
-                        api_writer,
-                        api_authority,
-                    )?;
-                    std::result::Result::Ok(output_ok)
-                })())
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeReadError>(
+                    (move || async move {
+                        let output_ok = crate::api::retire_unlock_result(
+                            api_host_handle,
+                            api_session_handle,
+                            api_epoch,
+                            api_writer,
+                            api_authority,
+                            api_withdraw_presentation,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
             }
         },
     )

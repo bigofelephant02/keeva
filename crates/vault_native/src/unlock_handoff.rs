@@ -503,11 +503,10 @@ where
     };
     if let Err(error) = result {
         if let Some(state) = owned.as_mut() {
-            let retired = state.retire().is_ok();
-            let withdrawn = !handoff_attempted || withdraw_handoff(state.unlock.clone()).await;
-            if !retired || !withdrawn {
-                return Err(BridgeReadError::RetirementUnconfirmed);
-            }
+            let retired = state.retire();
+            crate::unlock_retirement::confirm_withdrawal(retired, async {
+                !handoff_attempted || withdraw_handoff(state.unlock.clone()).await
+            }).await?;
         }
         return Err(error);
     }
