@@ -8228,7 +8228,9 @@ pub async fn run_save_conflict_exit(
             let valid = window.lock_state().finish_conflict_exit(ticket);
             valid && exit().await
         },
-        is_current,
+        || async {
+            is_current().await && window.lock_state().owns_conflict_exit(ticket)
+        },
     )
     .await
 }

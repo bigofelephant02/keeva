@@ -1775,20 +1775,27 @@ fn late_conflict_retirement_cannot_exit_after_a_replacement_selection() {
     use std::{cell::Cell, future::ready};
 
     let _gate = gate();
-    for replaced in [false, true] {
+    for replacement_phase in [None, Some("confirmation"), Some("retirement")] {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
         let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
         fixture.host.record_save_conflict(token).unwrap();
         let window = BridgeWindowSelection::new();
         window.publish("original".into(), false).unwrap();
+        let retired = Cell::new(false);
         let exited = Cell::new(false);
         let result = ready_future(run_save_conflict_exit(
             &window, fixture.owner, token.handle, token.epoch, false, true,
-            || Box::pin(ready(true)),
             || {
+                if replacement_phase == Some("confirmation") {
+                    window.publish("replacement".into(), false).unwrap();
+                }
+                Box::pin(ready(true))
+            },
+            || {
+                retired.set(true);
                 window.observe(None);
-                if replaced {
+                if replacement_phase == Some("retirement") {
                     window.publish("replacement".into(), false).unwrap();
                     window.observe(None);
                 }
@@ -1800,8 +1807,9 @@ fn late_conflict_retirement_cannot_exit_after_a_replacement_selection() {
             },
             || Box::pin(ready(true)),
         ));
-        assert!(matches!(result, Ok(value) if value != replaced));
-        assert_eq!(exited.get(), !replaced);
+        assert!(matches!(result, Ok(value) if value == replacement_phase.is_none()));
+        assert_eq!(retired.get(), replacement_phase != Some("confirmation"));
+        assert_eq!(exited.get(), replacement_phase.is_none());
     }
 }
 

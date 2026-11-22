@@ -482,11 +482,15 @@ impl WindowLock {
     }
 
     pub(crate) fn finish_conflict_exit(&mut self, ticket: u64) -> bool {
-        if self.conflict_exit != Some(ticket) {
+        if !self.owns_conflict_exit(ticket) {
             return false;
         }
         self.conflict_exit = None;
         true
+    }
+
+    pub(crate) fn owns_conflict_exit(&self, ticket: u64) -> bool {
+        self.conflict_exit == Some(ticket)
     }
 
     pub(crate) fn invalidate_conflict_exit(&mut self) {
