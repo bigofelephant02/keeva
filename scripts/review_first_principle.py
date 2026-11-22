@@ -73,8 +73,17 @@ def ask_codex(work, env):
     return json.loads(output.read_text(encoding="utf-8"))
 
 
+def merge_parents():
+    path = Path(git("rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"))
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
 def review():
     base = parent()
+    incoming = merge_parents()
     tree = git("write-tree")
     objects = git("rev-parse", "--path-format=absolute", "--git-path", "objects")
     object_format = git("rev-parse", "--show-object-format")
@@ -110,7 +119,7 @@ def review():
         print(result["reason"], file=sys.stderr)
         if result["verdict"] != "pass":
             return 1
-    if parent() != base or git("write-tree") != tree:
+    if parent() != base or merge_parents() != incoming or git("write-tree") != tree:
         raise RuntimeError("审查期间提交内容已改变，请重新提交")
     return 0
 

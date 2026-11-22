@@ -131,6 +131,25 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
                 gate.review()
 
+    def test_merge_parent_change_invalidates_pass(self):
+        base = gate.parent()
+        tree = gate.git("write-tree")
+        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
+        incoming = gate.git(*identity, "commit-tree", tree, "-p", base, "-m", "incoming")
+        replacement = gate.git(*identity, "commit-tree", tree, "-p", base, "-m", "replacement")
+        merge_head = Path(gate.git("rev-parse", "--git-path", "MERGE_HEAD"))
+        merge_head.write_text(incoming + "\n")
+
+        def replace_incoming(work, env):
+            merge_head.write_text(replacement + "\n")
+            self.assertEqual(gate.parent(), base)
+            self.assertEqual(gate.git("write-tree"), tree)
+            return {"verdict": "pass", "reason": "Earlier merge parents"}
+
+        with patch.object(gate, "ask_codex", side_effect=replace_incoming):
+            with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
+                gate.review()
+
     def test_invalid_reviewer_contract_stops_commit(self):
         for result in (
             None,
