@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
@@ -40,12 +38,7 @@ Future<String> readEntryField(
   }
 
   current();
-  if (id.isEmpty ||
-      id.contains('\u0000') ||
-      utf8.encode(id).length > 256 ||
-      name.contains('\u0000') ||
-      utf8.encode(name).length > 4096 ||
-      expectedRevision < 0 ||
+  if (expectedRevision < 0 ||
       expectedRevision > 0x7fffffffffffffff)
     throw _error(frb.BridgeReadError.invalidArgument);
   try {

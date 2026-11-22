@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import '../src/rust/api.dart' as frb;
@@ -34,11 +32,8 @@ void _current(bool Function() current) {
   if (!current()) throw historyReadError(frb.BridgeReadError.staleEpoch);
 }
 
-void _input(String id, int revision) {
-  if (id.isEmpty ||
-      utf8.encode(id).length > 256 ||
-      revision < 0 ||
-      revision > _maximum)
+void _checkRevision(int revision) {
+  if (revision < 0 || revision > _maximum)
     throw historyReadError(frb.BridgeReadError.invalidArgument);
 }
 
@@ -86,7 +81,7 @@ Future<frb.BridgeHistoryPage> readHistoryPage(
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  _input(id, revision);
+  _checkRevision(revision);
   if (offset < 0 || limit < 1 || limit > historyPageLimit)
     throw historyReadError(frb.BridgeReadError.invalidArgument);
   return _read(() async {
@@ -124,7 +119,7 @@ Future<frb.BridgeHistoryDetail> readHistoryDetail(
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  _input(id, revision);
+  _checkRevision(revision);
   if (index < 0) throw historyReadError(frb.BridgeReadError.invalidArgument);
   return _read(() async {
     final detail = await frb.queryHistoryDetail(
@@ -153,8 +148,8 @@ Future<String> readHistoryField(
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
-  _input(id, revision);
-  if (index < 0 || name.contains('\u0000') || utf8.encode(name).length > 4096)
+  _checkRevision(revision);
+  if (index < 0)
     throw historyReadError(frb.BridgeReadError.invalidArgument);
   return _read(() async {
     final field = await frb.queryHistoryField(

@@ -143,15 +143,16 @@ void main() {
     );
   });
   for (final name in ['bad\u0000key', List.filled(4097, 'x').join()]) {
-    test('invalid key is rejected before the wire: ${name.length}', () async {
+    test('Rust invalid key error is displayed: ${name.length}', () async {
       api.name = name;
+      api.failure = frb.BridgeReadError.invalidArgument;
       await expectLater(
         read(),
         throwsA(
           isA<PlatformException>().having((e) => e.code, 'code', 'core_1'),
         ),
       );
-      expect(api.reads, 0);
+      expect(api.reads, 1);
     });
   }
   test('diagnostics never appear in a transport error', () async {
