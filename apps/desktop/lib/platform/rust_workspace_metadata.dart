@@ -147,24 +147,28 @@ class RustWorkspaceMetadata
       _call(() => _withLegacy('navigationLocation', session, (readLegacy) async {
         Object? prepareError;
         StackTrace? prepareTrace;
-        final value = await core.restoreWorkspaceNavigation(
-          directory: await directory(),
-          scope: _scope(session),
-          legacy: readLegacy,
-          prepare: (raw) async {
-            try {
-              return await prepare(_fromCore(raw));
-            } catch (error, trace) {
-              prepareError = error;
-              prepareTrace = trace;
-              return false;
-            }
-          },
-        );
-        if (prepareError != null) {
-          Error.throwWithStackTrace(prepareError!, prepareTrace!);
+        try {
+          final value = await core.restoreWorkspaceNavigation(
+            directory: await directory(),
+            scope: _scope(session),
+            legacy: readLegacy,
+            prepare: (raw) async {
+              try {
+                return await prepare(_fromCore(raw));
+              } catch (error, trace) {
+                prepareError = error;
+                prepareTrace = trace;
+                return null;
+              }
+            },
+          );
+          return value == null ? null : _fromCore(value);
+        } on core.BridgeReadError catch (error) {
+          if (error == core.BridgeReadError.storageUnavailable && prepareError != null) {
+            Error.throwWithStackTrace(prepareError!, prepareTrace!);
+          }
+          rethrow;
         }
-        return value == null ? null : _fromCore(value);
       }), feature: '浏览位置');
 
   @override

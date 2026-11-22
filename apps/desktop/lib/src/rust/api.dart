@@ -669,7 +669,7 @@ Future<BridgeNavigationLocation?> restoreWorkspaceNavigation({
   required String directory,
   required BridgeMetadataScope scope,
   required FutureOr<String?> Function() legacy,
-  required FutureOr<bool> Function(BridgeNavigationLocation) prepare,
+  required FutureOr<bool?> Function(BridgeNavigationLocation) prepare,
 }) => RustLib.instance.api.crateApiRestoreWorkspaceNavigation(
   directory: directory,
   scope: scope,

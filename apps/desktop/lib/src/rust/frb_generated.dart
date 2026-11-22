@@ -1087,7 +1087,7 @@ abstract class RustLibApi extends BaseApi {
     required String directory,
     required BridgeMetadataScope scope,
     required FutureOr<String?> Function() legacy,
-    required FutureOr<bool> Function(BridgeNavigationLocation) prepare,
+    required FutureOr<bool?> Function(BridgeNavigationLocation) prepare,
   });
 
   Future<void> crateApiRetireUnlockResult({
@@ -8440,7 +8440,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String directory,
     required BridgeMetadataScope scope,
     required FutureOr<String?> Function() legacy,
-    required FutureOr<bool> Function(BridgeNavigationLocation) prepare,
+    required FutureOr<bool?> Function(BridgeNavigationLocation) prepare,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -8452,7 +8452,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             legacy,
             serializer,
           );
-          sse_encode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+          sse_encode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
             prepare,
             serializer,
           );
@@ -11672,13 +11672,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int, dynamic)
-  encode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
-    FutureOr<bool> Function(BridgeNavigationLocation) raw,
+  encode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
+    FutureOr<bool?> Function(BridgeNavigationLocation) raw,
   ) {
     return (callId, rawArg0) async {
       final arg0 = dco_decode_bridge_navigation_location(rawArg0);
 
-      Box<bool>? rawOutput;
+      Box<bool?>? rawOutput;
       Box<AnyhowException>? rawError;
       try {
         rawOutput = Box(await raw(arg0));
@@ -11690,7 +11690,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       assert((rawOutput != null) ^ (rawError != null));
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
-        sse_encode_bool(rawOutput.value, serializer);
+        sse_encode_opt_box_autoadd_bool(rawOutput.value, serializer);
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -13127,8 +13127,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  FutureOr<bool> Function(BridgeNavigationLocation)
-  dco_decode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+  FutureOr<bool?> Function(BridgeNavigationLocation)
+  dco_decode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -22413,13 +22413,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
-  sse_encode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
-    FutureOr<bool> Function(BridgeNavigationLocation) self,
+  sse_encode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
+    FutureOr<bool?> Function(BridgeNavigationLocation) self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
-      encode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+      encode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
         self,
       ),
       serializer,

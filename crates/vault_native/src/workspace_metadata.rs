@@ -461,16 +461,22 @@ pub(crate) async fn restore_navigation<P>(
     prepare: impl FnOnce(Location) -> P,
 ) -> Result<Option<Location>, Error>
 where
-    P: std::future::Future<Output = bool>,
+    P: std::future::Future<Output = Option<bool>>,
 {
     let Some(candidate) = read_navigation(directory, request.clone(), legacy).await? else {
         return Ok(None);
     };
-    if !prepare(candidate.location.clone()).await {
+    // An absent reply is a presentation failure. Only surface it while the
+    // same candidate is still authoritative.
+    let prepared = prepare(candidate.location.clone()).await;
+    if prepared == Some(false) {
         return Ok(None);
     }
     match navigation(directory, request, NavigationCommand::Confirm)? {
-        NavigationRead::Value(Some(current)) if current == candidate => Ok(Some(current.location)),
+        NavigationRead::Value(Some(current)) if current == candidate => match prepared {
+            Some(true) => Ok(Some(current.location)),
+            _ => Err(Error::StorageUnavailable),
+        },
         _ => Ok(None),
     }
 }
@@ -674,7 +680,7 @@ mod tests {
             directory,
             scope,
             || panic!("a persisted location needs no legacy observation"),
-            |_| std::future::ready(true),
+            |_| std::future::ready(Some(true)),
         )
         .await
         .unwrap()
@@ -831,7 +837,7 @@ mod tests {
             path,
             scope.clone(),
             || Box::pin(ready(None)),
-            |_| ready(true),
+            |_| ready(Some(true)),
         ));
         assert!(matches!(unavailable, Err(Error::StorageUnavailable)));
 
@@ -839,7 +845,7 @@ mod tests {
             path,
             scope.clone(),
             || Box::pin(ready(Some("null".into()))),
-            |_| -> std::future::Ready<bool> { panic!("no location to prepare") },
+            |_| -> std::future::Ready<Option<bool>> { panic!("no location to prepare") },
         ));
         assert!(matches!(absent, Ok(None)));
         assert!(block_on(restored_location(path, scope.clone())).is_none());
@@ -868,7 +874,7 @@ mod tests {
             path,
             scope.clone(),
             || panic!("a persisted location needs no legacy observation"),
-            |_| -> std::future::Ready<bool> { panic!("invalid location reached the UI") },
+            |_| -> std::future::Ready<Option<bool>> { panic!("invalid location reached the UI") },
         ))
         .unwrap();
         assert!(restored.is_none());
@@ -936,21 +942,31 @@ mod tests {
         write_navigation(path, &fresh).unwrap();
         assert!(block_on(restored_location(path, scope.clone())) == Some(location.clone()));
 
-        let obsolete = block_on(restore_navigation(
+        let prepare_failure = block_on(restore_navigation(
             path,
             scope.clone(),
             || panic!("a persisted location needs no legacy observation"),
-            |candidate| {
-                assert!(candidate == location);
-                assert!(set_navigation_enabled(path, true, false).unwrap());
-                assert!(set_navigation_enabled(path, false, true).unwrap());
-                let replacement = prepare_navigation(scope.clone(), candidate).unwrap();
-                write_navigation(path, &replacement).unwrap();
-                std::future::ready(true)
-            },
-        ))
-        .unwrap();
-        assert!(obsolete.is_none());
+            |_| std::future::ready(None),
+        ));
+        assert!(matches!(prepare_failure, Err(Error::StorageUnavailable)));
+
+        for prepared in [Some(true), None] {
+            let obsolete = block_on(restore_navigation(
+                path,
+                scope.clone(),
+                || panic!("a persisted location needs no legacy observation"),
+                |candidate| {
+                    assert!(candidate == location);
+                    assert!(set_navigation_enabled(path, true, false).unwrap());
+                    assert!(set_navigation_enabled(path, false, true).unwrap());
+                    let replacement = prepare_navigation(scope.clone(), candidate).unwrap();
+                    write_navigation(path, &replacement).unwrap();
+                    std::future::ready(prepared)
+                },
+            ))
+            .unwrap();
+            assert!(obsolete.is_none());
+        }
         assert!(block_on(restored_location(path, scope.clone())) == Some(location));
         crate::api::close_document_host(scope.host).unwrap();
     }

@@ -3122,7 +3122,7 @@ pub async fn restore_workspace_navigation(
     directory: String,
     scope: BridgeMetadataScope,
     legacy: impl Fn() -> DartFnFuture<Option<String>>,
-    prepare: impl Fn(BridgeNavigationLocation) -> DartFnFuture<bool>,
+    prepare: impl Fn(BridgeNavigationLocation) -> DartFnFuture<Option<bool>>,
 ) -> Result<Option<BridgeNavigationLocation>, BridgeReadError> {
     super::workspace_metadata::restore_navigation(directory.as_ref(), scope, legacy, prepare).await
 }

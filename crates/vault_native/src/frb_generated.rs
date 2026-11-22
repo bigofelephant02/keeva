@@ -6962,49 +6962,17 @@ fn wire__crate__api__restore_workspace_navigation_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "restore_workspace_navigation",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "restore_workspace_navigation", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_directory = <String>::sse_decode(&mut deserializer);
-            let api_scope = <crate::api::BridgeMetadataScope>::sse_decode(&mut deserializer);
-            let api_legacy = decode_DartFn_Inputs__Output_opt_String_AnyhowException(
-                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-            );
-            let api_prepare =
-                decode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
-                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
-                );
-            deserializer.end();
-            move |context| async move {
-                transform_result_sse::<_, crate::api::BridgeReadError>(
-                    (move || async move {
-                        let output_ok = crate::api::restore_workspace_navigation(
-                            api_directory,
-                            api_scope,
-                            api_legacy,
-                            api_prepare,
-                        )
-                        .await?;
-                        std::result::Result::Ok(output_ok)
-                    })()
-                    .await,
-                )
-            }
-        },
-    )
+let api_scope = <crate::api::BridgeMetadataScope>::sse_decode(&mut deserializer);
+let api_legacy = decode_DartFn_Inputs__Output_opt_String_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
+let api_prepare = decode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
+                    transform_result_sse::<_, crate::api::BridgeReadError>((move || async move {
+                         let output_ok = crate::api::restore_workspace_navigation(api_directory, api_scope, api_legacy, api_prepare).await?;   std::result::Result::Ok(output_ok)
+                    })().await)
+                } })
 }
 fn wire__crate__api__retire_unlock_result_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -9518,15 +9486,16 @@ fn decode_DartFn_Inputs_bridge_mutation_retry_notice_Output_bool_AnyhowException
         ))
     }
 }
-fn decode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
+fn decode_DartFn_Inputs_bridge_navigation_location_Output_opt_box_autoadd_bool_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
-) -> impl Fn(crate::api::BridgeNavigationLocation) -> flutter_rust_bridge::DartFnFuture<bool> {
+) -> impl Fn(crate::api::BridgeNavigationLocation) -> flutter_rust_bridge::DartFnFuture<Option<bool>>
+{
     use flutter_rust_bridge::IntoDart;
 
     async fn body(
         dart_opaque: flutter_rust_bridge::DartOpaque,
         arg0: crate::api::BridgeNavigationLocation,
-    ) -> bool {
+    ) -> Option<bool> {
         let args = vec![arg0.into_into_dart().into_dart()];
         let message = FLUTTER_RUST_BRIDGE_HANDLER
             .dart_fn_invoke(dart_opaque, args)
@@ -9535,7 +9504,7 @@ fn decode_DartFn_Inputs_bridge_navigation_location_Output_bool_AnyhowException(
         let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
-            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            0 => std::result::Result::Ok(<Option<bool>>::sse_decode(&mut deserializer)),
             1 => std::result::Result::Err(
                 <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
             ),
