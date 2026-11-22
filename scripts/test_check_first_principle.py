@@ -62,6 +62,17 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertTrue(any("location.dart:1" in failure for failure in failures))
 
 
+    def test_comments_do_not_hide_platform_imports(self):
+        self.write("apps/desktop/lib/screens/io.dart",
+                   "import /* adapter */ 'dart:io';\n")
+        self.write("packages/keeplune_ui/lib/location.dart",
+                   "export 'stub.dart' if (dart.library.io) // native\n"
+                   "  'package:path_provider/path_provider.dart';\n")
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertTrue(any("screens/io.dart:1" in failure for failure in failures))
+        self.assertTrue(any("location.dart:1" in failure for failure in failures))
+
     def test_source_and_creation_coordinators_cannot_be_bypassed(self):
         self.write("apps/desktop/lib/platform/documents.dart", "core.createDocumentHost();")
         self.write("apps/desktop/lib/src/rust/api.dart", "int createDocumentHost() => 0;")

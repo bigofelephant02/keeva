@@ -17,8 +17,9 @@ CHANNEL_TYPES = re.compile(
     r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler)\s*(?:<|\()"
 )
 DART_IMPORT_DIRECTIVE = re.compile(r"^[ \t]*(?:import|export)\b[^;]*;", re.MULTILINE)
+DART_DIRECTIVE_SPACE = r"(?:\s|/\*[\s\S]*?\*/|//[^\n]*(?:\n|$))*"
 PLATFORM_IMPORTS = re.compile(
-    r"""(?:\b(?:import|export)\s+|\bif\s*\([^)]*\)\s*)"""
+    rf"""(?:\b(?:import|export)\b|\bif\s*\([^)]*\)){DART_DIRECTIVE_SPACE}"""
     r"""['"](?:dart:(?:io|ffi)['"]|package:(?:file_selector|path_provider|shared_preferences|sqflite|sqlite3)/)"""
 )
 CORE_PLATFORM = re.compile(
