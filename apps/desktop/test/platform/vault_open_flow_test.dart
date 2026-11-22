@@ -340,6 +340,36 @@ void main() {
     expect(released, ['different', 'created']);
   });
 
+  test('a failed reload after revocation does not report an obsolete error', () async {
+    final started = Completer<void>();
+    final candidate = Completer<VaultLocation>();
+    final released = <String>[];
+    var current = true;
+    final flow = _flow(
+      choose: () async => null,
+      reopen: (_) async => fail('unexpected reopen'),
+      readLastOpened: () async => null,
+      remember: (_) async => fail('unexpected remember'),
+      retainedSelection: () => null,
+      release: (id) async => released.add(id),
+      onRememberFailure: fail,
+    );
+    final reopening = flow.reloadAndAdopt(
+      'created',
+      read: (_) {
+        started.complete();
+        return candidate.future;
+      },
+      isCurrent: () => current,
+      ownsSelection: true,
+    );
+    await started.future;
+    current = false;
+    candidate.completeError(StateError('read failed'));
+    expect(await reopening, isFalse);
+    expect(released, ['created']);
+  });
+
   test('retirement during transfer cleanup prevents authentication', () async {
     String? retained;
     var current = true;

@@ -566,7 +566,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
         }
       },
     );
-    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    if (isCurrent() && failure != null) {
+      Error.throwWithStackTrace(failure!, trace!);
+    }
     return switch (outcome) {
       handoff.BridgeSourceReloadOutcome.adopted => true,
       handoff.BridgeSourceReloadOutcome.notAdopted => false,
