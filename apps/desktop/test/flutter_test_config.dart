@@ -4893,7 +4893,10 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         }
         return frb.BridgeMutationExecution(unchanged: false, revision: revision, failure: failure);
       },
-      save: save,
+      save: (revision) async {
+        failure = await save(revision);
+        return failure;
+      },
       accepted: accepted,
       isCurrent: isCurrent,
     );
