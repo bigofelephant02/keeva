@@ -66,10 +66,11 @@ class RegressionGateTest(unittest.TestCase):
         del matrix["attachments"]
         del matrix["create"]["late"]
         del matrix["save_reopen"]["windows"]
+        del matrix["quick_unlock"]["macos"]
         matrix["detail_actions"]["cancel"] = "R:tests::renamed_test"
         errors = list(validate(matrix, ROOT))
-        self.assertEqual(len(errors), 4)
-        for name in ("attachments", "create.late", "save_reopen", "detail_actions.cancel"):
+        self.assertEqual(len(errors), 5)
+        for name in ("attachments", "create.late", "save_reopen", "quick_unlock", "detail_actions.cancel"):
             self.assertTrue(any(name in error for error in errors), errors)
 
     def test_skipped_flutter_case_does_not_count_as_executed(self):

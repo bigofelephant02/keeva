@@ -65,6 +65,8 @@ def validate(matrix, root):
             phases[f"macos[{index}]"] = case
         if group in ("open_recent", "save_reopen") and not windows:
             yield f"{group}: Windows fault regressions are required"
+        if group == "quick_unlock" and not macos:
+            yield f"{group}: macOS quick unlock backend regressions are required"
         for phase, case in phases.items():
             if not isinstance(case, str):
                 yield f"{group}.{phase}: missing regression"
