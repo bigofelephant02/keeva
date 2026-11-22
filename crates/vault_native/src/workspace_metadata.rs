@@ -606,6 +606,19 @@ fn navigation(
             revision: scope.revision,
         })));
     }
+    let policy_change = index.policy_change.clone();
+    if can_import && matches!(command, NavigationCommand::Read(_)) {
+        // A completed legacy lookup can establish that there is no usable
+        // location. Only an unavailable observation returns before this point.
+        index.imported.insert(scope.root.clone());
+        preferences.navigation = Some(index);
+        persist(
+            directory,
+            app_preferences::INDEX,
+            &preferences,
+            Some(MetadataPublication::Document(&scope)),
+        )?;
+    }
     let current = current
         .filter(valid_location)
         .map(|location| resolve_location(&scope, location))
@@ -613,7 +626,7 @@ fn navigation(
     scope.check_revision()?;
     Ok(NavigationRead::Value(current.map(|location| NavigationSnapshot {
         location,
-        policy_change: index.policy_change,
+        policy_change,
         revision: scope.revision,
     })))
 }
@@ -802,6 +815,35 @@ mod tests {
         assert!(state.enabled);
         assert!(!state.import_legacy);
         assert!(state.records.is_empty());
+    }
+
+    #[test]
+    fn confirmed_absence_finishes_legacy_navigation_migration() {
+        use futures::executor::block_on;
+        use std::future::ready;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let scope = synthetic_scope();
+        app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
+
+        let unavailable = block_on(restore_navigation(
+            path,
+            scope.clone(),
+            || Box::pin(ready(None)),
+            |_| ready(true),
+        ));
+        assert!(matches!(unavailable, Err(Error::StorageUnavailable)));
+
+        let absent = block_on(restore_navigation(
+            path,
+            scope.clone(),
+            || Box::pin(ready(Some("null".into()))),
+            |_| -> std::future::Ready<bool> { panic!("no location to prepare") },
+        ));
+        assert!(matches!(absent, Ok(None)));
+        assert!(block_on(restored_location(path, scope.clone())).is_none());
+        crate::api::close_document_host(scope.host).unwrap();
     }
 
     #[test]

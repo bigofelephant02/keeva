@@ -270,6 +270,7 @@ shared = [
     "R:pane_widths::tests::a_delayed_write_cannot_replace_the_latest_resize",
     "R:pane_widths::tests::a_delayed_migration_cannot_block_or_replace_a_new_width_commit",
     "R:workspace_metadata::tests::invalid_persisted_navigation_never_reaches_ui_preparation",
+    "R:workspace_metadata::tests::confirmed_absence_finishes_legacy_navigation_migration",
     "R:workspace_metadata::tests::identical_navigation_consumes_intent_without_replacing_the_index",
     "R:workspace_metadata::tests::reenabled_navigation_rejects_intents_from_before_the_policy_change",
     "R:workspace_metadata::tests::pending_legacy_reads_cannot_block_or_reject_new_metadata",
