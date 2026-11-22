@@ -1384,6 +1384,21 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
         let session = fixture.unlock("fixture-only", false).unwrap();
         let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
         fixture.host.record_save_conflict(token).unwrap();
+        let cancelled = ready_future(crate::save_handoff::conflict_exit(
+            fixture.owner,
+            token,
+            true,
+            true,
+            || ready(false),
+            || panic!("cancelled exit must not retire the session"),
+            || panic!("cancelled exit must not invoke the platform"),
+            || ready(true),
+        ));
+        assert!(matches!(cancelled, Ok(false)));
+        assert!(!fixture.host.consume_save_conflict_exit(token).unwrap());
+        assert!(fixture.host.session_save_conflicted(token).unwrap());
+
+        // The cancelled request relinquishes its reservation.
         let outcome = ready_future(crate::save_handoff::conflict_exit(
             fixture.owner,
             token,
