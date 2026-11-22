@@ -3715,6 +3715,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return const VaultSettingsSaveResult(
                   saved: false,
                   staged: false,
+                  retryBlocked: true,
                   error: '无法确认修改结果，请关闭后重新打开密码库核对',
                 );
               if (!currentDialog())
@@ -3760,7 +3761,8 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return VaultSettingsSaveResult(
                   saved: false,
                   staged: staged,
-                  error: staged
+                  retryBlocked: coordinator.retryBlocked,
+                  error: staged && !coordinator.retryBlocked
                       ? '修改已保留，尚未写入密码库，请重试保存'
                       : '无法确认修改结果，请关闭后重新打开密码库核对',
                 );
@@ -3784,6 +3786,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 return VaultSettingsSaveResult(
                   saved: false,
                   staged: staged,
+                  retryBlocked: coordinator.retryBlocked,
                   error: '无法保存设置，请重新打开密码库后重试',
                 );
               }
