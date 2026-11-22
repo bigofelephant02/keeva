@@ -239,6 +239,17 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("bridge/file.dart:1", failures[0])
         self.assertIn("bridge/file.dart:2", failures[1])
 
+    def test_retired_bridge_operations_cannot_be_exported_again(self):
+        self.write(
+            "crates/vault_native/src/api.rs",
+            "pub(crate) fn cleanup_saved_recovery() {}\n"
+            "pub fn run_scoped_recovery() {}\n"
+            "pub async fn\n    cleanup_saved_recovery() {}\n",
+        )
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("crates/vault_native/src/api.rs:3:", failures[0])
+
     def test_dynamic_macos_event_requires_registration_and_a_dart_consumer(self):
         self.write(
             "apps/desktop/macos/Runner/CoreBridge.swift",

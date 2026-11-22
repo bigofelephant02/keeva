@@ -97,6 +97,19 @@ FLUTTER_RAW_AUTHORIZATION = re.compile(
 )
 APPLE_WORKFLOW_BYPASS = re.compile(r"\bkl_host_lock_all\s*\(")
 
+# These operations belong behind the shared workflow even if all Dart callers
+# currently use the coordinator. Check the source of the generated bridge.
+INTERNAL_RUST_WORKFLOW_OPERATIONS = re.compile(
+    r"\bpub\s+(?:async\s+)?fn\s+(?:"
+    r"query_recovery_state|cleanup_saved_recovery|"
+    r"query_structural_history|execute_structural_history|export_entry_attachment|"
+    r"authorize_vault_editing|confirm_editing_authorization|abandon_editing_authorization|"
+    r"query_vault_creation|cancel_vault_creation|"
+    r"plan_recycle_trash|plan_recycle_restore|apply_recycle_action|empty_recycle_bin|mutate_metadata|"
+    r"abandon_vault_unlock|abandon_recovery_unlock|plan_unlock_recovery|lock_vault_sessions|"
+    r"consume_save_conflict_exit|query_save_state)\s*\("
+)
+
 NATIVE_CHANNELS = re.compile(
     r'\bcase\s+"[a-zA-Z]\w*"|(?:\.|->)method_name\(\)\s*(?:==|!=)\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
@@ -173,6 +186,13 @@ def check(root: Path):
                 for found in pattern.finditer(source):
                     line = source.count("\n", 0, found.start()) + 1
                     yield f"{file.relative_to(root).as_posix()}:{line}: use the shared Rust lifecycle or authorization entry"
+
+    bridge = root / "crates/vault_native/src/api.rs"
+    if bridge.is_file():
+        source = bridge.read_text(encoding="utf-8")
+        for found in INTERNAL_RUST_WORKFLOW_OPERATIONS.finditer(source):
+            line = source.count("\n", 0, found.start()) + 1
+            yield f"{bridge.relative_to(root).as_posix()}:{line}: keep low-level operations inside the shared Rust workflow"
 
     for name in ("backup_destination.rs", "backup_location.rs", "windows_backup_port.rs"):
         file = root / "crates/vault_native/src" / name
