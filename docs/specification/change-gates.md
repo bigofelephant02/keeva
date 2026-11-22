@@ -70,7 +70,7 @@
 - 原生字面入口按平台在 [能力清单](../../config/first-principle-platform-ports.toml) 登记。源码门禁检查新增入口和孤立登记。接入新能力时，把入口归入相应系统能力，沿正式调用者确认 Rust 的业务决定点。动态事件和编译条件继续按 [源码审计证据](first-principle-source-audit.md) 的入口逆查。
 - 全量复查时可用 `python3 scripts/check_first_principle.py --inventory` 枚举原生通道、事件和 JNI 候选，用 `--rust-inventory` 反查 FRB 和 C 入口。动态注册、生命周期事件和失败分支继续从源码追踪。清单用于缩小漏查范围，不能证明业务链覆盖。
 - [V1 回归清单](../../config/first-principle-regressions.toml) 固定 17 组基线。每组登记失败、取消、迟到回执和撤销失败后重试的用例。没有待撤销副作用时，写明重试不适用的原因。独立的新产品入口可以新增分组，原基线照常验证。
-- `python3 scripts/verify_first_principle_regressions.py` 运行其中精确指定的 Rust 和 Flutter 回归，并逐组报告。缺失或跳过的适用用例会使门禁失败。Windows 文件事务用例在其他主机显示待运行，发布证据必须来自 Windows。先按项目常规方式准备 Flutter 依赖。Foundation 通过下方完整入口同时执行清单检查和行为门禁，行为门禁也可独立运行。
+- `python3 scripts/verify_first_principle_regressions.py` 运行其中精确指定的 Rust 和 Flutter 回归，并逐组报告。缺失或跳过的适用用例会使门禁失败。清单中的 macOS 和 Windows 专用用例只在对应主机执行，其他主机显示待运行。Windows 文件事务的发布证据必须来自 Windows。macOS 的合成快解与恢复回归、Foundation 的 Chrome ABI 验证以及真实 Chrome 扩展验收分别提供不同的证据。先按项目常规方式准备 Flutter 依赖。Foundation 通过下方完整入口同时执行清单检查和行为门禁，行为门禁也可独立运行。
 
 ### 按需执行的机械检查
 
