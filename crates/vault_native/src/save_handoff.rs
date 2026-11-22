@@ -607,6 +607,31 @@ mod credential_tests {
     use std::{cell::Cell, future::ready};
 
     #[test]
+    fn credential_preparation_does_not_reread_after_revoked_prerequisite_save() {
+        let current = Cell::new(true);
+        let outcome = block_on(prepare_credentials(
+            7,
+            4,
+            || {
+                assert!(current.get(), "a revoked change must not reread the scope");
+                ready(Ok(BridgeSaveState {
+                    epoch: 7,
+                    revision: 4,
+                    saved_revision: 3,
+                    phase: BridgeSavePhase::Dirty,
+                }))
+            },
+            |revision| {
+                assert_eq!(revision, 4);
+                current.set(false);
+                ready(true)
+            },
+            || ready(current.get()),
+        ));
+        assert!(matches!(outcome, Ok(None)));
+    }
+
+    #[test]
     fn credential_change_rejects_a_different_revision_after_prerequisite_save() {
         let read_count = Cell::new(0);
         let saves = Cell::new(0);

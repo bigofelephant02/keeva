@@ -265,6 +265,8 @@ retirement_retry = "U:local::platform_save_port::master_password_tests::accepted
 shared = [
     "R:vault_settings::tests::confirmation_depends_on_the_exact_stored_limit",
     "R:vault_settings::tests::planned_history_limit_must_fit_the_metadata_model_after_unit_conversion",
+    "R:save_handoff::credential_tests::credential_change_rejects_a_different_revision_after_prerequisite_save",
+    "R:save_handoff::credential_tests::credential_preparation_does_not_reread_after_revoked_prerequisite_save",
     "F:credential_save_test.dart#accepted password receipt is retained when a later revision appears before save retry",
     "F:credential_save_test.dart#unknown stage reply wipes inputs and blocks all duplicate password submissions",
     "F:credential_save_test.dart#commit uncertainty never stages or saves again from the credential form",
