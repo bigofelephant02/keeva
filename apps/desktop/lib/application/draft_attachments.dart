@@ -359,10 +359,16 @@ class DraftAttachmentsController extends Notifier<DraftAttachments> {
     bool editing() => isCurrent() && _current(instance, editing: true);
     final owner = _owner, staging = _staging;
     if (!editing() || owner == null || staging == null) return false;
-    final removed = await attachmentHandoff((transport) => owner.remove(
-      token: token,
-      discard: (tokens) => transport(() => staging.discard(tokens)),
-    ));
+    final bool removed;
+    try {
+      removed = await attachmentHandoff((transport) => owner.remove(
+        token: token,
+        discard: (tokens) => transport(() => staging.discard(tokens)),
+      ));
+    } on BridgeReadError catch (error) {
+      if (error == BridgeReadError.staleEpoch) return false;
+      rethrow;
+    }
     if (!removed || !editing() || !identical(owner, _owner)) return false;
     state = state.withoutAdded(token);
     return true;

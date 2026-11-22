@@ -1690,10 +1690,20 @@ impl BridgeAttachmentHandoff {
         if !owner.owns(&token) {
             return Ok(false);
         }
-        if !discard(vec![token.clone()]).await {
+        if !owner.has_live_session() {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        let discarded = discard(vec![token.clone()]).await;
+        if discarded {
+            owner.transfer(&token);
+        }
+        if !owner.has_live_session() {
+            return Err(BridgeReadError::StaleEpoch);
+        }
+        if !discarded {
             return Err(BridgeReadError::StorageUnavailable);
         }
-        Ok(owner.transfer(&token))
+        Ok(true)
     }
 
     pub async fn accept(
@@ -4128,6 +4138,39 @@ mod tests {
         ));
         assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
         crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
+    fn attachment_removal_reports_revocation_and_keeps_unconfirmed_cleanup() {
+        for discarded in [false, true] {
+            let owner = crate::hosts().create().unwrap();
+            let host = crate::hosts().get(owner).unwrap();
+            let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+            let scope = super::BridgeAttachmentRetirementScope {
+                host: owner, session: session.handle, epoch: session.epoch,
+            };
+            let handoff = super::BridgeAttachmentHandoff::new();
+            futures::executor::block_on(async {
+                handoff.pick(
+                    scope,
+                    || Box::pin(async { Some(super::BridgeStagedAttachment {
+                        name: Some("synthetic.bin".into()),
+                        bytes: Some(1),
+                        token: Some("synthetic-token".into()),
+                    }) }),
+                    |_| Box::pin(async { panic!("the picker result is valid") }),
+                    || Box::pin(async { true }),
+                ).await.unwrap().unwrap();
+                let outcome = handoff.remove("synthetic-token".into(), |tokens| {
+                    assert_eq!(tokens, ["synthetic-token"]);
+                    host.lock(session.handle).unwrap();
+                    Box::pin(std::future::ready(discarded))
+                }).await;
+                assert!(matches!(outcome, Err(super::BridgeReadError::StaleEpoch)));
+                assert_eq!(handoff.owner.lock().await.owns("synthetic-token"), !discarded);
+            });
+            crate::destroy_host(owner).unwrap();
+        }
     }
 
     #[test]

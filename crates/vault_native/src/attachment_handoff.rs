@@ -71,6 +71,10 @@ impl Owner {
         !self.retired && self.tokens.contains_key(token)
     }
 
+    pub(crate) fn has_live_session(&self) -> bool {
+        self.scope.as_ref().is_some_and(live)
+    }
+
     pub(crate) fn is_retired(&self) -> bool {
         self.retired
     }

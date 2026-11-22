@@ -173,6 +173,7 @@ shared = [
     "R:api::tests::attachment_cleanup_reports_revocation_before_a_failed_platform_close",
     "R:api::tests::attachment_picker_rejection_is_withdrawn_when_cleanup_revokes_the_draft",
     "R:api::tests::empty_attachment_picker_reply_after_lock_is_revoked",
+    "R:api::tests::attachment_removal_reports_revocation_and_keeps_unconfirmed_cleanup",
     "R:typed_history_reads::tests::attachment_intake_suppresses_late_scope_and_picker_failures",
     "R:typed_unlock::tests::cancelled_export_checks_rust_epoch_even_when_the_view_is_current",
     "R:typed_history_reads::tests::attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock",
