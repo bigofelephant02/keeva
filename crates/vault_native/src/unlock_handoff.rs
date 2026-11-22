@@ -626,11 +626,15 @@ where
         return Err(Error::StaleEpoch);
     }
     let Some(scope) = select(selection).await else {
-        return if current().await {
-            Ok(false)
-        } else {
-            Err(Error::StaleEpoch)
-        };
+        if !current().await {
+            return Err(Error::StaleEpoch);
+        }
+        if let Some(session) = session.as_ref()
+            && Some(editing_revision(session)?) != revision
+        {
+            return Err(Error::Conflict);
+        }
+        return Ok(false);
     };
     let Some(scope) = scope.session else {
         return if session.is_none() && current().await {
@@ -685,11 +689,13 @@ pub(crate) async fn document_editing(
     }
     let revision = editing_revision_after_cleanup(&session, &current).await?;
     let Some(registration) = open().await.filter(|value| *value != 0) else {
-        return Err(if current().await {
-            Error::StorageUnavailable
-        } else {
-            Error::StaleEpoch
-        });
+        if !current().await {
+            return Err(Error::StaleEpoch);
+        }
+        if editing_revision(&session)? != revision {
+            return Err(Error::Conflict);
+        }
+        return Err(Error::StorageUnavailable);
     };
     let closing = AtomicBool::new(false);
     let result = editing(

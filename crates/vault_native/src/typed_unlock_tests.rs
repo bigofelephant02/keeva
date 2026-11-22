@@ -978,6 +978,54 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
 }
 
 #[test]
+fn missing_editing_grant_after_native_lock_is_revoked_in_both_routes() {
+    use crate::api::{
+        BridgeEditingAuthorizationError, BridgeEditingSessionIdentity,
+        run_document_editing_authorization, run_selected_editing_authorization,
+    };
+    use std::future::ready;
+
+    let _gate = gate();
+    for selected in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let identity = BridgeEditingSessionIdentity {
+            host: fixture.owner,
+            session: session.session_handle,
+            epoch: session.epoch,
+        };
+        if selected {
+            let result = ready_future(run_selected_editing_authorization(
+                Some("synthetic-selection".into()),
+                Some(identity),
+                Some(0),
+                |_| {
+                    fixture.host.lock(session.session_handle).unwrap();
+                    Box::pin(ready(None))
+                },
+                |_, _| panic!("no grant to adopt"),
+                |_, _| panic!("no grant to release"),
+                || Box::pin(ready(true)),
+            ));
+            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+        } else {
+            let result = ready_future(run_document_editing_authorization(
+                identity,
+                fixture.source,
+                true,
+                || {
+                    fixture.host.lock(session.session_handle).unwrap();
+                    Box::pin(ready(None))
+                },
+                |_| panic!("no grant to release"),
+                || Box::pin(ready(true)),
+            ));
+            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+        }
+    }
+}
+
+#[test]
 fn revoked_document_editing_open_only_releases_a_returned_registration() {
     use crate::api::{
         BridgeEditingAuthorizationError, BridgeEditingSessionIdentity,
