@@ -818,7 +818,8 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
 fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeEditingAuthorizationError,
-        BridgeEditingSessionIdentity, run_selected_editing_authorization,
+        BridgeEditingSessionIdentity, run_document_editing_authorization,
+        run_selected_editing_authorization,
     };
 
     let _gate = gate();
@@ -832,10 +833,24 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
     let attempts = Arc::new(AtomicUsize::new(0));
     let close_attempts = attempts.clone();
     crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        let confirmed = close_attempts.fetch_add(1, Ordering::SeqCst) != 0;
+        let confirmed = close_attempts.fetch_add(1, Ordering::SeqCst) >= 2;
         Box::pin(async move { confirmed })
     }))
     .unwrap();
+
+    let document_result = ready_future(run_document_editing_authorization(
+        BridgeEditingSessionIdentity {
+            host: scope.host,
+            session: scope.session,
+            epoch: scope.epoch,
+        },
+        fixture.source,
+        true,
+        || panic!("the previous scope must close before opening a document grant"),
+        |_| panic!("no new scope was opened"),
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(document_result, Err(BridgeEditingAuthorizationError::StorageUnavailable)));
 
     for ready in [false, true] {
         let result = ready_future(run_selected_editing_authorization(
@@ -848,7 +863,7 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
             None,
             |_| {
                 assert!(ready);
-                assert_eq!(attempts.load(Ordering::SeqCst), 2);
+                assert_eq!(attempts.load(Ordering::SeqCst), 3);
                 Box::pin(async { None })
             },
             |_, _| panic!("no grant was selected"),

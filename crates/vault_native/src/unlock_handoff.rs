@@ -665,6 +665,16 @@ pub(crate) async fn document_editing(
     if !editable || source == 0 || !current().await {
         return Err(Error::StaleEpoch);
     }
+    let scope = BridgeAttachmentRetirementScope {
+        host: session.host,
+        session: session.session,
+        epoch: session.epoch,
+    };
+    let cleanup = crate::attachment_handoff::retry(scope).await;
+    if !current().await {
+        return Err(Error::StaleEpoch);
+    }
+    cleanup.map_err(|_| Error::StorageUnavailable)?;
     let revision = editing_revision(&session)?;
     let registration = open()
         .await
