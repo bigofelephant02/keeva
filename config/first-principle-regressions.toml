@@ -54,6 +54,13 @@ failure = "R:quick_unlock::tests::quick_read_cancel_unavailable_foreign_and_call
 cancel = "R:quick_unlock::tests::canceled_and_notstored_outcomes_do_not_produce_receipts"
 late = "R:quick_unlock::tests::quick_read_and_kdf_late_results_cannot_publish_after_lock_or_config_change"
 retirement_retry = "R:quick_unlock::tests::cleanup_failure_survives_shutdown_and_is_explicitly_retryable"
+shared = [
+    "R:quick_unlock::tests::enrollment_eligibility_is_primary_current_and_one_shot_not_a_ui_boolean",
+    "R:quick_unlock::tests::canceled_delivery_after_finish_never_enables_and_exact_abort_compensates_enabled_tail",
+    "R:quick_unlock::tests::hot_cached_enabled_cannot_unlock_after_independent_store_disabled",
+    "R:quick_unlock::tests::malformed_or_lost_exact_current_receipts_close_only_the_new_token",
+    "R:quick_unlock::tests::revoked_old_cleanup_debt_does_not_occupy_new_authenticated_generation",
+]
 
 [lock_exit]
 label = "空闲锁定、关闭窗口和退出"
