@@ -585,16 +585,18 @@ fn ready_future<T>(future: impl std::future::Future<Output = T>) -> T {
 #[test]
 fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
     let _gate = gate();
-    for (adopt, close_ok, withdraw_ok, revoke_on_close) in [
-        (true, true, true, false), (false, true, true, false),
-        (true, false, true, false), (false, true, false, false),
-        (true, true, true, true), (true, true, false, true),
+    for (adopt, close_ok, withdraw_ok, revoke_on_close, revoke_after_scope_check) in [
+        (true, true, true, false, false), (false, true, true, false, false),
+        (true, false, true, false, false), (false, true, false, false, false),
+        (true, true, true, true, false), (true, true, false, true, false),
+        (true, true, true, false, true),
     ] {
         let f = Fixture::new("fixture-only");
         let attempt = register_attempt(&f);
         let token = Mutex::new(None);
         let close_calls = AtomicUsize::new(0);
         let withdrawals = AtomicUsize::new(0);
+        let post_close_checks = std::cell::Cell::new(0);
         let result = ready_future(crate::unlock_handoff::run(
             f.owner,
             f.source,
@@ -633,7 +635,15 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
                 if revoke_on_close { f.host.lock(token.lock().unwrap().unwrap().handle).unwrap(); }
                 std::future::ready(close_ok)
             },
-            || std::future::ready(true),
+            || {
+                let mut current = true;
+                if close_calls.load(Ordering::SeqCst) != 0 {
+                    let checked = post_close_checks.get();
+                    post_close_checks.set(checked + 1);
+                    current = !revoke_after_scope_check || checked == 0;
+                }
+                std::future::ready(current)
+            },
         ));
         assert_eq!(close_calls.load(Ordering::SeqCst), 1);
         let token = token.lock().unwrap().unwrap();
@@ -644,7 +654,7 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
                 epoch: token.epoch,
             })
             .is_ok();
-        let accepted = adopt && close_ok && !revoke_on_close;
+        let accepted = adopt && close_ok && !revoke_on_close && !revoke_after_scope_check;
         assert_eq!(result.is_ok(), accepted);
         assert_eq!(live, accepted);
         assert_eq!(withdrawals.load(Ordering::SeqCst), usize::from(!accepted));

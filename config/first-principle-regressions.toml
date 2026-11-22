@@ -55,6 +55,7 @@ shared = [
     "R:unlock_handoff::workflow_tests::unconfirmed_authentication_retirement_preserves_the_interruption",
     "R:unlock_handoff::workflow_tests::uncertain_recovery_retirement_survives_unlock_invalidation",
     "R:typed_unlock::tests::unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim",
+    "R:typed_unlock::tests::rust_handoff_owns_claim_scope_close_and_exact_session_rollback",
     "R:typed_unlock::tests::editing_authorization_cannot_select_until_the_previous_scope_is_closed",
     "R:typed_unlock::tests::editing_authorization_stops_before_selecting_or_releases_the_late_scope",
     "R:typed_unlock::tests::revoked_document_editing_open_only_releases_a_returned_registration",

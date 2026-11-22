@@ -482,12 +482,23 @@ where
         match result {
             Err(error) => Err(error),
             Ok(_) if !current().await => Err(BridgeReadError::StaleEpoch),
-            Ok(proof) => owned.as_ref().ok_or(BridgeReadError::Internal).and_then(|state| {
-                proof.check(host, SessionToken {
+            Ok(proof) => {
+                let Some(state) = owned.as_ref() else {
+                    return Err(BridgeReadError::Internal);
+                };
+                let token = SessionToken {
                     handle: state.unlock.session_handle,
                     epoch: state.unlock.epoch,
-                })
-            }),
+                };
+                // Optional metadata may wait on storage. The provisional
+                // receipt must stay retractable until after this observation.
+                let _ = crate::recent_vaults::refresh_bound_title(host, token);
+                if !current().await {
+                    Err(BridgeReadError::StaleEpoch)
+                } else {
+                    proof.check(host, token)
+                }
+            }
         }
     };
     if let Err(error) = result {
@@ -502,9 +513,6 @@ where
     }
     let state = owned.as_mut().ok_or(BridgeReadError::Internal)?;
     state.committed = true;
-    let _ = crate::recent_vaults::refresh_bound_title(host, vault_application::SessionToken {
-        handle: state.unlock.session_handle, epoch: state.unlock.epoch,
-    });
     Ok(state.result())
 }
 
