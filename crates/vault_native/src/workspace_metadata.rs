@@ -135,8 +135,12 @@ pub(crate) fn persist(
         }
         None => publish()?,
     }
+    sync_metadata_directory(directory)
+}
+
+fn sync_metadata_directory(_directory: &Path) -> Result<(), Error> {
     #[cfg(unix)]
-    File::open(directory)
+    File::open(_directory)
         .and_then(|directory| directory.sync_all())
         .map_err(|_| Error::Internal)?;
     Ok(())
@@ -513,6 +517,7 @@ fn navigation(
         scope.check_revision()?;
         return Ok(NavigationRead::Value(None));
     }
+    let has_current_index = preferences.navigation.is_some();
     let mut index = match preferences.navigation.take() {
         Some(index) => index,
         None => read(directory, NAVIGATION, false)?.unwrap_or_default(),
@@ -523,6 +528,7 @@ fn navigation(
     {
         return Err(Error::Conflict);
     }
+    let was_enabled = index.enabled;
     index.enabled = true;
     let current = index
         .records
@@ -560,6 +566,25 @@ fn navigation(
             return Err(Error::InvalidArgument);
         }
         let location = resolve_location(&scope, location)?;
+        let policy_change = index.policy_change.clone();
+        if let NavigationCommand::Write(intent) = &command
+            && has_current_index
+            && was_enabled
+            && !can_import
+            && index.records.first().is_some_and(|(root, saved)| {
+                root == &scope.root && saved == &location
+            })
+        {
+            scope.host.publish_navigation_metadata(&intent.write, || Ok::<_, Error>(()))?;
+            // A previous publication may have returned before directory sync.
+            sync_metadata_directory(directory)?;
+            scope.check_revision()?;
+            return Ok(NavigationRead::Value(Some(NavigationSnapshot {
+                location,
+                policy_change,
+                revision: scope.revision,
+            })));
+        }
         index.records.retain(|(root, _)| *root != scope.root);
         index
             .records
@@ -572,7 +597,6 @@ fn navigation(
             NavigationCommand::Write(intent) => MetadataPublication::Navigation(&scope, &intent.write),
             _ => MetadataPublication::Document(&scope),
         };
-        let policy_change = index.policy_change.clone();
         preferences.navigation = Some(index);
         persist(directory, app_preferences::INDEX, &preferences, Some(witness))?;
         scope.check_revision()?;
