@@ -463,9 +463,14 @@ pub(crate) async fn restore_navigation<P>(
 where
     P: std::future::Future<Output = Option<bool>>,
 {
+    let order = navigation_order(Scope::open(request.clone())?.root)?;
+    let observed = navigation_sequence(&order)?;
     let Some(candidate) = read_navigation(directory, request.clone(), legacy).await? else {
         return Ok(None);
     };
+    if navigation_sequence(&order)? != observed {
+        return Ok(None);
+    }
     // An absent reply is a presentation failure. Only surface it while the
     // same candidate is still authoritative.
     let prepared = prepare(candidate.location.clone()).await;
@@ -473,12 +478,17 @@ where
         return Ok(None);
     }
     match navigation(directory, request, NavigationCommand::Confirm)? {
-        NavigationRead::Value(Some(current)) if current == candidate => match prepared {
+        NavigationRead::Value(Some(current))
+            if current == candidate && navigation_sequence(&order)? == observed => match prepared {
             Some(true) => Ok(Some(current.location)),
             _ => Err(Error::StorageUnavailable),
         },
         _ => Ok(None),
     }
+}
+
+fn navigation_sequence(order: &Mutex<u64>) -> Result<u64, Error> {
+    order.lock().map(|sequence| *sequence).map_err(|_| Error::Internal)
 }
 
 pub(crate) struct NavigationWrite {
@@ -752,11 +762,23 @@ mod tests {
         write_navigation(path, &original).unwrap();
         drop(original);
         let delayed = prepare_navigation(first.clone(), Location { section: "all".into(), group: None }).unwrap();
-        let reaffirmed = prepare_navigation(second, favorites.clone()).unwrap();
+        let reaffirmed = prepare_navigation(second.clone(), favorites.clone()).unwrap();
         write_navigation(path, &reaffirmed).unwrap();
         drop(reaffirmed);
         assert_eq!(write_navigation(path, &delayed), Err(Error::Conflict));
-        assert!(futures::executor::block_on(restored_location(path, first.clone())) == Some(favorites));
+        assert!(futures::executor::block_on(restored_location(path, first.clone())) == Some(favorites.clone()));
+        let obsolete_restore = futures::executor::block_on(restore_navigation(
+            path,
+            first.clone(),
+            || panic!("a persisted location needs no legacy observation"),
+            |candidate| {
+                assert!(candidate == favorites);
+                let newer = prepare_navigation(second.clone(), candidate).unwrap();
+                write_navigation(path, &newer).unwrap();
+                std::future::ready(Some(true))
+            },
+        )).unwrap();
+        assert!(obsolete_restore.is_none());
         crate::api::close_document_host(first.host).unwrap();
     }
 
