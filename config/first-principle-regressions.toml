@@ -164,6 +164,9 @@ shared = [
     "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
     "F:history_delete_save_test.dart#lock discards late disk save acknowledgement",
     "F:structural_undo_ui_test.dart#keyboard and native menu route to the same persisted command",
+    "F:structural_undo_ui_test.dart#failure retries the same inverse receipt without executing again",
+    "F:structural_undo_ui_test.dart#lock while inverse pending cannot save late state",
+    "R:save::structural_history::tests::composed_unsaved_changes_are_one_persisted_inverse_record_and_stack_is_bounded",
 ]
 
 [recycle_organization]
