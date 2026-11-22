@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `acknowledge`, `adjacent_page_offsets`, `apply_recycle_action`, `authentication_is_current`, `authorize_vault_editing`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `empty_recycle_bin`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `mutate_metadata`, `plan_recycle_restore`, `plan_recycle_trash`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `abandon_recovery_unlock`, `abandon_vault_unlock`, `acknowledge`, `adjacent_page_offsets`, `apply_recycle_action`, `authentication_is_current`, `authorize_vault_editing`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `consume_save_conflict_exit`, `empty_recycle_bin`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `lock_vault_sessions`, `mutate_metadata`, `plan_recycle_restore`, `plan_recycle_trash`, `plan_unlock_recovery`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -188,18 +188,6 @@ Future<BridgeVaultUnlock> unlockVault({
   password: password,
   requestEditable: requestEditable,
   unlockAttempt: unlockAttempt,
-);
-
-/// Caller uses only when platform acceptance failed or its UI intent expired.
-/// This is epoch-exact cleanup, not an inference about Native publication.
-Future<void> abandonVaultUnlock({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiAbandonVaultUnlock(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
 );
 
 Future<void> retireUnlockResult({
@@ -898,32 +886,6 @@ Future<BridgeRecoveryUnlock> restoreVault({
   password: password,
 );
 
-/// Exact cleanup only when platform adoption failed or caller intent expired.
-Future<void> abandonRecoveryUnlock({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-}) => RustLib.instance.api.crateApiAbandonRecoveryUnlock(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-);
-
-/// Decide how to proceed from a verified recovery disposition. A failed
-/// recovery authentication may only restart after the recovery state changes
-/// to a confirmed save or an external conflict.
-BridgeUnlockRecoveryAction planUnlockRecovery({
-  required BridgeRecoveryDisposition disposition,
-  required bool canAuthenticateRecovery,
-  required bool recheckingAuthenticationConflict,
-}) => RustLib.instance.api.crateApiPlanUnlockRecovery(
-  disposition: disposition,
-  canAuthenticateRecovery: canAuthenticateRecovery,
-  recheckingAuthenticationConflict: recheckingAuthenticationConflict,
-);
-
 BridgeUnlockStepResult classifyUnlockStepFailure({
   required BridgeUnlockStep step,
   String? code,
@@ -1052,10 +1014,6 @@ BigInt createDocumentHost() =>
 
 void closeDocumentHost({required BigInt hostHandle}) =>
     RustLib.instance.api.crateApiCloseDocumentHost(hostHandle: hostHandle);
-
-/// Lock a selected source without discarding its host or file identity.
-void lockVaultSessions({required BigInt hostHandle}) =>
-    RustLib.instance.api.crateApiLockVaultSessions(hostHandle: hostHandle);
 
 /// Publish a prepared source and retire the exact previous owner.
 void adoptVaultSource({
@@ -1504,16 +1462,6 @@ bool sessionSaveConflicted({
   required BigInt session,
   required BigInt epoch,
 }) => RustLib.instance.api.crateApiSessionSaveConflicted(
-  host: host,
-  session: session,
-  epoch: epoch,
-);
-
-bool consumeSaveConflictExit({
-  required BigInt host,
-  required BigInt session,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiConsumeSaveConflictExit(
   host: host,
   session: session,
   epoch: epoch,

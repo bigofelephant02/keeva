@@ -790,7 +790,7 @@ pub fn unlock_vault(
 }
 /// Caller uses only when platform acceptance failed or its UI intent expired.
 /// This is epoch-exact cleanup, not an inference about Native publication.
-pub fn abandon_vault_unlock(
+pub(crate) fn abandon_vault_unlock(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -5324,7 +5324,7 @@ pub fn restore_vault(
     }
 }
 /// Exact cleanup only when platform adoption failed or caller intent expired.
-pub fn abandon_recovery_unlock(
+pub(crate) fn abandon_recovery_unlock(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -5715,6 +5715,7 @@ pub enum BridgeRecoveryDisposition {
     Conflict,
 }
 
+#[flutter_rust_bridge::frb(unignore)]
 pub enum BridgeUnlockRecoveryAction {
     Authenticate,
     ResumeSubmittedSave,
@@ -5727,8 +5728,7 @@ pub enum BridgeUnlockRecoveryAction {
 /// Decide how to proceed from a verified recovery disposition. A failed
 /// recovery authentication may only restart after the recovery state changes
 /// to a confirmed save or an external conflict.
-#[flutter_rust_bridge::frb(sync)]
-pub fn plan_unlock_recovery(
+pub(crate) fn plan_unlock_recovery(
     disposition: BridgeRecoveryDisposition,
     can_authenticate_recovery: bool,
     rechecking_authentication_conflict: bool,
@@ -6424,8 +6424,7 @@ pub fn close_document_host(host_handle: u64) -> Result<(), BridgeReadError> {
     }
 }
 /// Lock a selected source without discarding its host or file identity.
-#[flutter_rust_bridge::frb(sync)]
-pub fn lock_vault_sessions(host_handle: u64) -> Result<(), BridgeReadError> {
+pub(crate) fn lock_vault_sessions(host_handle: u64) -> Result<(), BridgeReadError> {
     super::lock_host_sessions(host_handle).map_err(BridgeReadError::from)
 }
 /// Publish a prepared source and retire the exact previous owner.
@@ -8009,8 +8008,7 @@ pub fn session_save_conflicted(
         })?)
 }
 
-#[flutter_rust_bridge::frb(sync)]
-pub fn consume_save_conflict_exit(
+pub(crate) fn consume_save_conflict_exit(
     host: u64,
     session: u64,
     epoch: u64,

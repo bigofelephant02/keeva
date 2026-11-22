@@ -308,7 +308,6 @@ class SyntheticRustApi implements RustLibApi {
 
   (BigInt, BigInt, BigInt)? _approvedConflictExit;
 
-  @override
   bool crateApiConsumeSaveConflictExit({
     required BigInt host,
     required BigInt session,
@@ -1563,7 +1562,6 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt attempt,
   }) {}
 
-  @override
   void crateApiLockVaultSessions({required BigInt hostHandle}) {}
 
   @override
@@ -1785,7 +1783,6 @@ class SyntheticRustApi implements RustLibApi {
     return result == done ? frb.BridgeUnlockWorkflowResult.published : failed;
   }
 
-  @override
   frb.BridgeUnlockRecoveryAction crateApiPlanUnlockRecovery({
     required frb.BridgeRecoveryDisposition disposition,
     required bool canAuthenticateRecovery,
@@ -2165,7 +2162,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<void> crateApiAbandonVaultUnlock({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -2335,7 +2331,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<void> crateApiAbandonRecoveryUnlock({
     required BigInt hostHandle,
     required BigInt sessionHandle,
