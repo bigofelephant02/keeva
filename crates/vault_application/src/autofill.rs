@@ -259,3 +259,50 @@ impl Autofill {
         host.publish_session_metadata(token, Some(receipt.revision), || publish(applied))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expired_or_replaced_browser_target_cannot_disclose_credentials() {
+        let host = CoreHost::default();
+        let token = SessionToken { handle: 1, epoch: 1 };
+        let now = Instant::now();
+        let target = |revision| {
+            Target::new(
+                "https://fill.example.invalid",
+                "synthetic-document".into(),
+                revision,
+                "synthetic-witness".into(),
+            )
+            .unwrap()
+        };
+        for (expires, browser_revision, expected) in [
+            (now, 1, CoreError::StaleEpoch),
+            (now + LIFETIME, 2, CoreError::Conflict),
+        ] {
+            let mut fill = Autofill {
+                pending: Some(Pending {
+                    request: 7,
+                    target: target(1),
+                    token,
+                    revision: 0,
+                    entries: vec!["synthetic-entry".into()],
+                    expires,
+                }),
+                delivered: None,
+            };
+            let reject_publish = |_| panic!("revoked request reached publication");
+            let observed = target(browser_revision);
+            assert_eq!(
+                fill.consume(&host, token, 7, 0, &observed, now, reject_publish),
+                Err(expected),
+            );
+            assert_eq!(
+                fill.consume(&host, token, 7, 0, &observed, now, reject_publish),
+                Err(CoreError::NotFound),
+            );
+        }
+    }
+}

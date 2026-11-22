@@ -60,6 +60,7 @@ retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal 
 shared = [
     "R:typed_history_reads::tests::typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disclosure",
     "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
+    "R:autofill::tests::expired_or_replaced_browser_target_cannot_disclose_credentials",
 ]
 
 [entry_draft]

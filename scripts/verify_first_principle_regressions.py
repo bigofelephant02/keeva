@@ -133,7 +133,7 @@ def run_cases(cases):
     if rust:
         env = os.environ.copy()
         extra = shlex.split(env.get("KEEPLUNE_CARGO_ARGS", ""))
-        features = "vault_native/local-product"
+        features = "vault_native/local-product,vault_application/autofill"
         if os.name == "nt":
             features += ",vault_native/windows-local-write"
         result = subprocess.run([
