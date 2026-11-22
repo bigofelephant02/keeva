@@ -184,7 +184,7 @@ where
         };
         return reject_publication(outcome).await;
     }
-    if reply != Reply::Done && (reply != Reply::Failed || !recovery) {
+    if reply != Reply::Done && (reply != Reply::RecoveredPresentationFailed || !recovery) {
         return reject_publication(Result::Failed).await;
     }
     match reply {
@@ -1061,6 +1061,27 @@ mod workflow_tests {
                 Step::RejectReceipt
             ]
         ));
+    }
+
+    #[test]
+    fn recovery_retains_workspace_only_for_a_confirmed_presentation_failure() {
+        use BridgeUnlockStep as Step;
+        use BridgeUnlockStepResult as Reply;
+        for failure in [Reply::Failed, Reply::Interrupted, Reply::RecoveredPresentationFailed] {
+            let (result, steps) = advance(
+                true,
+                &[BridgeRecoveryDisposition::Unsaved],
+                |step| match step {
+                    Step::FinishPresentation => failure,
+                    _ => Reply::Done,
+                },
+            );
+            assert!(matches!(result, BridgeUnlockWorkflowResult::Failed));
+            assert_eq!(
+                steps.iter().any(|step| matches!(step, Step::RejectReceipt)),
+                failure != Reply::RecoveredPresentationFailed,
+            );
+        }
     }
 
     #[test]

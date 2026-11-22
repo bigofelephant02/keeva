@@ -13420,6 +13420,7 @@ impl SseDecode for crate::api::BridgeUnlockStepResult {
             3 => crate::api::BridgeUnlockStepResult::Conflict,
             4 => crate::api::BridgeUnlockStepResult::Interrupted,
             5 => crate::api::BridgeUnlockStepResult::MetadataUnavailable,
+            6 => crate::api::BridgeUnlockStepResult::RecoveredPresentationFailed,
             _ => unreachable!("Invalid variant for BridgeUnlockStepResult: {}", inner),
         };
     }
@@ -19323,6 +19324,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeUnlockStepResult {
             Self::Conflict => 3.into_dart(),
             Self::Interrupted => 4.into_dart(),
             Self::MetadataUnavailable => 5.into_dart(),
+            Self::RecoveredPresentationFailed => 6.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -22376,6 +22378,7 @@ impl SseEncode for crate::api::BridgeUnlockStepResult {
                 crate::api::BridgeUnlockStepResult::Conflict => 3,
                 crate::api::BridgeUnlockStepResult::Interrupted => 4,
                 crate::api::BridgeUnlockStepResult::MetadataUnavailable => 5,
+                crate::api::BridgeUnlockStepResult::RecoveredPresentationFailed => 6,
                 _ => {
                     unimplemented!("");
                 }

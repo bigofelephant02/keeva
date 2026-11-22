@@ -540,9 +540,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
             } on PlatformException catch (issue) {
               if (recovery == null) rethrow;
               if (!publishedCurrent()) return cancelled;
-              throw RecoveredWorkspaceInitializationFailure(
-                issue, saved: recovery.saved, isCurrent: publishedCurrent,
+              final classified = classifyUnlockStepFailure(step: step, code: issue.code);
+              if (classified != BridgeUnlockStepResult.failed) rethrow;
+              failure = (
+                RecoveredWorkspaceInitializationFailure(
+                  issue, saved: recovery.saved, isCurrent: publishedCurrent,
+                ),
+                StackTrace.current,
               );
+              return BridgeUnlockStepResult.recoveredPresentationFailed;
             }
             return publishedCurrent() ? done : cancelled;
           case BridgeUnlockStep.rejectReceipt:

@@ -1772,7 +1772,8 @@ class SyntheticRustApi implements RustLibApi {
     if (result == cancelledReply || !await isCurrent()) {
       return reject(result == interrupted ? failed : cancelled);
     }
-    if (result != done && (result != frb.BridgeUnlockStepResult.failed || !restoring)) {
+    if (result != done &&
+        (result != frb.BridgeUnlockStepResult.recoveredPresentationFailed || !restoring)) {
       return reject(failed);
     }
     return result == done ? frb.BridgeUnlockWorkflowResult.published : failed;

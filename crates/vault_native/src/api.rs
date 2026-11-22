@@ -5746,6 +5746,7 @@ pub enum BridgeUnlockStepResult {
     Conflict,
     Interrupted,
     MetadataUnavailable,
+    RecoveredPresentationFailed,
 }
 
 #[flutter_rust_bridge::frb(sync)]

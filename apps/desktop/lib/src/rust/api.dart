@@ -5425,6 +5425,7 @@ enum BridgeUnlockStepResult {
   conflict,
   interrupted,
   metadataUnavailable,
+  recoveredPresentationFailed,
 }
 
 enum BridgeUnlockWorkflowResult {
