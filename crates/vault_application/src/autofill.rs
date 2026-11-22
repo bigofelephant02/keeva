@@ -265,6 +265,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn completion_requires_the_exact_request_and_a_live_session() {
+        let host = CoreHost::default();
+        let token = SessionToken { handle: 1, epoch: 1 };
+        let mut fill = Autofill {
+            pending: None,
+            delivered: Some(Delivered { request: 7, token, revision: 0 }),
+        };
+        let reject_publish = |_| panic!("an invalid completion must not be published");
+        assert_eq!(
+            fill.finish(&host, token, 8, true, reject_publish),
+            Err(CoreError::NotFound),
+        );
+        assert_eq!(
+            fill.finish(&host, token, 7, true, reject_publish),
+            Err(CoreError::InvalidHandle),
+        );
+        assert_eq!(
+            fill.finish(&host, token, 7, true, reject_publish),
+            Err(CoreError::NotFound),
+        );
+    }
+
+    #[test]
     fn expired_or_replaced_browser_target_cannot_disclose_credentials() {
         let host = CoreHost::default();
         let token = SessionToken { handle: 1, epoch: 1 };

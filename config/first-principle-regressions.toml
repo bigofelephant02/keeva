@@ -125,6 +125,7 @@ shared = [
     "F:protected_clipboard_test.dart#copy captures its context and suppresses late failure after lock",
     "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
     "R:autofill::tests::expired_or_replaced_browser_target_cannot_disclose_credentials",
+    "R:autofill::tests::completion_requires_the_exact_request_and_a_live_session",
 ]
 
 [entry_draft]
