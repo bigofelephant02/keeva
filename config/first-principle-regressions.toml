@@ -55,6 +55,7 @@ shared = [
     "R:typed_unlock::tests::unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim",
     "R:typed_unlock::tests::editing_authorization_cannot_select_until_the_previous_scope_is_closed",
     "R:typed_unlock::tests::editing_authorization_stops_before_selecting_or_releases_the_late_scope",
+    "R:typed_unlock::tests::revoked_document_editing_open_only_releases_a_returned_registration",
 ]
 
 [quick_unlock]

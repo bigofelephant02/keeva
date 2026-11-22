@@ -675,10 +675,13 @@ pub(crate) async fn document_editing(
         return Err(Error::StaleEpoch);
     }
     let revision = editing_revision_after_cleanup(&session, &current).await?;
-    let registration = open()
-        .await
-        .filter(|value| *value != 0)
-        .ok_or(Error::StorageUnavailable)?;
+    let Some(registration) = open().await.filter(|value| *value != 0) else {
+        return Err(if current().await {
+            Error::StorageUnavailable
+        } else {
+            Error::StaleEpoch
+        });
+    };
     let closing = AtomicBool::new(false);
     let result = editing(
         session.host,

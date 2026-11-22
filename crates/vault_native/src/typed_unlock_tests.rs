@@ -944,6 +944,43 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
 }
 
 #[test]
+fn revoked_document_editing_open_only_releases_a_returned_registration() {
+    use crate::api::{
+        BridgeEditingAuthorizationError, BridgeEditingSessionIdentity,
+        run_document_editing_authorization,
+    };
+    use std::{cell::Cell, future::ready};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    for registration in [None, Some(61)] {
+        let current = Cell::new(true);
+        let released = Cell::new(None);
+        let outcome = ready_future(run_document_editing_authorization(
+            BridgeEditingSessionIdentity {
+                host: fixture.owner,
+                session: session.session_handle,
+                epoch: session.epoch,
+            },
+            fixture.source,
+            true,
+            || {
+                current.set(false);
+                Box::pin(ready(registration))
+            },
+            |value| {
+                assert!(released.replace(Some(value)).is_none());
+                Box::pin(ready(true))
+            },
+            || Box::pin(ready(current.get())),
+        ));
+        assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+        assert_eq!(released.get(), registration);
+    }
+}
+
+#[test]
 fn history_command_waits_for_the_previous_write_scope_to_close() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeHistoryMutationTarget, BridgeMutationCoordinator,
