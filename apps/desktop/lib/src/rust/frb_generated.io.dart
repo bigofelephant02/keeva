@@ -1085,6 +1085,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeEntryDetail dco_decode_bridge_entry_detail(dynamic raw);
 
   @protected
+  BridgeEntryDraft dco_decode_bridge_entry_draft(dynamic raw);
+
+  @protected
+  BridgeEntryDraftField dco_decode_bridge_entry_draft_field(dynamic raw);
+
+  @protected
   BridgeEntryField dco_decode_bridge_entry_field(dynamic raw);
 
   @protected
@@ -1615,6 +1621,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeDraftMutationField> dco_decode_list_bridge_draft_mutation_field(
+    dynamic raw,
+  );
+
+  @protected
+  List<BridgeEntryDraftField> dco_decode_list_bridge_entry_draft_field(
     dynamic raw,
   );
 
@@ -2702,6 +2713,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeEntryDraft sse_decode_bridge_entry_draft(SseDeserializer deserializer);
+
+  @protected
+  BridgeEntryDraftField sse_decode_bridge_entry_draft_field(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BridgeEntryField sse_decode_bridge_entry_field(SseDeserializer deserializer);
 
   @protected
@@ -3398,6 +3417,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BridgeDraftMutationField> sse_decode_list_bridge_draft_mutation_field(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BridgeEntryDraftField> sse_decode_list_bridge_entry_draft_field(
     SseDeserializer deserializer,
   );
 
@@ -5106,6 +5130,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_bridge_entry_draft(
+    BridgeEntryDraft self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_entry_draft_field(
+    BridgeEntryDraftField self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_bridge_entry_field(
     BridgeEntryField self,
     SseSerializer serializer,
@@ -5981,6 +6017,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_bridge_draft_mutation_field(
     List<BridgeDraftMutationField> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_bridge_entry_draft_field(
+    List<BridgeEntryDraftField> self,
     SseSerializer serializer,
   );
 

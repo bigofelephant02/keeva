@@ -47,7 +47,6 @@ import '../bridge/group_queries.dart';
 import '../bridge/entry_page.dart';
 import '../src/rust/api.dart' as core;
 
-typedef DraftFieldMetadata = ({String name, bool protected});
 typedef DraftFieldValue = ({String name, bool protected, String value});
 
 /// Content depends on a session capability, not an OS, channel or file URI.
@@ -630,32 +629,6 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
     return saved;
   }
 
-  Future<({List<DraftFieldValue> fields, core.BridgeAttachmentPage attachments})?>
-  loadDraft(
-    String id,
-    int revision,
-    List<DraftFieldMetadata> metadata, {
-    required bool Function() isSelected,
-  }) async {
-    bool current() => active && isSelected();
-    if (!current()) return null;
-    final fields = <DraftFieldValue>[];
-    for (final item in metadata) {
-      final value = await field(id, item.name, revision, isSelected: current);
-      if (!current()) return null;
-      fields.add((name: item.name, protected: item.protected, value: value));
-    }
-    final attachments = await readEntryAttachments(
-      session,
-      id,
-      revision,
-      0,
-      isCurrent: current,
-    );
-    return current() ? (fields: fields, attachments: attachments) : null;
-  }
-
-  /// Prepares fields and the first attachment page from one detail revision.
   Future<({
     List<DraftFieldValue> fields,
     List<DraftAttachment> attachments,
@@ -666,24 +639,46 @@ class RustVaultWorkspaceAccess implements VaultWorkspaceAccess {
   }) async {
     bool current() => active && isSelected();
     if (!current()) return null;
-    final draft = await loadDraft(
-      detail.id,
-      detail.revision.toInt(),
-      [
-        for (final field in detail.fields)
-          (name: field.name, protected: field.protected),
-      ],
-      isSelected: current,
-    );
-    if (draft == null || !current()) return null;
-    return (
-      fields: draft.fields,
-      attachments: [
-        for (final item in draft.attachments.attachments)
-          DraftAttachment(name: item.name, bytes: item.bytes.toInt()),
-      ],
-      attachmentTotal: draft.attachments.total.toInt(),
-    );
+    try {
+      final draft = await core.queryEntryDraft(
+        hostHandle: BigInt.from(session.host),
+        sessionHandle: BigInt.from(session.handle),
+        epoch: BigInt.from(session.epoch),
+        entryId: detail.id,
+        expectedRevision: detail.revision,
+      );
+      if (!current()) return null;
+      final page = draft.attachments;
+      if (page.epoch != BigInt.from(session.epoch) ||
+          page.revision != detail.revision) {
+        throw PlatformException(code: 'core_4');
+      }
+      return (
+        fields: [
+          for (final field in draft.fields)
+            (name: field.name, protected: field.protected, value: field.value),
+        ],
+        attachments: [
+          for (final item in page.attachments)
+            DraftAttachment(name: item.name, bytes: historyTransportInt(item.bytes)),
+        ],
+        attachmentTotal: historyTransportInt(page.total),
+      );
+    } on core.BridgeReadError catch (error) {
+      if (!current()) return null;
+      throw PlatformException(
+        code: historyReadError(error).code,
+        message: '无法读取条目，请刷新或重新打开条目',
+      );
+    } on PlatformException {
+      rethrow;
+    } catch (_) {
+      if (!current()) return null;
+      throw PlatformException(
+        code: 'bridge_unavailable',
+        message: '无法读取条目，请重新打开条目',
+      );
+    }
   }
 
   Future<WorkspaceCommitReceipt?> commitDraft(

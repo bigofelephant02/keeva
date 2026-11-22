@@ -152,6 +152,7 @@ late = "R:save::tests::encoding_does_not_hold_lifecycle_lock_and_late_plan_is_re
 retirement_retry = "R:mutation_flow::tests::failed_save_retries_only_the_accepted_draft_revision"
 shared = [
     "R:mutation_flow::tests::unconfirmed_grant_blocks_writing_an_accepted_edit_again",
+    "R:typed_history_reads::tests::entry_draft_withholds_the_whole_snapshot_on_failure_or_lock",
     "F:draft_save_test.dart#a revoked draft ignores a late save error",
 ]
 macos = [

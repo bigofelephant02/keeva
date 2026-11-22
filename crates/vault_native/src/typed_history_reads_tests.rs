@@ -14,10 +14,10 @@ impl Fixture {
     }
 
     fn with_recycle_state(recycled: bool) -> Self {
-        Self::build(recycled, false)
+        Self::build(recycled, false, true)
     }
 
-    fn build(recycled: bool, with_preview: bool) -> Self {
+    fn build(recycled: bool, with_preview: bool, oversized_field: bool) -> Self {
         use keepass::db::Value;
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
@@ -56,7 +56,9 @@ impl Fixture {
                 entry.history.get_or_insert_default().append_entry(snapshot);
             }
             entry.set_unprotected("Bounded", "x".repeat(8192));
-            entry.set_unprotected("Oversized", "x".repeat(8193));
+            if oversized_field {
+                entry.set_unprotected("Oversized", "x".repeat(8193));
+            }
             if with_preview {
                 let limit = vault_application::attachments::MAX_ATTACHMENT_TEXT_PREVIEW_BYTES;
                 entry.add_attachment("bounded.txt", Value::Unprotected(vec![b'x'; limit]));
@@ -1183,7 +1185,7 @@ fn typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload()
 #[test]
 fn attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock() {
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
-    let f = Fixture::build(false, true);
+    let f = Fixture::build(false, true, true);
     let preview = |name| attachment_text_preview(f.owner, f.token.handle, f.token.epoch, &f.id, 0, name);
     assert_eq!(
         preview("bounded.txt").unwrap().text.len(),
@@ -1328,6 +1330,38 @@ fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disc
     let mut zeroized = read("Password", 0).unwrap();
     zeroize::Zeroize::zeroize(&mut zeroized);
     assert!(zeroized.value.is_empty());
+}
+
+#[test]
+fn entry_draft_withholds_the_whole_snapshot_on_failure_or_lock() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let oversized = Fixture::new();
+    let draft = |f: &Fixture| {
+        query_entry_draft(f.owner, f.token.handle, f.token.epoch, f.id.clone(), 0)
+    };
+    assert!(matches!(draft(&oversized), Err(BridgeReadError::ResourceLimit)));
+
+    let f = Fixture::build(false, false, false);
+    let snapshot = draft(&f).unwrap();
+    let page = snapshot.attachments;
+    assert_eq!((page.epoch, page.revision, page.total), (f.token.epoch, 0, 3));
+    assert_eq!(page.attachments.len(), 3);
+    assert!(snapshot.fields.iter().any(|field| {
+        field.name == "Password" && field.protected && field.value == "synthetic protected 2"
+    }));
+    assert!(snapshot.fields.iter().any(|field| field.name.is_empty()));
+
+    let host = f.host.clone();
+    let token = f.token;
+    AFTER_QUERY.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            host.lock(token.handle).unwrap();
+        }));
+    });
+    assert!(matches!(
+        draft(&f),
+        Err(BridgeReadError::Locked | BridgeReadError::StaleEpoch)
+    ));
 }
 
 #[test]

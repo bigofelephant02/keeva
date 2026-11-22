@@ -3638,6 +3638,37 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  Future<frb.BridgeEntryDraft> crateApiQueryEntryDraft({
+    required BigInt hostHandle,
+    required BigInt sessionHandle,
+    required BigInt epoch,
+    required String entryId,
+    required BigInt expectedRevision,
+  }) async {
+    final detail = await crateApiQueryEntryDetail(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId,
+    );
+    if (detail.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+    final fields = <frb.BridgeEntryDraftField>[];
+    for (final field in detail.fields) {
+      final read = await crateApiQueryEntryField(
+        hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch,
+        entryId: entryId, fieldName: field.name, expectedRevision: expectedRevision,
+      );
+      if (read.epoch != epoch) throw frb.BridgeReadError.staleEpoch;
+      if (read.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+      fields.add(frb.BridgeEntryDraftField(
+        name: field.name, protected: field.protected, value: read.value,
+      ));
+    }
+    final page = await crateApiQueryEntryAttachments(
+      hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId,
+      expectedRevision: expectedRevision, offset: BigInt.zero, limit: 100,
+    );
+    return frb.BridgeEntryDraft(fields: fields, attachments: page);
+  }
+
+  @override
   Future<frb.BridgeAttachmentPage> crateApiQueryEntryAttachments({
     required BigInt hostHandle,
     required BigInt sessionHandle,

@@ -217,6 +217,26 @@ pub(crate) fn history_field(
         value: std::mem::take(&mut value.value),
     })
 }
+pub(crate) fn entry_draft(
+    owner: u64,
+    session: u64,
+    epoch: u64,
+    id: &str,
+    expected: u64,
+) -> Result<BridgeEntryDraft, BridgeReadError> {
+    let read = Read::new(owner, session, epoch, id, expected)?;
+    let (fields, page) = read.host.entry_draft(read.token, id, expected)?;
+    read.finish(page.revision)?;
+    Ok(BridgeEntryDraft {
+        fields: fields.into_iter().map(|mut field| BridgeEntryDraftField {
+            name: field.name,
+            protected: field.protected,
+            value: std::mem::take(&mut *field.value),
+        }).collect(),
+        attachments: attachment_page(page, vault_domain::MAX_PAGE_SIZE),
+    })
+}
+
 pub(crate) fn attachments(
     owner: u64,
     session: u64,
@@ -232,8 +252,12 @@ pub(crate) fn attachments(
         .attachments(read.token, id, offset, limit)
         .map_err(BridgeReadError::from)?;
     read.finish(page.revision)?;
+    Ok(attachment_page(page, limit))
+}
+
+fn attachment_page(page: vault_domain::AttachmentPage, limit: u32) -> BridgeAttachmentPage {
     let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
-    Ok(BridgeAttachmentPage {
+    BridgeAttachmentPage {
         epoch: page.epoch,
         revision: page.revision,
         total: page.total,
@@ -248,7 +272,7 @@ pub(crate) fn attachments(
                 bytes: a.bytes,
             })
             .collect(),
-    })
+    }
 }
 pub(crate) fn attachment_text_preview(
     owner: u64,

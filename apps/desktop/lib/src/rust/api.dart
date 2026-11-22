@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `attachment_discard_receipt`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `editing_authorization_error`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `queue`, `recovery_unlock_error`, `release_one`, `retry`, `revalidate_recycle_plan`, `run_save_state`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `structural_history_blocked`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `complete_close`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -330,6 +330,20 @@ Future<BridgeHistoryField> queryHistoryField({
   index: index,
   expectedRevision: expectedRevision,
   fieldName: fieldName,
+);
+
+Future<BridgeEntryDraft> queryEntryDraft({
+  required BigInt hostHandle,
+  required BigInt sessionHandle,
+  required BigInt epoch,
+  required String entryId,
+  required BigInt expectedRevision,
+}) => RustLib.instance.api.crateApiQueryEntryDraft(
+  hostHandle: hostHandle,
+  sessionHandle: sessionHandle,
+  epoch: epoch,
+  entryId: entryId,
+  expectedRevision: expectedRevision,
 );
 
 Future<BridgeAttachmentPage> queryEntryAttachments({
@@ -3177,6 +3191,48 @@ class BridgeEntryDetail {
           contentMutationAllowed == other.contentMutationAllowed &&
           location == other.location &&
           icon == other.icon;
+}
+
+class BridgeEntryDraft {
+  final List<BridgeEntryDraftField> fields;
+  final BridgeAttachmentPage attachments;
+
+  const BridgeEntryDraft({required this.fields, required this.attachments});
+
+  @override
+  int get hashCode => fields.hashCode ^ attachments.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryDraft &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          attachments == other.attachments;
+}
+
+class BridgeEntryDraftField {
+  final String name;
+  final bool protected;
+  final String value;
+
+  const BridgeEntryDraftField({
+    required this.name,
+    required this.protected,
+    required this.value,
+  });
+
+  @override
+  int get hashCode => name.hashCode ^ protected.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeEntryDraftField &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          protected == other.protected &&
+          value == other.value;
 }
 
 /// Selected-entry metadata only. Secret values require their existing separate

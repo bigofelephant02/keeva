@@ -1,6 +1,13 @@
 //! Explicit attachment disclosure to an authorized output adapter. No OS types.
 use super::*;
 use storage::StorageError;
+
+pub struct DraftReadField {
+    pub name: String,
+    pub protected: bool,
+    pub value: zeroize::Zeroizing<String>,
+}
+
 pub trait AttachmentExport: Send + Sync {
     /// Stage bytes without holding Core state; publish only through the gate.
     fn write(
@@ -120,6 +127,47 @@ impl CoreHost {
                 offset,
                 attachments,
             })
+        })
+    }
+
+    /// Read the editable values and first attachment page at one revision.
+    pub fn entry_draft(
+        &self,
+        token: SessionToken,
+        id: &str,
+        expected_revision: u64,
+    ) -> Result<(Vec<DraftReadField>, vault_domain::AttachmentPage), CoreError> {
+        if id.is_empty() || id.len() > 256 || id.contains('\0') {
+            return Err(CoreError::InvalidArgument);
+        }
+        self.query_document(token, |model, revision| {
+            if revision != expected_revision {
+                return Err(CoreError::Conflict);
+            }
+            let mut fields = Vec::new();
+            for field in model.entry_fields(id)? {
+                if field.name.len() > 4096 || field.name.contains('\0') {
+                    return Err(CoreError::InvalidArgument);
+                }
+                let value = zeroize::Zeroizing::new(model.field_value(id, &field.name)?);
+                if value.len() > vault_domain::MAX_INTERACTIVE_FIELD_BYTES {
+                    return Err(CoreError::ResourceLimit);
+                }
+                fields.push(DraftReadField {
+                    name: field.name,
+                    protected: field.protected,
+                    value,
+                });
+            }
+            let (total, attachments) = model.attachments(id, 0, MAX_PAGE_SIZE)?;
+            check_attachment_page(total, 0, MAX_PAGE_SIZE, &attachments)?;
+            Ok((fields, vault_domain::AttachmentPage {
+                epoch: token.epoch,
+                revision,
+                total,
+                offset: 0,
+                attachments,
+            }))
         })
     }
     pub fn preview_attachment_text(

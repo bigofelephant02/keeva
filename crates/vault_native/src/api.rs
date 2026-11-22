@@ -1010,6 +1010,29 @@ pub fn query_history_field(
         &field_name,
     )
 }
+pub struct BridgeEntryDraftField {
+    pub name: String,
+    pub protected: bool,
+    pub value: String,
+}
+
+pub struct BridgeEntryDraft {
+    pub fields: Vec<BridgeEntryDraftField>,
+    pub attachments: BridgeAttachmentPage,
+}
+
+pub fn query_entry_draft(
+    host_handle: u64,
+    session_handle: u64,
+    epoch: u64,
+    entry_id: String,
+    expected_revision: u64,
+) -> Result<BridgeEntryDraft, BridgeReadError> {
+    super::typed_history_reads::entry_draft(
+        host_handle, session_handle, epoch, &entry_id, expected_revision,
+    )
+}
+
 pub fn query_entry_attachments(
     host_handle: u64,
     session_handle: u64,
