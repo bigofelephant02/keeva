@@ -269,6 +269,7 @@ shared = [
     "R:backup::workflow::tests::shared_rotation_keeps_old_backup_if_committed_replacement_is_missing",
     "R:recovery_cleanup_flow::tests::failed_retirement_advances_the_epoch_and_preserves_uncertainty_after_an_effect",
     "R:backup_location::lease_tests::cancelled_location_change_retires_only_its_reservation",
+    "R:backup_location::tests::cancelled_picker_cannot_prepare_or_persist_through_a_new_ticket",
     "R:backup_location::lease_tests::active_backup_lease_blocks_destination_change_until_exact_release",
     "R:backup_location::tests::uncertain_initial_import_reconciles_under_the_same_reservation",
     "R:backup_location::tests::uncertain_reference_blocks_leases_and_changes_until_readback_succeeds",

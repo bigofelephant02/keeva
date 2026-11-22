@@ -13,7 +13,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
   private var backupLocationWrite: [String: Any]?
-  private var backupLocationPanel: NSOpenPanel?
+  private var backupLocationPicker: (panel: NSOpenPanel, ticket: UInt64)?
 
   init?(vaultWindow: MainFlutterWindow) {
     self.vaultWindow = vaultWindow
@@ -43,7 +43,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         NativeBackupDirectory.refreshLocationAvailability()
         self.respondSnapshot(result)
       case "savePreferences":
-        guard self.backupLocationPanel == nil else {
+        guard self.backupLocationPicker == nil else {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
         }
         guard let args = call.arguments as? [String: Any],
@@ -82,7 +82,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         guard let operation = self.settingsOperation(call.arguments) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        guard self.backupLocationPanel == nil else {
+        guard self.backupLocationPicker == nil else {
           result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
         }
         if self.writeBackupLocation(operation, result: result,
@@ -105,7 +105,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   deinit {
     _ = updatePreferenceWindow(visible: false)
-    backupLocationPanel?.cancel(nil)
+    cancelBackupLocationPicker()
     channel.setMethodCallHandler(nil)
     engine.shutDownEngine()
   }
@@ -166,8 +166,16 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
   }
 
+  private func cancelBackupLocationPicker() {
+    guard let picker = backupLocationPicker else { return }
+    // AppKit may deliver the sheet completion after the window closes.
+    backupLocationPicker = nil
+    NativeBackupDirectory.cancelLocationChange(picker.ticket)
+    picker.panel.cancel(nil)
+  }
+
   private func chooseBackupLocation(operation: String, result: @escaping FlutterResult) {
-    guard backupLocationPanel == nil else {
+    guard backupLocationPicker == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
     let ticket: UInt64
@@ -181,7 +189,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
     let presentation = quickPresentationID
     let panel = NSOpenPanel()
-    backupLocationPanel = panel
+    backupLocationPicker = (panel, ticket)
     panel.title = "选择自动备份位置"
     panel.message = "自动备份将保存在所选文件夹。现有备份会保留在原位置。"
     panel.prompt = "使用此文件夹"
@@ -193,17 +201,17 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
     publishSnapshot()
     panel.beginSheetModal(for: window) { [weak self] response in
-      defer {
-        NativeBackupDirectory.cancelLocationChange(ticket)
-        self?.publishSnapshot()
-      }
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
-      guard self.backupLocationPanel === panel else {
-        result(FlutterError(code: "stale", message: nil, details: nil)); return
+      guard self.backupLocationPicker?.panel === panel else {
+        result(nil); return
       }
-      self.backupLocationPanel = nil
+      self.backupLocationPicker = nil
+      defer {
+        NativeBackupDirectory.cancelLocationChange(ticket)
+        self.publishSnapshot()
+      }
       guard self.window.isVisible, self.quickPresentationID == presentation else {
         result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
@@ -224,7 +232,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func snapshot(backupLocation: [String: Any]? = nil) -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
     var location = backupLocation ?? NativeBackupDirectory.locationSnapshot().transport
-    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPanel == nil
+    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPicker == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
@@ -263,7 +271,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   func flush(_ completion: @escaping (Bool) -> Void) {
     // A pending Flutter location request is completed by the sheet callback.
     // End that sheet before asking Flutter to await it during application quit.
-    backupLocationPanel?.cancel(nil)
+    cancelBackupLocationPicker()
     channel.invokeMethod("flush", arguments: nil) { result in
       completion(result as? Bool == true)
     }
@@ -271,7 +279,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     _ = updatePreferenceWindow(visible: false)
-    backupLocationPanel?.cancel(nil)
+    cancelBackupLocationPicker()
     vaultWindow?.requestQuickUnlockEvent(.cancel, arguments: ["presentation": quickPresentationID])
   }
 

@@ -567,6 +567,8 @@ mod tests {
             ),
             Err(Status::StaleEpoch)
         );
+        assert_eq!(state.transition(3, old, 0), Err(Status::StaleEpoch));
+        assert!(!state.can_change());
         assert_eq!(
             state.finish_change(
                 current,
