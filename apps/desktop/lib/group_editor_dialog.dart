@@ -6,7 +6,9 @@ import 'src/rust/api.dart'
         BridgeGroupMutation,
         BridgeGroupMutationKind,
         BridgeGroupNameCheck,
-        checkGroupName;
+        BridgeMutationFailureKind,
+        checkGroupName,
+        classifyMutationFailure;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
@@ -242,7 +244,9 @@ Widget groupEditorMutation({
                   }
                 } on PlatformException catch (failure) {
                   if (!current()) return;
-                  if (failure.code == 'external_modification' && isStaged()) {
+                  if (isStaged() &&
+                      classifyMutationFailure(accepted: true, code: failure.code) ==
+                          BridgeMutationFailureKind.sourceConflict) {
                     onConflict();
                     Navigator.pop(dialog, false);
                     return;

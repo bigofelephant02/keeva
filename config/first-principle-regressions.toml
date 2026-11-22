@@ -216,6 +216,8 @@ shared = [
     "R:typed_history_reads::tests::invalid_group_and_entry_moves_are_refused_before_a_write_grant",
     "R:typed_history_reads::tests::tag_mutation_preflight_checks_the_entry_and_pins_its_revision",
     "F:editing_test.dart#group movement excludes itself descendants and current parent",
+    "F:editing_test.dart#group move draft enters safe conflict recovery",
+    "F:editing_test.dart#group save conflict offers recovery without another mutation",
     "R:typed_history_reads::tests::recycle_planning_rejects_outdated_entry_and_group_projections",
     "R:typed_history_reads::tests::unsafe_recycle_plans_cannot_request_a_writer",
     "R:recycle::tests::deeply_nested_recycled_content_remains_recycled_and_restorable",

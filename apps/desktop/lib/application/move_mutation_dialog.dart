@@ -142,7 +142,10 @@ Widget moveMutationDialog({
                       }
                     } on PlatformException catch (failure) {
                       if (!current()) return;
-                      if (failure.code == 'external_modification') {
+                      if (core.classifyMutationFailure(
+                            accepted: isStaged(),
+                            code: failure.code,
+                          ) == core.BridgeMutationFailureKind.sourceConflict) {
                         onConflict();
                         Navigator.pop(dialog, false);
                         return;
