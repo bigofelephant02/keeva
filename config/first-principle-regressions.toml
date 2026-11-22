@@ -104,6 +104,7 @@ late = "U:local::platform_save_port::structural_history_export_tests::structural
 retirement_retry = "U:local::platform_save_port::structural_history_export_tests::verified_structural_commits_survive_transport_failure_and_same_revision_retry_without_replay"
 shared = [
     "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
+    "F:history_delete_save_test.dart#lock discards late disk save acknowledgement",
 ]
 
 [recycle_organization]

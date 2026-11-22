@@ -182,6 +182,7 @@ class AcceptedMutationSaveCoordinator {
         },
         isCurrent: isCurrent,
       );
+      if (!isCurrent()) return false;
       if (outcome.failure case final code?) {
         if (unavailable != null && (code == 'unavailable' || code == 'preferences')) {
           throw unavailable!;
@@ -204,6 +205,7 @@ class AcceptedMutationSaveCoordinator {
         BridgeHistoryRunResult.acceptedNeedsAuthorization => throw PlatformException(code: 'history_save_authorization'),
       };
     } on BridgeReadError catch (error) {
+      if (!isCurrent()) return false;
       if (effectFailure case (final error, final trace)) {
         Error.throwWithStackTrace(error, trace);
       }
