@@ -62,6 +62,22 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertTrue(any("location.dart:1" in failure for failure in failures))
 
 
+    def test_platform_may_import_but_not_reexport_raw_os_libraries(self):
+        self.write(
+            "apps/desktop/lib/platform/document.dart",
+            "import 'dart:io';\n"
+            "export 'file_capability.dart';\n"
+            "export 'stub.dart' if (dart.library.io) 'dart:io' show File;",
+        )
+        self.write(
+            "apps/desktop/lib/platform/location.dart",
+            "export 'package:path_provider/path_provider.dart';",
+        )
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2, failures)
+        self.assertIn("platform/document.dart:3", failures[0])
+        self.assertIn("platform/location.dart:1", failures[1])
+
     def test_comments_do_not_hide_platform_imports(self):
         self.write("apps/desktop/lib/screens/io.dart",
                    "import /* adapter; */ 'dart:io';\n")

@@ -100,21 +100,25 @@ def check(root: Path):
             if is_app and relative[:2] == ("src", "rust"):
                 continue
             source = file.read_text(encoding="utf-8")
-            if not is_app or relative[0] != "platform":
-                positions = [found.start() for found in CHANNEL_TYPES.finditer(source)]
-                for directive in DART_IMPORT_DIRECTIVE.finditer(source):
-                    imports = DART_DIRECTIVE_TOKEN.sub(
-                        lambda token: re.sub(r"[^\n]", " ", token.group())
-                        if token.group("comment") else token.group(),
-                        directive.group(),
-                    )
-                    positions.extend(
-                        directive.start() + found.start()
-                        for found in PLATFORM_IMPORTS.finditer(imports)
-                    )
-                for position in positions:
-                    line = source.count("\n", 0, position) + 1
-                    yield f"{file.relative_to(root).as_posix()}:{line}: route OS operations through lib/platform"
+            platform = is_app and relative[0] == "platform"
+            positions = [] if platform else [found.start() for found in CHANNEL_TYPES.finditer(source)]
+            for directive in DART_IMPORT_DIRECTIVE.finditer(source):
+                if platform and not directive.group().lstrip().startswith("export"):
+                    continue
+                imports = DART_DIRECTIVE_TOKEN.sub(
+                    lambda token: re.sub(r"[^\n]", " ", token.group())
+                    if token.group("comment") else token.group(),
+                    directive.group(),
+                )
+                positions.extend(
+                    directive.start() + found.start()
+                    for found in PLATFORM_IMPORTS.finditer(imports)
+                )
+            for position in positions:
+                line = source.count("\n", 0, position) + 1
+                reason = ("export platform capability interfaces instead of raw OS libraries"
+                          if platform else "route OS operations through lib/platform")
+                yield f"{file.relative_to(root).as_posix()}:{line}: {reason}"
             for pattern in (FLUTTER_WORKFLOW_BYPASS, FLUTTER_RAW_AUTHORIZATION):
                 for found in pattern.finditer(source):
                     line = source.count("\n", 0, found.start()) + 1
