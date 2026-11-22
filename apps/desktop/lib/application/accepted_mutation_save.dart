@@ -102,6 +102,7 @@ class AcceptedMutationSaveCoordinator {
       accepted: notify,
       isCurrent: isCurrent,
     );
+    if (!isCurrent()) return false;
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return result;
   }

@@ -127,4 +127,27 @@ void main() {
     disk.complete();
     expect(await pending, DraftSaveResult.revoked);
   });
+
+  test('a revoked draft ignores a late save error', () async {
+    var current = true;
+    final writing = Completer<void>();
+    final disk = Completer<void>();
+    final receipt = AcceptedMutationSaveCoordinator();
+    final pending = const DraftSaveCoordinator().run(
+      submission: submission(),
+      receipt: receipt,
+      isCurrent: () => current,
+      accept: (_) async => 7,
+      save: (_) {
+        writing.complete();
+        return disk.future;
+      },
+      onAccepted: (_) {},
+    );
+    await writing.future;
+    current = false;
+    disk.completeError(StateError('disk'));
+    expect(await pending, DraftSaveResult.revoked);
+    expect(receipt.pendingRevision, 7);
+  });
 }
