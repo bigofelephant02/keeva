@@ -62,6 +62,7 @@ shared = [
     "R:unlock_handoff::workflow_tests::unconfirmed_authentication_retirement_preserves_the_interruption",
     "R:unlock_handoff::workflow_tests::uncertain_recovery_retirement_survives_unlock_invalidation",
     "R:unlock_handoff::workflow_tests::recovery_retains_workspace_only_for_a_confirmed_presentation_failure",
+    "F:editing_test.dart#a conflict after recovery retains the recovered contents and never overwrites the changed file",
     "R:typed_unlock::tests::unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim",
     "R:typed_unlock::tests::rust_handoff_owns_claim_scope_close_and_exact_session_rollback",
     "R:typed_unlock::tests::rejected_published_unlock_retires_core_before_withdrawing_presentation",

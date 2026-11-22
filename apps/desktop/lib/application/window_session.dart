@@ -13,7 +13,7 @@ import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
     BridgeDocumentSourceOwner, BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
-    BridgeUnlockStep, BridgeWindowLockOutcome,
+    BridgeUnlockStep, BridgeWindowLockOutcome, BridgeMutationFailureKind,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
     BridgeEditingSessionIdentity, classifyUnlockStepFailure, prepareWindowClose,
     probeVaultSessionConnection, runSaveConflictExit, runUnlockWorkflow;
@@ -55,7 +55,11 @@ class RecoveredSaveOutcome {
 
   final PlatformException? failure;
   bool get saved => failure == null;
-  bool get conflict => failure?.code == 'external_modification';
+  bool get conflict {
+    final issue = failure;
+    return issue != null &&
+        submittedSaveFailureKind(issue) == BridgeMutationFailureKind.sourceConflict;
+  }
 
   String? get message {
     final issue = failure;

@@ -72,17 +72,20 @@ Future<frb.BridgeSessionWriteState> readCleanSessionWriteState(
   }
 }
 
+frb.BridgeMutationFailureKind submittedSaveFailureKind(PlatformException issue) =>
+    frb.classifyMutationFailure(accepted: true, code: issue.code);
+
 String submittedSaveFailureMessage(PlatformException issue, {bool saved = false}) {
   if (saved) {
     return '上次修改已保存，但暂时无法刷新界面。${issue.message ?? '请稍后重试。'}';
   }
-  if (issue.code == 'external_modification') {
-    return '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。';
-  }
-  if (issue.code == 'core_15' || issue.code == 'save_unconfirmed') {
-    return '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。';
-  }
-  return '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。';
+  return switch (submittedSaveFailureKind(issue)) {
+    frb.BridgeMutationFailureKind.sourceConflict =>
+      '已找回上次修改，但文件随后被其他应用更新，未覆盖原文件。修改仍保留。',
+    frb.BridgeMutationFailureKind.acceptedSaveUnconfirmed =>
+      '已找回上次修改，但暂时无法确认保存结果。内容仍保留，请稍后重试。',
+    _ => '已找回上次修改，但暂时无法保存。${issue.message ?? '请稍后重试。'} 内容仍保留。',
+  };
 }
 
 PlatformException workspaceGrantException(frb.BridgeWorkspaceGrantError error, String conflictMessage) {
@@ -133,7 +136,8 @@ Future<bool> finishSubmittedWindowSave({
         } catch (error, stack) {
           failure = error;
           trace = stack;
-          return error is PlatformException && error.code == 'external_modification'
+          return error is PlatformException &&
+                  submittedSaveFailureKind(error) == frb.BridgeMutationFailureKind.sourceConflict
               ? frb.BridgeSubmittedSaveResult.conflict : frb.BridgeSubmittedSaveResult.failed;
         }
       },
