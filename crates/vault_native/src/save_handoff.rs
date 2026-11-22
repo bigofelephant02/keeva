@@ -373,18 +373,30 @@ where
         return Ok(Outcome::Cancelled);
     }
     let state = query_session_write_state(host, session, epoch)?;
-    let (revision, needs_recovery, dirty, can_save) =
-        (state.revision, state.needs_recovery, state.dirty, state.can_save);
+    let revision = state.revision;
     if !observe(state).await || !current().await {
         return Ok(Outcome::Cancelled);
     }
+    let live_revision = || {
+        crate::hosts().get(host)?.session_revision(vault_application::SessionToken {
+            handle: session,
+            epoch,
+        })
+    };
+    let state = match query_session_write_state(host, session, epoch) {
+        Ok(state) if state.revision == revision => state,
+        Ok(_) => return Err(BridgeReadError::Conflict),
+        Err(BridgeReadError::InvalidHandle | BridgeReadError::Locked |
+            BridgeReadError::StaleEpoch) => return Ok(Outcome::Cancelled),
+        Err(error) => return Err(error),
+    };
     if expected.is_some_and(|expected| expected != revision) {
         return Err(BridgeReadError::Conflict);
     }
-    if needs_recovery || recovery_can_renew.is_some_and(|can_renew| !dirty || !(can_save || can_renew)) {
+    if state.needs_recovery || recovery_can_renew.is_some_and(|can_renew| !state.dirty || !(state.can_save || can_renew)) {
         return Err(BridgeReadError::RecoveryRequired);
     }
-    if !dirty {
+    if !state.dirty {
         return Ok(Outcome::Complete);
     }
     if session_save_conflicted(host, session, epoch)? {
@@ -393,6 +405,12 @@ where
     let outcome = save(revision).await;
     if !current().await {
         return Ok(Outcome::Cancelled);
+    }
+    match live_revision() {
+        Ok(_) => (),
+        Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::Locked |
+            vault_domain::CoreError::StaleEpoch) => return Ok(Outcome::Cancelled),
+        Err(error) => return Err(error.into()),
     }
     if outcome == Outcome::Failed && session_save_conflicted(host, session, epoch)? {
         return Ok(Outcome::Conflict);

@@ -1189,6 +1189,32 @@ fn cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply
 }
 
 #[test]
+fn clean_submitted_save_cannot_complete_after_lock_during_observation() {
+    use crate::{api::BridgeSubmittedSaveResult as Outcome, save_handoff::finish_submitted};
+    use std::future::ready;
+
+    let _gate = gate();
+    for lock in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let outcome = ready_future(finish_submitted(
+            fixture.owner, session.session_handle, session.epoch, Some(0), None,
+            |state| {
+                assert!(!state.dirty);
+                if lock {
+                    fixture.host.lock(session.session_handle).unwrap();
+                }
+                ready(true)
+            },
+            |_| panic!("no submitted changes to save"),
+            || ready(true),
+        ));
+        let expected = if lock { Outcome::Cancelled } else { Outcome::Complete };
+        assert!(matches!(outcome, Ok(result) if result == expected));
+    }
+}
+
+#[test]
 fn submitted_save_confirmation_requires_the_exact_live_revision() {
     use crate::{api::BridgeReadError, save_handoff::confirm_submitted_save};
 

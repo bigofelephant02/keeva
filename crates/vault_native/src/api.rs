@@ -7683,7 +7683,7 @@ pub async fn run_attachment_change(
     }
     check_attachment_edit_target(target, &entry_id, revision)?;
     let result = submit().await;
-    Ok(if is_current().await {
+    Ok(if is_current().await && super::attachment_handoff::live(&target) {
         result
     } else {
         Outcome::Cancelled
