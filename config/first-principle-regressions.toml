@@ -1,4 +1,4 @@
-# V1 functional baseline. R = shared Rust, U = Unix Rust, W = Windows Rust, F = Flutter.
+# V1 functional baseline. R = shared Rust, U = Unix Rust, M = macOS Rust, W = Windows Rust, F = Flutter.
 # Use an explicit reason for an inapplicable cleanup branch.
 
 [open_recent]
@@ -65,6 +65,11 @@ shared = [
     "F:quick_unlock_ui_test.dart#late close from an older settings presentation cannot cancel a newer operation",
     "F:quick_unlock_ui_test.dart#closing the matching settings presentation before the worker starts prevents enrollment",
     "F:quick_unlock_ui_test.dart#lost enable ACK is automatically verified without a second enrollment",
+]
+macos = [
+    "M:typed_quick::tests::typed_query_enable_quick_attempt_lost_reply_disable_and_old_cancel_are_real_backend",
+    "M:typed_quick::tests::late_cancellation_does_not_change_committed_quick_unlock_disable",
+    "M:typed_quick::tests::lock_rejects_recovered_disable_receipt_without_reverting_configuration",
 ]
 
 [lock_exit]

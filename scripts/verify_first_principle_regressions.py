@@ -55,6 +55,14 @@ def validate(matrix, root):
             if not isinstance(case, str) or not case.startswith("W:"):
                 yield f"{group}.windows: expected a Windows Rust case"
             phases[f"windows[{index}]"] = case
+        macos = row.get("macos", [])
+        if not isinstance(macos, list):
+            yield f"{group}.macos: expected a list of regressions"
+            macos = []
+        for index, case in enumerate(macos):
+            if not isinstance(case, str) or not case.startswith("M:"):
+                yield f"{group}.macos: expected a macOS Rust case"
+            phases[f"macos[{index}]"] = case
         if group in ("open_recent", "save_reopen") and not windows:
             yield f"{group}: Windows fault regressions are required"
         for phase, case in phases.items():
@@ -73,7 +81,7 @@ def validate(matrix, root):
                     or not source.is_file() or label not in source.read_text(encoding="utf-8")
                 ):
                     yield f"{group}.{phase}: unknown Flutter regression {selector}"
-            elif kind in ("R", "U", "W"):
+            elif kind in ("R", "U", "W", "M"):
                 if selector.rsplit("::", 1)[-1] not in rust_tests:
                     yield f"{group}.{phase}: unknown Rust regression {selector}"
             else:
@@ -83,12 +91,14 @@ def validate(matrix, root):
 def collect(matrix):
     runnable = set()
     for row in matrix.values():
-        for case in [*(row[phase] for phase in PHASES), *row.get("windows", []), *row.get("shared", [])]:
+        for case in [*(row[phase] for phase in PHASES), *row.get("windows", []), *row.get("macos", []), *row.get("shared", [])]:
             if case.startswith(("R:", "F:")):
                 runnable.add(case)
             elif case.startswith("U:") and os.name == "posix":
                 runnable.add(case)
             elif case.startswith("W:") and os.name == "nt":
+                runnable.add(case)
+            elif case.startswith("M:") and sys.platform == "darwin":
                 runnable.add(case)
     return runnable
 
@@ -172,6 +182,7 @@ def report(matrix, runnable, passed):
     for group, row in matrix.items():
         cases = {phase: row[phase] for phase in PHASES}
         cases.update({f"windows[{i}]": case for i, case in enumerate(row.get("windows", ()))})
+        cases.update({f"macos[{i}]": case for i, case in enumerate(row.get("macos", ()))})
         cases.update({f"shared[{i}]": case for i, case in enumerate(row.get("shared", ()))})
         print(f"{group} {row['label']}")
         for phase, case in cases.items():

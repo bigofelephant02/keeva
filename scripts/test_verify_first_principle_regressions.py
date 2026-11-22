@@ -52,6 +52,15 @@ class RegressionGateTest(unittest.TestCase):
         events[0]["suite"]["path"] = str(root / "test/editing_test.dart")
         self.assertEqual(flutter_passes("\n".join(map(json.dumps, events)), {case}, root), {case})
 
+    def test_macos_quick_unlock_regressions_are_collected_on_macos_only(self):
+        matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
+        cases = set(matrix["quick_unlock"]["macos"])
+        self.assertTrue(cases)
+        with mock.patch("verify_first_principle_regressions.sys.platform", "darwin"):
+            self.assertTrue(cases.issubset(collect(matrix)))
+        with mock.patch("verify_first_principle_regressions.sys.platform", "linux"):
+            self.assertTrue(cases.isdisjoint(collect(matrix)))
+
     def test_dropped_group_or_case_or_windows_gate_is_rejected(self):
         matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
         del matrix["attachments"]
