@@ -49,6 +49,18 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertTrue(any("rules.rs:1" in failure for failure in failures))
         self.assertTrue(any("os.dart:1" in failure for failure in failures))
 
+    def test_checks_conditional_platform_import_and_export(self):
+        self.write("apps/desktop/lib/screens/io.dart",
+                   "import 'stub.dart'\n  if (dart.library.io) 'dart:io';\n")
+        self.write("packages/keeplune_ui/lib/location.dart",
+                   "export 'stub.dart' if (dart.library.io) 'package:path_provider/path_provider.dart';\n")
+        self.write("apps/desktop/lib/platform/location.dart",
+                   "import 'stub.dart' if (dart.library.io) 'dart:io';\n")
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertTrue(any("screens/io.dart:2" in failure for failure in failures))
+        self.assertTrue(any("location.dart:1" in failure for failure in failures))
+
 
     def test_source_and_creation_coordinators_cannot_be_bypassed(self):
         self.write("apps/desktop/lib/platform/documents.dart", "core.createDocumentHost();")

@@ -16,9 +16,10 @@ CHANNEL_TYPES = re.compile(
     r"\b(?:MethodChannel|EventChannel|BasicMessageChannel)(?:\s*<[^;]+?>)?\s*\("
     r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler)\s*(?:<|\()"
 )
+DART_IMPORT_DIRECTIVE = re.compile(r"^[ \t]*(?:import|export)\b[^;]*;", re.MULTILINE)
 PLATFORM_IMPORTS = re.compile(
-    r"""^\s*(?:import|export)\s+['"](?:dart:(?:io|ffi)|package:(?:file_selector|path_provider|shared_preferences|sqflite|sqlite3)/)""",
-    re.MULTILINE,
+    r"""(?:\b(?:import|export)\s+|\bif\s*\([^)]*\)\s*)"""
+    r"""['"](?:dart:(?:io|ffi)['"]|package:(?:file_selector|path_provider|shared_preferences|sqflite|sqlite3)/)"""
 )
 CORE_PLATFORM = re.compile(
     r'\b(?:std::(?:fs|os|net|process)\b|std::\{[^{};]*\b(?:fs|os|net|process)\b'
@@ -92,10 +93,15 @@ def check(root: Path):
                 continue
             source = file.read_text(encoding="utf-8")
             if not is_app or relative[0] != "platform":
-                for pattern in (CHANNEL_TYPES, PLATFORM_IMPORTS):
-                    for found in pattern.finditer(source):
-                        line = source.count("\n", 0, found.start()) + 1
-                        yield f"{file.relative_to(root).as_posix()}:{line}: route OS operations through lib/platform"
+                positions = [found.start() for found in CHANNEL_TYPES.finditer(source)]
+                for directive in DART_IMPORT_DIRECTIVE.finditer(source):
+                    positions.extend(
+                        directive.start() + found.start()
+                        for found in PLATFORM_IMPORTS.finditer(directive.group())
+                    )
+                for position in positions:
+                    line = source.count("\n", 0, position) + 1
+                    yield f"{file.relative_to(root).as_posix()}:{line}: route OS operations through lib/platform"
             for pattern in (FLUTTER_WORKFLOW_BYPASS, FLUTTER_RAW_AUTHORIZATION):
                 for found in pattern.finditer(source):
                     line = source.count("\n", 0, found.start()) + 1
