@@ -86,7 +86,7 @@ def core_platform_positions(source):
 # These low-level calls can bypass published source and creation coordinators.
 # Tests and generated bindings may still need direct ABI coverage.
 FLUTTER_WORKFLOW_BYPASS = re.compile(
-    r"\b(?:createDocumentHost|closeDocumentHost|adoptVaultSource|"
+    r"\b(?:createDocumentHost|closeDocumentHost|openDocumentSource|adoptVaultSource|"
     r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
     r"runVaultCreation|cancelVaultCreation|authorizeCleanSessionWrite)\s*\("
     r"|\b\w+\s*\.\s*(?:safeSave|exportEntryAttachment)\s*\("

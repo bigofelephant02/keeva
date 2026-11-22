@@ -173,13 +173,19 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         )
         self.write(
             "apps/desktop/lib/bridge/workspace.dart",
-            "frb.authorizeCleanSessionWrite();\nRustLib.instance.api.crateApiQuerySaveState();",
+            "frb.authorizeCleanSessionWrite();\n"
+            "RustLib.instance.api.crateApiQuerySaveState();\n"
+            "bindings.openDocumentSource();\n"
+            "openDocumentSource();\n"
+            "frb.runSelectedSourceHandoff();",
         )
         failures = list(check(self.root))
-        self.assertEqual(len(failures), 3)
+        self.assertEqual(len(failures), 5)
         self.assertIn("vault_domain depends on windows-sys", failures[0])
         self.assertIn("bridge/workspace.dart:1", failures[1])
         self.assertIn("bridge/workspace.dart:2", failures[2])
+        self.assertIn("bridge/workspace.dart:3", failures[3])
+        self.assertIn("bridge/workspace.dart:4", failures[4])
 
 
     def test_native_port_review_catches_new_and_retired_entries(self):
