@@ -565,7 +565,7 @@ impl FormOwner {
         };
         if let Some(terminal) = terminal {
             self.finish(release).await?;
-            return Ok(Some(terminal));
+            return Ok((current().await && !self.state()?.closed).then_some(terminal));
         }
         // A previously confirmed creation can resume only its exact receipt.
         // Losing its selection fence must never allocate a new creation host.
@@ -576,7 +576,8 @@ impl FormOwner {
             {
                 self.state()?.terminal = Some(Outcome::CreatedNeedsOpen);
                 self.finish(release).await?;
-                return Ok(Some(Outcome::CreatedNeedsOpen));
+                return Ok((current().await && !self.state()?.closed)
+                    .then_some(Outcome::CreatedNeedsOpen));
             }
         }
         let resume = can_resume && self.state()?.attempt.is_some();
@@ -587,16 +588,14 @@ impl FormOwner {
         if !current().await || self.state()?.closed {
             return Ok(None);
         }
-        let Some(prepared) = prepare(resume).await else {
-            if !current().await {
-                self.finish(release).await?;
-            }
-            return Ok(None);
-        };
-        if !current().await {
+        let prepared = prepare(resume).await;
+        if !current().await || self.state()?.closed {
             self.finish(release).await?;
             return Ok(None);
         }
+        let Some(prepared) = prepared else {
+            return Ok(None);
+        };
         if let Some(error) = prepared.failure {
             let flow = self.state()?.attempt.as_ref().map(|attempt| attempt.flow);
             let decision = outcome(flow, Some(error));
@@ -606,7 +605,7 @@ impl FormOwner {
                 }
                 self.finish(release).await?;
             }
-            return Ok(Some(decision));
+            return Ok((current().await && !self.state()?.closed).then_some(decision));
         }
         let attempt = {
             let mut state = self.state()?;
@@ -667,7 +666,7 @@ impl FormOwner {
             }
             self.finish(release).await?;
         }
-        Ok(Some(outcome))
+        Ok((current().await && !self.state()?.closed).then_some(outcome))
     }
 }
 
@@ -935,6 +934,41 @@ mod tests {
         ));
         assert_eq!(result.unwrap(), None);
         assert!(matches!(get(previous), Err(Error::InvalidHandle)));
+    }
+
+    #[test]
+    fn closed_creation_form_discards_late_prepare_and_failure_results() {
+        use futures::executor::block_on;
+        use std::future::{Ready, ready};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        for close_during_prepare in [true, false] {
+            let owner = FormOwner::for_window(Arc::new(CreationWindow));
+            let result = block_on(owner.run(
+                false,
+                |_| {
+                    if close_during_prepare {
+                        owner.withdraw(true).unwrap();
+                    }
+                    ready(Some(BridgeCreationFormSelection {
+                        selection: None,
+                        failure: close_during_prepare.then(|| "core_15".into()),
+                    }))
+                },
+                |_| {
+                    assert!(!close_during_prepare);
+                    ready(Outcome::Retry)
+                },
+                |_| {
+                    assert!(!close_during_prepare);
+                    owner.withdraw(true).unwrap();
+                    ready(true)
+                },
+                || ready(true),
+                || -> Ready<Option<String>> { panic!("nothing was created to transfer") },
+            ));
+            assert_eq!(result.unwrap(), None);
+        }
     }
 
     #[test]

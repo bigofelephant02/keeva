@@ -154,21 +154,27 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
     if (_closed || !await isCurrent()) return null;
     if (_terminal != null) {
       await finish(release: release);
-      return _terminal;
+      return !_closed && await isCurrent() ? _terminal : null;
     }
     if (!canResume && _attempt != null && flows.outcome(_attempt!.flow, null) == core.BridgeCreationOutcome.openCreated) {
+      _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
       await finish(release: release);
-      return _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
+      return !_closed && await isCurrent() ? _terminal : null;
     }
     final resume = canResume && _attempt != null;
     if (!resume) withdraw(shuttingDown: false);
     await _drain(release);
+    if (_closed || !await isCurrent()) return null;
     final prepared = await prepare(resume);
     if (prepared == null || _closed || !await isCurrent()) return null;
     if (prepared.failure != null) {
       final outcome = flows.outcome(_attempt?.flow, prepared.failure);
       if (outcome == core.BridgeCreationOutcome.checkDestination) _terminal = outcome;
-      return outcome;
+      if (outcome != core.BridgeCreationOutcome.openCreated &&
+          outcome != core.BridgeCreationOutcome.retrySameDestination) {
+        await finish(release: release);
+      }
+      return !_closed && await isCurrent() ? outcome : null;
     }
     final host = _attempt?.host ?? api.crateApiCreateDocumentHost();
     final attempt = _attempt ??= core.BridgeCreationFormAttempt(
@@ -187,7 +193,9 @@ class SyntheticCreationForm implements core.BridgeCreationForm {
       await finish(release: release);
     }
     if (!live) return null;
-    if (result != core.BridgeCreationOutcome.opened) return result;
+    if (result != core.BridgeCreationOutcome.opened) {
+      return !_closed && await isCurrent() ? result : null;
+    }
     _terminal = core.BridgeCreationOutcome.createdNeedsOpen;
     final issue = await transfer();
     await finish(release: release);
