@@ -168,8 +168,6 @@ Future<String> readHistoryField(
     );
     _current(isCurrent);
     _identity(field.epoch, field.revision, session, revision);
-    if (utf8.encode(field.value).length > 8192)
-      throw historyReadError(frb.BridgeReadError.resourceLimit, field: true);
     return field.value;
   }, field: true);
 }

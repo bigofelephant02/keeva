@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +103,7 @@ class HistoryReadApi extends SyntheticRustApi {
     check(hostHandle, sessionHandle, epoch, entryId, expectedRevision);
     expectSync(index, BigInt.two);
     expectSync(fieldName, expectedFieldName);
+    if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
     return frb.BridgeHistoryField(
       epoch: BigInt.from(this.epoch),
       revision: BigInt.from(revision),
