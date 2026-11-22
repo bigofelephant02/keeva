@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `close_failed_source`, `complete_close`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -989,16 +989,6 @@ Future<void> abandonRecoveryUnlock({
   writer: writer,
 );
 
-Future<BridgeRecoveryCleanupResult> cleanupSavedRecovery({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiCleanupSavedRecovery(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-);
-
 Future<BridgeAttachmentExportResult> exportEntryAttachment({
   required BigInt hostHandle,
   required BigInt sessionHandle,
@@ -1126,16 +1116,6 @@ Future<BridgeRecoveryDisposition?> runScopedRecovery({
   borrow: borrow,
   release: release,
   current: current,
-);
-
-Future<BridgeRecoveryState> queryRecoveryState({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-}) => RustLib.instance.api.crateApiQueryRecoveryState(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
 );
 
 Future<BridgeVaultCreationReceipt> prepareVaultCreation({

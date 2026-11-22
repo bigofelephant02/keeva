@@ -22,6 +22,7 @@ import 'package:keeplune/platform/recovery_directory_access.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/platform/vault_creation_access.dart';
 import 'package:keeplune/bridge/recovery_state.dart';
+import 'package:keeplune/bridge/recovery_cleanup.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/safe_write_access.dart';
 import 'package:keeplune/src/rust/api.dart' as core;
@@ -409,16 +410,14 @@ void main() {
         core.BridgeUnlockStep.publishOrdinary,
         core.BridgeUnlockStep.finishPresentation,
       ]);
-      final cleanup = await directories.borrowCleanup(files.recoveryCleanup!, selection.id);
-      try {
-        await expectLater(
-          core.cleanupSavedRecovery(hostHandle: host, sourceHandle: source,
-              registration: cleanup.registration),
-          throwsA(core.BridgeRecoveryCleanupError.notFound),
-        );
-      } finally {
-        await cleanup.release();
-      }
+      await expectLater(
+        cleanupSavedRecovery(
+          selection: selection.id,
+          access: directories.borrowCleanup(files.recoveryCleanup!),
+          isCurrent: () => true,
+        ),
+        throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_11')),
+      );
       final attempt = core.prepareUnlockAttempt(
         hostHandle: host, sourceHandle: source,
       );

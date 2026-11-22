@@ -2119,7 +2119,6 @@ class SyntheticRustApi implements RustLibApi {
     }
   }
 
-  @override
   Future<frb.BridgeRecoveryState> crateApiQueryRecoveryState({
     required BigInt hostHandle,
     required BigInt sourceHandle,
@@ -2332,7 +2331,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<frb.BridgeRecoveryCleanupResult> crateApiCleanupSavedRecovery({
     required BigInt hostHandle,
     required BigInt sourceHandle,

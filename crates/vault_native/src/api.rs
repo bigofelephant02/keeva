@@ -5352,6 +5352,7 @@ pub fn abandon_recovery_unlock(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[flutter_rust_bridge::frb(unignore)]
 pub enum BridgeRecoveryCleanupError {
     InvalidArgument,
     InvalidHandle,
@@ -5365,13 +5366,14 @@ pub enum BridgeRecoveryCleanupError {
     CommitUncertain,
     Internal,
 }
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeRecoveryCleanupResult {
     pub host: u64,
     pub source: u64,
     pub registration: u64,
     pub source_epoch: u64,
 }
-pub fn cleanup_saved_recovery(
+pub(crate) fn cleanup_saved_recovery(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
@@ -5989,6 +5991,7 @@ pub async fn run_scoped_recovery(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[flutter_rust_bridge::frb(unignore)]
 pub enum BridgeRecoveryStateError {
     InvalidArgument,
     InvalidHandle,
@@ -6001,6 +6004,7 @@ pub enum BridgeRecoveryStateError {
     RecoveryRequired,
     Internal,
 }
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeRecoveryState {
     pub host: u64,
     pub source: u64,
@@ -6008,7 +6012,7 @@ pub struct BridgeRecoveryState {
     pub registration: u64,
     pub disposition: BridgeRecoveryDisposition,
 }
-pub fn query_recovery_state(
+pub(crate) fn query_recovery_state(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
