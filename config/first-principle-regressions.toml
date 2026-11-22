@@ -266,6 +266,7 @@ cancel = "R:workspace_metadata::tests::disabling_navigation_clears_current_and_l
 late = "F:settings_window_test.dart#disposed settings ignore a late platform acknowledgment"
 retirement_retry = "R:app_preferences::tests::failed_platform_effect_is_retried_without_replaying_completed_effects"
 shared = [
+    "R:app_preferences::tests::unavailable_legacy_reply_does_not_hide_an_initialized_preference_store",
     "R:pane_widths::tests::a_delayed_write_cannot_replace_the_latest_resize",
     "R:pane_widths::tests::a_delayed_migration_cannot_block_or_replace_a_new_width_commit",
     "R:workspace_metadata::tests::invalid_persisted_navigation_never_reaches_ui_preparation",

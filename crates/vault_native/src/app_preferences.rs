@@ -521,6 +521,21 @@ pub(crate) fn load(directory: &Path, legacy: Option<&str>) -> Result<Option<Pref
     Ok(Some(value))
 }
 
+pub(crate) async fn ensure_loaded<F: Future<Output = Option<String>>>(
+    directory: &Path,
+    legacy: impl FnOnce() -> F,
+) -> Result<(), Error> {
+    if load(directory, None)?.is_some() {
+        return Ok(());
+    }
+    let legacy = wait_for_observation(legacy()).await.flatten();
+    // A different process may have initialized the durable store while the
+    // legacy provider was outstanding. Consult the store even without a reply.
+    load(directory, legacy.as_deref())?
+        .map(drop)
+        .ok_or(Error::StorageUnavailable)
+}
+
 fn commit(
     directory: &Path,
     expected: &Preferences,
@@ -685,6 +700,29 @@ mod tests {
         let snapshot = flush();
         assert!(!snapshot.value.restore_navigation);
         assert!(!read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
+    }
+
+    #[test]
+    fn unavailable_legacy_reply_does_not_hide_an_initialized_preference_store() {
+        use futures::executor::block_on;
+        use std::future::ready;
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path();
+        assert!(matches!(
+            block_on(ensure_loaded(path, || ready(None))),
+            Err(Error::StorageUnavailable)
+        ));
+        block_on(ensure_loaded(path, || {
+            load(path, Some(r#"{"idleMinutes":15}"#)).unwrap();
+            ready(None)
+        }))
+        .unwrap();
+        block_on(ensure_loaded(path, || -> std::future::Ready<Option<String>> {
+            panic!("the durable store must bypass the legacy provider")
+        }))
+        .unwrap();
+        assert_eq!(load(path, None).unwrap().unwrap().idle_minutes, 15);
     }
 
     #[test]

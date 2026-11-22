@@ -2564,14 +2564,7 @@ impl BridgePreferencePresentation {
         let mut effects = super::app_preferences::COMMANDS.lock().await;
         let mut presentation = self.state.lock().await;
         let directory = std::path::Path::new(&directory);
-        if super::app_preferences::load(directory, None)?.is_none() {
-            let legacy = super::app_preferences::wait_for_observation(legacy())
-                .await
-                .flatten()
-                .ok_or(BridgeReadError::StorageUnavailable)?;
-            super::app_preferences::load(directory, Some(&legacy))?
-                .ok_or(BridgeReadError::StorageUnavailable)?;
-        }
+        super::app_preferences::ensure_loaded(directory, legacy).await?;
         let apply: super::app_preferences::ApplyEffect = std::sync::Arc::new(apply);
         let snapshot = presentation
             .flush(
