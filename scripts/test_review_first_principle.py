@@ -62,6 +62,30 @@ class ReviewTests(unittest.TestCase):
                 gate.ask_codex(Path("candidate"), {})
         self.assertEqual(run.call_args.kwargs["timeout"], gate.REVIEW_TIMEOUT_SECONDS)
 
+    def test_reviewer_failure_cannot_accept_a_pass_written_before_exit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            work = root / "candidate"
+            work.mkdir()
+
+            def fail_after_output(*args, **kwargs):
+                self.assertTrue(kwargs["check"])
+                (root / "result.json").write_text(
+                    '{"verdict":"pass","reason":"incomplete reviewer run"}',
+                    encoding="utf-8",
+                )
+                raise subprocess.CalledProcessError(1, "codex")
+
+            with patch.object(gate.subprocess, "run", side_effect=fail_after_output):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    gate.ask_codex(work, {})
+
+    def test_reviewer_success_without_result_still_blocks(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with patch.object(gate.subprocess, "run"):
+                with self.assertRaises(FileNotFoundError):
+                    gate.ask_codex(Path(temporary) / "candidate", {})
+
     def test_selected_index_isolated_from_worktree_and_default_index(self):
         alternate = Path("alternate-index").resolve()
         with patch.dict(os.environ, GIT_INDEX_FILE=str(alternate)):
