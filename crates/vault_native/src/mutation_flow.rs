@@ -759,8 +759,10 @@ mod tests {
     #[test]
     fn history_save_retry_cannot_change_the_accepted_target() {
         use futures::executor::block_on;
-        use std::future::ready;
+        use std::{cell::Cell, future::ready};
         let receipt = Receipt::default();
+        let submissions = Cell::new(0);
+        let saves = Cell::new(0);
         let target = crate::api::BridgeHistoryMutationTarget {
             host: 1,
             session: 2,
@@ -775,13 +777,18 @@ mod tests {
                 false,
                 Some(target),
                 || {
+                    submissions.set(submissions.get() + 1);
                     ready(BridgeMutationExecution {
                         unchanged: false,
                         revision: Some(9),
                         failure: None,
                     })
                 },
-                move |_| ready((!save).then(|| "save_unconfirmed".into())),
+                |revision| {
+                    assert_eq!(revision, 9);
+                    saves.set(saves.get() + 1);
+                    ready((!save).then(|| "save_unconfirmed".into()))
+                },
                 |_| ready(()),
                 || ready(true),
             ))
@@ -793,7 +800,10 @@ mod tests {
         };
         assert!(!receipt.accepts_target(Some(&other)));
         assert!(!run(other, true));
+        assert_eq!(saves.get(), 1);
         assert!(run(target, true));
+        assert_eq!(submissions.get(), 1);
+        assert_eq!(saves.get(), 2);
     }
 
     #[test]

@@ -86,6 +86,9 @@ failure = "R:save::structural_history::tests::failed_mutation_preserves_redo_cur
 cancel = "F:structural_undo_save_test.dart#revocation before inverse does not execute or save"
 late = "U:local::platform_save_port::structural_history_export_tests::structural_history_query_rejects_lock_revoke_and_close_after_metadata_read"
 retirement_retry = "U:local::platform_save_port::structural_history_export_tests::verified_structural_commits_survive_transport_failure_and_same_revision_retry_without_replay"
+shared = [
+    "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
+]
 
 [recycle_organization]
 label = "分组、标签、批量操作和回收站"
