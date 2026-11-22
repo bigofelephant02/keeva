@@ -74,6 +74,43 @@ class ReviewTests(unittest.TestCase):
         result = subprocess.run([str(hook)], capture_output=True)
         self.assertEqual(result.returncode, 37, result.stderr)
 
+    @unittest.skipUnless(os.name == "posix", "Git hook fixture uses a POSIX shell")
+    def test_path_commit_reviews_git_selected_index_not_default_staging(self):
+        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
+        hook_path = Path(gate.__file__).resolve().parents[1] / ".githooks"
+        reviewer = Path("scripts/review_first_principle.py")
+        reviewer.write_text(
+            "from pathlib import Path\n"
+            "import subprocess\n"
+            "Path('reviewed-paths').write_bytes(subprocess.check_output("
+            "['git', 'diff', '--cached', '--name-only']))\n"
+            "raise SystemExit(1)\n",
+            encoding="utf-8",
+        )
+        Path("other").write_text("tracked")
+        gate.git("add", str(reviewer), "other")
+        gate.git(*identity, "commit", "-qm", "install synthetic blocking reviewer")
+        baseline = gate.parent()
+        Path("entry").write_text("modified entry")
+        Path("other").write_text("modified other")
+        gate.git("add", "other")
+
+        for selection, expected in [
+            ("--only", ["entry"]),
+            ("--include", ["entry", "other"]),
+        ]:
+            with self.subTest(selection=selection):
+                result = subprocess.run(
+                    ["git", *identity, "-c", f"core.hooksPath={hook_path}",
+                     "commit", selection, "-m", "candidate", "--", "entry"],
+                    capture_output=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(Path("reviewed-paths").read_text().splitlines(), expected)
+                self.assertEqual(gate.parent(), baseline)
+                if selection == "--only":
+                    self.assertEqual(gate.git("diff", "--cached", "--name-only"), "other")
+
     def test_reviewer_timeout_blocks_without_reading_a_result(self):
         with patch.object(
             gate.subprocess, "run",
