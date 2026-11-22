@@ -15,10 +15,11 @@ class ReviewTests(unittest.TestCase):
         temp = self.enterContext(tempfile.TemporaryDirectory())
         self.enterContext(contextlib.chdir(temp))
         subprocess.run(["git", "init", "-q", "--template="], check=True)
+        gate.git("config", "--local", "core.hooksPath", ".unused")
         Path("entry").write_text("base")
         gate.git("add", "entry")
         gate.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                 "-c", "core.hooksPath=.unused", "commit", "-qm", "base")
+                 "commit", "-qm", "base")
 
     @unittest.skipUnless(os.name == "posix", "Git hook fixture uses a POSIX shell")
     def test_automatic_merge_uses_the_same_review_hook(self):

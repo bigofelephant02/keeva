@@ -2,7 +2,7 @@
 """Run the complete host-applicable first-principle gate with synthetic data.
 
 Requires the repository Rust toolchain, FVM and Flutter pub dependencies.
-Other-host cases remain pending; macOS and Windows CI results are both needed.
+Other-host cases remain pending.
 """
 import subprocess
 import sys
@@ -17,6 +17,7 @@ def main():
         ("regression inventory", ["scripts/verify_first_principle_regressions.py", "--check"]),
         ("source gate positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_check_first_principle.py"]),
         ("regression gate positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_verify_first_principle_regressions.py"]),
+        ("submission hook positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_review_first_principle.py"]),
         ("host-applicable workflow regressions", ["scripts/verify_first_principle_regressions.py"]),
     )
     for label, arguments in stages:
