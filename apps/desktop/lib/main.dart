@@ -3870,6 +3870,12 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                 confirmation.clear();
                 if (published) setState(() => dirty = true);
               }
+              CredentialsSaveResult unconfirmed() => CredentialsSaveResult(
+                saved: false,
+                staged: staged,
+                error: '无法确认主密码修改结果，请重新打开密码库核对。',
+                canRetry: false,
+              );
               try {
                 final saved = await coordinator.run(
                   isCurrent: () => valid() && dialog.mounted,
@@ -3894,13 +3900,15 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
                   credentialsSaved = true;
                   return const CredentialsSaveResult(saved: true, staged: true);
                 }
+                if (coordinator.retryBlocked) return unconfirmed();
                 return CredentialsSaveResult(
                   saved: false,
                   staged: staged,
                   error: staged ? '新主密码已保留，尚未写入密码库，请重试保存' : '尚未确认修改，请重试',
                 );
               } on PlatformException catch (error) {
-                final retryBlocked = credentialRetryBlocked(code: error.code);
+                final retryBlocked =
+                    coordinator.retryBlocked || credentialRetryBlocked(code: error.code);
                 if (retryBlocked) {
                   proposed = '';
                   secret.clear();
@@ -3922,6 +3930,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               } on UnimplementedError {
                 rethrow;
               } catch (_) {
+                if (coordinator.retryBlocked) return unconfirmed();
                 return CredentialsSaveResult(
                   saved: false,
                   staged: staged,
