@@ -12,6 +12,7 @@ import 'flutter_test_config.dart';
 class WebsiteApi extends SyntheticRustApi {
   int calls = 0, epoch = 1, revision = 7;
   BigInt token = BigInt.from(99);
+  String expectedEntryId = 'synthetic-entry';
   Object? failure;
   void Function()? completing;
   @override
@@ -26,7 +27,7 @@ class WebsiteApi extends SyntheticRustApi {
     expectSync(hostHandle, BigInt.two);
     expectSync(sessionHandle, BigInt.one);
     expectSync(epoch, BigInt.one);
-    expectSync(entryId, 'synthetic-entry');
+    expectSync(entryId, expectedEntryId);
     expectSync(expectedRevision, BigInt.from(7));
     if (failure != null) throw failure!;
     completing?.call();
@@ -123,14 +124,16 @@ void main() {
       await expectLater(prepare(), throwsA(isA<PlatformException>()));
     }
   });
-  test('invalid input does not reach Rust', () async {
+  test('entry identifiers are passed to Rust for validation', () async {
+    api.failure = frb.BridgeReadError.invalidArgument;
     for (final id in ['', 'bad\u0000entry', 'x' * 257]) {
+      api.expectedEntryId = id;
       await expectLater(
         prepareWebsite(session, id, 7, isCurrent: () => true),
         throwsA(isA<PlatformException>()),
       );
     }
-    expect(api.calls, 0);
+    expect(api.calls, 3);
   });
   test('oversize authority preserves actionable size guidance', () async {
     api.failure = frb.BridgeReadError.resourceLimit;

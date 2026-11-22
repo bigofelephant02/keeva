@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import '../platform/content_actions.dart';
@@ -17,11 +15,7 @@ Future<int> prepareWebsite(
   required bool Function() isCurrent,
 }) async {
   if (!isCurrent()) throw _stale();
-  if (entryID.isEmpty ||
-      utf8.encode(entryID).length > 256 ||
-      entryID.contains('\u0000') ||
-      revision < 0 ||
-      revision > 0x7fffffffffffffff) {
+  if (revision < 0 || revision > 0x7fffffffffffffff) {
     throw _stale();
   }
   try {
@@ -51,7 +45,7 @@ Future<int> prepareWebsite(
     if (e == frb.BridgeReadError.invalidArgument) {
       throw PlatformException(
         code: 'website',
-        message: '仅支持打开不含登录凭据的 http:// 或 https:// 网址',
+        message: '请重新选择条目，并确认网址是无登录凭据的 http:// 或 https:// 地址',
       );
     }
     if ({
