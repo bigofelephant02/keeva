@@ -2298,7 +2298,6 @@ class SyntheticRustApi implements RustLibApi {
     required bool reusedWriter,
   }) async {}
 
-  @override
   Future<frb.BridgeAttachmentExportResult> crateApiExportEntryAttachment({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -3179,7 +3178,6 @@ class SyntheticRustApi implements RustLibApi {
       !history.pending && history.canUndo &&
       history.undoKind == frb.BridgeStructuralActionKind.entryTrash;
 
-  @override
   Future<frb.BridgeStructuralHistory> crateApiQueryStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
   }) async {
@@ -3215,7 +3213,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<frb.BridgeSaveState> crateApiExecuteStructuralHistory({
     required frb.BridgeSafeSaveRequest request,
     required frb.BridgeStructuralHistory expected,

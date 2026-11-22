@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `entry_page`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -520,22 +520,6 @@ bool recycleNoticeCanUndo({
   savedRevision: savedRevision,
 );
 
-Future<BridgeStructuralHistory> queryStructuralHistory({
-  required BridgeSafeSaveRequest request,
-}) => RustLib.instance.api.crateApiQueryStructuralHistory(request: request);
-
-Future<BridgeSaveState> executeStructuralHistory({
-  required BridgeSafeSaveRequest request,
-  required BridgeStructuralHistory expected,
-  required BridgeStructuralHistoryDirection direction,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiExecuteStructuralHistory(
-  request: request,
-  expected: expected,
-  direction: direction,
-  policy: policy,
-);
-
 BridgeGroupNameCheck checkGroupName({required String name}) =>
     RustLib.instance.api.crateApiCheckGroupName(name: name);
 
@@ -987,24 +971,6 @@ Future<void> abandonRecoveryUnlock({
   sessionHandle: sessionHandle,
   epoch: epoch,
   writer: writer,
-);
-
-Future<BridgeAttachmentExportResult> exportEntryAttachment({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt registration,
-  required String entryId,
-  required String attachmentName,
-  required BigInt expectedRevision,
-}) => RustLib.instance.api.crateApiExportEntryAttachment(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  registration: registration,
-  entryId: entryId,
-  attachmentName: attachmentName,
-  expectedRevision: expectedRevision,
 );
 
 Future<BridgeEditingAuthorization> authorizeVaultEditing({

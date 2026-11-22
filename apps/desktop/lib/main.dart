@@ -77,7 +77,6 @@ import 'application/accepted_mutation_save.dart';
 import 'platform/safe_write_access.dart' show SafeWriteAccess;
 import 'src/rust/api.dart'
     hide
-        executeStructuralHistory,
         BridgeHostState,
         BridgeHostSession,
         BridgeEntryPage,

@@ -2077,7 +2077,7 @@ fn structural_history_blocked(
         BridgeStructuralHistoryBlocked::None
     }
 }
-pub fn query_structural_history(
+pub(crate) fn query_structural_history(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeStructuralHistory, BridgeSaveError> {
     #[cfg(any(
@@ -2139,7 +2139,7 @@ pub fn query_structural_history(
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
-pub fn execute_structural_history(
+pub(crate) fn execute_structural_history(
     request: BridgeSafeSaveRequest,
     expected: &BridgeStructuralHistory,
     direction: BridgeStructuralHistoryDirection,
@@ -5421,6 +5421,7 @@ impl From<vault_domain::CoreError> for BridgeAttachmentExportError {
         }
     }
 }
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeAttachmentExportResult {
     pub host: u64,
     pub session_handle: u64,
@@ -5428,7 +5429,7 @@ pub struct BridgeAttachmentExportResult {
     pub registration: u64,
     pub revision: u64,
 }
-pub fn export_entry_attachment(
+pub(crate) fn export_entry_attachment(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
