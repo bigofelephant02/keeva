@@ -2722,6 +2722,30 @@ void main() {
     expect(core.mutations, 0);
     expect(core.saves, 0);
   });
+  testWidgets('recycle save retry persists the accepted revision without replay', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..failSave = true;
+    final saveStart = syntheticRustApi.safeSaveExpectedRevisions.length;
+    await prepare(tester, core);
+    await openEntryAction(tester, '移入回收站');
+    await tester.pumpAndSettle();
+    expect(core.entryRecycled, isTrue);
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    final accepted = BigInt.from(core.historyRevision);
+
+    core.failSave = false;
+    await tester.tap(find.byKey(const Key('confirm-recycle')));
+    await tester.pumpAndSettle();
+    expect(core.mutations, 1);
+    expect(core.saves, 2);
+    expect(core.dirty, isFalse);
+    expect(syntheticRustApi.safeSaveExpectedRevisions.sublist(saveStart), [
+      accepted,
+      accepted,
+    ]);
+  });
   testWidgets('lock rejects a late recycle result', (
     tester,
   ) async {
