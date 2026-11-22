@@ -24,6 +24,10 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.write("Cargo.toml", '[workspace.dependencies]\ncodec = { package = "vault_kdbx", path = "crates/vault_kdbx" }')
         self.write("crates/vault_domain/Cargo.toml", '[dependencies]\nserde = "1"')
         self.write("crates/vault_application/Cargo.toml", '[dependencies]\nvault_domain = { path = "../vault_domain" }')
+        self.write(
+            "crates/vault_host/Cargo.toml",
+            '[dependencies]\nvault_application = { path = "../vault_application" }',
+        )
 
     def write(self, relative, content):
         path = self.root / relative
@@ -41,6 +45,17 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertEqual(len(failures), 2)
         self.assertIn("vault_application depends on vault_kdbx", failures[0])
         self.assertIn("screens/start.dart:2", failures[1])
+
+    def test_shared_host_registry_cannot_depend_on_ui_or_operating_system(self):
+        self.write(
+            "crates/vault_host/Cargo.toml",
+            '[dependencies]\nbridge = { package = "flutter_rust_bridge", version = "2" }',
+        )
+        self.write("crates/vault_host/src/lib.rs", "use std::process::Command;")
+        errors = list(check(self.root))
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("vault_host depends on flutter_rust_bridge", errors[0])
+        self.assertIn("vault_host/src/lib.rs:1", errors[1])
 
     def test_rejects_platform_bypass_in_shared_ui_and_os_calls_in_core(self):
         self.write("packages/keeplune_ui/lib/os.dart", "import 'dart:io';")

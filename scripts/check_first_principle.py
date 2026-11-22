@@ -6,7 +6,11 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE_EDGES = {"vault_domain": set(), "vault_application": {"vault_domain"}}
+CORE_EDGES = {
+    "vault_domain": set(),
+    "vault_application": {"vault_domain"},
+    "vault_host": {"vault_domain", "vault_application"},
+}
 ADAPTER_DEPENDENCIES = {
     "flutter_rust_bridge", "flutter_rust_bridge_codegen", "keepass", "keepass-ng",
     "jni", "libc", "nix", "objc", "objc2", "security-framework", "winapi",
