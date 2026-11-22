@@ -188,9 +188,9 @@ class VaultCreationFlow<T extends VaultLocation> {
         release: _release,
         isCurrent: () => isCurrent() && (selected?.call() ?? true),
       );
+      if (!canOpen()) return null;
       if (failure != null) Error.throwWithStackTrace(failure!, trace!);
       if (outcome == null) return null;
-      if (!canOpen()) return null;
       return (
         outcome: outcome,
         error: message ?? (switch (outcome) {
