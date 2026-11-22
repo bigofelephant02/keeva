@@ -82,6 +82,15 @@ class RegressionGateTest(unittest.TestCase):
         self.assertTrue(any("open_recent.late" in error for error in errors))
         self.assertTrue(any("quick_unlock.failure" in error for error in errors))
 
+    def test_unix_exception_does_not_make_another_phase_host_only(self):
+        matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
+        unix_case = matrix["attachments"]["failure"]
+        self.assertTrue(unix_case.startswith("U:"))
+        matrix["attachments"]["late"] = unix_case
+        errors = list(validate(matrix, ROOT))
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("attachments.late", errors[0])
+
     def test_skipped_flutter_case_does_not_count_as_executed(self):
         root = ROOT / "apps/desktop"
         case = "F:synthetic_test.dart#exact test"

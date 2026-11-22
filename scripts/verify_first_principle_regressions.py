@@ -20,6 +20,19 @@ BASELINE = (
     "generator_totp", "preferences_metadata", "vault_credentials", "native_window",
 )
 PHASES = ("failure", "cancel", "late", "retirement_retry")
+# Preserved phases whose existing failure-injection harness uses Unix file descriptors.
+UNIX_BASELINE_PHASES = {
+    ("unlock_editing", "retirement_retry"),
+    ("attachments", "failure"),
+    ("history_undo", "late"),
+    ("history_undo", "retirement_retry"),
+    ("save_reopen", "failure"),
+    ("backup_recovery", "failure"),
+    ("backup_recovery", "cancel"),
+    ("backup_recovery", "late"),
+    ("backup_recovery", "retirement_retry"),
+    ("vault_credentials", "retirement_retry"),
+}
 RUST_PASS = re.compile(r"^test (\S+) \.\.\. ok$", re.MULTILINE)
 
 
@@ -76,6 +89,9 @@ def validate(matrix, root):
             kind, _, selector = case.partition(":")
             if phase in PHASES and kind in ("W", "M"):
                 yield f"{group}.{phase}: place host-only cases in the windows or macos list"
+                continue
+            if kind == "U" and (group, phase) not in UNIX_BASELINE_PHASES:
+                yield f"{group}.{phase}: this baseline phase requires a shared regression"
                 continue
             if kind == "F":
                 file, separator, label = selector.partition("#")
