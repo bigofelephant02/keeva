@@ -3809,8 +3809,15 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<String?> Function() retained,
     required FutureOr<bool> Function() isCurrent,
   }) async {
+    Future<bool> retire(String reference) async =>
+        await retirements.release(
+          selection: reference,
+          retained: (candidate) async => await retained() == candidate,
+          release: release,
+        ) != false;
+
     if (refresh && await isCurrent() && await retained() != selection) {
-      if (!await release(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
+      if (!await retire(selection)) throw frb.BridgeReadError.retirementUnconfirmed;
       throw frb.BridgeReadError.staleEpoch;
     }
     var committed = false;
@@ -3820,12 +3827,12 @@ class SyntheticRustApi implements RustLibApi {
       if (await isCurrent()) {
         final result = await adopt();
         final previous = result.previous;
-        if (previous != null && previous != selection) retired = await release(previous);
+        if (previous != null && previous != selection) retired = await retire(previous);
         committed = result.committed;
         if (committed && retired && shouldRemember && await isCurrent()) await remember();
       }
     }
-    if (!await release(selection) || !retired) throw frb.BridgeReadError.retirementUnconfirmed;
+    if (!await retire(selection) || !retired) throw frb.BridgeReadError.retirementUnconfirmed;
     return committed && await isCurrent();
   }
 

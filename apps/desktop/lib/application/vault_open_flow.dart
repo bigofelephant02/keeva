@@ -424,7 +424,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       },
       release: (selection) async {
         try {
-          return await releaseUnretainedSelection(selection);
+          return await _releaseSelection(selection, _windowOperation());
         } catch (error, stack) {
           failure ??= error;
           trace ??= stack;

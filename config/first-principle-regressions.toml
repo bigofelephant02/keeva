@@ -19,6 +19,7 @@ shared = [
     "R:api::tests::cancelled_selection_release_preserves_the_exact_reference_before_admission",
     "R:api::tests::recent_startup_distinguishes_revoked_reopen_from_completed_adoption",
     "R:api::tests::aborted_direct_handoff_preserves_both_references_until_acknowledged",
+    "R:api::tests::selected_source_retries_only_the_unconfirmed_previous_reference",
     "R:api::tests::revoked_reload_does_not_publish_adoption_or_retire_its_transferred_reference",
     "F:platform/vault_open_flow_test.dart#a failed reload after revocation does not report an obsolete error",
 ]
