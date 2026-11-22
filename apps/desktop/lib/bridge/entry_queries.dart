@@ -15,16 +15,9 @@ Future<BridgeEntryPage> readEntryPage(
   EntryOrder order = EntryOrder.title,
   bool descending = false,
 }) async {
-  final (kind, value) = query.isNotEmpty
-      ? (frb.BridgeEntryQueryKind.search, query)
-      : tag != null
-          ? (frb.BridgeEntryQueryKind.tag, tag)
-          : group != null
-              ? (frb.BridgeEntryQueryKind.group, group)
-              : (frb.BridgeEntryQueryKind.all, '');
   final request = frb.BridgeEntryQuery(
-    kind: kind,
-    value: value,
+    kind: frb.BridgeEntryQueryKind.all,
+    value: '',
     workspace: frb.BridgeWorkspaceEntryOptions(
       search: query, group: group, tag: tag,
       order: entryOrderToCore(order),

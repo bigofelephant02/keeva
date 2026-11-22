@@ -2463,10 +2463,8 @@ class SyntheticRustApi implements RustLibApi {
       hostHandle: scope.host, sessionHandle: scope.session, epoch: scope.epoch,
       offset: offset,
       query: frb.BridgeEntryQuery(
-        kind: search.isEmpty
-            ? frb.BridgeEntryQueryKind.all
-            : frb.BridgeEntryQueryKind.search,
-        value: search,
+        kind: frb.BridgeEntryQueryKind.all,
+        value: '',
         workspace: frb.BridgeWorkspaceEntryOptions(
           search: search, order: order, descending: descending,
         ),
@@ -2483,10 +2481,22 @@ class SyntheticRustApi implements RustLibApi {
     required frb.BridgeEntryQuery query,
     Set<String>? favorites,
   }) async {
+    final options = query.workspace;
+    // Route the combined request through the synthetic fixture's page methods.
+    final (kind, value) = switch (options) {
+      frb.BridgeWorkspaceEntryOptions(:final search) when search.isNotEmpty =>
+        (frb.BridgeEntryQueryKind.search, search),
+      frb.BridgeWorkspaceEntryOptions(tag: final String tag) =>
+        (frb.BridgeEntryQueryKind.tag, tag),
+      frb.BridgeWorkspaceEntryOptions(group: final String group) =>
+        (frb.BridgeEntryQueryKind.group, group),
+      null => (query.kind, query.value),
+      _ => (frb.BridgeEntryQueryKind.all, ''),
+    };
     Future<Map?> readFixturePage(int offset) async {
       try {
         final raw = await coreChannel.invokeMethod<String>(
-          switch (query.kind) {
+          switch (kind) {
             frb.BridgeEntryQueryKind.all => 'page',
             frb.BridgeEntryQueryKind.search => 'search',
             frb.BridgeEntryQueryKind.group => 'groupPage',
@@ -2497,12 +2507,12 @@ class SyntheticRustApi implements RustLibApi {
             'handle': sessionHandle.toInt(),
             'epoch': epoch.toInt(),
             'offset': offset,
-            'query': query.kind == frb.BridgeEntryQueryKind.search
-                ? query.value
+            'query': kind == frb.BridgeEntryQueryKind.search
+                ? value
                 : '',
-            if (query.kind == frb.BridgeEntryQueryKind.group)
-              'group': query.value,
-            if (query.kind == frb.BridgeEntryQueryKind.tag) 'tag': query.value,
+            if (kind == frb.BridgeEntryQueryKind.group)
+              'group': value,
+            if (kind == frb.BridgeEntryQueryKind.tag) 'tag': value,
           },
         );
         return raw == null ? null : jsonDecode(raw) as Map;
@@ -2516,7 +2526,6 @@ class SyntheticRustApi implements RustLibApi {
     }
 
     final state = await readFixturePage(favorites == null ? offset.toInt() : 0);
-    final options = query.workspace;
     final entries = List<Map>.from(state?['entries'] as List? ?? []);
     if (favorites != null) {
       final total = state?['total'] as int? ?? 0;
