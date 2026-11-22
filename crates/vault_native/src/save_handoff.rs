@@ -486,6 +486,8 @@ where
     CF: Future<Output = bool>,
 {
     use BridgeCredentialPreparationError as Error;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let attempted = AtomicBool::new(false);
     let open_current = || async {
         match query_session_write_state(scope.host, scope.session, scope.epoch) {
             Ok(state) if state.needs_recovery => BridgeSaveScopeReply {
@@ -493,6 +495,7 @@ where
                 failure: Some("core_14".into()),
             },
             Ok(state) if state.revision == expected_revision && state.can_save => {
+                attempted.store(true, Ordering::Relaxed);
                 open(ticket).await
             }
             _ => BridgeSaveScopeReply { request: None, failure: Some("core_4".into()) },
@@ -509,7 +512,7 @@ where
         (_, Some(code)) if !revoked(&code) => Err(Error::ScopeUnavailable),
         _ => Err(Error::StateUnavailable),
     };
-    if !close(ticket).await {
+    if attempted.load(Ordering::Relaxed) && !close(ticket).await {
         if crate::attachment_handoff::defer_close(scope, Box::new(move || Box::pin(close(ticket)))).is_err() {
             let _ = observe_session_mutation(scope.host, scope.session, scope.epoch, None, true);
             return Err(Error::AuthorizationUnconfirmed);

@@ -553,6 +553,7 @@ pub async fn run_workspace_mutation(
     can_dispatch: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeWorkspaceMutationResult {
     use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
+    use std::sync::atomic::{AtomicBool, Ordering};
     let mut result = BridgeWorkspaceMutationResult::default();
     let mutation = match WorkspaceMutation::try_from(mutation) {
         Ok(mutation) => mutation,
@@ -614,6 +615,11 @@ pub async fn run_workspace_mutation(
         }
     };
     result.authorization = grant.newly_observed_writable;
+    let attempted = AtomicBool::new(false);
+    let open = || {
+        attempted.store(true, Ordering::Relaxed);
+        open()
+    };
     match crate::mutation_flow::with_write_scope(scope, grant.revision, open, policy, dispatch, |request, policy| {
         mutation.apply(request, grant.revision, policy)
     })
@@ -623,7 +629,7 @@ pub async fn run_workspace_mutation(
         Err(SubmissionFailure::Scope(code)) => result.failure = Some(code),
         Err(SubmissionFailure::Save(error)) => result.save_error = Some(error),
     }
-    if !close().await {
+    if attempted.load(Ordering::Relaxed) && !close().await {
         if crate::attachment_handoff::defer_close(scope, Box::new(close)).is_ok() {
             if result.save_error.is_none() {
                 result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
@@ -6929,6 +6935,7 @@ impl BridgeMutationCoordinator {
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<BridgeHistoryRunOutcome, BridgeReadError> {
         use BridgeHistoryRunResult as ResultKind;
+        use std::sync::atomic::{AtomicBool, Ordering};
         let incomplete = || BridgeHistoryRunOutcome::with_result(ResultKind::Incomplete);
         let Some(_lease) = self.receipt.reserve() else {
             return Ok(incomplete());
@@ -7058,7 +7065,12 @@ impl BridgeMutationCoordinator {
         let failure = std::sync::Mutex::new(None);
         let close = std::sync::Arc::new(close);
         let execute = || async {
-            let applied = crate::mutation_flow::submit_history(&target, &open, &policy, &is_current).await;
+            let attempted = AtomicBool::new(false);
+            let open = || {
+                attempted.store(true, Ordering::Relaxed);
+                open()
+            };
+            let applied = crate::mutation_flow::submit_history(&target, open, &policy, &is_current).await;
             let mut result = match applied {
                 Ok(revision) => {
                     if self.receipt.record(revision) && is_current().await {
@@ -7068,7 +7080,7 @@ impl BridgeMutationCoordinator {
                 }
                 Err(code) => BridgeMutationExecution { unchanged: false, revision: None, failure: Some(code) },
             };
-            if !close().await {
+            if attempted.load(Ordering::Relaxed) && !close().await {
                 let pending_close = close.clone();
                 if crate::attachment_handoff::defer_close(scope, Box::new(move || pending_close())).is_err() {
                     let _ = observe_session_mutation(host, session, epoch, None, true);

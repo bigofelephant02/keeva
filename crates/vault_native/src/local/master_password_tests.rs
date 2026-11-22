@@ -41,7 +41,9 @@ fn credential_preparation_does_not_open_scope_after_cleanup_changes_revision() {
         |_| -> std::future::Ready<BridgeSaveScopeReply> {
             panic!("a stale credential preparation must not open a writer")
         },
-        Arc::new(|_| ready(true)),
+        Arc::new(|_| -> std::future::Ready<bool> {
+            panic!("a stale credential preparation has no writer to close")
+        }),
         || ready(true),
     ));
     assert!(matches!(
