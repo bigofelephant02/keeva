@@ -60,6 +60,10 @@ shared = [
     "R:quick_unlock::tests::hot_cached_enabled_cannot_unlock_after_independent_store_disabled",
     "R:quick_unlock::tests::malformed_or_lost_exact_current_receipts_close_only_the_new_token",
     "R:quick_unlock::tests::revoked_old_cleanup_debt_does_not_occupy_new_authenticated_generation",
+    "F:quick_unlock_ui_test.dart#closing settings cancels exact operation and ignores its late result",
+    "F:quick_unlock_ui_test.dart#late canceled settings intent does not replace a newer successful configuration",
+    "F:quick_unlock_ui_test.dart#late close from an older settings presentation cannot cancel a newer operation",
+    "F:quick_unlock_ui_test.dart#closing the matching settings presentation before the worker starts prevents enrollment",
 ]
 
 [lock_exit]
