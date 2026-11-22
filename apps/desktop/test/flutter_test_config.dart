@@ -339,8 +339,10 @@ class SyntheticRustApi implements RustLibApi {
       return false;
     }
     if (!await isCurrent()) return false;
+    final owner = window as _SyntheticWindowSelection;
+    final epoch = owner._authenticationEpoch;
     final retired = await retireDocument();
-    if (!await isCurrent()) return false;
+    if (!await isCurrent() || epoch != owner._authenticationEpoch) return false;
     if (!retired) {
       window.cancelAuthentication();
       window.observe();

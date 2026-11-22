@@ -95,6 +95,8 @@ retirement_retry = "R:typed_unlock::tests::window_lock_requires_platform_acknowl
 shared = [
     "R:api::window_close_preparation_does_not_save_after_interaction_revocation",
     "R:api::window_close_preparation_requires_the_document_retirement_receipt",
+    "R:api::window_close_cannot_retire_a_reopened_selection_with_the_same_name",
+    "R:document_source_handoff::tests::cancelled_withdrawal_retries_only_effects_without_receipts",
     "R:typed_unlock::tests::recovery_inspection_cannot_publish_a_superseded_window_lock",
     "F:workspace_responsive_layout_test.dart#idle lock is owned by the current workspace session",
     "F:workspace_responsive_layout_test.dart#changing idle preference preserves time since activity",

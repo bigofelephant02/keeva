@@ -7975,16 +7975,12 @@ pub async fn prepare_window_close(
     if !is_current().await {
         return Ok(false);
     }
+    let epoch = window.lock_state().operation_epoch();
     let retired = retire_document().await;
     if !is_current().await {
         return Ok(false);
     }
-    if !retired {
-        window.cancel_authentication();
-        window.observe(None);
-        return Err(BridgeReadError::RetirementUnconfirmed);
-    }
-    Ok(true)
+    window.complete_close(epoch, retired)
 }
 
 #[cfg(test)]
@@ -8029,6 +8025,31 @@ fn window_close_preparation_requires_the_document_retirement_receipt() {
     ));
     assert!(retired.get());
     assert!(matches!(approved, Err(BridgeReadError::RetirementUnconfirmed)));
+}
+
+#[cfg(test)]
+#[test]
+fn window_close_cannot_retire_a_reopened_selection_with_the_same_name() {
+    use std::future::ready;
+
+    for retired in [false, true] {
+        let window = BridgeWindowSelection::new();
+        window.publish("synthetic-selection".into(), false).unwrap();
+        let approved = futures::executor::block_on(prepare_window_close(
+            &window,
+            None,
+            false,
+            || Box::pin(ready(true)),
+            || Box::pin(ready(true)),
+            || {
+                window.publish("synthetic-selection".into(), false).unwrap();
+                Box::pin(ready(retired))
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(approved, Ok(false)));
+        assert_eq!(window.retained().as_deref(), Some("synthetic-selection"));
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -8082,6 +8103,20 @@ impl BridgeWindowSelection {
 
     fn lock_state(&self) -> std::sync::MutexGuard<'_, crate::document_source_handoff::WindowLock> {
         self.lock.lock().unwrap_or_else(|err| err.into_inner())
+    }
+
+    fn complete_close(&self, epoch: u64, retired: bool) -> Result<bool, BridgeReadError> {
+        let mut selection = self.state.lock().unwrap_or_else(|error| error.into_inner());
+        let mut lock = self.lock_state();
+        if lock.operation_epoch() != epoch {
+            return Ok(false);
+        }
+        if !retired {
+            *selection = None;
+            lock.reopened();
+            return Err(BridgeReadError::RetirementUnconfirmed);
+        }
+        Ok(true)
     }
 
     fn authentication_is_current(&self, selection: &str, generation: u64) -> bool {
