@@ -535,7 +535,10 @@ fn direct_restore_requires_a_valid_destination_before_writer_acquisition() {
 
 #[test]
 fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
-    use crate::api::{BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind, BridgeSaveError};
+    use crate::api::{
+        BridgeAttachmentRetirementScope, BridgeEntryMutation, BridgeEntryMutationKind,
+        BridgeSaveError, BridgeWorkspaceMutation, run_workspace_mutation,
+    };
     use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
 
     let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
@@ -562,6 +565,44 @@ fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
             edit(vec!["duplicate".into(); 2]).prepare(scope, Some(0)),
             Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
         ));
+        if !recycled {
+            let add_tags = |id, tags| BridgeEntryMutation {
+                id,
+                kind: BridgeEntryMutationKind::AddTags,
+                target_group: None,
+                tags,
+            };
+            let result = futures::executor::block_on(run_workspace_mutation(
+                scope,
+                Some(0),
+                BridgeWorkspaceMutation {
+                    entries: Some(vec![
+                        add_tags(fixture.id.clone(), vec!["valid".into()]),
+                        add_tags(fixture.empty.clone(), vec!["duplicate".into(); 2]),
+                    ]),
+                    group: None,
+                    content: None,
+                    recycle: None,
+                    structural: None,
+                    credential: None,
+                    vault_settings: None,
+                },
+                Some("synthetic-selection".into()),
+                |_| panic!("an invalid tag batch must not request a writer"),
+                |_, _| panic!("no grant to adopt"),
+                |_, _| panic!("no grant to close"),
+                || panic!("an invalid tag batch must not open a write scope"),
+                || panic!("no save policy needed"),
+                || panic!("no scope to close"),
+                || Box::pin(async { true }),
+                || Box::pin(async { true }),
+            ));
+            assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+            assert!(result.accepted.is_none());
+            let detail = fixture.host.entry_detail(fixture.token, &fixture.id).unwrap();
+            assert_eq!(detail.revision, 0);
+            assert!(detail.tags.is_empty());
+        }
     }
 }
 
