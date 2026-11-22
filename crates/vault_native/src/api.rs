@@ -6917,9 +6917,18 @@ impl BridgeMutationCoordinator {
             *failure.lock().unwrap_or_else(|error| error.into_inner()) = result.failure.clone();
             result
         };
+        let persist = |revision| {
+            let failure = &failure;
+            let save = &save;
+            async move {
+                let code = save(revision).await;
+                *failure.lock().unwrap_or_else(|error| error.into_inner()) = code.clone();
+                code
+            }
+        };
         let saved = self
             .receipt
-            .run_reserved(false, Some(target.clone()), execute, save, &accepted, &is_current)
+            .run_reserved(false, Some(target.clone()), execute, persist, &accepted, &is_current)
             .await;
         Ok(match failure.into_inner().unwrap_or_else(|error| error.into_inner()) {
             Some(code) => BridgeHistoryRunOutcome::failed(code),

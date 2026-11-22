@@ -185,6 +185,10 @@ class AcceptedMutationSaveCoordinator {
         if (unavailable != null && (code == 'unavailable' || code == 'preferences')) {
           throw unavailable!;
         }
+        if (effectFailure case (final PlatformException error, final trace)
+            when error.code == code) {
+          Error.throwWithStackTrace(error, trace);
+        }
         throw PlatformException(code: code);
       }
       if (outcome.result != BridgeHistoryRunResult.saved) {
