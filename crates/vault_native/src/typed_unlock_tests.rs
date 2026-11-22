@@ -1009,6 +1009,58 @@ fn revoked_document_editing_open_only_releases_a_returned_registration() {
 }
 
 #[test]
+fn cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply() {
+    use crate::api::{BridgeSafeSaveRequest, BridgeSaveScopeReply};
+    use std::{cell::Cell, future::ready};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    for cancellation in 0..3 {
+        let current = Cell::new(cancellation != 0);
+        let opened = Cell::new(false);
+        let closed = Cell::new(false);
+        let result = ready_future(crate::save_handoff::run(
+            fixture.owner,
+            session.session_handle,
+            session.epoch,
+            0,
+            || {
+                assert!(!opened.replace(true));
+                if cancellation == 1 {
+                    current.set(false);
+                }
+                ready(BridgeSaveScopeReply {
+                    request: Some(BridgeSafeSaveRequest {
+                        host_handle: fixture.owner,
+                        session_handle: session.session_handle,
+                        epoch: session.epoch,
+                        writer: 1,
+                        registration: 1,
+                    }),
+                    failure: None,
+                })
+            },
+            || {
+                assert_eq!(cancellation, 2);
+                current.set(false);
+                ready(None)
+            },
+            |_| async { panic!("revoked save must not renew") },
+            |_, _| async { panic!("revoked save must not refresh") },
+            || {
+                assert!(!closed.replace(true));
+                ready(Ok(true))
+            },
+            || ready(current.get()),
+        ));
+        assert_eq!(result.failure.as_deref(), Some("core_4"));
+        assert_eq!(opened.get(), cancellation != 0);
+        assert_eq!(closed.get(), opened.get());
+    }
+}
+
+#[test]
 fn submitted_save_confirmation_requires_the_exact_live_revision() {
     use crate::{api::BridgeReadError, save_handoff::confirm_submitted_save};
 

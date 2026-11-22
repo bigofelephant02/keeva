@@ -35,6 +35,7 @@ where
             failure: Some("core_4".into()),
         };
     }
+    let mut attempted_scope = false;
     let result: Result<BridgeSaveState, Failure> = async {
         let state = verify_revision(host, session, epoch, revision)?;
         // A save retry can arrive after the accepted edit lost its writer.
@@ -61,6 +62,7 @@ where
         if needs_grant {
             renew_once().await?;
         }
+        attempted_scope = true;
         let mut reply = scope().await;
         if !current().await {
             return Err(Failure::Code("core_4"));
@@ -91,11 +93,12 @@ where
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
-        let policy = policy().await.ok_or(Failure::Code("preferences"))?;
+        let policy = policy().await;
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
         verify_revision(host, session, epoch, revision)?;
+        let policy = policy.ok_or(Failure::Code("preferences"))?;
         let writer = request.writer;
         let saved = safe_save(request, policy, revision).map_err(Failure::Save)?;
         if saved.epoch != epoch
@@ -118,7 +121,7 @@ where
         Ok(saved)
     }
     .await;
-    let closed = close().await;
+    let closed = if attempted_scope { close().await } else { Ok(true) };
     let current = current().await;
     let token = vault_application::SessionToken {
         handle: session,
@@ -343,41 +346,6 @@ mod tests {
         assert!(matches!(scope_failure("core_10"), Failure::Code("core_10")));
         assert!(matches!(scope_failure("core_14"), Failure::Code("core_14")));
         assert!(matches!(scope_failure("core_15"), Failure::Code("save_unconfirmed")));
-    }
-
-    #[test]
-    fn cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply() {
-        use futures::executor::block_on;
-        use std::{cell::Cell, future::ready};
-
-        for live_at_start in [false, true] {
-            let live = Cell::new(live_at_start);
-            let closed = Cell::new(false);
-            let result = block_on(run(
-                1,
-                2,
-                3,
-                4,
-                || {
-                    assert!(live.get());
-                    live.set(false);
-                    ready(BridgeSaveScopeReply {
-                        request: None,
-                        failure: Some("save_scope_invalid".into()),
-                    })
-                },
-                || ready(None),
-                |_| async { panic!("revoked save must not renew") },
-                |_, _| async { panic!("revoked save must not refresh") },
-                || {
-                    closed.set(true);
-                    ready(Ok(true))
-                },
-                || ready(live.get()),
-            ));
-            assert_eq!(result.failure.as_deref(), Some("core_4"));
-            assert_eq!(closed.get(), live_at_start);
-        }
     }
 }
 

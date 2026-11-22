@@ -201,7 +201,7 @@ shared = [
 [save_reopen]
 label = "安全保存、冲突和故障重开"
 failure = "U:local::platform_save_port::tests::typed_save::backup_failure_and_external_conflict_never_replace_original"
-cancel = "R:save_handoff::tests::cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply"
+cancel = "R:typed_unlock::tests::cancelled_save_never_borrows_or_closes_another_scope_but_retires_a_late_reply"
 late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_and_saved_results"
 retirement_retry = "R:typed_unlock::tests::next_save_retries_only_the_previous_scope_before_borrowing_another_writer"
 shared = [
