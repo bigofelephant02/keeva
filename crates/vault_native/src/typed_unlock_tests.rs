@@ -1715,6 +1715,15 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
         let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let without_conflict = ready_future(crate::save_handoff::conflict_exit(
+            fixture.owner, token, true, true,
+            || panic!("a clean session cannot request conflict exit"),
+            || panic!("a clean session cannot retire through conflict exit"),
+            || panic!("a clean session cannot use conflict exit"),
+            || ready(true),
+        ));
+        assert!(matches!(without_conflict, Ok(false)));
+        assert!(!fixture.host.session_save_conflicted(token).unwrap());
         fixture.host.record_save_conflict(token).unwrap();
         let cancelled = ready_future(crate::save_handoff::conflict_exit(
             fixture.owner,

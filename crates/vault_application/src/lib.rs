@@ -1137,9 +1137,9 @@ impl CoreHost {
 
     pub fn begin_save_conflict_exit(&self, token: SessionToken) -> Result<Option<u64>, CoreError> {
         let mut state = self.state()?;
-        let conflict = Self::active_session_mut(&mut state, token)?
-            .save_conflict
-            .get_or_insert_with(SaveConflict::default);
+        let Some(conflict) = Self::active_session_mut(&mut state, token)?.save_conflict.as_mut() else {
+            return Ok(None);
+        };
         if conflict.exit_request.is_some() {
             return Ok(None);
         }
