@@ -211,6 +211,10 @@ shared = [
     "F:editing_test.dart#lock during automatic resumed save stops late UI publication and does not retry",
     "F:editing_test.dart#source replacement during resumed save does not publish into or revoke the replacement view",
 ]
+macos = [
+    "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_document_recovery_reopens_after_save_acknowledgement_is_lost",
+    "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_recovery_claim_is_exact_one_shot_and_late_scope_close_keeps_transferred_session",
+]
 windows = [
     "W:windows_backup_port::tests::selected_destination_is_shared_by_settings_and_active_save_leases",
     "W:windows_backup_port::tests::cancelled_or_failed_selection_keeps_the_exact_previous_reference",
