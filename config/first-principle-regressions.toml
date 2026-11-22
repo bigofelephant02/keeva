@@ -200,6 +200,13 @@ shared = [
     "F:editing_test.dart#group movement excludes itself descendants and current parent",
     "R:typed_history_reads::tests::recycle_planning_rejects_outdated_entry_and_group_projections",
     "R:typed_history_reads::tests::unsafe_recycle_plans_cannot_request_a_writer",
+    "R:recycle::tests::deeply_nested_recycled_content_remains_recycled_and_restorable",
+    "R:recycle::tests::empty_bin_deletes_subtree_only_and_rejects_new_content_in_recycle",
+]
+macos = [
+    "M:local::platform_save_port::tests::typed_save::typed_permanent_delete_forces_snapshot_with_daily_off_before_durable_acceptance",
+    "M:local::platform_save_port::structural_history_export_tests::invalid_permanent_entry_delete_refuses_backup_before_mutation",
+    "M:local::platform_save_port::structural_history_export_tests::a_second_clear_of_the_recycle_bin_borrows_no_backup_or_recovery_scope",
 ]
 
 [save_reopen]
