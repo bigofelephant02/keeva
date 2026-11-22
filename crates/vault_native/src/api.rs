@@ -1654,6 +1654,9 @@ impl BridgeAttachmentHandoff {
             return Ok(None);
         }
         let Some(item) = select().await else {
+            if !current().await || !super::attachment_handoff::live(&scope) {
+                return Err(BridgeReadError::StaleEpoch);
+            }
             return Ok(None);
         };
         let (admission, live) = {
@@ -4124,6 +4127,30 @@ mod tests {
             || Box::pin(async { true }),
         ));
         assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
+        crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
+    fn empty_attachment_picker_reply_after_lock_is_revoked() {
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let scope = super::BridgeAttachmentRetirementScope {
+            host: owner,
+            session: session.handle,
+            epoch: session.epoch,
+        };
+        let handoff = super::BridgeAttachmentHandoff::new();
+        let result = futures::executor::block_on(handoff.pick(
+            scope,
+            || {
+                host.lock(session.handle).unwrap();
+                Box::pin(async { None })
+            },
+            |_| Box::pin(async { panic!("an empty reply has no token to release") }),
+            || Box::pin(async { true }),
+        ));
+        assert!(matches!(result, Err(super::BridgeReadError::StaleEpoch)));
         crate::destroy_host(owner).unwrap();
     }
 

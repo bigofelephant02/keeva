@@ -84,6 +84,7 @@ Future<T> attachmentHandoff<T>(
     }
     return result;
   } on BridgeReadError catch (error) {
+    if (error == BridgeReadError.staleEpoch) rethrow;
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     throw PlatformException(
       code: 'attachment_unavailable',
@@ -113,39 +114,45 @@ Future<DraftAttachment?> stageDraftAttachment({
   required BridgeAttachmentHandoff owner,
 }) async {
   final request = access.request;
-  final attachment = await attachmentHandoff((transport) => owner.pick(
-    scope: BridgeAttachmentRetirementScope(
-      host: request.hostHandle,
-      session: request.sessionHandle,
-      epoch: request.epoch,
-    ),
-    current: () async => isCurrent(),
-    select: () async {
-      if (!isCurrent()) return null;
-      Map<Object?, Object?>? raw;
-      final selected = await transport(() async {
-        try {
-          raw = await access.select();
-        } on UnimplementedError {
-          rethrow;
-        } catch (error) {
-          if (error is PlatformException && error.code == 'attachment_unavailable') rethrow;
-          throw PlatformException(
-            code: 'attachment_unavailable',
-            message: '无法读取所选附件，请重新选择文件后重试',
-          );
-        }
-      });
-      if (!selected || raw == null) return null;
-      final name = raw!['name'], bytes = raw!['bytes'], token = raw!['token'];
-      return BridgeStagedAttachment(
-        name: name is String ? name : null,
-        bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
-        token: token is String ? token : null,
-      );
-    },
-    discard: (tokens) => _attachmentCleanupEffect(() => access.discard(tokens)),
-  ));
+  final BridgeStagedAttachment? attachment;
+  try {
+    attachment = await attachmentHandoff((transport) => owner.pick(
+      scope: BridgeAttachmentRetirementScope(
+        host: request.hostHandle,
+        session: request.sessionHandle,
+        epoch: request.epoch,
+      ),
+      current: () async => isCurrent(),
+      select: () async {
+        if (!isCurrent()) return null;
+        Map<Object?, Object?>? raw;
+        final selected = await transport(() async {
+          try {
+            raw = await access.select();
+          } on UnimplementedError {
+            rethrow;
+          } catch (error) {
+            if (error is PlatformException && error.code == 'attachment_unavailable') rethrow;
+            throw PlatformException(
+              code: 'attachment_unavailable',
+              message: '无法读取所选附件，请重新选择文件后重试',
+            );
+          }
+        });
+        if (!selected || raw == null) return null;
+        final name = raw!['name'], bytes = raw!['bytes'], token = raw!['token'];
+        return BridgeStagedAttachment(
+          name: name is String ? name : null,
+          bytes: bytes is int && bytes >= 0 ? BigInt.from(bytes) : null,
+          token: token is String ? token : null,
+        );
+      },
+      discard: (tokens) => _attachmentCleanupEffect(() => access.discard(tokens)),
+    ));
+  } on BridgeReadError catch (error) {
+    if (error == BridgeReadError.staleEpoch) return null;
+    rethrow;
+  }
   if (attachment == null) return null;
   return DraftAttachment(
     name: attachment.name!,

@@ -4585,7 +4585,10 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
     if (_retired || !await current()) return null;
     if (_tokens.length >= maximum) throw frb.BridgeReadError.resourceLimit;
     final item = await select();
-    if (item == null) return null;
+    if (item == null) {
+      if (!await current()) throw frb.BridgeReadError.staleEpoch;
+      return null;
+    }
     final live = await current(), token = item.token;
     if (_tokens.containsKey(token)) return null;
     final name = item.name;
