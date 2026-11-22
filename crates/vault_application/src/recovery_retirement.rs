@@ -146,6 +146,7 @@ impl CoreHost {
 
 /// Retire an already-saved envelope, or prove there is still no active record.
 /// The transport holds any OS leases and verifies the exact envelope before removal.
+#[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
 pub fn retire_saved_record(
     source: crate::save::RecoveryId,
     original: &[u8],
