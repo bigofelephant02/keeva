@@ -25,6 +25,7 @@ Map<String, dynamic>? adjacentWorkspaceEntry(
 }
 
 typedef WorkspaceEntryPage = ({
+  int revision,
   List<Map<String, dynamic>> entries,
   int total,
   int offset,
@@ -39,6 +40,7 @@ class WorkspaceEntryListState {
   List<Map<String, dynamic>> entries = const [];
   int total = 0, offset = 0, request = 0;
   int? previousOffset, nextOffset;
+  int? documentRevision;
   bool loading;
   String? error;
   final _search = KSearchDebounce();
@@ -163,6 +165,7 @@ class WorkspaceEntryListState {
   }
 
   void publish(WorkspaceEntryPage page) {
+    documentRevision = page.revision;
     entries = page.entries;
     total = page.total;
     offset = page.offset;
@@ -189,6 +192,7 @@ class WorkspaceEntryListState {
     _search.cancel();
     request++;
     _clearPage();
+    documentRevision = null;
     error = null;
     loading = false;
   }
@@ -225,7 +229,7 @@ Future<WorkspaceEntryPage?> readWorkspaceEntryPage({
     descending: descending,
   );
   return isCurrent()
-      ? (entries: page.entries, total: page.total, offset: page.offset,
+      ? (revision: page.revision, entries: page.entries, total: page.total, offset: page.offset,
           previousOffset: page.previousOffset, nextOffset: page.nextOffset)
       : null;
 }

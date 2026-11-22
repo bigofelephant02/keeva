@@ -662,6 +662,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   int? favoriteVersion;
   int? visibleFavoriteCount;
   int _favoriteCountRequest = 0;
+  (int, int?)? _favoriteCountVersion;
   bool get favoritesOnly => sidebarLocation.favorites;
   String? get tagFilter => navigation.tagFilter;
   EntryListSort get entrySort => ref.read(windowNavigationProvider).entrySort;
@@ -1507,6 +1508,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     favoriteVersion = null;
     visibleFavoriteCount = null;
     _favoriteCountRequest++;
+    _favoriteCountVersion = null;
 
     dirty = false;
     authorized = false;
@@ -2082,16 +2084,25 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
 
   Future<void> refreshFavoriteCount(RustVaultWorkspaceAccess access) async {
     if (!access.canManageEntryMetadata) return;
+    final version = favoriteVersion;
+    final revision = entryList.documentRevision;
+    if (revision != null && _favoriteCountVersion == (revision, version)) return;
     final request = ++_favoriteCountRequest;
     int? count;
+    int? countedRevision;
     try {
-      count = (await access.entries(0, favoritesOnly: true)).total.toInt();
+      final page = await access.entries(0, favoritesOnly: true);
+      count = page.total.toInt();
+      countedRevision = page.revision;
     } on PlatformException {
       // A failed projection has no authoritative count to display.
     }
     if (mounted && identical(access, workspaceAccess) &&
-        request == _favoriteCountRequest && visibleFavoriteCount != count) {
-      setState(() => visibleFavoriteCount = count);
+        request == _favoriteCountRequest && version == favoriteVersion) {
+      _favoriteCountVersion = countedRevision == null ? null : (countedRevision, version);
+      if (visibleFavoriteCount != count) {
+        setState(() => visibleFavoriteCount = count);
+      }
     }
   }
 
@@ -2121,7 +2132,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final access = workspaceAccess;
     if (access == null || generation != operation) return;
     unawaited(refreshStructuralHistory());
-    unawaited(refreshFavoriteCount(access));
 
     await entryList.loadForSession(
       access: access,
@@ -2137,6 +2147,9 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         savedContentReloadAvailable = false;
       },
     );
+    if (mounted && identical(access, workspaceAccess) && generation == operation) {
+      unawaited(refreshFavoriteCount(access));
+    }
   }
 
   void searchChanged(String value) => entryList.searchChanged(
