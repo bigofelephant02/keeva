@@ -47,6 +47,12 @@ failure = "R:unlock_handoff::workflow_tests::external_conflict_leaves_the_locked
 cancel = "R:unlock_handoff::workflow_tests::cancelling_recovery_conflict_withdraws_the_published_receipt"
 late = "R:unlock_handoff::workflow_tests::presentation_completion_cannot_publish_after_its_operation_is_revoked"
 retirement_retry = "U:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_saved_recovery_cleanup_exact_archive_source_epoch_and_retry"
+shared = [
+    "R:unlock_handoff::workflow_tests::failed_authentication_reports_unconfirmed_source_retirement",
+    "R:unlock_handoff::workflow_tests::recovery_conflict_is_rechecked_before_ordinary_authentication",
+    "R:unlock_handoff::workflow_tests::unconfirmed_authentication_retirement_preserves_the_interruption",
+    "R:unlock_handoff::workflow_tests::uncertain_recovery_retirement_survives_unlock_invalidation",
+]
 
 [quick_unlock]
 label = "快捷解锁"
