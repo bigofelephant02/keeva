@@ -166,8 +166,9 @@ NATIVE_METHOD = re.compile(
     r'(?:(?:call\.method|(?:\.|->)method_name\(\))\s*(?:==|!=)\s*'
     r'|g_strcmp0\(method,\s*|\.invokeMethod\(\s*)'
     r'"([a-zA-Z][a-zA-Z0-9_:]*)"'
-    r'|^\s*"([a-zA-Z][a-zA-Z0-9_]*)"\s*->'
-    r'|\b(Java_[a-zA-Z0-9_]+)\s*\('
+    r'|^[ \t]*"([a-zA-Z][a-zA-Z0-9_]*)"\s*->'
+    r'|\b(Java_[a-zA-Z0-9_]+)\s*\(',
+    re.MULTILINE,
 )
 SWIFT_CASE = re.compile(r'\bcase\s+((?:"[a-zA-Z][a-zA-Z0-9_:]*"\s*,\s*)*"[a-zA-Z][a-zA-Z0-9_:]*")\s*:')
 SWIFT_CASE_NAME = re.compile(r'"([a-zA-Z][a-zA-Z0-9_:]*)"')
@@ -197,14 +198,20 @@ def platform_ports(root: Path):
             for file in sorted((root / directory).rglob("*")):
                 if file.suffix not in NATIVE_SOURCE_SUFFIXES:
                     continue
-                for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
-                    names = [next(value for value in match.groups() if value)
-                             for match in NATIVE_METHOD.finditer(line)]
-                    if file.suffix == ".swift":
-                        for match in SWIFT_CASE.finditer(line):
-                            names.extend(SWIFT_CASE_NAME.findall(match.group(1)))
-                    for name in names:
-                        yield platform, name, file.relative_to(root), number
+                source = file.read_text(encoding="utf-8")
+                entries = [
+                    (match.start(), next(value for value in match.groups() if value))
+                    for match in NATIVE_METHOD.finditer(source)
+                ]
+                if file.suffix == ".swift":
+                    for match in SWIFT_CASE.finditer(source):
+                        entries.extend(
+                            (match.start(1) + name.start(), name.group(1))
+                            for name in SWIFT_CASE_NAME.finditer(match.group(1))
+                        )
+                for offset, name in sorted(entries):
+                    number = source.count("\n", 0, offset) + 1
+                    yield platform, name, file.relative_to(root), number
 
 
 def check_platform_ports(root: Path, manifest):

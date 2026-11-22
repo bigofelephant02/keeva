@@ -165,6 +165,21 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         manifest = {"windows": {"file_reference": ["chooseSynthetic"]}}
         self.assertEqual(list(check_platform_ports(self.root, manifest)), [])
 
+    def test_native_gate_reads_wrapped_dispatch_without_losing_line_numbers(self):
+        self.write(
+            "apps/desktop/macos/Runner/Bridge.swift",
+            'case "firstMethod",\n     "secondMethod": return nil',
+        )
+        self.write(
+            "apps/desktop/windows/runner/handler.cpp",
+            'if (call.method_name() ==\n    "chooseSynthetic") {}',
+        )
+        manifest = {"macos": {"file_reference": ["firstMethod"]}}
+        failures = list(check_platform_ports(self.root, manifest))
+        self.assertEqual(len(failures), 2)
+        self.assertIn("Bridge.swift:2: native entry secondMethod", failures[0])
+        self.assertIn("handler.cpp:1: native entry chooseSynthetic", failures[1])
+
     def test_export_and_save_cannot_call_the_raw_rust_writer(self):
         self.write(
             "apps/desktop/lib/bridge/file.dart",
