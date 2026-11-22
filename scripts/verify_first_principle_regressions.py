@@ -44,8 +44,8 @@ def validate(matrix, root):
             yield f"{group}.shared: expected a list of shared regressions"
             shared = []
         for index, case in enumerate(shared):
-            if not isinstance(case, str) or not case.startswith("R:"):
-                yield f"{group}.shared: expected a shared Rust case"
+            if not isinstance(case, str) or not case.startswith(("R:", "F:")):
+                yield f"{group}.shared: expected a shared Rust or Flutter case"
             phases[f"shared[{index}]"] = case
         windows = row.get("windows", [])
         if not isinstance(windows, list):

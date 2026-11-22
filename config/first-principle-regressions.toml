@@ -107,6 +107,7 @@ shared = [
     "R:api::tests::recycle_planning_discards_cancelled_or_late_restore_destinations",
     "R:api::tests::recycle_planning_skips_destination_picker_after_lock_during_observation",
     "R:api::tests::recycle_save_failures_require_the_original_accepted_operation",
+    "F:editing_test.dart#recycle save retry persists the accepted revision without replay",
     "R:typed_history_reads::tests::recycle_planning_rejects_outdated_entry_and_group_projections",
     "R:typed_history_reads::tests::unsafe_recycle_plans_cannot_request_a_writer",
 ]
