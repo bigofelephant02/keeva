@@ -456,8 +456,6 @@ class SyntheticCore {
         creationPreparations++;
         creationArguments = args;
         return true;
-      case 'syntheticQueryVaultCreation':
-        return true;
       case 'syntheticRunVaultCreation':
         if (creationConflict) throw PlatformException(code: 'core_10');
         if (args['reconcile'] == true) {

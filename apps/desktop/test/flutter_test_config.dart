@@ -1979,20 +1979,6 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeVaultCreationReceipt> crateApiQueryVaultCreation({
-    required BigInt hostHandle,
-    required BigInt registration,
-  }) async {
-    await coreChannel.invokeMethod<void>('syntheticQueryVaultCreation');
-    return frb.BridgeVaultCreationReceipt(
-      host: hostHandle,
-      request: BigInt.from(101),
-      registration: registration,
-      phase: frb.BridgeVaultCreationPhase.readyToCreate,
-    );
-  }
-
-  @override
   Future<frb.BridgeVaultCreationReceipt> crateApiRunVaultCreation({
     required BigInt hostHandle,
     required BigInt request,
@@ -2028,7 +2014,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<void> crateApiCancelVaultCreation({
     required BigInt hostHandle,
     required BigInt request,

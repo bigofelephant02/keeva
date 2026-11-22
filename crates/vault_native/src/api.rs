@@ -6080,7 +6080,7 @@ pub fn prepare_vault_creation(
         Err(BridgeVaultCreationError::InvalidHandle)
     }
 }
-pub fn query_vault_creation(
+pub(crate) fn query_vault_creation(
     host_handle: u64,
     registration: u64,
 ) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
@@ -6118,7 +6118,7 @@ pub fn run_vault_creation(
         Err(BridgeVaultCreationError::InvalidHandle)
     }
 }
-pub fn cancel_vault_creation(
+pub(crate) fn cancel_vault_creation(
     host_handle: u64,
     request: u64,
 ) -> Result<(), BridgeVaultCreationError> {
