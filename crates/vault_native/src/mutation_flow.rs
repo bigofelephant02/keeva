@@ -868,12 +868,36 @@ mod tests {
 
     #[test]
     fn unconfirmed_grant_blocks_writing_an_accepted_edit_again() {
+        use futures::executor::block_on;
+        use std::future::{Ready, ready};
+
         let receipt = Receipt::default();
         assert!(receipt.record(7));
-        receipt.failure("save_scope_unavailable");
+        let run = |save| {
+            block_on(receipt.run(
+                true,
+                None,
+                || -> Ready<BridgeMutationExecution> {
+                    panic!("an accepted edit must not be submitted again")
+                },
+                save,
+                |_| ready(()),
+                || ready(true),
+            ))
+        };
+        let reject = |revision| {
+            assert_eq!(revision, 7);
+            ready(Some("save_scope_unavailable".into()))
+        };
+        let retire = |revision| {
+            assert_eq!(revision, 7);
+            ready(Some("save_grant_unconfirmed".into()))
+        };
+        assert!(!run(reject as fn(u64) -> Ready<Option<String>>));
         assert!(matches!(receipt.action(true), Action::PersistAccepted));
-        receipt.failure("save_grant_unconfirmed");
+        assert!(!run(retire));
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
+        assert!(!run(|_| panic!("unconfirmed withdrawal must block another write")));
         assert_eq!(receipt.revision(), Some(7));
     }
 

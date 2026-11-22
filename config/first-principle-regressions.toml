@@ -69,6 +69,9 @@ failure = "R:mutation_flow::tests::failure_before_acceptance_cannot_request_a_sa
 cancel = "F:editing_test.dart#canceling workspace draft never writes"
 late = "R:save::tests::encoding_does_not_hold_lifecycle_lock_and_late_plan_is_revoked"
 retirement_retry = "R:mutation_flow::tests::failed_save_retries_only_the_accepted_draft_revision"
+shared = [
+    "R:mutation_flow::tests::unconfirmed_grant_blocks_writing_an_accepted_edit_again",
+]
 
 [attachments]
 label = "附件暂存、移除和导出"
