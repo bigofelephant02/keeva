@@ -2233,6 +2233,7 @@ pub fn check_group_name(name: String) -> BridgeGroupNameCheck {
     }
 }
 
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeVaultMetadataMutation {
     pub name: Option<String>,
     pub history_max_items: Option<i64>,
@@ -2483,7 +2484,7 @@ pub fn mutate_group(
     }
 }
 
-pub fn mutate_metadata(
+pub(crate) fn mutate_metadata(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,
     mutation: BridgeVaultMetadataMutation,
@@ -2543,7 +2544,7 @@ pub fn mutate_entry_content(
     }
 }
 
-pub fn empty_recycle_bin(
+pub(crate) fn empty_recycle_bin(
     request: BridgeSafeSaveRequest,
     expected_revision: u64,
     policy: BridgeSafeSavePolicy,
@@ -3447,12 +3448,13 @@ pub enum BridgeTrashDisposition {
     RecycleDisabled,
 }
 
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeTrashPlan {
     pub revision: u64,
     pub disposition: BridgeTrashDisposition,
 }
 
-pub fn plan_recycle_trash(
+pub(crate) fn plan_recycle_trash(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -3479,6 +3481,7 @@ pub struct BridgeRecycleRestoreChoice {
     pub group: Option<String>,
 }
 
+#[flutter_rust_bridge::frb(unignore)]
 pub struct BridgeRecycleRestorePlan {
     pub choose_destination: bool,
     pub target_group: Option<String>,
@@ -3486,7 +3489,7 @@ pub struct BridgeRecycleRestorePlan {
     pub root: bool,
 }
 
-pub fn plan_recycle_restore(
+pub(crate) fn plan_recycle_restore(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -3762,7 +3765,7 @@ pub(crate) fn revalidate_recycle_plan(plan: &BridgeRecycleActionPlan) -> Result<
     })
 }
 
-pub fn apply_recycle_action(
+pub(crate) fn apply_recycle_action(
     request: BridgeSafeSaveRequest,
     plan: BridgeRecycleActionPlan,
     policy: BridgeSafeSavePolicy,

@@ -2580,7 +2580,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<frb.BridgeRecycleRestorePlan> crateApiPlanRecycleRestore({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -2858,7 +2857,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<frb.BridgeSaveState> crateApiApplyRecycleAction({
     required frb.BridgeSafeSaveRequest request,
     required frb.BridgeRecycleActionPlan plan,
@@ -2880,7 +2878,6 @@ class SyntheticRustApi implements RustLibApi {
         id: plan.id!, targetGroup: plan.destination, tags: const [])]);
   }
 
-  @override
   Future<frb.BridgeTrashPlan> crateApiPlanRecycleTrash({
     required BigInt hostHandle,
     required BigInt sessionHandle,
@@ -3054,7 +3051,6 @@ class SyntheticRustApi implements RustLibApi {
     if (mutation.name != null) 'name': mutation.name,
   });
 
-  @override
   Future<frb.BridgeSaveState> crateApiMutateMetadata({
     required frb.BridgeSafeSaveRequest request,
     required BigInt expectedRevision,
@@ -3092,7 +3088,6 @@ class SyntheticRustApi implements RustLibApi {
     if (mutation.name != null) 'name': mutation.name,
   });
 
-  @override
   Future<frb.BridgeSaveState> crateApiEmptyRecycleBin({
     required frb.BridgeSafeSaveRequest request,
     required BigInt expectedRevision,

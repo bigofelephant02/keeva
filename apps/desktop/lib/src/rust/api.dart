@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `authorize_vault_editing`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `acknowledge`, `adjacent_page_offsets`, `apply_recycle_action`, `authentication_is_current`, `authorize_vault_editing`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `empty_recycle_bin`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `mutate_metadata`, `plan_recycle_restore`, `plan_recycle_trash`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -582,18 +582,6 @@ Future<BridgeSaveState> mutateGroup({
   policy: policy,
 );
 
-Future<BridgeSaveState> mutateMetadata({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeVaultMetadataMutation mutation,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiMutateMetadata(
-  request: request,
-  expectedRevision: expectedRevision,
-  mutation: mutation,
-  policy: policy,
-);
-
 Future<BridgeSaveState> mutateEntryContent({
   required BridgeSafeSaveRequest request,
   required BigInt expectedRevision,
@@ -603,16 +591,6 @@ Future<BridgeSaveState> mutateEntryContent({
   request: request,
   expectedRevision: expectedRevision,
   mutation: mutation,
-  policy: policy,
-);
-
-Future<BridgeSaveState> emptyRecycleBin({
-  required BridgeSafeSaveRequest request,
-  required BigInt expectedRevision,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiEmptyRecycleBin(
-  request: request,
-  expectedRevision: expectedRevision,
   policy: policy,
 );
 
@@ -864,36 +842,6 @@ Future<BridgeEntryDetail> queryEntryDetail({
   entryId: entryId,
 );
 
-Future<BridgeTrashPlan> planRecycleTrash({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required bool trashOnly,
-}) => RustLib.instance.api.crateApiPlanRecycleTrash(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  trashOnly: trashOnly,
-);
-
-Future<BridgeRecycleRestorePlan> planRecycleRestore({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt expectedRevision,
-  required String id,
-  required bool group,
-  BridgeRecycleRestoreChoice? choice,
-}) => RustLib.instance.api.crateApiPlanRecycleRestore(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  expectedRevision: expectedRevision,
-  id: id,
-  group: group,
-  choice: choice,
-);
-
 BridgeRecycleFailureAction recycleFailureAction({
   required bool accepted,
   required bool blocked,
@@ -926,16 +874,6 @@ Future<BridgeRecycleActionPlan?> prepareRecycleAction({
   trashOnly: trashOnly,
   choose: choose,
   isCurrent: isCurrent,
-);
-
-Future<BridgeSaveState> applyRecycleAction({
-  required BridgeSafeSaveRequest request,
-  required BridgeRecycleActionPlan plan,
-  required BridgeSafeSavePolicy policy,
-}) => RustLib.instance.api.crateApiApplyRecycleAction(
-  request: request,
-  plan: plan,
-  policy: policy,
 );
 
 Future<BridgeGroupSlice> queryWorkspaceGroups({
