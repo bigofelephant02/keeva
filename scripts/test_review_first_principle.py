@@ -43,6 +43,7 @@ class ReviewTests(unittest.TestCase):
             "#!/bin/sh\n"
             '[ "$1" = -I ] && [ "$2" = -c ] || exit 2\n'
             '[ "$3" = "# trusted baseline reviewer" ] || exit 3\n'
+            '[ "$4" = "$(git rev-parse HEAD)" ] || exit 4\n'
             'git diff --cached --name-only > reviewed-paths\n'
             "exit 1\n"
         )
@@ -159,6 +160,17 @@ class ReviewTests(unittest.TestCase):
         with patch.object(gate, "ask_codex", side_effect=change_candidate):
             with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
                 gate.review()
+
+    def test_bootstrap_parent_must_match_before_the_reviewer_runs(self):
+        baseline = gate.parent()
+        gate.git(
+            "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "--allow-empty", "-qm", "moved before review",
+        )
+        with patch.object(gate, "ask_codex") as reviewer:
+            with self.assertRaisesRegex(RuntimeError, "读取审查脚本后提交基线已改变"):
+                gate.review(baseline)
+            reviewer.assert_not_called()
 
     def test_parent_change_invalidates_pass_even_with_identical_tree(self):
         original_tree = gate.git("write-tree")

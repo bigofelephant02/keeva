@@ -81,8 +81,10 @@ def merge_parents():
         return None
 
 
-def review():
+def review(expected_parent=None):
     base = parent()
+    if expected_parent is not None and base != expected_parent:
+        raise RuntimeError("读取审查脚本后提交基线已改变，请重新提交")
     incoming = merge_parents()
     tree = git("write-tree")
     objects = git("rev-parse", "--path-format=absolute", "--git-path", "objects")
@@ -126,7 +128,7 @@ def review():
 
 if __name__ == "__main__":
     try:
-        sys.exit(review())
+        sys.exit(review(sys.argv[1] if len(sys.argv) > 1 else None))
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         print(f"First principle 无法完成审查：{error}", file=sys.stderr)
         sys.exit(1)

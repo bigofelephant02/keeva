@@ -1,7 +1,9 @@
 #!/bin/sh
-if git rev-parse --verify --quiet HEAD >/dev/null; then
-    baseline=$(git --no-replace-objects show HEAD:scripts/review_first_principle.py) || exit 1
+if parent=$(git rev-parse --verify --quiet HEAD); then
+    baseline=$(git --no-replace-objects show "$parent:scripts/review_first_principle.py") || exit 1
     test -n "$baseline" || exit 1
-    exec python3 -I -c "$baseline"
+    exec python3 -I -c "$baseline" "$parent"
+else
+    test "$?" -eq 1 || exit 1
 fi
-exec python3 -I scripts/review_first_principle.py
+exec python3 -I scripts/review_first_principle.py ""
