@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/application/entry_order.dart';
@@ -5,6 +7,24 @@ import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/entry_page.dart';
 import 'package:keeplune/bridge/local_entry_metadata.dart';
+import 'package:keeplune/platform/rust_workspace_metadata.dart';
+import 'package:keeplune/src/rust/api.dart' as core;
+import 'package:keeplune/src/rust/frb_generated.dart';
+
+import 'flutter_test_config.dart';
+
+class _RevokedFavorites extends SyntheticRustApi {
+  @override
+  Future<core.BridgeFavoriteState> crateApiWorkspaceFavorites({
+    required String directory,
+    required core.BridgeMetadataScope scope,
+    required FutureOr<String?> Function() legacy,
+    String? toggle,
+  }) async {
+    expect(await legacy(), isNull);
+    throw core.BridgeReadError.staleEpoch;
+  }
+}
 
 const session = BridgeUnlockState(
   host: 1,
@@ -37,6 +57,25 @@ class Store implements EntryMetadataStore {
 }
 
 void main() {
+  testWidgets('a legacy favorites failure cannot mask Rust session revocation', (tester) async {
+    const channel = MethodChannel('synthetic/legacy-favorites');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      throw PlatformException(code: 'legacy_read_failed');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    RustLib.dispose();
+    RustLib.initMock(api: _RevokedFavorites());
+    addTearDown(() {
+      RustLib.dispose();
+      RustLib.initMock(api: syntheticRustApi);
+    });
+    final store = RustWorkspaceMetadata(() async => 'synthetic', legacy: channel);
+    await expectLater(
+      store.toggle(session, 'synthetic-entry'),
+      throwsA(isA<PlatformException>().having((error) => error.code, 'code', 'metadata_stale')),
+    );
+  });
   test('read-only sessions can update app-local favorites', () async {
     final access = RustVaultWorkspaceAccess(
       session,

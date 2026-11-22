@@ -76,8 +76,10 @@ class RustWorkspaceMetadata
           return null;
         }
       });
-    } on core.BridgeReadError {
-      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+    } on core.BridgeReadError catch (error) {
+      if (error == core.BridgeReadError.storageUnavailable && failure != null) {
+        Error.throwWithStackTrace(failure!, trace!);
+      }
       rethrow;
     }
   }
