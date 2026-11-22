@@ -22,7 +22,7 @@ use vault_application::{CoreHost, NavigationWriteIntent, SessionToken};
 const LIMIT: u64 = 512 * 1024;
 const FAVORITES_LIMIT: usize = 4096;
 const NAVIGATION: &str = "workspace-navigation-v1.json";
-const LOCK: &str = "workspace-metadata.lock";
+const FAVORITES_LOCK: &str = "workspace-metadata.lock";
 
 pub(crate) struct Scope {
     host: Arc<CoreHost>,
@@ -286,7 +286,7 @@ fn favorites(
     toggle: Option<&str>,
 ) -> Result<Option<(Favorites, File)>, Error> {
     let scope = Scope::open(request)?;
-    let guard = lock(directory, LOCK)?;
+    let guard = lock(directory, FAVORITES_LOCK)?;
     let name = format!("workspace-favorites-{}.json", scope.root);
     let stored = read(directory, &name, false)?;
     let needs_import = stored.is_none();
@@ -573,8 +573,8 @@ fn navigation(
     command: NavigationCommand<'_>,
 ) -> Result<NavigationRead, Error> {
     let scope = Scope::open(request)?;
+    // The preference lock also protects the navigation index and its migration.
     let _preferences = lock(directory, app_preferences::LOCK)?;
-    let _lock = lock(directory, LOCK)?;
     let mut preferences = app_preferences::read_stored(directory)?.ok_or(Error::NotFound)?;
     if !preferences.value.restore_navigation {
         scope.check_revision()?;
@@ -706,7 +706,6 @@ pub(crate) fn set_navigation_enabled(
         return app_preferences::save_locked(directory, stored, value)
             .map(|update| update.clear_legacy_navigation);
     }
-    let _lock = lock(directory, LOCK)?;
     let stored: Option<Navigation> = read(directory, NAVIGATION, false)?;
     if previous && enabled && stored.as_ref().is_none_or(|index| index.enabled) {
         return Ok(false);
@@ -809,7 +808,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
         let competing = fs::OpenOptions::new().read(true).write(true)
-            .create_new(true).open(path.join(LOCK)).unwrap();
+            .create_new(true).open(path.join(FAVORITES_LOCK)).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
