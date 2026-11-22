@@ -195,26 +195,28 @@ mod tests {
         let tagged = host.page_by_tag(token, "shared", 0, 100).unwrap();
         assert_eq!(tagged.total, 1);
         assert_eq!(tagged.entries[0].id, active_entry);
-        let workspace_tag = |group: Option<&str>, search: &str| {
+        let workspace_tag = |group: Option<&str>, search: &str, tag: &str| {
             host.workspace_entries(
                 token,
                 0,
                 WorkspaceEntryQuery {
                     search,
                     group,
-                    tag: Some("shared"),
+                    tag: Some(tag),
                     favorites: None,
                     order: EntryOrder::Title,
                     descending: false,
                 },
             )
         };
-        let live = workspace_tag(None, "").unwrap();
+        let live = workspace_tag(None, "", "shared").unwrap();
         assert_eq!(live.total, 1);
         assert_eq!(live.entries[0].id, active_entry);
-        assert_eq!(workspace_tag(None, "deleted").unwrap().total, 0);
-        assert!(workspace_tag(Some(&bin), "").unwrap().entries == top.entries);
-        assert!(workspace_tag(Some(&recycled_child), "deleted").unwrap().entries == nested.entries);
+        assert_eq!(workspace_tag(None, "deleted", "shared").unwrap().total, 0);
+        assert!(workspace_tag(Some(&bin), "", "shared").unwrap().entries == top.entries);
+        assert!(workspace_tag(Some(&recycled_child), "deleted", "shared").unwrap().entries == nested.entries);
+        assert_eq!(workspace_tag(Some(&recycled_child), "deleted", "deleted-only").unwrap().total, 0);
+        assert_eq!(workspace_tag(Some(&recycled_child), "unmatched", "shared").unwrap().total, 0);
         for query in ["synthetic secret query", "synthetic protected username"] {
             assert_eq!(workspace_search(&recycled_child, query).unwrap().total, 0);
         }

@@ -69,6 +69,7 @@ shared = [
     "R:api::tests::typed_groups_preserve_paging_and_complete_projection",
     "R:api::tests::typed_groups_revoke_inflight_results_after_lock_and_shutdown",
     "R:group_projection::tests::revision_change_replaces_the_complete_previous_prefix_once",
+    "R:search_groups::tests::group_path_search_covers_descendants_and_all_pages_but_never_recycle_or_secrets",
     "F:workspace_entry_query_test.dart#an older query failure cannot clear a newer pending or visible page",
     "F:workspace_entry_query_test.dart#workspace takes the single Rust page and keeps both search and group",
 ]
