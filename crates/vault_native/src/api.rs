@@ -6733,10 +6733,6 @@ impl BridgeMutationCoordinator {
     pub fn next_action(&self, staged: bool) -> BridgeMutationRetryAction {
         self.receipt.action(staged)
     }
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn record_failure(&self, code: String) {
-        self.receipt.failure(&code)
-    }
     pub async fn retry_confirmed(
         &self,
         context: BridgeSaveFailureContext,

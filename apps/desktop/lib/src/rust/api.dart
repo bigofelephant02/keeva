@@ -1935,8 +1935,6 @@ abstract class BridgeMutationCoordinator implements RustOpaqueInterface {
 
   bool recordAccepted({required BigInt revision});
 
-  void recordFailure({required String code});
-
   bool retryBlocked();
 
   Future<BridgeConfirmedMutationOutcome> retryConfirmed({

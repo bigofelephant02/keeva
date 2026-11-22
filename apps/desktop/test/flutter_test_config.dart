@@ -4655,8 +4655,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         : frb.BridgeMutationRetryAction.persistAccepted;
   }
 
-  @override
-  void recordFailure({required String code}) {
+  void _recordFailure({required String code}) {
     if (code == 'save_grant_unconfirmed') blocked = true;
     if (revision == null &&
         const [
@@ -4688,7 +4687,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
         return frb.BridgeConfirmedMutationOutcome.failed;
       }
       final code = reply.failure ?? 'save_unconfirmed';
-      recordFailure(code: code);
+      _recordFailure(code: code);
       final action = frb.saveFailureAction(
         accepted: revision != null, code: code, context: context,
       );
@@ -4779,7 +4778,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     if (revision == null && current.dirty) {
       final saveFailure = await save(current.revision);
       if (saveFailure != null) {
-        recordFailure(code: saveFailure);
+        _recordFailure(code: saveFailure);
         return incomplete;
       }
       current = await state();
@@ -4919,12 +4918,12 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     if (revision == null) {
       final result = await execute();
       if (result.failure != null) {
-        recordFailure(code: result.failure!);
+        _recordFailure(code: result.failure!);
         return false;
       }
       if (result.unchanged && result.revision == null) return await isCurrent();
       if (result.revision == null) {
-        recordFailure(code: 'mutation_unconfirmed');
+        _recordFailure(code: 'mutation_unconfirmed');
         return false;
       }
       if (recordAccepted(revision: result.revision!) && await isCurrent())
@@ -4933,7 +4932,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
     if (!await isCurrent() || blocked || revision == null) return false;
     final failure = await save(revision!);
     if (failure != null) {
-      recordFailure(code: failure);
+      _recordFailure(code: failure);
       return false;
     }
     return await isCurrent();
