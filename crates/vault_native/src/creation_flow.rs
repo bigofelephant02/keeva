@@ -584,6 +584,9 @@ impl FormOwner {
             self.withdraw(false)?;
         }
         drain_retired(self.window.as_ref(), &release).await?;
+        if !current().await || self.state()?.closed {
+            return Ok(None);
+        }
         let Some(prepared) = prepare(resume).await else {
             if !current().await {
                 self.finish(release).await?;
@@ -903,6 +906,35 @@ mod tests {
             format!("vault-creation-{first_flow}"),
             format!("vault-creation-{other_flow}"),
         ]);
+    }
+
+    #[test]
+    fn creation_form_closed_during_retirement_never_requests_a_new_destination() {
+        use futures::executor::block_on;
+        use std::future::{Ready, ready};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let window = Arc::new(CreationWindow);
+        let owner = FormOwner::for_window(window.clone());
+        let previous = start_with_host(None, None, true, Some(window)).unwrap();
+        let flow = get(previous).unwrap();
+        flow.closed.store(true, Ordering::SeqCst);
+        let result = block_on(owner.run(
+            false,
+            |_| -> Ready<Option<BridgeCreationFormSelection>> {
+                panic!("the closed form cannot open a destination chooser")
+            },
+            |_| -> Ready<Outcome> { panic!("the closed form cannot submit") },
+            |ticket| {
+                assert_eq!(ticket, flow.ticket);
+                owner.withdraw(true).unwrap();
+                ready(true)
+            },
+            || ready(true),
+            || -> Ready<Option<String>> { panic!("nothing was created to transfer") },
+        ));
+        assert_eq!(result.unwrap(), None);
+        assert!(matches!(get(previous), Err(Error::InvalidHandle)));
     }
 
     #[test]

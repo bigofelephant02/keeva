@@ -46,6 +46,7 @@ shared = [
     "R:creation_flow::tests::lost_created_handoff_cannot_restart_creation_on_the_same_form",
     "R:creation_flow::tests::unconfirmed_submission_withdrawal_keeps_the_exact_creation_request",
     "R:creation_flow::tests::document_lock_retires_only_its_own_creation_and_retries_a_failed_release",
+    "R:creation_flow::tests::creation_form_closed_during_retirement_never_requests_a_new_destination",
 ]
 
 [unlock_editing]
