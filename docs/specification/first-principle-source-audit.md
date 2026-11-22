@@ -32,6 +32,15 @@
 - 回收入口使用 [Rust 回收计划](../../crates/vault_native/src/api.rs) 决定是否需要选择位置、确认与重新校验目标。[修改协调器](../../crates/vault_native/src/mutation_flow.rs) 保存已接受版本，写入失败时沿用该回执。提示中的撤销按钮由 `recycle_notice_can_undo` 匹配原会话和已保存版本，执行仍受 [结构历史游标与版本校验](../../crates/vault_application/src/save/structural_history.rs) 约束。相同动作类型的其他版本不得替代原操作。
 - 上述读取、准入、保存回执和撤销匹配由 Rust 提供。Flutter 处理显示、用户选择和取消后的界面收尾。macOS 保存入口的系统授权和文件范围仍经 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 接入共享协调器。该专项只提供源码证据和具名回归入口。
 
+### 解锁、附件、保存和冲突退出的源码复核
+
+以下调用链以 `0871cb24` 为基线。
+
+- [解锁接线](../../apps/desktop/lib/bridge/vault_unlock.dart) 把窗口拒收的解锁结果交给 `retire_unlock_result`。[Rust 退役流程](../../crates/vault_native/src/unlock_retirement.rs) 按原会话撤销写授权和会话，再确认平台已撤回显示状态。[恢复解锁](../../crates/vault_native/src/unlock_handoff.rs) 只在已恢复的会话仍有效、且失败局限于界面初始化时保留工作区。合成回归覆盖撤销顺序和初始化失败分类。
+- [附件草稿](../../apps/desktop/lib/application/draft_attachments.dart) 和 [导出接线](../../apps/desktop/lib/bridge/attachment_export.dart) 进入 [Rust 附件入口](../../crates/vault_native/src/api.rs)。选取、移除和导出等待平台回执后复核会话。[暂存协调器](../../crates/vault_native/src/attachment_handoff.rs) 保留未确认清理的原令牌；导出若可能已写出文件，保留结果未确认状态。暂存令牌由 [Rust 草稿事务](../../crates/vault_native/src/entry_workspace_flow.rs) 接收。
+- [窗口保存与退出](../../apps/desktop/lib/application/window_session.dart) 委托 [Rust 保存协调](../../crates/vault_native/src/save_handoff.rs) 重新核对已提交版本、会话与恢复状态。只有记录过文件冲突的会话能发起冲突退出。切库或锁定使 [Rust 窗口退出票据](../../crates/vault_native/src/document_source_handoff.rs) 失效，既阻止迟到确认关闭文档，也阻止迟到关闭回执触发系统退出。
+- [提交前 AI 门禁](../../scripts/review_first_principle.py) 审查 Git 实际选中的暂存内容。超时、进程失败、无效回执及审查期间提交内容变化均阻断。回执中的重复字段在解析时被拒绝。上述产品回归与工具反例已有源码和登记，本节未记录测试执行结果。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
