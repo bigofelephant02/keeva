@@ -278,11 +278,16 @@ class SyntheticRustApi implements RustLibApi {
     if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
     final enabled = await preference();
     if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
-    if (enabled == null) return frb.BridgeRecentStartupOutcome.preferenceUnavailable;
     final references = await history();
     if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
     if (references == null) return frb.BridgeRecentStartupOutcome.historyUnavailable;
-    if (enabled && references.isNotEmpty) await reopen(references.first);
+    if (enabled == null) return frb.BridgeRecentStartupOutcome.preferenceUnavailable;
+    if (enabled &&
+        references.isNotEmpty &&
+        !await reopen(references.first) &&
+        !await isCurrent()) {
+      return frb.BridgeRecentStartupOutcome.revoked;
+    }
     return frb.BridgeRecentStartupOutcome.complete;
   }
 

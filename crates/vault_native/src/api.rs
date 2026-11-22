@@ -2717,9 +2717,14 @@ pub async fn run_recent_startup(
     let Some(enabled) = enabled else {
         return PreferenceUnavailable;
     };
-    if enabled && let Some(reference) = history.into_iter().next() {
-        let _ = reopen(reference).await;
+    if enabled
+        && let Some(reference) = history.into_iter().next()
+        && !reopen(reference).await
+        && !is_current().await
+    {
+        return Revoked;
     }
+    // A confirmed adoption can advance the window operation itself.
     Complete
 }
 
@@ -4831,6 +4836,31 @@ mod tests {
             ),
         );
         assert!(matches!(result, Outcome::Failed));
+    }
+
+    #[test]
+    fn recent_startup_distinguishes_revoked_reopen_from_completed_adoption() {
+        use super::{BridgeRecentStartupOutcome as Outcome, run_recent_startup};
+        use std::cell::Cell;
+
+        for (adopted, still_current, expected) in [
+            (false, false, Outcome::Revoked),
+            (false, true, Outcome::Complete),
+            (true, false, Outcome::Complete),
+        ] {
+            let current = Cell::new(true);
+            let outcome = futures::executor::block_on(run_recent_startup(
+                || Box::pin(async { Some(true) }),
+                || Box::pin(async { Some(vec!["synthetic-recent".into()]) }),
+                |reference| {
+                    assert_eq!(reference, "synthetic-recent");
+                    current.set(still_current);
+                    Box::pin(async move { adopted })
+                },
+                || Box::pin(std::future::ready(current.get())),
+            ));
+            assert!(outcome == expected);
+        }
     }
 
     #[test]
