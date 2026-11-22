@@ -2696,6 +2696,14 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         return;
       switch (result) {
         case DraftSaveResult.revoked:
+          if (!identical(current, token)) return;
+          setState(() {
+            draftLifecycleController.saveFailed(instance);
+            if (workspaceReceipt.retryBlocked) {
+              workspaceSubmissionBlocked = true;
+              workspaceError = '无法确认提交结果，请关闭后重新打开密码库核对';
+            }
+          });
           return;
         case DraftSaveResult.unchanged:
           setState(() {
