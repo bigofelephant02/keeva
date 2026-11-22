@@ -1761,6 +1761,29 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
 }
 
 #[test]
+fn fallback_conflict_exit_cannot_retire_after_lock_during_confirmation() {
+    use crate::api::BridgeReadError;
+    use std::future::ready;
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    fixture.host.record_save_conflict(token).unwrap();
+    let result = ready_future(crate::save_handoff::conflict_exit(
+        fixture.owner, token, false, true,
+        || {
+            fixture.host.lock(token.handle).unwrap();
+            ready(true)
+        },
+        || panic!("a revoked confirmation cannot retire the document"),
+        || panic!("a revoked confirmation cannot exit the application"),
+        || ready(true),
+    ));
+    assert!(matches!(result, Err(BridgeReadError::StaleEpoch)));
+}
+
+#[test]
 fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
     use crate::api::{BridgeReadError, BridgeSaveScopeReply, query_session_write_state};
     use std::future::ready;

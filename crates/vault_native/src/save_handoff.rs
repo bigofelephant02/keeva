@@ -481,8 +481,11 @@ where
     }
     if host_confirms_exit {
         host.approve_save_conflict_exit(token, request)?;
-    } else if !retire().await {
-        return Err(BridgeReadError::RetirementUnconfirmed);
+    } else {
+        host.session_revision(token)?;
+        if !retire().await {
+            return Err(BridgeReadError::RetirementUnconfirmed);
+        }
     }
     Ok(exit().await)
 }
