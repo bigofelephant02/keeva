@@ -1456,16 +1456,6 @@ class SyntheticRustApi implements RustLibApi {
   int crateApiSensitiveFieldRevealSeconds() => 30;
 
   @override
-  frb.BridgeMutationRetryAction crateApiMutationRetryAction({
-    BigInt? revision,
-    required bool staged,
-  }) => revision != null && revision > BigInt.zero
-      ? frb.BridgeMutationRetryAction.persistAccepted
-      : staged || revision != null
-      ? frb.BridgeMutationRetryAction.requireConfirmation
-      : frb.BridgeMutationRetryAction.submit;
-
-  @override
   BigInt? crateApiAcceptedMutationRevision({
     required frb.BridgeSaveState result,
   }) =>
@@ -3216,7 +3206,6 @@ class SyntheticRustApi implements RustLibApi {
     }
   }
 
-  @override
   Future<frb.BridgeSaveState> crateApiQuerySaveState({
     required frb.BridgeSafeSaveRequest request,
   }) async {
@@ -3917,7 +3906,6 @@ class SyntheticRustApi implements RustLibApi {
     return state;
   }
 
-  @override
   BigInt crateApiEditorBaseRevision({
     required frb.BridgeSaveState state,
     required BigInt epoch,

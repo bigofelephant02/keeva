@@ -708,19 +708,11 @@ impl From<BridgeReadError> for BridgeWorkspaceGrantError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[flutter_rust_bridge::frb(unignore)]
 pub enum BridgeEditorBaseError {
     Stale,
     Dirty,
     RevisionChanged,
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn editor_base_revision(
-    state: BridgeSaveState,
-    epoch: u64,
-    observed: Option<u64>,
-) -> Result<u64, BridgeEditorBaseError> {
-    validate_editor_base_revision(&state, epoch, observed)
 }
 
 pub(crate) fn validate_editor_base_revision(
@@ -1738,7 +1730,7 @@ impl BridgeAttachmentHandoff {
     }
 }
 /// Current save metadata from the exact existing writer; performs no FD IO.
-pub fn query_save_state(
+pub(crate) fn query_save_state(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
     #[cfg(all(unix, feature = "local-product"))]
@@ -3065,17 +3057,6 @@ pub enum BridgeMutationRetryAction {
     Submit,
     PersistAccepted,
     RequireConfirmation,
-}
-
-#[flutter_rust_bridge::frb(sync)]
-pub fn mutation_retry_action(revision: Option<u64>, staged: bool) -> BridgeMutationRetryAction {
-    match (revision, staged) {
-        (Some(revision), _) if revision > 0 && revision <= i64::MAX as u64 => {
-            BridgeMutationRetryAction::PersistAccepted
-        }
-        (None, false) => BridgeMutationRetryAction::Submit,
-        _ => BridgeMutationRetryAction::RequireConfirmation,
-    }
 }
 
 #[flutter_rust_bridge::frb(sync)]
