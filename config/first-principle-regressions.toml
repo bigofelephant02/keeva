@@ -103,6 +103,12 @@ failure = "R:metadata::tests::disabled_recycle_policy_rejects_trash_without_crea
 cancel = "F:editing_test.dart#canceling a group-only move discards the draft"
 late = "R:save::structural_history::tests::stale_cursor_and_revision_do_not_stage_any_inverse_candidate"
 retirement_retry = "R:save::structural_history::tests::uncertain_candidate_reconciliation_advances_pending_history_exactly_once"
+shared = [
+    "R:api::tests::recycle_planning_discards_cancelled_or_late_restore_destinations",
+    "R:api::tests::recycle_planning_skips_destination_picker_after_lock_during_observation",
+    "R:typed_history_reads::tests::recycle_planning_rejects_outdated_entry_and_group_projections",
+    "R:typed_history_reads::tests::unsafe_recycle_plans_cannot_request_a_writer",
+]
 
 [save_reopen]
 label = "安全保存、冲突和故障重开"
