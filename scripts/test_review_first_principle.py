@@ -144,6 +144,22 @@ class ReviewTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     gate.ask_codex(Path(temporary) / "candidate", {})
 
+    def test_ambiguous_reviewer_receipt_cannot_replace_block_with_pass(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            work = root / "candidate"
+            work.mkdir()
+
+            def write_receipt(*args, **kwargs):
+                (root / "result.json").write_text(
+                    '{"verdict":"block","verdict":"pass","reason":"ambiguous verdict"}',
+                    encoding="utf-8",
+                )
+
+            with patch.object(gate.subprocess, "run", side_effect=write_receipt):
+                with self.assertRaisesRegex(ValueError, "重复字段"):
+                    gate.ask_codex(work, {})
+
     def test_selected_index_isolated_from_worktree_and_default_index(self):
         alternate = Path("alternate-index").resolve()
         with patch.dict(os.environ, GIT_INDEX_FILE=str(alternate)):

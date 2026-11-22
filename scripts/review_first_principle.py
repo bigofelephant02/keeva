@@ -55,6 +55,15 @@ def parent():
     return result.stdout.strip()
 
 
+def unique_receipt_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ValueError("AI 审查结果包含重复字段")
+        fields[key] = value
+    return fields
+
+
 def ask_codex(work, env):
     schema = work.parent / "schema.json"
     output = work.parent / "result.json"
@@ -70,7 +79,7 @@ def ask_codex(work, env):
         raise RuntimeError(
             f"Codex 审查在 {REVIEW_TIMEOUT_SECONDS} 秒内未完成，请重新提交以重试"
         ) from error
-    return json.loads(output.read_text(encoding="utf-8"))
+    return json.loads(output.read_text(encoding="utf-8"), object_pairs_hook=unique_receipt_fields)
 
 
 def merge_parents():
