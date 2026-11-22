@@ -176,6 +176,7 @@ shared = [
     "R:api::tests::attachment_removal_reports_revocation_and_keeps_unconfirmed_cleanup",
     "R:typed_history_reads::tests::attachment_intake_suppresses_late_scope_and_picker_failures",
     "R:typed_unlock::tests::cancelled_export_checks_rust_epoch_even_when_the_view_is_current",
+    "R:typed_unlock::tests::rejected_export_cannot_publish_its_error_after_lock_during_destination_close",
     "R:typed_history_reads::tests::attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock",
     "R:typed_history_reads::tests::typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload",
     "R:typed_unlock::tests::invalid_export_source_never_opens_the_destination_picker",

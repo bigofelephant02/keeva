@@ -780,6 +780,44 @@ fn invalid_export_source_never_opens_the_destination_picker() {
 }
 
 #[test]
+fn rejected_export_cannot_publish_its_error_after_lock_during_destination_close() {
+    use crate::api::{BridgeAttachmentExportError as Error, BridgeAttachmentExportScope};
+    let _gate = gate();
+    for lock in [false, true] {
+        let f = Fixture::new("fixture-only");
+        let session = f.unlock("fixture-only", false).unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let result = ready_future(crate::api::run_attachment_export(
+            f.owner, session.session_handle, session.epoch,
+            f.entry_id.clone(), "synthetic.bin".into(), 0,
+            || Box::pin(std::future::ready(Some(BridgeAttachmentExportScope {
+                host: f.owner,
+                session: session.session_handle,
+                epoch: session.epoch,
+                registration: u64::MAX,
+            }))),
+            {
+                let host = f.host.clone();
+                let handle = session.session_handle;
+                let calls = calls.clone();
+                move || {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    if lock { host.lock(handle).unwrap(); }
+                    Box::pin(async { true })
+                }
+            },
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        if lock {
+            assert_eq!(result, Err(Error::StaleEpoch));
+        } else {
+            assert!(matches!(result, Err(Error::InvalidHandle | Error::InvalidArgument | Error::NotFound)));
+        }
+    }
+}
+
+#[test]
 fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
     use crate::api::{BridgeAttachmentExportError, BridgeAttachmentExportScope};
 

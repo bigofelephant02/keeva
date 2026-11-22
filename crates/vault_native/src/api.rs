@@ -7776,10 +7776,12 @@ pub async fn run_attachment_export(
             .map_err(|_| E::CommitUncertain)?;
         false
     };
-    if matches!(result, Ok(true)) && (!closed || !current().await) {
-        Err(E::CommitUncertain)
-    } else {
-        result
+    let live = current().await;
+    match result {
+        Ok(true) if !closed || !live => Err(E::CommitUncertain),
+        Err(E::CommitUncertain) => Err(E::CommitUncertain),
+        _ if !live => Err(E::StaleEpoch),
+        result => result,
     }
 }
 
