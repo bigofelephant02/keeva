@@ -10,11 +10,9 @@ use crate::{
 };
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-#[cfg(unix)]
-use std::fs::File;
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
-    fs,
+    fs::{self, File},
     io::{ErrorKind, Read, Write},
     path::Path,
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -236,6 +234,29 @@ pub(crate) async fn favorite_command(
     legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
     toggle: Option<String>,
 ) -> Result<Favorites, Error> {
+    favorite_snapshot(directory, request, legacy, toggle)
+        .await
+        .map(|(state, _lock)| state)
+}
+
+/// Keep the storage lock through a synchronous projection of this snapshot.
+pub(crate) async fn project_favorites<T>(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
+    project: impl FnOnce(&Favorites) -> Result<T, Error>,
+) -> Result<T, Error> {
+    let (state, _guard) = favorite_snapshot(directory, request, legacy, None).await?;
+    project(&state)
+}
+
+// Legacy observation takes place between lock acquisitions.
+async fn favorite_snapshot(
+    directory: &Path,
+    request: BridgeMetadataScope,
+    legacy: impl Fn() -> BoxFuture<'static, Option<String>>,
+    toggle: Option<String>,
+) -> Result<(Favorites, File), Error> {
     if let Some(state) = favorites(directory, request.clone(), None, toggle.as_deref())? {
         return Ok(state);
     }
@@ -263,9 +284,9 @@ fn favorites(
     request: BridgeMetadataScope,
     legacy: Option<Favorites>,
     toggle: Option<&str>,
-) -> Result<Option<Favorites>, Error> {
+) -> Result<Option<(Favorites, File)>, Error> {
     let scope = Scope::open(request)?;
-    let _lock = lock(directory, LOCK)?;
+    let guard = lock(directory, LOCK)?;
     let name = format!("workspace-favorites-{}.json", scope.root);
     let stored = read(directory, &name, false)?;
     let needs_import = stored.is_none();
@@ -293,7 +314,7 @@ fn favorites(
         )?;
     }
     scope.check()?;
-    Ok(Some(state))
+    Ok(Some((state, guard)))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -780,6 +801,37 @@ mod tests {
         )).unwrap();
         assert!(obsolete_restore.is_none());
         crate::api::close_document_host(first.host).unwrap();
+    }
+
+    #[test]
+    fn favorites_projection_retains_the_shared_snapshot_lock() {
+        let scope = synthetic_scope();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        let competing = fs::OpenOptions::new().read(true).write(true)
+            .create_new(true).open(path.join(LOCK)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            competing.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        futures::executor::block_on(project_favorites(
+            path,
+            scope.clone(),
+            || {
+                competing.try_lock().unwrap();
+                competing.unlock().unwrap();
+                Box::pin(std::future::ready(Some("null".into())))
+            },
+            |favorites| {
+                assert!(favorites.favorites.is_empty());
+                assert!(competing.try_lock().is_err());
+                Ok(())
+            },
+        )).unwrap();
+        competing.try_lock().unwrap();
+        competing.unlock().unwrap();
+        crate::api::close_document_host(scope.host).unwrap();
     }
 
     #[test]

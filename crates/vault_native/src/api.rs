@@ -3203,31 +3203,29 @@ pub async fn query_favorite_entry_page(
     order: BridgeEntryOrder,
     descending: bool,
 ) -> Result<BridgeEntryPage, BridgeReadError> {
-    let favorites = super::workspace_metadata::favorite_command(
+    super::workspace_metadata::project_favorites(
         directory.as_ref(),
         scope.clone(),
         legacy,
-        None,
-    )
-    .await?;
-    entry_page(
-        scope.host,
-        scope.session,
-        scope.epoch,
-        offset,
-        BridgeEntryQuery {
-            kind: BridgeEntryQueryKind::All,
-            value: String::new(),
-            workspace: Some(BridgeWorkspaceEntryOptions {
-                search,
-                group: None,
-                tag: None,
-                order,
-                descending,
-            }),
-        },
-        Some(&favorites.favorites),
-    )
+        |favorites| entry_page(
+            scope.host,
+            scope.session,
+            scope.epoch,
+            offset,
+            BridgeEntryQuery {
+                kind: BridgeEntryQueryKind::All,
+                value: String::new(),
+                workspace: Some(BridgeWorkspaceEntryOptions {
+                    search,
+                    group: None,
+                    tag: None,
+                    order,
+                    descending,
+                }),
+            },
+            Some(&favorites.favorites),
+        ),
+    ).await
 }
 
 pub(crate) fn adjacent_page_offsets(offset: u64, total: u64, limit: u32) -> (Option<u64>, Option<u64>) {
