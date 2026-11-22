@@ -352,6 +352,7 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   Future<bool> crateApiRunSaveConflictExit({
+    required frb.BridgeWindowSelection window,
     required BigInt host,
     required BigInt session,
     required BigInt epoch,

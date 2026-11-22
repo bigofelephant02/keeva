@@ -1172,6 +1172,7 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<bool> crateApiRunSaveConflictExit({
+    required BridgeWindowSelection window,
     required BigInt host,
     required BigInt session,
     required BigInt epoch,
@@ -9023,6 +9024,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @override
   Future<bool> crateApiRunSaveConflictExit({
+    required BridgeWindowSelection window,
     required BigInt host,
     required BigInt session,
     required BigInt epoch,
@@ -9037,6 +9039,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerBridgeWindowSelection(
+            window,
+            serializer,
+          );
           sse_encode_u_64(host, serializer);
           sse_encode_u_64(session, serializer);
           sse_encode_u_64(epoch, serializer);
@@ -9071,6 +9077,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         ),
         constMeta: kCrateApiRunSaveConflictExitConstMeta,
         argValues: [
+          window,
           host,
           session,
           epoch,
@@ -9090,6 +9097,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(
         debugName: "run_save_conflict_exit",
         argNames: [
+          "window",
           "host",
           "session",
           "epoch",

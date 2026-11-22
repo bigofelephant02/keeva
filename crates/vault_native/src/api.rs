@@ -8193,6 +8193,7 @@ fn window_close_cannot_retire_a_reopened_selection_with_the_same_name() {
 
 #[allow(clippy::too_many_arguments)]
 pub async fn run_save_conflict_exit(
+    window: &BridgeWindowSelection,
     host: u64,
     session: u64,
     epoch: u64,
@@ -8203,6 +8204,16 @@ pub async fn run_save_conflict_exit(
     exit: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
+    let Some(ticket) = window.lock_state().begin_conflict_exit()? else {
+        return Ok(false);
+    };
+    struct PendingExit<'a>(&'a BridgeWindowSelection, u64);
+    impl Drop for PendingExit<'_> {
+        fn drop(&mut self) {
+            self.0.lock_state().finish_conflict_exit(self.1);
+        }
+    }
+    let _pending = PendingExit(window, ticket);
     super::save_handoff::conflict_exit(
         host,
         vault_application::SessionToken {
@@ -8213,7 +8224,10 @@ pub async fn run_save_conflict_exit(
         supports_exit,
         confirm,
         retire,
-        exit,
+        || async {
+            let valid = window.lock_state().finish_conflict_exit(ticket);
+            valid && exit().await
+        },
         is_current,
     )
     .await
@@ -8368,7 +8382,11 @@ impl BridgeWindowSelection {
         let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
         if selection.is_none() { self.lock_state().reopened(); }
         if state.as_ref().map(|(id, _)| id) != selection.as_ref() {
-            if selection.is_some() { self.lock_state().cancel_authentication(); }
+            if selection.is_some() {
+                let mut lock = self.lock_state();
+                lock.invalidate_conflict_exit();
+                lock.cancel_authentication();
+            }
             *state = selection.map(|id| (id, false));
         }
     }
@@ -8388,7 +8406,11 @@ impl BridgeWindowSelection {
         {
             return Err(BridgeReadError::StaleEpoch);
         }
-        if !refresh { self.lock_state().reopened(); }
+        if !refresh {
+            let mut lock = self.lock_state();
+            lock.invalidate_conflict_exit();
+            lock.reopened();
+        }
         *state = Some((selection, true));
         Ok(())
     }

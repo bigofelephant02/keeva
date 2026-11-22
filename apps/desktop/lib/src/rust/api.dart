@@ -1429,6 +1429,7 @@ Future<bool> prepareWindowClose({
 );
 
 Future<bool> runSaveConflictExit({
+  required BridgeWindowSelection window,
   required BigInt host,
   required BigInt session,
   required BigInt epoch,
@@ -1439,6 +1440,7 @@ Future<bool> runSaveConflictExit({
   required FutureOr<bool> Function() exit,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiRunSaveConflictExit(
+  window: window,
   host: host,
   session: session,
   epoch: epoch,

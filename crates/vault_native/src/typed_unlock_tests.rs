@@ -1770,6 +1770,42 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
 }
 
 #[test]
+fn late_conflict_retirement_cannot_exit_after_a_replacement_selection() {
+    use crate::api::{BridgeWindowSelection, run_save_conflict_exit};
+    use std::{cell::Cell, future::ready};
+
+    let _gate = gate();
+    for replaced in [false, true] {
+        let fixture = Fixture::new("fixture-only");
+        let session = fixture.unlock("fixture-only", false).unwrap();
+        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        fixture.host.record_save_conflict(token).unwrap();
+        let window = BridgeWindowSelection::new();
+        window.publish("original".into(), false).unwrap();
+        let exited = Cell::new(false);
+        let result = ready_future(run_save_conflict_exit(
+            &window, fixture.owner, token.handle, token.epoch, false, true,
+            || Box::pin(ready(true)),
+            || {
+                window.observe(None);
+                if replaced {
+                    window.publish("replacement".into(), false).unwrap();
+                    window.observe(None);
+                }
+                Box::pin(ready(true))
+            },
+            || {
+                exited.set(true);
+                Box::pin(ready(true))
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(result, Ok(value) if value != replaced));
+        assert_eq!(exited.get(), !replaced);
+    }
+}
+
+#[test]
 fn fallback_conflict_exit_cannot_retire_after_lock_during_confirmation() {
     use crate::api::BridgeReadError;
     use std::future::ready;

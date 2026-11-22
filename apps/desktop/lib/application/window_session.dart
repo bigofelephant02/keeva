@@ -347,6 +347,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     }
     try {
       await runSaveConflictExit(
+        window: _selection ??= BridgeWindowSelection(),
         host: BigInt.from(session.host),
         session: BigInt.from(session.handle),
         epoch: BigInt.from(session.epoch),

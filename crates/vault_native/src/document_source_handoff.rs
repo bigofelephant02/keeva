@@ -466,11 +466,36 @@ pub(crate) struct WindowLock {
     next_password_submission: u64,
     password_submission: Option<u64>,
     authentication: Option<u64>,
+    conflict_exit: Option<u64>,
+    conflict_exit_generation: u64,
 }
 
 impl WindowLock {
+    pub(crate) fn begin_conflict_exit(&mut self) -> Result<Option<u64>, BridgeReadError> {
+        if self.conflict_exit.is_some() {
+            return Ok(None);
+        }
+        let ticket = self.conflict_exit_generation.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        self.conflict_exit_generation = ticket;
+        self.conflict_exit = Some(ticket);
+        Ok(Some(ticket))
+    }
+
+    pub(crate) fn finish_conflict_exit(&mut self, ticket: u64) -> bool {
+        if self.conflict_exit != Some(ticket) {
+            return false;
+        }
+        self.conflict_exit = None;
+        true
+    }
+
+    pub(crate) fn invalidate_conflict_exit(&mut self) {
+        self.conflict_exit = None;
+    }
+
     pub(crate) fn begin(&mut self, host: Option<bool>) -> Result<u64, BridgeReadError> {
         self.generation = self.generation.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        self.invalidate_conflict_exit();
         self.cancel_authentication();
         self.pending = true;
         self.observe(host);
