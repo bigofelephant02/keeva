@@ -226,6 +226,13 @@ failure = "R:password::tests::invalid_policy_never_reads_entropy_and_rejection_a
 cancel = "R:password::tests::generation_cannot_block_lock_shutdown_or_deliver_a_revoked_secret"
 late = "R:typed_totp::tests::typed_totp_late_lock_close_shutdown_and_removed_host_never_publish_codes_or_absence"
 retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal revokes the pending copy and can be retried"
+shared = [
+    "R:typed_totp::tests::typed_totp_real_cipher_rfc_time_zero_deadline_absence_and_errors",
+    "R:typed_totp::tests::typed_totp_late_real_candidate_revision_change_rejects_code_and_absence",
+    "R:typed_totp::tests::current_read_resamples_once_when_the_clock_crosses_a_period",
+    "F:totp_bridge_test.dart#absolute deadline survives delayed ticks and denies exact expiry and backwards clock",
+    "F:password_generation_bridge_test.dart#late lifecycle revocation discards the result",
+]
 
 [preferences_metadata]
 label = "收藏、导航、分栏与应用设置"
