@@ -347,20 +347,26 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
     let token = host.unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only").unwrap();
     let scope = BridgeAttachmentRetirementScope { host: owner, session: token.handle, epoch: token.epoch };
 
-    for (is_group, destination) in [(true, child), (true, root), (false, group), (false, bin)] {
+    for (source_group, destination, revision) in [
+        (Some(group), child, None),
+        (Some(group), root, None),
+        (None, group, None),
+        (None, bin, None),
+        (Some(child), root, Some(1)),
+    ] {
         let result = futures::executor::block_on(run_workspace_mutation(
             scope,
-            None,
+            revision,
             BridgeWorkspaceMutation {
-                entries: (!is_group).then(|| vec![BridgeEntryMutation {
+                entries: source_group.is_none().then(|| vec![BridgeEntryMutation {
                     kind: BridgeEntryMutationKind::Move,
                     id: entry.uuid().to_string(),
                     target_group: Some(destination.uuid().to_string()),
                     tags: Vec::new(),
                 }]),
-                group: is_group.then(|| BridgeGroupMutation {
+                group: source_group.map(|source| BridgeGroupMutation {
                     kind: BridgeGroupMutationKind::Move,
-                    id: Some(group.uuid().to_string()),
+                    id: Some(source.uuid().to_string()),
                     parent: Some(destination.uuid().to_string()),
                     name: None,
                 }),
@@ -380,7 +386,11 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
             || Box::pin(async { true }),
             || Box::pin(async { true }),
         ));
-        assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+        if revision.is_some() {
+            assert_eq!(result.failure.as_deref(), Some("move_reselect"));
+        } else {
+            assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+        }
         assert!(result.accepted.is_none());
     }
     let valid_move = || crate::mutation_flow::WorkspaceMutation::Group(BridgeGroupMutation {

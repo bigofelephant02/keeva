@@ -109,6 +109,7 @@ shared = [
     "R:api::tests::recycle_save_failures_require_the_original_accepted_operation",
     "F:editing_test.dart#recycle save retry persists the accepted revision without replay",
     "R:api::projected_group_move_targets_reject_protected_sources_and_destination_ancestors",
+    "R:typed_history_reads::tests::invalid_group_and_entry_moves_are_refused_before_a_write_grant",
     "F:editing_test.dart#group movement excludes itself descendants and current parent",
     "R:typed_history_reads::tests::recycle_planning_rejects_outdated_entry_and_group_projections",
     "R:typed_history_reads::tests::unsafe_recycle_plans_cannot_request_a_writer",
