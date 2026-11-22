@@ -82,6 +82,7 @@ cancel = "R:typed_unlock::tests::cancelled_export_after_revocation_is_not_report
 late = "R:attachment_handoff::tests::retirement_rejects_late_results_and_only_releases_unconsumed_tokens"
 retirement_retry = "R:typed_unlock::tests::next_export_retries_failed_destination_withdrawal_before_opening_a_picker"
 shared = [
+    "R:typed_history_reads::tests::attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock",
     "R:typed_history_reads::tests::typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload",
     "R:typed_history_reads::tests::typed_history_and_attachment_reads_reject_late_lifecycle_results_for_every_projection",
 ]

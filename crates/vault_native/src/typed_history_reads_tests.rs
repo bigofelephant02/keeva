@@ -14,6 +14,10 @@ impl Fixture {
     }
 
     fn with_recycle_state(recycled: bool) -> Self {
+        Self::build(recycled, false)
+    }
+
+    fn build(recycled: bool, with_preview: bool) -> Self {
         use keepass::db::Value;
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
@@ -53,6 +57,11 @@ impl Fixture {
             }
             entry.set_unprotected("Bounded", "x".repeat(8192));
             entry.set_unprotected("Oversized", "x".repeat(8193));
+            if with_preview {
+                let limit = vault_application::attachments::MAX_ATTACHMENT_TEXT_PREVIEW_BYTES;
+                entry.add_attachment("bounded.txt", Value::Unprotected(vec![b'x'; limit]));
+                entry.add_attachment("oversized.txt", Value::Unprotected(vec![b'x'; limit + 1]));
+            }
         }
         let empty = db.root_mut().add_entry().id().uuid().to_string();
         let mut bytes = Vec::new();
@@ -1049,6 +1058,24 @@ fn typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload()
     .unwrap();
     assert_eq!(empty.total, 0);
 }
+#[test]
+fn attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock() {
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::build(false, true);
+    let preview = |name| attachment_text_preview(f.owner, f.token.handle, f.token.epoch, &f.id, 0, name);
+    assert_eq!(
+        preview("bounded.txt").unwrap().text.len(),
+        vault_application::attachments::MAX_ATTACHMENT_TEXT_PREVIEW_BYTES,
+    );
+    assert!(matches!(preview("oversized.txt"), Err(BridgeReadError::ResourceLimit)));
+    let host = f.host.clone();
+    let session = f.token.handle;
+    AFTER_QUERY.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || host.lock(session).unwrap()));
+    });
+    assert!(matches!(preview("bounded.txt"), Err(BridgeReadError::StaleEpoch)));
+}
+
 #[test]
 fn typed_history_and_attachment_reads_reject_late_lifecycle_results_for_every_projection() {
     let _gate = crate::ABI_TEST_GATE
