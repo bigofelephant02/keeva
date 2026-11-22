@@ -319,6 +319,36 @@ fn copy_revoked_while_sampling_time_never_requests_a_clipboard_write() {
 }
 
 #[test]
+fn revoked_totp_copy_does_not_request_another_clock_sample() {
+    use crate::api::{BridgeTotpCopyResult, copy_entry_totp};
+    use std::{cell::Cell, future::ready};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let samples = Cell::new(0);
+    let result = futures::executor::block_on(copy_entry_totp(
+        f.owner,
+        f.token.handle,
+        f.token.epoch,
+        f.ids[0].clone(),
+        0,
+        || {
+            let count = samples.get();
+            assert!(count < 2, "the command has already been revoked");
+            samples.set(count + 1);
+            Box::pin(ready(59))
+        },
+        |_| {
+            f.host.lock(f.token.handle).unwrap();
+            Box::pin(ready(false))
+        },
+        || Box::pin(ready(true)),
+    ));
+    assert!(matches!(result, Ok(BridgeTotpCopyResult::Revoked)));
+    assert_eq!(samples.get(), 2);
+}
+
+#[test]
 fn current_read_resamples_once_when_the_clock_crosses_a_period() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

@@ -1148,6 +1148,9 @@ pub async fn copy_entry_totp(
     }
     let value = code.take().ok_or(BridgeReadError::Internal)?;
     let copied = copy(value).await;
+    if !is_current().await || !live() {
+        return Ok(Outcome::Revoked);
+    }
     let after_copy = now().await;
     if !is_current().await || !live() {
         return Ok(Outcome::Revoked);
