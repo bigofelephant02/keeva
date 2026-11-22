@@ -7,6 +7,9 @@ failure = "R:recent_vaults::tests::retires_only_the_oldest_and_preserves_a_damag
 cancel = "F:platform/vault_open_flow_test.dart#a cancelled manual selection supersedes startup lookup"
 late = "F:platform/vault_open_flow_test.dart#a newer open intent prevents an older picker result from being adopted"
 retirement_retry = "R:recent_vaults::tests::failed_grant_release_retries_only_the_unconfirmed_reference"
+shared = [
+    "R:recent_vaults::tests::retiring_the_title_source_does_not_fail_a_committed_recent_record",
+]
 windows = [
     "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
     "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
@@ -54,6 +57,10 @@ failure = "R:typed_website::tests::bounds_parameters_and_callback_failure_are_fa
 cancel = "F:protected_clipboard_test.dart#clearing the platform clipboard revokes a pending field copy"
 late = "R:typed_website::tests::lifecycle_before_and_after_read_never_invokes_callback"
 retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal revokes the pending copy and can be retried"
+shared = [
+    "R:typed_history_reads::tests::typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disclosure",
+    "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
+]
 
 [entry_draft]
 label = "条目草稿、模板和自定义字段"
