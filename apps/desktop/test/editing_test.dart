@@ -2312,6 +2312,34 @@ void main() {
     expect(core.saves, 1);
     expect(find.text('移动条目'), findsNothing);
   });
+  testWidgets('entry move save conflict opens recovery without replaying the move', (
+    tester,
+  ) async {
+    final core = SyntheticCore()..conflictSave = true;
+    core.groupItems.add({
+      'id': 'destination',
+      'parent': 'root',
+      'name': 'Synthetic destination',
+      'depth': 1,
+      'entries': 0,
+    });
+    await prepare(tester, core);
+    await openEntryAction(tester, '移动到…');
+    await tester.tap(find.byKey(const ValueKey('move-target-destination')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('apply-move')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('apply-move')), findsNothing);
+    expect(find.byType(SaveConflictDialog), findsOneWidget);
+    expect(core.lastMutation, {
+      'kind': 'move_entry',
+      'id': 'synthetic-id',
+      'group': 'destination',
+    });
+    expect(core.mutations, 1);
+    expect(core.saves, 1);
+    expect(core.dirty, isTrue);
+  });
   testWidgets('entry move closes a chooser for an outdated revision', (
     tester,
   ) async {
