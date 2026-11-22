@@ -163,6 +163,7 @@ retirement_retry = "U:local::platform_save_port::structural_history_export_tests
 shared = [
     "R:mutation_flow::tests::history_save_retry_cannot_change_the_accepted_target",
     "F:history_delete_save_test.dart#lock discards late disk save acknowledgement",
+    "F:structural_undo_ui_test.dart#keyboard and native menu route to the same persisted command",
 ]
 
 [recycle_organization]
@@ -292,3 +293,8 @@ failure = "F:platform/services_test.dart#macOS exit and window presentation requ
 cancel = "F:platform/vault_entry_page_test.dart#the standard lock shortcut cancels a pending document unlock"
 late = "F:settings_window_test.dart#disposed settings ignore a late platform acknowledgment"
 retirement_retry = "R:typed_unlock::tests::window_lock_requires_platform_acknowledgement_and_rechecks_after_retry"
+shared = [
+    "F:command_surfaces_test.dart#native command snapshot revokes unknown mutations but preserves emergency lock",
+    "F:entry_selection_shortcut_test.dart#native entry menu stamps reject every stale identity component",
+    "F:editing_test.dart#native new entry command respects read-only session",
+]
