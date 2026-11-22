@@ -1669,7 +1669,7 @@ impl BridgeAttachmentHandoff {
                     super::attachment_handoff::enqueue(scope, vec![token], Box::new(discard), None)
                         .await?;
                 }
-                if live {
+                if live && current().await && super::attachment_handoff::live(&scope) {
                     Err(error)
                 } else {
                     Ok(None)
@@ -4124,6 +4124,41 @@ mod tests {
             || Box::pin(async { true }),
         ));
         assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
+        crate::destroy_host(owner).unwrap();
+    }
+
+    #[test]
+    fn attachment_picker_rejection_is_withdrawn_when_cleanup_revokes_the_draft() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let owner = crate::hosts().create().unwrap();
+        let host = crate::hosts().get(owner).unwrap();
+        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let scope = super::BridgeAttachmentRetirementScope {
+            host: owner,
+            session: session.handle,
+            epoch: session.epoch,
+        };
+        let current = Arc::new(AtomicBool::new(true));
+        let obsolete = current.clone();
+        let result = futures::executor::block_on(super::BridgeAttachmentHandoff::new().pick(
+            scope,
+            || Box::pin(async {
+                Some(super::BridgeStagedAttachment {
+                    name: None,
+                    bytes: Some(0),
+                    token: Some("synthetic-rejected-token".into()),
+                })
+            }),
+            move |tokens| {
+                assert_eq!(tokens, ["synthetic-rejected-token"]);
+                obsolete.store(false, Ordering::SeqCst);
+                Box::pin(async { true })
+            },
+            || Box::pin(std::future::ready(current.load(Ordering::SeqCst))),
+        ));
+        assert!(!current.load(Ordering::SeqCst));
+        assert!(matches!(result, Ok(None)));
         crate::destroy_host(owner).unwrap();
     }
 
