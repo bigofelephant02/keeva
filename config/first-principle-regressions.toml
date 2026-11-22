@@ -242,6 +242,10 @@ shared = [
     "R:recovery_cleanup_flow::tests::failed_retirement_advances_the_epoch_and_preserves_uncertainty_after_an_effect",
     "R:backup_location::lease_tests::cancelled_location_change_retires_only_its_reservation",
     "R:backup_location::lease_tests::active_backup_lease_blocks_destination_change_until_exact_release",
+    "R:backup_location::tests::uncertain_initial_import_reconciles_under_the_same_reservation",
+    "R:backup_location::tests::uncertain_reference_blocks_leases_and_changes_until_readback_succeeds",
+    "R:backup_location::tests::explicit_default_cannot_be_replaced_by_a_late_legacy_reference",
+    "R:backup_location::tests::an_observed_location_record_cannot_turn_back_into_an_implicit_default",
     "R:settings_flow::tests::cancelled_picker_requires_same_location_before_reenabling_changes",
     "R:settings_flow::tests::lost_reply_is_reconciled_once",
     "R:settings_flow::tests::newer_native_observation_must_match_the_requested_write_to_confirm_it",
@@ -249,6 +253,8 @@ shared = [
     "F:editing_test.dart#source replacement during resumed save does not publish into or revoke the replacement view",
 ]
 macos = [
+    "M:backup_location::tests::a_visible_backup_location_stays_unconfirmed_until_directory_sync_succeeds",
+    "M:backup_location::tests::a_failed_reselection_cannot_confirm_preexisting_bytes_without_sync",
     "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_document_recovery_reopens_after_save_acknowledgement_is_lost",
     "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_recovery_claim_is_exact_one_shot_and_late_scope_close_keeps_transferred_session",
 ]
