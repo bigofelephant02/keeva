@@ -49,6 +49,24 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertTrue(any("rules.rs:1" in failure for failure in failures))
         self.assertTrue(any("os.dart:1" in failure for failure in failures))
 
+    def test_core_os_imports_cannot_hide_behind_nested_use_groups(self):
+        self.write(
+            "crates/vault_domain/src/rules.rs",
+            "use std::{sync::{Arc, Mutex},\n"
+            "    fs::{self, File}};\n"
+            "use std :: net :: TcpStream;\n"
+            "use std::{collections::{HashMap, HashSet}, sync::Arc as fs};\n"
+            "use {std::{sync::Arc}, std::{fs::File}};\n"
+            "use std::{/* note /* nested */ */ // file import follows\n"
+            "    fs::File};",
+        )
+        errors = list(check(self.root))
+        self.assertEqual(len(errors), 4, errors)
+        self.assertIn("rules.rs:2", errors[0])
+        self.assertIn("rules.rs:3", errors[1])
+        self.assertIn("rules.rs:5", errors[2])
+        self.assertIn("rules.rs:7", errors[3])
+
     def test_checks_conditional_platform_import_and_export(self):
         self.write("apps/desktop/lib/screens/io.dart",
                    "import 'stub.dart'\n  if (dart.library.io) 'dart:io';\n")

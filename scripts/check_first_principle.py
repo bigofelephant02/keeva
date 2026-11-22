@@ -30,9 +30,55 @@ PLATFORM_IMPORTS = re.compile(
     r"""['"](?:dart:(?:io|ffi)['"]|package:(?:file_selector|path_provider|shared_preferences|sqflite|sqlite3)/)"""
 )
 CORE_PLATFORM = re.compile(
-    r'\b(?:std::(?:fs|os|net|process)\b|std::\{[^{};]*\b(?:fs|os|net|process)\b'
-    r'|tokio::fs\b|extern\s+"C")'
+    r'\b(?:std\s*::\s*(?:fs|os|net|process)\b|tokio\s*::\s*fs\b|extern\s+"C")'
 )
+CORE_STD_GROUP = re.compile(r"\bstd\s*::\s*\{")
+CORE_STD_GROUP_TOKEN = re.compile(r"//|/\*|\*/|[\n{},;]|[A-Za-z_]\w*")
+CORE_OS_MODULES = {"fs", "os", "net", "process"}
+
+
+def core_platform_positions(source):
+    yield from (found.start() for found in CORE_PLATFORM.finditer(source))
+    for group in CORE_STD_GROUP.finditer(source):
+        depth = 1
+        new_member = True
+        block_comments = 0
+        line_comment = False
+        for token in CORE_STD_GROUP_TOKEN.finditer(source, group.end()):
+            name = token.group()
+            if line_comment:
+                line_comment = name != "\n"
+                continue
+            if name == "/*":
+                block_comments += 1
+                continue
+            if block_comments:
+                if name == "*/":
+                    block_comments -= 1
+                continue
+            if name == "//":
+                line_comment = True
+                continue
+            if name == "\n":
+                continue
+            if name == ";":
+                break
+            if name == "{":
+                depth += 1
+            elif name == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif depth == 1:
+                if name == ",":
+                    new_member = True
+                elif new_member:
+                    if name in CORE_OS_MODULES:
+                        yield token.start()
+                        break
+                    new_member = False
+
+
 # These low-level calls can bypass published source and creation coordinators.
 # Tests and generated bindings may still need direct ABI coverage.
 FLUTTER_WORKFLOW_BYPASS = re.compile(
@@ -88,8 +134,8 @@ def check(root: Path):
 
         for source in (file.parent / "src").rglob("*.rs"):
             contents = source.read_text(encoding="utf-8")
-            for found in CORE_PLATFORM.finditer(contents):
-                line = contents.count("\n", 0, found.start()) + 1
+            for position in sorted(core_platform_positions(contents)):
+                line = contents.count("\n", 0, position) + 1
                 yield f"{source.relative_to(root).as_posix()}:{line}: use a Rust port for OS operations"
 
     for directory in ("apps/desktop/lib", "packages/keeplune_ui/lib"):
