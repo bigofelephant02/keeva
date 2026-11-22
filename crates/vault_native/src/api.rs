@@ -7154,6 +7154,9 @@ pub async fn add_staged_entry_attachment(
         )
     };
     let result: Result<bool, String> = async {
+        if !current().await || !live(&scope) {
+            return Ok(false);
+        }
         if let Some(error) = opened.failure {
             return Err(error);
         }
@@ -7168,7 +7171,7 @@ pub async fn add_staged_entry_attachment(
         check_target()?;
         let pick_failure = Arc::new(Mutex::new(None));
         let captured = pick_failure.clone();
-        let selected = owner
+        let selection = owner
             .pick(
                 scope,
                 move || {
@@ -7185,8 +7188,11 @@ pub async fn add_staged_entry_attachment(
                 },
                 &current,
             )
-            .await
-            .map_err(|_| "attachment_unavailable")?;
+            .await;
+        if !current().await || !live(&scope) {
+            return Ok(false);
+        }
+        let selected = selection.map_err(|_| "attachment_unavailable")?;
         if let Some(error) = pick_failure
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -7449,6 +7455,9 @@ pub async fn run_attachment_export(
         session,
         epoch,
     };
+    let current = || async {
+        is_current().await && super::attachment_handoff::live(&retirement)
+    };
     let mut acquired = false;
     let result = async {
         super::attachment_handoff::retry_current(retirement, &is_current)
@@ -7467,7 +7476,7 @@ pub async fn run_attachment_export(
             revision,
         )?;
         let Some(scope) = open().await else {
-            return if is_current().await {
+            return if current().await {
                 Ok(false)
             } else {
                 Err(E::StaleEpoch)
@@ -7481,7 +7490,7 @@ pub async fn run_attachment_export(
         {
             return Err(E::StaleEpoch);
         }
-        if !is_current().await {
+        if !current().await {
             return Err(E::StaleEpoch);
         }
         let saved = export_entry_attachment(
@@ -7498,7 +7507,7 @@ pub async fn run_attachment_export(
             || saved.epoch != epoch
             || saved.registration != scope.registration
             || saved.revision != revision
-            || !is_current().await
+            || !current().await
         {
             return Err(E::CommitUncertain);
         }
@@ -7514,7 +7523,7 @@ pub async fn run_attachment_export(
             .map_err(|_| E::CommitUncertain)?;
         false
     };
-    if matches!(result, Ok(true)) && (!closed || !is_current().await) {
+    if matches!(result, Ok(true)) && (!closed || !current().await) {
         Err(E::CommitUncertain)
     } else {
         result

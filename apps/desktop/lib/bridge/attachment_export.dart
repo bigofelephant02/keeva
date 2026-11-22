@@ -59,7 +59,6 @@ Future<bool> exportEntryAttachment({
     if (failure != null) throw failure!;
     return result;
   } on frb.BridgeAttachmentExportError catch (error) {
-    if (failure is UnimplementedError) throw failure!;
     throw switch (error) {
       frb.BridgeAttachmentExportError.conflict => PlatformException(
         code: 'core_10',

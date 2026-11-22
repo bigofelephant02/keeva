@@ -945,6 +945,77 @@ fn recycled_attachment_target_stops_before_borrowing_or_opening_a_write_scope() 
 }
 
 #[test]
+fn attachment_intake_suppresses_late_scope_and_picker_failures() {
+    use crate::api::{
+        BridgeAttachmentPickReply, BridgeAttachmentRetirementScope, BridgeSafeSaveRequest,
+        BridgeSaveScopeReply, add_staged_entry_attachment,
+    };
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let f = Fixture::new();
+    let scope = BridgeAttachmentRetirementScope {
+        host: f.owner,
+        session: f.token.handle,
+        epoch: f.token.epoch,
+    };
+    for expire_at_open in [true, false] {
+        let current = Arc::new(AtomicBool::new(true));
+        let closed = Arc::new(AtomicBool::new(false));
+        let reply = futures::executor::block_on(add_staged_entry_attachment(
+            scope,
+            f.id.clone(),
+            0,
+            || {
+                let reply = if expire_at_open {
+                    current.store(false, Ordering::SeqCst);
+                    BridgeSaveScopeReply { request: None, failure: Some("late_open".into()) }
+                } else {
+                    BridgeSaveScopeReply {
+                        request: Some(BridgeSafeSaveRequest {
+                            host_handle: scope.host,
+                            session_handle: scope.session,
+                            epoch: scope.epoch,
+                            writer: 1,
+                            registration: 1,
+                        }),
+                        failure: None,
+                    }
+                };
+                Box::pin(async move { reply })
+            },
+            {
+                let current = current.clone();
+                move || {
+                    assert!(!expire_at_open);
+                    current.store(false, Ordering::SeqCst);
+                    Box::pin(async {
+                        BridgeAttachmentPickReply { item: None, failure: Some("late_pick".into()) }
+                    })
+                }
+            },
+            {
+                let closed = closed.clone();
+                move || {
+                    assert!(!closed.swap(true, Ordering::SeqCst));
+                    Box::pin(async { true })
+                }
+            },
+            |_| panic!("no attachment was accepted"),
+            |_| panic!("nothing to save"),
+            |_| panic!("nothing to retry"),
+            || {
+                let current = current.load(Ordering::SeqCst);
+                Box::pin(async move { current })
+            },
+        ));
+        assert!(!reply.changed);
+        assert!(reply.failure.is_none());
+        assert!(closed.load(Ordering::SeqCst));
+    }
+}
+
+#[test]
 fn typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits() {
     let _gate = crate::ABI_TEST_GATE
         .lock()

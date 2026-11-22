@@ -686,6 +686,30 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
 }
 
 #[test]
+fn cancelled_export_checks_rust_epoch_even_when_the_view_is_current() {
+    use crate::api::BridgeAttachmentExportError;
+
+    let _gate = gate();
+    let f = Fixture::new("fixture-only");
+    let session = f.unlock("fixture-only", false).unwrap();
+    let result = ready_future(crate::api::run_attachment_export(
+        f.owner,
+        session.session_handle,
+        session.epoch,
+        f.entry_id.clone(),
+        "synthetic.bin".into(),
+        0,
+        || {
+            f.host.lock(session.session_handle).unwrap();
+            Box::pin(async { None })
+        },
+        || panic!("no destination was acquired"),
+        || Box::pin(async { true }),
+    ));
+    assert_eq!(result, Err(BridgeAttachmentExportError::StaleEpoch));
+}
+
+#[test]
 fn invalid_export_source_never_opens_the_destination_picker() {
     use crate::api::BridgeAttachmentExportError as Error;
     let _gate = gate();
