@@ -137,13 +137,7 @@ impl CoreHost {
         id: &str,
         expected_revision: u64,
     ) -> Result<(Vec<DraftReadField>, vault_domain::AttachmentPage), CoreError> {
-        if id.is_empty() || id.len() > 256 || id.contains('\0') {
-            return Err(CoreError::InvalidArgument);
-        }
-        self.query_document(token, |model, revision| {
-            if revision != expected_revision {
-                return Err(CoreError::Conflict);
-            }
+        self.query_entry_content_target(token, id, expected_revision, |model| {
             let mut fields = Vec::new();
             for field in model.entry_fields(id)? {
                 if field.name.len() > 4096 || field.name.contains('\0') {
@@ -163,7 +157,7 @@ impl CoreHost {
             check_attachment_page(total, 0, MAX_PAGE_SIZE, &attachments)?;
             Ok((fields, vault_domain::AttachmentPage {
                 epoch: token.epoch,
-                revision,
+                revision: expected_revision,
                 total,
                 offset: 0,
                 attachments,

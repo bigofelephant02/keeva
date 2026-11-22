@@ -3649,6 +3649,7 @@ class SyntheticRustApi implements RustLibApi {
       hostHandle: hostHandle, sessionHandle: sessionHandle, epoch: epoch, entryId: entryId,
     );
     if (detail.revision != expectedRevision) throw frb.BridgeReadError.conflict;
+    if (!detail.contentMutationAllowed) throw frb.BridgeReadError.invalidArgument;
     final fields = <frb.BridgeEntryDraftField>[];
     for (final field in detail.fields) {
       final read = await crateApiQueryEntryField(

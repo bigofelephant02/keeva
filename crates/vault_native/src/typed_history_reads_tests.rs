@@ -1340,6 +1340,12 @@ fn entry_draft_withholds_the_whole_snapshot_on_failure_or_lock() {
         query_entry_draft(f.owner, f.token.handle, f.token.epoch, f.id.clone(), 0)
     };
     assert!(matches!(draft(&oversized), Err(BridgeReadError::ResourceLimit)));
+    let recycled = Fixture::build(true, false, false);
+    assert!(matches!(draft(&recycled), Err(BridgeReadError::InvalidArgument)));
+    let detail = query_entry_detail(
+        recycled.owner, recycled.token.handle, recycled.token.epoch, recycled.id.clone(),
+    ).unwrap();
+    assert!(!detail.content_mutation_allowed);
 
     let f = Fixture::build(false, false, false);
     let snapshot = draft(&f).unwrap();

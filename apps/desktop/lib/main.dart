@@ -709,7 +709,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       canEditEntry &&
       !loadingDetail &&
       detailRevision != null &&
-      !selectedRecycled;
+      selectedDetail?.contentMutationAllowed == true;
   bool get canRecycleEntrySelection =>
       entrySelectionShortcutContext() &&
       !recycledGroup &&
@@ -1055,7 +1055,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
               execute: () => changeRecycle(BridgeRecycleAction.trash, trashOnly: true),
             ),
             AppCommand.editEntry: CommandBinding(
-              enabled: () => canEditEntry && !selectedRecycled,
+              enabled: () => canEditEntry && selectedDetail?.contentMutationAllowed == true,
               execute: openEntryWorkspace,
             ),
             AppCommand.favoriteEntry: CommandBinding(
@@ -2340,7 +2340,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         busy ||
         editing ||
         leaving ||
-        selectedRecycled ||
+        !detail.contentMutationAllowed ||
         !canWriteVault)
       return;
     final selectionStamp = selectionRequest;

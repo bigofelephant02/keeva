@@ -1647,13 +1647,13 @@ impl CoreHost {
         })
     }
 
-    fn query_entry_content_target(
+    fn query_entry_content_target<T>(
         &self,
         token: SessionToken,
         id: &str,
         expected: u64,
-        query: impl FnOnce(&dyn VaultDocument) -> Result<(), CoreError>,
-    ) -> Result<(), CoreError> {
+        query: impl FnOnce(&dyn VaultDocument) -> Result<T, CoreError>,
+    ) -> Result<T, CoreError> {
         if id.is_empty() || id.len() > 256 || id.contains('\0') {
             return Err(CoreError::InvalidArgument);
         }
