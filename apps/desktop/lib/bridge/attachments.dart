@@ -17,7 +17,8 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
   PlatformException revoked() =>
       PlatformException(code: 'core_4', message: '密码库已锁定或切换，请重新解锁');
   if (!isCurrent()) throw revoked();
-  if (id.isEmpty || utf8.encode(id).length > 256 || revision < 0 || offset < 0)
+  // The transport takes unsigned revision and offset values.
+  if (revision < 0 || offset < 0)
     throw PlatformException(code: 'core_1', message: '附件参数无效，请重新打开条目');
   try {
     final page = await frb.queryEntryAttachments(
@@ -46,6 +47,7 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
   } on frb.BridgeReadError catch (e) {
     throw PlatformException(
       code: switch (e) {
+        frb.BridgeReadError.invalidArgument => 'core_1',
         frb.BridgeReadError.invalidHandle => 'core_2',
         frb.BridgeReadError.locked => 'core_3',
         frb.BridgeReadError.staleEpoch => 'core_4',
@@ -54,9 +56,11 @@ Future<frb.BridgeAttachmentPage> readEntryAttachments(
         frb.BridgeReadError.resourceLimit => 'core_9',
         _ => 'core_255',
       },
-      message: e == frb.BridgeReadError.conflict
-          ? '条目已改变，请刷新附件列表'
-          : '无法读取附件列表，请刷新或重新打开条目',
+      message: switch (e) {
+        frb.BridgeReadError.invalidArgument => '附件参数无效，请重新打开条目',
+        frb.BridgeReadError.conflict => '条目已改变，请刷新附件列表',
+        _ => '无法读取附件列表，请刷新或重新打开条目',
+      },
     );
   } on UnimplementedError {
     rethrow;
