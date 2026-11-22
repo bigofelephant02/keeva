@@ -13,6 +13,8 @@ shared = [
     "R:recent_vaults::tests::reads_old_index_and_updates_name_without_reordering",
     "R:recent_vaults::tests::missing_legacy_reply_does_not_hide_a_concurrent_recent_commit",
     "R:recent_vaults::tests::records_grant_retirement_with_removal_and_cancels_it_on_retain",
+    "R:recent_vaults::tests::a_pending_reference_observation_does_not_own_the_grant_queue",
+    "R:recent_vaults::tests::mismatched_retention_retires_only_references_without_a_live_record",
     "R:api::tests::interrupted_reload_preserves_the_owned_and_returned_references",
     "R:api::tests::cancelled_selection_release_preserves_the_exact_reference_before_admission",
     "R:api::tests::aborted_direct_handoff_preserves_both_references_until_acknowledged",
