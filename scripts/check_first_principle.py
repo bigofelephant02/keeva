@@ -48,7 +48,7 @@ FLUTTER_RAW_AUTHORIZATION = re.compile(
 APPLE_WORKFLOW_BYPASS = re.compile(r"\bkl_host_lock_all\s*\(")
 
 NATIVE_CHANNELS = re.compile(
-    r'\bcase\s+"[a-zA-Z]\w*"|\.method_name\(\)\s*==\s*"[^"]+"'
+    r'\bcase\s+"[a-zA-Z]\w*"|(?:\.|->)method_name\(\)\s*(?:==|!=)\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
     r'|(?:\.method|\bmethod)\s*(?:==|!=)\s*"[^"]+"'
     r'|\.invokeMethod\s*\('
@@ -143,10 +143,13 @@ def check(root: Path):
                 yield f"{file.relative_to(root).as_posix()}:{line}: use scoped source retirement with its Rust receipt"
 
 
+NATIVE_SOURCE_SUFFIXES = {".swift", ".cpp", ".cc", ".c", ".h", ".hpp", ".kt"}
+
+
 def inventory(root: Path):
     for directory in (directory for roots in PLATFORM_SOURCE_ROOTS.values() for directory in roots):
         for file in sorted((root / directory).rglob("*")):
-            if file.suffix not in {".swift", ".cpp", ".cc", ".kt"}:
+            if file.suffix not in NATIVE_SOURCE_SUFFIXES:
                 continue
             for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                 if NATIVE_CHANNELS.search(line):
@@ -160,7 +163,7 @@ PLATFORM_SOURCE_ROOTS = {
     "android": ("apps/desktop/android/app/src/main",),
 }
 NATIVE_METHOD = re.compile(
-    r'(?:(?:call\.method|\.method_name\(\))\s*(?:==|!=)\s*'
+    r'(?:(?:call\.method|(?:\.|->)method_name\(\))\s*(?:==|!=)\s*'
     r'|g_strcmp0\(method,\s*|\.invokeMethod\(\s*)'
     r'"([a-zA-Z][a-zA-Z0-9_:]*)"'
     r'|^\s*"([a-zA-Z][a-zA-Z0-9_]*)"\s*->'
@@ -192,7 +195,7 @@ def platform_ports(root: Path):
     for platform, directories in PLATFORM_SOURCE_ROOTS.items():
         for directory in directories:
             for file in sorted((root / directory).rglob("*")):
-                if file.suffix not in {".swift", ".cpp", ".cc", ".kt"}:
+                if file.suffix not in NATIVE_SOURCE_SUFFIXES:
                     continue
                 for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
                     names = [next(value for value in match.groups() if value)

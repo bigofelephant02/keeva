@@ -152,6 +152,19 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("windows/runner/vault.cpp:1", failures[1])
         self.assertIn("macos.file_reference.retired", failures[2])
 
+    def test_native_inventory_and_gate_include_header_dispatch(self):
+        self.write(
+            "apps/desktop/windows/runner/handler.hpp",
+            'if (call->method_name() == "chooseSynthetic") {}',
+        )
+        self.assertEqual(len(list(inventory(self.root))), 1)
+        failures = list(check_platform_ports(self.root, {}))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("handler.hpp:1", failures[0])
+        self.assertIn("native entry chooseSynthetic", failures[0])
+        manifest = {"windows": {"file_reference": ["chooseSynthetic"]}}
+        self.assertEqual(list(check_platform_ports(self.root, manifest)), [])
+
     def test_export_and_save_cannot_call_the_raw_rust_writer(self):
         self.write(
             "apps/desktop/lib/bridge/file.dart",
