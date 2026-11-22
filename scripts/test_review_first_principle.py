@@ -17,7 +17,10 @@ class ReviewTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "--template="], check=True)
         gate.git("config", "--local", "core.hooksPath", ".unused")
         Path("entry").write_text("base")
-        gate.git("add", "entry")
+        reviewer = Path("scripts/review_first_principle.py")
+        reviewer.parent.mkdir()
+        reviewer.write_text("# trusted baseline reviewer\n", encoding="utf-8")
+        gate.git("add", "entry", str(reviewer))
         gate.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
                  "commit", "-qm", "base")
 
@@ -38,7 +41,8 @@ class ReviewTests(unittest.TestCase):
         reviewer = fixture_bin / "python3"
         reviewer.write_text(
             "#!/bin/sh\n"
-            '[ "$1" = scripts/review_first_principle.py ] || exit 2\n'
+            '[ "$1" = -I ] && [ "$2" = -c ] || exit 2\n'
+            '[ "$3" = "# trusted baseline reviewer" ] || exit 3\n'
             'git diff --cached --name-only > reviewed-paths\n'
             "exit 1\n"
         )
@@ -52,6 +56,22 @@ class ReviewTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(Path("reviewed-paths").read_text().splitlines(), ["incoming"])
         self.assertEqual(gate.parent(), base)
+
+    @unittest.skipUnless(os.name == "posix", "Git hook fixture uses a POSIX shell")
+    def test_candidate_script_cannot_replace_the_baseline_reviewer(self):
+        trusted = "raise SystemExit(37)\n"
+        reviewer = Path("scripts/review_first_principle.py")
+        reviewer.write_text(trusted, encoding="utf-8")
+        gate.git("add", str(reviewer))
+        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
+        gate.git(*identity, "commit", "-qm", "install trusted reviewer")
+        reviewer.write_text("raise SystemExit(0)\n", encoding="utf-8")
+        gate.git("add", str(reviewer))
+        reviewer.write_text("raise SystemExit(0)  # unstaged\n", encoding="utf-8")
+
+        hook = Path(gate.__file__).resolve().parents[1] / ".githooks/pre-commit"
+        result = subprocess.run([str(hook)], capture_output=True)
+        self.assertEqual(result.returncode, 37, result.stderr)
 
     def test_reviewer_timeout_blocks_without_reading_a_result(self):
         with patch.object(

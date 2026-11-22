@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python3 scripts/review_first_principle.py
+exec "$(dirname "$0")/pre-commit"
