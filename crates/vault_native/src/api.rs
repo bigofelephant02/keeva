@@ -3863,6 +3863,33 @@ mod tests {
     }
 
     #[test]
+    fn recycle_save_failures_require_the_original_accepted_operation() {
+        use super::{BridgeRecycleFailureAction as Action, recycle_failure_action};
+
+        for accepted in [false, true] {
+            for code in ["core_10", "core_11", "save_grant_unconfirmed"] {
+                assert!(matches!(recycle_failure_action(accepted, false, code.into()), Action::Stop));
+            }
+            assert!(matches!(
+                recycle_failure_action(accepted, true, "save_scope_unavailable".into()),
+                Action::Stop
+            ));
+            assert!(matches!(
+                recycle_failure_action(accepted, false, "external_modification".into()),
+                Action::ResolveConflict
+            ));
+        }
+        assert!(matches!(
+            recycle_failure_action(false, false, "save_scope_unavailable".into()),
+            Action::RetryOperation
+        ));
+        assert!(matches!(
+            recycle_failure_action(true, false, "save_scope_unavailable".into()),
+            Action::RetrySave
+        ));
+    }
+
+    #[test]
     fn recycle_planning_discards_cancelled_or_late_restore_destinations() {
         use super::{BridgeRecycleAction, BridgeRecyclePlanError, BridgeRecycleRestoreChoice};
         use std::cell::Cell;
