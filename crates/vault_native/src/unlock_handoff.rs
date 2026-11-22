@@ -570,6 +570,24 @@ fn editing_revision(
     })
 }
 
+async fn editing_revision_after_cleanup<F: std::future::Future<Output = bool>>(
+    session: &BridgeEditingSessionIdentity,
+    current: impl Fn() -> F,
+) -> Result<u64, BridgeEditingAuthorizationError> {
+    use BridgeEditingAuthorizationError as Error;
+    let scope = BridgeAttachmentRetirementScope {
+        host: session.host,
+        session: session.session,
+        epoch: session.epoch,
+    };
+    let cleanup = crate::attachment_handoff::retry(scope).await;
+    if !current().await {
+        return Err(Error::StaleEpoch);
+    }
+    cleanup.map_err(|_| Error::StorageUnavailable)?;
+    editing_revision(session)
+}
+
 pub(crate) async fn selected_editing<S, SF, A, AF, C, CF, L, LF>(
     selection: Option<String>, session: Option<BridgeEditingSessionIdentity>, expected_revision: Option<u64>,
     select: S, adopt: A, close: C, current: L,
@@ -588,19 +606,10 @@ where
     if !current().await {
         return Err(Error::StaleEpoch);
     }
-    if let Some(session) = session.as_ref() {
-        let scope = BridgeAttachmentRetirementScope {
-            host: session.host,
-            session: session.session,
-            epoch: session.epoch,
-        };
-        let cleanup = crate::attachment_handoff::retry(scope).await;
-        if !current().await {
-            return Err(Error::StaleEpoch);
-        }
-        cleanup.map_err(|_| Error::StorageUnavailable)?;
-    }
-    let revision = session.as_ref().map(editing_revision).transpose()?;
+    let revision = match session.as_ref() {
+        Some(session) => Some(editing_revision_after_cleanup(session, &current).await?),
+        None => None,
+    };
     if expected_revision.is_some() && expected_revision != revision {
         return Err(Error::Conflict);
     }
@@ -665,17 +674,7 @@ pub(crate) async fn document_editing(
     if !editable || source == 0 || !current().await {
         return Err(Error::StaleEpoch);
     }
-    let scope = BridgeAttachmentRetirementScope {
-        host: session.host,
-        session: session.session,
-        epoch: session.epoch,
-    };
-    let cleanup = crate::attachment_handoff::retry(scope).await;
-    if !current().await {
-        return Err(Error::StaleEpoch);
-    }
-    cleanup.map_err(|_| Error::StorageUnavailable)?;
-    let revision = editing_revision(&session)?;
+    let revision = editing_revision_after_cleanup(&session, &current).await?;
     let registration = open()
         .await
         .filter(|value| *value != 0)
