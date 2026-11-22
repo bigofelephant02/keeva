@@ -501,39 +501,36 @@ where
     F: FnOnce(Option<String>) -> RF,
     RF: std::future::Future<Output = Option<Entry>>,
 {
-    let expected = if releases_grants {
-        Some(
-            crate::app_preferences::wait_for_observation(identify())
-                .await
-                .flatten()
-                .ok_or(Error::StorageUnavailable)?,
-        )
-    } else {
-        None
-    };
+    let expected = crate::app_preferences::wait_for_observation(identify())
+        .await
+        .ok_or(Error::StorageUnavailable)?;
+    let grant_reference = expected.as_deref().filter(|_| releases_grants);
+    if releases_grants && grant_reference.is_none() {
+        return Err(Error::StorageUnavailable);
+    }
 
-    let _grant = expected.as_deref().map(|reference| lock_grant(directory, reference)).transpose()?;
+    let _grant = grant_reference.map(|reference| lock_grant(directory, reference)).transpose()?;
     // Reject a damaged current index before obtaining another system grant.
     read(directory, None)?;
-    if let Some(reference) = expected.as_deref() {
+    if let Some(reference) = grant_reference {
         stage_grant(directory, reference)?;
     }
 
-    let mut entry = retain(expected.clone()).await.ok_or(Error::StorageUnavailable)?;
+    let mut entry = retain(grant_reference.map(str::to_owned)).await.ok_or(Error::StorageUnavailable)?;
     if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
         // Journal an unexpected receipt without touching a reference still used by history.
-        stage_grant(directory, &entry.reference)?;
+        if releases_grants {
+            stage_grant(directory, &entry.reference)?;
+        }
         return Err(Error::Conflict);
     }
     if format.is_some() {
         entry.format = format;
     }
     remember_with_cleanup(directory, entry.clone(), releases_grants)?;
-    match recorded(&entry) {
-        // The record is durable. Retirement only prevents future title updates.
-        Ok(()) | Err(Error::InvalidHandle | Error::StaleEpoch) => Ok(entry),
-        Err(error) => Err(error),
-    }
+    // Title binding is optional metadata. Its failure cannot undo the record.
+    let _ = recorded(&entry);
+    Ok(entry)
 }
 
 #[cfg(test)]

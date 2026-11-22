@@ -2924,8 +2924,10 @@ pub async fn remember_recent_vault_with_grant(
         || async {
             if let Some(reference) = source.as_ref().and_then(|source| source.reference.as_ref()) {
                 Some(reference.clone())
-            } else {
+            } else if releases_grants {
                 identify().await
+            } else {
+                None
             }
         },
         retain,
@@ -2933,9 +2935,6 @@ pub async fn remember_recent_vault_with_grant(
         format,
         |entry| {
             let Some(source) = source.as_ref() else { return Ok(()); };
-            if source.reference.as_ref().is_some_and(|reference| reference != &entry.reference) {
-                return Err(BridgeReadError::Conflict);
-            }
             super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)
         },
     )
