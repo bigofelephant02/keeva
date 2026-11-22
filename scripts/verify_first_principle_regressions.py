@@ -74,6 +74,9 @@ def validate(matrix, root):
             if phase == "retirement_retry" and case.startswith("-") and case[1:].strip():
                 continue
             kind, _, selector = case.partition(":")
+            if phase in PHASES and kind in ("W", "M"):
+                yield f"{group}.{phase}: place host-only cases in the windows or macos list"
+                continue
             if kind == "F":
                 file, separator, label = selector.partition("#")
                 source = flutter_root / file

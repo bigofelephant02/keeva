@@ -73,6 +73,15 @@ class RegressionGateTest(unittest.TestCase):
         for name in ("attachments", "create.late", "save_reopen", "quick_unlock", "detail_actions.cancel"):
             self.assertTrue(any(name in error for error in errors), errors)
 
+    def test_host_only_case_cannot_replace_a_required_baseline_phase(self):
+        matrix = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))
+        matrix["open_recent"]["late"] = matrix["open_recent"]["windows"][0]
+        matrix["quick_unlock"]["failure"] = matrix["quick_unlock"]["macos"][0]
+        errors = list(validate(matrix, ROOT))
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(any("open_recent.late" in error for error in errors))
+        self.assertTrue(any("quick_unlock.failure" in error for error in errors))
+
     def test_skipped_flutter_case_does_not_count_as_executed(self):
         root = ROOT / "apps/desktop"
         case = "F:synthetic_test.dart#exact test"
