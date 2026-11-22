@@ -74,7 +74,7 @@
 
 ### 按需执行的机械检查
 
-准备仓库固定 Rust 工具链、FVM，并在 `apps/desktop` 执行 `fvm flutter pub get --enforce-lockfile` 后，运行 `python3 scripts/verify_first_principle.py`。入口依次运行源码边界、回归清单一致性、两类门禁自身的正反例以及当前主机适用的完整行为回归。任一阶段失败立即退出，不将清单一致性等同于行为通过。Foundation 也调用此完整入口，因此同样需要先准备 Flutter 依赖。单独使用回归脚本的 `--check` 仅检查清单。
+准备仓库固定 Rust 工具链、FVM，并在 `apps/desktop` 执行 `fvm flutter pub get --enforce-lockfile` 后，运行 `python3 scripts/verify_first_principle.py`。入口检查源码边界和回归清单，运行源码检查、回归验证、提交钩子及完整入口的自测，然后运行当前主机适用的行为回归。提交钩子自测使用固定审查回执。任一阶段失败立即退出。Foundation 也调用此入口，因此同样需要先准备 Flutter 依赖。单独使用回归脚本的 `--check` 仅检查清单。
 
 ### 提交前 AI 审查
 

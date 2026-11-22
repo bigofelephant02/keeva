@@ -18,6 +18,7 @@ def main():
         ("source gate positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_check_first_principle.py"]),
         ("regression gate positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_verify_first_principle_regressions.py"]),
         ("submission hook positive/negative cases", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_review_first_principle.py"]),
+        ("complete gate failure propagation", ["-m", "unittest", "discover", "-s", "scripts", "-p", "test_verify_first_principle.py"]),
         ("host-applicable workflow regressions", ["scripts/verify_first_principle_regressions.py"]),
     )
     for label, arguments in stages:
