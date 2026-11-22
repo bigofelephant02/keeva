@@ -58,6 +58,8 @@ cancel = "F:protected_clipboard_test.dart#clearing the platform clipboard revoke
 late = "R:typed_website::tests::lifecycle_before_and_after_read_never_invokes_callback"
 retirement_retry = "F:protected_clipboard_test.dart#failed clipboard withdrawal revokes the pending copy and can be retried"
 shared = [
+    "R:api::tests::typed_entry_detail_preserves_metadata_without_reading_values_and_is_host_bound",
+    "R:api::tests::typed_entry_detail_rejects_inflight_results_after_lock_and_shutdown",
     "R:typed_history_reads::tests::typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disclosure",
     "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
     "R:autofill::tests::expired_or_replaced_browser_target_cannot_disclose_credentials",

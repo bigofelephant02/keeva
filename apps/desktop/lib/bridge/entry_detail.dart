@@ -25,9 +25,6 @@ Future<frb.BridgeEntryDetail> readEntryDetail(
   BridgeUnlockState session,
   String entryID,
 ) async {
-  if (entryID.isEmpty || utf8.encode(entryID).length > 256) {
-    throw PlatformException(code: 'invalidArgument', message: '请选择有效的条目');
-  }
   try {
     final detail = await frb.queryEntryDetail(
       hostHandle: BigInt.from(session.host),
@@ -68,6 +65,7 @@ Future<frb.BridgeEntryDetail> readEntryDetail(
         frb.BridgeReadError.staleEpoch => '密码库已锁定，请重新解锁',
         frb.BridgeReadError.conflict => '条目已改变，请重新选择',
         frb.BridgeReadError.notFound => '条目已不存在，请重新选择',
+        frb.BridgeReadError.invalidArgument => '请选择有效的条目',
         frb.BridgeReadError.resourceLimit => '条目内容超出可处理范围',
         _ => '无法读取条目，请重新打开密码库',
       },
