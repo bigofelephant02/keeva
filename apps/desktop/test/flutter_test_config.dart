@@ -2235,7 +2235,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<frb.BridgeEditingAuthorization> crateApiAuthorizeVaultEditing({
     required BigInt hostHandle,
     required BigInt sourceHandle,
@@ -2278,7 +2277,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  @override
   Future<void> crateApiConfirmEditingAuthorization({
     required BigInt hostHandle,
     required BigInt sourceHandle,
@@ -2288,7 +2286,6 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt writer,
     required BigInt authority,
   }) async {}
-  @override
   Future<void> crateApiAbandonEditingAuthorization({
     required BigInt hostHandle,
     required BigInt sessionHandle,

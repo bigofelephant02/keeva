@@ -7,7 +7,7 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `acknowledge`, `adjacent_page_offsets`, `authentication_is_current`, `authorize_vault_editing`, `begin_unlock_workflow`, `begin`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_structural_history`, `queue`, `release_one`, `release_reference`, `retry`, `revalidate_recycle_plan`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
@@ -971,60 +971,6 @@ Future<void> abandonRecoveryUnlock({
   sessionHandle: sessionHandle,
   epoch: epoch,
   writer: writer,
-);
-
-Future<BridgeEditingAuthorization> authorizeVaultEditing({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt expectedRevision,
-  BigInt? previousWriter,
-  BigInt? previousAuthority,
-}) => RustLib.instance.api.crateApiAuthorizeVaultEditing(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  expectedRevision: expectedRevision,
-  previousWriter: previousWriter,
-  previousAuthority: previousAuthority,
-);
-
-Future<void> confirmEditingAuthorization({
-  required BigInt hostHandle,
-  required BigInt sourceHandle,
-  required BigInt registration,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-  required BigInt authority,
-}) => RustLib.instance.api.crateApiConfirmEditingAuthorization(
-  hostHandle: hostHandle,
-  sourceHandle: sourceHandle,
-  registration: registration,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-  authority: authority,
-);
-
-Future<void> abandonEditingAuthorization({
-  required BigInt hostHandle,
-  required BigInt sessionHandle,
-  required BigInt epoch,
-  required BigInt writer,
-  required BigInt authority,
-  required bool reusedWriter,
-}) => RustLib.instance.api.crateApiAbandonEditingAuthorization(
-  hostHandle: hostHandle,
-  sessionHandle: sessionHandle,
-  epoch: epoch,
-  writer: writer,
-  authority: authority,
-  reusedWriter: reusedWriter,
 );
 
 /// Decide how to proceed from a verified recovery disposition. A failed

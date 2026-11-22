@@ -5532,7 +5532,7 @@ pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuth
     }
 }
 #[allow(clippy::too_many_arguments)]
-pub fn authorize_vault_editing(
+pub(crate) fn authorize_vault_editing(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
@@ -5599,7 +5599,7 @@ pub fn authorize_vault_editing(
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
-pub fn confirm_editing_authorization(
+pub(crate) fn confirm_editing_authorization(
     host_handle: u64,
     source_handle: u64,
     registration: u64,
@@ -5654,7 +5654,7 @@ pub fn confirm_editing_authorization(
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
-pub fn abandon_editing_authorization(
+pub(crate) fn abandon_editing_authorization(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
