@@ -558,6 +558,32 @@ pub unsafe extern "C" fn kl_backup_selection_recover(
 }
 
 /// # Safety
+/// State and synchronous callback context must remain live, and ticket must
+/// be writable. Readback must adopt the exact committed reference.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_reserve_change(
+    state: *mut std::ffi::c_void,
+    readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
+    context: *mut std::ffi::c_void,
+    ticket: *mut u64,
+) -> u32 {
+    guard(|| {
+        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
+            .ok_or(Status::InvalidArgument)?;
+        let readback = readback.ok_or(Status::InvalidArgument)?;
+        if ticket.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let reserved = state.reserve_change(|initial| match unsafe { readback(context, initial) } {
+            0 => Ok(()),
+            _ => Err(Status::CommitUncertain),
+        })?;
+        unsafe { ticket.write(reserved) };
+        Ok(())
+    })
+}
+
+/// # Safety
 /// State, the synchronous callback context and writable generation must stay live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_selection_acquire_checked(

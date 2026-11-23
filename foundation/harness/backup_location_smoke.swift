@@ -140,7 +140,16 @@ struct BackupLocationSmoke {
                 try check(issue.status == KL_COMMIT_UNCERTAIN)
             }
             try check(!selection.canChange && !selection.snapshot().available)
+            do {
+                _ = try selection.beginChange()
+                throw ProbeError.failed
+            } catch let issue as NativeCoreFailure {
+                try check(issue.status == KL_COMMIT_UNCERTAIN)
+            }
             interrupted.allowReadback()
+            let recovered = try selection.beginChange()
+            try check(!selection.canChange)
+            selection.cancelChange(recovered)
             try check(selection.snapshot().path == alternate.path && selection.canChange)
             try check(selection.currentGeneration != old)
         }

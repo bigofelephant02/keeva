@@ -339,6 +339,9 @@ uint32_t kl_backup_selection_finish_change(void *state, uint64_t ticket,
  * A failed readback keeps the selection unavailable and is safe to retry. */
 typedef uint32_t (*KlBackupSelectionReadback)(void *context, bool initial_import);
 uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback readback, void *context);
+/* Reconcile uncertainty before admitting a change. On failure ticket is untouched. */
+uint32_t kl_backup_selection_reserve_change(void *state, KlBackupSelectionReadback readback,
+    void *context, uint64_t *ticket);
 /* Acquire a lease only after the committed selection was read. A failed
  * observation retires the provisional lease and leaves it unavailable. */
 uint32_t kl_backup_selection_acquire_checked(void *state, uint64_t expected, bool only_when_idle,

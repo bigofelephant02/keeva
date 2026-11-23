@@ -70,14 +70,12 @@ fn reference(state: &SelectionState, app: &Path) -> Result<Vec<u8>, Status> {
         Err(error) => Err(error),
     }
 }
-fn reconcile(state: &SelectionState, app: &Path) -> Result<(), Status> {
-    state.recover(|initial| {
-        if initial {
-            open_reference(app).map(drop)
-        } else {
-            backup_location::load_committed(app).map(drop)
-        }
-    })
+fn readback(app: &Path, initial: bool) -> Result<(), Status> {
+    if initial {
+        open_reference(app).map(drop)
+    } else {
+        backup_location::load_committed(app).map(drop)
+    }
 }
 fn open_reference(app: &Path) -> Result<Vec<u8>, Status> {
     backup_location::open(app, || Ok(Vec::new()))
@@ -97,7 +95,7 @@ fn root(
 pub(crate) fn snapshot(backend: &impl DestinationBackend, app: &Path) -> Result<Location, Status> {
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let state = state(backend, app)?;
-    reconcile(&state, app)?;
+    state.recover(|initial| readback(app, initial))?;
     let (lease, reference) = state.lease_with_reference(|| reference(&state, app))?;
     let selected = root(backend, app, &reference)?;
     lease.check()?;
@@ -123,8 +121,7 @@ where
 {
     let _application = backend.pin(app).map_err(|_| Status::StorageUnavailable)?;
     let selection = state(backend, app)?;
-    reconcile(&selection, app)?;
-    let change = selection.begin_change()?;
+    let change = selection.begin_change_with_readback(|initial| readback(app, initial))?;
     // Persist the implicit default before asking for a replacement. Later
     // readback of a change must find an actual record, never infer a fallback.
     match backup_location::load_for_selection(app, &selection) {
@@ -161,7 +158,7 @@ pub(crate) fn ensure(
 ) -> Result<(), Status> {
     let _application = backend.pin(app).map_err(|_| Status::BackupFailed)?;
     let state = state(backend, app).map_err(|_| Status::BackupFailed)?;
-    reconcile(&state, app).map_err(|_| Status::BackupFailed)?;
+    state.recover(|initial| readback(app, initial)).map_err(|_| Status::BackupFailed)?;
     let (lease, reference) = state.lease_with_reference(|| reference(&state, app))
         .map_err(|_| Status::BackupFailed)?;
     let selected = root(backend, app, &reference).map_err(|_| Status::BackupFailed)?;

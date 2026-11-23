@@ -278,6 +278,14 @@ impl SelectionState {
         result
     }
 
+    pub(crate) fn reserve_change(
+        &self,
+        readback: impl FnOnce(bool) -> Result<(), Status>,
+    ) -> Result<u64, Status> {
+        self.recover(readback)?;
+        self.transition(1, 0, 0).map(|(ticket, _)| ticket)
+    }
+
     /// Reconcile the authoritative reference before leasing or replacing it.
     /// While the readback is unconfirmed, an old platform grant stays unusable.
     pub(crate) fn recover(
@@ -666,8 +674,15 @@ pub(crate) struct SelectionChange {
 }
 #[cfg(any(windows, test))]
 impl SelectionState {
+    #[cfg(test)]
     pub(crate) fn begin_change(self: &std::sync::Arc<Self>) -> Result<SelectionChange, Status> {
-        let (generation, _) = self.transition(1, 0, 0)?;
+        self.begin_change_with_readback(|_| Err(Status::CommitUncertain))
+    }
+    pub(crate) fn begin_change_with_readback(
+        self: &std::sync::Arc<Self>,
+        readback: impl FnOnce(bool) -> Result<(), Status>,
+    ) -> Result<SelectionChange, Status> {
+        let generation = self.reserve_change(readback)?;
         Ok(SelectionChange {
             state: self.clone(),
             generation,

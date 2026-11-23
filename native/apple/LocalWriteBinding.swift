@@ -395,26 +395,35 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     private func checkGeneration(_ expected: UInt64) throws {
         _ = try transition(UInt32(KL_BACKUP_SELECTION_CHECK), expected: expected)
     }
+    private static let readback: KlBackupSelectionReadback = { raw, initial in
+        guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+        let current = Unmanaged<NativeBackupLocationSelection>.fromOpaque(raw).takeUnretainedValue()
+        do {
+            let stored = try initial ? current.store.load() : current.store.loadCommitted()
+            let selected = stored.map(NativeBackupLocationSelection.decode) ?? .appDefault
+            if case .invalidExternal = selected { return UInt32(KL_INVALID_ARGUMENT) }
+            current.selection = selected
+            return UInt32(KL_OK)
+        } catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
+    }
+
     func beginChange() throws -> UInt64 {
-        try recoverCommittedLocation()
-        return try transition(UInt32(KL_BACKUP_SELECTION_BEGIN_CHANGE)).generation
+        guard let state else { throw FileAccessFailure.unavailable }
+        mutex.lock(); defer { mutex.unlock() }
+        var ticket: UInt64 = 0
+        let status = withExtendedLifetime(self) {
+            kl_backup_selection_reserve_change(
+                state, Self.readback, Unmanaged.passUnretained(self).toOpaque(), &ticket)
+        }
+        try checkStatus(status)
+        return ticket
     }
 
     private func recoverCommittedLocation() throws {
         guard let state else { throw FileAccessFailure.unavailable }
         mutex.lock(); defer { mutex.unlock() }
         let status = withExtendedLifetime(self) {
-            kl_backup_selection_recover(state, { raw, initial in
-                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
-                let current = Unmanaged<NativeBackupLocationSelection>.fromOpaque(raw).takeUnretainedValue()
-                do {
-                    let stored = try initial ? current.store.load() : current.store.loadCommitted()
-                    let selected = stored.map(NativeBackupLocationSelection.decode) ?? .appDefault
-                    if case .invalidExternal = selected { return UInt32(KL_INVALID_ARGUMENT) }
-                    current.selection = selected
-                    return UInt32(KL_OK)
-                } catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
-            }, Unmanaged.passUnretained(self).toOpaque())
+            kl_backup_selection_recover(state, Self.readback, Unmanaged.passUnretained(self).toOpaque())
         }
         try checkStatus(status)
     }
