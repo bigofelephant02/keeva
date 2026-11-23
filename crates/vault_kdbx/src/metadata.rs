@@ -23,34 +23,6 @@ pub(super) fn settings(document: &KdbxDocument) -> Result<VaultSettings, CoreErr
 }
 
 #[cfg(feature = "local-write")]
-pub(super) fn validate(edit: &VaultMetadataEdit<'_>) -> Result<(), CoreError> {
-    if edit.name.is_none()
-        && edit.history_max_items.is_none()
-        && edit.history_max_size.is_none()
-        && edit.recycle_bin_enabled.is_none()
-    {
-        return Err(CoreError::InvalidArgument);
-    }
-    if edit.name.is_some_and(|name| {
-        vault_domain::input_policy::vault_name(name) != vault_domain::input_policy::Check::Valid
-    }) {
-        return Err(CoreError::InvalidArgument);
-    }
-    for value in [edit.history_max_items, edit.history_max_size]
-        .into_iter()
-        .flatten()
-    {
-        vault_domain::input_policy::validate_history_limit(value)?;
-    }
-    if (edit.history_max_items.is_some() || edit.history_max_size.is_some())
-        && !edit.confirm_history_pruning
-    {
-        return Err(CoreError::InvalidArgument);
-    }
-    Ok(())
-}
-
-#[cfg(feature = "local-write")]
 pub(super) fn prune_charge(document: &KdbxDocument) -> Result<usize, CoreError> {
     let mut count = 0usize;
     let mut scratch = 0;
@@ -69,7 +41,7 @@ pub(super) fn prune_charge(document: &KdbxDocument) -> Result<usize, CoreError> 
 
 #[cfg(feature = "local-write")]
 pub(super) fn apply(database: &mut Database, edit: VaultMetadataEdit<'_>) -> Result<(), CoreError> {
-    validate(&edit)?;
+    edit.validate()?;
     let now = keepass::db::Times::now();
     let mut changed = false;
     if let Some(name) = edit.name
@@ -99,7 +71,7 @@ pub(super) fn apply(database: &mut Database, edit: VaultMetadataEdit<'_>) -> Res
     if changed {
         database.meta.settings_changed = Some(now);
     }
-    if edit.history_max_items.is_some() || edit.history_max_size.is_some() {
+    if edit.changes_history_limits() {
         let mut entries = Vec::with_capacity(database.iter_all_entries().count());
         entries.extend(database.iter_all_entries().map(|entry| entry.id()));
         for id in entries {

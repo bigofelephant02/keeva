@@ -272,6 +272,25 @@ pub struct VaultMetadataEdit<'a> {
     pub confirm_history_pruning: bool,
 }
 
+impl VaultMetadataEdit<'_> {
+    pub fn changes_history_limits(&self) -> bool {
+        self.history_max_items.is_some() || self.history_max_size.is_some()
+    }
+
+    pub fn validate(&self) -> Result<(), CoreError> {
+        if self.name.is_none() && !self.changes_history_limits() && self.recycle_bin_enabled.is_none()
+            || self.name.is_some_and(|name| input_policy::vault_name(name) != input_policy::Check::Valid)
+            || self.changes_history_limits() && !self.confirm_history_pruning
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        for value in [self.history_max_items, self.history_max_size].into_iter().flatten() {
+            input_policy::validate_history_limit(value)?;
+        }
+        Ok(())
+    }
+}
+
 pub const MAX_BATCH_MUTATIONS: usize = 100;
 
 pub struct MoveTarget<'a> {

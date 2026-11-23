@@ -410,7 +410,7 @@ fn stage_model_capturing_creation(
     };
     let (target, input_bytes) = match &mutation {
         VaultMutation::EditMetadata { edit, .. } => {
-            metadata::validate(edit)?;
+            edit.validate()?;
             (document.database.root().id(), edit.name.map_or(0, str::len))
         }
 
@@ -569,7 +569,7 @@ fn stage_model_capturing_creation(
     };
     let history_scratch = match &mutation {
         VaultMutation::EditMetadata { edit, .. }
-            if edit.history_max_items.is_some() || edit.history_max_size.is_some() =>
+            if edit.changes_history_limits() =>
         {
             metadata::prune_charge(document)?
         }

@@ -103,38 +103,20 @@ pub(crate) fn mutate_metadata_typed(
     input: &BridgeVaultMetadataMutation,
     policy: &BridgeSafeSavePolicy,
 ) -> Result<SaveStatus, Status> {
-    if input.name.is_none()
-        && input.history_max_items.is_none()
-        && input.history_max_size.is_none()
-        && input.recycle_bin_enabled.is_none()
-    {
-        return Err(Status::InvalidArgument);
-    }
-    if input
-        .name
-        .as_deref()
-        .is_some_and(|name| !crate::interaction_policy::valid_vault_name(name))
-    {
-        return Err(Status::InvalidArgument);
-    }
-    let high_risk = input.history_max_items.is_some() || input.history_max_size.is_some();
-    if high_risk && !input.confirm_history_pruning {
-        return Err(Status::InvalidArgument);
-    }
+    let edit = vault_domain::VaultMetadataEdit {
+        name: input.name.as_deref(),
+        history_max_items: input.history_max_items,
+        history_max_size: input.history_max_size,
+        recycle_bin_enabled: input.recycle_bin_enabled,
+        confirm_history_pruning: input.confirm_history_pruning,
+    };
+    edit.validate()?;
+    let high_risk = edit.changes_history_limits();
     perform(
         request,
         expected_revision,
         policy,
-        VaultMutation::EditMetadata {
-            revision: expected_revision,
-            edit: vault_domain::VaultMetadataEdit {
-                name: input.name.as_deref(),
-                history_max_items: input.history_max_items,
-                history_max_size: input.history_max_size,
-                recycle_bin_enabled: input.recycle_bin_enabled,
-                confirm_history_pruning: input.confirm_history_pruning,
-            },
-        },
+        VaultMutation::EditMetadata { revision: expected_revision, edit },
         high_risk,
     )
 }

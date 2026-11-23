@@ -59,7 +59,14 @@ fn compare(current: BridgeVaultSettings, input: &BridgeVaultSettingsInput) -> Pl
     let recycle_bin_enabled = input
         .recycle_bin_enabled
         .filter(|value| Some(*value) != current.recycle_bin_enabled);
-    let history_changed = history_max_items.is_some() || history_max_size.is_some();
+    let edit = vault_domain::VaultMetadataEdit {
+        name: name_changed.then_some(input.name.as_str()),
+        history_max_items,
+        history_max_size,
+        recycle_bin_enabled,
+        confirm_history_pruning: false,
+    };
+    let history_changed = edit.changes_history_limits();
     if !name_changed && !history_changed && recycle_bin_enabled.is_none() {
         return Plan::Unchanged;
     }
