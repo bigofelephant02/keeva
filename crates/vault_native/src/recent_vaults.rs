@@ -562,7 +562,7 @@ pub(crate) async fn remember_with_grant<I, IF, F, RF>(
     intent: &RememberIntent,
 ) -> Result<Entry, Error>
 where
-    I: Fn() -> IF,
+    I: FnOnce() -> IF,
     IF: std::future::Future<Output = Option<String>>,
     F: FnOnce(Option<String>) -> RF,
     RF: std::future::Future<Output = Option<Entry>>,
@@ -576,6 +576,9 @@ where
     }
 
     let _grant = grant_reference.map(|reference| lock_grant(directory, reference)).transpose()?;
+    if let Some(reference) = expected.as_deref() {
+        intent.check(reference)?;
+    }
     // Reject a damaged current index before obtaining another system grant.
     read(directory, None)?;
     if let Some(reference) = grant_reference {
@@ -612,7 +615,7 @@ mod tests {
         recorded: impl FnOnce(&Entry) -> Result<(), Error>,
     ) -> Result<Entry, Error>
     where
-        I: Fn() -> IF,
+        I: FnOnce() -> IF,
         IF: Future<Output = Option<String>>,
         F: FnOnce(Option<String>) -> RF,
         RF: Future<Output = Option<Entry>>,
@@ -661,6 +664,38 @@ mod tests {
         assert_eq!(load(directory).unwrap().unwrap().entries[0].filename, "Fresh.kdbx");
     }
 
+    #[test]
+    fn removal_during_reference_observation_skips_system_grant_retention() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::future::Ready;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        remember_with_cleanup(directory, entry("removed", "Old.kdbx"), true).unwrap();
+        let (started, entered) = oneshot::channel();
+        let (reply, observed) = oneshot::channel();
+        let saving = remember_with_grant(
+            directory,
+            || async move {
+                started.send(()).unwrap();
+                observed.await.unwrap()
+            },
+            |_| -> Ready<Option<Entry>> { panic!("a revoked request cannot retain a grant") },
+            true,
+            None,
+            |_| panic!("a revoked request cannot publish title metadata"),
+        );
+        let removing = async {
+            entered.await.unwrap();
+            remove(directory, "removed", true).unwrap();
+            reply.send(Some("removed".to_owned())).unwrap();
+        };
+        let (result, ()) = block_on(async { join!(saving, removing) });
+        assert!(matches!(result, Err(Error::StaleEpoch)));
+        let index = load(directory).unwrap().unwrap();
+        assert!(index.entries.is_empty());
+        assert_eq!(index.retired, ["removed"]);
+    }
 
     #[test]
     fn historical_formats_preserve_order_and_refuse_incomplete_android_import() {

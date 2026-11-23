@@ -14,6 +14,7 @@ shared = [
     "R:recent_vaults::tests::missing_legacy_reply_does_not_hide_a_concurrent_recent_commit",
     "R:recent_vaults::tests::records_grant_retirement_with_removal_and_cancels_it_on_retain",
     "R:recent_vaults::tests::removing_a_recent_reference_rejects_only_the_older_matching_write",
+    "R:recent_vaults::tests::removal_during_reference_observation_skips_system_grant_retention",
     "R:recent_vaults::tests::a_pending_reference_observation_does_not_own_the_grant_queue",
     "R:recent_vaults::tests::mismatched_retention_retires_only_references_without_a_live_record",
     "R:api::tests::interrupted_reload_preserves_the_owned_and_returned_references",
