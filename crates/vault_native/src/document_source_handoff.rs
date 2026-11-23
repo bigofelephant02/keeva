@@ -570,7 +570,9 @@ impl WindowLock {
         self.interrupted = false;
     }
 
-    pub(crate) fn operation_epoch(&self) -> u64 { self.authentication_epoch }
+    pub(crate) fn close_epoch(&self) -> Option<u64> {
+        (!self.pending).then_some(self.authentication_epoch)
+    }
 
     pub(crate) fn interrupted(&self) -> bool { self.interrupted }
     pub(crate) fn permits_authentication(&self) -> bool { !self.pending && !self.interrupted }

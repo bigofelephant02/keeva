@@ -117,6 +117,7 @@ shared = [
     "R:api::window_close_preparation_requires_the_document_retirement_receipt",
     "R:api::window_close_cannot_retire_a_reopened_selection_with_the_same_name",
     "R:api::window_close_checks_rust_epoch_before_saving_and_retiring",
+    "R:api::window_close_does_not_start_while_rust_lock_is_pending",
     "R:document_source_handoff::tests::cancelled_withdrawal_retries_only_effects_without_receipts",
     "R:typed_unlock::tests::recovery_inspection_cannot_publish_a_superseded_window_lock",
     "R:typed_unlock::tests::window_lock_events_choose_effects_and_reject_superseded_tickets",

@@ -8195,9 +8195,11 @@ pub async fn prepare_window_close(
     retire_document: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
-    let epoch = window.lock_state().operation_epoch();
+    let Some(epoch) = window.lock_state().close_epoch() else {
+        return Ok(false);
+    };
     let current = || async {
-        is_current().await && window.lock_state().operation_epoch() == epoch
+        is_current().await && window.lock_state().close_epoch() == Some(epoch)
     };
     if !current().await {
         return Ok(false);
@@ -8321,6 +8323,25 @@ fn window_close_checks_rust_epoch_before_saving_and_retiring() {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn window_close_does_not_start_while_rust_lock_is_pending() {
+    use std::future::ready;
+
+    let window = BridgeWindowSelection::new();
+    window.begin_lock_event(BridgeWindowLockEvent::Manual).unwrap().unwrap();
+    let approved = futures::executor::block_on(prepare_window_close(
+        &window,
+        None,
+        false,
+        || panic!("a pending lock must finish before settling a close"),
+        || panic!("a pending lock must finish before saving"),
+        || panic!("a pending lock owns the retirement"),
+        || Box::pin(ready(true)),
+    ));
+    assert!(matches!(approved, Ok(false)));
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn run_save_conflict_exit(
     window: &BridgeWindowSelection,
@@ -8393,7 +8414,7 @@ impl BridgeWindowSelection {
     fn complete_close(&self, epoch: u64, retired: bool) -> Result<bool, BridgeReadError> {
         let mut selection = self.state.lock().unwrap_or_else(|error| error.into_inner());
         let mut lock = self.lock_state();
-        if lock.operation_epoch() != epoch {
+        if lock.close_epoch() != Some(epoch) {
             return Ok(false);
         }
         if !retired {
