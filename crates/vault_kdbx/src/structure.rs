@@ -112,10 +112,13 @@ pub(super) fn validate_entry_move(
     destination: GroupId,
 ) -> Result<(), CoreError> {
     let parent = database.entry(id).ok_or(CoreError::NotFound)?.parent().id();
-    if parent == destination {
-        return Err(CoreError::InvalidArgument);
-    }
-    recycle::check_move(database, parent, destination)
+    vault_domain::validate_move(
+        vault_domain::MoveSource::Entry { parent: Some(parent) },
+        destination,
+        recycle::is_recycled(database, parent),
+        recycle::is_recycled(database, destination),
+        false,
+    )
 }
 
 pub(super) fn validate_group_move(
@@ -124,12 +127,13 @@ pub(super) fn validate_group_move(
     destination: GroupId,
 ) -> Result<(), CoreError> {
     let source = database.group(id).ok_or(CoreError::NotFound)?;
-    if source.parent().is_none_or(|parent| parent.id() == destination)
-        || recycle::under(database, destination, id)
-    {
-        return Err(CoreError::InvalidArgument);
-    }
-    recycle::check_move(database, id, destination)
+    vault_domain::validate_move(
+        vault_domain::MoveSource::Group { parent: source.parent().map(|parent| parent.id()) },
+        destination,
+        recycle::is_recycled(database, id),
+        recycle::is_recycled(database, destination),
+        recycle::under(database, destination, id),
+    )
 }
 
 #[cfg(feature = "local-write")]

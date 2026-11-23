@@ -2364,10 +2364,21 @@ pub fn entry_move_targets(
     current_group: Option<String>,
     groups: Vec<BridgeMoveGroup>,
 ) -> Vec<String> {
+    let current_group = current_group.as_deref();
+    let source_recycled = groups.iter().any(|group| {
+        current_group == Some(group.id.as_str()) && (group.recycled || group.recycle_bin)
+    });
     groups
         .into_iter()
         .filter(|group| {
-            !group.recycled && !group.recycle_bin && Some(&group.id) != current_group.as_ref()
+            vault_domain::validate_move(
+                vault_domain::MoveSource::Entry { parent: current_group },
+                group.id.as_str(),
+                source_recycled,
+                group.recycled || group.recycle_bin,
+                false,
+            )
+            .is_ok()
         })
         .map(|group| group.id)
         .collect()
@@ -2383,15 +2394,9 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
     let Some(source) = groups.get(id.as_str()) else {
         return Vec::new();
     };
-    if source.parent.is_none() || source.recycled || source.recycle_bin {
-        return Vec::new();
-    }
     let mut valid = HashMap::new();
     let mut targets = Vec::new();
     for target in groups.values() {
-        if target.recycled || target.recycle_bin || source.parent.as_ref() == Some(&target.id) {
-            continue;
-        }
         let mut path = HashSet::new();
         let mut next = target.id.as_str();
         let allowed = loop {
@@ -2413,7 +2418,15 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
             }
         };
         valid.extend(path.into_iter().map(|node| (node, allowed)));
-        if allowed {
+        if vault_domain::validate_move(
+            vault_domain::MoveSource::Group { parent: source.parent.as_deref() },
+            target.id.as_str(),
+            source.recycled || source.recycle_bin,
+            target.recycled || target.recycle_bin,
+            !allowed,
+        )
+        .is_ok()
+        {
             targets.push(target.id.clone())
         }
     }
@@ -2427,6 +2440,7 @@ fn projected_group_move_targets_reject_protected_sources_and_destination_ancesto
         [
             ("root", None, false, false),
             ("source", Some("root"), false, false),
+            ("child", Some("source"), false, false),
             ("valid", Some("root"), false, false),
             ("recycle", Some("root"), false, true),
             ("recycled", Some("recycle"), true, false),
@@ -2445,6 +2459,10 @@ fn projected_group_move_targets_reject_protected_sources_and_destination_ancesto
         assert!(group_move_targets(source.into(), groups()).is_empty());
     }
     assert_eq!(group_move_targets("source".into(), groups()), ["valid"]);
+    assert!(entry_move_targets(Some("recycled".into()), groups()).is_empty());
+    let targets = entry_move_targets(Some("source".into()), groups());
+    assert!(targets.iter().any(|id| id == "valid"));
+    assert!(!targets.iter().any(|id| id == "source" || id == "recycle"));
 }
 
 pub fn mutate_group(

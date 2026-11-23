@@ -41,12 +41,10 @@ pub(super) fn check_move(
     source_group: GroupId,
     destination: GroupId,
 ) -> Result<(), CoreError> {
-    if bin(database).is_some_and(|bin| {
-        under(database, source_group, bin) || under(database, destination, bin)
-    }) {
-        return Err(CoreError::InvalidArgument);
-    }
-    Ok(())
+    vault_domain::validate_move_recycle_boundary(
+        is_recycled(database, source_group),
+        is_recycled(database, destination),
+    )
 }
 
 fn nonempty_bin(database: &Database) -> Result<GroupId, CoreError> {

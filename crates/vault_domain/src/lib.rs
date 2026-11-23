@@ -280,6 +280,39 @@ pub struct MoveTarget<'a> {
     pub group: bool,
 }
 
+/// Facts about a move from either a document or its same-revision projection.
+pub enum MoveSource<T> {
+    Entry { parent: Option<T> },
+    Group { parent: Option<T> },
+}
+
+pub fn validate_move<T: Eq>(
+    source: MoveSource<T>,
+    destination: T,
+    source_recycled: bool,
+    destination_recycled: bool,
+    destination_ancestry_blocked: bool,
+) -> Result<(), CoreError> {
+    let parent = match source {
+        MoveSource::Group { parent: None } => return Err(CoreError::InvalidArgument),
+        MoveSource::Entry { parent } | MoveSource::Group { parent } => parent,
+    };
+    if parent.as_ref() == Some(&destination) || destination_ancestry_blocked {
+        return Err(CoreError::InvalidArgument);
+    }
+    validate_move_recycle_boundary(source_recycled, destination_recycled)
+}
+
+pub fn validate_move_recycle_boundary(
+    source_recycled: bool,
+    destination_recycled: bool,
+) -> Result<(), CoreError> {
+    if source_recycled || destination_recycled {
+        return Err(CoreError::InvalidArgument);
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
 pub struct RecycleRemoval<'a> {
     pub id: &'a str,
