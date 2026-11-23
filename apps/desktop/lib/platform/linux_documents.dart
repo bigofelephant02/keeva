@@ -13,10 +13,14 @@ class LinuxDocumentFiles
     implements
         DocumentFiles,
         DocumentRecoveryAccess,
+        DocumentRecoveryCleanupAccess,
         DocumentRestoreAccess,
         DocumentEditingAccess,
         VaultFileReferenceAccess {
   const LinuxDocumentFiles();
+
+  @override
+  DocumentRestoreScopeAccess get cleanupAccess => this;
 
   static const _channel = MethodChannel('dev.keeplune/linux-documents');
   String _name(String path) => File(path).uri.pathSegments.last;
