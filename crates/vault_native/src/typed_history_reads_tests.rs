@@ -1330,6 +1330,18 @@ fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disc
     let mut zeroized = read("Password", 0).unwrap();
     zeroize::Zeroize::zeroize(&mut zeroized);
     assert!(zeroized.value.is_empty());
+
+    let host = f.host.clone();
+    let token = f.token;
+    AFTER_QUERY.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            host.lock(token.handle).unwrap();
+        }));
+    });
+    assert!(matches!(
+        read("Oversized", 0),
+        Err(BridgeReadError::Locked | BridgeReadError::StaleEpoch)
+    ));
 }
 
 #[test]

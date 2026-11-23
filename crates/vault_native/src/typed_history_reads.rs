@@ -77,13 +77,13 @@ impl Read {
             Some(index) => self.host.history_field(self.token, id, index, self.expected, name),
             None => self.host.field_value(self.token, id, name),
         }?;
-        if value.value.len() > MAX_FIELD_VALUE_BYTES {
-            return Err(BridgeReadError::ResourceLimit);
-        }
         if value.epoch != self.token.epoch {
             return Err(BridgeReadError::StaleEpoch);
         }
         self.finish(value.revision)?;
+        if value.value.len() > MAX_FIELD_VALUE_BYTES {
+            return Err(BridgeReadError::ResourceLimit);
+        }
         Ok(value)
     }
 }
