@@ -55,6 +55,7 @@ shared = [
     "R:creation_flow::tests::creation_form_closed_during_retirement_never_requests_a_new_destination",
     "R:creation_flow::tests::closed_creation_form_discards_late_prepare_and_failure_results",
     "R:creation_flow::tests::invalid_new_vault_input_never_requests_a_destination",
+    "R:creation_flow::tests::revoked_destination_failure_uses_the_shared_withdrawal_result",
 ]
 
 [unlock_editing]
@@ -77,6 +78,8 @@ shared = [
     "R:typed_unlock::tests::editing_authorization_stops_before_selecting_or_releases_the_late_scope",
     "R:typed_unlock::tests::revoked_document_editing_open_only_releases_a_returned_registration",
     "R:typed_unlock::tests::missing_editing_grant_after_native_lock_is_revoked_in_both_routes",
+    "F:editing_authorization_test.dart#Rust revocation takes precedence over a late panel failure",
+    "F:recovery_state_test.dart#revoked recovery request keeps the Rust stale result",
 ]
 
 [quick_unlock]
@@ -266,6 +269,7 @@ late = "R:save::tests::lock_revoke_close_and_lock_all_reject_late_publication_an
 retirement_retry = "R:typed_unlock::tests::next_save_retries_only_the_previous_scope_before_borrowing_another_writer"
 shared = [
     "R:typed_unlock::tests::normal_save_reports_known_and_late_source_conflicts_without_publishing",
+    "R:typed_unlock::tests::save_scope_failure_cannot_hide_a_new_core_conflict",
     "R:typed_unlock::tests::clean_submitted_save_cannot_complete_after_lock_during_observation",
     "R:typed_unlock::tests::conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation",
     "R:typed_unlock::tests::fallback_conflict_exit_cannot_retire_after_lock_during_confirmation",
