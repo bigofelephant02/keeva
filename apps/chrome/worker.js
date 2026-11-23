@@ -166,21 +166,25 @@ async function begin() {
     const tab = await activeTab();
     if (current !== pending) return { status: "targetChanged" };
     if (tab?.id === undefined) return { status: "targetUnavailable" };
+    const url = tab.url ? new URL(tab.url) : null;
+    const origin = url?.protocol === "https:" ? url.origin : undefined;
+    pending.origin = origin;
     pending.tabId = tab.id;
     pending.windowId = tab.windowId;
     const target = await inspect(pending);
     if (current !== pending) return { status: "targetChanged" };
-    if (!target) return { status: "targetUnavailable" };
+    if (!target) return { status: "targetUnavailable", origin };
     pending.port = chrome.runtime.connectNative(host);
     const offer = await exchange(pending, { action: "prepare", ...target });
     if (current !== pending) return { status: "targetChanged" };
-    if (offer.status !== "offer") return offer;
-    if (offer.candidates.length === 0) return { status: "noMatch" };
+    if (pending.revision !== target.revision) return { status: "targetChanged", origin };
+    if (offer.status !== "offer") return { ...offer, origin: target.origin };
+    if (offer.candidates.length === 0) return { status: "noMatch", origin: target.origin };
     pending.target = target;
     pending.request = offer.request;
-    return { status: "offer", request: offer.request, candidates: offer.candidates };
+    return { status: "offer", request: offer.request, candidates: offer.candidates, origin: target.origin };
   } catch {
-    return { status: current === pending ? "unavailable" : "targetChanged" };
+    return { status: current === pending ? "unavailable" : "targetChanged", origin: pending.origin };
   } finally {
     if (!pending.request) retire(pending);
   }
@@ -218,7 +222,8 @@ async function choose(request, choice) {
     })().catch(() => ({ status: "unavailable" }));
     return await pending.write;
   } catch {
-    return { status: "targetChanged" };
+    return { status: current === pending && pending.revision === target.revision
+      ? "unavailable" : "targetChanged" };
   } finally {
     retire(pending);
   }

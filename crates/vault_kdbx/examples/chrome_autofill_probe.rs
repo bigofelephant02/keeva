@@ -121,6 +121,7 @@ mod macos {
 
     fn write_fixture(
         origin: &str,
+        single: bool,
         output: &mut impl Write,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut database = Database::new();
@@ -142,6 +143,9 @@ mod macos {
                 "https://other.invalid/login".into(),
             ),
         ] {
+            if single && username == "synthetic-second" {
+                continue;
+            }
             let mut root = database.root_mut();
             let mut entry = root.add_entry();
             entry.set_unprotected(fields::TITLE, title);
@@ -155,16 +159,24 @@ mod macos {
 
     impl Session {
         fn new(origin: &str) -> Result<Self, Box<dyn std::error::Error>> {
-            let mut encrypted = Vec::new();
-            write_fixture(origin, &mut encrypted)?;
             let host = CoreHost::default();
-            let token = host.unlock(&KdbxCodec, &encrypted, "synthetic-only")?;
+            let token = Self::unlock(&host, origin, false)?;
             Ok(Self {
                 host,
                 token,
                 consumptions: 0,
                 deliveries: 0,
             })
+        }
+
+        fn unlock(
+            host: &CoreHost,
+            origin: &str,
+            single: bool,
+        ) -> Result<vault_application::SessionToken, Box<dyn std::error::Error>> {
+            let mut encrypted = Vec::new();
+            write_fixture(origin, single, &mut encrypted)?;
+            Ok(host.unlock(&KdbxCodec, &encrypted, "synthetic-only")?)
         }
 
         fn respond(
@@ -297,11 +309,16 @@ mod macos {
 
         println!("ready");
         for command in io::stdin().lock().lines() {
-            let session = session.lock().map_err(|_| "session unavailable")?;
+            let mut session = session.lock().map_err(|_| "session unavailable")?;
             match command?.as_str() {
                 "lock" => {
                     session.host.lock_sessions()?;
                     println!("locked");
+                }
+                command @ ("unlock" | "switch") => {
+                    session.host.lock_sessions()?;
+                    session.token = Session::unlock(&session.host, origin, command == "switch")?;
+                    println!("unlocked");
                 }
                 "count" => println!("count {} {}", session.consumptions, session.deliveries),
                 _ => return Err("unknown probe control command".into()),
@@ -338,7 +355,7 @@ mod macos {
                     .write(true)
                     .create_new(true)
                     .open(path)?;
-                write_fixture(origin, &mut file)
+                write_fixture(origin, false, &mut file)
             }
             [mode, socket, origin] if mode == "core" => run_core(Path::new(socket), origin),
             [mode, socket, allowed, caller] if mode == "relay" => {

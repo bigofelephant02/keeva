@@ -217,6 +217,12 @@ async function verify() {
 
   async function offer() {
     await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+    const popup = await until(async () => (await targets()).find((target) =>
+      target.url === extensionOrigin + "choose.html"), "the account popup");
+    const popupSession = await attach(popup.targetId);
+    const state = await until(() => evaluate(popupSession, 'document.querySelector("#status")?.dataset.state'),
+      "the popup status");
+    assert.equal(state, "offer");
     return until(() => evaluate(workerSession, "current?.request"), "the account offer");
   }
   function select(request, choice = 0) {
@@ -251,10 +257,17 @@ async function verify() {
     target.url === extensionOrigin + "choose.html"), "the account popup");
   const popupSession = await attach(popup.targetId);
   assert.equal(await evaluate(popupSession, 'document.querySelectorAll("button").length'), 2);
-  await evaluate(popupSession, 'document.querySelectorAll("button")[1].click()');
-  await until(() => evaluate(popupSession, 'document.querySelector("#status").dataset.state === "filled"'),
+  assert.equal(await evaluate(popupSession, 'document.querySelector("#site").textContent'), origin);
+  const selected = await evaluate(popupSession, `(() => {
+    const button = document.querySelectorAll("#accounts button")[1];
+    const username = button.querySelector(".username").textContent;
+    button.focus();
+    button.click();
+    return username;
+  })()`);
+  await until(() => evaluate(popupSession, 'document.querySelector("#status")?.dataset.state === "filled"'),
     "successful fill feedback");
-  assert.ok(await evaluate(tab, `["synthetic-first", "synthetic-second"].includes(document.querySelector("#user").value)
+  assert.ok(await evaluate(tab, `document.querySelector("#user").value === ${JSON.stringify(selected)}
     && document.querySelector("#password").value === document.querySelector("#user").value + "-fixture-password"`));
   await count("count 1 1");
   assert.deepEqual(await select(filledRequest), { status: "noRequest" });
@@ -352,6 +365,39 @@ async function verify() {
   await count("count 7 3");
   assert.ok(await empty());
   console.log("PASS Core lock rejected the old request and Chrome fields stayed empty");
+  if (core) {
+    assert.equal(await control("unlock"), "unlocked");
+    const staleVault = await offer();
+    assert.equal(await control("switch"), "unlocked");
+    const rejected = await select(staleVault);
+    assert.equal(rejected.status, "denied");
+    assert.ok(await empty());
+    console.log("PASS switching synthetic vaults rejected the previous request");
+
+    await offer();
+    const singlePopup = await until(async () => (await targets()).find((target) =>
+      target.url === extensionOrigin + "choose.html"), "the single account popup");
+    const single = await attach(singlePopup.targetId);
+    assert.equal(await evaluate(single, 'document.querySelector("#accounts button").textContent'), "填充");
+    assert.equal(await evaluate(single, 'document.activeElement.className'), "fill");
+    await evaluate(single, 'document.querySelector("#accounts button").click()');
+    await until(() => evaluate(single, 'document.querySelector("#status")?.dataset.state === "filled"'),
+      "single account fill");
+    assert.ok(await evaluate(tab, `document.querySelector("#user").value === "synthetic-first"
+      && document.querySelector("#password").value === document.querySelector("#user").value + "-fixture-password"`));
+    console.log("PASS the single account button filled both fields");
+  }
+
+  await evaluate(tab, 'document.querySelector("form").remove()');
+  await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+  const noFormPopup = await until(async () => (await targets()).find((target) =>
+    target.url === extensionOrigin + "choose.html"), "the no-form popup");
+  const noForm = await attach(noFormPopup.targetId);
+  await until(() => evaluate(noForm, 'document.querySelector("#status")?.dataset.state === "targetUnavailable"'),
+    "the missing login form message");
+  assert.equal(await evaluate(noForm, 'document.querySelectorAll("#accounts button").length'), 0);
+  console.log("PASS a page without a login form offered no fill action");
+
   console.log(version.product);
   if (release) {
     await resume("Quit the verification Release normally, then type continue");

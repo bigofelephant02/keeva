@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light dark;
+  font: 14px system-ui, sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+
+body { width: 320px; margin: 0; }
+header, main { padding: 14px 16px; }
+header { border-bottom: 1px solid color-mix(in srgb, CanvasText 15%, Canvas); }
+#site, .username { opacity: .78; overflow-wrap: anywhere; }
+#site { margin-top: 4px; }
+#status { margin: 0; }
+#accounts:not(:empty) { display: grid; gap: 8px; margin-top: 10px; }
+
+.account, .fill {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, CanvasText 18%, Canvas);
+  border-radius: 8px;
+  background: color-mix(in srgb, CanvasText 5%, Canvas);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+button { cursor: pointer; }
+button:hover { background: color-mix(in srgb, Highlight 15%, Canvas); }
+button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+.title, .username { display: block; }
+.title { font-weight: 600; }
+.username { margin-top: 2px; }
+.fill { background: Highlight; color: HighlightText; text-align: center; }
+.fill:hover { background: color-mix(in srgb, Highlight 85%, CanvasText); }
