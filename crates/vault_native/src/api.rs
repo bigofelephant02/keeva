@@ -6334,6 +6334,7 @@ pub fn configure_vault_quick_unlock(
     operation: u64,
     enabled: bool,
     authenticator_available: bool,
+    presentation: Option<String>,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
     #[cfg(any(
         all(unix, feature = "local-product"),
@@ -6367,7 +6368,7 @@ pub fn configure_vault_quick_unlock(
             operation,
             state,
         );
-        let failure = match action(host_handle, source_handle, session_handle, epoch, operation) {
+        let failure = match action(host_handle, source_handle, session_handle, epoch, operation, presentation.as_deref()) {
             Ok(state) if state.enabled == enabled => return Ok(state),
             Err(
                 error @ (Error::Cancelled
@@ -6397,6 +6398,7 @@ pub fn configure_vault_quick_unlock(
             operation,
             enabled,
             authenticator_available,
+            presentation,
         );
         Err(BridgeQuickUnlockError::Unavailable)
     }

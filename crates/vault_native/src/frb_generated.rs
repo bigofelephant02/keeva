@@ -4390,6 +4390,7 @@ fn wire__crate__api__configure_vault_quick_unlock_impl(
             let api_operation = <u64>::sse_decode(&mut deserializer);
             let api_enabled = <bool>::sse_decode(&mut deserializer);
             let api_authenticator_available = <bool>::sse_decode(&mut deserializer);
+            let api_presentation = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::BridgeQuickUnlockError>((move || {
@@ -4401,6 +4402,7 @@ fn wire__crate__api__configure_vault_quick_unlock_impl(
                         api_operation,
                         api_enabled,
                         api_authenticator_available,
+                        api_presentation,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())

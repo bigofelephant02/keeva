@@ -632,6 +632,7 @@ abstract class RustLibApi extends BaseApi {
     required BigInt operation,
     required bool enabled,
     required bool authenticatorAvailable,
+    String? presentation,
   });
 
   Future<BridgeAppPreferences> crateApiConfirmPreferencesSave({
@@ -5384,6 +5385,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required BigInt operation,
     required bool enabled,
     required bool authenticatorAvailable,
+    String? presentation,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -5396,6 +5398,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_64(operation, serializer);
           sse_encode_bool(enabled, serializer);
           sse_encode_bool(authenticatorAvailable, serializer);
+          sse_encode_opt_String(presentation, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -5416,6 +5419,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           operation,
           enabled,
           authenticatorAvailable,
+          presentation,
         ],
         apiImpl: this,
       ),
@@ -5433,6 +5437,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "operation",
           "enabled",
           "authenticatorAvailable",
+          "presentation",
         ],
       );
 

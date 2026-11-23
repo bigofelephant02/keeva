@@ -76,6 +76,7 @@ Future<frb.BridgeQuickUnlockState> configureQuickUnlock({
   required BridgeUnlockState session,
   required bool enabled,
   required int operation,
+  String? presentation,
   required bool Function() isCurrent,
 }) async {
   _current(isCurrent);
@@ -91,6 +92,7 @@ Future<frb.BridgeQuickUnlockState> configureQuickUnlock({
       operation: BigInt.from(operation),
       enabled: enabled,
       authenticatorAvailable: context.available,
+      presentation: presentation,
     );
     _current(isCurrent);
     return state;

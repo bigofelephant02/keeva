@@ -185,6 +185,7 @@ struct Operation {
     owner: u64,
     source: u64,
     ticket: u64,
+    presentation: Option<String>,
     host: Arc<CoreHost>,
     workspace: Arc<QuickSourceWorkspace>,
     port: Arc<SourceKeychain>,
@@ -225,10 +226,11 @@ fn check_start(
     Ok(previous.cloned())
 }
 
-fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> {
+fn start(owner: u64, source: u64, ticket: u64, presentation: Option<&str>) -> Result<Arc<Operation>, Error> {
     if ticket == 0 {
         return Err(Error::InvalidArgument);
     }
+    crate::settings_flow::with_live_window(presentation, || Ok(()))?;
     let key = (owner, source);
     let previous = {
         let all = operations().lock().map_err(|_| Error::Internal)?;
@@ -249,6 +251,7 @@ fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> 
         owner,
         source,
         ticket,
+        presentation: presentation.map(str::to_owned),
         host,
         workspace,
         port,
@@ -266,6 +269,7 @@ fn start(owner: u64, source: u64, ticket: u64) -> Result<Arc<Operation>, Error> 
     Ok(op)
 }
 fn current(op: &Operation) -> Result<(), Error> {
+    crate::settings_flow::with_live_window(op.presentation.as_deref(), || Ok(()))?;
     let state = op.state.lock().map_err(|_| Error::Internal)?;
     if state.cancelled {
         return Err(Error::Cancelled);
@@ -338,6 +342,30 @@ pub(crate) fn cancel(owner: u64, source: u64, ticket: u64) -> Result<(), Error> 
     };
     abort(&op).map_err(|_| Error::Uncertain)
 }
+pub(crate) fn cancel_window_prompt(presentation: &str) {
+    let ports = operations()
+        .lock()
+        .map(|all| {
+            all.values()
+                .filter(|op| op.presentation.as_deref() == Some(presentation))
+                .filter_map(|op| {
+                    let mut state = op.state.lock().ok()?;
+                    if state.done || state.committing_disable {
+                        return None;
+                    }
+                    state.cancelled = true;
+                    Some(op.port.clone())
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    // Window visibility is already revoked. Keep system calls outside both
+    // registries; the worker withdraws its own enrollment and journals cleanup.
+    for port in ports {
+        port.cancel();
+    }
+}
+
 pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
     let removed = if let Ok(mut all) = operations().lock() {
         if let Ok(mut cancelled) = cancelled().lock() {
@@ -385,10 +413,11 @@ pub(crate) fn enable(
     session: u64,
     epoch: u64,
     ticket: u64,
+    presentation: Option<&str>,
 ) -> Result<View, Error> {
     #[cfg(test)]
     ENABLE_STAGE.with(|stage| stage.set("start"));
-    let op = start(owner, source, ticket)?;
+    let op = start(owner, source, ticket, presentation)?;
     let result = (|| {
         current(&op)?;
         let token = SessionToken {
@@ -441,7 +470,9 @@ pub(crate) fn enable(
         current(&op)?;
         #[cfg(test)]
         ENABLE_STAGE.with(|stage| stage.set("configure"));
-        op.host.configuration_enable(request).map_err(error)?;
+        crate::settings_flow::with_live_window(op.presentation.as_deref(), || {
+            op.host.configuration_enable(request).map_err(error)
+        })?;
         #[cfg(test)]
         ENABLE_STAGE.with(|stage| stage.set("query"));
         let view = query(owner, source, Some(session), Some(epoch))?;
@@ -465,18 +496,20 @@ pub(crate) fn disable(
     session: u64,
     epoch: u64,
     ticket: u64,
+    presentation: Option<&str>,
 ) -> Result<View, Error> {
-    let op = start(owner, source, ticket)?;
+    let op = start(owner, source, ticket, presentation)?;
     let result = (|| {
         current(&op)?;
-        {
+        crate::settings_flow::with_live_window(op.presentation.as_deref(), || {
             let mut state = op.state.lock().map_err(|_| Error::Internal)?;
             if state.cancelled {
                 return Err(Error::Cancelled);
             }
-            // Once the transaction starts, only its durable result can settle it.
+            // Once admitted, only the durable result can settle the transaction.
             state.committing_disable = true;
-        }
+            Ok(())
+        })?;
         let token = SessionToken { handle: session, epoch };
         op.host.configuration_disable(source, token).map_err(error)?;
         let view = query(owner, source, Some(session), Some(epoch))?;
@@ -502,21 +535,30 @@ pub(crate) fn publish_configuration_result(
     if let Some(hook) = BEFORE_CONFIGURATION_RESULT.with(|hook| hook.borrow_mut().take()) {
         hook()?;
     }
-    crate::hosts().get(owner).map_err(error)?
-        .publish_session_metadata(token, None, || {
-            let all = operations().lock().map_err(|_| CoreError::Internal)?;
-            let op = all.get(&(owner, source))
-                .filter(|op| op.ticket == ticket)
-                .ok_or(CoreError::StaleEpoch)?;
-            let mut state = op.state.lock().map_err(|_| CoreError::Internal)?;
-            if state.cancelled {
-                return Err(CoreError::StaleEpoch);
-            }
-            state.done = true;
-            state.accepted = true;
-            Ok(view)
-        })
-        .map_err(error)
+    let op = operations().lock().map_err(|_| Error::Internal)?
+        .get(&(owner, source))
+        .filter(|op| op.ticket == ticket)
+        .cloned()
+        .ok_or(Error::StaleEpoch)?;
+    let committed_disable = op.state.lock().map_err(|_| Error::Internal)?.committing_disable;
+    let presentation = if committed_disable { None } else { op.presentation.as_deref() };
+    crate::settings_flow::with_live_window(presentation, || {
+        crate::hosts().get(owner).map_err(error)?
+            .publish_session_metadata(token, None, || {
+                let all = operations().lock().map_err(|_| CoreError::Internal)?;
+                let op = all.get(&(owner, source))
+                    .filter(|op| op.ticket == ticket)
+                    .ok_or(CoreError::StaleEpoch)?;
+                let mut state = op.state.lock().map_err(|_| CoreError::Internal)?;
+                if state.cancelled {
+                    return Err(CoreError::StaleEpoch);
+                }
+                state.done = true;
+                state.accepted = true;
+                Ok(view)
+            })
+            .map_err(error)
+    })
 }
 
 #[cfg(test)]
@@ -664,6 +706,11 @@ mod tests {
         );
         0
     }
+    thread_local! {
+        static AFTER_KEYCHAIN_READ: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
     unsafe extern "C" fn read(
         p: *mut c_void,
         op: *mut c_void,
@@ -693,6 +740,10 @@ mod tests {
         }
         if let Some(visit) = visit {
             unsafe { visit(ctx, payload.as_ptr(), payload.len() as u64) };
+        }
+        drop(items);
+        if let Some(hook) = AFTER_KEYCHAIN_READ.with(|hook| hook.borrow_mut().take()) {
+            hook();
         }
         0
     }
@@ -863,7 +914,7 @@ mod tests {
         let view = query(f.owner, f.source, Some(f.token.handle), Some(f.token.epoch))
             .unwrap_or_else(|_| panic!("synthetic query"));
         assert!(!view.enabled && view.can_enable);
-        let view = enable(f.owner, f.source, f.token.handle, f.token.epoch, 11)
+        let view = enable(f.owner, f.source, f.token.handle, f.token.epoch, 11, None)
             .unwrap_or_else(|_| panic!("synthetic enable"));
         assert!(view.enabled && !view.can_enable);
         f.host.lock_sessions().unwrap();
@@ -904,7 +955,7 @@ mod tests {
                 },
             )
             .unwrap();
-        let view = disable(f.owner, f.source, f.token.handle, f.token.epoch, 12)
+        let view = disable(f.owner, f.source, f.token.handle, f.token.epoch, 12, None)
             .unwrap_or_else(|_| panic!("synthetic disable"));
         assert!(!view.enabled);
         f.token = f
@@ -919,7 +970,7 @@ mod tests {
             )
             .unwrap();
         assert!(
-            enable(f.owner, f.source, f.token.handle, f.token.epoch, 13)
+            enable(f.owner, f.source, f.token.handle, f.token.epoch, 13, None)
                 .unwrap_or_else(|error| panic!(
                     "synthetic reenable failed: {error:?}; phase={}",
                     ENABLE_STAGE.with(|stage| stage.get())
@@ -932,7 +983,7 @@ mod tests {
                 .unwrap_or_else(|_| panic!("query after old cancel"))
                 .enabled
         );
-        disable(f.owner, f.source, f.token.handle, f.token.epoch, 14)
+        disable(f.owner, f.source, f.token.handle, f.token.epoch, 14, None)
             .unwrap_or_else(|_| panic!("synthetic final disable"));
     }
     #[test]
@@ -940,13 +991,13 @@ mod tests {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let f = Fixture::new();
         let (owner, source, token) = (f.owner, f.source, f.token);
-        assert!(enable(owner, source, token.handle, token.epoch, 31)
+        assert!(enable(owner, source, token.handle, token.epoch, 31, None)
             .unwrap()
             .enabled);
 
         cancel(owner, source, 32).unwrap();
         assert!(matches!(
-            disable(owner, source, token.handle, token.epoch, 32),
+            disable(owner, source, token.handle, token.epoch, 32, None),
             Err(Error::Cancelled)
         ));
         assert!(query(owner, source, Some(token.handle), Some(token.epoch))
@@ -959,7 +1010,7 @@ mod tests {
                 Ok(())
             })));
         });
-        let disabled = disable(owner, source, token.handle, token.epoch, 33).unwrap();
+        let disabled = disable(owner, source, token.handle, token.epoch, 33, None).unwrap();
         assert!(!disabled.enabled);
         assert!(!query(owner, source, Some(token.handle), Some(token.epoch))
             .unwrap()
@@ -971,7 +1022,7 @@ mod tests {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         let f = Fixture::new();
         let (owner, source, token) = (f.owner, f.source, f.token);
-        enable(owner, source, token.handle, token.epoch, 41).unwrap();
+        enable(owner, source, token.handle, token.epoch, 41, None).unwrap();
         let workspace = workspace::get(owner, source).unwrap();
 
         BEFORE_CONFIGURATION_RESULT.with(|hook| {
@@ -987,11 +1038,62 @@ mod tests {
         });
         assert!(matches!(
             crate::api::configure_vault_quick_unlock(
-                owner, source, token.handle, token.epoch, 42, false, true
+                owner, source, token.handle, token.epoch, 42, false, true, None
             ),
             Err(Error::StaleEpoch | Error::InvalidHandle | Error::Locked)
         ));
         assert!(!workspace.configuration().is_enabled(workspace.stable_identity()).unwrap());
+    }
+
+    #[test]
+    fn a_closed_settings_window_cannot_start_quick_unlock_configuration() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let old = "synthetic-quick-settings-old";
+        let new = "synthetic-quick-settings-new";
+        crate::settings_flow::preference_window(old, true).unwrap();
+        crate::settings_flow::preference_window(old, false).unwrap();
+        crate::settings_flow::preference_window(new, true).unwrap();
+        let stale = enable(f.owner, f.source, f.token.handle, f.token.epoch, 21, Some(old));
+        let current = enable(f.owner, f.source, f.token.handle, f.token.epoch, 22, Some(new));
+        crate::settings_flow::preference_window(new, false).unwrap();
+        assert!(matches!(stale, Err(Error::Cancelled)));
+        assert!(current.is_ok_and(|state| state.enabled));
+    }
+
+    #[test]
+    fn closing_settings_during_keychain_readback_does_not_enable_quick_unlock() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let window = "synthetic-quick-settings-readback";
+        crate::settings_flow::preference_window(window, true).unwrap();
+        AFTER_KEYCHAIN_READ.with(|hook| {
+            hook.replace(Some(Box::new(move || {
+                crate::settings_flow::preference_window(window, false).unwrap();
+            })));
+        });
+        let result = enable(f.owner, f.source, f.token.handle, f.token.epoch, 23, Some(window));
+        assert!(matches!(result, Err(Error::Cancelled)));
+        let view = query(f.owner, f.source, Some(f.token.handle), Some(f.token.epoch)).unwrap();
+        assert!(!view.enabled);
+    }
+
+    #[test]
+    fn closing_settings_before_enable_reply_withdraws_configuration() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let window = "synthetic-quick-settings-before-reply";
+        crate::settings_flow::preference_window(window, true).unwrap();
+        BEFORE_CONFIGURATION_RESULT.with(|hook| {
+            hook.replace(Some(Box::new(move || {
+                crate::settings_flow::preference_window(window, false).unwrap();
+                Ok(())
+            })));
+        });
+        let result = enable(f.owner, f.source, f.token.handle, f.token.epoch, 24, Some(window));
+        assert!(matches!(result, Err(Error::Cancelled)));
+        let view = query(f.owner, f.source, Some(f.token.handle), Some(f.token.epoch)).unwrap();
+        assert!(!view.enabled);
     }
 
     #[test]
@@ -1000,7 +1102,7 @@ mod tests {
         let f = Fixture::new();
         cancel(f.owner, f.source, 21).unwrap_or_else(|_| panic!("cancel queued"));
         assert!(matches!(
-            enable(f.owner, f.source, f.token.handle, f.token.epoch, 21),
+            enable(f.owner, f.source, f.token.handle, f.token.epoch, 21, None),
             Err(Error::Cancelled)
         ));
         assert!(
@@ -1021,11 +1123,11 @@ mod tests {
         assert_eq!(cancelled().lock().unwrap().get(&(owner, source)), Some(&256));
         for ticket in [1, 127, 256] {
             assert!(matches!(
-                enable(owner, source, token.handle, token.epoch, ticket),
+                enable(owner, source, token.handle, token.epoch, ticket, None),
                 Err(Error::Cancelled)
             ));
         }
-        let enabled = enable(owner, source, token.handle, token.epoch, 257).unwrap();
+        let enabled = enable(owner, source, token.handle, token.epoch, 257, None).unwrap();
         assert!(enabled.enabled);
         cancel(owner, source, 127).unwrap();
         assert!(query(owner, source, Some(token.handle), Some(token.epoch))

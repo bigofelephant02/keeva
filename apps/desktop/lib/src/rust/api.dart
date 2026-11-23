@@ -906,6 +906,7 @@ Future<BridgeQuickUnlockState> configureVaultQuickUnlock({
   required BigInt operation,
   required bool enabled,
   required bool authenticatorAvailable,
+  String? presentation,
 }) => RustLib.instance.api.crateApiConfigureVaultQuickUnlock(
   hostHandle: hostHandle,
   sourceHandle: sourceHandle,
@@ -914,6 +915,7 @@ Future<BridgeQuickUnlockState> configureVaultQuickUnlock({
   operation: operation,
   enabled: enabled,
   authenticatorAvailable: authenticatorAvailable,
+  presentation: presentation,
 );
 
 /// A cancellation retires this operation and supersedes older queued starts.

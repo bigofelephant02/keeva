@@ -403,6 +403,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         session: session,
         enabled: enabled,
         operation: intent,
+        presentation: presentation,
         isCurrent: valid,
       );
       if (!valid()) return;

@@ -98,6 +98,9 @@ shared = [
 macos = [
     "M:typed_quick::tests::typed_query_enable_quick_attempt_lost_reply_disable_and_old_cancel_are_real_backend",
     "M:typed_quick::tests::late_cancellation_does_not_change_committed_quick_unlock_disable",
+    "M:typed_quick::tests::a_closed_settings_window_cannot_start_quick_unlock_configuration",
+    "M:typed_quick::tests::closing_settings_during_keychain_readback_does_not_enable_quick_unlock",
+    "M:typed_quick::tests::closing_settings_before_enable_reply_withdraws_configuration",
     "M:typed_quick::tests::lock_rejects_recovered_disable_receipt_without_reverting_configuration",
 ]
 

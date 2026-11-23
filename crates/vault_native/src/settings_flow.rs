@@ -33,18 +33,47 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
     if presentation.is_empty() || presentation.len() > 128 {
         return Err(BridgeReadError::InvalidArgument);
     }
-    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-    let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
-    if visible && !matches {
-        *window = Some(PreferenceWindow {
-            presentation: presentation.into(),
-            pending: None,
-            backup_location: None,
-        });
-    } else if !visible && matches {
-        *window = None;
+    let retired = {
+        let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+        let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
+        if visible && !matches {
+            window.replace(PreferenceWindow {
+                presentation: presentation.into(),
+                pending: None,
+                backup_location: None,
+            })
+        } else if !visible && matches {
+            window.take()
+        } else {
+            None
+        }
+    };
+    #[cfg(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    ))]
+    if let Some(window) = retired {
+        crate::typed_quick::cancel_window_prompt(&window.presentation);
     }
+    #[cfg(not(any(
+        all(unix, feature = "local-product"),
+        all(windows, feature = "windows-local-write")
+    )))]
+    drop(retired);
     Ok(())
+}
+
+pub(crate) fn with_live_window<T>(
+    presentation: Option<&str>,
+    action: impl FnOnce() -> Result<T, crate::api::BridgeQuickUnlockError>,
+) -> Result<T, crate::api::BridgeQuickUnlockError> {
+    use crate::api::BridgeQuickUnlockError as Error;
+    let Some(presentation) = presentation else { return action(); };
+    let window = PREFERENCE_WINDOW.lock().map_err(|_| Error::Internal)?;
+    if !window.as_ref().is_some_and(|window| window.presentation == presentation) {
+        return Err(Error::Cancelled);
+    }
+    action()
 }
 
 pub(crate) fn begin_backup_location_write(
