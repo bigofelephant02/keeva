@@ -246,7 +246,10 @@ where
         }
         if flow.receipt().map_err(code)?.is_none() {
             vault_domain::input_policy::validate_vault_creation_input(title.trim(), password.len())
-                .map_err(|error| code(crate::creation_receipt::error(error.into())))?;
+                .map_err(|error| match error {
+                    vault_domain::CoreError::ResourceLimit => "core_9",
+                    _ => "core_1",
+                })?;
             let reply = open(flow.ticket.clone(), filename(&title)).await;
             if let Some(error) = reply.error {
                 return Err(error);
