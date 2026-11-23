@@ -4,6 +4,14 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAX_ENCODED: usize = 16 * 1024 * 1024;
 
+struct QrPayload(Zeroizing<Vec<u8>>);
+
+impl AsRef<[u8]> for QrPayload {
+    fn as_ref(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+}
+
 /// Input and output are borrowed for the call. The output is UTF-8 without a terminator.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_windows_decode_qr_image(
@@ -32,30 +40,17 @@ pub unsafe extern "C" fn kl_windows_decode_qr_image(
             .map_err(|_| Status::InvalidArgument)?
             .into_luma8();
         let mut decoder = quircs::Quirc::default();
-        let mut unique = None;
-        let mut ambiguous = false;
-        for code in decoder.identify(pixels.width() as usize, pixels.height() as usize, &pixels) {
-            let Some(code) = code.ok().and_then(|code| code.decode().ok()) else {
-                continue;
-            };
-            let payload = Zeroizing::new(code.payload);
-            if payload.is_empty() || std::str::from_utf8(&payload).is_err() {
-                continue;
-            }
-            match &unique {
-                Some(first) if first != &payload => {
-                    ambiguous = true;
-                    break;
-                }
-                None => unique = Some(payload),
-                _ => {}
-            }
-        }
+        let payload = super::typed_totp::unique_image_payload(
+            decoder.identify(pixels.width() as usize, pixels.height() as usize, &pixels)
+                .filter_map(|code| {
+                    let code = code.ok()?.decode().ok()?;
+                    let payload = Zeroizing::new(code.payload);
+                    (!payload.is_empty() && std::str::from_utf8(&payload).is_ok()).then_some(payload)
+                })
+                .map(QrPayload),
+        );
         pixels.as_mut().zeroize();
-        if ambiguous {
-            return Err(Status::InvalidArgument);
-        }
-        let payload = unique.ok_or(Status::NotFound)?;
+        let payload = payload?.0;
         if payload.len() > capacity {
             Err(Status::ResourceLimit)
         } else {

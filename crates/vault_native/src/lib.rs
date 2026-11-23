@@ -1777,6 +1777,31 @@ pub unsafe extern "C" fn kl_entry_totp(
         })
     })
 }
+/// Select one unambiguous decoded QR payload without copying it to the caller.
+///
+/// # Safety
+/// Input is a bounded JSON string array and must be readable. index must be
+/// writable and disjoint from the input. No index is written on failure.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_totp_image_payload_index(
+    candidates: *const u8,
+    len: usize,
+    index: *mut usize,
+) -> u32 {
+    guard(|| {
+        if index.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let raw = unsafe { bytes(candidates, len, 1024 * 1024)? };
+        let decoded = serde_json::from_slice::<Vec<String>>(raw)
+            .map(zeroize::Zeroizing::new)
+            .map_err(|_| Status::InvalidArgument)?;
+        typed_totp::unique_image_payload(decoded.iter().map(String::as_bytes))?;
+        unsafe { index.write(0) };
+        Ok(())
+    })
+}
+
 /// Validate an `otpauth://totp/` URI without exposing the secret or generating
 /// a code. Returns `{"valid":false}` for a malformed/unrecognized URI and
 /// `{"valid":true,algorithm,digits,period}` otherwise. No session is required.

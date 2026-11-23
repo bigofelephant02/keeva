@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import KeepluneNative
 import Vision
 import ImageIO
 import UniformTypeIdentifiers
@@ -43,9 +44,14 @@ final class NativeQRCodeImageReader {
         let request = VNDetectBarcodesRequest()
         request.symbologies = [.qr]
         try VNImageRequestHandler(data: data, options: [:]).perform([request])
-        let payloads = Set((request.results ?? []).compactMap { $0.payloadStringValue })
-        guard payloads.count == 1, let value = payloads.first, value.utf8.count <= 4096 else { return nil }
-        return value
+        let payloads = (request.results ?? []).compactMap { $0.payloadStringValue }
+        let encoded = try JSONEncoder().encode(payloads)
+        var selected = 0
+        let status = encoded.withUnsafeBytes { raw in
+            kl_totp_image_payload_index(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, &selected)
+        }
+        guard status == KL_OK, payloads.indices.contains(selected) else { return nil }
+        return payloads[selected]
     }
 
     private func publishQRCode(_ text: String?, _ result: @escaping FlutterResult) {

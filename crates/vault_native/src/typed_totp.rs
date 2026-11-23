@@ -23,6 +23,22 @@ pub(crate) fn validate(uri: &str) -> Result<Option<BridgeTotpMetadata>, BridgeRe
             period: config.period(),
         }))
 }
+/// The image reader reports all decoded text. Repeated detections of the same
+/// text are acceptable, but distinct candidates must be resolved by the user.
+pub(crate) fn unique_image_payload<T: AsRef<[u8]>>(
+    mut candidates: impl Iterator<Item = T>,
+) -> Result<T, crate::Status> {
+    use crate::Status;
+    let first = candidates.next().ok_or(Status::NotFound)?;
+    if candidates.any(|value| value.as_ref() != first.as_ref()) {
+        return Err(Status::InvalidArgument);
+    }
+    if first.as_ref().len() > MAX_TOTP_URI_BYTES {
+        return Err(Status::ResourceLimit);
+    }
+    Ok(first)
+}
+
 pub(crate) fn prepare_setup(input: &str) -> Result<Option<String>, BridgeReadError> {
     const PREFIX: &str = "otpauth://totp/Keelune?secret=";
     let input = input.trim();
