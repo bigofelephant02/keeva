@@ -18,27 +18,6 @@ class VaultNavigationLocation {
         id == null ? VaultNavigationSection.all : VaultNavigationSection.group,
         group: id,
       );
-
-  static VaultNavigationLocation? parse(Object? raw) {
-    if (raw is! Map) return null;
-    final section = VaultNavigationSection.values
-        .where((section) => section.name == raw['section'])
-        .firstOrNull;
-    if (section == null) return null;
-    final group = raw['group'];
-    if (section == VaultNavigationSection.group &&
-        (group is! String || group.isEmpty || group.length > 128))
-      return null;
-    return VaultNavigationLocation(
-      section,
-      group: section == VaultNavigationSection.group ? group as String : null,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-    'section': section.name,
-    if (group != null) 'group': group,
-  };
 }
 
 /// Load sidebar rows needed to display the candidate supplied by Rust.

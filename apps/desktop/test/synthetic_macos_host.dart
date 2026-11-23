@@ -152,8 +152,24 @@ class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
   }) => RustWorkspaceMetadata(() async => 'synthetic', legacy: coreChannel)
       .favoriteEntries(session, offset, query: query, order: order, descending: descending);
 
+  static VaultNavigationLocation? _decodeLocation(Object? raw) {
+    if (raw is! Map) return null;
+    final section = VaultNavigationSection.values
+        .where((section) => section.name == raw['section'])
+        .firstOrNull;
+    if (section == null) return null;
+    final group = raw['group'];
+    if (section == VaultNavigationSection.group &&
+        (group is! String || group.isEmpty || group.length > 128))
+      return null;
+    return VaultNavigationLocation(
+      section,
+      group: section == VaultNavigationSection.group ? group as String : null,
+    );
+  }
+
   Future<VaultNavigationLocation?> _readLocation(BridgeUnlockState session) async =>
-      VaultNavigationLocation.parse(await coreChannel.invokeMethod<Object>(
+      _decodeLocation(await coreChannel.invokeMethod<Object>(
         'navigationLocation', _scope(session),
       ));
 
@@ -174,7 +190,10 @@ class SyntheticWorkspaceMetadata implements EntryMetadataStore, VaultNavigationS
   Future<void> writeLocation(BridgeUnlockState session, VaultNavigationLocation location) async {
     await coreChannel.invokeMethod<Object>('rememberNavigation', {
       ..._scope(session),
-      'location': location.toMap(),
+      'location': {
+        'section': location.section.name,
+        if (location.group != null) 'group': location.group,
+      },
     });
   }
 }
