@@ -71,6 +71,14 @@
 
 上述路径已做源码复核并定位回归入口。此基线的回归和实机行为待验证。
 
+### 快速解锁补偿、历史读取与原生边界的源码复核
+
+以下调用链以 `438f86db` 为基线。
+
+- 关闭来源或锁库时，[快速解锁桥接](../../crates/vault_native/src/typed_quick.rs) 保留待撤销的原操作。补偿未能调度或失败时，[Rust 维护任务](../../crates/vault_native/src/protected_keychain/cold_recovery.rs) 重新领取原操作，[Rust 配置补偿](../../crates/vault_application/src/quick_unlock/configuration.rs) 核对原登记的来源、记录与所有权。合成回归覆盖未调度操作的回收。持久化补偿和系统钥匙串效果仍需运行验证。
+- [历史弹窗](../../apps/desktop/lib/history_dialog.dart) 通过 [Rust 字段策略](../../crates/vault_native/src/interaction_policy.rs) 决定是否要求显式查看。当前字段、历史、附件与草稿的 [Rust 读取桥接](../../crates/vault_native/src/typed_history_reads.rs) 对成功和失败结果复核文档版本与会话。合成回归分别覆盖超长字段显示与复制、附件超限后锁定和历史密码字段分类。
+- [源码门禁](../../scripts/check_first_principle.py) 检查 Flutter 平台消息入口、桥接层重新公开旧锁定方法，以及 Rust 和 C 重新引入退役锁定符号。[门禁正反例](../../scripts/test_check_first_principle.py) 覆盖平台适配层及现行接口的允许路径。本节记录源码依据，未执行回归或实机。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
@@ -86,6 +94,8 @@ Android SAF 的使用计数覆盖同一进程中各适配器的已选文件、�
 macOS 菜单命令从 [原生菜单](../../apps/desktop/macos/Runner/CommandAvailability.swift) 到 [Flutter 命令入口](../../apps/desktop/lib/application/workspace_native_commands.dart)，核对原窗口的来源、会话和条目操作标记。快捷解锁请求经 [窗口通道](../../apps/desktop/lib/platform/macos_services.dart) 转发。[macOS 系统锁定](../../apps/desktop/macos/Runner/CoreBridge.swift) 调用 Rust 作用域撤销，[Linux D-Bus 信号](../../apps/desktop/linux/runner/session_events.cc) 和 [Windows 系统消息](../../apps/desktop/windows/runner/flutter_window.cpp) 调用 [Rust 多主机系统锁定入口](../../crates/vault_native/src/lib.rs)。原生事件通道保留待送达的回执，[Flutter 共用接收器](../../apps/desktop/lib/platform/session_lock_events.dart) 解码并转发。撤销未确认使用 `vault_revocation_unconfirmed`。[合成 ABI 用例](../../foundation/harness/local_product_smoke.swift) 覆盖多主机撤销、剪贴板失败与原库重解锁。[macOS 合成通知用例](../../foundation/harness/system_lock_events_smoke.swift) 覆盖回执在订阅变更时的传递。系统事件仍需实机验证。
 
 Android 的[原生事件接线](../../apps/desktop/android/app/src/main/kotlin/dev/keeplune/keeplune/SystemLockEvents.kt) 在进程内监听页面熄屏事件，并在 Activity 恢复及停止时检查设备当前锁定和交互状态。可确认的系统状态经 [JNI](../../apps/desktop/android/app/src/main/cpp/content_bridge.cpp) 进入同一 Rust 撤销入口，再向 Flutter 发送回执。系统可能延后向缓存进程投递动态广播，后台熄屏再唤醒的回执时序须在真机核查。[Android 广播投递说明](https://developer.android.com/develop/background-work/background-tasks/broadcasts)
+
+Flutter 尚未接管关闭请求时，macOS [窗口接线](../../apps/desktop/macos/Runner/CoreBridge.swift) 和 Windows [启动窗口接线](../../apps/desktop/windows/runner/flutter_window.cpp) 调用同一个 [Rust 启动窗口关闭入口](../../crates/vault_native/src/source_departure.rs)。该入口拒绝冲突退出、已呈现工作区和已知来源或候选；Windows 还核对 Rust 主机清单。允许路径进入共享来源撤销并返回平台清理回执。[合成 ABI 用例](../../foundation/harness/local_product_smoke.swift) 覆盖空启动窗口及已呈现工作区的拒绝路径。
 
 ## macOS Chrome 自动填充
 
