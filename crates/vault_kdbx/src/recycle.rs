@@ -135,9 +135,13 @@ fn restore_target(
     destination: Option<&str>,
 ) -> Result<GroupId, CoreError> {
     let available = original.filter(|id| !under(database, *id, bin));
-    match (available, destination) {
-        (Some(id), None) => Ok(id),
-        (None, Some(destination)) => {
+    use vault_domain::{RecycleRestoreRoute, recycle_restore_route};
+    let route = recycle_restore_route(available.is_some(), destination.is_some())
+        .map_err(|_| CoreError::InvalidArgument)?;
+    match route {
+        RecycleRestoreRoute::Original => available.ok_or(CoreError::InvalidArgument),
+        RecycleRestoreRoute::Explicit => {
+            let destination = destination.ok_or(CoreError::InvalidArgument)?;
             let id = GroupId::from_uuid(
                 destination
                     .parse()
@@ -148,7 +152,7 @@ fn restore_target(
             }
             Ok(id)
         }
-        _ => Err(CoreError::InvalidArgument),
+        RecycleRestoreRoute::ChooseDestination => Err(CoreError::InvalidArgument),
     }
 }
 

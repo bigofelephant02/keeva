@@ -1,5 +1,5 @@
 use crate::{CoreHost, SessionToken};
-use vault_domain::{CoreError, RecycleOrigin};
+use vault_domain::{CoreError, RecycleOrigin, RecycleRestoreRoute, recycle_restore_route};
 
 /// Format-specific facts about a group, independent of any restore intent.
 pub struct RecycleGroupLocation {
@@ -96,13 +96,10 @@ impl CoreHost {
                     .and_then(|entry| entry.recycle_origin)
             }
             .ok_or(CoreError::NotFound)?;
-            match (origin.available, choice) {
-                (true, RestoreChoice::Unselected) => Ok(RestorePlan::Original(origin.path)),
-                (false, RestoreChoice::Unselected) => Ok(RestorePlan::ChooseDestination),
-                // The original has become available. Do not reinterpret an
-                // explicit choice for a different plan.
-                (true, _) => Err(CoreError::Conflict),
-                (false, choice) => {
+            match recycle_restore_route(origin.available, !matches!(choice, RestoreChoice::Unselected))? {
+                RecycleRestoreRoute::Original => Ok(RestorePlan::Original(origin.path)),
+                RecycleRestoreRoute::ChooseDestination => Ok(RestorePlan::ChooseDestination),
+                RecycleRestoreRoute::Explicit => {
                     let destination = match choice {
                         RestoreChoice::Group(id) => Some(id),
                         RestoreChoice::Root => None,

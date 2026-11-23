@@ -313,6 +313,25 @@ pub fn validate_move_recycle_boundary(
     Ok(())
 }
 
+pub enum RecycleRestoreRoute {
+    Original,
+    ChooseDestination,
+    Explicit,
+}
+
+pub fn recycle_restore_route(
+    original_available: bool,
+    explicit_destination: bool,
+) -> Result<RecycleRestoreRoute, CoreError> {
+    use RecycleRestoreRoute::*;
+    match (original_available, explicit_destination) {
+        (true, false) => Ok(Original),
+        (false, false) => Ok(ChooseDestination),
+        (false, true) => Ok(Explicit),
+        (true, true) => Err(CoreError::Conflict),
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct RecycleRemoval<'a> {
     pub id: &'a str,
