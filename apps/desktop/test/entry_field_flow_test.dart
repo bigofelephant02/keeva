@@ -170,9 +170,17 @@ void main() {
   ) async {
     final core = FieldFlowCore()..oversized = true;
     await prepareField(tester, core);
+    await tester.tap(find.bySemanticsLabel('查看密码'));
+    await tester.pumpAndSettle();
+    expect(core.reads.single['field'], 'Password');
+    expect(find.textContaining('8 KiB'), findsOneWidget);
+    expect(find.textContaining('密密密密'), findsNothing);
+    expect(find.bySemanticsLabel('查看密码'), findsOneWidget);
+
     await tester.tap(find.bySemanticsLabel('复制密码'));
     await tester.pumpAndSettle();
+    expect(core.reads, hasLength(2));
     expect(core.copies, isEmpty);
-    expect(find.textContaining('8 KiB'), findsOneWidget);
+    expect(find.textContaining('密密密密'), findsNothing);
   });
 }

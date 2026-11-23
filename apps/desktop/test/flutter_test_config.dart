@@ -4388,12 +4388,14 @@ class SyntheticRustApi implements RustLibApi {
       ),
       'field': fieldName,
     });
+    final value = raw['value'] as String;
+    if (utf8.encode(value).length > 8192) throw frb.BridgeReadError.resourceLimit;
     return frb.BridgeEntryFieldValue(
       epoch: BigInt.from(raw['epoch'] as int),
       revision: BigInt.from(
         (raw['revision'] as int?) ?? expectedRevision.toInt(),
       ),
-      value: raw['value'] as String,
+      value: value,
     );
   }
 
