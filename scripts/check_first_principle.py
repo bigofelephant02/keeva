@@ -83,12 +83,13 @@ def core_platform_positions(source):
                     new_member = False
 
 
-# These low-level calls can bypass published source and creation coordinators.
+# These low-level calls can bypass shared document and mutation workflows.
 # Tests and generated bindings may still need direct ABI coverage.
 FLUTTER_WORKFLOW_BYPASS = re.compile(
     r"\b(?:createDocumentHost|closeDocumentHost|openDocumentSource|adoptVaultSource|"
     r"startCreationFlow|closeCreationFlow|prepareVaultCreation|"
-    r"runVaultCreation|cancelVaultCreation|authorizeCleanSessionWrite)\s*\("
+    r"runVaultCreation|cancelVaultCreation|authorizeCleanSessionWrite|"
+    r"claimUnlockAttempt|mutateEntries)\s*\("
     r"|\b\w+\s*\.\s*(?:safeSave|exportEntryAttachment)\s*\("
     r"|\bRustLib\s*\.\s*instance\s*\.\s*api\b"
 )
