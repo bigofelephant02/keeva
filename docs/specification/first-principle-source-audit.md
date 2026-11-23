@@ -89,7 +89,7 @@
 
 Android SAF 的使用计数覆盖同一进程中各适配器的已选文件、进行中的密文读取和系统元数据查询。有使用方或系统释放失败时，原生返回未确认，稍后的重试由 [Rust 最近库记录](../../crates/vault_native/src/recent_vaults.rs) 持久化协调。适配器销毁只撤回自身的借用，未结束的系统读取继续持有借用直至返回。Activity 重建期间的授权释放需要 Android 实机验证。
 
-原生字面通道及 JNI 入口共 151 个，按能力归到 [仓库清单](../../config/first-principle-platform-ports.toml)。新增或退役入口会被现有 [源码门禁](../../scripts/check_first_principle.py) 检出。动态事件依代码及其消费者核对。C 与 FRB 使用 `--rust-inventory` 反查，包含产品入口、低层能力及独立验证入口。审计使用 Git 跟踪的正式源文件，生成绑定、历史设计工作台、第三方依赖、临时工作区与构建缓存有各自用途。
+原生字面通道及 JNI 入口按平台和能力归到 [仓库清单](../../config/first-principle-platform-ports.toml)。[源码门禁](../../scripts/check_first_principle.py) 检查清单与可识别的源码入口是否对应，包括由 Windows 发给 Flutter 的 `requestClose`。动态事件依代码及其消费者核对。C 与 FRB 使用 `--rust-inventory` 反查，包含产品入口、低层能力及独立验证入口。审计使用 Git 跟踪的正式源文件，生成绑定、历史设计工作台、第三方依赖、临时工作区与构建缓存有各自用途。
 
 macOS 菜单命令从 [原生菜单](../../apps/desktop/macos/Runner/CommandAvailability.swift) 到 [Flutter 命令入口](../../apps/desktop/lib/application/workspace_native_commands.dart)，核对原窗口的来源、会话和条目操作标记。快捷解锁请求经 [窗口通道](../../apps/desktop/lib/platform/macos_services.dart) 转发。[macOS 系统锁定](../../apps/desktop/macos/Runner/CoreBridge.swift) 调用 Rust 作用域撤销，[Linux D-Bus 信号](../../apps/desktop/linux/runner/session_events.cc) 和 [Windows 系统消息](../../apps/desktop/windows/runner/flutter_window.cpp) 调用 [Rust 多主机系统锁定入口](../../crates/vault_native/src/lib.rs)。原生事件通道保留待送达的回执，[Flutter 共用接收器](../../apps/desktop/lib/platform/session_lock_events.dart) 解码并转发。撤销未确认使用 `vault_revocation_unconfirmed`。[合成 ABI 用例](../../foundation/harness/local_product_smoke.swift) 覆盖多主机撤销、剪贴板失败与原库重解锁。[macOS 合成通知用例](../../foundation/harness/system_lock_events_smoke.swift) 覆盖回执在订阅变更时的传递。系统事件仍需实机验证。
 

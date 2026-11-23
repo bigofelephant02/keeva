@@ -255,6 +255,18 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("Bridge.swift:2: native entry secondMethod", failures[0])
         self.assertIn("handler.cpp:1: native entry chooseSynthetic", failures[1])
 
+    def test_windows_outbound_channel_requires_a_reviewed_capability(self):
+        self.write(
+            "apps/desktop/windows/runner/window.cpp",
+            'channel->InvokeMethod(\n    "closeSynthetic", nullptr);',
+        )
+        self.assertEqual(len(list(inventory(self.root))), 1)
+        failures = list(check_platform_ports(self.root, {}))
+        self.assertEqual(len(failures), 1)
+        self.assertIn("window.cpp:1: native entry closeSynthetic", failures[0])
+        manifest = {"windows": {"window_presentation": ["closeSynthetic"]}}
+        self.assertEqual(list(check_platform_ports(self.root, manifest)), [])
+
     def test_export_and_save_cannot_call_the_raw_rust_writer(self):
         self.write(
             "apps/desktop/lib/bridge/file.dart",

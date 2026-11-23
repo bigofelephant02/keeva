@@ -58,7 +58,7 @@ scoped_file_access = [
   "closeDocumentRecoveryReadScope", "prepareDocumentRestoreScope", "closeDocumentRestoreScope",
   "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
 ]
-window_presentation = ["applyAppearance", "interfaceState", "requestApplicationExit"]
+window_presentation = ["applyAppearance", "interfaceState", "requestApplicationExit", "requestClose"]
 debug_only = [
   "inspectSyntheticWindow", "postSyntheticSystemLock", "postSyntheticSessionDisconnect",
   "postSyntheticRemoteDisconnect", "postSyntheticSuspend", "postSyntheticSessionEnd",

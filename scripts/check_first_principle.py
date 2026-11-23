@@ -120,7 +120,7 @@ NATIVE_CHANNELS = re.compile(
     r'\bcase\s+"[a-zA-Z]\w*"|(?:\.|->)method_name\(\)\s*(?:==|!=)\s*"[^"]+"'
     r'|g_strcmp0\(method,\s*"[^"]+"\)|^\s*"\w+"\s*->'
     r'|(?:\.method|\bmethod)\s*(?:==|!=)\s*"[^"]+"'
-    r'|\.invokeMethod\s*\('
+    r'|(?:\.|->)[iI]nvokeMethod\s*\('
     r'|[sS]etMethodCallHandler|fl_method_channel_set_method_call_handler'
     r'|[sS]etStreamHandler|fl_event_channel_set_stream_handlers'
     r'|\bJNIEXPORT\b|\b(?:external\s+fun|RegisterNatives)\b'
@@ -253,7 +253,7 @@ PLATFORM_SOURCE_ROOTS = {
 }
 NATIVE_METHOD = re.compile(
     r'(?:(?:call\.method|(?:\.|->)method_name\(\))\s*(?:==|!=)\s*'
-    r'|g_strcmp0\(method,\s*|\.invokeMethod\(\s*)'
+    r'|g_strcmp0\(method,\s*|(?:\.|->)[iI]nvokeMethod\s*\(\s*)'
     r'"([a-zA-Z][a-zA-Z0-9_:]*)"'
     r'|^[ \t]*"([a-zA-Z][a-zA-Z0-9_]*)"\s*->'
     r'|\b(Java_[a-zA-Z0-9_]+)\s*\(',
