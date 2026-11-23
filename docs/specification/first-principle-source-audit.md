@@ -61,6 +61,16 @@
 - [macOS 来源切换](../../apps/desktop/macos/Runner/CoreBridge.swift) 调用 `kl_scoped_selection_publish`。[Rust 来源交接](../../crates/vault_native/src/scoped_source_handoff.rs) 在发布前撤回旧来源授权，失败直接返回原回执。原先可单独调用的撤回符号已从 [C 头文件](../../crates/vault_native/include/keeplune.h) 和 Rust 导出移除。Windows 和 Linux 的系统锁定入口共用 `kl_system_lock_sessions_with_clipboard`，Rust 负责协调会话锁定与剪贴板清理回执。
 - [解锁桥接](../../apps/desktop/lib/bridge/vault_unlock.dart) 和 [工作区修改桥接](../../apps/desktop/lib/bridge/mutations.dart) 经共享 Rust 协调入口处理授权和回执。[源码门禁](../../scripts/check_first_principle.py) 拒绝正式 Dart 直接调用 `claimUnlockAttempt` 和 `mutateEntries`。[门禁用例](../../scripts/test_check_first_principle.py) 提供对应反例，并保留共享入口的合法用例。本节仅复核源码和提交审查证据，相关回归与实机行为待执行。
 
+### 窗口、查询和设置回执的源码复核
+
+以下调用链以 `6d5732ca` 为基线。
+
+- [窗口事件接线](../../apps/desktop/lib/application/window_session.dart) 将锁定事件交给 [Rust 窗口协调](../../crates/vault_native/src/api.rs)，由 Rust 绑定事件与一次性票据，并决定是否请求系统确认及复查恢复状态。正常关闭在整理交互前记录 [Rust 窗口代次](../../crates/vault_native/src/document_source_handoff.rs)，在保存前、撤销文件访问前及收到结果后复核。正在锁定或重新打开同名密码库都会使旧关闭停止。macOS 的 [原生关闭回调](../../apps/desktop/macos/Runner/CoreBridge.swift) 还绑定自身的窗口代次及系统文件引用。
+- [Flutter 条目查询](../../apps/desktop/lib/bridge/entry_queries.dart) 和 [C 分页入口](../../crates/vault_native/src/lib.rs) 使用同一个 [Rust 文档读取校验](../../crates/vault_application/src/lib.rs)。读取成功或失败都要重新核对会话、文档身份及修订号。条目筛选和排序在 [Rust 工作区查询](../../crates/vault_application/src/workspace_entries.rs)，回收站根层及子分组的隔离用合成 KDBX 验证。旧分组标签仅作兼容元数据，筛选、写入和结构撤销的用例在 [共享回归清单](../../config/first-principle-regressions.toml)。
+- [正式导航接线](../../apps/desktop/lib/platform/rust_workspace_metadata.dart) 转发类型化回执，[Rust 工作区元数据](../../crates/vault_native/src/workspace_metadata.rs) 校验旧位置、回退已失效分组并持久化新位置。[Rust 设置解码](../../crates/vault_native/src/app_preferences.rs) 对当前保存请求和回执要求完整字段，旧持久化值仍允许补默认值。[Rust 设置协调](../../crates/vault_native/src/settings_flow.rs) 核对操作身份，保存、快速解锁和备份位置的被动复查共用等待上限。备份位置缺失回执时保留上次确认值，macOS [设置窗口](../../apps/desktop/macos/Runner/SettingsWindowHost.swift) 在关闭选择器时撤销原 Rust 预约。
+
+上述路径已做源码复核并定位回归入口。此基线的回归和实机行为待验证。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
