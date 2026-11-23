@@ -29,8 +29,8 @@ class WebsiteApi extends SyntheticRustApi {
     expectSync(epoch, BigInt.one);
     expectSync(entryId, expectedEntryId);
     expectSync(expectedRevision, BigInt.from(7));
-    if (failure != null) throw failure!;
     completing?.call();
+    if (failure != null) throw failure!;
     return frb.BridgeWebsiteLaunch(
       epoch: BigInt.from(this.epoch),
       revision: BigInt.from(revision),
@@ -85,6 +85,18 @@ void main() {
       await expectLater(prepare(), throwsA(isA<PlatformException>()));
     },
   );
+  test('a late website read error belongs to the revoked selection', () async {
+    api.completing = () => current = false;
+    api.failure = frb.BridgeReadError.resourceLimit;
+    await expectLater(
+      prepare(),
+      throwsA(isA<PlatformException>().having(
+        (error) => error.message,
+        'message',
+        '密码库已锁定或条目已改变，请重新打开条目',
+      )),
+    );
+  });
   test('workspace does not launch after the selected entry changes', () async {
     const channel = MethodChannel('test.keelune/website');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

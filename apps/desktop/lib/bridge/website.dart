@@ -36,6 +36,7 @@ Future<int> prepareWebsite(
     }
     return result.launchToken.toInt();
   } on frb.BridgeReadError catch (e) {
+    if (!isCurrent()) throw _stale();
     if (e == frb.BridgeReadError.resourceLimit) {
       throw PlatformException(
         code: 'website',

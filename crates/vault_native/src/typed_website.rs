@@ -94,19 +94,20 @@ fn read(
     revision: u64,
 ) -> Result<zeroize::Zeroizing<String>, CoreError> {
     current(owner, host, token, revision)?;
-    let mut field = host.field_value(token, id, "URL")?;
-    let value = zeroize::Zeroizing::new(std::mem::take(&mut field.value));
-    if value.len() > crate::typed_history_reads::MAX_FIELD_VALUE_BYTES {
-        return Err(CoreError::ResourceLimit);
-    }
+    let field = host.field_value(token, id, "URL");
     #[cfg(test)]
     if let Some(inject) = AFTER_READ.with(|hook| hook.borrow_mut().take()) {
         inject();
     }
+    current(owner, host, token, revision)?;
+    let mut field = field?;
     if field.epoch != token.epoch || field.revision != revision {
         return Err(CoreError::Conflict);
     }
-    current(owner, host, token, revision)?;
+    let value = zeroize::Zeroizing::new(std::mem::take(&mut field.value));
+    if value.len() > crate::typed_history_reads::MAX_FIELD_VALUE_BYTES {
+        return Err(CoreError::ResourceLimit);
+    }
     validate_address(&value)?;
     Ok(value)
 }
