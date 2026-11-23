@@ -367,9 +367,7 @@ impl WorkspaceMutation {
                 (request.host_handle, request.session_handle, request.epoch, history.expected.revision)
             }
             Self::Credential(credential) => {
-                if !u32::try_from(credential.password.len()).is_ok_and(|bytes| {
-                    matches!(crate::api::check_master_password_input(bytes, true), BridgeInputCheck::Valid)
-                }) {
+                if vault_domain::input_policy::validate_new_password(credential.password.len()).is_err() {
                     return Err(Error::Scope("master_password_required".into()));
                 }
                 return crate::api::validate_editor_base_revision(&credential.expected, scope.epoch, supplied)

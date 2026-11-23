@@ -29,6 +29,15 @@ pub fn password(bytes: u32, confirmation_matches: bool) -> Check {
     }
 }
 
+pub fn validate_new_password(bytes: usize) -> Result<(), CoreError> {
+    let bytes = u32::try_from(bytes).map_err(|_| CoreError::ResourceLimit)?;
+    match password(bytes, true) {
+        Check::Valid => Ok(()),
+        Check::TooLong => Err(CoreError::ResourceLimit),
+        _ => Err(CoreError::InvalidArgument),
+    }
+}
+
 pub fn vault_name(name: &str) -> Check {
     if name.trim().is_empty() {
         Check::Required

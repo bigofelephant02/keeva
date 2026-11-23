@@ -163,12 +163,7 @@ pub(crate) fn change_master_password(
     password: &str,
     policy: &BridgeSafeSavePolicy,
 ) -> Result<SaveStatus, Status> {
-    if password.is_empty() {
-        return Err(Status::InvalidArgument);
-    }
-    if password.len() > vault_kdbx::MAX_PASSWORD_BYTES {
-        return Err(Status::ResourceLimit);
-    }
+    vault_domain::input_policy::validate_new_password(password.len())?;
     with_mutation_scope(
         request,
         revision,
