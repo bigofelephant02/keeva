@@ -3016,7 +3016,6 @@ pub async fn remember_recent_vault_with_grant(
     // A missing legacy index cannot prevent recording a new usable file.
     super::recent_vaults::read_with_legacy(path, legacy).await?;
     let result = super::recent_vaults::remember_with_grant(
-        path,
         || async {
             if let Some(reference) = source.as_ref().and_then(|source| source.reference.as_ref()) {
                 Some(reference.clone())

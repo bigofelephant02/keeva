@@ -378,27 +378,26 @@ pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>,
     remember_with_cleanup(directory, entry, false)
 }
 
+#[cfg(test)]
 fn remember_with_cleanup(
     directory: &Path,
     entry: Entry,
     releases_grants: bool,
 ) -> Result<Option<String>, Error> {
-    commit_remember(directory, entry, releases_grants, None)
+    commit_remember(entry, releases_grants, &RememberIntent::begin(directory)?)
 }
 
 fn commit_remember(
-    directory: &Path,
     mut entry: Entry,
     releases_grants: bool,
-    intent: Option<&RememberIntent>,
+    intent: &RememberIntent,
 ) -> Result<Option<String>, Error> {
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
+    let directory = intent.directory.as_path();
     let _lock = lock(directory, "recent-vaults.lock")?;
-    if let Some(intent) = intent {
-        intent.check(&entry.reference)?;
-    }
+    intent.check(&entry.reference)?;
     let mut index = load(directory)?.unwrap_or_default();
     index.entries.retain(|old| {
         let same = same_reference(&old.reference, &entry.reference);
@@ -553,7 +552,6 @@ fn stage_grant(directory: &Path, reference: &str) -> Result<(), Error> {
 }
 
 pub(crate) async fn remember_with_grant<I, IF, F, RF>(
-    directory: &Path,
     identify: I,
     retain: F,
     releases_grants: bool,
@@ -567,6 +565,7 @@ where
     F: FnOnce(Option<String>) -> RF,
     RF: std::future::Future<Output = Option<Entry>>,
 {
+    let directory = intent.directory.as_path();
     let expected = crate::app_preferences::wait_for_observation(identify())
         .await
         .ok_or(Error::StorageUnavailable)?;
@@ -596,7 +595,7 @@ where
     if format.is_some() {
         entry.format = format;
     }
-    commit_remember(directory, entry.clone(), releases_grants, Some(intent))?;
+    commit_remember(entry.clone(), releases_grants, intent)?;
     // Title binding is optional metadata. Its failure cannot undo the record.
     let _ = recorded(&entry);
     Ok(entry)
@@ -621,7 +620,7 @@ mod tests {
         RF: Future<Output = Option<Entry>>,
     {
         let intent = RememberIntent::begin(directory)?;
-        super::remember_with_grant(directory, identify, retain, releases_grants, format, recorded, &intent).await
+        super::remember_with_grant(identify, retain, releases_grants, format, recorded, &intent).await
     }
 
     #[test]
@@ -650,7 +649,7 @@ mod tests {
         let removing = async {
             entered.await.unwrap();
             remove(directory, "removed", false).unwrap();
-            commit_remember(directory, entry("other", "Other.kdbx"), false, Some(&unrelated)).unwrap();
+            commit_remember(entry("other", "Other.kdbx"), false, &unrelated).unwrap();
             resume.send(()).unwrap();
         };
         let (result, ()) = block_on(async { join!(saving, removing) });
@@ -660,7 +659,7 @@ mod tests {
         assert_eq!(entries[0].reference, "other");
 
         let fresh = RememberIntent::begin(directory).unwrap();
-        commit_remember(directory, entry("removed", "Fresh.kdbx"), false, Some(&fresh)).unwrap();
+        commit_remember(entry("removed", "Fresh.kdbx"), false, &fresh).unwrap();
         assert_eq!(load(directory).unwrap().unwrap().entries[0].filename, "Fresh.kdbx");
     }
 
