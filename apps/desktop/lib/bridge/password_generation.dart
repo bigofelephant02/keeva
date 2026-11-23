@@ -36,6 +36,7 @@ Future<GeneratedPassword> generateDraftPassword(
     if (!isCurrent()) throw _revoked();
     return GeneratedPassword(result.value, result.entropyBits);
   } on frb.BridgeReadError catch (e) {
+    if (!isCurrent()) throw _revoked();
     throw switch (e) {
       frb.BridgeReadError.invalidArgument => _invalid(),
       frb.BridgeReadError.invalidHandle ||

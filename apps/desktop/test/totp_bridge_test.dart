@@ -79,9 +79,9 @@ class TotpApi extends SyntheticRustApi {
     expectSync(entryId, 'entry');
     expectSync(expectedRevision, BigInt.from(7));
     expectSync(unixSeconds, isNull);
+    completing?.call();
     if (failure != null) throw failure!;
     if (transportFailure) throw StateError('PRIVATE_TOTP');
-    completing?.call();
     return absent ? null : code();
   }
 }
@@ -150,6 +150,14 @@ void main() {
       throwsA(
         isA<PlatformException>().having((e) => e.code, 'code', 'staleEpoch'),
       ),
+    );
+  });
+  test('a late typed failure is suppressed after revocation', () async {
+    api.completing = () => current = false;
+    api.failure = frb.BridgeReadError.conflict;
+    await expectLater(
+      query(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'staleEpoch')),
     );
   });
   test('already retired session never queries', () async {

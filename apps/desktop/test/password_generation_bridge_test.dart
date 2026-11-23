@@ -15,9 +15,9 @@ class GeneratorApi extends SyntheticRustApi {
   void Function()? completing;
   frb.BridgeGeneratedPassword result(bool phrase) {
     calls++;
+    completing?.call();
     if (failure != null) throw failure!;
     if (transportFailure) throw StateError('PRIVATE_GENERATOR_OPTIONS');
-    completing?.call();
     return frb.BridgeGeneratedPassword(
       epoch: BigInt.from(epoch),
       revision: BigInt.from(revision),
@@ -116,6 +116,14 @@ void main() {
   });
   test('late lifecycle revocation discards the result', () async {
     api.completing = () => current = false;
+    await expectLater(
+      generate(),
+      throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),
+    );
+  });
+  test('a late typed failure is suppressed after revocation', () async {
+    api.completing = () => current = false;
+    api.failure = frb.BridgeReadError.conflict;
     await expectLater(
       generate(),
       throwsA(isA<PlatformException>().having((e) => e.code, 'code', 'core_4')),

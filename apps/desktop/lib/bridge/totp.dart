@@ -106,6 +106,7 @@ Future<EntryTotp?> readEntryTotp(
       period: value.period,
     );
   } on frb.BridgeReadError catch (error) {
+    _current(isCurrent);
     throw _error(error);
   } on UnimplementedError {
     rethrow;
