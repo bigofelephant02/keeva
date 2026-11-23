@@ -295,6 +295,7 @@ shared = [
     "R:backup_location::tests::an_observed_location_record_cannot_turn_back_into_an_implicit_default",
     "R:settings_flow::tests::cancelled_picker_requires_same_location_before_reenabling_changes",
     "R:settings_flow::tests::lost_reply_is_reconciled_once",
+    "R:settings_flow::tests::missing_backup_readback_preserves_the_last_confirmed_location",
     "R:settings_flow::tests::newer_native_observation_must_match_the_requested_write_to_confirm_it",
     "F:editing_test.dart#lock during automatic resumed save stops late UI publication and does not retry",
     "F:editing_test.dart#source replacement during resumed save does not publish into or revoke the replacement view",

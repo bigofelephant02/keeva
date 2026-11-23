@@ -313,12 +313,12 @@ where
             warning: Warning::None,
         });
     }
-    let readback = read().await;
+    let readback = crate::app_preferences::wait_for_observation(read()).await;
     if !current().await {
         return None;
     }
     if reply.cancelled {
-        if let (Some(old), Some(value)) = (original.as_ref(), readback.value)
+        if let (Some(old), Some(value)) = (original.as_ref(), readback.and_then(|reply| reply.value))
             && old.path == value.path
             && old.is_default == value.is_default
         {
@@ -329,7 +329,9 @@ where
         }
         return Some(suspend(original, Warning::CancellationUnconfirmed));
     }
-    if let Some(value) = readback.value {
+    if let Some(readback) = readback
+        && let Some(value) = readback.value
+    {
         return Some(Outcome {
             value: Some(value),
             warning: if readback.confirmed {
@@ -551,6 +553,23 @@ mod tests {
         assert_eq!(value.path, "/old");
         assert!(!value.can_change);
     }
+    #[test]
+    fn missing_backup_readback_preserves_the_last_confirmed_location() {
+        for cancelled in [false, true] {
+            let result = futures::executor::block_on(change(
+                Some(location("/old")),
+                || std::future::ready(Reply { value: None, confirmed: false, cancelled }),
+                std::future::pending::<Reply>,
+                || std::future::ready(true),
+            ))
+            .unwrap();
+            assert_eq!(result.warning, if cancelled { Warning::CancellationUnconfirmed } else { Warning::Unavailable });
+            let location = result.value.unwrap();
+            assert_eq!(location.path, "/old");
+            assert!(!location.can_change);
+        }
+    }
+
     #[test]
     fn lost_reply_is_reconciled_once() {
         let result = run(change(
