@@ -933,12 +933,6 @@ pub unsafe extern "C" fn kl_system_lock_sessions_with_clipboard(
     })
 }
 
-#[cfg(windows)]
-#[unsafe(no_mangle)]
-pub extern "C" fn kl_windows_lock_sessions() -> u32 {
-    kl_system_lock_sessions()
-}
-
 #[repr(C)]
 #[derive(Default, Debug, Clone, Copy)]
 pub struct KlSourceReadTicket {

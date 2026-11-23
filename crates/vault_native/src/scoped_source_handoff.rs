@@ -441,13 +441,7 @@ fn collect_effects(
     failure
 }
 
-/// # Safety
-/// Same synchronous owner-thread callback contract as kl_scoped_window_lock.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_scoped_close_source_grants(
-    effect: Option<LockCallback>,
-    context: *mut c_void,
-) -> u32 {
+fn close_previous_source_grants(effect: Option<LockCallback>, context: *mut c_void) -> u32 {
     std::panic::catch_unwind(|| {
         collect_effects(effect, context, |mut run| {
             session_grants(&mut run);
@@ -480,7 +474,7 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
     if admission != 0 {
         return admission;
     }
-    let withdrawal = unsafe { kl_scoped_close_source_grants(effect, context) };
+    let withdrawal = close_previous_source_grants(effect, context);
     if withdrawal != 0 {
         return withdrawal;
     }

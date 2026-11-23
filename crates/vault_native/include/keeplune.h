@@ -227,7 +227,6 @@ uint32_t kl_scoped_release_status(uint32_t status);
 uint32_t kl_scoped_authority_release_status(uint32_t status);
 uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t current,
     KlWindowLockEffect effect, void *context);
-uint32_t kl_scoped_close_source_grants(KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
 /* Gate installation of session grants on confirmed prior withdrawal. */
 uint32_t kl_scoped_session_admission(uint64_t host);
@@ -376,9 +375,6 @@ uint32_t kl_system_lock_sessions(void);
  * once, even if retiring a host returned an error. The callback is borrowed. */
 typedef bool (*KlSystemClipboardClear)(void *context);
 uint32_t kl_system_lock_sessions_with_clipboard(KlSystemClipboardClear clear, void *context);
-#ifdef _WIN32
-uint32_t kl_windows_lock_sessions(void);
-#endif
 /* Lock every session but retain source handles and bounded ciphertext so the
  * same selected file can be unlocked again. Read bindings/bookmarks stay valid.
  * Use kl_host_lock_all for a full close that also removes sources. */
