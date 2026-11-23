@@ -51,12 +51,15 @@ class ArchitectureBoundariesTest(unittest.TestCase):
             "final events = channel.receiveBroadcastStream();\n"
             "messenger.setMessageHandler(name, handler);\n"
             "const optional = OptionalMethodChannel('system');\n"
+            "final make = BasicMessageChannel<String>.new;\n"
+            "final messenger = ServicesBinding.instance.defaultBinaryMessenger;\n"
+            "final platform = SystemChannels.platform;\n"
         )
         self.write("apps/desktop/lib/platform/events.dart", source)
         self.write("apps/desktop/lib/application/events.dart", source)
         failures = list(check(self.root))
-        self.assertEqual(len(failures), 3, failures)
-        for line in range(1, 4):
+        self.assertEqual(len(failures), 6, failures)
+        for line in range(1, 7):
             self.assertIn(f"application/events.dart:{line}:", failures[line - 1])
 
     def test_shared_host_registry_cannot_depend_on_ui_or_operating_system(self):
