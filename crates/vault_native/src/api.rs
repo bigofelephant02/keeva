@@ -3009,6 +3009,7 @@ pub async fn remember_recent_vault_with_grant(
     release: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
 ) -> Result<BridgeRecentVault, BridgeReadError> {
     let path = std::path::Path::new(&directory);
+    let intent = super::recent_vaults::RememberIntent::begin(path)?;
     let source = super::app_preferences::wait_for_observation(observe_source())
         .await
         .ok_or(BridgeReadError::StorageUnavailable)?;
@@ -3032,6 +3033,7 @@ pub async fn remember_recent_vault_with_grant(
             let Some(source) = source.as_ref() else { return Ok(()); };
             super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)
         },
+        &intent,
     )
     .await;
     if releases_grants {

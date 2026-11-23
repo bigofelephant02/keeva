@@ -14,6 +14,56 @@ const LIMIT: usize = 20;
 const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const INDEX: &str = "recent-vaults-v1.json";
 
+type ActiveRemembers = BTreeMap<PathBuf, BTreeMap<u64, HashSet<String>>>;
+static ACTIVE_REMEMBERS: Mutex<ActiveRemembers> = Mutex::new(BTreeMap::new());
+
+/// Keep removal history only as long as a platform reference is outstanding.
+pub(crate) struct RememberIntent {
+    directory: PathBuf,
+    id: u64,
+}
+impl RememberIntent {
+    pub(crate) fn begin(directory: &Path) -> Result<Self, Error> {
+        let id = vault_application::allocate_handle()?;
+        let mut active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
+        active.entry(directory.to_owned()).or_default().insert(id, HashSet::new());
+        Ok(Self { directory: directory.to_owned(), id })
+    }
+
+    fn check(&self, reference: &str) -> Result<(), Error> {
+        let active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
+        let removed = active.get(&self.directory).and_then(|intents| intents.get(&self.id))
+            .ok_or(Error::StaleEpoch)?;
+        if removed.iter().any(|old| same_reference(old, reference)) {
+            return Err(Error::StaleEpoch);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for RememberIntent {
+    fn drop(&mut self) {
+        if let Ok(mut active) = ACTIVE_REMEMBERS.lock() {
+            if let Some(intents) = active.get_mut(&self.directory) {
+                intents.remove(&self.id);
+                if intents.is_empty() {
+                    active.remove(&self.directory);
+                }
+            }
+        }
+    }
+}
+
+fn same_reference(left: &str, right: &str) -> bool {
+    if left == right {
+        return true;
+    }
+    #[cfg(windows)]
+    return crate::document_entry::same_recent_file_reference(left, right);
+    #[cfg(not(windows))]
+    false
+}
+
 #[derive(Clone)]
 struct TitleBinding {
     source: u64,
@@ -330,19 +380,28 @@ pub(crate) fn remember(directory: &Path, entry: Entry) -> Result<Option<String>,
 
 fn remember_with_cleanup(
     directory: &Path,
+    entry: Entry,
+    releases_grants: bool,
+) -> Result<Option<String>, Error> {
+    commit_remember(directory, entry, releases_grants, None)
+}
+
+fn commit_remember(
+    directory: &Path,
     mut entry: Entry,
     releases_grants: bool,
+    intent: Option<&RememberIntent>,
 ) -> Result<Option<String>, Error> {
     if !valid(&entry) {
         return Err(Error::InvalidArgument);
     }
     let _lock = lock(directory, "recent-vaults.lock")?;
+    if let Some(intent) = intent {
+        intent.check(&entry.reference)?;
+    }
     let mut index = load(directory)?.unwrap_or_default();
     index.entries.retain(|old| {
-        let same = old.reference == entry.reference;
-        #[cfg(windows)]
-        let same = same
-            || crate::document_entry::same_recent_file_reference(&old.reference, &entry.reference);
+        let same = same_reference(&old.reference, &entry.reference);
         if same && entry.title.is_none() {
             entry.title = old.title.clone();
         }
@@ -368,6 +427,7 @@ pub(crate) fn remove(
     let _grant = releases_grants.then(|| lock_grant(directory, reference)).transpose()?;
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
+    let mut active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
     if let Some(position) = index
         .entries
         .iter()
@@ -378,6 +438,11 @@ pub(crate) fn remove(
             index.retired.push(removed.reference);
         }
         persist(directory, &index)?;
+    }
+    if let Some(intents) = active.get_mut(directory) {
+        for removed in intents.values_mut() {
+            removed.insert(reference.to_owned());
+        }
     }
     Ok(())
 }
@@ -494,6 +559,7 @@ pub(crate) async fn remember_with_grant<I, IF, F, RF>(
     releases_grants: bool,
     format: Option<String>,
     recorded: impl FnOnce(&Entry) -> Result<(), Error>,
+    intent: &RememberIntent,
 ) -> Result<Entry, Error>
 where
     I: Fn() -> IF,
@@ -527,7 +593,7 @@ where
     if format.is_some() {
         entry.format = format;
     }
-    remember_with_cleanup(directory, entry.clone(), releases_grants)?;
+    commit_remember(directory, entry.clone(), releases_grants, Some(intent))?;
     // Title binding is optional metadata. Its failure cannot undo the record.
     let _ = recorded(&entry);
     Ok(entry)
@@ -536,6 +602,65 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    async fn remember_with_grant<I, IF, F, RF>(
+        directory: &Path,
+        identify: I,
+        retain: F,
+        releases_grants: bool,
+        format: Option<String>,
+        recorded: impl FnOnce(&Entry) -> Result<(), Error>,
+    ) -> Result<Entry, Error>
+    where
+        I: Fn() -> IF,
+        IF: Future<Output = Option<String>>,
+        F: FnOnce(Option<String>) -> RF,
+        RF: Future<Output = Option<Entry>>,
+    {
+        let intent = RememberIntent::begin(directory)?;
+        super::remember_with_grant(directory, identify, retain, releases_grants, format, recorded, &intent).await
+    }
+
+    #[test]
+    fn removing_a_recent_reference_rejects_only_the_older_matching_write() {
+        use futures::{channel::oneshot, executor::block_on, join};
+        use std::future::ready;
+
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path();
+        remember(directory, entry("removed", "Old.kdbx")).unwrap();
+        let (started, entered) = oneshot::channel();
+        let (resume, resumed) = oneshot::channel();
+        let unrelated = RememberIntent::begin(directory).unwrap();
+        let saving = remember_with_grant(
+            directory,
+            || ready(None),
+            |_| async move {
+                started.send(()).unwrap();
+                resumed.await.unwrap();
+                Some(entry("removed", "Delayed.kdbx"))
+            },
+            false,
+            None,
+            |_| panic!("a revoked write cannot publish title metadata"),
+        );
+        let removing = async {
+            entered.await.unwrap();
+            remove(directory, "removed", false).unwrap();
+            commit_remember(directory, entry("other", "Other.kdbx"), false, Some(&unrelated)).unwrap();
+            resume.send(()).unwrap();
+        };
+        let (result, ()) = block_on(async { join!(saving, removing) });
+        assert!(matches!(result, Err(Error::StaleEpoch)));
+        let entries = load(directory).unwrap().unwrap().entries;
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].reference, "other");
+
+        let fresh = RememberIntent::begin(directory).unwrap();
+        commit_remember(directory, entry("removed", "Fresh.kdbx"), false, Some(&fresh)).unwrap();
+        assert_eq!(load(directory).unwrap().unwrap().entries[0].filename, "Fresh.kdbx");
+    }
+
 
     #[test]
     fn historical_formats_preserve_order_and_refuse_incomplete_android_import() {
