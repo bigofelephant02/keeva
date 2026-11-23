@@ -73,23 +73,12 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
               payload["presentation"] as? String == self.quickPresentationID else { result(false); return }
         main.requestQuickUnlockEvent(.change,
           arguments: ["action": action, "presentation": self.quickPresentationID], result: result)
-      case "chooseBackupLocation":
+      case "chooseBackupLocation", "useDefaultBackupLocation":
         guard let operation = self.settingsOperation(call.arguments) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        self.chooseBackupLocation(operation: operation, result: result)
-      case "useDefaultBackupLocation":
-        guard let operation = self.settingsOperation(call.arguments) else {
-          result(FlutterError(code: "stale", message: nil, details: nil)); return
-        }
-        guard self.backupLocationPicker == nil else {
-          result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
-        }
-        if self.writeBackupLocation(operation, result: result,
-            failureMessage: "无法使用默认备份位置，请重试。",
-            write: NativeBackupDirectory.useDefaultLocation) {
-          self.publishSnapshot()
-        }
+        self.changeBackupLocation(operation: operation,
+          useDefault: call.method == "useDefaultBackupLocation", result: result)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -174,7 +163,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     picker.panel.cancel(nil)
   }
 
-  private func chooseBackupLocation(operation: String, result: @escaping FlutterResult) {
+  private func changeBackupLocation(
+    operation: String, useDefault: Bool, result: @escaping FlutterResult
+  ) {
     guard backupLocationPicker == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
@@ -187,6 +178,21 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       result(FlutterError(code: "backup_location_unavailable", message: "暂时无法修改备份位置。", details: nil))
       return
     }
+    if useDefault {
+      defer { NativeBackupDirectory.cancelLocationChange(ticket) }
+      if writeBackupLocation(operation, result: result,
+          failureMessage: "无法使用默认备份位置，请重试。",
+          write: { try NativeBackupDirectory.useDefaultLocation(ticket: ticket) }) {
+        publishSnapshot()
+      }
+      return
+    }
+    presentBackupLocationPicker(operation: operation, ticket: ticket, result: result)
+  }
+
+  private func presentBackupLocationPicker(
+    operation: String, ticket: UInt64, result: @escaping FlutterResult
+  ) {
     let presentation = quickPresentationID
     let panel = NSOpenPanel()
     backupLocationPicker = (panel, ticket)
@@ -215,7 +221,11 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard self.window.isVisible, self.quickPresentationID == presentation else {
         result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
-      guard response == .OK else { result(nil); return }
+      guard response == .OK else {
+        NativeBackupDirectory.cancelLocationChange(ticket)
+        result(nil)
+        return
+      }
       guard let url = panel.url else {
         result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
       }

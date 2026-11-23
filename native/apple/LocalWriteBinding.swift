@@ -174,7 +174,7 @@ enum NativeBackupDirectory {
     static func beginLocationChange() throws -> UInt64 { try selected.beginChange() }
     static func cancelLocationChange(_ ticket: UInt64) { selected.cancelChange(ticket) }
     static func chooseLocation(_ url: URL, ticket: UInt64) throws { try selected.choose(url, ticket: ticket) }
-    static func useDefaultLocation() throws { try selected.useDefault() }
+    static func useDefaultLocation(ticket: UInt64) throws { try selected.useDefault(ticket: ticket) }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try selected.withSelectedDirectory(action)
@@ -510,8 +510,8 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             return (.external(bookmark: bookmark, path: path), data, access, capability)
         }
     }
-    func useDefault() throws {
-        try change(ticket: nil) { [self] in
+    func useDefault(ticket: UInt64? = nil) throws {
+        try change(ticket: ticket) { [self] in
             let (access, capability) = try backend.openDefault()
             return (.appDefault, nil, access, capability)
         }

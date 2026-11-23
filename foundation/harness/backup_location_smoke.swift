@@ -165,6 +165,7 @@ struct BackupLocationSmoke {
             selection.cancelChange(retired)
             let second = try selection.beginChange()
             try refuses(.revoked) { try selection.choose(alternate, ticket: retired) }
+            try refuses(.revoked) { try selection.useDefault(ticket: retired) }
             selection.cancelChange(second)
             try check(selection.canChange && selection.currentGeneration == initial)
             try selection.withSelectedDirectory(expectedGeneration: initial) { access, capability in
@@ -196,7 +197,8 @@ struct BackupLocationSmoke {
             try refuses(.unavailable) { try selection.choose(alternate) }
             try check(selection.currentGeneration == beforeFailure)
             generationStore.fail(false)
-            try selection.useDefault()
+            let defaultTicket = try selection.beginChange()
+            try selection.useDefault(ticket: defaultTicket)
             let firstDefault = selection.currentGeneration
             try check(firstDefault != beforeFailure)
             try selection.useDefault()
