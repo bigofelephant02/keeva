@@ -8,6 +8,7 @@ import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/application/vault_workspace_access.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/platform/contracts.dart' show VaultLocation;
+import 'package:keeplune/src/rust/api.dart' show BridgeWindowLockEvent;
 
 const session = BridgeUnlockState(
   host: 2,
@@ -83,6 +84,7 @@ void main() {
 
     final cleanupFailure = PlatformException(code: 'vault_revocation_unconfirmed');
     await controller.finishLock(
+      event: BridgeWindowLockEvent.manual,
       retire: () {
         controller.retireSession(
           retainSelection: true,
@@ -114,6 +116,7 @@ void main() {
     ));
     PlatformException? failure;
     await controller.finishLock(
+      event: BridgeWindowLockEvent.manual,
       retire: () {
         controller.retireSession(retainSelection: true);
         return null;
@@ -138,6 +141,7 @@ void main() {
     final revocation = Completer<void>();
     final started = Completer<void>();
     final lock = controller.finishLock(
+      event: BridgeWindowLockEvent.manual,
       retire: () {
         controller.retireSession(retainSelection: true);
         return null;

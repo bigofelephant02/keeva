@@ -1524,30 +1524,13 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> synchronize() => sessionController.checkConnection(
     isWindowActive: () => mounted && !windowEntryBusy,
     onLoss: (loss) => dispatchWindowEvent(switch (loss) {
-      SessionConnectionLoss.retired => VaultWindowEvent.sessionRetired,
-      SessionConnectionLoss.interrupted => VaultWindowEvent.connectionInterrupted,
+      SessionConnectionLoss.retired => BridgeWindowLockEvent.sessionRetired,
+      SessionConnectionLoss.interrupted => BridgeWindowLockEvent.connectionInterrupted,
     }),
   );
 
-  void dispatchWindowEvent(VaultWindowEvent event) {
-    if (!mounted) return;
-    switch (event) {
-      case VaultWindowEvent.systemLock:
-        unawaited(_lockWindow(inspectRecovery: true, hostReceipt: true));
-      case VaultWindowEvent.sessionRetired:
-        unawaited(_lockWindow(inspectRecovery: false));
-      case VaultWindowEvent.connectionInterrupted:
-      case VaultWindowEvent.lockUnconfirmed:
-        unawaited(_lockWindow(inspectRecovery: false, hostReceipt: false));
-      case VaultWindowEvent.detach:
-        unawaited(lock(inspectRecovery: false));
-      case VaultWindowEvent.background:
-        unawaited(_lockWindow(
-          background: true,
-          inspectRecovery: false,
-          revoke: _vaultEntry.retirement.confirmHost,
-        ));
-    }
+  void dispatchWindowEvent(BridgeWindowLockEvent event) {
+    if (mounted) unawaited(_lockWindow(event));
   }
 
   int presentationFailureGeneration = 0;
@@ -2218,27 +2201,17 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     creationDialog.close();
   }
 
-  Future<void> lock({bool inspectRecovery = true}) =>
-      _lockWindow(
-        inspectRecovery: inspectRecovery,
-        revoke: _vaultEntry.retirement.confirmHost,
-      );
+  Future<void> lock() => _lockWindow(BridgeWindowLockEvent.manual);
 
-  Future<void> _lockWindow({
-    required bool inspectRecovery,
-    bool? hostReceipt,
-    bool background = false,
-    Future<void> Function()? revoke,
-  }) async {
+  Future<void> _lockWindow(BridgeWindowLockEvent event) async {
     final started = await sessionController.finishLock(
       retire: retireToAuthentication,
-      hostReceipt: hostReceipt,
-      background: background,
+      event: event,
       isWindowActive: () => mounted,
-      revoke: revoke,
+      revoke: _vaultEntry.retirement.confirmHost,
       onRevoking: (revoking) => setState(() => busy = revoking),
       onFailure: (issue) => setState(() => failure(issue)),
-      inspectRecovery: inspectRecovery ? refreshLockedRecovery : null,
+      inspectRecovery: refreshLockedRecovery,
     );
     if (!started) {
       if (mounted && token == null) password.clear();

@@ -13,7 +13,7 @@ import '../platform/recovery_directory_access.dart';
 import '../platform/safe_write_access.dart' show SafeWriteAccess;
 import '../src/rust/api.dart' show
     BridgeDocumentSourceOwner, BridgeReadError, BridgeWindowSelection, BridgeSessionConnection, BridgeSessionWriteState, BridgeUnlockPreflight,
-    BridgeUnlockStep, BridgeWindowLockOutcome, BridgeMutationFailureKind,
+    BridgeUnlockStep, BridgeWindowLockEvent, BridgeWindowLockOutcome, BridgeMutationFailureKind,
     BridgeUnlockStepResult, BridgeUnlockWorkflowResult,
     BridgeEditingSessionIdentity, classifyUnlockStepFailure, prepareWindowClose,
     probeVaultSessionConnection, runSaveConflictExit, runUnlockWorkflow;
@@ -189,8 +189,7 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
 
   Future<bool> finishLock({
     required FutureOr<PlatformException?> Function() retire,
-    bool? hostReceipt,
-    bool background = false,
+    required BridgeWindowLockEvent event,
     required bool Function() isWindowActive,
     required Future<void> Function()? revoke,
     required void Function(bool) onRevoking,
@@ -198,19 +197,15 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
     required Future<void> Function()? inspectRecovery,
   }) async {
     final owner = _selection ??= BridgeWindowSelection();
-    final ticket = background
-        ? owner.beginBackgroundLock()
-        : owner.beginLock(hostReceipt: hostReceipt);
+    final ticket = owner.beginLockEvent(event: event);
     if (ticket == null) return false;
     var locked = value;
     bool current() => !_disposed && isWindowActive() && identical(value, locked);
     PlatformException? failure;
     Object? capabilityError;
     StackTrace? capabilityTrace;
-    final outcome = await owner.finishLock(
+    final outcome = await owner.runLockEvent(
       ticket: ticket,
-      hostReceipt: hostReceipt,
-      requiresHostConfirmation: revoke != null,
       isCurrent: current,
       retire: () async {
         if (!current()) return false;
@@ -229,9 +224,10 @@ class WindowSessionController extends ValueNotifier<WindowSession> {
       inspect: () async { if (current()) await inspectRecovery?.call(); },
       revokeHost: () async {
         if (!current()) return false;
+        if (revoke == null) return true;
         onRevoking(true);
         try {
-          await revoke!();
+          await revoke();
           return true;
         } catch (error, trace) {
           capabilityError = error;

@@ -468,6 +468,7 @@ impl SelectionIntents {
 pub(crate) struct WindowLock {
     generation: u64,
     pending: bool,
+    pub(crate) event: Option<crate::api::BridgeWindowLockEvent>,
     interrupted: bool,
     authentication_epoch: u64,
     next_password_submission: u64,
@@ -509,6 +510,7 @@ impl WindowLock {
         self.invalidate_conflict_exit();
         self.cancel_authentication();
         self.pending = true;
+        self.event = None;
         self.observe(host);
         Ok(self.generation)
     }

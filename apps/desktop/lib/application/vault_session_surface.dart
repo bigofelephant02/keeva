@@ -12,17 +12,9 @@ import '../entry_theme.dart';
 import '../keelune_theme.dart';
 import '../platform/contracts.dart' show WindowActivity;
 import '../platform/protected_clipboard.dart' show ClipboardNotice;
+import '../src/rust/api.dart' show BridgeWindowLockEvent;
 import 'action_registry.dart';
 import 'entry_shortcuts.dart';
-
-enum VaultWindowEvent {
-  systemLock,
-  lockUnconfirmed,
-  background,
-  detach,
-  sessionRetired,
-  connectionInterrupted,
-}
 
 /// Shared window surface for the access and unlocked workspace phases.
 class VaultSessionSurface extends StatefulWidget {
@@ -58,7 +50,7 @@ class VaultSessionSurface extends StatefulWidget {
   final WindowActivity? activitySession;
   final Future<int> Function(int elapsedMs)? readIdleRemainingMs;
   final Listenable? idlePolicyChanges;
-  final ValueChanged<VaultWindowEvent>? onWindowEvent;
+  final ValueChanged<BridgeWindowLockEvent>? onWindowEvent;
   final VoidCallback? onResume;
   final ValueListenable<ClipboardNotice?>? clipboardNotice;
 
@@ -177,9 +169,9 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
         widget.onResume?.call();
         _scheduleIdleLock();
       case AppLifecycleState.detached:
-        widget.onWindowEvent?.call(VaultWindowEvent.detach);
+        widget.onWindowEvent?.call(BridgeWindowLockEvent.detach);
       case AppLifecycleState.hidden || AppLifecycleState.paused:
-        widget.onWindowEvent?.call(VaultWindowEvent.background);
+        widget.onWindowEvent?.call(BridgeWindowLockEvent.background);
       case AppLifecycleState.inactive:
         break;
     }
@@ -189,17 +181,17 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     final subscription = ++_systemLockSubscription;
     bool current() => mounted && subscription == _systemLockSubscription;
     void lostLockEvents() {
-      if (current()) widget.onWindowEvent?.call(VaultWindowEvent.detach);
+      if (current()) widget.onWindowEvent?.call(BridgeWindowLockEvent.detach);
     }
 
     _systemLocks = widget.systemLockEvents?.listen(
       (_) {
-        if (current()) widget.onWindowEvent?.call(VaultWindowEvent.systemLock);
+        if (current()) widget.onWindowEvent?.call(BridgeWindowLockEvent.systemLock);
       },
       onError: (Object error, StackTrace stack) {
         if (!current()) return;
         if (error is PlatformException && error.code == 'vault_revocation_unconfirmed') {
-          widget.onWindowEvent?.call(VaultWindowEvent.lockUnconfirmed);
+          widget.onWindowEvent?.call(BridgeWindowLockEvent.lockUnconfirmed);
           return;
         }
         try {

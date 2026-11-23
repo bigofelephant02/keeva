@@ -7,9 +7,9 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `abandon_recovery_unlock`, `abandon_vault_unlock`, `acknowledge`, `adjacent_page_offsets`, `apply_recycle_action`, `authentication_is_current`, `authorize_vault_editing`, `begin_recent_list`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `consume_save_conflict_exit`, `empty_recycle_bin`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish`, `intents`, `interrupt`, `lock_state`, `lock_vault_sessions`, `mutate_metadata`, `plan_recycle_restore`, `plan_recycle_trash`, `plan_unlock_recovery`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_save_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `replace_references`, `retry`, `revalidate_recycle_plan`, `run_recent_startup`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
+// These functions are ignored because they are not marked as `pub`: `abandon_editing_authorization`, `abandon_recovery_unlock`, `abandon_vault_unlock`, `acknowledge`, `adjacent_page_offsets`, `apply_recycle_action`, `authentication_is_current`, `authorize_vault_editing`, `begin_background_lock`, `begin_lock`, `begin_recent_list`, `begin_unlock_workflow`, `begin`, `cancel_vault_creation`, `check_attachment_edit_target`, `cleanup_saved_recovery`, `close_failed_source`, `complete_close`, `confirm_editing_authorization`, `consume_save_conflict_exit`, `empty_recycle_bin`, `entry_page`, `execute_structural_history`, `export_entry_attachment`, `failed`, `finish_lock`, `finish`, `intents`, `interrupt`, `lock_state`, `lock_vault_sessions`, `mutate_metadata`, `plan_recycle_restore`, `plan_recycle_trash`, `plan_unlock_recovery`, `plan`, `prepare_workspace_mutation`, `project_host_state`, `query_group_page`, `query_recovery_state`, `query_save_state`, `query_structural_history`, `query_vault_creation`, `queue`, `release_one`, `release_reference`, `replace_references`, `retry`, `revalidate_recycle_plan`, `run_recent_startup`, `run_window_unlock_workflow`, `save_error_code`, `save_error_from_code`, `settle`, `validate_editor_base_revision`, `validate_recycle_plan_target`, `with_result`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BridgeAppPreferencesUpdate`, `BridgeGroupPage`, `PendingRecentRemoval`, `PendingSelection`, `RecentOpenSnapshot`, `WindowUnlockActivity`, `WorkspaceWriteGrant`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `drop`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`, `zeroize`
 
 /// Generate for an exact editor revision. All option and lifecycle policy is
 /// checked in Rust; callers only discard replies for an unmounted presentation.
@@ -1849,25 +1849,13 @@ abstract class BridgeSelectionRetirements implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<BridgeWindowSelection>>
 abstract class BridgeWindowSelection implements RustOpaqueInterface {
-  BigInt? beginBackgroundLock();
-
-  BigInt beginLock({bool? hostReceipt});
+  BigInt? beginLockEvent({required BridgeWindowLockEvent event});
 
   BigInt? beginPasswordSubmission();
 
   void cancelAuthentication();
 
   bool connectionInterrupted();
-
-  Future<BridgeWindowLockOutcome> finishLock({
-    required BigInt ticket,
-    bool? hostReceipt,
-    required bool requiresHostConfirmation,
-    required FutureOr<bool> Function() retire,
-    required FutureOr<bool> Function() revokeHost,
-    required FutureOr<void> Function() inspect,
-    required FutureOr<bool> Function() isCurrent,
-  });
 
   void finishPasswordSubmission({required BigInt ticket});
 
@@ -1889,6 +1877,14 @@ abstract class BridgeWindowSelection implements RustOpaqueInterface {
   bool releaseObserved({required String selection});
 
   String? retained();
+
+  Future<BridgeWindowLockOutcome> runLockEvent({
+    required BigInt ticket,
+    required FutureOr<bool> Function() retire,
+    required FutureOr<bool> Function() revokeHost,
+    required FutureOr<void> Function() inspect,
+    required FutureOr<bool> Function() isCurrent,
+  });
 
   String? selected();
 }
@@ -5728,6 +5724,16 @@ class BridgeWebsiteLaunch {
           epoch == other.epoch &&
           revision == other.revision &&
           launchToken == other.launchToken;
+}
+
+enum BridgeWindowLockEvent {
+  manual,
+  systemLock,
+  lockUnconfirmed,
+  background,
+  detach,
+  sessionRetired,
+  connectionInterrupted,
 }
 
 enum BridgeWindowLockOutcome { locked, revoked, unconfirmed }

@@ -8088,6 +8088,29 @@ pub enum BridgeWindowLockOutcome {
     Unconfirmed,
 }
 
+#[derive(Clone, Copy)]
+pub enum BridgeWindowLockEvent {
+    Manual,
+    SystemLock,
+    LockUnconfirmed,
+    Background,
+    Detach,
+    SessionRetired,
+    ConnectionInterrupted,
+}
+
+impl BridgeWindowLockEvent {
+    fn plan(self) -> (Option<bool>, bool, bool) {
+        match self {
+            Self::Manual => (None, true, true),
+            Self::SystemLock => (Some(true), false, true),
+            Self::LockUnconfirmed | Self::ConnectionInterrupted => (Some(false), false, false),
+            Self::Background | Self::Detach => (None, true, false),
+            Self::SessionRetired => (None, false, false),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum BridgeSubmittedSaveResult {
     Complete,
@@ -8376,13 +8399,13 @@ impl BridgeWindowSelection {
         self.lock_state().observe(Some(confirmed));
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn begin_lock(&self, host_receipt: Option<bool>) -> Result<u64, BridgeReadError> {
+    #[cfg(test)]
+    pub(crate) fn begin_lock(&self, host_receipt: Option<bool>) -> Result<u64, BridgeReadError> {
         self.lock_state().begin(host_receipt)
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn begin_background_lock(&self) -> Result<Option<u64>, BridgeReadError> {
+    #[cfg(test)]
+    pub(crate) fn begin_background_lock(&self) -> Result<Option<u64>, BridgeReadError> {
         self.lock_state().begin_background_lock()
     }
 
@@ -8401,7 +8424,48 @@ impl BridgeWindowSelection {
         self.lock_state().cancel_authentication();
     }
 
-    pub async fn finish_lock(
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn begin_lock_event(&self, event: BridgeWindowLockEvent) -> Result<Option<u64>, BridgeReadError> {
+        let mut lock = self.lock_state();
+        let ticket = if matches!(event, BridgeWindowLockEvent::Background) {
+            lock.begin_background_lock()?
+        } else {
+            Some(lock.begin(event.plan().0)?)
+        };
+        if ticket.is_some() {
+            lock.event = Some(event);
+        }
+        Ok(ticket)
+    }
+
+    pub async fn run_lock_event(
+        &self,
+        ticket: u64,
+        retire: impl Fn() -> DartFnFuture<bool>,
+        revoke_host: impl Fn() -> DartFnFuture<bool>,
+        inspect: impl Fn() -> DartFnFuture<()>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> BridgeWindowLockOutcome {
+        let event = {
+            let mut lock = self.lock_state();
+            if !lock.owns(ticket) { return BridgeWindowLockOutcome::Revoked; }
+            let Some(event) = lock.event.take() else { return BridgeWindowLockOutcome::Revoked; };
+            event
+        };
+        let (host_receipt, requires_host_confirmation, inspect_recovery) = event.plan();
+        let inspect = || {
+            if inspect_recovery {
+                inspect()
+            } else {
+                Box::pin(std::future::ready(()))
+            }
+        };
+        self.finish_lock(
+            ticket, host_receipt, requires_host_confirmation, retire, revoke_host, inspect, is_current,
+        ).await
+    }
+
+    pub(crate) async fn finish_lock(
         &self, ticket: u64, host_receipt: Option<bool>, requires_host_confirmation: bool,
         retire: impl Fn() -> DartFnFuture<bool>,
         revoke_host: impl Fn() -> DartFnFuture<bool>,

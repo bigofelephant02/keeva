@@ -5013,17 +5013,15 @@ class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
   bool _pending = false;
   @override
   bool permitsAuthentication() => !_pending && !_interrupted && _selected != null;
-  @override
-  BigInt beginLock({bool? hostReceipt}) {
+  BigInt _beginLock({bool? hostReceipt}) {
     cancelAuthentication();
     _pending = true;
     _interrupted |= hostReceipt == false;
     return _ticket += BigInt.one;
   }
 
-  @override
-  BigInt? beginBackgroundLock() =>
-      _passwordSubmission != null || _authentication != null ? beginLock() : null;
+  BigInt? _beginBackgroundLock() =>
+      _passwordSubmission != null || _authentication != null ? _beginLock() : null;
 
   @override
   BigInt? beginPasswordSubmission() {
@@ -5045,13 +5043,37 @@ class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
     _authentication = null;
   }
 
+  frb.BridgeWindowLockEvent? _lockEvent;
   @override
-  Future<frb.BridgeWindowLockOutcome> finishLock({
-    required BigInt ticket, bool? hostReceipt, required bool requiresHostConfirmation,
+  BigInt? beginLockEvent({required frb.BridgeWindowLockEvent event}) {
+    final ticket = switch (event) {
+      frb.BridgeWindowLockEvent.background => _beginBackgroundLock(),
+      frb.BridgeWindowLockEvent.lockUnconfirmed ||
+      frb.BridgeWindowLockEvent.connectionInterrupted => _beginLock(hostReceipt: false),
+      _ => _beginLock(),
+    };
+    if (ticket != null) _lockEvent = event;
+    return ticket;
+  }
+
+  @override
+  Future<frb.BridgeWindowLockOutcome> runLockEvent({
+    required BigInt ticket,
     required FutureOr<bool> Function() retire, required FutureOr<bool> Function() revokeHost,
     required FutureOr<void> Function() inspect, required FutureOr<bool> Function() isCurrent,
   }) async {
-    if (!_pending || ticket != _ticket) return frb.BridgeWindowLockOutcome.revoked;
+    final event = _lockEvent;
+    if (!_pending || ticket != _ticket || event == null) return frb.BridgeWindowLockOutcome.revoked;
+    _lockEvent = null;
+    final (hostReceipt, requiresHostConfirmation, inspectRecovery) = switch (event) {
+      frb.BridgeWindowLockEvent.manual => (null, true, true),
+      frb.BridgeWindowLockEvent.systemLock => (true, false, true),
+      frb.BridgeWindowLockEvent.lockUnconfirmed ||
+      frb.BridgeWindowLockEvent.connectionInterrupted => (false, false, false),
+      frb.BridgeWindowLockEvent.background ||
+      frb.BridgeWindowLockEvent.detach => (null, true, false),
+      frb.BridgeWindowLockEvent.sessionRetired => (null, false, false),
+    };
     final local = await retire();
     if (!await isCurrent() || !_pending || ticket != _ticket) return frb.BridgeWindowLockOutcome.revoked;
     final host = hostReceipt ?? (!requiresHostConfirmation || await revokeHost());
@@ -5060,7 +5082,7 @@ class _SyntheticWindowSelection implements frb.BridgeWindowSelection {
     _interrupted |= !local || !host;
     if (_interrupted) return frb.BridgeWindowLockOutcome.unconfirmed;
     final lockEpoch = _authenticationEpoch;
-    await inspect();
+    if (inspectRecovery) await inspect();
     if (!await isCurrent() ||
         _pending ||
         _interrupted ||

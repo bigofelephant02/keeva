@@ -1351,6 +1351,47 @@ fn attachment_change_checks_external_conflict_after_session_observation() {
 }
 
 #[test]
+fn window_lock_events_choose_effects_and_reject_superseded_tickets() {
+    use crate::api::{BridgeWindowLockEvent as Event, BridgeWindowLockOutcome as Outcome, BridgeWindowSelection};
+    use std::{cell::Cell, future::ready};
+
+    for (event, expected_revoke, expected_inspect, unconfirmed) in [
+        (Event::Manual, true, true, false),
+        (Event::SystemLock, false, true, false),
+        (Event::LockUnconfirmed, false, false, true),
+        (Event::ConnectionInterrupted, false, false, true),
+        (Event::Detach, true, false, false),
+        (Event::SessionRetired, false, false, false),
+        (Event::Background, true, false, false),
+    ] {
+        let window = BridgeWindowSelection::new();
+        assert!(window.begin_lock_event(Event::Background).unwrap().is_none());
+        let superseded = window.begin_lock_event(Event::Manual).unwrap().unwrap();
+        assert!(window.begin_lock_event(Event::SessionRetired).unwrap().is_some());
+        assert!(matches!(ready_future(window.run_lock_event(
+            superseded, || panic!("old retirement"), || panic!("old revocation"),
+            || panic!("old inspection"), || Box::pin(ready(true)),
+        )), Outcome::Revoked));
+        let window = BridgeWindowSelection::new();
+        assert!(window.begin_password_submission().unwrap().is_some());
+        let ticket = window.begin_lock_event(event).unwrap().unwrap();
+        assert!(window.begin_password_submission().unwrap().is_none());
+        let revoked = Cell::new(false);
+        let inspected = Cell::new(false);
+        let outcome = ready_future(window.run_lock_event(
+            ticket,
+            || Box::pin(ready(true)),
+            || { revoked.set(true); Box::pin(ready(true)) },
+            || { inspected.set(true); Box::pin(ready(())) },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!((outcome, unconfirmed), (Outcome::Locked, false) | (Outcome::Unconfirmed, true)));
+        assert_eq!(revoked.get(), expected_revoke);
+        assert_eq!(inspected.get(), expected_inspect);
+    }
+}
+
+#[test]
 fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     use crate::api::BridgeWindowLockOutcome;
     use std::cell::Cell;

@@ -118,6 +118,7 @@ shared = [
     "R:api::window_close_cannot_retire_a_reopened_selection_with_the_same_name",
     "R:document_source_handoff::tests::cancelled_withdrawal_retries_only_effects_without_receipts",
     "R:typed_unlock::tests::recovery_inspection_cannot_publish_a_superseded_window_lock",
+    "R:typed_unlock::tests::window_lock_events_choose_effects_and_reject_superseded_tickets",
     "F:workspace_responsive_layout_test.dart#idle lock is owned by the current workspace session",
     "F:workspace_responsive_layout_test.dart#changing idle preference preserves time since activity",
 ]
