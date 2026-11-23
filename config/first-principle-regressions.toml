@@ -103,6 +103,7 @@ macos = [
     "M:typed_quick::tests::a_closed_settings_window_cannot_start_quick_unlock_configuration",
     "M:typed_quick::tests::closing_settings_during_keychain_readback_does_not_enable_quick_unlock",
     "M:typed_quick::tests::closing_settings_before_enable_reply_withdraws_configuration",
+    "M:typed_quick::tests::unscheduled_configuration_retirement_is_retried_by_rust",
     "M:typed_quick::tests::lock_rejects_recovered_disable_receipt_without_reverting_configuration",
 ]
 

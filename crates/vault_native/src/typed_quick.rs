@@ -371,6 +371,12 @@ pub(crate) fn cancel_window_prompt(presentation: &str) {
 }
 
 pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
+    clear_with(owner, source, |op| {
+        let _ = std::thread::Builder::new().spawn(move || retire_pending(&op));
+    });
+}
+
+fn clear_with(owner: Option<u64>, source: Option<u64>, mut schedule: impl FnMut(Arc<Operation>)) {
     let removed = if let Ok(mut all) = operations().lock() {
         if let Ok(mut cancelled) = cancelled().lock() {
             cancelled.retain(|(h, s), _| {
@@ -404,7 +410,7 @@ pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
         // Revoke interactive delivery now; durable compensation stays off the
         // native UI thread. An unscheduled operation remains in the registry.
         op.port.cancel();
-        let _ = std::thread::Builder::new().spawn(move || retire_pending(&op));
+        schedule(op);
     }
 }
 
@@ -925,6 +931,27 @@ mod tests {
             let _ = crate::kl_host_destroy(self.owner);
         }
     }
+    #[test]
+    fn unscheduled_configuration_retirement_is_retried_by_rust() {
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        let f = Fixture::new();
+        let key = (f.owner, f.source);
+        let op = start(f.owner, f.source, 1, None).unwrap();
+        let mut scheduled = false;
+        clear_with(Some(f.owner), Some(f.source), |pending| {
+            assert!(Arc::ptr_eq(&pending, &op));
+            scheduled = true;
+        });
+        assert!(scheduled);
+        retry_pending_retirements();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while operations().lock().unwrap().contains_key(&key) {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        assert!(op.state.lock().unwrap().cancelled);
+    }
+
     #[test]
     fn typed_query_enable_quick_attempt_lost_reply_disable_and_old_cancel_are_real_backend() {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
