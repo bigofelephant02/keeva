@@ -60,7 +60,7 @@ import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
 import 'platform/settings_window_access.dart';
 import 'settings_window.dart';
-import 'bridge/vault_settings.dart' show planVaultSettingsChange;
+import 'bridge/vault_settings.dart' as vault_settings show planVaultSettingsChange;
 import 'vault_settings_dialog.dart';
 import 'bridge/vault_unlock.dart';
 import 'platform/protected_clipboard.dart';
@@ -3701,7 +3701,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
             snapshot: snapshot,
             inputs: form,
             readOnly: !canWriteVault,
-            plan: (input) => planVaultSettingsChange(snapshot, input),
+            plan: (input) => vault_settings.planVaultSettingsChange(snapshot, input),
             apply: (update) async {
               if (mutationBlocked)
                 return const VaultSettingsSaveResult(

@@ -189,7 +189,7 @@ Future<frb.BridgeSaveState> safeSaveVault(
     adoptGrant: grants.adopt,
     closeGrant: grants.close,
     refresh: (identity, revision) async {
-      final value = writer;
+      final Object? value = writer;
       if (value is! SavedLocationRefresh) return true;
       try {
         return await value.refresh(
