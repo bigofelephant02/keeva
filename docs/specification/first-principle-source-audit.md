@@ -79,6 +79,17 @@
 - [历史弹窗](../../apps/desktop/lib/history_dialog.dart) 通过 [Rust 字段策略](../../crates/vault_native/src/interaction_policy.rs) 决定是否要求显式查看。当前字段、历史、附件与草稿的 [Rust 读取桥接](../../crates/vault_native/src/typed_history_reads.rs) 对成功和失败结果复核文档版本与会话。合成回归分别覆盖超长字段显示与复制、附件超限后锁定和历史密码字段分类。
 - [源码门禁](../../scripts/check_first_principle.py) 检查 Flutter 平台消息入口、桥接层重新公开旧锁定方法，以及 Rust 和 C 重新引入退役锁定符号。[门禁正反例](../../scripts/test_check_first_principle.py) 覆盖平台适配层及现行接口的允许路径。本节记录源码依据，未执行回归或实机。
 
+### 写入与授权回执的源码复核
+
+以下调用链以 `23f7dee0` 为基线。
+
+- [安全保存接线](../../apps/desktop/lib/bridge/safe_save.dart) 递交系统作用域回执，[Rust 保存协调器](../../crates/vault_native/src/save_handoff.rs) 在分类回执前复核版本、恢复状态和外部冲突。即使授权返回失败也会关闭本次借用，释放未确认时由 Rust 保留原清理操作。[合成用例](../../crates/vault_native/src/typed_unlock_tests.rs) 覆盖系统错误与较新的文件冲突同时出现。
+- [编辑授权](../../apps/desktop/lib/bridge/editing_authorization.dart) 和[恢复目录接线](../../apps/desktop/lib/bridge/scoped_recovery.dart) 按 [Rust 授权协调](../../crates/vault_native/src/unlock_handoff.rs) 和 [Rust 恢复目录协调](../../crates/vault_native/src/recovery_directory.rs) 的结果呈现撤销或结果未确认。[文档能力装配合同](../../apps/desktop/lib/platform/document_files.dart) 要求显式提供清理授权。已有保存或恢复写入作用域的类型本身不能替代该声明。
+- [新建库桥接](../../apps/desktop/lib/bridge/vault_creation.dart) 转发选址、续期和打开回执。[Rust 创建协调](../../crates/vault_native/src/creation_flow.rs) 在各回执返回后复核操作是否仍有效，并按原票据撤销；释放失败保留结果未确认状态。[附件导出桥接](../../apps/desktop/lib/bridge/attachment_export.dart) 区分系统选址失败和取消，[Rust 导出入口](../../crates/vault_native/src/api.rs) 核对原会话，分类回执并释放已取得的目标作用域。
+- [平台源码门禁](../../scripts/check_first_principle.py) 同时匹配原生方法通道的接收与发送，[能力注册表](../../config/first-principle-platform-ports.toml) 将 `requestClose` 登记为窗口传输。回归分别覆盖已登记的关闭消息和未登记的发送方法。
+
+上述记录来自源码和提交审查。合成回归和实机行为待验证。平台侧复核限于能力合同与调用接线。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
