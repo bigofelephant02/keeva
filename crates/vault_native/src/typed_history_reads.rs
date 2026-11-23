@@ -64,6 +64,12 @@ impl Read {
         Ok(())
     }
 
+    fn recheck_error(&self, error: vault_domain::CoreError) -> BridgeReadError {
+        self.finish(self.expected)
+            .err()
+            .unwrap_or_else(|| error.into())
+    }
+
     fn field(
         &self,
         id: &str,
@@ -76,7 +82,7 @@ impl Read {
         let value = match history_index {
             Some(index) => self.host.history_field(self.token, id, index, self.expected, name),
             None => self.host.field_value(self.token, id, name),
-        }?;
+        }.map_err(|error| self.recheck_error(error))?;
         if value.epoch != self.token.epoch {
             return Err(BridgeReadError::StaleEpoch);
         }
@@ -157,7 +163,7 @@ pub(crate) fn history_page(
     let page = read
         .host
         .history_page(read.token, id, offset, limit)
-        .map_err(BridgeReadError::from)?;
+        .map_err(|error| read.recheck_error(error))?;
     read.finish(page.revision)?;
     let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
     Ok(BridgeHistoryPage {
@@ -191,7 +197,7 @@ pub(crate) fn history_detail(
     let detail = read
         .host
         .history_detail(read.token, id, index, expected)
-        .map_err(BridgeReadError::from)?;
+        .map_err(|error| read.recheck_error(error))?;
     read.finish(detail.revision)?;
     Ok(BridgeHistoryDetail {
         epoch: detail.epoch,
@@ -225,7 +231,8 @@ pub(crate) fn entry_draft(
     expected: u64,
 ) -> Result<BridgeEntryDraft, BridgeReadError> {
     let read = Read::new(owner, session, epoch, id, expected)?;
-    let (fields, page) = read.host.entry_draft(read.token, id, expected)?;
+    let (fields, page) = read.host.entry_draft(read.token, id, expected)
+        .map_err(|error| read.recheck_error(error))?;
     read.finish(page.revision)?;
     Ok(BridgeEntryDraft {
         fields: fields.into_iter().map(|mut field| BridgeEntryDraftField {
@@ -250,7 +257,7 @@ pub(crate) fn attachments(
     let page = read
         .host
         .attachments(read.token, id, offset, limit)
-        .map_err(BridgeReadError::from)?;
+        .map_err(|error| read.recheck_error(error))?;
     read.finish(page.revision)?;
     Ok(attachment_page(page, limit))
 }
@@ -286,7 +293,7 @@ pub(crate) fn attachment_text_preview(
     let mut preview = read
         .host
         .preview_attachment_text(read.token, id, name, expected)
-        .map_err(BridgeReadError::from)?;
+        .map_err(|error| read.recheck_error(error))?;
     read.finish(preview.revision)?;
     Ok(BridgeAttachmentTextPreview {
         epoch: preview.epoch,
