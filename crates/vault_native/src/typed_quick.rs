@@ -180,7 +180,10 @@ struct State {
     committing_disable: bool,
     done: bool,
     accepted: bool,
+    retirement: Retirement,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Retirement { Active, Pending, Running }
 struct Operation {
     owner: u64,
     source: u64,
@@ -217,7 +220,7 @@ fn check_start(
     let previous = all.get(&key);
     if let Some(old) = previous {
         let state = old.state.lock().map_err(|_| Error::Internal)?;
-        if !state.done || old.ticket >= ticket {
+        if !state.done || state.retirement != Retirement::Active || old.ticket >= ticket {
             return Err(Error::Conflict);
         }
     } else if all.len() >= 64 {
@@ -261,6 +264,7 @@ fn start(owner: u64, source: u64, ticket: u64, presentation: Option<&str>) -> Re
             committing_disable: false,
             done: false,
             accepted: false,
+            retirement: Retirement::Active,
         }),
     });
     let mut all = operations().lock().map_err(|_| Error::Internal)?;
@@ -378,32 +382,54 @@ pub(crate) fn clear(owner: Option<u64>, source: Option<u64>) {
             .filter(|(h, s)| owner.is_none_or(|v| v == *h) && source.is_none_or(|v| v == *s))
             .copied()
             .collect();
-        keys.into_iter()
-            .filter_map(|k| all.remove(&k))
-            .collect::<Vec<_>>()
+        keys.into_iter().filter_map(|key| {
+            let op = all.get(&key)?.clone();
+            let mut state = op.state.lock().ok()?;
+            if state.done && state.accepted {
+                all.remove(&key);
+                return None;
+            }
+            if state.retirement != Retirement::Active {
+                return None;
+            }
+            state.cancelled = true;
+            state.retirement = Retirement::Pending;
+            drop(state);
+            Some(op)
+        }).collect::<Vec<_>>()
     } else {
         vec![]
     };
     for op in removed {
-        let cancel = if let Ok(mut state) = op.state.lock() {
-            if state.done && state.accepted {
-                false
-            } else {
-                state.cancelled = true;
-                true
-            }
-        } else {
-            true
-        };
-        if cancel {
-            // System lock/source close can arrive on the native UI thread.
-            // Revoke interactive delivery now; durable compensation stays off it.
-            op.port.cancel();
-            std::thread::spawn(move || {
-                let _ = abort(&op);
-            });
-        }
+        // Revoke interactive delivery now; durable compensation stays off the
+        // native UI thread. An unscheduled operation remains in the registry.
+        op.port.cancel();
+        let _ = std::thread::Builder::new().spawn(move || retire_pending(&op));
     }
+}
+
+fn retire_pending(op: &Arc<Operation>) {
+    let Ok(mut state) = op.state.lock() else { return; };
+    if state.retirement != Retirement::Pending { return; }
+    state.retirement = Retirement::Running;
+    drop(state);
+    if matches!(abort(op), Ok(()) | Err(Error::InvalidHandle)) {
+        if let Ok(mut all) = operations().lock() {
+            let key = (op.owner, op.source);
+            if all.get(&key).is_some_and(|current| Arc::ptr_eq(current, op)) {
+                all.remove(&key);
+            }
+        }
+    } else if let Ok(mut state) = op.state.lock() {
+        state.retirement = Retirement::Pending;
+    }
+}
+
+pub(crate) fn retry_pending_retirements() {
+    let Ok(all) = operations().lock() else { return; };
+    let pending = all.values().cloned().collect::<Vec<_>>();
+    drop(all);
+    for op in pending { retire_pending(&op); }
 }
 #[cfg(test)]
 thread_local! {static ENABLE_STAGE:std::cell::Cell<&'static str>=const{std::cell::Cell::new("not-started")};}

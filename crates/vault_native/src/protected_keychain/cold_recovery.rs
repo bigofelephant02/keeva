@@ -92,6 +92,7 @@ fn start_maintenance(active: Arc<Admission>) -> Result<(), CoreError> {
             MAINTENANCE_REQUESTED.store(false, Ordering::SeqCst);
             // One bounded pass. Failures remain Core-owned debts; the next capability
             // query retries automatically without asking for an engineering action.
+            crate::typed_quick::retry_pending_retirements();
             let _ = retry_revoked_cleanup();
             if let Ok(mut state) = active.state.lock()
                 && let Some(records) = state.records.as_mut()
