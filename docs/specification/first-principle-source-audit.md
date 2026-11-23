@@ -53,6 +53,14 @@
 
 上述范围只做源码复核。对应回归可从 [回归清单](../../config/first-principle-regressions.toml) 和 ABI 验证入口定位。未在该基线运行构建、回归或各平台实机。
 
+### 最近记录写入与低层入口的源码复核
+
+以下调用链以 `0f8d47a2` 为基线。
+
+- [Flutter 最近库接线](../../apps/desktop/lib/platform/rust_recent_vaults.dart) 提供文件引用观察、授权保留和释放能力。[Rust 桥接](../../crates/vault_native/src/api.rs) 在观察前登记写入意图，[最近库协调](../../crates/vault_native/src/recent_vaults.rs) 用该意图绑定目录，在观察后、系统授权保留前检查撤销，并在索引锁内再核对实际写入的引用。移除成功后，较早的同引用写入失效，无关引用和之后发起的新打开仍可写入。未确认的系统授权清理留在 Rust 日志中重试。回归入口见 [最近库用例清单](../../config/first-principle-regressions.toml)。
+- [macOS 来源切换](../../apps/desktop/macos/Runner/CoreBridge.swift) 调用 `kl_scoped_selection_publish`。[Rust 来源交接](../../crates/vault_native/src/scoped_source_handoff.rs) 在发布前撤回旧来源授权，失败直接返回原回执。原先可单独调用的撤回符号已从 [C 头文件](../../crates/vault_native/include/keeplune.h) 和 Rust 导出移除。Windows 和 Linux 的系统锁定入口共用 `kl_system_lock_sessions_with_clipboard`，Rust 负责协调会话锁定与剪贴板清理回执。
+- [解锁桥接](../../apps/desktop/lib/bridge/vault_unlock.dart) 和 [工作区修改桥接](../../apps/desktop/lib/bridge/mutations.dart) 经共享 Rust 协调入口处理授权和回执。[源码门禁](../../scripts/check_first_principle.py) 拒绝正式 Dart 直接调用 `claimUnlockAttempt` 和 `mutateEntries`。[门禁用例](../../scripts/test_check_first_principle.py) 提供对应反例，并保留共享入口的合法用例。本节仅复核源码和提交审查证据，相关回归与实机行为待执行。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
