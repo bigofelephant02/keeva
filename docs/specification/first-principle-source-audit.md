@@ -90,6 +90,13 @@
 
 上述记录来自源码和提交审查。合成回归和实机行为待验证。平台侧复核限于能力合同与调用接线。
 
+### 网址、生成密码与 TOTP 的源码复核
+
+以下调用链以 `965498d7` 为基线。
+
+- [Rust 网址读取与消费](../../crates/vault_native/src/typed_website.rs) 在发布读取失败或签发单次打开票据前复核会话和条目版本。平台接口只消费票据并调用系统打开。
+- [Rust 生成器](../../crates/vault_native/src/typed_generator.rs) 校验生成选项与编辑版本，[Rust TOTP](../../crates/vault_native/src/typed_totp.rs) 计算有效窗口并核对会话。Flutter 在网址、生成器和 TOTP 的显示上下文失效时丢弃迟到回执。[合成回归清单](../../config/first-principle-regressions.toml) 登记这三条接线的迟到失败用例，待运行。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
