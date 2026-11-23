@@ -298,7 +298,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     _ = updatePreferenceWindow(visible: false)
     cancelBackupLocationPicker()
-    vaultWindow?.requestQuickUnlockEvent(.cancel, arguments: ["presentation": quickPresentationID])
   }
 
   func windowDidBecomeKey(_ notification: Notification) {

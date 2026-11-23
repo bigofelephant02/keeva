@@ -195,7 +195,6 @@ abstract interface class WorkspaceWindow {
     Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
     bool Function(bool enabled, String presentation)? onQuickUnlockChange,
     void Function()? onQuickUnlockRefresh,
-    Future<void> Function(String presentation)? onQuickUnlockCancel,
   });
 }
 

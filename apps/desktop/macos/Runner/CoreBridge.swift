@@ -1167,7 +1167,6 @@ class CoreBridge {
     enum QuickUnlockEvent: String {
         case change = "quickUnlockRequested"
         case refresh = "quickUnlockRefreshRequested"
-        case cancel = "quickUnlockCancelRequested"
     }
     func requestQuickUnlockEvent(_ event: QuickUnlockEvent, arguments: Any? = nil, result: FlutterResult? = nil) {
         guard let channel else { result?(false); return }

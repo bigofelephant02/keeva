@@ -1351,8 +1351,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       return quickWorking;
     }, onQuickUnlockRefresh: () {
       if (mounted) unawaited(refreshQuickUnlock());
-    }, onQuickUnlockCancel: (presentation) async {
-      if (mounted) await cancelQuickUnlockSetting(presentation);
     }, onCommand: (requested, context) async {
       if (!mounted) return;
       final command = nativeCommands.resolve(

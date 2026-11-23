@@ -6,7 +6,6 @@ dynamic_window_events = [
   "openRequested", "newRequested", "entryEditRequested", "recycleSelectionRequested",
   "settingsRequested", "vaultSettingsRequested", "toggleSidebarRequested",
   "lockRequested", "quickUnlockRequested", "quickUnlockRefreshRequested",
-  "quickUnlockCancelRequested",
 ]
 file_reference = [
   "initializeVaultHost", "open", "adoptSelection", "closeSelection", "sourceInvalidated",

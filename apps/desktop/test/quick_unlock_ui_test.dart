@@ -16,6 +16,17 @@ class QuickCore extends SyntheticCore {
   int quickAuthentications = 0, enables = 0, disables = 0;
   final canceledOperations = <int>[];
   int? activeOperation;
+  String? activePresentation;
+  final closedPresentations = <String>{};
+
+  void closeSettings(String presentation) {
+    closedPresentations.add(presentation);
+    final operation = activeOperation;
+    if (activePresentation == presentation && operation != null) {
+      canceledOperations.add(operation);
+    }
+  }
+
   Map<String, dynamic> state(bool unlocked) => {
     'enabled': configured,
     'canEnable': unlocked && !configured,
@@ -37,7 +48,12 @@ class QuickCore extends SyntheticCore {
       case 'syntheticQueryQuickUnlock':
         return state(args['handle'] != null);
       case 'syntheticEnableQuickUnlock':
+        final presentation = args['presentation'] as String?;
+        if (closedPresentations.contains(presentation)) {
+          throw PlatformException(code: 'cancelled');
+        }
         enables++;
+        activePresentation = presentation;
         final operation = args['operation'] as int;
         activeOperation = operation;
         await enableCompletion?.future;
@@ -76,8 +92,6 @@ class QuickCore extends SyntheticCore {
 Future<void> event(WidgetTester tester, String method, [Object? args]) async {
   if (method == 'quickUnlockRequested' && args is String)
     args = {'action': args, 'presentation': 'settings-a'};
-  if (method == 'quickUnlockCancelRequested' && args == null)
-    args = {'presentation': 'settings-a'};
   unawaited(
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .handlePlatformMessage(
@@ -268,7 +282,7 @@ void main() {
       await event(tester, 'quickUnlockRequested', 'enable');
       final operation = core.activeOperation;
       expect(operation, isNotNull);
-      await event(tester, 'quickUnlockCancelRequested');
+      core.closeSettings('settings-a');
       expect(core.canceledOperations, [operation]);
       core.enableCompletion!.complete(null);
       await tester.pumpAndSettle();
@@ -289,12 +303,16 @@ void main() {
       await prepare(tester, core);
       await event(tester, 'quickUnlockRequested', 'enable');
       final original = core.activeOperation;
-      await event(tester, 'quickUnlockCancelRequested');
+      core.closeSettings('settings-a');
+      old.complete(null);
+      await tester.pumpAndSettle();
       core.enableCompletion = null;
-      await event(tester, 'quickUnlockRequested', 'enable');
+      await event(tester, 'quickUnlockRequested', {
+        'action': 'enable',
+        'presentation': 'settings-b',
+      });
       expect(core.enables, 2);
       expect(core.activeOperation, isNot(original));
-      old.complete(null);
       await tester.pumpAndSettle();
       expect(core.configured, isTrue);
       expect(core.canceledOperations, [original]);
@@ -315,14 +333,10 @@ void main() {
         'presentation': 'settings-b',
       });
       final operation = core.activeOperation;
-      await event(tester, 'quickUnlockCancelRequested', {
-        'presentation': 'settings-a',
-      });
+      core.closeSettings('settings-a');
       expect(core.canceledOperations, isEmpty);
       expect((core.reportedInterface!['quickUnlock'] as Map)['working'], true);
-      await event(tester, 'quickUnlockCancelRequested', {
-        'presentation': 'settings-b',
-      });
+      core.closeSettings('settings-b');
       expect(core.canceledOperations, [operation]);
       core.enableCompletion!.complete(null);
       await tester.pumpAndSettle();
@@ -337,7 +351,7 @@ void main() {
       await prepare(tester, core);
       core.contextCompletion = Completer<Object?>();
       await event(tester, 'quickUnlockRequested', 'enable');
-      await event(tester, 'quickUnlockCancelRequested');
+      core.closeSettings('settings-a');
       core.contextCompletion!.complete(null);
       await tester.pumpAndSettle();
       expect(core.enables, 0);

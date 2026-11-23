@@ -1876,6 +1876,7 @@ class SyntheticRustApi implements RustLibApi {
           'host': hostHandle.toInt(), 'source': sourceHandle.toInt(),
           'handle': sessionHandle.toInt(), 'epoch': epoch.toInt(),
           'operation': operation.toInt(),
+          if (presentation != null) 'presentation': presentation,
         },
       );
       final state = quickState(raw, hostHandle, sourceHandle);
