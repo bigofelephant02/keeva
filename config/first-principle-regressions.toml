@@ -135,6 +135,7 @@ shared = [
     "R:api::tests::typed_query_routes_values_and_preserves_page_contract",
     "R:document_entry::tests::workspace_queries_use_the_group_or_persisted_favorites_before_sorting",
     "R:workspace_entries::tests::workspace_rejects_incomplete_or_ambiguous_candidates_before_filtering",
+    "R:tests::model_queries_do_not_block_lock_or_deliver_late_results",
     "R:api::tests::typed_groups_preserve_paging_and_complete_projection",
     "R:api::tests::typed_groups_revoke_inflight_results_after_lock_and_shutdown",
     "R:group_projection::tests::revision_change_replaces_the_complete_previous_prefix_once",

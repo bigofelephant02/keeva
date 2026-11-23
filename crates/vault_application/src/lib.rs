@@ -1822,47 +1822,15 @@ impl CoreHost {
         if limit == 0 || limit > MAX_PAGE_SIZE {
             return Err(CoreError::InvalidArgument);
         }
-        let document = self.document(token)?;
-        let model = document.lock().map_err(|_| CoreError::Internal)?;
-        let revision = {
-            let state = self.state()?;
-            let session = state
-                .sessions
-                .get(&token.handle)
-                .ok_or(CoreError::InvalidHandle)?;
-            if session.epoch != token.epoch {
-                return Err(CoreError::StaleEpoch);
-            }
-            if session.document.is_none() {
-                return Err(CoreError::Locked);
-            }
-            Self::check_document(&state, token, &document)?;
-            session.revision
-        };
-        let (total, entries) = model.page(offset, limit)?;
-        drop(model);
-        // A late projection must not escape after lock/close/source refresh.
-        let state = self.state()?;
-        let session = state
-            .sessions
-            .get(&token.handle)
-            .ok_or(CoreError::InvalidHandle)?;
-        if session.epoch != token.epoch {
-            return Err(CoreError::StaleEpoch);
-        }
-        if session.document.is_none() {
-            return Err(CoreError::Locked);
-        }
-        Self::check_document(&state, token, &document)?;
-        if session.revision != revision {
-            return Err(CoreError::Conflict);
-        }
-        Ok(EntryPage {
-            epoch: session.epoch,
-            revision,
-            offset,
-            total,
-            entries,
+        self.query_document(token, |model, revision| {
+            let (total, entries) = model.page(offset, limit)?;
+            Ok(EntryPage {
+                epoch: token.epoch,
+                revision,
+                offset,
+                total,
+                entries,
+            })
         })
     }
 
@@ -2197,11 +2165,13 @@ mod tests {
         entered: Arc<Barrier>,
         resume: Arc<Barrier>,
         status: bool,
+        fail_page: bool,
     }
     struct BlockingQueryDocument {
         entered: Arc<Barrier>,
         resume: Arc<Barrier>,
         status: bool,
+        fail_page: bool,
     }
     impl VaultCodec for BlockingQueryCodec {
         fn unlock(&self, _: &[u8], _: &str) -> Result<Box<dyn VaultDocument>, CoreError> {
@@ -2209,6 +2179,7 @@ mod tests {
                 entered: self.entered.clone(),
                 resume: self.resume.clone(),
                 status: self.status,
+                fail_page: self.fail_page,
             }))
         }
     }
@@ -2223,13 +2194,16 @@ mod tests {
         fn page(&self, _: u64, _: u32) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             self.entered.wait();
             self.resume.wait();
+            if self.fail_page {
+                return Err(CoreError::ResourceLimit);
+            }
             Ok((0, vec![]))
         }
     }
     #[test]
     fn model_queries_do_not_block_lock_or_deliver_late_results() {
         use std::{sync::mpsc, time::Duration};
-        for status in [false, true] {
+        for (status, fail_page) in [(false, false), (false, true), (true, false)] {
             let entered = Arc::new(Barrier::new(2));
             let resume = Arc::new(Barrier::new(2));
             let host = Arc::new(CoreHost::default());
@@ -2239,6 +2213,7 @@ mod tests {
                         entered: entered.clone(),
                         resume: resume.clone(),
                         status,
+                        fail_page,
                     },
                     b"synthetic",
                     "synthetic",
