@@ -269,29 +269,6 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  Future<frb.BridgeRecentStartupOutcome> crateApiRunRecentStartup({
-    required FutureOr<bool?> Function() preference,
-    required FutureOr<List<String>?> Function() history,
-    required FutureOr<bool> Function(String) reopen,
-    required FutureOr<bool> Function() isCurrent,
-  }) async {
-    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
-    final enabled = await preference();
-    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
-    final references = await history();
-    if (!await isCurrent()) return frb.BridgeRecentStartupOutcome.revoked;
-    if (references == null) return frb.BridgeRecentStartupOutcome.historyUnavailable;
-    if (enabled == null) return frb.BridgeRecentStartupOutcome.preferenceUnavailable;
-    if (enabled &&
-        references.isNotEmpty &&
-        !await reopen(references.first) &&
-        !await isCurrent()) {
-      return frb.BridgeRecentStartupOutcome.revoked;
-    }
-    return frb.BridgeRecentStartupOutcome.complete;
-  }
-
-  @override
   frb.BridgeUnlockStepResult crateApiClassifyUnlockStepFailure({
     required frb.BridgeUnlockStep step,
     String? code,
@@ -1881,6 +1858,7 @@ class SyntheticRustApi implements RustLibApi {
     required BigInt operation,
     required bool enabled,
     required bool authenticatorAvailable,
+    String? presentation,
   }) async {
     Future<frb.BridgeQuickUnlockState> read() => crateApiQueryVaultQuickUnlock(
       hostHandle: hostHandle, sourceHandle: sourceHandle,
@@ -5008,7 +4986,6 @@ class _SyntheticRecentOpenState implements frb.BridgeRecentOpenState {
     _unavailable.remove(id);
   }
 
-  @override
   List<String> replaceReferences({required List<String> references}) {
     final ids = references.map((reference) => sha256.convert(utf8.encode(reference)).toString()).toList();
     _references = Map.fromIterables(ids, references);
@@ -5136,17 +5113,97 @@ class _SyntheticSelectionRetirements implements frb.BridgeSelectionRetirements {
   final _pending = <String>{};
 
   BigInt _intent = BigInt.zero, _startup = BigInt.zero, _startupIntent = BigInt.zero;
+  BigInt _recentList = BigInt.zero, _startupRecentList = BigInt.zero;
+  int _recentRemovals = 0;
+
+  BigInt? _beginRecentList(BigInt? startup) {
+    if (_recentRemovals != 0 || (startup != null && !restoreCurrent(ticket: startup))) {
+      return null;
+    }
+    _recentList += BigInt.one;
+    if (startup != null) _startupRecentList = _recentList;
+    return _recentList;
+  }
+
+  @override
+  Future<BigInt?> refreshRecentList({
+    BigInt? startup,
+    required FutureOr<void> Function() read,
+  }) async {
+    final ticket = _beginRecentList(startup);
+    if (ticket != null) await read();
+    return ticket;
+  }
+
+  @override
+  Future<void> removeRecentListEntry({required FutureOr<void> Function() remove}) async {
+    _recentList += BigInt.one;
+    _recentRemovals++;
+    try {
+      await remove();
+    } finally {
+      _recentRemovals--;
+    }
+  }
+
+  @override
+  List<String>? publishRecentList({
+    required BigInt ticket,
+    required frb.BridgeRecentOpenState view,
+    required List<String> references,
+  }) => ticket != BigInt.zero && ticket == _recentList
+      ? (view as _SyntheticRecentOpenState).replaceReferences(references: references)
+      : null;
+
+  @override
+  List<String>? publishStartupRecentList({
+    required BigInt startup,
+    required frb.BridgeRecentOpenState view,
+    required List<String> references,
+  }) => restoreCurrent(ticket: startup)
+      ? (view as _SyntheticRecentOpenState).replaceReferences(references: references)
+      : null;
+
+  @override
+  Future<frb.BridgeRecentStartupOutcome> runRecentStartup({
+    required BigInt startup,
+    required FutureOr<bool?> Function() preference,
+    required FutureOr<List<String>?> Function() history,
+    required FutureOr<bool> Function(String) reopen,
+    required FutureOr<bool> Function() isCurrent,
+  }) async {
+    Future<bool> current() async => await isCurrent() && restoreCurrent(ticket: startup);
+    if (!await current()) return frb.BridgeRecentStartupOutcome.revoked;
+    final enabled = await preference();
+    if (!await current()) return frb.BridgeRecentStartupOutcome.revoked;
+    if (_beginRecentList(startup) == null) return frb.BridgeRecentStartupOutcome.revoked;
+    final references = await history();
+    if (!await current()) return frb.BridgeRecentStartupOutcome.revoked;
+    if (references == null) return frb.BridgeRecentStartupOutcome.historyUnavailable;
+    if (enabled == null) return frb.BridgeRecentStartupOutcome.preferenceUnavailable;
+    if (enabled &&
+        references.isNotEmpty &&
+        !await reopen(references.first) &&
+        !await current()) {
+      return frb.BridgeRecentStartupOutcome.revoked;
+    }
+    return frb.BridgeRecentStartupOutcome.complete;
+  }
+
   int _window = 0;
   @override
   BigInt startRestore({required int window}) {
     _window = window;
     _startupIntent = _intent;
+    _startupRecentList = _recentList;
     return _startup += BigInt.one;
   }
   @override
   bool latestRestore({required BigInt ticket}) => _startup == ticket;
   @override
-  bool restoreCurrent({required BigInt ticket}) => _startup == ticket && _intent == _startupIntent;
+  bool restoreCurrent({required BigInt ticket}) =>
+      ticket != BigInt.zero && _startup == ticket && _intent == _startupIntent &&
+      _recentList == _startupRecentList && _recentRemovals == 0;
   @override
   bool canRestore({required BigInt ticket, required int window, required bool active,
     required bool retained, required bool canReopen}) =>
