@@ -7872,6 +7872,10 @@ pub fn preference_options() -> BridgePreferenceOptions {
 pub fn decode_preferences(raw: String) -> Result<BridgeAppPreferences, BridgeReadError> {
     crate::app_preferences::decode(&raw)
 }
+#[flutter_rust_bridge::frb(sync)]
+pub fn decode_preference_snapshot(raw: String) -> Result<BridgeAppPreferences, BridgeReadError> {
+    crate::app_preferences::decode_snapshot(&raw)
+}
 pub struct BridgePreferenceSaveObservation {
     pub presentation: String,
     pub receipt_presentation: Option<String>,
@@ -7898,7 +7902,7 @@ pub async fn confirm_preferences_save(
     read_back: impl Fn() -> DartFnFuture<Option<BridgePreferenceSaveReply>>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeAppPreferences, BridgeReadError> {
-    let expected = crate::app_preferences::decode(&expected)?;
+    let expected = crate::app_preferences::decode_snapshot(&expected)?;
     if !is_current().await {
         return Err(BridgeReadError::StaleEpoch);
     }

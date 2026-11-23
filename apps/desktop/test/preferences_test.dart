@@ -178,27 +178,24 @@ void main() {
       );
     }
   });
-  test('settings acknowledgements require a complete matching snapshot', () {
+  test('settings commands require a complete snapshot', () {
     const expected = AppPreferences();
     expect(
-      AppPreferences.parseSnapshot(expected.toMap(), expected: expected),
+      AppPreferences.parseSnapshot(expected.toMap()),
       isNotNull,
     );
-    expect(AppPreferences.parseSnapshot({}, expected: expected), isNull);
+    expect(AppPreferences.parseSnapshot({}), isNull);
     expect(
       AppPreferences.parseSnapshot({
         ...expected.toMap(),
         'idleMinutes': 5.0,
-      }, expected: expected),
+      }),
       isNull,
     );
-    expect(
-      AppPreferences.parseSnapshot(
-        expected.copyWith(listDensity: 'compact').toMap(),
-        expected: expected,
-      ),
-      isNull,
-    );
+    expect(AppPreferences.parseSnapshot({
+      ...expected.toMap(),
+      'extra': true,
+    }), isNull);
   });
 
   testWidgets('navigation restoration is an explicit saved preference', (

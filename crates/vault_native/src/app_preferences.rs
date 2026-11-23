@@ -619,9 +619,34 @@ pub(crate) fn decode(raw: &str) -> Result<Preferences, Error> {
     Ok(value)
 }
 
+pub(crate) fn decode_snapshot(raw: &str) -> Result<Preferences, Error> {
+    let value = decode(raw)?;
+    let supplied: serde_json::Value =
+        serde_json::from_str(raw).map_err(|_| Error::InvalidArgument)?;
+    let complete = serde_json::to_value(&value).map_err(|_| Error::Internal)?;
+    if supplied != complete {
+        return Err(Error::InvalidArgument);
+    }
+    Ok(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preference_snapshots_reject_partial_legacy_and_unknown_fields() {
+        let defaults = Preferences::default();
+        assert!(decode("{}").unwrap() == defaults);
+        assert!(decode_snapshot("{}").is_err());
+        let mut snapshot = serde_json::to_value(&defaults).unwrap();
+        assert!(decode_snapshot(&snapshot.to_string()).unwrap() == defaults);
+        snapshot["idleMinutes"] = serde_json::json!(5.0);
+        assert!(decode_snapshot(&snapshot.to_string()).is_err());
+        snapshot["idleMinutes"] = serde_json::json!(5);
+        snapshot["extra"] = serde_json::json!(true);
+        assert!(decode_snapshot(&snapshot.to_string()).is_err());
+    }
 
     #[test]
     fn a_missing_observation_cannot_block_the_preferences_workflow() {

@@ -6,7 +6,6 @@ import 'src/rust/api.dart' as core;
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
 
 import 'platform/backup_location_access.dart';
 import 'application/settings_pending_work.dart';
@@ -119,42 +118,16 @@ class AppPreferences {
         backupLimit: value.backupLimit,
       );
 
-  static AppPreferences? parseSnapshot(
-    Object? raw, {
-    AppPreferences? expected,
-  }) {
-    if (raw is Map && raw.keys.every((key) => key is String)) {
-      final AppPreferences parsed;
-      try {
-        parsed = _fromCore(core.decodePreferences(raw: jsonEncode(raw)));
-      } on core.BridgeReadError {
-        return null;
-      }
-      final normalized = parsed.toMap();
-      if (!mapEquals(normalized, raw) ||
-          (expected != null && !mapEquals(normalized, expected.toMap()))) {
-        return null;
-      }
-      return parsed;
+  static AppPreferences? parseSnapshot(Object? raw) {
+    if (raw is! Map || raw.keys.any((key) => key is! String)) return null;
+    try {
+      return _fromCore(core.decodePreferenceSnapshot(raw: jsonEncode(raw)));
+    } on core.BridgeReadError {
+      return null;
     }
-    return null;
   }
 
   static const saveUnconfirmedMessage = '无法确认设置是否已保存，更改已保留，请重试。';
-
-  static AppPreferences requireSaveReceipt(
-    Object? raw,
-    AppPreferences expected,
-  ) {
-    final saved = parseSnapshot(raw, expected: expected);
-    if (saved == null) {
-      throw PlatformException(
-        code: 'preferences',
-        message: saveUnconfirmedMessage,
-      );
-    }
-    return saved;
-  }
 
   /// A lost save reply permits one readback for the same active request.
   static Future<AppPreferences> confirmSave(

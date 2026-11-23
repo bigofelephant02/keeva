@@ -243,7 +243,7 @@ pub(crate) fn confirm_preference_observation(
         })
         .or(reply.direct)
         .filter(confirms)?;
-    let saved = crate::app_preferences::decode(&snapshot.preferences).ok()?;
+    let saved = crate::app_preferences::decode_snapshot(&snapshot.preferences).ok()?;
     (saved == *expected).then_some(saved)
 }
 
@@ -380,7 +380,7 @@ mod tests {
             presentation: "window".into(),
             receipt_presentation: Some("window".into()),
             receipt_operation: Some(operation.into()),
-            preferences: "{}".into(),
+            preferences: serde_json::to_string(&BridgeAppPreferences::default()).unwrap(),
         };
         let directory = tempfile::tempdir().unwrap();
         let directory = directory.path().to_str().unwrap();
@@ -422,14 +422,15 @@ mod tests {
                 == Some(BridgeAppPreferences::default())
         );
         drop(write);
-        for (operation, close) in [
-            ("superseding-save", false),
-            ("current-save", false),
-            ("current-save", true),
+        for (operation, close, partial) in [
+            ("superseding-save", false, false),
+            ("current-save", false, false),
+            ("current-save", false, true),
+            ("current-save", true, false),
         ] {
             preference_window("window", true).unwrap();
             let result = futures::executor::block_on(confirm_preferences_save(
-                "{}".into(),
+                serde_json::to_string(&BridgeAppPreferences::default()).unwrap(),
                 "window".into(),
                 "current-save".into(),
                 || {
@@ -457,16 +458,20 @@ mod tests {
                     if close {
                         preference_window("window", false).unwrap();
                     }
+                    let mut pushed = reply(operation);
+                    if partial {
+                        pushed.preferences = "{}".into();
+                    }
                     Box::pin(std::future::ready(Some(BridgePreferenceSaveReply {
                         direct: Some(reply("current-save")),
-                        pushed: Some(reply(operation)),
+                        pushed: Some(pushed),
                         events_at_request: 1,
                         events_at_reply: 2,
                     })))
                 },
                 || Box::pin(async { true }),
             ));
-            assert_eq!(result.is_ok(), operation == "current-save" && !close);
+            assert_eq!(result.is_ok(), operation == "current-save" && !close && !partial);
             preference_window("window", false).unwrap();
             assert!(preference_receipt("window").unwrap().is_none());
         }

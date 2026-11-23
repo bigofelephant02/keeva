@@ -614,6 +614,20 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
+  frb.BridgeAppPreferences crateApiDecodePreferenceSnapshot({required String raw}) {
+    final value = crateApiDecodePreferences(raw: raw);
+    final map = jsonDecode(raw) as Map;
+    const keys = {
+      'appearance', 'listDensity', 'idleMinutes', 'clipboardSeconds',
+      'restoreRecentVault', 'restoreNavigation', 'backupEnabled', 'backupLimit',
+    };
+    if (map.length != keys.length || keys.any((key) => map[key] == null)) {
+      throw frb.BridgeReadError.invalidArgument;
+    }
+    return value;
+  }
+
+  @override
   Future<frb.BridgeAppPreferences> crateApiConfirmPreferencesSave({
     required String expected,
     required String presentation,
@@ -622,7 +636,7 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<frb.BridgePreferenceSaveReply?> Function() readBack,
     required FutureOr<bool> Function() isCurrent,
   }) async {
-    final wanted = crateApiDecodePreferences(raw: expected);
+    final wanted = crateApiDecodePreferenceSnapshot(raw: expected);
     bool confirms(frb.BridgePreferenceSaveObservation snapshot) =>
         snapshot.presentation == presentation &&
         snapshot.receiptPresentation == presentation &&
@@ -641,7 +655,7 @@ class SyntheticRustApi implements RustLibApi {
           : reply.direct;
       if (selected != null && confirms(selected)) {
         try {
-          final value = crateApiDecodePreferences(raw: selected.preferences);
+          final value = crateApiDecodePreferenceSnapshot(raw: selected.preferences);
           if (value == wanted) return value;
         } on frb.BridgeReadError {}
       }
