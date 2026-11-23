@@ -166,7 +166,9 @@ class VaultCreationAttempt {
         close: _release,
         isCurrent: () => isCurrent() && canOpen(),
       );
-      if (unavailable != null) throw unavailable!;
+      if (result.error == 'unavailable' && unavailable != null) {
+        throw unavailable!;
+      }
       final location = result.location;
       if (location != null &&
           activatedLocation?.selection != location.selection) {

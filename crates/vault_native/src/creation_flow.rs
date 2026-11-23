@@ -251,6 +251,9 @@ where
                     _ => "core_1",
                 })?;
             let reply = open(flow.ticket.clone(), filename(&title)).await;
+            if !flow.live() || !current().await {
+                return Err("core_4".into());
+            }
             if let Some(error) = reply.error {
                 return Err(error);
             }
@@ -259,9 +262,6 @@ where
             };
             if !scope_matches(&flow, &scope, flow.host) {
                 return Err("core_15".into());
-            }
-            if !flow.live() || !current().await {
-                return Err("core_4".into());
             }
             let value = match prepare_vault_creation(
                 scope.host,
@@ -290,6 +290,7 @@ where
                            BridgeCreationGrantSource::SelectedDirectory] {
                 if !flow.live() || !current().await { return Err("core_4".into()); }
                 let reply = renew(receipt.host, receipt.request, flow.ticket.clone(), source).await;
+                if !flow.live() || !current().await { return Err("core_4".into()); }
                 if let Some(error) = reply.error {
                     if source == BridgeCreationGrantSource::Saved &&
                         matches!(error.as_str(), "bookmark_invalid" | "bookmark_stale" | "bookmark_denied" | "bookmark_missing") {
@@ -345,6 +346,11 @@ where
             return Err("creation_not_written".into());
         }
         let reply = activate(receipt.clone(), flow.ticket.clone()).await;
+        if (!flow.live() || !current().await)
+            && !matches!(reply.error.as_deref(), Some("core_15" | "creation_retirement_unconfirmed"))
+        {
+            return Err("created_not_opened".into());
+        }
         if let Some(error) = reply.error {
             // An OS error does not prove that the grant for this created file
             // survived. Offer in-place open only for the same live receipt.
@@ -363,9 +369,6 @@ where
         }
         let location = reply.location.ok_or("created_not_opened")?;
         if location.selection.is_empty() || Some(&location.selection) == flow.selection.as_ref() {
-            return Err("created_not_opened".into());
-        }
-        if !flow.live() || !current().await {
             return Err("created_not_opened".into());
         }
         Ok(Some(location))
@@ -997,6 +1000,36 @@ mod tests {
                 || ready(true),
             )).unwrap();
             assert_eq!(result.error.as_deref(), Some(error));
+            assert!(result.location.is_none());
+            block_on(close(id, |_| ready(true))).unwrap();
+        }
+    }
+
+    #[test]
+    fn revoked_destination_failure_uses_the_shared_withdrawal_result() {
+        use futures::executor::block_on;
+        use std::{cell::Cell, future::{Ready, ready}};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        for (released, expected) in [(true, "core_4"), (false, "creation_retirement_unconfirmed")] {
+            let id = start_with_host(None, None, true, None).unwrap();
+            let flow = get(id).unwrap();
+            let current = Cell::new(true);
+            let result = block_on(submit(
+                id, "Synthetic".into(), "fixture-only".into(),
+                |_, _| {
+                    current.set(false);
+                    ready(BridgeCreationScopeReply { scope: None, error: Some("unavailable".into()) })
+                },
+                |_, _, _, _| -> Ready<BridgeCreationScopeReply> { panic!("unexpected renewal") },
+                |_, _| -> Ready<BridgeCreatedLocationReply> { panic!("unexpected activation") },
+                |ticket| {
+                    assert_eq!(ticket, flow.ticket);
+                    ready(released)
+                },
+                || ready(current.get()),
+            )).unwrap();
+            assert_eq!(result.error.as_deref(), Some(expected));
             assert!(result.location.is_none());
             block_on(close(id, |_| ready(true))).unwrap();
         }
