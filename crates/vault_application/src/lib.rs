@@ -1417,7 +1417,7 @@ impl CoreHost {
             Self::check_document(&state, token, &document)?;
             session.revision
         };
-        let value = query(model.as_ref(), revision)?;
+        let result = query(model.as_ref(), revision);
         drop(model);
         let state = self.state()?;
         let session = state
@@ -1434,7 +1434,7 @@ impl CoreHost {
         if session.revision != revision {
             return Err(CoreError::Conflict);
         }
-        Ok(value)
+        result
     }
     pub fn validate_move_targets(
         &self,

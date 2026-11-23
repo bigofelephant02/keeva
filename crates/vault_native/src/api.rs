@@ -4412,13 +4412,16 @@ mod tests {
 
         fn search(
             &self,
-            _: &str,
+            value: &str,
             _: Option<&str>,
             _: u64,
             _: u32,
         ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
             self.entered.wait();
             self.resume.wait();
+            if value == "synthetic-error" {
+                return Err(CoreError::ResourceLimit);
+            }
             Ok((
                 1,
                 vec![EntrySummary {
@@ -5279,12 +5282,29 @@ mod tests {
 
     #[test]
     fn typed_entry_page_rejects_result_completed_after_lock_and_shutdown() {
-        for kind in [
-            super::BridgeEntryQueryKind::All,
-            super::BridgeEntryQueryKind::Search,
-            super::BridgeEntryQueryKind::Group,
-            super::BridgeEntryQueryKind::Tag,
+        use super::{BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind as Kind, BridgeWorkspaceEntryOptions};
+
+        // The formal workspace uses the combined query, while independent
+        // bridge clients still exercise the four individual query kinds.
+        for (kind, search) in [
+            (Some(Kind::All), ""),
+            (Some(Kind::Search), "synthetic"),
+            (Some(Kind::Group), "synthetic"),
+            (Some(Kind::Tag), "synthetic"),
+            (None, "synthetic"),
+            (None, "synthetic-error"),
         ] {
+            let query = move || BridgeEntryQuery {
+                workspace: kind.is_none().then(|| BridgeWorkspaceEntryOptions {
+                    search: search.into(),
+                    group: Some("synthetic-group".into()),
+                    tag: None,
+                    order: BridgeEntryOrder::Title,
+                    descending: false,
+                }),
+                kind: kind.unwrap_or(Kind::All),
+                value: if kind.is_some() { search.into() } else { String::new() },
+            };
             for shutdown in [false, true] {
                 let host_handle = super::super::hosts().create().unwrap();
                 let host = super::super::hosts().get(host_handle).unwrap();
@@ -5306,15 +5326,7 @@ mod tests {
                         token.handle,
                         token.epoch,
                         0,
-                        super::BridgeEntryQuery {
-                            workspace: None,
-                            kind,
-                            value: if kind == super::BridgeEntryQueryKind::All {
-                                String::new()
-                            } else {
-                                "synthetic".into()
-                            },
-                        },
+                        query(),
                     )
                 });
                 entered.wait();
@@ -5340,15 +5352,7 @@ mod tests {
                         token.handle,
                         token.epoch,
                         0,
-                        super::BridgeEntryQuery {
-                            workspace: None,
-                            kind,
-                            value: if kind == super::BridgeEntryQueryKind::All {
-                                String::new()
-                            } else {
-                                "synthetic".into()
-                            },
-                        }
+                        query()
                     )
                     .is_err()
                 );
@@ -5360,15 +5364,7 @@ mod tests {
                         token.handle,
                         token.epoch,
                         0,
-                        super::BridgeEntryQuery {
-                            workspace: None,
-                            kind,
-                            value: if kind == super::BridgeEntryQueryKind::All {
-                                String::new()
-                            } else {
-                                "synthetic".into()
-                            },
-                        }
+                        query()
                     ),
                     Err(super::BridgeReadError::InvalidHandle)
                 ));
