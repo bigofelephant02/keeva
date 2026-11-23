@@ -305,18 +305,20 @@ class SyntheticRustApi implements RustLibApi {
     required FutureOr<bool> Function() retireDocument,
     required FutureOr<bool> Function() isCurrent,
   }) async {
-    if (!await isCurrent()) return false;
+    final owner = window as _SyntheticWindowSelection;
+    final epoch = owner._authenticationEpoch;
+    Future<bool> current() async =>
+        await isCurrent() && epoch == owner._authenticationEpoch;
+    if (!await current()) return false;
     if (conflictExit) {
       if (session == null || !crateApiConsumeSaveConflictExit(
         host: session.host, session: session.session, epoch: session.epoch,
       )) return false;
-    } else if (!await settleInteractions() || !await isCurrent() ||
+    } else if (!await settleInteractions() || !await current() ||
         !await saveSubmitted()) {
       return false;
     }
-    if (!await isCurrent()) return false;
-    final owner = window as _SyntheticWindowSelection;
-    final epoch = owner._authenticationEpoch;
+    if (!await current()) return false;
     final retired = await retireDocument();
     if (!await isCurrent() || epoch != owner._authenticationEpoch) return false;
     if (!retired) {

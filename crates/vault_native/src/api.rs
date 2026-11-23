@@ -8195,7 +8195,11 @@ pub async fn prepare_window_close(
     retire_document: impl Fn() -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
-    if !is_current().await {
+    let epoch = window.lock_state().operation_epoch();
+    let current = || async {
+        is_current().await && window.lock_state().operation_epoch() == epoch
+    };
+    if !current().await {
         return Ok(false);
     }
     if conflict_exit {
@@ -8205,13 +8209,12 @@ pub async fn prepare_window_close(
         if !consume_save_conflict_exit(session.host, session.session, session.epoch)? {
             return Ok(false);
         }
-    } else if !settle_interactions().await || !is_current().await || !save_submitted().await {
+    } else if !settle_interactions().await || !current().await || !save_submitted().await {
         return Ok(false);
     }
-    if !is_current().await {
+    if !current().await {
         return Ok(false);
     }
-    let epoch = window.lock_state().operation_epoch();
     let retired = retire_document().await;
     if !is_current().await {
         return Ok(false);
@@ -8281,6 +8284,36 @@ fn window_close_cannot_retire_a_reopened_selection_with_the_same_name() {
                 window.publish("synthetic-selection".into(), false).unwrap();
                 Box::pin(ready(retired))
             },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(approved, Ok(false)));
+        assert_eq!(window.retained().as_deref(), Some("synthetic-selection"));
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn window_close_checks_rust_epoch_before_saving_and_retiring() {
+    use std::future::ready;
+
+    for revoke_during_settlement in [true, false] {
+        let window = BridgeWindowSelection::new();
+        let replace = || window.publish("synthetic-selection".into(), false).unwrap();
+        replace();
+        let approved = futures::executor::block_on(prepare_window_close(
+            &window,
+            None,
+            false,
+            || {
+                if revoke_during_settlement { replace(); }
+                Box::pin(ready(true))
+            },
+            || {
+                assert!(!revoke_during_settlement, "superseded close cannot save");
+                replace();
+                Box::pin(ready(true))
+            },
+            || panic!("superseded close cannot retire the replacement"),
             || Box::pin(ready(true)),
         ));
         assert!(matches!(approved, Ok(false)));
