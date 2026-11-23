@@ -211,8 +211,9 @@ fn revoke(entry: &Arc<Entry>) {
     pending.phase = EnrollmentProgress::Revoked;
     drop(pending);
     let entry = entry.clone();
-    // No OS callback under the host mutex; bounded to one initial worker/record.
-    std::thread::spawn(move || cleanup(&entry));
+    // Keep the revoked record available to the retry path if the worker cannot
+    // start. Running cleanup here would call the provider under the host mutex.
+    let _ = std::thread::Builder::new().spawn(move || cleanup(&entry));
 }
 fn cleanup(entry: &Arc<Entry>) {
     let (provider, journaled) = {
