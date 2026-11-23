@@ -33,7 +33,7 @@ chrome.windows.onFocusChanged.addListener((windowId) => {
 
 // This function runs inside the main document's isolated world. The page
 // supplies form structure, never the target identity used to authorize a fill.
-function observeOrFill(expectedOrigin, credential, expectedWitness) {
+function observeOrFill(expectedOrigin, credential, expectedWitness, login) {
   const origin = location.origin;
   if (document.visibilityState !== "visible" || location.protocol !== "https:" ||
       (expectedOrigin && origin !== expectedOrigin)) {
@@ -62,31 +62,43 @@ function observeOrFill(expectedOrigin, credential, expectedWitness) {
   for (const form of document.forms) {
     // Observe the resolved form destination as well as the current document.
     const action = new URL(form.action, document.baseURI);
-    if (action.origin !== origin || overrideForms.has(form) || form.querySelector("[formaction]")) continue;
+    const hasActionOverride = overrideForms.has(form) || Boolean(form.querySelector("[formaction]"));
     const fields = [...form.elements].filter((element) => element instanceof HTMLInputElement);
-    const usernames = fields.filter((input) => ["text", "email"].includes(input.type) &&
-      input.autocomplete === "username" && visible(input));
+    const identifiers = fields.filter((input) => ["text", "email"].includes(input.type) &&
+      visible(input));
     const passwords = fields.filter((input) => input.type === "password" && visible(input));
-    if (usernames.length === 1 && passwords.length === 1 &&
-        passwords[0].autocomplete === "current-password") {
-      forms.push({ form, username: usernames[0], password: passwords[0], action: action.href });
-    }
+    if (passwords.length) forms.push({ form, identifiers, passwords, action: action.href, actionOrigin: action.origin, hasActionOverride });
   }
-  if (forms.length !== 1 || forms[0].username.value || forms[0].password.value) {
-    observation.target = undefined;
-    return { origin, applied: false };
-  }
-  const [target] = forms;
-  const previous = observation.target;
-  if (!previous || previous.form !== target.form || previous.username !== target.username ||
-      previous.password !== target.password || previous.action !== target.action) {
-    observation.target = target;
+  if (forms.length === 0) return { origin, applied: false };
+  const sample = (input) => ({
+    name: input.name, autocomplete: input.autocomplete, empty: input.value === "",
+  });
+  const facts = forms.map(({ identifiers, passwords, actionOrigin, hasActionOverride }) => ({
+    actionOrigin, hasActionOverride, identifiers: identifiers.map(sample), passwords: passwords.map(sample),
+  }));
+  const signature = JSON.stringify(facts);
+  if (signature.length > 4096) return { origin, applied: false };
+  const previous = observation.targets;
+  const sameNodes = (left, right) => left.length === right.length &&
+    left.every((node, index) => node === right[index]);
+  if (!previous || previous.length !== forms.length || signature !== observation.signature ||
+      forms.some((target, index) => {
+        const prior = previous[index];
+        return prior.form !== target.form || prior.action !== target.action ||
+          !sameNodes(prior.identifiers, target.identifiers) ||
+          !sameNodes(prior.passwords, target.passwords);
+      })) {
+    observation.targets = forms;
+    observation.signature = signature;
     observation.witness = crypto.randomUUID();
   }
   const { witness } = observation;
-  if (credential && expectedWitness !== witness) return { origin, applied: false };
   if (credential) {
-    const { username, password } = target;
+    if (expectedWitness !== witness) return { origin, applied: false };
+    const target = forms[login?.form];
+    const username = target?.identifiers[login?.identifier];
+    const password = target?.passwords[0];
+    if (!username || !password || username.value || password.value) return { origin, applied: false };
     username.value = credential.username;
     password.value = credential.password;
     for (const input of [username, password]) {
@@ -94,7 +106,7 @@ function observeOrFill(expectedOrigin, credential, expectedWitness) {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
-  return { origin, applied: true, witness };
+  return { origin, applied: true, witness, forms: facts };
 }
 
 async function activeTab() {
@@ -110,12 +122,12 @@ async function inspect(request) {
       target: { tabId, frameIds: [0] },
       world: "ISOLATED",
       func: observeOrFill,
-      args: [null, null, null],
+      args: [null, null, null, null],
     });
     if (request.revision === revision && frame?.frameId === 0 &&
         frame.documentId && frame.result?.applied && frame.result.witness) {
       return { document: frame.documentId, origin: frame.result.origin,
-        revision, witness: frame.result.witness };
+        revision, witness: frame.result.witness, forms: frame.result.forms };
     }
   } catch {
     // Navigation or a restricted tab can retire the temporary grant.
@@ -211,7 +223,7 @@ async function choose(request, choice) {
             world: "ISOLATED",
             func: observeOrFill,
             args: [target.origin, { username: response.username, password: response.password },
-              target.witness],
+              target.witness, response.login],
           });
           applied = frame?.result?.applied === true;
         }

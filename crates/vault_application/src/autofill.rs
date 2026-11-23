@@ -30,21 +30,87 @@ fn https_origin(value: &str) -> Option<Origin> {
     Some(url.origin())
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoginField {
+    name: String,
+    autocomplete: String,
+    empty: bool,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LoginForm {
+    action_origin: String,
+    has_action_override: bool,
+    identifiers: Vec<LoginField>,
+    passwords: Vec<LoginField>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct LoginTarget {
+    form: usize,
+    identifier: usize,
+}
+
+fn select_login_target(origin: &str, forms: &[LoginForm]) -> Option<LoginTarget> {
+    let mut matched = None;
+    for (form, candidate) in forms.iter().enumerate() {
+        if candidate.action_origin != origin || candidate.has_action_override { continue; }
+        let [password] = candidate.passwords.as_slice() else { continue };
+        let mut declared = candidate.identifiers.iter().enumerate()
+            .filter(|(_, field)| field.autocomplete.eq_ignore_ascii_case("username"));
+        let first = declared.next();
+        let unmarked = |field: &LoginField| {
+            field.autocomplete.is_empty()
+                || field.autocomplete.eq_ignore_ascii_case("off")
+                || field.autocomplete.eq_ignore_ascii_case("on")
+        };
+        let identifier = if password.autocomplete.eq_ignore_ascii_case("current-password") {
+            match first {
+                Some((index, _)) if declared.next().is_none() => index,
+                _ => continue,
+            }
+        } else if let [identifier] = candidate.identifiers.as_slice()
+            && unmarked(identifier) && unmarked(password)
+            && identifier.name.eq_ignore_ascii_case("username")
+            && password.name.eq_ignore_ascii_case("password")
+        {
+            0
+        } else {
+            continue;
+        };
+        if matched.replace(LoginTarget { form, identifier }).is_some() {
+            return None;
+        }
+    }
+    matched.filter(|target| {
+        let form = &forms[target.form];
+        form.identifiers[target.identifier].empty && form.passwords[0].empty
+    })
+}
+
 #[derive(PartialEq, Eq)]
 pub struct Target {
     origin: Origin,
     document: String,
     browser_revision: u64,
     document_witness: String,
+    login: LoginTarget,
 }
 
 impl Target {
+    pub fn login(&self) -> LoginTarget {
+        self.login
+    }
+
     /// The transport samples the document and its browser observation revision.
     pub fn new(
         origin: &str,
         document: String,
         browser_revision: u64,
         document_witness: String,
+        forms: &[LoginForm],
     ) -> Result<Self, CoreError> {
         let parsed = https_origin(origin).ok_or(CoreError::InvalidArgument)?;
         if parsed.ascii_serialization() != origin
@@ -60,6 +126,7 @@ impl Target {
             document,
             browser_revision,
             document_witness,
+            login: select_login_target(origin, forms).ok_or(CoreError::UnsupportedFormat)?,
         })
     }
 }
@@ -104,6 +171,21 @@ pub struct Autofill {
 }
 
 impl Autofill {
+    pub fn observe_target(
+        &mut self,
+        origin: &str,
+        document: String,
+        revision: u64,
+        witness: String,
+        forms: &[LoginForm],
+    ) -> Result<Target, CoreError> {
+        let target = Target::new(origin, document, revision, witness, forms);
+        if target.is_err() {
+            *self = Self::default();
+        }
+        target
+    }
+
     pub fn prepare(
         &mut self,
         host: &CoreHost,
@@ -302,6 +384,12 @@ mod tests {
                 "synthetic-document".into(),
                 revision,
                 "synthetic-witness".into(),
+                &[LoginForm {
+                    action_origin: "https://fill.example.invalid".into(),
+                    has_action_override: false,
+                    identifiers: vec![LoginField { name: String::new(), autocomplete: "username".into(), empty: true }],
+                    passwords: vec![LoginField { name: String::new(), autocomplete: "current-password".into(), empty: true }],
+                }],
             )
             .unwrap()
         };

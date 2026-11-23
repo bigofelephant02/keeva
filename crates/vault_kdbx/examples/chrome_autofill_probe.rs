@@ -17,7 +17,7 @@ mod macos {
     };
     use vault_application::{
         CoreHost, SessionToken,
-        autofill::{Autofill, Target},
+        autofill::{Autofill, LoginForm, LoginTarget},
     };
     use vault_domain::CoreError;
     use vault_kdbx::KdbxCodec;
@@ -34,6 +34,8 @@ mod macos {
             document: String,
             revision: u64,
             witness: String,
+            #[serde(default)]
+            forms: Vec<LoginForm>,
         },
         Consume {
             request: u64,
@@ -42,6 +44,8 @@ mod macos {
             document: String,
             revision: u64,
             witness: String,
+            #[serde(default)]
+            forms: Vec<LoginForm>,
         },
         Finish {
             request: u64,
@@ -63,6 +67,7 @@ mod macos {
             candidates: Vec<Choice>,
         },
         Credential {
+        login: LoginTarget,
             username: &'a str,
             password: &'a str,
         },
@@ -107,6 +112,7 @@ mod macos {
             CoreError::Locked | CoreError::StaleEpoch | CoreError::InvalidHandle => "revoked",
             CoreError::NotFound => "noRequest",
             CoreError::Conflict => "changed",
+            CoreError::UnsupportedFormat => "targetUnavailable",
             _ => "rejected",
         };
         frame(Response::Denied { reason })
@@ -190,9 +196,10 @@ mod macos {
                     document,
                     revision,
                     witness,
+                    forms,
                 } => {
                     let mut response = None;
-                    let result = Target::new(&origin, document, revision, witness).and_then(|target| {
+                    let result = flow.observe_target(&origin, document, revision, witness, &forms).and_then(|target| {
                         flow.prepare(&self.host, self.token, target, Instant::now(), |offer| {
                             response = Some(
                                 frame(Response::Offer {
@@ -223,10 +230,11 @@ mod macos {
                     document,
                     revision,
                     witness,
+                    forms,
                 } => {
                     self.consumptions += 1;
                     let mut response = None;
-                    let result = Target::new(&origin, document, revision, witness).and_then(|target| {
+                    let result = flow.observe_target(&origin, document, revision, witness, &forms).and_then(|target| {
                         flow.consume(
                             &self.host,
                             self.token,
@@ -237,6 +245,7 @@ mod macos {
                             |credential| {
                                 response = Some(
                                     frame(Response::Credential {
+                                        login: target.login(),
                                         username: &credential.username,
                                         password: &credential.password,
                                     })

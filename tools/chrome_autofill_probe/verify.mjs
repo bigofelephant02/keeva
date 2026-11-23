@@ -252,6 +252,28 @@ async function verify() {
   }
 
   await navigate("/login");
+  await evaluate(tab, `(() => {
+    const username = document.querySelector("#user");
+    const password = document.querySelector("#password");
+    username.name = "userName";
+    username.autocomplete = "off";
+    password.name = "password";
+    password.autocomplete = "off";
+  })()`);
+  await evaluate(tab, 'document.querySelector("#password").autocomplete = "new-password"');
+  await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+  const unsuitablePopup = await until(async () => (await targets()).find((target) =>
+    target.url === extensionOrigin + "choose.html"), "the unsupported form popup");
+  const unsuitable = await attach(unsuitablePopup.targetId);
+  await until(() => evaluate(unsuitable, 'document.querySelector("#status")?.dataset.state === "targetUnavailable"'),
+    "Rust rejecting a new-password field");
+  assert.equal(await evaluate(unsuitable, 'document.querySelectorAll("#accounts button").length'), 0);
+  await evaluate(tab, 'document.querySelector("#password").autocomplete = "off"');
+  await evaluate(tab, `(() => {
+    const signup = document.createElement("form");
+    signup.innerHTML = '<input autocomplete="username"><input type="password" autocomplete="new-password">';
+    document.body.append(signup);
+  })()`);
   const filledRequest = await offer();
   const popup = await until(async () => (await targets()).find((target) =>
     target.url === extensionOrigin + "choose.html"), "the account popup");

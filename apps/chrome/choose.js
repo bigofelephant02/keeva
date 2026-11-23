@@ -9,7 +9,7 @@ const messages = {
   revoked: "请先在 Keelune 解锁，再重新打开扩展",
   changed: retryPage,
   targetChanged: retryPage,
-  targetUnavailable: "请先打开密码登录表单",
+  targetUnavailable: "未找到可填充的密码登录表单",
   noMatch: "当前网站没有匹配账号",
   noRequest: retryPage,
   unavailable: "无法连接 Keelune，请确认应用已打开",

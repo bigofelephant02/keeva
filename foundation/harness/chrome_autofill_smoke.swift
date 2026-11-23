@@ -35,7 +35,10 @@ enum ChromeAutofillSmoke {
                       applied: Bool? = nil, token: KlSessionToken? = nil,
                       on peer: UnsafeMutableRawPointer? = nil) throws -> Witness {
             var arguments: [String: Any] = ["action": action, "origin": origin,
-                                            "document": document, "revision": revision, "witness": witness]
+                                            "document": document, "revision": revision, "witness": witness,
+                                            "forms": [["actionOrigin": origin, "hasActionOverride": false,
+                                                       "identifiers": [["name": "", "autocomplete": "username", "empty": true]],
+                                                       "passwords": [["name": "", "autocomplete": "current-password", "empty": true]]]]]
             if let ticket { arguments["request"] = ticket; arguments["choice"] = 0 }
             if let applied, let ticket { arguments = ["action": action, "request": ticket, "applied": applied] }
             let input = try JSONSerialization.data(withJSONObject: arguments)

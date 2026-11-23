@@ -2,7 +2,7 @@
 use super::{KlSessionToken, SessionToken, Status, guard, hosts};
 use serde::{Deserialize, Serialize};
 use std::{cell::Cell, ffi::c_void, time::Instant};
-use vault_application::autofill::{Autofill, Candidate, Target};
+use vault_application::autofill::{Autofill, Candidate, LoginForm, LoginTarget};
 use vault_domain::CoreError;
 use zeroize::Zeroizing;
 
@@ -17,6 +17,8 @@ enum Request {
         document: String,
         revision: u64,
         witness: String,
+        #[serde(default)]
+        forms: Vec<LoginForm>,
     },
     Consume {
         request: String,
@@ -25,6 +27,8 @@ enum Request {
         document: String,
         revision: u64,
         witness: String,
+        #[serde(default)]
+        forms: Vec<LoginForm>,
     },
     Finish {
         request: String,
@@ -40,6 +44,7 @@ enum Response<'a> {
         candidates: Vec<Candidate>,
     },
     Credential {
+        login: LoginTarget,
         username: &'a str,
         password: &'a str,
     },
@@ -70,18 +75,22 @@ fn respond(
             document,
             revision,
             witness,
-        } => flow.prepare(
-            &host,
-            token,
-            Target::new(&origin, document, revision, witness)?,
-            Instant::now(),
-            |offer| {
-                reply(Response::Offer {
-                    request: offer.request.to_string(),
-                    candidates: offer.candidates,
-                })
-            },
-        ),
+            forms,
+        } => {
+            let target = flow.observe_target(&origin, document, revision, witness, &forms)?;
+            flow.prepare(
+                &host,
+                token,
+                target,
+                Instant::now(),
+                |offer| {
+                    reply(Response::Offer {
+                        request: offer.request.to_string(),
+                        candidates: offer.candidates,
+                    })
+                },
+            )
+        },
         Request::Consume {
             request,
             choice,
@@ -89,9 +98,10 @@ fn respond(
             document,
             revision,
             witness,
+            forms,
         } => {
             let request = request.parse().map_err(|_| CoreError::InvalidArgument)?;
-            let target = Target::new(&origin, document, revision, witness)?;
+            let target = flow.observe_target(&origin, document, revision, witness, &forms)?;
             flow.consume(
                 &host,
                 token,
@@ -101,6 +111,7 @@ fn respond(
                 Instant::now(),
                 |credential| {
                     reply(Response::Credential {
+                        login: target.login(),
                         username: &credential.username,
                         password: &credential.password,
                     })
@@ -177,6 +188,7 @@ pub unsafe extern "C" fn kl_chrome_fill_request(
                 CoreError::Locked | CoreError::StaleEpoch | CoreError::InvalidHandle => "revoked",
                 CoreError::NotFound => "noRequest",
                 CoreError::Conflict => "changed",
+                CoreError::UnsupportedFormat => "targetUnavailable",
                 _ => "rejected",
             };
             reply(Response::Denied { reason }).map_err(Status::from)?;

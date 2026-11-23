@@ -651,7 +651,7 @@ pub async fn run_workspace_mutation(
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn prepare_workspace_mutation(
+async fn prepare_workspace_mutation<F: std::future::Future<Output = bool>>(
     host_handle: u64,
     session_handle: u64,
     epoch: u64,
@@ -661,7 +661,7 @@ async fn prepare_workspace_mutation(
     select_grant: impl Fn(String) -> DartFnFuture<BridgeSaveGrantReply>,
     adopt_grant: impl Fn(String, BridgeEditingAuthorization) -> DartFnFuture<Option<String>>,
     close_grant: impl Fn(u64, bool) -> DartFnFuture<Option<String>>,
-    is_current: impl Fn() -> DartFnFuture<bool>,
+    is_current: impl Fn() -> F,
 ) -> Result<WorkspaceWriteGrant, BridgeWorkspaceGrantError> {
     use BridgeWorkspaceGrantError as Error;
     if !is_current().await { return Err(Error::Revoked); }
