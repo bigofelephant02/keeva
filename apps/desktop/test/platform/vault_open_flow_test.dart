@@ -664,6 +664,41 @@ void main() {
     expect(reads, 1);
   });
 
+  test('an older startup history reply cannot replace a refreshed list or reopen it', () async {
+    final reading = Completer<void>();
+    final pending = Completer<String?>();
+    var reads = 0;
+    final flow = _flow(
+      remember: (_) async {},
+      onRememberFailure: fail,
+      retainedSelection: () => null,
+      release: (_) async {},
+      choose: () async => null,
+      reopen: (_) async => fail('stale startup history cannot reopen a vault'),
+      readLastOpened: () {
+        if (++reads == 1) {
+          reading.complete();
+          return pending.future;
+        }
+        return Future.value('updated');
+      },
+    );
+
+    final restore = flow.restore(
+      readPreference: () async => true,
+      active: () => true,
+      changed: () {},
+      canReopen: () => true,
+    );
+    await reading.future;
+    await flow.refreshRecent();
+    pending.complete('old');
+    await restore;
+
+    expect(flow.recentVaults.single.filename, 'updated.kdbx');
+    expect(flow.restoring, isFalse);
+  });
+
   test('startup skips file access when the window generation changes', () async {
     final preference = Completer<bool>();
     var operation = 0;

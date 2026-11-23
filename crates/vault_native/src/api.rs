@@ -2773,12 +2773,16 @@ pub enum BridgeRecentStartupOutcome {
     HistoryUnavailable,
 }
 
-pub async fn run_recent_startup(
+async fn run_recent_startup<C, F>(
     preference: impl Fn() -> DartFnFuture<Option<bool>>,
     history: impl Fn() -> DartFnFuture<Option<Vec<String>>>,
     reopen: impl Fn(String) -> DartFnFuture<bool>,
-    is_current: impl Fn() -> DartFnFuture<bool>,
-) -> BridgeRecentStartupOutcome {
+    is_current: C,
+) -> BridgeRecentStartupOutcome
+where
+    C: Fn() -> F,
+    F: std::future::Future<Output = bool>,
+{
     use BridgeRecentStartupOutcome::*;
     if !is_current().await {
         return Revoked;
@@ -2844,8 +2848,7 @@ impl BridgeRecentOpenState {
         }
     }
 
-    #[flutter_rust_bridge::frb(sync)]
-    pub fn replace_references(&self, references: Vec<String>) -> Vec<String> {
+    fn replace_references(&self, references: Vec<String>) -> Vec<String> {
         let ids: Vec<_> = references
             .iter()
             .map(|reference| super::recent_vaults::reference_id(reference))
@@ -5039,6 +5042,58 @@ mod tests {
             ));
             assert!(outcome == expected);
         }
+    }
+
+    #[test]
+    fn a_completed_recent_read_cannot_publish_after_removal_begins() {
+        use super::{BridgeRecentOpenState, BridgeSelectionRetirements};
+        let owner = BridgeSelectionRetirements::new();
+        let view = BridgeRecentOpenState::new();
+        futures::executor::block_on(async {
+            let old = owner.refresh_recent_list(None, || Box::pin(async {}))
+                .await.unwrap().unwrap();
+            owner.remove_recent_list_entry(|| Box::pin(async {})).await.unwrap();
+            let current = owner.refresh_recent_list(None, || Box::pin(async {}))
+                .await.unwrap().unwrap();
+            let ids = owner.publish_recent_list(current, &view, vec!["current".into()]).unwrap();
+            assert!(owner.publish_recent_list(old, &view, vec!["removed".into()]).is_none());
+            assert_eq!(view.reference(ids[0].clone()).as_deref(), Some("current"));
+        });
+    }
+
+    #[test]
+    fn removing_recent_history_revokes_a_pending_startup_reopen() {
+        use super::{BridgeRecentStartupOutcome as Outcome, BridgeSelectionRetirements};
+        let owner = BridgeSelectionRetirements::new();
+        let startup = owner.start_restore(0).unwrap();
+        let outcome = futures::executor::block_on(async {
+            let (started, entered) = futures::channel::oneshot::channel();
+            let (release, ready) = futures::channel::oneshot::channel();
+            let pending = std::cell::RefCell::new(Some((started, ready)));
+            let restoring = owner.run_recent_startup(
+                startup,
+                || Box::pin(async { Some(true) }),
+                || {
+                    let (started, ready) = pending.borrow_mut().take().unwrap();
+                    started.send(()).unwrap();
+                    Box::pin(async move {
+                        ready.await.unwrap();
+                        Some(vec!["synthetic-recent".into()])
+                    })
+                },
+                |_| panic!("a stale history read must not request file access"),
+                || Box::pin(async { true }),
+            );
+            let removing = async {
+                entered.await.unwrap();
+                owner.remove_recent_list_entry(|| Box::pin(async {})).await.unwrap();
+                release.send(()).unwrap();
+            };
+            let (outcome, ()) = futures::join!(restoring, removing);
+            outcome
+        });
+        assert!(outcome == Outcome::Revoked);
+        assert!(owner.latest_restore(startup));
     }
 
     #[test]
@@ -8482,6 +8537,14 @@ impl Drop for PendingSelection<'_> {
     fn drop(&mut self) { self.queue(); }
 }
 
+struct PendingRecentRemoval<'a>(&'a BridgeSelectionRetirements);
+
+impl Drop for PendingRecentRemoval<'_> {
+    fn drop(&mut self) {
+        self.0.intents().recent_removals -= 1;
+    }
+}
+
 impl BridgeSelectionRetirements {
     #[flutter_rust_bridge::frb(sync)]
     pub fn new() -> Self {
@@ -8514,8 +8577,90 @@ impl BridgeSelectionRetirements {
             .checked_add(1)
             .ok_or(BridgeReadError::ResourceLimit)?;
         state.startup_manual = state.manual;
+        state.startup_recent_list = state.recent_list;
         state.startup_window = window;
         Ok(state.startup)
+    }
+
+    fn begin_recent_list(&self, startup: Option<u64>) -> Result<Option<u64>, BridgeReadError> {
+        let mut state = self.intents();
+        if state.recent_removals != 0 || startup.is_some_and(|ticket| !state.owns_startup(ticket)) {
+            return Ok(None);
+        }
+        state.recent_list = state.recent_list.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        if startup.is_some() {
+            state.startup_recent_list = state.recent_list;
+        }
+        Ok(Some(state.recent_list))
+    }
+
+    pub async fn refresh_recent_list(
+        &self,
+        startup: Option<u64>,
+        read: impl Fn() -> DartFnFuture<()>,
+    ) -> Result<Option<u64>, BridgeReadError> {
+        let Some(ticket) = self.begin_recent_list(startup)? else { return Ok(None); };
+        read().await;
+        Ok(Some(ticket))
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn publish_recent_list(
+        &self,
+        ticket: u64,
+        view: &BridgeRecentOpenState,
+        references: Vec<String>,
+    ) -> Option<Vec<String>> {
+        let state = self.intents();
+        (ticket != 0 && state.recent_list == ticket).then(|| view.replace_references(references))
+    }
+
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn publish_startup_recent_list(
+        &self,
+        startup: u64,
+        view: &BridgeRecentOpenState,
+        references: Vec<String>,
+    ) -> Option<Vec<String>> {
+        let state = self.intents();
+        state.owns_startup(startup).then(|| view.replace_references(references))
+    }
+
+    pub async fn remove_recent_list_entry(
+        &self,
+        remove: impl Fn() -> DartFnFuture<()>,
+    ) -> Result<(), BridgeReadError> {
+        {
+            let mut state = self.intents();
+            let next = state.recent_list.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+            state.recent_removals = state.recent_removals.checked_add(1)
+                .ok_or(BridgeReadError::ResourceLimit)?;
+            state.recent_list = next;
+        }
+        let _removal = PendingRecentRemoval(self);
+        remove().await;
+        Ok(())
+    }
+
+    pub async fn run_recent_startup(
+        &self,
+        startup: u64,
+        preference: impl Fn() -> DartFnFuture<Option<bool>>,
+        history: impl Fn() -> DartFnFuture<Option<Vec<String>>>,
+        reopen: impl Fn(String) -> DartFnFuture<bool>,
+        is_current: impl Fn() -> DartFnFuture<bool>,
+    ) -> BridgeRecentStartupOutcome {
+        let current = || {
+            let observed = is_current();
+            async move { observed.await && self.restore_current(startup) }
+        };
+        let history = || -> DartFnFuture<Option<Vec<String>>> {
+            if !matches!(self.begin_recent_list(Some(startup)), Ok(Some(_))) {
+                return Box::pin(std::future::ready(None));
+            }
+            history()
+        };
+        run_recent_startup(preference, history, reopen, current).await
     }
 
     #[flutter_rust_bridge::frb(sync)]

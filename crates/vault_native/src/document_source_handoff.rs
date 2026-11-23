@@ -446,11 +446,18 @@ pub(crate) struct SelectionIntents {
     pub(crate) startup: u64,
     pub(crate) startup_manual: u64,
     pub(crate) startup_window: i64,
+    pub(crate) recent_list: u64,
+    pub(crate) startup_recent_list: u64,
+    pub(crate) recent_removals: usize,
 }
 
 impl SelectionIntents {
     pub(crate) fn owns_startup(&self, ticket: u64) -> bool {
-        ticket != 0 && self.startup == ticket && self.startup_manual == self.manual
+        ticket != 0
+            && self.startup == ticket
+            && self.startup_manual == self.manual
+            && self.startup_recent_list == self.recent_list
+            && self.recent_removals == 0
     }
 }
 

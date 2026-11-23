@@ -188,30 +188,48 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
   @override
   Set<String> get unavailableRecentVaults => _recentOpenStatus.unavailable().toSet();
   late final _recentOpenStatus = handoff.BridgeRecentOpenState();
-  int _recentRequest = 0;
 
   ({String selection, VaultFileReference file})? _currentRecent;
 
   @override
-  Future<void> refreshRecent() async {
+  Future<void> refreshRecent() => _refreshRecent();
+
+  Future<void> _refreshRecent({BigInt? startup}) async {
     final history = _history;
     if (history == null) return;
     final operation = _windowOperation();
     if (operation < 0) return;
-    final request = ++_recentRequest;
     try {
-      final files = await history.read();
-      if (request != _recentRequest || operation != _windowOperation()) return;
-      _publishRecent(files);
+      List<VaultFileReference>? files;
+      Object? failure;
+      StackTrace? trace;
+      final ticket = await _retirements.refreshRecentList(
+        startup: startup,
+        read: () async {
+          try {
+            files = await history.read();
+          } catch (error, stack) {
+            failure = error;
+            trace = stack;
+          }
+        },
+      );
+      if (ticket == null || operation != _windowOperation()) return;
+      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+      if (files case final values?) {
+        final ids = _retirements.publishRecentList(
+          ticket: ticket,
+          view: _recentOpenStatus,
+          references: values.map((file) => file.reference).toList(growable: false),
+        );
+        if (ids != null) _displayRecent(values, ids);
+      }
     } on PlatformFailure {
       // History cannot affect the active file or its access.
     }
   }
 
-  List<String> _publishRecent(List<VaultFileReference> files) {
-    final ids = _recentOpenStatus.replaceReferences(
-      references: files.map((file) => file.reference).toList(growable: false),
-    );
+  void _displayRecent(List<VaultFileReference> files, List<String> ids) {
     recentVaults = List.generate(files.length, (index) {
       final file = files[index];
       final current = _currentRecent;
@@ -229,7 +247,6 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       );
     }, growable: false);
     _onOpeningChanged?.call();
-    return ids;
   }
 
   @override
@@ -237,7 +254,17 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     final history = _history;
     final reference = _recentOpenStatus.reference(id: id);
     if (history == null || reference == null || opening || _windowOperation() < 0) return;
-    await history.remove(reference);
+    Object? failure;
+    StackTrace? trace;
+    await _retirements.removeRecentListEntry(remove: () async {
+      try {
+        await history.remove(reference);
+      } catch (error, stack) {
+        failure = error;
+        trace = stack;
+      }
+    });
+    if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     await refreshRecent();
   }
 
@@ -328,7 +355,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
             if (value == null || value.selection != selection) {
               throw StateError('Unexpected selection receipt');
             }
-            return adoptSelection(value, isCurrent: current);
+            return adoptSelection(value, isCurrent: current, startup: startup);
           }),
         );
       }
@@ -369,6 +396,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     required bool Function() isCurrent,
     bool remember = true,
     bool refreshing = false,
+    BigInt? startup,
   }) async {
     final id = selected.selection;
     String? replaced;
@@ -431,7 +459,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           return false;
         }
       },
-      remember: () => transport(() => _rememberAdoptedSelection(selected, isCurrent)),
+      remember: () => transport(() => _rememberAdoptedSelection(selected, isCurrent, startup: startup)),
     );
     if (failure != null) Error.throwWithStackTrace(failure!, trace!);
     return adopted && _retainedSelection() == id;
@@ -489,8 +517,9 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
 
   Future<void> _rememberAdoptedSelection(
     T selected,
-    bool Function() isCurrent,
-  ) async {
+    bool Function() isCurrent, {
+    BigInt? startup,
+  }) async {
     final id = selected.selection;
     bool current() => isCurrent() && _retainedSelection() == id;
     if (!current()) return;
@@ -502,7 +531,7 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
       final file = await history.remember(selected, format: format, source: _recentSource?.call(selected));
       if (current()) {
         _currentRecent = (selection: id, file: file);
-        await refreshRecent();
+        await _refreshRecent(startup: startup);
       }
     } on PlatformFailure catch (failure) {
       if (current()) _onRememberFailure(failure.message);
@@ -720,7 +749,8 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
     StackTrace? transportTrace;
     PlatformFailure? preferenceFailure, historyFailure;
     try {
-      final result = await handoff.runRecentStartup(
+      final result = await _retirements.runRecentStartup(
+        startup: startup,
         isCurrent: () async => canRestore(),
         preference: () async {
           try {
@@ -737,7 +767,13 @@ class VaultOpenFlow<T extends VaultLocation> implements VaultOpening {
           try {
             final files = await _history?.read() ?? const <VaultFileReference>[];
             if (!canRestore()) return null;
-            return _publishRecent(files);
+            final ids = _retirements.publishStartupRecentList(
+              startup: startup,
+              view: _recentOpenStatus,
+              references: files.map((file) => file.reference).toList(growable: false),
+            );
+            if (ids != null) _displayRecent(files, ids);
+            return ids;
           } on PlatformFailure catch (failure) {
             historyFailure = failure;
           } catch (error, trace) {
