@@ -75,7 +75,10 @@ Future<frb.BridgeRecoveryDisposition?> scopedRecovery(
       },
     );
   } on frb.BridgeRecoveryDirectoryError catch (error) {
-    if (missing case final unavailable?) throw unavailable;
+    if (error == frb.BridgeRecoveryDirectoryError.borrowFailed ||
+        error == frb.BridgeRecoveryDirectoryError.unavailable) {
+      if (missing case final unavailable?) throw unavailable;
+    }
     final (code, message) = switch (error) {
       frb.BridgeRecoveryDirectoryError.borrowFailed when borrowError != null => throw borrowError!,
       frb.BridgeRecoveryDirectoryError.stale => ('core_4', '操作已失效，请重新打开密码库'),

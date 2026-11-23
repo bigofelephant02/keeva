@@ -131,6 +131,24 @@ void main() {
       );
     });
   }
+  test('revoked recovery request keeps the Rust stale result', () async {
+    final result = retireSavedRecoveryForUnlock(
+      selection: 'synthetic',
+      access: RecoveryDirectoryAccess.prepared((selection) async {
+        current = false;
+        throw UnimplementedError('synthetic directory access');
+      }),
+      isCurrent: () => current,
+    );
+    await expectLater(
+      result,
+      throwsA(isA<PlatformException>().having(
+        (error) => error.code,
+        'code',
+        'core_4',
+      )),
+    );
+  });
   for (final (disposition, expected) in [
     (frb.BridgeRecoveryDisposition.none, VaultRecoveryStatus.none),
     (frb.BridgeRecoveryDisposition.unsaved, VaultRecoveryStatus.unsaved),
