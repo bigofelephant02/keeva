@@ -129,14 +129,7 @@ Future<T> _withEditingTransport<T>(
   try {
     result = await execute(transport);
   } on frb.BridgeEditingAuthorizationError catch (error) {
-    if (error == frb.BridgeEditingAuthorizationError.commitUncertain) {
-      throw _uncertain();
-    }
-    final failure = callbackFailure;
-    if (failure is UnimplementedError || failure is PlatformException)
-      throw failure!;
-    if (failure != null) throw _uncertain();
-    throw _editingError(error);
+    throw _editingTransportError(error, callbackFailure);
   }
   final failure = callbackFailure;
   if (failure is UnimplementedError || failure is PlatformException)
@@ -144,6 +137,23 @@ Future<T> _withEditingTransport<T>(
   if (failure != null) throw _uncertain();
   return result;
 }
+
+Object _editingTransportError(
+  frb.BridgeEditingAuthorizationError error,
+  Object? callbackFailure,
+) =>
+    switch (error) {
+      frb.BridgeEditingAuthorizationError.commitUncertain ||
+      frb.BridgeEditingAuthorizationError.invalidHandle ||
+      frb.BridgeEditingAuthorizationError.locked ||
+      frb.BridgeEditingAuthorizationError.staleEpoch =>
+        _editingError(error),
+      _ when callbackFailure is UnimplementedError ||
+          callbackFailure is PlatformException =>
+        callbackFailure!,
+      _ when callbackFailure != null => _uncertain(),
+      _ => _editingError(error),
+    };
 
 PlatformException _editingError(frb.BridgeEditingAuthorizationError error) =>
     switch (error) {
@@ -269,12 +279,6 @@ Future<frb.BridgeEditingAuthorization> _authorizeFreshEditing({
       isCurrent: () async => isCurrent(),
     );
   } on frb.BridgeEditingAuthorizationError catch (error) {
-    if (error == frb.BridgeEditingAuthorizationError.commitUncertain)
-      throw _uncertain();
-    final failure = callbackFailure;
-    if (failure is UnimplementedError || failure is PlatformException)
-      throw failure!;
-    if (failure != null) throw _uncertain();
-    throw _editingError(error);
+    throw _editingTransportError(error, callbackFailure);
   }
 }

@@ -266,6 +266,15 @@ void main() {
       expect(nativeCalls, ['select', 'cancel']);
     },
   );
+  test('Rust revocation takes precedence over a late panel failure', () async {
+    duringPanel = () async {
+      current = false;
+      throw PlatformException(code: 'private');
+    };
+    await expectLater(authorize(), code('core_4'));
+    expect(api.calls, 0);
+    expect(nativeCalls, ['select']);
+  });
   test(
     'partial previous cookie refuses rather than binding another writer',
     () async {
