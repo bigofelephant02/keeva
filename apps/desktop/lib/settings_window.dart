@@ -305,12 +305,6 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           final events = snapshotEvents;
           final raw = await widget.access.read();
           final direct = _settingsSnapshot(raw);
-          if (current() &&
-              events == snapshotEvents &&
-              direct != null &&
-              direct.presentation == origin) {
-            accept(direct, updatePreferences: false);
-          }
           return report(_preferenceObservation(
             direct?.presentation, direct?.preferenceWrite, direct?.storedPreferences,
           ), events);
@@ -395,6 +389,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         mounted &&
         presentation == origin &&
         identical(quickUnlockRequest, request);
+    ({_SettingsSnapshot snapshot, int events})? observed;
     try {
       final result = await core.confirmQuickUnlockChange(
         enabled: enabled,
@@ -412,7 +407,7 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
           try {
             final snapshot = await readConfirmationSnapshot(origin, current);
             if (!current() || snapshot == null) return null;
-            accept(snapshot);
+            observed = (snapshot: snapshot, events: snapshotEvents);
             return core.BridgeQuickUnlockObservation(
               configured: snapshot.quickUnlock.configured,
               working: snapshot.quickUnlock.working,
@@ -424,6 +419,13 @@ class _SettingsWindowAppState extends State<SettingsWindowApp> {
         isCurrent: () async => current(),
       );
       if (!current()) return;
+      final readBack = observed;
+      if (readBack != null &&
+          readBack.events == snapshotEvents &&
+          result != core.BridgeQuickUnlockConfirmation.revoked &&
+          result != core.BridgeQuickUnlockConfirmation.unconfirmed) {
+        accept(readBack.snapshot);
+      }
       switch (result) {
         case core.BridgeQuickUnlockConfirmation.confirmed:
         case core.BridgeQuickUnlockConfirmation.pending:

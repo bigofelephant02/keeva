@@ -577,6 +577,19 @@ mod tests {
     }
 
     #[test]
+    fn quick_unlock_returns_unconfirmed_when_readback_never_replies() {
+        use crate::api::{BridgeQuickUnlockConfirmation, confirm_quick_unlock_change};
+
+        let result = futures::executor::block_on(confirm_quick_unlock_change(
+            true,
+            || Box::pin(std::future::ready(false)),
+            || Box::pin(std::future::pending()),
+            || Box::pin(std::future::ready(true)),
+        ));
+        assert_eq!(result, BridgeQuickUnlockConfirmation::Unconfirmed);
+    }
+
+    #[test]
     fn quick_unlock_dispatch_and_working_snapshots_wait_for_completion() {
         use crate::api::{
             BridgeQuickUnlockConfirmation as Confirmation, BridgeQuickUnlockObservation,

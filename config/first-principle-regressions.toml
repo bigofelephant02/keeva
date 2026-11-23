@@ -341,6 +341,7 @@ shared = [
     "R:app_preferences::tests::unavailable_legacy_reply_does_not_hide_an_initialized_preference_store",
     "R:app_preferences::tests::preference_snapshots_reject_partial_legacy_and_unknown_fields",
     "R:settings_flow::tests::preference_reconciliation_requires_the_latest_receipt_for_this_operation",
+    "R:settings_flow::tests::quick_unlock_returns_unconfirmed_when_readback_never_replies",
     "R:pane_widths::tests::a_delayed_write_cannot_replace_the_latest_resize",
     "R:pane_widths::tests::a_delayed_migration_cannot_block_or_replace_a_new_width_commit",
     "F:platform/services_test.dart#pane width storage forwards Rust failures as platform exceptions",

@@ -7915,7 +7915,7 @@ pub async fn confirm_preferences_save(
         let reply = if attempt == 0 {
             write().await
         } else {
-            read_back().await
+            crate::app_preferences::wait_for_observation(read_back()).await.flatten()
         };
         if !is_current().await {
             return Err(BridgeReadError::StaleEpoch);
@@ -8069,7 +8069,7 @@ pub async fn confirm_quick_unlock_change(
     if dispatched {
         return Result::Pending;
     }
-    let observation = read_back().await;
+    let observation = crate::app_preferences::wait_for_observation(read_back()).await.flatten();
     if !is_current().await {
         return Result::Revoked;
     }
