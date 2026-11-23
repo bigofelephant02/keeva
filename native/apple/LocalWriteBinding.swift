@@ -171,10 +171,16 @@ enum NativeBackupDirectory {
     }
     static func locationSnapshot() -> NativeBackupLocationSnapshot { selected.snapshot() }
     static var canChangeLocation: Bool { selected.canChange }
-    static func beginLocationChange() throws -> UInt64 { try selected.beginChange() }
+    static func beginLocationChange(presentation: String, operation: String) throws -> UInt64 {
+        try selected.beginChange(settings: (presentation, operation))
+    }
     static func cancelLocationChange(_ ticket: UInt64) { selected.cancelChange(ticket) }
-    static func chooseLocation(_ url: URL, ticket: UInt64) throws { try selected.choose(url, ticket: ticket) }
-    static func useDefaultLocation(ticket: UInt64) throws { try selected.useDefault(ticket: ticket) }
+    static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws {
+        try selected.choose(url, ticket: ticket, settings: (presentation, operation))
+    }
+    static func useDefaultLocation(ticket: UInt64, presentation: String, operation: String) throws {
+        try selected.useDefault(ticket: ticket, settings: (presentation, operation))
+    }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try selected.withSelectedDirectory(action)
@@ -199,6 +205,7 @@ struct NativeBackupLocationSnapshot: Sendable {
     // Display metadata only. Never used to acquire an external capability.
     let path: String
     let available: Bool
+    let generation: UInt64
     var transport: [String: Any] { ["isDefault": isDefault, "path": path, "available": available] }
 }
 protocol NativeBackupLocationStore: Sendable {
@@ -381,11 +388,13 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     func snapshot() -> NativeBackupLocationSnapshot {
         try? recoverCommittedLocation()
         mutex.lock(); defer { mutex.unlock() }
-        let available = (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).available) ?? false
+        let state = try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT))
+        let available = state?.available ?? false
+        let generation = state?.generation ?? 0
         switch selection {
-        case .appDefault: return NativeBackupLocationSnapshot(isDefault: true, path: defaultPath, available: available)
-        case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available)
-        case let .invalidExternal(path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: false)
+        case .appDefault: return NativeBackupLocationSnapshot(isDefault: true, path: defaultPath, available: available, generation: generation)
+        case let .external(_, path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: available, generation: generation)
+        case let .invalidExternal(path): return NativeBackupLocationSnapshot(isDefault: false, path: path, available: false, generation: generation)
         }
     }
     var canChange: Bool { kl_backup_selection_can_change(state) == 1 }
@@ -402,18 +411,28 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             let stored = try initial ? current.store.load() : current.store.loadCommitted()
             let selected = stored.map(NativeBackupLocationSelection.decode) ?? .appDefault
             if case .invalidExternal = selected { return UInt32(KL_INVALID_ARGUMENT) }
+            current.mutex.lock()
             current.selection = selected
+            current.mutex.unlock()
             return UInt32(KL_OK)
         } catch { return UInt32(KL_STORAGE_UNAVAILABLE) }
     }
 
-    func beginChange() throws -> UInt64 {
+    func beginChange(settings: SettingsIdentity? = nil) throws -> UInt64 {
         guard let state else { throw FileAccessFailure.unavailable }
-        mutex.lock(); defer { mutex.unlock() }
         var ticket: UInt64 = 0
         let status = withExtendedLifetime(self) {
-            kl_backup_selection_reserve_change(
-                state, Self.readback, Unmanaged.passUnretained(self).toOpaque(), &ticket)
+            let context = Unmanaged.passUnretained(self).toOpaque()
+            guard let settings else {
+                return kl_backup_selection_reserve_change(state, Self.readback, context, &ticket)
+            }
+            return Array(settings.presentation.utf8).withUnsafeBufferPointer { presentation in
+                Array(settings.operation.utf8).withUnsafeBufferPointer { operation in
+                    kl_backup_settings_begin(
+                        state, presentation.baseAddress, presentation.count,
+                        operation.baseAddress, operation.count, Self.readback, context, &ticket)
+                }
+            }
         }
         try checkStatus(status)
         return ticket
@@ -421,7 +440,6 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
     private func recoverCommittedLocation() throws {
         guard let state else { throw FileAccessFailure.unavailable }
-        mutex.lock(); defer { mutex.unlock() }
         let status = withExtendedLifetime(self) {
             kl_backup_selection_recover(state, Self.readback, Unmanaged.passUnretained(self).toOpaque())
         }
@@ -445,7 +463,9 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         access: NativeWriteDirectoryAccess, capability: WriteDirectoryCapability
     )
 
-    private func change(ticket: UInt64?, _ prepare: @escaping () throws -> LocationCandidate) throws {
+    typealias SettingsIdentity = (presentation: String, operation: String)
+
+    private func change(ticket: UInt64?, settings: SettingsIdentity?, _ prepare: @escaping () throws -> LocationCandidate) throws {
         guard let state else { throw FileAccessFailure.unavailable }
         let ticket = try ticket ?? beginChange()
         var candidate: LocationCandidate?
@@ -482,14 +502,26 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
                 return UInt32(KL_STORAGE_UNAVAILABLE)
             }
         })
+        let prepareEffect: KlBackupSelectionEffect = { raw in
+            guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+            return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().prepare()
+        }
+        let persistEffect: KlBackupSelectionEffect = { raw in
+            guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+            return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().persist()
+        }
         let status = withExtendedLifetime(effects) {
-            kl_backup_selection_finish_change(state, ticket, { raw in
-                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
-                return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().prepare()
-            }, { raw in
-                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
-                return Unmanaged<ChangeEffects>.fromOpaque(raw).takeUnretainedValue().persist()
-            }, Unmanaged.passUnretained(effects).toOpaque())
+            let context = Unmanaged.passUnretained(effects).toOpaque()
+            guard let settings else {
+                return kl_backup_selection_finish_change(state, ticket, prepareEffect, persistEffect, context)
+            }
+            return Array(settings.presentation.utf8).withUnsafeBufferPointer { presentation in
+                Array(settings.operation.utf8).withUnsafeBufferPointer { operation in
+                    kl_backup_settings_finish_change(
+                        state, ticket, presentation.baseAddress, presentation.count,
+                        operation.baseAddress, operation.count, prepareEffect, persistEffect, context)
+                }
+            }
         }
         defer { if publishing { mutex.unlock() } }
         if let issue { throw issue }
@@ -497,8 +529,8 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         guard let candidate, publishing else { throw FileAccessFailure.unavailable }
         selection = candidate.selection
     }
-    func choose(_ url: URL, ticket: UInt64? = nil) throws {
-        try change(ticket: ticket) { [self] in
+    func choose(_ url: URL, ticket: UInt64? = nil, settings: SettingsIdentity? = nil) throws {
+        try change(ticket: ticket, settings: settings) { [self] in
             guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
             let path = Self.displayPath(url.standardizedFileURL.path)
             guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
@@ -510,8 +542,8 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             return (.external(bookmark: bookmark, path: path), data, access, capability)
         }
     }
-    func useDefault(ticket: UInt64? = nil) throws {
-        try change(ticket: ticket) { [self] in
+    func useDefault(ticket: UInt64? = nil, settings: SettingsIdentity? = nil) throws {
+        try change(ticket: ticket, settings: settings) { [self] in
             let (access, capability) = try backend.openDefault()
             return (.appDefault, nil, access, capability)
         }

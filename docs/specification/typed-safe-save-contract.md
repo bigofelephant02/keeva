@@ -18,6 +18,9 @@ Rust 使用同一个持久化入口确认备份目录引用。选目录与打开
 
 macOS 在打开目录选择器前通过 `kl_backup_selection_reserve_change` 向 Rust 领取备份位置切换票据。macOS 与 Windows 共用先核对不确定提交、再签发票据的 Rust 入口。有活动租约或另一个切换时，Rust 拒绝领取。系统选择器关闭时，取消或失效的界面可撤销原票据。Rust 只允许仍有效的票据进入 `kl_backup_selection_finish_change`，依次调用准备选中目录和持久化引用的原生能力，确认保存后才发布新代次。Swift 用平台锁保护本地书签与新代次的交接。目录借用及空闲探测按 Rust 代次登记，释放时传回系统观察到的可用性。所有调用返回后才销毁 C ABI 状态。 首次迁移或后续切换的提交结果不确定时，Rust 暂停目录借用和更改。读回权威引用并完成平台接管后，Rust 发布新代次并重新探测可用性。
 
+设置窗口通过 `kl_backup_settings_begin` 将窗口和操作身份绑定到上述票据。只有同一身份和票据成功完成持久化，Rust 才记录回执；进行中的操作不受竞争预约失败影响。回执只能随对应的已提交代次读出，关闭窗口会撤销该窗口的回执和提交资格。Swift 传递系统面板结果、书签能力与对应位置的显示信息。
+
+
 ## 当前源码验证
 
 - Application107/Native42共149项通过，含备份后插入第二个durable candidate并拒绝旧保存、随后可单独保存的新回归；严格Clippy默认reader及all-features通过，fmt通过。初轮修复了sibling方法可见性与默认特性unused imports，失败日志保留。

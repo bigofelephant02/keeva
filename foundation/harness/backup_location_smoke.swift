@@ -212,6 +212,37 @@ struct BackupLocationSmoke {
             }
             try check(selection.currentGeneration == current && generationBackend.balanced)
         }
+        do {
+            let presentation = "synthetic-settings-window", operation = "synthetic-change"
+            let selection = NativeBackupLocationSelection(store: MemoryStore(), backend: Backend(defaultURL))
+            try Array(presentation.utf8).withUnsafeBufferPointer { id in
+                try check(kl_preferences_window_visibility(id.baseAddress, id.count, 1) == KL_OK)
+                defer { _ = kl_preferences_window_visibility(id.baseAddress, id.count, 0) }
+                func receiptLength(_ generation: UInt64) throws -> Int {
+                    var reply = [UInt8](repeating: 0, count: 128)
+                    var length = 0
+                    let status = reply.withUnsafeMutableBufferPointer { output in
+                        kl_backup_settings_receipt(id.baseAddress, id.count, generation,
+                            output.baseAddress, output.count, &length)
+                    }
+                    try check(status == KL_OK)
+                    return length
+                }
+                let ticket = try selection.beginChange(settings: (presentation, operation))
+                try check((try? receiptLength(ticket)) == 0)
+                try refuses(.conflict) {
+                    try selection.beginChange(settings: (presentation, "competing-change"))
+                }
+                try refuses(.revoked) {
+                    try selection.choose(external, ticket: ticket, settings: (presentation, "wrong-change"))
+                }
+                try selection.choose(external, ticket: ticket, settings: (presentation, operation))
+                try check((try? receiptLength(ticket)) == operation.utf8.count)
+                try check((try? receiptLength(ticket + 1)) == 0)
+                try check(kl_preferences_window_visibility(id.baseAddress, id.count, 0) == KL_OK)
+                try check((try? receiptLength(ticket)) == 0)
+            }
+        }
         phase("generation-capabilities-checked")
         let store = MemoryStore(), backend = Backend(defaultURL)
         let manager = NativeBackupLocationSelection(store: store, backend: backend)

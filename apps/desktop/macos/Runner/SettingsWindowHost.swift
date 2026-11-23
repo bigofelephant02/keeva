@@ -12,7 +12,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
-  private var backupLocationWrite: [String: Any]?
   private var backupLocationPicker: (panel: NSOpenPanel, ticket: UInt64)?
 
   init?(vaultWindow: MainFlutterWindow) {
@@ -134,24 +133,18 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     return operation
   }
 
-  @discardableResult
   private func writeBackupLocation(
-    _ operation: String, result: FlutterResult, failureMessage: String,
+    result: FlutterResult, failureMessage: String,
     write: () throws -> Void
-  ) -> Bool {
+  ) {
     do {
       try write()
       let location = NativeBackupDirectory.locationSnapshot()
-      backupLocationWrite = ["presentation": quickPresentationID, "operation": operation,
-                             "path": location.path, "isDefault": location.isDefault]
-      respondSnapshot(result, backupLocation: location.transport)
-      return true
+      respondSnapshot(result, backupLocation: location)
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
       result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
-      return false
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
-      return false
     }
   }
 
@@ -169,8 +162,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     guard backupLocationPicker == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
+    let presentation = quickPresentationID
+    defer { publishSnapshot() }
     let ticket: UInt64
-    do { ticket = try NativeBackupDirectory.beginLocationChange() }
+    do { ticket = try NativeBackupDirectory.beginLocationChange(presentation: presentation, operation: operation) }
     catch FileAccessFailure.conflict {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
       return
@@ -180,10 +175,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     }
     if useDefault {
       defer { NativeBackupDirectory.cancelLocationChange(ticket) }
-      if writeBackupLocation(operation, result: result,
-          failureMessage: "无法使用默认备份位置，请重试。",
-          write: { try NativeBackupDirectory.useDefaultLocation(ticket: ticket) }) {
-        publishSnapshot()
+      writeBackupLocation(result: result,
+        failureMessage: "无法使用默认备份位置，请重试。") {
+        try NativeBackupDirectory.useDefaultLocation(ticket: ticket, presentation: presentation, operation: operation)
       }
       return
     }
@@ -205,7 +199,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     panel.canCreateDirectories = true
     let location = NativeBackupDirectory.locationSnapshot()
     if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
-    publishSnapshot()
     panel.beginSheetModal(for: window) { [weak self] response in
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
@@ -232,25 +225,41 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard self.vaultWindow?.settingsPresentation != nil else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
-      self.writeBackupLocation(operation, result: result,
+      self.writeBackupLocation(result: result,
           failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
-        try NativeBackupDirectory.chooseLocation(url, ticket: ticket)
+        try NativeBackupDirectory.chooseLocation(url, ticket: ticket, presentation: presentation, operation: operation)
       }
     }
   }
 
-  private func snapshot(backupLocation: [String: Any]? = nil) -> [String: Any]? {
+  private func backupLocationReceipt(location: NativeBackupLocationSnapshot) -> [String: Any]? {
+    var reply = [UInt8](repeating: 0, count: 128)
+    var length = 0
+    let status = Array(quickPresentationID.utf8).withUnsafeBufferPointer { id in
+      reply.withUnsafeMutableBufferPointer { output in
+        kl_backup_settings_receipt(id.baseAddress, id.count, location.generation, output.baseAddress, output.count, &length)
+      }
+    }
+    guard status == KL_OK, length > 0, length <= reply.count,
+          let operation = String(bytes: reply.prefix(length), encoding: .utf8)
+    else { return nil }
+    return ["presentation": quickPresentationID, "operation": operation,
+            "path": location.path, "isDefault": location.isDefault]
+  }
+
+  private func snapshot(backupLocation: NativeBackupLocationSnapshot? = nil) -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
-    var location = backupLocation ?? NativeBackupDirectory.locationSnapshot().transport
+    let observed = backupLocation ?? NativeBackupDirectory.locationSnapshot()
+    var location = observed.transport
     location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPicker == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
-      "backupLocationWrite": backupLocationWrite as Any? ?? NSNull(),
+      "backupLocationWrite": backupLocationReceipt(location: observed) as Any? ?? NSNull(),
       "quickUnlock": state.quickUnlock,
       "quickUnlockAvailable": quickUnlockAvailable, "backupLocation": location]
   }
 
-  private func respondSnapshot(_ result: FlutterResult, backupLocation: [String: Any]? = nil) {
+  private func respondSnapshot(_ result: FlutterResult, backupLocation: NativeBackupLocationSnapshot? = nil) {
     guard let value = snapshot(backupLocation: backupLocation) else {
       result(FlutterError(code: "disconnected", message: nil, details: nil)); return
     }
@@ -267,7 +276,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   func show(_ sender: Any?) {
     if !window.isVisible && !window.isMiniaturized {
       quickPresentationID = UUID().uuidString
-      backupLocationWrite = nil
     }
     guard updatePreferenceWindow(visible: true) else { return }
     refreshCapabilities()

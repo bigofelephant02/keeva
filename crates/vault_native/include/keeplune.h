@@ -334,10 +334,20 @@ typedef uint32_t (*KlBackupSelectionEffect)(void *context);
 uint8_t kl_backup_selection_can_change(const void *state);
 uint32_t kl_backup_selection_finish_change(void *state, uint64_t ticket,
     KlBackupSelectionEffect prepare, KlBackupSelectionEffect persist, void *context);
+/* Settings receipt is recorded only when the scoped Rust commit succeeds. */
+uint32_t kl_backup_settings_receipt(const uint8_t *presentation, size_t length, uint64_t generation,
+    uint8_t *out, size_t capacity, size_t *out_len);
+uint32_t kl_backup_settings_finish_change(void *state, uint64_t ticket,
+    const uint8_t *presentation, size_t presentation_len,
+    const uint8_t *operation, size_t operation_len,
+    KlBackupSelectionEffect prepare, KlBackupSelectionEffect persist, void *context);
 /* No lease or new change may use an uncertain reference. If needed, Rust calls
  * readback to adopt the exact durable reference and publish a fresh generation.
  * A failed readback keeps the selection unavailable and is safe to retry. */
 typedef uint32_t (*KlBackupSelectionReadback)(void *context, bool initial_import);
+uint32_t kl_backup_settings_begin(void *state, const uint8_t *presentation, size_t length,
+    const uint8_t *operation, size_t operation_len, KlBackupSelectionReadback readback,
+    void *context, uint64_t *ticket);
 uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback readback, void *context);
 /* Reconcile uncertainty before admitting a change. On failure ticket is untouched. */
 uint32_t kl_backup_selection_reserve_change(void *state, KlBackupSelectionReadback readback,

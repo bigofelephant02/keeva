@@ -18,6 +18,13 @@ struct PreferenceOperation {
 struct PreferenceWindow {
     presentation: String,
     pending: Option<PreferenceOperation>,
+    backup_location: Option<BackupLocationOperation>,
+}
+
+struct BackupLocationOperation {
+    id: String,
+    ticket: Option<u64>,
+    committed_generation: Option<u64>,
 }
 // The application's dedicated settings window owns at most one autosave.
 static PREFERENCE_WINDOW: Mutex<Option<PreferenceWindow>> = Mutex::new(None);
@@ -29,11 +36,76 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
     let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
     if visible && !matches {
-        *window = Some(PreferenceWindow { presentation: presentation.into(), pending: None });
+        *window = Some(PreferenceWindow {
+            presentation: presentation.into(),
+            pending: None,
+            backup_location: None,
+        });
     } else if !visible && matches {
         *window = None;
     }
     Ok(())
+}
+
+pub(crate) fn begin_backup_location_write(
+    presentation: &str,
+    operation: &str,
+    reserve: impl FnOnce() -> Result<u64, crate::Status>,
+) -> Result<u64, crate::Status> {
+    use crate::Status;
+    if operation.is_empty() || operation.len() > 128 {
+        return Err(Status::InvalidArgument);
+    }
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
+    let current = window.as_mut().filter(|window| window.presentation == presentation)
+        .ok_or(Status::StaleEpoch)?;
+    if current.backup_location.as_ref().is_some_and(|write| write.id == operation) {
+        return Err(Status::Conflict);
+    }
+    let mut write = BackupLocationOperation {
+        id: operation.into(),
+        ticket: None,
+        committed_generation: None,
+    };
+    let ticket = reserve();
+    if ticket == Err(Status::Conflict)
+        && current.backup_location.as_ref().is_some_and(|previous| {
+            previous.ticket.is_some() && previous.committed_generation.is_none()
+        })
+    {
+        return ticket;
+    }
+    write.ticket = ticket.as_ref().ok().copied();
+    current.backup_location = Some(write);
+    ticket
+}
+
+pub(crate) fn commit_backup_location_write(
+    presentation: &str,
+    operation: &str,
+    generation: u64,
+    commit: impl FnOnce() -> Result<(), crate::Status>,
+) -> Result<(), crate::Status> {
+    use crate::Status;
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
+    let write = window.as_mut().filter(|window| window.presentation == presentation)
+        .and_then(|window| window.backup_location.as_mut())
+        .filter(|write| write.id == operation && write.ticket == Some(generation))
+        .ok_or(Status::StaleEpoch)?;
+    if write.committed_generation.is_some() {
+        return Err(Status::Conflict);
+    }
+    commit()?;
+    write.committed_generation = Some(generation);
+    Ok(())
+}
+
+pub(crate) fn backup_location_receipt(presentation: &str, generation: u64) -> Result<Option<String>, BridgeReadError> {
+    let window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
+    Ok(window.as_ref().filter(|window| window.presentation == presentation)
+        .and_then(|window| window.backup_location.as_ref())
+        .filter(|write| write.committed_generation == Some(generation))
+        .map(|write| write.id.clone()))
 }
 
 pub(crate) struct PreferenceWrite<'a>(&'a BridgePreferenceWriteIdentity);
@@ -404,6 +476,19 @@ mod tests {
             assert_eq!(reply.confirmed, confirmed);
             assert_eq!(reply.value.unwrap().available, available);
         }
+
+        let mut during_attempt = observation("requested", false);
+        during_attempt.write = None;
+        let reply = reconcile_observation(
+            "current",
+            "requested",
+            Some(observation("requested", true)),
+            Some(during_attempt),
+            true,
+            true,
+        );
+        assert!(!reply.confirmed);
+        assert!(!reply.value.unwrap().available);
     }
 
     #[test]

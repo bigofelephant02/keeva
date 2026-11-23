@@ -381,6 +381,56 @@ pub unsafe extern "C" fn kl_preferences_window_receipt(
     })
 }
 
+/// # Safety
+/// Identity buffers must be readable. State, callback and output must follow
+/// the synchronous lifetime contract of kl_backup_selection_reserve_change.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_settings_begin(
+    state: *mut std::ffi::c_void,
+    presentation: *const u8, length: usize, operation: *const u8, operation_len: usize,
+    readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
+    context: *mut std::ffi::c_void,
+    ticket: *mut u64,
+) -> u32 {
+    guard(|| {
+        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
+            .ok_or(Status::InvalidArgument)?;
+        let presentation = unsafe { settings_identity(presentation, length)? };
+        let operation = unsafe { settings_identity(operation, operation_len)? };
+        let readback = readback.ok_or(Status::InvalidArgument)?;
+        if ticket.is_null() {
+            return Err(Status::InvalidArgument);
+        }
+        let reserved = settings_flow::begin_backup_location_write(presentation, operation, || {
+            state.reserve_change(|initial| match unsafe { readback(context, initial) } {
+                0 => Ok(()),
+                _ => Err(Status::CommitUncertain),
+            })
+        })?;
+        unsafe { ticket.write(reserved) };
+        Ok(())
+    })
+}
+
+unsafe fn settings_identity<'a>(value: *const u8, len: usize) -> Result<&'a str, Status> {
+    std::str::from_utf8(unsafe { bytes(value, len, 128)? }).map_err(|_| Status::InvalidArgument)
+}
+
+/// # Safety
+/// The presentation and output buffers must be valid and disjoint.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_settings_receipt(
+    presentation: *const u8, length: usize, generation: u64, out: *mut u8, capacity: usize, out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe {
+        json_output_limited(out, capacity, out_len, 128, || {
+            settings_flow::backup_location_receipt(settings_identity(presentation, length)?, generation)
+                .map(|receipt| receipt.unwrap_or_default().into_bytes())
+                .map_err(|_| Status::Internal)
+        })
+    })
+}
+
 /// Read the committed directory reference. Zero bytes designate the default.
 /// # Safety
 /// The directory must be readable UTF-8 and output storage must not alias it.
@@ -534,6 +584,36 @@ pub unsafe extern "C" fn kl_backup_selection_finish_change(
         };
         state.finish_change(ticket, || check(unsafe { prepare(context) }),
             || check(unsafe { persist(context) }))
+    })
+}
+
+/// # Safety
+/// Identity buffers must be readable. Selection state and callback context
+/// follow the synchronous lifetime contract of kl_backup_selection_finish_change.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_settings_finish_change(
+    state: *mut std::ffi::c_void,
+    ticket: u64,
+    presentation: *const u8, presentation_len: usize,
+    operation: *const u8, operation_len: usize,
+    prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    persist: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    guard(|| {
+        let presentation = unsafe { settings_identity(presentation, presentation_len)? };
+        let operation = unsafe { settings_identity(operation, operation_len)? };
+        settings_flow::commit_backup_location_write(presentation, operation, ticket, || {
+            let result = unsafe {
+                kl_backup_selection_finish_change(state, ticket, prepare, persist, context)
+            };
+            match result {
+                0 => Ok(()),
+                code if code == Status::CommitUncertain as u32 => Err(Status::CommitUncertain),
+                code if code == Status::StaleEpoch as u32 => Err(Status::StaleEpoch),
+                _ => Err(Status::StorageUnavailable),
+            }
+        })
     })
 }
 
