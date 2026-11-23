@@ -271,11 +271,16 @@ class ArchitectureBoundariesTest(unittest.TestCase):
             "pub fn generate_password() {}\n"
             "pub fn generate_draft_password() {}\n"
             "pub fn editor_base_revision() {}\n"
-            "pub fn query_clean_session_write_state() {}\n",
+            "pub fn query_clean_session_write_state() {}\n"
+            "pub fn begin_lock() {}\n"
+            "pub fn begin_background_lock() {}\n"
+            "pub async fn finish_lock() {}\n"
+            "pub fn begin_lock_event() {}\n"
+            "pub async fn run_lock_event() {}\n",
         )
         failures = list(check(self.root))
-        self.assertEqual(len(failures), 3)
-        for failure, line in zip(failures, (3, 5, 7)):
+        self.assertEqual(len(failures), 6)
+        for failure, line in zip(failures, (3, 5, 7, 9, 10, 11)):
             self.assertIn(f"crates/vault_native/src/api.rs:{line}:", failure)
 
     def test_dynamic_macos_event_requires_registration_and_a_dart_consumer(self):

@@ -109,6 +109,7 @@ INTERNAL_RUST_WORKFLOW_OPERATIONS = re.compile(
     r"plan_recycle_trash|plan_recycle_restore|apply_recycle_action|empty_recycle_bin|mutate_metadata|"
     r"abandon_vault_unlock|abandon_recovery_unlock|plan_unlock_recovery|lock_vault_sessions|"
     r"consume_save_conflict_exit|query_save_state|editor_base_revision|mutation_retry_action|"
+    r"begin_lock|begin_background_lock|finish_lock|"
     r"generate_password|generate_passphrase|check_draft_field)\s*\("
 )
 
