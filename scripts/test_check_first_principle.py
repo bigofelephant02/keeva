@@ -46,6 +46,19 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         self.assertIn("vault_application depends on vault_kdbx", failures[0])
         self.assertIn("screens/start.dart:2", failures[1])
 
+    def test_platform_event_subscription_and_handler_registration_stay_in_adapter(self):
+        source = (
+            "final events = channel.receiveBroadcastStream();\n"
+            "messenger.setMessageHandler(name, handler);\n"
+            "const optional = OptionalMethodChannel('system');\n"
+        )
+        self.write("apps/desktop/lib/platform/events.dart", source)
+        self.write("apps/desktop/lib/application/events.dart", source)
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 3, failures)
+        for line in range(1, 4):
+            self.assertIn(f"application/events.dart:{line}:", failures[line - 1])
+
     def test_shared_host_registry_cannot_depend_on_ui_or_operating_system(self):
         self.write(
             "crates/vault_host/Cargo.toml",

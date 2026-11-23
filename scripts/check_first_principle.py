@@ -17,8 +17,8 @@ ADAPTER_DEPENDENCIES = {
     "windows", "windows-sys", "tempfile",
 }
 CHANNEL_TYPES = re.compile(
-    r"\b(?:MethodChannel|EventChannel|BasicMessageChannel)(?:\s*<[^;]+?>)?\s*\("
-    r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler)\s*(?:<|\()"
+    r"\b(?:MethodChannel|OptionalMethodChannel|EventChannel|BasicMessageChannel)(?:\s*<[^;]+?>)?\s*\("
+    r"|\.\s*(?:invokeMethod|invokeMapMethod|invokeListMethod|setMethodCallHandler|receiveBroadcastStream|setMessageHandler)\s*(?:<|\()"
 )
 DART_DIRECTIVE_COMMENT = r"/\*[\s\S]*?\*/|//[^\n]*"
 DART_DIRECTIVE_STRING = r"""'(?:\\.|[^'\\])*'|["](?:\\.|[^"\\])*["]"""
