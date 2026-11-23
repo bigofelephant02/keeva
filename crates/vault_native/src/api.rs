@@ -3108,6 +3108,11 @@ pub fn sensitive_field_reveal_seconds() -> u32 {
 }
 
 #[flutter_rust_bridge::frb(sync)]
+pub fn history_field_requires_reveal(name: String, protected: bool) -> bool {
+    super::interaction_policy::history_field_requires_reveal(&name, protected)
+}
+
+#[flutter_rust_bridge::frb(sync)]
 pub fn clipboard_accepts_text_bytes(bytes: u32) -> bool {
     bytes as usize <= vault_domain::MAX_INTERACTIVE_FIELD_BYTES
 }

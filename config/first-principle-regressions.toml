@@ -162,6 +162,7 @@ shared = [
     "F:entry_field_flow_test.dart#a rotated clipboard context during the read cannot receive the older field",
     "F:entry_field_flow_test.dart#oversized field cannot be partially revealed or copied",
     "R:typed_history_reads::tests::typed_history_real_cipher_pages_keep_original_indices_metadata_and_explicit_field_limits",
+    "R:interaction_policy::history_field_policy_requires_an_explicit_reveal_for_secrets",
     "R:autofill::tests::expired_or_replaced_browser_target_cannot_disclose_credentials",
     "R:autofill::tests::completion_requires_the_exact_request_and_a_live_session",
 ]

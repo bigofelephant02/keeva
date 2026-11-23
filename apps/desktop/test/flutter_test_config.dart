@@ -1457,6 +1457,13 @@ class SyntheticRustApi implements RustLibApi {
   int crateApiSensitiveFieldRevealSeconds() => 30;
 
   @override
+  bool crateApiHistoryFieldRequiresReveal({required String name, required bool protected}) {
+    final normalized = name.toLowerCase();
+    return protected || normalized == 'password' || normalized == 'totp' ||
+        normalized.startsWith('otp') || normalized.startsWith('timeotp');
+  }
+
+  @override
   BigInt? crateApiAcceptedMutationRevision({
     required frb.BridgeSaveState result,
   }) =>

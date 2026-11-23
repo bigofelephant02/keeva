@@ -6,6 +6,23 @@ pub(crate) const CLIPBOARD_LIFETIMES: [u32; 3] = [15, 30, 60];
 pub(crate) const DEFAULT_CLIPBOARD_LIFETIME: u32 = 30;
 pub(crate) const FIELD_REVEAL_SECONDS: u32 = 30;
 
+pub(crate) fn history_field_requires_reveal(name: &str, protected: bool) -> bool {
+    let name = name.to_lowercase();
+    protected || matches!(name.as_str(), "password" | "totp")
+        || name.starts_with("otp") || name.starts_with("timeotp")
+}
+
+#[cfg(test)]
+#[test]
+fn history_field_policy_requires_an_explicit_reveal_for_secrets() {
+    for name in ["Password", "OTP", "TOTP", "OtpSeed", "TimeOtp-Secret"] {
+        assert!(history_field_requires_reveal(name, false));
+    }
+    assert!(history_field_requires_reveal("Custom", true));
+    assert!(!history_field_requires_reveal("UserName", false));
+    assert!(!history_field_requires_reveal("Notes", false));
+}
+
 pub(crate) fn template(template: Template) -> Vec<Field> {
     let fields: &[(&str, bool)] = match template {
         Template::Login => &[

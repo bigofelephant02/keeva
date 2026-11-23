@@ -10,7 +10,8 @@ import 'src/rust/api.dart'
         BridgeHistoryPage,
         BridgeHistoryDetail,
         BridgeHistorySummary,
-        BridgeEntryField;
+        BridgeEntryField,
+        historyFieldRequiresReveal;
 
 class HistoryRestoreSaveResult {
   const HistoryRestoreSaveResult({
@@ -194,9 +195,7 @@ class _HistoryDialogState extends State<HistoryDialog> {
 
   bool sensitive(int position) {
     final field = fields[position];
-    final name = field.name.toLowerCase();
-    return field.protected || name == 'password' || name == 'otp' ||
-        name == 'totp' || name.startsWith('otp') || name.startsWith('timeotp');
+    return historyFieldRequiresReveal(name: field.name, protected: field.protected);
   }
 
   Future<void> choose(int index) async {

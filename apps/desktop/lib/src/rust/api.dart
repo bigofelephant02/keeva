@@ -638,6 +638,14 @@ List<BridgeTemplateField> entryTemplateFields({
 int sensitiveFieldRevealSeconds() =>
     RustLib.instance.api.crateApiSensitiveFieldRevealSeconds();
 
+bool historyFieldRequiresReveal({
+  required String name,
+  required bool protected,
+}) => RustLib.instance.api.crateApiHistoryFieldRequiresReveal(
+  name: name,
+  protected: protected,
+);
+
 bool clipboardAcceptsTextBytes({required int bytes}) =>
     RustLib.instance.api.crateApiClipboardAcceptsTextBytes(bytes: bytes);
 
