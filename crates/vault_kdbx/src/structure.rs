@@ -300,32 +300,10 @@ pub(super) fn stage_create_entry(
 }
 #[cfg(feature = "local-write")]
 pub(super) fn batch_targets<'a>(operations: &[vault_domain::VaultMutation<'a>]) -> Result<Vec<&'a str>, CoreError> {
-    use vault_domain::VaultMutation as Mutation;
-    if operations.is_empty() || operations.len() > vault_domain::MAX_BATCH_MUTATIONS {
-        return Err(CoreError::InvalidArgument);
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    operations.iter().map(|operation| {
-        let id = match *operation {
-            Mutation::TrashEntry { id }
-            | Mutation::RestoreEntry { id, .. }
-            | Mutation::DeleteEntry { id }
-            | Mutation::TrashGroup { id }
-            | Mutation::RestoreGroup { id, .. }
-            | Mutation::DeleteGroup { id }
-            | Mutation::MoveEntry { id, .. }
-            | Mutation::CopyEntry { id }
-            | Mutation::MoveGroup { id, .. }
-            | Mutation::AddTags { id, .. }
-            | Mutation::RemoveTags { id, .. } => id,
-            _ => return Err(CoreError::InvalidArgument),
-        };
-        let identity = keepass::db::EntryId::from_uuid(id.parse().map_err(|_| CoreError::InvalidArgument)?).uuid();
-        if !seen.insert(identity) {
-            return Err(CoreError::InvalidArgument);
-        }
-        Ok(id)
-    }).collect()
+    vault_domain::batch_targets_by(operations, |id| {
+        let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
+        Ok(keepass::db::EntryId::from_uuid(uuid).uuid())
+    })
 }
 
 #[cfg(feature = "local-write")]

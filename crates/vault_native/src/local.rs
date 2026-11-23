@@ -627,88 +627,53 @@ pub unsafe extern "C" fn kl_local_mutate(
         }
         let mut batch = Vec::new();
         if let MutationInput::Batch { operations } = &input {
-            if operations.is_empty() || operations.len() > vault_domain::MAX_BATCH_MUTATIONS {
-                return Err(Status::InvalidArgument);
-            }
-            let mut seen = std::collections::BTreeSet::new();
+            vault_domain::validate_batch_size(operations.len())?;
             for operation in operations {
                 let mutation = match operation {
                     MutationInput::TrashEntry { id } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::TrashEntry { id }
                     }
                     MutationInput::RestoreEntry { id, destination } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::RestoreEntry {
                             id,
                             destination: destination.as_deref(),
                         }
                     }
                     MutationInput::DeleteEntry { id } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::DeleteEntry { id }
                     }
                     MutationInput::TrashGroup { id } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::TrashGroup { id }
                     }
                     MutationInput::RestoreGroup { id, destination } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::RestoreGroup {
                             id,
                             destination: destination.as_deref(),
                         }
                     }
                     MutationInput::DeleteGroup { id } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::DeleteGroup { id }
                     }
                     MutationInput::MoveEntry { id, group } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::MoveEntry { id, group }
                     }
                     MutationInput::CopyEntry { id } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::CopyEntry { id }
                     }
                     MutationInput::MoveGroup { id, parent } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::MoveGroup { id, parent }
                     }
                     MutationInput::AddTags { id, tags } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::AddTags { id, tags }
                     }
                     MutationInput::RemoveTags { id, tags } => {
-                        if !seen.insert(id) {
-                            return Err(Status::InvalidArgument);
-                        }
                         vault_domain::VaultMutation::RemoveTags { id, tags }
                     }
                     _ => return Err(Status::InvalidArgument),
                 };
                 batch.push(mutation);
             }
+            vault_domain::batch_targets_by(&batch, Ok)?;
         }
         let mutation = match &input {
             MutationInput::EditMetadata {

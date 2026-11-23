@@ -453,6 +453,45 @@ pub enum VaultMutation<'a> {
     },
 }
 
+pub fn validate_batch_size(size: usize) -> Result<(), CoreError> {
+    if (1..=MAX_BATCH_MUTATIONS).contains(&size) {
+        Ok(())
+    } else {
+        Err(CoreError::InvalidArgument)
+    }
+}
+
+/// The model supplies the canonical identity for its format. Bridge adapters
+/// can reject exact duplicates before opening a document.
+pub fn batch_targets_by<'a, I: Ord>(
+    operations: &[VaultMutation<'a>],
+    identity: impl Fn(&'a str) -> Result<I, CoreError>,
+) -> Result<Vec<&'a str>, CoreError> {
+    validate_batch_size(operations.len())?;
+    let mut seen = std::collections::BTreeSet::new();
+    operations.iter().map(|operation| {
+        use VaultMutation::*;
+        let id = match *operation {
+            TrashEntry { id }
+            | RestoreEntry { id, .. }
+            | DeleteEntry { id }
+            | TrashGroup { id }
+            | RestoreGroup { id, .. }
+            | DeleteGroup { id }
+            | MoveEntry { id, .. }
+            | CopyEntry { id }
+            | MoveGroup { id, .. }
+            | AddTags { id, .. }
+            | RemoveTags { id, .. } => id,
+            _ => return Err(CoreError::InvalidArgument),
+        };
+        if !seen.insert(identity(id)?) {
+            return Err(CoreError::InvalidArgument);
+        }
+        Ok(id)
+    }).collect()
+}
+
 impl<'a> VaultMutation<'a> {
     pub fn entry_tag_edit(&self) -> Option<EntryTagEdit<'a>> {
         let (id, tags, add) = match *self {

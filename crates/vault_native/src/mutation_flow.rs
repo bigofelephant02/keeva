@@ -79,17 +79,11 @@ pub(crate) fn entry_operations(
 ) -> Result<Vec<vault_domain::VaultMutation<'_>>, crate::Status> {
     use crate::{Status, api::BridgeEntryMutationKind as Kind};
     use vault_domain::VaultMutation;
-    if input.is_empty() || input.len() > vault_domain::MAX_BATCH_MUTATIONS {
-        return Err(Status::InvalidArgument);
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    input
+    vault_domain::validate_batch_size(input.len())?;
+    let operations = input
         .iter()
         .map(|operation| {
             text(&operation.id, 256)?;
-            if !seen.insert(&operation.id) {
-                return Err(Status::InvalidArgument);
-            }
             if !matches!(operation.kind, Kind::Move | Kind::Restore)
                 && operation.target_group.is_some()
             {
@@ -136,7 +130,9 @@ pub(crate) fn entry_operations(
                 Kind::Delete => VaultMutation::DeleteEntry { id },
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>, Status>>()?;
+    vault_domain::batch_targets_by(&operations, Ok)?;
+    Ok(operations)
 }
 
 pub(crate) fn entry_high_risk(input: &[BridgeEntryMutation]) -> bool {
