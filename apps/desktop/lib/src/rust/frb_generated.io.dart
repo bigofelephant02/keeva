@@ -269,6 +269,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FutureOr<BridgeAttachmentExportOpenReply> Function()
+  dco_decode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    dynamic raw,
+  );
+
+  @protected
   FutureOr<BridgeAttachmentPickReply> Function()
   dco_decode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     dynamic raw,
@@ -317,12 +323,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   FutureOr<bool?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
-    dynamic raw,
-  );
-
-  @protected
-  FutureOr<BridgeAttachmentExportScope?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
     dynamic raw,
   );
 
@@ -904,6 +904,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeAttachmentExportError dco_decode_bridge_attachment_export_error(
     dynamic raw,
   );
+
+  @protected
+  BridgeAttachmentExportOpenReply
+  dco_decode_bridge_attachment_export_open_reply(dynamic raw);
 
   @protected
   BridgeAttachmentExportResult dco_decode_bridge_attachment_export_result(
@@ -2497,6 +2501,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  BridgeAttachmentExportOpenReply
+  sse_decode_bridge_attachment_export_open_reply(SseDeserializer deserializer);
+
+  @protected
   BridgeAttachmentExportResult sse_decode_bridge_attachment_export_result(
     SseDeserializer deserializer,
   );
@@ -4046,6 +4054,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    FutureOr<BridgeAttachmentExportOpenReply> Function() self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     FutureOr<BridgeAttachmentPickReply> Function() self,
     SseSerializer serializer,
@@ -4099,13 +4114,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
     FutureOr<bool?> Function() self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
-    FutureOr<BridgeAttachmentExportScope?> Function() self,
     SseSerializer serializer,
   );
 
@@ -4866,6 +4874,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_attachment_export_error(
     BridgeAttachmentExportError self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_attachment_export_open_reply(
+    BridgeAttachmentExportOpenReply self,
     SseSerializer serializer,
   );
 

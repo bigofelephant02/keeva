@@ -1153,7 +1153,7 @@ abstract class RustLibApi extends BaseApi {
     required String entryId,
     required String attachmentName,
     required BigInt revision,
-    required FutureOr<BridgeAttachmentExportScope?> Function() open,
+    required FutureOr<BridgeAttachmentExportOpenReply> Function() open,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   });
@@ -8914,7 +8914,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String entryId,
     required String attachmentName,
     required BigInt revision,
-    required FutureOr<BridgeAttachmentExportScope?> Function() open,
+    required FutureOr<BridgeAttachmentExportOpenReply> Function() open,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   }) {
@@ -8928,7 +8928,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(entryId, serializer);
           sse_encode_String(attachmentName, serializer);
           sse_encode_u_64(revision, serializer);
-          sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
+          sse_encode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
             open,
             serializer,
           );
@@ -10957,6 +10957,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   Future<void> Function(int)
+  encode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    FutureOr<BridgeAttachmentExportOpenReply> Function() raw,
+  ) {
+    return (callId) async {
+      Box<BridgeAttachmentExportOpenReply>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw());
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bridge_attachment_export_open_reply(
+          rawOutput.value,
+          serializer,
+        );
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int)
   encode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     FutureOr<BridgeAttachmentPickReply> Function() raw,
   ) {
@@ -11241,42 +11277,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
         sse_encode_opt_box_autoadd_bool(rawOutput.value, serializer);
-      } else {
-        serializer.buffer.putUint8(1);
-        sse_encode_AnyhowException(rawError!.value, serializer);
-      }
-      final output = serializer.intoRaw();
-
-      generalizedFrbRustBinding.dartFnDeliverOutput(
-        callId: callId,
-        ptr: output.ptr,
-        rustVecLen: output.rustVecLen,
-        dataLen: output.dataLen,
-      );
-    };
-  }
-
-  Future<void> Function(int)
-  encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
-    FutureOr<BridgeAttachmentExportScope?> Function() raw,
-  ) {
-    return (callId) async {
-      Box<BridgeAttachmentExportScope?>? rawOutput;
-      Box<AnyhowException>? rawError;
-      try {
-        rawOutput = Box(await raw());
-      } catch (e, s) {
-        rawError = Box(AnyhowException("$e\n\n$s"));
-      }
-
-      final serializer = SseSerializer(generalizedFrbRustBinding);
-      assert((rawOutput != null) ^ (rawError != null));
-      if (rawOutput != null) {
-        serializer.buffer.putUint8(0);
-        sse_encode_opt_box_autoadd_bridge_attachment_export_scope(
-          rawOutput.value,
-          serializer,
-        );
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -13104,6 +13104,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FutureOr<BridgeAttachmentExportOpenReply> Function()
+  dco_decode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
   FutureOr<BridgeAttachmentPickReply> Function()
   dco_decode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     dynamic raw,
@@ -13176,15 +13185,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   FutureOr<bool?> Function()
   dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
-    dynamic raw,
-  ) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    throw UnimplementedError('');
-  }
-
-  @protected
-  FutureOr<BridgeAttachmentExportScope?> Function()
-  dco_decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -14178,6 +14178,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeAttachmentExportError.values[raw as int];
+  }
+
+  @protected
+  BridgeAttachmentExportOpenReply
+  dco_decode_bridge_attachment_export_open_reply(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BridgeAttachmentExportOpenReply(
+      scope: dco_decode_opt_box_autoadd_bridge_attachment_export_scope(arr[0]),
+      failed: dco_decode_bool(arr[1]),
+    );
   }
 
   @protected
@@ -18102,6 +18115,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeAttachmentExportError.values[inner];
+  }
+
+  @protected
+  BridgeAttachmentExportOpenReply
+  sse_decode_bridge_attachment_export_open_reply(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scope = sse_decode_opt_box_autoadd_bridge_attachment_export_scope(
+      deserializer,
+    );
+    var var_failed = sse_decode_bool(deserializer);
+    return BridgeAttachmentExportOpenReply(
+      scope: var_scope,
+      failed: var_failed,
+    );
   }
 
   @protected
@@ -22263,6 +22290,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    FutureOr<BridgeAttachmentExportOpenReply> Function() self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     FutureOr<BridgeAttachmentPickReply> Function() self,
     SseSerializer serializer,
@@ -22381,21 +22423,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(self),
-      serializer,
-    );
-  }
-
-  @protected
-  void
-  sse_encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
-    FutureOr<BridgeAttachmentExportScope?> Function() self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_DartOpaque(
-      encode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
-        self,
-      ),
       serializer,
     );
   }
@@ -23745,6 +23772,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bridge_attachment_export_open_reply(
+    BridgeAttachmentExportOpenReply self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_bridge_attachment_export_scope(
+      self.scope,
+      serializer,
+    );
+    sse_encode_bool(self.failed, serializer);
   }
 
   @protected

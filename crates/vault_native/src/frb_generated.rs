@@ -7353,22 +7353,61 @@ fn wire__crate__api__run_attachment_export_impl(
     rust_vec_len_: i32,
     data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec,_,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "run_attachment_export", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
-            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
-            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "run_attachment_export",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_host = <u64>::sse_decode(&mut deserializer);
-let api_session = <u64>::sse_decode(&mut deserializer);
-let api_epoch = <u64>::sse_decode(&mut deserializer);
-let api_entry_id = <String>::sse_decode(&mut deserializer);
-let api_attachment_name = <String>::sse_decode(&mut deserializer);
-let api_revision = <u64>::sse_decode(&mut deserializer);
-let api_open = decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_close = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));
-let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(<flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer));deserializer.end(); move |context| async move {
-                    transform_result_sse::<_, crate::api::BridgeAttachmentExportError>((move || async move {
-                         let output_ok = crate::api::run_attachment_export(api_host, api_session, api_epoch, api_entry_id, api_attachment_name, api_revision, api_open, api_close, api_is_current).await?;   std::result::Result::Ok(output_ok)
-                    })().await)
-                } })
+            let api_session = <u64>::sse_decode(&mut deserializer);
+            let api_epoch = <u64>::sse_decode(&mut deserializer);
+            let api_entry_id = <String>::sse_decode(&mut deserializer);
+            let api_attachment_name = <String>::sse_decode(&mut deserializer);
+            let api_revision = <u64>::sse_decode(&mut deserializer);
+            let api_open =
+                decode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+                    <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+                );
+            let api_close = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_is_current = decode_DartFn_Inputs__Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::api::BridgeAttachmentExportError>(
+                    (move || async move {
+                        let output_ok = crate::api::run_attachment_export(
+                            api_host,
+                            api_session,
+                            api_epoch,
+                            api_entry_id,
+                            api_attachment_name,
+                            api_revision,
+                            api_open,
+                            api_close,
+                            api_is_current,
+                        )
+                        .await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
 }
 fn wire__crate__api__run_document_editing_authorization_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -8841,6 +8880,39 @@ fn decode_DartFn_Inputs__Output_bridge_attachment_change_outcome_AnyhowException
         flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
     }
 }
+fn decode_DartFn_Inputs__Output_bridge_attachment_export_open_reply_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<crate::api::BridgeAttachmentExportOpenReply> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+    ) -> crate::api::BridgeAttachmentExportOpenReply {
+        let args = vec![];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(
+                <crate::api::BridgeAttachmentExportOpenReply>::sse_decode(&mut deserializer),
+            ),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move || {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
+    }
+}
 fn decode_DartFn_Inputs__Output_bridge_attachment_pick_reply_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<crate::api::BridgeAttachmentPickReply> {
@@ -9116,40 +9188,6 @@ fn decode_DartFn_Inputs__Output_opt_box_autoadd_bool_AnyhowException(
         let action = deserializer.cursor.read_u8().unwrap();
         let ans = match action {
             0 => std::result::Result::Ok(<Option<bool>>::sse_decode(&mut deserializer)),
-            1 => std::result::Result::Err(
-                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
-            ),
-            _ => unreachable!(),
-        };
-        deserializer.end();
-        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
-        ans
-    }
-
-    move || {
-        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(dart_opaque.clone()))
-    }
-}
-fn decode_DartFn_Inputs__Output_opt_box_autoadd_bridge_attachment_export_scope_AnyhowException(
-    dart_opaque: flutter_rust_bridge::DartOpaque,
-) -> impl Fn() -> flutter_rust_bridge::DartFnFuture<Option<crate::api::BridgeAttachmentExportScope>>
-{
-    use flutter_rust_bridge::IntoDart;
-
-    async fn body(
-        dart_opaque: flutter_rust_bridge::DartOpaque,
-    ) -> Option<crate::api::BridgeAttachmentExportScope> {
-        let args = vec![];
-        let message = FLUTTER_RUST_BRIDGE_HANDLER
-            .dart_fn_invoke(dart_opaque, args)
-            .await;
-
-        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-        let action = deserializer.cursor.read_u8().unwrap();
-        let ans = match action {
-            0 => std::result::Result::Ok(
-                <Option<crate::api::BridgeAttachmentExportScope>>::sse_decode(&mut deserializer),
-            ),
             1 => std::result::Result::Err(
                 <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
             ),
@@ -10933,6 +10971,19 @@ impl SseDecode for crate::api::BridgeAttachmentExportError {
             8 => crate::api::BridgeAttachmentExportError::CommitUncertain,
             9 => crate::api::BridgeAttachmentExportError::Internal,
             _ => unreachable!("Invalid variant for BridgeAttachmentExportError: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::BridgeAttachmentExportOpenReply {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_scope =
+            <Option<crate::api::BridgeAttachmentExportScope>>::sse_decode(deserializer);
+        let mut var_failed = <bool>::sse_decode(deserializer);
+        return crate::api::BridgeAttachmentExportOpenReply {
+            scope: var_scope,
+            failed: var_failed,
         };
     }
 }
@@ -15713,6 +15764,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeAttachmentExportError>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::BridgeAttachmentExportOpenReply {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.scope.into_into_dart().into_dart(),
+            self.failed.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::BridgeAttachmentExportOpenReply
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::BridgeAttachmentExportOpenReply>
+    for crate::api::BridgeAttachmentExportOpenReply
+{
+    fn into_into_dart(self) -> crate::api::BridgeAttachmentExportOpenReply {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::BridgeAttachmentExportResult {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -20407,6 +20479,14 @@ impl SseEncode for crate::api::BridgeAttachmentExportError {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::BridgeAttachmentExportOpenReply {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<crate::api::BridgeAttachmentExportScope>>::sse_encode(self.scope, serializer);
+        <bool>::sse_encode(self.failed, serializer);
     }
 }
 

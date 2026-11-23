@@ -7418,6 +7418,10 @@ pub struct BridgeAttachmentExportScope {
     pub epoch: u64,
     pub registration: u64,
 }
+pub struct BridgeAttachmentExportOpenReply {
+    pub scope: Option<BridgeAttachmentExportScope>,
+    pub failed: bool,
+}
 pub struct BridgeAttachmentChangeReply {
     pub changed: bool,
     pub failure: Option<String>,
@@ -7773,7 +7777,7 @@ pub async fn run_attachment_export(
     entry_id: String,
     attachment_name: String,
     revision: u64,
-    open: impl Fn() -> DartFnFuture<Option<BridgeAttachmentExportScope>>,
+    open: impl Fn() -> DartFnFuture<BridgeAttachmentExportOpenReply>,
     close: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeAttachmentExportError> {
@@ -7803,14 +7807,17 @@ pub async fn run_attachment_export(
             &attachment_name,
             revision,
         )?;
-        let Some(scope) = open().await else {
-            return if current().await {
-                Ok(false)
-            } else {
-                Err(E::StaleEpoch)
-            };
+        let reply = open().await;
+        acquired = reply.scope.is_some();
+        if !current().await {
+            return Err(E::StaleEpoch);
+        }
+        if reply.failed {
+            return Err(E::StorageUnavailable);
+        }
+        let Some(scope) = reply.scope else {
+            return Ok(false);
         };
-        acquired = true;
         if scope.host != host
             || scope.session != session
             || scope.epoch != epoch

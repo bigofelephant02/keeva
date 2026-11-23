@@ -671,18 +671,18 @@ class SyntheticRustApi implements RustLibApi {
     required String entryId,
     required String attachmentName,
     required BigInt revision,
-    required FutureOr<frb.BridgeAttachmentExportScope?> Function() open,
+    required FutureOr<frb.BridgeAttachmentExportOpenReply> Function() open,
     required FutureOr<bool> Function() close,
     required FutureOr<bool> Function() isCurrent,
   }) async {
     var success = false;
     try {
       if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
-      final scope = await open();
-      if (scope == null) {
-        if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
-        return false;
-      }
+      final reply = await open();
+      if (!await isCurrent()) throw frb.BridgeAttachmentExportError.staleEpoch;
+      if (reply.failed) throw frb.BridgeAttachmentExportError.storageUnavailable;
+      final scope = reply.scope;
+      if (scope == null) return false;
       if (scope.host != host ||
           scope.session != session ||
           scope.epoch != epoch)

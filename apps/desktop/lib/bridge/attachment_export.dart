@@ -28,21 +28,22 @@ Future<bool> exportEntryAttachment({
       attachmentName: attachmentName,
       revision: expectedRevision,
       open: () async {
-        if (!isCurrent()) return null;
+        if (!isCurrent()) return const frb.BridgeAttachmentExportOpenReply(failed: false);
         try {
           scope = await access.open(session, attachmentName);
           final value = scope;
-          return value == null
-              ? null
-              : frb.BridgeAttachmentExportScope(
+          return frb.BridgeAttachmentExportOpenReply(
+            failed: false,
+            scope: value == null ? null : frb.BridgeAttachmentExportScope(
                   host: BigInt.from(value.host),
                   session: BigInt.from(value.handle),
                   epoch: BigInt.from(value.epoch),
                   registration: BigInt.from(value.registration),
-                );
+                ),
+          );
         } catch (error) {
           failure = error;
-          return null;
+          return const frb.BridgeAttachmentExportOpenReply(failed: true);
         }
       },
       close: () async {
@@ -56,9 +57,11 @@ Future<bool> exportEntryAttachment({
       },
       isCurrent: isCurrent,
     );
-    if (failure != null) throw failure!;
     return result;
   } on frb.BridgeAttachmentExportError catch (error) {
+    if (error == frb.BridgeAttachmentExportError.storageUnavailable && failure != null) {
+      throw failure!;
+    }
     throw switch (error) {
       frb.BridgeAttachmentExportError.conflict => PlatformException(
         code: 'core_10',
@@ -87,8 +90,7 @@ Future<bool> exportEntryAttachment({
     };
   } on UnimplementedError {
     rethrow;
-  } catch (error) {
-    if (identical(error, failure)) rethrow;
+  } catch (_) {
     throw _uncertain();
   }
 }

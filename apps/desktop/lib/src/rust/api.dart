@@ -1286,7 +1286,7 @@ Future<bool> runAttachmentExport({
   required String entryId,
   required String attachmentName,
   required BigInt revision,
-  required FutureOr<BridgeAttachmentExportScope?> Function() open,
+  required FutureOr<BridgeAttachmentExportOpenReply> Function() open,
   required FutureOr<bool> Function() close,
   required FutureOr<bool> Function() isCurrent,
 }) => RustLib.instance.api.crateApiRunAttachmentExport(
@@ -1985,6 +1985,24 @@ enum BridgeAttachmentExportError {
   storageUnavailable,
   commitUncertain,
   internal,
+}
+
+class BridgeAttachmentExportOpenReply {
+  final BridgeAttachmentExportScope? scope;
+  final bool failed;
+
+  const BridgeAttachmentExportOpenReply({this.scope, required this.failed});
+
+  @override
+  int get hashCode => scope.hashCode ^ failed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BridgeAttachmentExportOpenReply &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          failed == other.failed;
 }
 
 class BridgeAttachmentExportResult {

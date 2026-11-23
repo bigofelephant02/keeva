@@ -484,11 +484,14 @@ void main() {
           open: () async {
             final scope = await openExportScope();
             registration = BigInt.from(scope['registration']! as int);
-            return core.BridgeAttachmentExportScope(
-              host: BigInt.from(scope['host']! as int),
-              session: BigInt.from(scope['handle']! as int),
-              epoch: BigInt.from(scope['epoch']! as int),
-              registration: registration,
+            return core.BridgeAttachmentExportOpenReply(
+              failed: false,
+              scope: core.BridgeAttachmentExportScope(
+                host: BigInt.from(scope['host']! as int),
+                session: BigInt.from(scope['handle']! as int),
+                epoch: BigInt.from(scope['epoch']! as int),
+                registration: registration,
+              ),
             );
           },
           close: () async => (await windows.invokeMethod<bool>('closeAttachmentExportScope', {

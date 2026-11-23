@@ -712,7 +712,7 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
         0,
         || {
             live.store(false, Ordering::SeqCst);
-            Box::pin(async { None })
+            Box::pin(async { crate::api::BridgeAttachmentExportOpenReply { scope: None, failed: false } })
         },
         || panic!("a cancelled picker did not acquire a scope to release"),
         || {
@@ -729,26 +729,37 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
 
 #[test]
 fn cancelled_export_checks_rust_epoch_even_when_the_view_is_current() {
-    use crate::api::BridgeAttachmentExportError;
+    use crate::api::{BridgeAttachmentExportError as Error, BridgeAttachmentExportOpenReply};
 
     let _gate = gate();
-    let f = Fixture::new("fixture-only");
-    let session = f.unlock("fixture-only", false).unwrap();
-    let result = ready_future(crate::api::run_attachment_export(
-        f.owner,
-        session.session_handle,
-        session.epoch,
-        f.entry_id.clone(),
-        "synthetic.bin".into(),
-        0,
-        || {
-            f.host.lock(session.session_handle).unwrap();
-            Box::pin(async { None })
-        },
-        || panic!("no destination was acquired"),
-        || Box::pin(async { true }),
-    ));
-    assert_eq!(result, Err(BridgeAttachmentExportError::StaleEpoch));
+    for (lock, failed) in [(false, false), (false, true), (true, false), (true, true)] {
+        let f = Fixture::new("fixture-only");
+        let session = f.unlock("fixture-only", false).unwrap();
+        let result = ready_future(crate::api::run_attachment_export(
+            f.owner,
+            session.session_handle,
+            session.epoch,
+            f.entry_id.clone(),
+            "synthetic.bin".into(),
+            0,
+            || {
+                if lock {
+                    f.host.lock(session.session_handle).unwrap();
+                }
+                Box::pin(std::future::ready(BridgeAttachmentExportOpenReply {
+                    scope: None,
+                    failed,
+                }))
+            },
+            || panic!("no destination was acquired"),
+            || Box::pin(async { true }),
+        ));
+        assert_eq!(result, match (lock, failed) {
+            (true, _) => Err(Error::StaleEpoch),
+            (false, true) => Err(Error::StorageUnavailable),
+            (false, false) => Ok(false),
+        });
+    }
 }
 
 #[test]
@@ -790,12 +801,12 @@ fn rejected_export_cannot_publish_its_error_after_lock_during_destination_close(
         let result = ready_future(crate::api::run_attachment_export(
             f.owner, session.session_handle, session.epoch,
             f.entry_id.clone(), "synthetic.bin".into(), 0,
-            || Box::pin(std::future::ready(Some(BridgeAttachmentExportScope {
+            || Box::pin(std::future::ready(crate::api::BridgeAttachmentExportOpenReply { scope: Some(BridgeAttachmentExportScope {
                 host: f.owner,
                 session: session.session_handle,
                 epoch: session.epoch,
                 registration: u64::MAX,
-            }))),
+            }), failed: false })),
             {
                 let host = f.host.clone();
                 let handle = session.session_handle;
@@ -839,7 +850,7 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
                 epoch: session.epoch,
                 registration: 0,
             };
-            Box::pin(async move { Some(scope) })
+            Box::pin(async move { crate::api::BridgeAttachmentExportOpenReply { scope: Some(scope), failed: false } })
         },
         {
             let attempts = Arc::clone(&attempts);
@@ -865,7 +876,7 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
         0,
         || {
             assert_eq!(attempts.load(Ordering::SeqCst), 2);
-            Box::pin(async { None })
+            Box::pin(async { crate::api::BridgeAttachmentExportOpenReply { scope: None, failed: false } })
         },
         || panic!("the second operation cancelled before obtaining its own grant"),
         || Box::pin(async { true }),
