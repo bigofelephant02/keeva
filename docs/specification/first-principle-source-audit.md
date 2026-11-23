@@ -41,6 +41,18 @@
 - [窗口保存与退出](../../apps/desktop/lib/application/window_session.dart) 委托 [Rust 保存协调](../../crates/vault_native/src/save_handoff.rs) 重新核对已提交版本、会话与恢复状态。只有记录过文件冲突的会话能发起冲突退出。切库或锁定使 [Rust 窗口退出票据](../../crates/vault_native/src/document_source_handoff.rs) 失效，既阻止迟到确认关闭文档，也阻止迟到关闭回执触发系统退出。
 - [提交前 AI 门禁](../../scripts/review_first_principle.py) 审查 Git 实际选中的暂存内容。超时、进程失败、无效回执及审查期间提交内容变化均阻断。回执中的重复字段在解析时被拒绝。上述产品回归与工具反例已有源码和登记，本节未记录测试执行结果。
 
+### 最近打开、创建、设置和结构规则的源码复核
+
+以下调用链以 `b4d3feac` 为基线。
+
+- [最近打开和启动恢复](../../apps/desktop/lib/application/vault_open_flow.dart) 进入 `BridgeSelectionRetirements` 的刷新、移除与启动入口。该 [Rust 状态](../../crates/vault_native/src/document_source_handoff.rs) 绑定列表代次和恢复票据。移除期间不开始历史读取，已返回的旧票据不能改写当前记录映射或触发旧库重开。授权释放失败仍由 [最近库索引](../../crates/vault_native/src/recent_vaults.rs) 按原引用重试。
+- [新建库协调](../../crates/vault_native/src/creation_flow.rs) 在要求系统选择位置前执行 [输入规则](../../crates/vault_domain/src/input_policy.rs)。[共享创建事务](../../crates/vault_application/src/creation.rs) 保存确认后的已创建状态。文件之后丢失或被替换时，旧票据不能恢复成可写入状态。macOS、Windows 的原生能力只提供目录授权、文件发布与读回。
+- [设置窗口](../../apps/desktop/macos/Runner/SettingsWindowHost.swift) 将备份位置操作和快速解锁请求绑定到同一窗口身份。[位置选择](../../crates/vault_native/src/backup_location.rs) 持有预约、取消与存储代次，[设置协调](../../crates/vault_native/src/settings_flow.rs) 只为匹配已提交代次的操作提供回执。[快速解锁](../../crates/vault_native/src/typed_quick.rs) 在窗口撤销时取消旧认证请求，并在启用回执发布前检查窗口。未确认的启用按原登记撤销，已进入持久化的停用核对实际结果。
+- [域规则](../../crates/vault_domain/src/lib.rs) 由候选投影、提交准入和 KDBX 实际写入共用。移动复用根组、当前父组、回收状态和祖先关系校验。恢复计划与写入复用原位置和显式位置选择规则。批量修改复用数量、操作类型和唯一目标限制，KDBX 层再归一化 UUID。历史上限校验、风险判断与裁剪条件共用同一个元数据决定点。
+- [二维码候选](../../crates/vault_native/src/typed_totp.rs) 由 Rust 拒绝歧义和超长输入。macOS 图像识别与 Windows 解码结果共用该规则，验证码地址校验仍在 Rust。Flutter 的原生事件订阅和消息处理器注册由 [源码门禁](../../scripts/check_first_principle.py) 限制在平台适配层。
+
+上述范围只做源码复核。对应回归可从 [回归清单](../../config/first-principle-regressions.toml) 和 ABI 验证入口定位。未在该基线运行构建、回归或各平台实机。
+
 ## 原生入口逆向追踪
 
 - **macOS** 检查 [CoreBridge](../../apps/desktop/macos/Runner/CoreBridge.swift) 的文件来源、授权、保存范围、恢复、剪贴板与窗口回调，以及 [SettingsWindowHost](../../apps/desktop/macos/Runner/SettingsWindowHost.swift)、[NativeSecureInput](../../apps/desktop/macos/Runner/NativeSecureInput.swift)、[NativeQRCodeImageReader](../../apps/desktop/macos/Runner/NativeQRCodeImageReader.swift)。动态菜单与锁定事件对应 [Flutter 通道接线](../../apps/desktop/lib/platform/macos_services.dart) 和 [Flutter 命令注册](../../apps/desktop/lib/application/workspace_native_commands.dart)。
