@@ -930,6 +930,45 @@ fn next_save_retries_only_the_previous_scope_before_borrowing_another_writer() {
 }
 
 #[test]
+fn save_scope_failure_cannot_hide_a_new_core_conflict() {
+    use crate::api::{BridgeSaveError, BridgeSaveScopeReply, run_save_handoff};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let revision = fixture.host.session_revision(token).unwrap();
+    let closes = Arc::new(AtomicUsize::new(0));
+    let close_count = Arc::clone(&closes);
+    let result = ready_future(run_save_handoff(
+        fixture.owner,
+        token.handle,
+        token.epoch,
+        revision,
+        || {
+            fixture.host.record_save_conflict(token).unwrap();
+            Box::pin(async {
+                BridgeSaveScopeReply { request: None, failure: Some("unavailable".into()) }
+            })
+        },
+        || panic!("no writer arrived"),
+        None,
+        |_| panic!("no grant should be selected"),
+        |_, _| panic!("no grant should be adopted"),
+        |_, _| panic!("no grant should be released"),
+        |_, _| panic!("no write should be published"),
+        move || {
+            close_count.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { true })
+        },
+        || Box::pin(async { true }),
+    ));
+    assert!(matches!(result.error, Some(BridgeSaveError::ExternalModification)));
+    assert!(result.saved.is_none());
+    assert_eq!(closes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
     use crate::api::{
         BridgeAttachmentRetirementScope, BridgeEditingAuthorizationError,

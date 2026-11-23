@@ -78,6 +78,9 @@ where
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
+        // A failed system reply still belongs to the revision that requested it.
+        // Report a newer Core state before interpreting that reply.
+        verify_revision(host, session, epoch, revision)?;
         if let Some(error) = reply.failure.as_deref() {
             return Err(scope_failure(error));
         }
