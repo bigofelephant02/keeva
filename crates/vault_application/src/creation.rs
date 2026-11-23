@@ -222,9 +222,13 @@ impl PreparedNewVault {
         };
         publication.with_fence(|| ())?;
         let snapshot = if reconcile {
-            self.phase = NewVaultPhase::NeedsReconciliation;
+            let already_created = self.phase == NewVaultPhase::Created;
+            if !already_created {
+                self.phase = NewVaultPhase::NeedsReconciliation;
+            }
             match store.reconcile(&self.candidate.bytes, &publication)? {
                 Some(snapshot) => snapshot,
+                None if already_created => return Err(StorageError::NotFound.into()),
                 None => {
                     publication.with_fence(|| ())?;
                     self.phase = NewVaultPhase::ReadyToCreate;
@@ -631,6 +635,15 @@ mod prepared_tests {
             plan.execute(&host, &store, true),
             Err(CreationError::Storage(StorageError::Conflict))
         );
+        assert_eq!(plan.phase(), NewVaultPhase::Created);
+        *store.file.lock().unwrap() = None;
+        assert_eq!(
+            plan.execute(&host, &store, true),
+            Err(CreationError::Storage(StorageError::NotFound))
+        );
+        assert_eq!(plan.phase(), NewVaultPhase::Created);
+        assert!(plan.execute(&host, &store, false).is_err());
+        assert!(store.file.lock().unwrap().is_none());
     }
     #[test]
     fn prepared_new_vault_missing_requires_explicit_create_and_cancel_lock_revoke() {
