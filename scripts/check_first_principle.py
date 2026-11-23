@@ -99,6 +99,7 @@ FLUTTER_RAW_AUTHORIZATION = re.compile(
     r"\b(?:frb|core|rust)\s*\.\s*(?:authorizeVaultEditing|confirmEditingAuthorization|abandonEditingAuthorization)\s*\("
 )
 APPLE_WORKFLOW_BYPASS = re.compile(r"\bkl_host_lock_all\s*\(")
+RETIRED_LOCK_ABI = re.compile(r"\b(?:kl_windows_lock_sessions|kl_scoped_close_source_grants)\s*\(")
 
 # These operations belong behind the shared workflow even if all Dart callers
 # currently use the coordinator. Check the source of the generated bridge.
@@ -220,6 +221,15 @@ def check(root: Path):
             for found in APPLE_WORKFLOW_BYPASS.finditer(source):
                 line = source.count("\n", 0, found.start()) + 1
                 yield f"{file.relative_to(root).as_posix()}:{line}: use scoped source retirement with its Rust receipt"
+
+    native = root / "crates/vault_native"
+    for file in sorted((*native.joinpath("src").rglob("*.rs"), *native.joinpath("include").rglob("*.h"))):
+        if file.name == "frb_generated.rs":
+            continue
+        source = file.read_text(encoding="utf-8")
+        for found in RETIRED_LOCK_ABI.finditer(source):
+            line = source.count("\n", 0, found.start()) + 1
+            yield f"{file.relative_to(root).as_posix()}:{line}: use shared Rust source withdrawal or system lock"
 
 
 NATIVE_SOURCE_SUFFIXES = {".swift", ".cpp", ".cc", ".c", ".h", ".hpp", ".kt"}

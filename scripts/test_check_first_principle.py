@@ -286,6 +286,18 @@ class ArchitectureBoundariesTest(unittest.TestCase):
         for failure, line in zip(failures, (3, 5, 7, 9, 10, 11)):
             self.assertIn(f"crates/vault_native/src/api.rs:{line}:", failure)
 
+    def test_retired_lock_abi_cannot_return_in_header_or_rust(self):
+        self.write("crates/vault_native/include/keeplune.h",
+                   "uint32_t kl_windows_lock_sessions(void);\n"
+                   "uint32_t kl_system_lock_sessions(void);\n")
+        self.write("crates/vault_native/src/retirement.rs",
+                   'pub extern "C" fn kl_scoped_close_source_grants() {}\n'
+                   'fn close_previous_source_grants() {}\n')
+        failures = list(check(self.root))
+        self.assertEqual(len(failures), 2)
+        self.assertIn("include/keeplune.h:1:", failures[0])
+        self.assertIn("src/retirement.rs:1:", failures[1])
+
     def test_dynamic_macos_event_requires_registration_and_a_dart_consumer(self):
         self.write(
             "apps/desktop/macos/Runner/CoreBridge.swift",
