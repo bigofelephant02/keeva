@@ -245,6 +245,8 @@ where
             return Err("core_4".into());
         }
         if flow.receipt().map_err(code)?.is_none() {
+            vault_domain::input_policy::validate_vault_creation_input(title.trim(), password.len())
+                .map_err(|error| code(crate::creation_receipt::error(error.into())))?;
             let reply = open(flow.ticket.clone(), filename(&title)).await;
             if let Some(error) = reply.error {
                 return Err(error);
@@ -968,6 +970,32 @@ mod tests {
                 || -> Ready<Option<String>> { panic!("nothing was created to transfer") },
             ));
             assert_eq!(result.unwrap(), None);
+        }
+    }
+
+    #[test]
+    fn invalid_new_vault_input_never_requests_a_destination() {
+        use futures::executor::block_on;
+        use std::future::{Ready, ready};
+
+        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
+        for (name, password, error) in [
+            ("Synthetic", String::new(), "core_1"),
+            ("Synthetic", "x".repeat(vault_domain::input_policy::MAX_PASSWORD_BYTES + 1), "core_9"),
+            ("   ", "synthetic".into(), "core_1"),
+        ] {
+            let id = start_with_host(None, None, true, None).unwrap();
+            let result = block_on(submit(
+                id, name.into(), password,
+                |_, _| -> Ready<BridgeCreationScopeReply> { panic!("invalid input requested a destination") },
+                |_, _, _, _| -> Ready<BridgeCreationScopeReply> { panic!("invalid input requested renewal") },
+                |_, _| -> Ready<BridgeCreatedLocationReply> { panic!("invalid input requested activation") },
+                |_| ready(true),
+                || ready(true),
+            )).unwrap();
+            assert_eq!(result.error.as_deref(), Some(error));
+            assert!(result.location.is_none());
+            block_on(close(id, |_| ready(true))).unwrap();
         }
     }
 

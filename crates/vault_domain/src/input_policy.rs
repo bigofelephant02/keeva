@@ -38,6 +38,13 @@ pub fn validate_new_password(bytes: usize) -> Result<(), CoreError> {
     }
 }
 
+pub fn validate_vault_creation_input(name: &str, password_bytes: usize) -> Result<(), CoreError> {
+    if vault_name(name) != Check::Valid {
+        return Err(CoreError::InvalidArgument);
+    }
+    validate_new_password(password_bytes)
+}
+
 pub fn vault_name(name: &str) -> Check {
     if name.trim().is_empty() {
         Check::Required

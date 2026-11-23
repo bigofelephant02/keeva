@@ -73,6 +73,7 @@ impl CreationAuthority {
         if slot.is_some() {
             return Err(Status::Conflict);
         }
+        vault_domain::input_policy::validate_vault_creation_input(title, password.len())?;
         let plan = self
             .host
             .prepare_new_vault(
