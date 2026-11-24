@@ -64,3 +64,31 @@
 
 - 产品页面通过 packages/keeplune_ui 的语义/兼容组件创建按钮、输入、菜单、选择、列表、提示和浮层，不直接新增原始 Material 交互控件来逐页调样式。布局原语、路由API、类型合同与原生系统控件不在此限制内。已有业务专用控件组合共享组件，不另写状态反馈。
 - 控件的外形、色彩与交互状态以 [UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md) 为准。保留键盘焦点与系统输入语义。
+
+## Trellis 接入
+
+- 按 `.trellis/spec/guides/index.md` 的入口按需读取项目规范。本文件和现有规范仍是正式约定。
+- Trellis 任务接续遵守上面的开发节奏和文档约定。工具模板的默认流程不改变提交门禁、主动验证、任务归档或会话日志的项目要求。
+- 更新 Trellis 时保留 `.codex/hooks.json` 中针对 Bash 提交命令的审查规则和 `.dsh/hooks.json`。更新后核对 Trellis 上下文 Hook 与 Keelune 审查 Hook 都仍在配置中。
+
+<!-- TRELLIS:START -->
+# Trellis Instructions
+
+These instructions are for AI assistants working in this project.
+
+This project is managed by Trellis. The working knowledge you need lives under `.trellis/`:
+
+- `.trellis/workflow.md` — development phases, when to create tasks, skill routing
+- `.trellis/spec/` — package- and layer-scoped coding guidelines (read before writing code in a given layer)
+- `.trellis/workspace/` — per-developer journals and session traces
+- `.trellis/tasks/` — active and archived tasks (PRDs, research, jsonl context)
+
+If a Trellis command is available on your platform (e.g. `/trellis:finish-work`, `/trellis:continue`), prefer it over manual steps. Not every platform exposes every command.
+
+If you're using Codex or another agent-capable tool, additional project-scoped helpers may live in:
+- `.agents/skills/` — reusable Trellis skills
+- `.codex/agents/` — optional custom subagents
+
+Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
+
+<!-- TRELLIS:END -->
