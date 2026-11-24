@@ -1,5 +1,7 @@
 # 自动接续已提交保存：用户任务合同
 
+现行开发规则见 [Trellis 会话生命周期](../../.trellis/spec/vault_application/backend/session-lifecycle.md)。下文保留当时的实现与验收记录。
+
 用户只需编辑后保存一次。普通启动不再要求选择如何处理内部恢复记录；正常成功直接结束，真实失败保留内容并说明原因。此规则是全产品原则，详见[交互简化](interaction-simplification.md)。参考[1Password for Mac](https://support.1password.com/getting-started-mac/)的编辑→Save/⌘S任务流程；不是声称复制其内部存储方案。
 
 ## 业务边界

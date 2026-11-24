@@ -1,5 +1,7 @@
 # 普通解锁写入资格合同
 
+现行开发规则见 [Trellis 会话生命周期](../../.trellis/spec/vault_application/backend/session-lifecycle.md)。下文保留当时的实现与验收记录。
+
 ## 2026-11-01：A-05bm 普通解锁写入资格统一 typed 授权
 
 - 普通解锁复用现有目录grant与typed authorize→平台观察器接纳→confirm→Rust claim；无grant先正常解锁，首次保存时才请求目录。已授权库冷开不增加文件面板或重复KDF。删除产品kl_local_bind constructor与通用state()读取，旧入口仅内部harness编译。
