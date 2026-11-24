@@ -4,6 +4,8 @@
 
 - [架构决策记录](adr/README.md)
 - [早期独立架构评审](architecture/independent-review-2026-10-20.md)及[评审证据](architecture/review-evidence-2026-10-20.json)
+- [第一原则源码审计](architecture/first-principle-source-audit.md)和 [Swift 遗留边界核对](architecture/swift-boundary-audit.md)
+- 0.1.0 历史发布材料，包括 [发布证据](release-0.1.0/release-evidence.md)和 [发布说明草案](release-0.1.0/release-notes-0.1.0.md)
 - [KDBX 互操作验收材料](kdbx-acceptance.md)
 - 同目录的 `f2-*`、`macos-*` 和 `foundation-evidence.json` 保存相应探针及验证结果。
 

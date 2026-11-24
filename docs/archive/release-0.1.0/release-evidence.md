@@ -1,5 +1,7 @@
 # V1 发布证据索引（G-02）
 
+> 此为历史发布材料。现行产品与验收范围见 [V1 规格](../../specification/Keelune_V1_SPEC.md)。
+
 日期：2026-10-27。仅合成库、合成凭据和隔离 Release；不包含真实用户密码库。
 
 ## 发布验证入口
@@ -61,4 +63,4 @@
 
 ## 2026-11-01：普通另存限定验收（Release64）
 
-见[合同](../archive/retired-workflows/typed-session-copy-contract.md)与[evidence/typed-session-copy-2026-11-01/release64-verification.json](evidence/typed-session-copy-2026-11-01/release64-verification.json)。63失败被保留，64的真实普通/失败重试/冷开和4独立完整比较通过；这不是完整V1发布关卡通过，正式安装另以current-application-installation.json为准。
+见[合同](../retired-workflows/typed-session-copy-contract.md)与[evidence/typed-session-copy-2026-11-01/release64-verification.json](../../specification/evidence/typed-session-copy-2026-11-01/release64-verification.json)。63失败被保留，64的真实普通/失败重试/冷开和4独立完整比较通过；这不是完整V1发布关卡通过，正式安装另以current-application-installation.json为准。

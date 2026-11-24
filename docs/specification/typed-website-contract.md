@@ -8,4 +8,4 @@ C ABI11 kl_website_consume先移除精确nonce，再复查会话/epoch/revision�
 
 实际隔离40：专用XC导入4.1合成库，file协议走真实typed链后拒绝，合法公共测试网址OS打开成功返回、无错误；未验证浏览器网络渲染。锁定撤销动作，helper正常退出注销移Trash，cipher原样不变。最初最小XML生成3.1被产品正确拒绝，改用包含group tags/quality metadata的明确4.1输入；低成本KDF只在内部fixture。无真实库访问。
 
-候选身份见evidence/typed-website-2026-10-31/release40-identity.json，GUI见gui-state.json。此时尚未安装40；用户随后要求删除不需功能，后续交付应以最新最终合格候选为准。A-05的六组旧编排仍待移除，见swift-boundary-audit.md；不关闭父项。固定30/37完成、7未完成。
+候选身份见evidence/typed-website-2026-10-31/release40-identity.json，GUI见gui-state.json。此时尚未安装40；用户随后要求删除不需功能，后续交付应以最新最终合格候选为准。A-05的六组旧编排仍待移除，见[当时的 Swift 边界审计](../archive/architecture/swift-boundary-audit.md)；不关闭父项。固定30/37完成、7未完成。

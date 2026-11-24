@@ -34,4 +34,4 @@ Release72实际构建通过源码冻结proof；隔离版和source的Flutter与�
 
 空库及保存后各复制到有合成marker的内部验证目录；官方KeePass完整Canonical重存比较、XC原件和重存件默认历史/条目检查均通过，独立验证期间原件不变。文稿中的新建合成库与内部密文快照保留，临时helper已退出注销移Trash。原source app之前已清理，正式65不变。
 
-运行代码已与c9955a4及原签名产物证明核对；证据见evidence/typed-vault-creation-gui-2026-11-01/。原“等待用户接手”的历史状态已经解除，但失败/冲突/取消目标/锁定完整实机仍未闭环，不据成功链路关闭A-05bi产品子关卡。另有Swift内部保存证明与writer准入复审债务，见swift-boundary-audit.md，不应把旧路由清零说成全部Swift业务源码清零。
+运行代码已与c9955a4及原签名产物证明核对；证据见evidence/typed-vault-creation-gui-2026-11-01/。原“等待用户接手”的历史状态已经解除，但失败/冲突/取消目标/锁定完整实机仍未闭环，不据成功链路关闭A-05bi产品子关卡。另有Swift内部保存证明与writer准入复审债务，见[当时的 Swift 边界审计](../archive/architecture/swift-boundary-audit.md)，不应把旧路由清零说成全部Swift业务源码清零。
