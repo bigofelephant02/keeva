@@ -1,2 +1,0 @@
-PASS: synchronous scoped backup daily admission/create/list/verify, output preflight, identity isolation and Native revocation
-{"synthetic_only": true, "actual_private_and_native_scoped_admission": "passed", "ciphertext_snapshots_equal_original": 5, "archive_sha256": "11e975d3c704f7af9c6cfccb1744bf864954c9db5020a96926dbdca2e9069a0c", "source_unchanged": true, "real_app_sandbox": false}

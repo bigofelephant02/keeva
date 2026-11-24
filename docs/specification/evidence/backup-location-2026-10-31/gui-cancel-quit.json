@@ -1,9 +1,0 @@
-{
-  "synthetic_only": true,
-  "cancel_keeps_default_location": true,
-  "cancel_refresh_keeps_location_action_available": true,
-  "quit_from_native_application_menu_with_picker_open": true,
-  "helper_process_exited": true,
-  "keyboard_quit_alone_not_confirmed": true,
-  "no_vault_open_during_quit_check": true
-}

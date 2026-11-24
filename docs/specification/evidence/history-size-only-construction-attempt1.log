@@ -1,4 +1,0 @@
-export-history-source size
-PASS: independent synthetic KeePass engine operation
-compare-history-import
-MANAGEMENT_FAILURE_153

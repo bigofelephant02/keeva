@@ -1,6 +1,0 @@
-    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
-    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
-    Checking vault_storage v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_storage)
-    Checking vault_host v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_host)
-    Checking vault_native v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_native)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.81s

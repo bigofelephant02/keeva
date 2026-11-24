@@ -1,6 +1,0 @@
-Legacy environment variables detected:
-  FVM_HOME → Consider using FVM_CACHE_PATH
-
-Waiting for another flutter command to release the startup lock...
-Analyzing desktop...                                            
-No issues found! (ran in 4.3s)

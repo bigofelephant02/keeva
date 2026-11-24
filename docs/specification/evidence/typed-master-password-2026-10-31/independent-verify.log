@@ -1,7 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_typed_master_password.py", line 164, in <module>
-    result = prepare() if args.operation == 'prepare' else verify()
-                                                           ^^^^^^^^
-  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_typed_master_password.py", line 141, in verify
-    raise RuntimeError('Old-key refusal did not establish an authentication failure')
-RuntimeError: Old-key refusal did not establish an authentication failure

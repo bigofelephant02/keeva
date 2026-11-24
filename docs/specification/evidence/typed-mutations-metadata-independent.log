@@ -1,7 +1,0 @@
-Attempt 2: explicit official metadata Name/NameChanged/SettingsChanged expectation; Canonical unchanged.
-compare-typed-metadata
-PASS: independent synthetic KeePass engine operation
-resave-typed-metadata
-PASS: independent synthetic KeePass engine operation
-compare-typed-metadata resaved
-PASS: independent synthetic KeePass engine operation

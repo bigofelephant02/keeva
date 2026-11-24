@@ -1,7 +1,0 @@
-{
-  "accepted": false,
-  "failure": "Restore rejected old backup read witness after safe-save refreshed source identity",
-  "source_saved_before_failure": true,
-  "restoration_not_performed": true,
-  "fix": "Save pending submitted content before allocating any backup read/verification scope; keep Rust witness revocation unchanged."
-}

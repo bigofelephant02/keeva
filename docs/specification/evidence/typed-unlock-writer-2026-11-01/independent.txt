@@ -1,1 +1,0 @@
-PASS: two original canonical comparisons; two independent resave canonical comparisons; KeePassXC read all four encrypted files. Synthetic title-only entry retained. No decrypted XML persisted.

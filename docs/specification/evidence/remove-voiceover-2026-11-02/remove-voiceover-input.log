@@ -1,2 +1,0 @@
-PASS: reattaching first secure input preserves second editor focus
-PASS: active reattachment, ordinary editor ownership and revoked focus refusal

@@ -1,9 +1,0 @@
-{
-  "archive": "target/local-product/release/libvault_native.a",
-  "sha256": "addbdc593594ec0681b5cf5620e230292a0c8e07688dc153e25456fe123f9e93",
-  "source_fingerprint_sha256": "4584629f4479cf1f586be0febc171f32caf8073d98b7311d07d36c37224b51c9",
-  "input_count": 104,
-  "profile": "release",
-  "macos_deployment_verified": true,
-  "duration_seconds": 34.953
-}

@@ -1,7 +1,0 @@
-{
-  "synthetic_only": true,
-  "detached_normally": true,
-  "image_preserved_in_internal_target": true,
-  "ciphertext_fixtures_preserved": true,
-  "user_vaults_and_containers_untouched": true
-}

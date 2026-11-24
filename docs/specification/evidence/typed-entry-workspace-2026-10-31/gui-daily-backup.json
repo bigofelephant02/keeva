@@ -1,9 +1,0 @@
-{
-  "synthetic_only": true,
-  "backup_count": 1,
-  "exact_pre_edit_daily_ciphertext_count": 1,
-  "names_matching_original_ciphertext": [
-    "keeplune-backup-c588bd4720b161dd-1793409238-a-1.kdbx"
-  ],
-  "no_container_deleted": true
-}

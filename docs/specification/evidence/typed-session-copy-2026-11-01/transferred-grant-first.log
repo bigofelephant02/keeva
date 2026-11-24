@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_output_scope_provider.py", line 37, in <module>
-    if __name__=='__main__':main()
-                            ^^^^^^
-  File "/Users/taicheng/dev/source/taicheng/keeplune/scripts/verify_output_scope_provider.py", line 32, in main
-    if result.returncode or result.stdout!=expected:raise RuntimeError('Swift capability probe failed; internal log retained')
-                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-RuntimeError: Swift capability probe failed; internal log retained

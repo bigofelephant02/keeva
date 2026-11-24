@@ -1,9 +1,0 @@
-{
-  "normally_exited_unregistered_and_trashed": 3,
-  "retained_app": "target/ui-acceptance/accessibility89-build/helper/Keeplune.app",
-  "retained_reason": "active manual VoiceOver question; own settings only, no vault open",
-  "retained_app_running_confirmed": true,
-  "voiceover_restored_off": true,
-  "vaults_keys_containers_preserved": true,
-  "formal_app": "unchanged65"
-}

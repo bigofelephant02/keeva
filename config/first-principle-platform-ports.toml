@@ -1,5 +1,4 @@
 # Audited host entry points grouped by the system capability they transport.
-# Historical call chains: docs/archive/architecture/first-principle-source-audit.md.
 [macos]
 dynamic_window_events = [
   "undoRequested", "redoRequested", "findRequested", "newEntryRequested",

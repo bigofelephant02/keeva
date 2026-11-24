@@ -1,7 +1,0 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
-     Running unittests src/lib.rs (target/vendor-tests/debug/deps/keepass-0e1cc262ad145c21)
-
-running 1 test
-test format::xml_db::tests::custom_icon_fallback_roundtrips_group_entry_and_history_without_inventing_defaults ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.01s

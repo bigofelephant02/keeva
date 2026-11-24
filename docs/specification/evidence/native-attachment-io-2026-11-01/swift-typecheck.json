@@ -1,6 +1,0 @@
-{
-  "command": "swiftc -swift-version 6 -warnings-as-errors -typecheck native/apple/FileAccess.swift",
-  "returncode": 0,
-  "source_sha256": "fc13d48ec8a9f0eaa54f2a4b1adff0208a99edbe1e52e88c234715ab236dd19c",
-  "scope": "Typechecking does not prove physical-memory erasure or runtime UI acceptance"
-}

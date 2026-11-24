@@ -22,8 +22,7 @@
 | --- | --- |
 | 产品范围 | [V1 规格](../.trellis/spec/product/v1.md) 决定功能范围；[交互简化](../.trellis/spec/guides/interaction-simplification.md) 定义产品任务流程原则 |
 | 模块使用 | [Flutter 应用](../apps/desktop/README.md)、[共享 UI](../packages/keeplune_ui/README.md)、[Apple 平台能力](../native/apple/README.md) 说明目录职责和接入方式 |
-| 历史材料 | `docs/specification` 中的历史专题合同与 `evidence` 仅供追溯，不作为现行产品或架构规范；[归档](archive/README.md) 保留 ADR 和独立验证证据，旧 HTML 保留设计来由 |
 | 旧设计材料 | [已废弃 Flutter 工作台](../tools/design_gallery/README.md) 与 [配色实验](../tools/design_web/README.md) 保留历史。后续设计评审只维护统一 H5 |
 | 使用与运行 | [仓库 README](../README.md)、[用户手册](user-guide.zh-CN.md) |
 
-专题合同中记载的历史版本、旧功能或阶段结论不能覆盖三份现行规则及产品范围。读取实现状态时核对相关源码，必要验证遵循用户授权。
+当前规则与产品范围以 Trellis 规范为准。读取实现状态时核对相关源码，必要验证遵循用户授权。

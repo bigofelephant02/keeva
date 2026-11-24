@@ -26,7 +26,7 @@
 - 不把系统文件授权问题扩展为反复要求用户选目录的流程；缺失能力明确失败，不伪造成功或绕过授权。
 - 日志不记录密码、字段值、明文模型、书签原文或访问令牌。
 
-平台实现按 Rust 应用层定义的能力接口提供系统原子操作。具体接口以当前源码为准，用户可见行为见 [V1 产品规范](../../.trellis/spec/product/v1.md)，跨层职责见 [第一原则](../../.trellis/spec/guides/architecture-boundaries.md)。历史设计按需从 [ADR](../../docs/archive/adr/README.md) 查阅。
+平台实现按 Rust 应用层定义的能力接口提供系统原子操作。具体接口以当前源码为准，用户可见行为见 [V1 产品规范](../../.trellis/spec/product/v1.md)，跨层职责见 [第一原则](../../.trellis/spec/guides/architecture-boundaries.md)。
 
 ## 验证范围
 

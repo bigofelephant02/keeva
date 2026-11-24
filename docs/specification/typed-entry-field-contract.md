@@ -1,9 +1,0 @@
-# 普通字段类型化读取合同
-
-本切片属于A-05ae，复用同一HostRegistry，没有建立另一套业务状态。Rust的query_entry_field显式接host/session/epoch、条目ID、字段名和用户所见revision，返回单值及epoch/revision；查询前后复核身份与版本，lock/shutdown/实际候选更新后的迟到值不能发布。沿用空字段名、4096字节名称和8192字节值的界限。Domain FieldValue既有Drop与Native Zeroizing覆盖内部失败清理；FRB成功传输和Dart不可变String的物理擦除未经安全审计，不作保证。
-
-Flutter Inspector显式显示/复制、非Protected网址显示和编辑工作区加载均直接读typed接口。复制手势在异步取值前捕获clipboard context及relay revision，取值后同时核对session/操作/选择/所见revision和原上下文；后发复制手势撤销前次迟到值。系统copyText明确返回true才报告已复制，原Native TTL/ownership/ConcealedType策略不变。复制不会重置主动显示的30秒隐藏计时。
-
-Swift产品field/copyField两条业务路由删除。openURL本轮仍沿用现有权威URL读取、白名单解析和最终session/epoch/revision核验；其fieldJSON仅为这条未迁移路径保留，不宣称Swift已没有字段业务读取。其余生命周期/另存/恢复/备份等迁移及完整A-05仍开放。
-
-验证记录见evidence/typed-entry-field-2026-10-31/：Native83、Flutter全套683、定向39和编辑生命周期230、analyze、真实FRB代码生成、严格all-targets/all-features Clippy、Swift解析及四凭据归档harness通过。首次Clippy暴露5处既有测试多余clone及新增unused import，已等价修复；首轮新增测试定位及analyze unused import失败均保留日志，最终通过。实机和安装状态按独立receipt记录，不能用单测替代全VoiceOver/F2/P0/发布关卡。

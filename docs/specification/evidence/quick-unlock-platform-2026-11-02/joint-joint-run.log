@@ -1,8 +1,0 @@
-
-running 1 test
-test protected_keychain::joint_tests::swift_memory_provider_real_kdbx_source_enrollment_quick_authentication_and_cancellation ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 250 filtered out; finished in 0.55s
-
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
-     Running unittests src/lib.rs (target/debug/deps/vault_native-f4927a1b63128060)

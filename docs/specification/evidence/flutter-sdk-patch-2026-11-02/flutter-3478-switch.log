@@ -1,5 +1,0 @@
-Legacy environment variables detected:
-  FVM_HOME → Consider using FVM_CACHE_PATH
-
-[WARN] Not checking for version mismatch as --force flag is set.
-✓ Project now uses Flutter SDK : SDK Version : 3.47.8

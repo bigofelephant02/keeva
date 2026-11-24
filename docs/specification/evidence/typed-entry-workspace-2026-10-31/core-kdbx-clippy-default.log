@@ -1,4 +1,0 @@
-    Checking vault_application v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_application)
-    Checking keepass v0.17.0 (/Users/taicheng/dev/source/taicheng/keeplune/vendor/keepass)
-    Checking vault_kdbx v0.1.0 (/Users/taicheng/dev/source/taicheng/keeplune/crates/vault_kdbx)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.63s

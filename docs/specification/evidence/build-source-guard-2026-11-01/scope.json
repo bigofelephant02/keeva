@@ -1,7 +1,0 @@
-{
-  "regression_tests_passed": 11,
-  "real_app_build_in_this_slice": false,
-  "source_inventory_smoke_passed": true,
-  "rust_cache_preserved": true,
-  "parent_G02_closed": false
-}

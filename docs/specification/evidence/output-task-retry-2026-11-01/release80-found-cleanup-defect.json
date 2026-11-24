@@ -1,9 +1,0 @@
-{
-  "candidate": 80,
-  "actual_backup_created": true,
-  "backup_create_and_first_reconcile_reply_lost": true,
-  "one_retry_used_existing_grant_and_finished_rust": true,
-  "next_save_as_blocked_before_target_and_typed_prepare": true,
-  "root_cause": "Dart endManualBackupSelection has no matching Native route; Native called endOutputSelection",
-  "accepted_as_complete": false
-}

@@ -1,9 +1,0 @@
-{
-  "archive_sha256": "5f5da2786a0ee5f5edff43b8035ef6e8212324836bd6c8bac0d400e7352e81aa",
-  "origin": "built_from_current_source",
-  "inputs": {
-    "files": 162,
-    "source_sha256": "71a65fb3a5e8ebed3e8853c3a943569ea9bff844c01ef46b2a9e6ae5b3e6ff84",
-    "source_not_newer_than_archive": true
-  }
-}
