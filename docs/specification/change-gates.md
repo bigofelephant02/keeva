@@ -78,7 +78,7 @@
 
 ### 提交前 AI 审查
 
-每个克隆启用 `git config --local core.hooksPath .githooks`，并准备 Python 3。启用并信任仓库的 Codex hook 后，提交命令前会校验当前会话的回执，缺失时提示当前会话完成审查。其他开发工具可在当前会话执行同一流程。
+每个克隆启用 `git config --local core.hooksPath .githooks`，并准备 Python 3。启用并信任仓库的 Codex hook 后，提交命令前会校验当前会话的回执，缺失时提示当前会话完成审查。DSH Desktop 使用已启用的 `dsh-codex-hooks` 插件读取工作区的 `.dsh/hooks.json`。在 DSH 的 Hooks 面板信任该项目钩子后，`bash` 工具执行提交前会提示当前 DSH 会话完成同一流程，回执来源填写 `dsh`。其他开发工具可在当前会话执行同一流程。
 
 1. 显式暂存本次提交的范围。用 `python3 scripts/review_first_principle.py snapshot` 获取快照 ID。
 2. 用 `git diff --cached` 审查差异，追踪正式调用链，核对 UI 可替换性、平台可扩展性及失败和撤销行为。用 `git show :路径` 查看候选源码，使用 `git show HEAD:路径` 核对基线和已批准规则。
