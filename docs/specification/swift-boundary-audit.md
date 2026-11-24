@@ -55,7 +55,7 @@ CoreBridge1398行；页面writeStatus/editingState路由和phase helper、五个
 
 ## 候选45备份浏览与所见恢复保护
 
-backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务case实删，Flutter删旧JSON列表/校验解析；Rust独立只读scope、命名空间/目录身份、分页SHA票据与瞬时认证接管浏览/校验。恢复产品不再收任意name/vaultID，所见verified票据+确认revision经Rust三scope核验。Swift仅代次固定目录provider、薄C借权与重开/书签适配；恢复尚有C传输/重开编排债务，其余打开/创建/草稿/另存继续开放。Foundation68/775+最终23/analyze、隔离44完整真实备份恢复与独立XC，最终45同Rust归档与列表视觉通过；AX/VO不冒称通过。见typed-backup-browser-contract.md。
+backupListJSON/backupVerifyJSON/backupVaultID/BackupFailure及两个旧业务case实删，Flutter删旧JSON列表/校验解析；Rust独立只读scope、命名空间/目录身份、分页SHA票据与瞬时认证接管浏览/校验。恢复产品不再收任意name/vaultID，所见verified票据+确认revision经Rust三scope核验。Swift仅代次固定目录provider、薄C借权与重开/书签适配；恢复尚有C传输/重开编排债务，其余打开/创建/草稿/另存继续开放。Foundation68/775+最终23/analyze、隔离44完整真实备份恢复与独立XC，最终45同Rust归档与列表视觉通过；AX/VO不冒称通过。见../archive/retired-workflows/typed-backup-browser-contract.md。
 
 ## 2026-11-01：删除无产品调用的字段校验
 
@@ -71,4 +71,4 @@ Swift旧普通unlock入口、普通密码Data及codec/fallback编排删除；Rus
 
 ## Release64普通另存与文件切换
 
-普通saveAs业务case、候选准备及普通检查/收尾业务已从产品Swift删除并接typed Rust；旧NativeSaveAsBinding.prepare仅内部兼容harness。私有恢复副本仍有旧C认证/写入编排，现明确命名为recoveryCopy，不将其伪装成已迁完；创建、恢复记录与导入继续。新增Swift仅私有目录owned scope与系统选址/书签/opaque所有权/展示撤销，普通与备份共用平台适配。64修复实际交接时注销scope误关目录grant的问题；四凭据实际同grant借权和GUI副本立即/冷开通过。具体范围与证据见typed-session-copy-contract.md，父A-05仍开放。
+普通saveAs业务case、候选准备及普通检查/收尾业务已从产品Swift删除并接typed Rust；旧NativeSaveAsBinding.prepare仅内部兼容harness。私有恢复副本仍有旧C认证/写入编排，现明确命名为recoveryCopy，不将其伪装成已迁完；创建、恢复记录与导入继续。新增Swift仅私有目录owned scope与系统选址/书签/opaque所有权/展示撤销，普通与备份共用平台适配。64修复实际交接时注销scope误关目录grant的问题；四凭据实际同grant借权和GUI副本立即/冷开通过。具体范围与证据见../archive/retired-workflows/typed-session-copy-contract.md，父A-05仍开放。

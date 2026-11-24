@@ -1,6 +1,6 @@
 # 类型化备份浏览与所见恢复合同
 
-> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
+> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](../../specification/Keelune_V1_SPEC.md#v1-明确不做)。
 
 2026-11-01，A-05am。main ABI13；local ABI1、原save scope ABI2不变，新增独立BackupReadScopePort ABI1。
 

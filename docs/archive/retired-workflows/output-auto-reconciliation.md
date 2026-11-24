@@ -1,5 +1,7 @@
 # 输出结果自动核对（B-06ay）
 
+> **历史记录。** 本文记录已退役的输出流程。现行范围见 [V1 规格](../../specification/Keelune_V1_SPEC.md#v1-明确不做)。
+
 手动备份、普通另存、恢复副本在首次create结果不明时，先用同一request和现有scope自动run(reconcile:true)一次。严格typed adapter核对全部身份和revision，Rust确认Created才继续完成/打开；Rust确认缺失只显示必要的重试选择，不自动再次create。核对也失败才保留原授权恢复/冲突流程。
 
 共用helper无业务状态，不缓存模型或推断成功，所有await前后检查isCurrent；初始撤销、core_4、已保存未打开等退出不启动核对。显式reconcile失败不递归，用户明确重试才开始新的create及最多一次核对。finish失败处理本轮未扩大自动重试范围。

@@ -1,6 +1,6 @@
 # 授权、备份和另存的任务流程简化
 
-> 历史切片。另存、恢复副本和手动备份已退役。现行规则见 [交互简化](interaction-simplification.md) 与 [V1 规格](Keelune_V1_SPEC.md)。
+> 历史切片。另存、恢复副本和手动备份已退役。现行规则见 [交互简化](../../specification/interaction-simplification.md) 与 [V1 规格](../../specification/Keelune_V1_SPEC.md)。
 
 ## 2026-11-01：全产品任务流程简化——授权、备份与普通另存
 

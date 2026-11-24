@@ -1,6 +1,6 @@
 # 恢复副本认证 typed 合同（A-05ba）
 
-> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](Keelune_V1_SPEC.md#v1-明确不做)。
+> **历史记录。** 本文保留旧流程或旧版本的证据，不作为当前产品范围、开发任务或验收依据。现行范围见 [V1 规格](../../specification/Keelune_V1_SPEC.md#v1-明确不做)。
 
 Flutter负责输入、确认和交互；Rust负责恢复认证、候选和所有业务门禁；Swift仅借目录与接纳opaque request。主ABI18，FRB协议2，RecoveryCopyScopePort1。
 

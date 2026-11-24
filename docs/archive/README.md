@@ -9,6 +9,6 @@
 
 任务表、进度日志、实施计划、交接和实现状态快照已按用户要求删除。旧版本内容需要追溯时查 Git 历史，不另建归档副本。
 
-部分退役功能合同原地保留并标注历史，例如 [手动备份](../specification/manual-backup-contract.md)、[备份浏览](../specification/typed-backup-browser-contract.md)、[普通另存](../specification/save-as-request-boundary.md) 与 [恢复副本](../specification/typed-recovery-copy-execution-contract.md)。读取它们不意味着重新启用这些功能。
+[退役产品流程](retired-workflows/README.md)保留普通另存、恢复副本、手动备份等旧功能的合同与验证记录。
 
 现行要求从 [文档入口](../README.md) 查阅，设计评审使用 [统一 H5](../design/reference/keelune-review.html)。

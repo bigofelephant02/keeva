@@ -35,4 +35,4 @@ Rust restore scope拥有返回前的exact token/writer/authority，Native provis
 
 上述是既有A-05/B-06/F/G的交互审计结果，不增加37项分母。当前新建/条目/附件/历史/回收站/设置的正常提交已有接续保存；完整全产品体验和真实辅助功能仍未验收。
 
-2026-11-01候选79补充：上述4个实现点已完成，Flutter1222/Foundation66/实际备份自动保存及普通另存/冷开、6独立完整比较通过。目录失效/丢ACK的完整桌面故障矩阵仍未通过，不将实现勾选冒充完整产品验收。见product-operation-simplification.md。
+2026-11-01候选79补充：上述4个实现点已完成，Flutter1222/Foundation66/实际备份自动保存及普通另存/冷开、6独立完整比较通过。目录失效/丢ACK的完整桌面故障矩阵仍未通过，不将实现勾选冒充完整产品验收。见../archive/retired-workflows/product-operation-simplification.md。
