@@ -28,6 +28,4 @@ Core local-write 96项、backup-store 17项以及 preferences相关17项测试�
 
 后续 F-03l 已补三目录恢复接口与精确草稿归档；旧路径/双目录恢复符号改为拒绝，当前合同见 [backup-restore-saved-drafts.md](backup-restore-saved-drafts.md)。本文件保留 F-03k 的验证范围与当时复现记录。
 
-## 跨平台备份事务与回归
-
-现行规则见 [Trellis 备份事务](../../.trellis/spec/vault_application/backend/backup-transaction.md#跨平台备份事务与回归)。
+现行共享备份流程见 [Trellis 备份事务](../../.trellis/spec/vault_application/backend/backup-transaction.md)。
