@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 先找现有领域类型与不变量，再确认接收方如何映射边界错误。
-- 对照 [应用层](../../vault_application/backend/index.md) 与 [架构边界](../../../../docs/specification/architecture-boundaries.md)。
+- 对照 [应用层](../../vault_application/backend/index.md) 与 [架构边界](../../guides/architecture-boundaries.md)。
 
 ## Quality Check
 
