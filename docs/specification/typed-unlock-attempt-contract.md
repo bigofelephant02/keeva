@@ -1,6 +1,6 @@
 # 普通解锁 attempt 所有权合同（A-05bn）
 
-现行开发规则见 [Trellis 会话生命周期](../../.trellis/spec/vault_application/backend/session-lifecycle.md)。下文保留当时的实现与验收记录。
+历史实现与验收记录。现行产品行为见 [V1 产品规范](../../.trellis/spec/product/v1.md)，实现以当前源码为准。
 
 ## 要解决的用户行为
 

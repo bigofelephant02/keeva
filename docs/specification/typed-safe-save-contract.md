@@ -1,6 +1,6 @@
 # 普通安全保存的历史验证
 
-现行正文见 [安全保存合同](../../.trellis/spec/vault_application/backend/safe-save.md) 和 [备份事务](../../.trellis/spec/vault_application/backend/backup-transaction.md)。以下原始验证记录对应当时的源码与构建。
+历史实现与验证记录。现行产品行为见 [V1 产品规范](../../.trellis/spec/product/v1.md)，实现以当前源码为准。
 
 ## 当前源码验证
 
