@@ -2,6 +2,22 @@
 
 For Keelune, apply the [change gates](../../../../.trellis/spec/guides/change-gates.md) within the execution permissions in [AGENTS.md](../../../../AGENTS.md) and the user’s current request. The stages below describe available methods; they do not independently authorize tests, builds, application launches, or full acceptance campaigns.
 
+## Keelune UI 对照
+
+按变更范围选取相关状态，至少检查本次触发问题的状态与相邻状态。无需每次完整重验全产品。
+
+| 维度 | 对照内容 |
+| --- | --- |
+| 静态结构 | 信息顺序、阅读轴、对齐、字号、密度、颜色角色、图标轮廓与视觉中心；阅读与编辑切换的共同位置。 |
+| 操作反馈 | 默认、悬停、按下、鼠标移开、键盘焦点、选中、禁用、忙碌。指针点击不遗留键盘焦点装饰；Tab 焦点仍清楚。 |
+| 状态变化 | 空态、长内容、错误、只读、取消、未修改/已修改；候选文本、按钮文案和选项展开不造成无意的面板跳动。 |
+| 空间约束 | 受影响的宽/窄/矮窗口、文字缩放与滚动。浮窗贴合触发器，必要动作可达；固定底栏与正文不重叠。 |
+| 真实接线 | 页面从正式入口可达，使用共享组件、真实数据投影与命令；HTML 演示行为不成为 Flutter 中的业务规则。 |
+
+用户要求运行验证时，启动本轮实际构建，用合成数据复现上述相关状态，截图与同条件 HTML 比较，修正差异后复核。记录应用路径、对应源码版本、窗口尺寸、操作与证据位置。截图只能证明被观察的状态；自动测试、构建、实际运行和用户验收分别记录。只构建成功不能宣称视觉对齐。
+
+用户要求自行验证时，完成源码与设计对照，按要求交付本地 Release，运行状态写“未运行，待用户验证”。已有授权范围内完成必要验证；缺少证据的部分保持开放，不推断通过。
+
 ## 11. UI Design & Implementation Workflow
 
 Always follow the stages relevant to the task.

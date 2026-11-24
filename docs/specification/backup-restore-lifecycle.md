@@ -27,3 +27,9 @@ Core local-write 96项、backup-store 17项以及 preferences相关17项测试�
 未完成：真实 Sandbox及provider冷恢复、外部备份位置设置/持久授权、已由当前Release GUI复现的已保存恢复草稿与主动回滚旧版本的交互故障、完整GUI矩阵和VoiceOver验证。后续必须专门验证草稿，不得为了恢复而无条件删除它。F-03、A-04及发布关卡保持未完成。
 
 后续 F-03l 已补三目录恢复接口与精确草稿归档；旧路径/双目录恢复符号改为拒绝，当前合同见 [backup-restore-saved-drafts.md](backup-restore-saved-drafts.md)。本文件保留 F-03k 的验证范围与当时复现记录。
+
+## 跨平台备份事务与回归
+
+Windows 备份位置、活动租约和取消保留规则使用共享 Rust `SelectionState`，正式保存及高风险修改接入同一个 Application 备份事务。Unix 与 Windows 适配器只提供有界读取、暂存后原子发布、删除、同步和租约核验；不得重新实现每日复用、索引、轮换或失败后续处理。`backup_recovery.shared` 中的精确用例在两平台执行，原有 17 组基线不减少。Windows 正式保存回归必须直接调用正式 API，保留不可用目录阻断写入、原文件与恢复草稿不变、目录恢复后的重试成功及真实备份密文核对，不能用测试能力的成功替代正式接线。
+
+备份协调器、选择状态和 Windows 能力实现只使用标准 Rust Future 与普通业务模型；FRB DTO 在接口层转换。源码门禁拒绝这些正式模块直接引用 FRB future 或 UI 传输类型，测试执行器的独立导入除外。该机械检查不替代完整调用链审查。
