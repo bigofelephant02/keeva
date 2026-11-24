@@ -42,4 +42,4 @@ bash scripts/run_linux.sh
 
 产品范围见 [V1 规格](docs/specification/Keelune_V1_SPEC.md)，分层和桥接约定见 [架构边界](docs/specification/architecture-boundaries.md)。
 
-界面规范见 [设计指南](docs/design/KEEPLUNE_UI_GUIDE.md)。阅读顺序见 [文档入口](docs/README.md)，早期计划、ADR 和验证证据见 [历史档案](docs/archive/README.md)。
+界面规范见 [设计指南](.trellis/spec/keeplune_ui/frontend/ui-standard.md)。阅读顺序见 [文档入口](docs/README.md)，早期计划、ADR 和验证证据见 [历史档案](docs/archive/README.md)。

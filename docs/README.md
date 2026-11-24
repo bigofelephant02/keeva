@@ -5,7 +5,7 @@
 | 核心 | 解决什么问题 | 入口 |
 | --- | --- | --- |
 | 第一原则 | Flutter、Rust、平台各自负责什么；新增平台如何复用产品流程 | [架构边界](../.trellis/spec/guides/architecture-boundaries.md) |
-| UI 设计标准 | 信息层级、色彩、图标、组件、布局与交互状态如何保持一致 | [UI 标准](design/KEEPLUNE_UI_GUIDE.md) · [统一 H5](design/reference/keelune-review.html) |
+| UI 设计标准 | 信息层级、色彩、图标、组件、布局与交互状态如何保持一致 | [UI 标准](../.trellis/spec/keeplune_ui/frontend/ui-standard.md) · [统一 H5](design/reference/keelune-review.html) |
 | 变更门禁 | 开工、实现和核对需要什么依据；怎样防止规则退化 | [变更门禁](specification/change-gates.md) |
 
 ## Agent 从哪里开始
@@ -20,7 +20,7 @@
 
 | 文档角色 | 内容与入口 |
 | --- | --- |
-| 产品范围 | [V1 规格](specification/Keelune_V1_SPEC.md) 决定功能范围；[交互简化](specification/interaction-simplification.md) 定义产品任务流程原则 |
+| 产品范围 | [V1 规格](specification/Keelune_V1_SPEC.md) 决定功能范围；[交互简化](../.trellis/spec/guides/interaction-simplification.md) 定义产品任务流程原则 |
 | 模块使用 | [Flutter 应用](../apps/desktop/README.md)、[共享 UI](../packages/keeplune_ui/README.md)、[Apple 平台能力](../native/apple/README.md) 说明目录职责和接入方式 |
 | 技术合同与证据 | `docs/specification` 中的专题合同和 `evidence` 目录按涉及功能查阅。报告只证明对应版本与场景，不代表当前全产品已通过 |
 | 历史材料 | [归档](archive/README.md) 保留 ADR 和独立验证证据，旧 HTML 保留设计来由 |

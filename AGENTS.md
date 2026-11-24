@@ -2,7 +2,7 @@
 
 - 第一原则（2026-11-12 用户重申）：Flutter 负责共享 UI、导航与用户交互。Rust 负责跨平台业务规则、状态和持久化，包括最近记录、收藏等应用数据的增删、去重、排序、上限与迁移。平台适配器只提供依赖操作系统的原子能力，例如文件引用、系统授权、窗口、菜单与剪贴板读写。增加第二个平台时只补能力实现，共用同一条产品流程。
 - 第一原则的可替换性要求（2026-11-14 用户补充）：将来不用 Flutter 时，只需替换 UI 层及其接口接线，Rust 的业务规则、状态、持久化和业务流程保持复用；将来增加平台时，只需实现并装配该平台的原子能力，不重写产品业务流程。UI 负责呈现、收集输入和转发意图，不拥有业务步骤、权限、重试或失败收尾的决策。代码审查必须沿完整调用链回答“换 UI 是否要重写业务”和“加平台是否要复制流程”，不能仅以使用了 Rust API 作为符合第一原则的证据。具体边界见下方架构原则。
-- 项目开发先看三个入口：[架构原则](.trellis/spec/guides/architecture-boundaries.md)、[UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md)、[变更门禁](docs/specification/change-gates.md)。按本次改动取用相关章节。V1 产品范围以 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 为准。
+- 项目开发先看三个入口：[架构原则](.trellis/spec/guides/architecture-boundaries.md)、[UI 标准](.trellis/spec/keeplune_ui/frontend/ui-standard.md)、[变更门禁](docs/specification/change-gates.md)。按本次改动取用相关章节。V1 产品范围以 [V1 规格](docs/specification/Keelune_V1_SPEC.md) 为准。
 - 修改业务流程时，按变更门禁注明 Rust 决定点和对应的失败或撤销证据。架构全量复查固定提交，从正式功能入口和原生通道双向追踪，未覆盖的路径不能标为通过。
 - 2026-11-14 用户要求删除任务进度文档。跨会话接手依据当前用户要求、上述三个规则入口及相关 Git 改动；不创建或维护任务表、进度日志、当前交接、迁移状态表及其归档副本。实现与验证结果写入提交说明和本轮交付说明，独立技术验证证据按需保留。
 - 架构统一先逐项核对最新产品范围。用户明确删除或暂不做的功能，即使已有实现，也要移除所有入口及专用 Flutter、Rust、平台适配、通道、绑定和过时测试。共用代码仅在仍有保留功能调用时保留，不能只藏按钮，也不能把旧功能迁到新架构。
@@ -12,7 +12,7 @@
 - 用户要求运行常规验证时：`python3 scripts/verify_foundation.py`。中国网络可使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`；代理由进程环境传入，不提交本机地址/凭据。
 - Flutter 使用仓库固定版本和 `fvm flutter`。真实扩展、真机运行、独立 KDBX 客户端验证、性能与安全审计分别记录，不能由构建或单元测试代替。
 - Flutter 界面设计、实现或验收时使用项目 skill：`.agents/skills/flutter-cross-platform-uiux/SKILL.md`；按任务只读取相关 reference，并以本文件和实际产品决策为准。
-- 全产品遵守 `docs/specification/interaction-simplification.md`：参考 1Password 的简洁任务流程，应用能安全完成的校验、保存、核对、异常接续和收尾不交给用户管理。正常成功直接完成，失败保留输入/可用内容；仅真实冲突、目标位置、内容损失或系统权限等必要决策才要求选择。不得为内部验收保留工程按钮或恢复四选一，未点击保存的表单不得自动提交。
+- 全产品遵守 `.trellis/spec/guides/interaction-simplification.md`：参考 1Password 的简洁任务流程，应用能安全完成的校验、保存、核对、异常接续和收尾不交给用户管理。正常成功直接完成，失败保留输入/可用内容；仅真实冲突、目标位置、内容损失或系统权限等必要决策才要求选择。不得为内部验收保留工程按钮或恢复四选一，未点击保存的表单不得自动提交。
 
 - 产品界面不得提供测试/示例密码库、测试密码、调试入口、内部诊断面板或工程验收信息（如 Foundation、Rust Core、ABI、epoch、写入资格码）。只展示用户任务、必要的只读状态和可操作的错误说明。自动化测试与合成 fixture 仅存在于内部开发验证，不打包进用户应用，也不通过隐藏开关暴露。
 
@@ -52,7 +52,7 @@
 
 ## UI 开发
 
-- 正式内容界面以 [UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md) 和用户已确认的 [统一 HTML](docs/design/reference/keelune-review.html) 为准。Flutter 设计、实现和验收按上方项目 skill 取用相关材料。
+- 正式内容界面以 [UI 标准](.trellis/spec/keeplune_ui/frontend/ui-standard.md) 和用户已确认的 [统一 HTML](docs/design/reference/keelune-review.html) 为准。Flutter 设计、实现和验收按上方项目 skill 取用相关材料。
 - 2026-11-14 用户废弃独立 Flutter 设计工作台。后续以 `docs/design/reference/keelune-review.html` 为唯一 H5 设计稿，所有页面和组件评审在同一文件维护。`tools/design_gallery`、旧配色实验和旧 HTML 仅作历史材料，不再构建或扩展为并行设计基准。正式产品继续使用 Flutter 原生共享组件实现；H5 演示不进入产品，也不承担真实业务规则。
 
 ## 修复交付工作流（2026-11-03，用户明确要求）
@@ -63,7 +63,7 @@
 ## 共享控件边界（2026-11-03）
 
 - 产品页面通过 packages/keeplune_ui 的语义/兼容组件创建按钮、输入、菜单、选择、列表、提示和浮层，不直接新增原始 Material 交互控件来逐页调样式。布局原语、路由API、类型合同与原生系统控件不在此限制内。已有业务专用控件组合共享组件，不另写状态反馈。
-- 控件的外形、色彩与交互状态以 [UI 标准](docs/design/KEEPLUNE_UI_GUIDE.md) 为准。保留键盘焦点与系统输入语义。
+- 控件的外形、色彩与交互状态以 [UI 标准](.trellis/spec/keeplune_ui/frontend/ui-standard.md) 为准。保留键盘焦点与系统输入语义。
 
 ## Trellis 接入
 

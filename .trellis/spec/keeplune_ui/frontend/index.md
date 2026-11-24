@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 用现有语义或兼容组件承接按钮、输入、菜单、选择、列表与浮层。
-- 读 [UI 标准](../../../../docs/design/KEEPLUNE_UI_GUIDE.md) 与 [项目 Skill](../../../../.agents/skills/flutter-cross-platform-uiux/SKILL.md)，在共享包内寻找对应组件。
+- 读 [UI 标准](ui-standard.md) 与 [项目 Skill](../../../../.agents/skills/flutter-cross-platform-uiux/SKILL.md)，在共享包内寻找对应组件。
 
 ## Quality Check
 

@@ -12,7 +12,7 @@ Use this skill for the requested UI change. Keep the scope tied to the user task
 Read [AGENTS.md](../../../AGENTS.md) for execution permissions. Establish the current user request and relevant Git changes, then use:
 
 - [Architecture](../../../docs/specification/architecture-boundaries.md) for Flutter UI, Rust business state, and platform capabilities.
-- [UI standard](../../../docs/design/KEEPLUNE_UI_GUIDE.md) for product design decisions and shared components.
+- [UI standard](../../../.trellis/spec/keeplune_ui/frontend/ui-standard.md) for product design decisions and shared components.
 - [Change gates](../../../docs/specification/change-gates.md) for implementation, review, and evidence requirements.
 - [Unified HTML](../../../docs/design/reference/keelune-review.html) for the approved affected page and states. Continue page and component reviews in this file. The standalone Flutter design gallery was retired by the user on 2026-11-14; do not build or extend it as a design source.
 
