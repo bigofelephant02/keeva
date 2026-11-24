@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 第一原则 | Flutter、Rust、平台各自负责什么；新增平台如何复用产品流程 | [架构边界](../.trellis/spec/guides/architecture-boundaries.md) |
 | UI 设计标准 | 信息层级、色彩、图标、组件、布局与交互状态如何保持一致 | [UI 标准](../.trellis/spec/keeplune_ui/frontend/ui-standard.md) · [统一 H5](design/reference/keelune-review.html) |
-| 变更门禁 | 开工、实现和核对需要什么依据；怎样防止规则退化 | [变更门禁](specification/change-gates.md) |
+| 变更门禁 | 开工、实现和核对需要什么依据；怎样防止规则退化 | [变更门禁](../.trellis/spec/guides/change-gates.md) |
 
 ## Agent 从哪里开始
 
