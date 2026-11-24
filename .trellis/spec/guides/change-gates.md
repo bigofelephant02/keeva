@@ -32,5 +32,5 @@
 ## 专项验证
 
 - [第一原则专项核查](change-gate-verification.md) 收录全仓调用链审计、源码检查、17 组行为回归、平台证据和命令。
-- [备份恢复合同](../../../docs/specification/backup-restore-lifecycle.md#跨平台备份事务与回归) 收录跨平台备份边界及 Windows 正式入口验收。
+- [备份恢复合同](../vault_application/backend/backup-transaction.md#跨平台备份事务与回归) 收录跨平台备份边界及 Windows 正式入口验收。
 - GitHub 的 macOS 和 Windows 自动检查已停用。项目验证按授权通过各自的本地入口执行。

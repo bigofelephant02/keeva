@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 确认调用方需要的原子文件操作及错误回执，沿入口追到应用层事务。
-- 改动保存或恢复时查 [安全保存合同](../../../../docs/specification/typed-safe-save-contract.md) 与 [备份和恢复生命周期](../../../../docs/specification/backup-restore-lifecycle.md)。
+- 改动保存或恢复时查 [安全保存合同](../../vault_application/backend/safe-save.md) 与 [备份事务](../../vault_application/backend/backup-transaction.md)。
 
 ## Quality Check
 
