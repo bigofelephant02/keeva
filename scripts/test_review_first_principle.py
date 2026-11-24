@@ -1,11 +1,12 @@
 """Exercise the hook's real Git index handling with a deterministic reviewer."""
 import contextlib
+import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 import review_first_principle as gate
 
@@ -111,170 +112,93 @@ class ReviewTests(unittest.TestCase):
                 if selection == "--only":
                     self.assertEqual(gate.git("diff", "--cached", "--name-only"), "other")
 
-    def test_reviewer_timeout_blocks_without_reading_a_result(self):
-        with patch.object(
-            gate.subprocess, "run",
-            side_effect=subprocess.TimeoutExpired("codex", gate.REVIEW_TIMEOUT_SECONDS),
-        ) as run:
-            with self.assertRaisesRegex(RuntimeError, "未完成"):
-                gate.ask_codex(Path("candidate"), {})
-        self.assertEqual(run.call_args.kwargs["timeout"], gate.REVIEW_TIMEOUT_SECONDS)
+    def test_receipt_required_and_bound_to_tree_and_session(self):
+        candidate = gate.snapshot()
+        with self.assertRaisesRegex(ValueError, "缺少"):
+            gate.review()
+        gate.record(candidate["id"], "fixture", "session", "pass", "entry:1")
+        self.assertEqual(gate.review(expected_session="session"), 0)
+        with self.assertRaisesRegex(ValueError, "其他会话"):
+            gate.review(expected_session="other")
+        Path("entry").write_text("modified")
+        self.assertEqual(gate.review(), 0)
+        gate.git("add", "entry")
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            gate.review()
+        with self.assertRaisesRegex(ValueError, "已变化"):
+            gate.record(candidate["id"], "fixture", "session", "pass", "entry:1")
 
-    def test_reviewer_failure_cannot_accept_a_pass_written_before_exit(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            work = root / "candidate"
-            work.mkdir()
+    def test_block_and_blank_evidence(self):
+        candidate = gate.snapshot()
+        with self.assertRaises(ValueError):
+            gate.record(candidate["id"], "fixture", "session", "pass", " ")
+        gate.record(candidate["id"], "fixture", "session", "block", "entry:1")
+        with self.assertRaisesRegex(ValueError, "未通过"):
+            gate.review()
 
-            def fail_after_output(*args, **kwargs):
-                self.assertTrue(kwargs["check"])
-                (root / "result.json").write_text(
-                    '{"verdict":"pass","reason":"incomplete reviewer run"}',
-                    encoding="utf-8",
-                )
-                raise subprocess.CalledProcessError(1, "codex")
-
-            with patch.object(gate.subprocess, "run", side_effect=fail_after_output):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    gate.ask_codex(work, {})
-
-    def test_reviewer_success_without_result_still_blocks(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            with patch.object(gate.subprocess, "run"):
-                with self.assertRaises(FileNotFoundError):
-                    gate.ask_codex(Path(temporary) / "candidate", {})
-
-    def test_ambiguous_reviewer_receipt_cannot_replace_block_with_pass(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            work = root / "candidate"
-            work.mkdir()
-
-            def write_receipt(*args, **kwargs):
-                (root / "result.json").write_text(
-                    '{"verdict":"block","verdict":"pass","reason":"ambiguous verdict"}',
-                    encoding="utf-8",
-                )
-
-            with patch.object(gate.subprocess, "run", side_effect=write_receipt):
-                with self.assertRaisesRegex(ValueError, "重复字段"):
-                    gate.ask_codex(work, {})
-
-    def test_selected_index_isolated_from_worktree_and_default_index(self):
-        alternate = Path("alternate-index").resolve()
-        with patch.dict(os.environ, GIT_INDEX_FILE=str(alternate)):
-            gate.git("read-tree", "HEAD")
-            Path("entry").write_text("candidate")
-            gate.git("add", "entry")
-            Path("entry").write_text("unstaged")
-            Path("private").write_text("untracked")
-
-            def inspect(work, env):
-                self.assertEqual((work / "entry").read_text(), "candidate")
-                self.assertFalse((work / "private").exists())
-                self.assertNotIn("GIT_INDEX_FILE", env)
-                staged = subprocess.check_output(["git", "show", ":entry"], cwd=work, env=env)
-                self.assertEqual(staged, b"candidate")
-                return {"verdict": "pass", "reason": "Reviewed entry"}
-
-            with patch.object(gate, "ask_codex", side_effect=inspect):
-                self.assertEqual(gate.review(), 0)
-
-    def test_candidate_ignores_machine_git_configuration(self):
-        config = Path("custom-gitconfig").resolve()
-        config.write_text("[diff]\n\texternal = machine-local-diff\n")
-
-        def inspect(work, env):
-            self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
-            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
-            self.assertEqual(env["GIT_ATTR_NOSYSTEM"], "1")
-            for name in ("diff.external", "review.injected"):
-                lookup = subprocess.run(
-                    ["git", "config", "--get", name], cwd=work, env=env,
-                    capture_output=True,
-                )
-                self.assertEqual(lookup.returncode, 1)
-            return {"verdict": "pass", "reason": "Reviewed exact tree"}
-
-        with patch.dict(os.environ, {
-            "GIT_CONFIG_GLOBAL": str(config),
-            "GIT_CONFIG_COUNT": "1",
-            "GIT_CONFIG_KEY_0": "review.injected",
-            "GIT_CONFIG_VALUE_0": "true",
-        }), patch.object(gate, "ask_codex", side_effect=inspect):
-            self.assertEqual(gate.review(), 0)
-
-    def test_index_change_invalidates_pass(self):
-        def change_candidate(work, env):
-            Path("entry").write_text("late change")
-            gate.git("add", "entry")
-            return {"verdict": "pass", "reason": "Earlier tree"}
-
-        with patch.object(gate, "ask_codex", side_effect=change_candidate):
-            with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
-                gate.review()
-
-    def test_bootstrap_parent_must_match_before_the_reviewer_runs(self):
-        baseline = gate.parent()
-        gate.git(
-            "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-            "commit", "--allow-empty", "-qm", "moved before review",
-        )
-        with patch.object(gate, "ask_codex") as reviewer:
-            with self.assertRaisesRegex(RuntimeError, "读取审查脚本后提交基线已改变"):
-                gate.review(baseline)
-            reviewer.assert_not_called()
-
-    def test_parent_change_invalidates_pass_even_with_identical_tree(self):
-        original_tree = gate.git("write-tree")
-
-        def move_parent(work, env):
-            gate.git(
-                "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                "commit", "--allow-empty", "-qm", "moved base",
-            )
-            self.assertEqual(gate.git("write-tree"), original_tree)
-            return {"verdict": "pass", "reason": "Earlier parent"}
-
-        with patch.object(gate, "ask_codex", side_effect=move_parent):
-            with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
-                gate.review()
-
-    def test_merge_parent_change_invalidates_pass(self):
-        base = gate.parent()
-        tree = gate.git("write-tree")
-        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
-        incoming = gate.git(*identity, "commit-tree", tree, "-p", base, "-m", "incoming")
-        replacement = gate.git(*identity, "commit-tree", tree, "-p", base, "-m", "replacement")
+    def test_parent_and_merge_parents_bind_receipt(self):
+        candidate = gate.snapshot()
+        gate.record(candidate["id"], "fixture", "session", "pass", "entry:1")
         merge_head = Path(gate.git("rev-parse", "--git-path", "MERGE_HEAD"))
-        merge_head.write_text(incoming + "\n")
+        merge_head.write_text(gate.parent() + "\n")
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            gate.review()
+        merge_head.unlink()
+        gate.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                 "commit", "--allow-empty", "-qm", "new parent")
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            gate.review()
 
-        def replace_incoming(work, env):
-            merge_head.write_text(replacement + "\n")
-            self.assertEqual(gate.parent(), base)
-            self.assertEqual(gate.git("write-tree"), tree)
-            return {"verdict": "pass", "reason": "Earlier merge parents"}
+    def test_agent_hook_checks_both_shell_payloads(self):
+        root = Path(gate.__file__).resolve().parents[1]
+        checker = Path("scripts/review_first_principle.py")
+        checker.write_bytes(Path(gate.__file__).read_bytes())
 
-        with patch.object(gate, "ask_codex", side_effect=replace_incoming):
-            with self.assertRaisesRegex(RuntimeError, "提交内容已改变"):
-                gate.review()
+        def run_hook(field, session):
+            event = {
+                "cwd": str(Path.cwd()),
+                "session_id": session,
+                "tool_input": {field: "git commit -m candidate"},
+            }
+            result = subprocess.run(
+                [sys.executable, str(root / ".codex/review_before_commit.py")],
+                input=json.dumps(event), capture_output=True, text=True, check=True,
+            )
+            if result.stdout:
+                return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
+            return None
 
-    def test_invalid_reviewer_contract_stops_commit(self):
-        for result in (
-            None,
-            {"reason": "No verdict"},
-            {"verdict": "unknown", "reason": "Invalid verdict"},
-            {"verdict": "pass", "reason": " ", "unexpected": True},
-            {"verdict": "pass", "reason": "Reviewed entry", "unexpected": True},
-        ):
-            with self.subTest(result=result):
-                with patch.object(gate, "ask_codex", return_value=result):
-                    with self.assertRaises(ValueError):
-                        gate.review()
+        for field in ("command", "cmd"):
+            self.assertEqual(run_hook(field, "fixture"), "deny")
+        candidate = gate.snapshot()
+        gate.record(candidate["id"], "codex", "fixture", "pass", "entry:1")
+        for field in ("command", "cmd"):
+            self.assertIsNone(run_hook(field, "fixture"))
+            self.assertEqual(run_hook(field, "other"), "deny")
 
-    def test_missing_evidence_or_block_stops_commit(self):
-        with patch.object(gate, "ask_codex", return_value={"verdict": "pass"}):
-            with self.assertRaises(ValueError):
-                gate.review()
-        with patch.object(gate, "ask_codex", return_value={"verdict": "block", "reason": "Violation"}):
-            self.assertEqual(gate.review(), 1)
+    @unittest.skipUnless(os.name == "posix", "Git hook fixture uses a POSIX shell")
+    def test_real_git_commit_requires_a_matching_pass(self):
+        checker = Path("scripts/review_first_principle.py")
+        checker.write_bytes(Path(gate.__file__).read_bytes())
+        gate.git("add", str(checker))
+        identity = ("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid")
+        gate.git(*identity, "commit", "-qm", "install receipt verifier")
+        Path("entry").write_text("candidate")
+        gate.git("add", "entry")
+        hooks = Path(gate.__file__).resolve().parents[1] / ".githooks"
+        command = ["git", *identity, "-c", f"core.hooksPath={hooks}",
+                   "commit", "-qm", "candidate"]
+        env = dict(os.environ, CODEX_SESSION_ID="fixture")
+
+        def attempt():
+            return subprocess.run(command, env=env, capture_output=True)
+
+        candidate = gate.snapshot()
+        self.assertNotEqual(attempt().returncode, 0)
+        gate.record(candidate["id"], "codex", "other", "pass", "entry:1")
+        self.assertNotEqual(attempt().returncode, 0)
+        gate.record(candidate["id"], "codex", "fixture", "block", "entry:1")
+        self.assertNotEqual(attempt().returncode, 0)
+        gate.record(candidate["id"], "codex", "fixture", "pass", "entry:1")
+        result = attempt()
+        self.assertEqual(result.returncode, 0, result.stderr.decode())

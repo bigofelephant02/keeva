@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|exec_command)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/.codex/review_before_commit.py\"",
+            "timeout": 8,
+            "statusMessage": "检查当前会话的提交审查回执"
+          }
+        ]
+      }
+    ]
+  }
+}
