@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 确认格式与会话数据映射归属，写入变化先核对互操作和故障恢复合同。
-- 从 `lib.rs` 和 `session_codec.rs` 追踪格式接线。参照 [写入与恢复验收](../../../../docs/specification/A04-write-recovery-acceptance.md)。
+- 从 `lib.rs` 和 `session_codec.rs` 追踪格式接线。产品兼容承诺见 [V1 产品规范](../../product/v1.md)。
 
 ## Quality Check
 

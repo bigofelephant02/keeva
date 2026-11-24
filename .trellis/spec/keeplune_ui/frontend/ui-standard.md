@@ -1,6 +1,6 @@
 # Keelune 界面设计原则
 
-本文记录产品已确认的设计方向。具体色值、字号、间距、圆角、断点和页面样式统一在 [H5 设计稿](../../../../docs/design/reference/keelune-review.html) 评审。2026-11-14 起独立 Flutter 设计工作台废弃；正式 Flutter 产品按已确认 H5 实现。页面按最近一次明确确认的设计决策实施，变更只覆盖对应的部分。产品功能与安全边界以 [V1 规格](../../../../docs/specification/Keelune_V1_SPEC.md)、[架构边界](../../guides/architecture-boundaries.md) 和 [交互简化规则](../../guides/interaction-simplification.md) 为准。
+本文记录产品已确认的设计方向。具体色值、字号、间距、圆角、断点和页面样式统一在 [H5 设计稿](../../../../docs/design/reference/keelune-review.html) 评审。2026-11-14 起独立 Flutter 设计工作台废弃；正式 Flutter 产品按已确认 H5 实现。页面按最近一次明确确认的设计决策实施，变更只覆盖对应的部分。产品功能与安全边界以 [V1 规格](../../product/v1.md)、[架构边界](../../guides/architecture-boundaries.md) 和 [交互简化规则](../../guides/interaction-simplification.md) 为准。
 
 ## 设计方向
 

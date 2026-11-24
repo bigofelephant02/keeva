@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 从 `choose.js` 和 `worker.js` 分别追踪账号呈现与主文档观测。
-- 打开 [V1 规格 §4.6](../../../../docs/specification/Keelune_V1_SPEC.md) 和 [Rust 自动填充入口](../../../../crates/vault_native/src/chrome_autofill.rs)。
+- 打开 [V1 规格 §4.6](../../product/v1.md) 和 [Rust 自动填充入口](../../../../crates/vault_native/src/chrome_autofill.rs)。
 
 ## Quality Check
 

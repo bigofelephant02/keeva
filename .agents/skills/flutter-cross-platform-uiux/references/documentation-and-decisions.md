@@ -1,6 +1,6 @@
 # Documentation and decisions
 
-Keelune already maintains [architecture principles](../../../../docs/specification/architecture-boundaries.md), [UI standards](../../../../.trellis/spec/keeplune_ui/frontend/ui-standard.md), and [change gates](../../../../.trellis/spec/guides/change-gates.md). Update those sources rather than creating parallel rulebooks.
+Keelune already maintains [architecture principles](../../../../.trellis/spec/guides/architecture-boundaries.md), [UI standards](../../../../.trellis/spec/keeplune_ui/frontend/ui-standard.md), and [change gates](../../../../.trellis/spec/guides/change-gates.md). Update those sources rather than creating parallel rulebooks.
 
 ## 16. Project Documentation
 

@@ -1,6 +1,6 @@
 # 架构与 UI 变更门禁
 
-按本轮改动查阅 [第一原则](architecture-boundaries.md)、[UI 标准](../keeplune_ui/frontend/ui-standard.md) 和 [V1 规格](../../../docs/specification/Keelune_V1_SPEC.md)。构建、测试和启动遵循用户当前授权及 [AGENTS.md](../../../AGENTS.md)。
+按本轮改动查阅 [第一原则](architecture-boundaries.md)、[UI 标准](../keeplune_ui/frontend/ui-standard.md) 和 [V1 规格](../product/v1.md)。构建、测试和启动遵循用户当前授权及 [AGENTS.md](../../../AGENTS.md)。
 
 ## 提交前 AI 审查
 

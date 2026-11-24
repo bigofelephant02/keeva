@@ -15,6 +15,6 @@
 ## 已提交保存的接续
 
 - 受保护的恢复记录只承接已提交的保存意图。Rust 重新核对原件、候选、凭据和会话资格后，才按原版本继续安全保存。
-- 接续写入失败时保留可用内容及恢复资格。保存已完成但界面读取失败时，从已保存结果恢复展示，避免再次写入。冲突处理见 [交互简化](../../guides/interaction-simplification.md)，事务规则见 [安全保存](safe-save.md)。
+- 接续写入失败时保留可用内容及恢复资格。产品可见行为见 [交互简化](../../guides/interaction-simplification.md) 与 [V1 产品规范](../../product/v1.md)。
 
 源码入口可从 [Flutter 解锁接线](../../../../apps/desktop/lib/bridge/vault_unlock.dart)、[文档工作区接线](../../../../apps/desktop/lib/application/document_vaults.dart) 和 [Rust 交接协调](../../../../crates/vault_native/src/unlock_handoff.rs) 查起。

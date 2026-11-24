@@ -5,7 +5,7 @@
 ## Pre-Development Checklist
 
 - 确认调用方需要的原子文件操作及错误回执，沿入口追到应用层事务。
-- 改动保存或恢复时查 [安全保存合同](../../vault_application/backend/safe-save.md) 与 [备份事务](../../vault_application/backend/backup-transaction.md)。
+- 改动前核对 [产品规范](../../product/index.md)，并沿调用链确认应用层流程如何使用存储原子能力。
 
 ## Quality Check
 
