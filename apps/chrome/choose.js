@@ -30,6 +30,12 @@ function accountLabel(element, candidate) {
     username.textContent = candidate.username;
     element.append(username);
   }
+  if (candidate.savedHost) {
+    const saved = document.createElement("span");
+    saved.className = "username";
+    saved.textContent = `保存于 ${candidate.savedHost}`;
+    element.append(saved);
+  }
 }
 
 function present(result) {

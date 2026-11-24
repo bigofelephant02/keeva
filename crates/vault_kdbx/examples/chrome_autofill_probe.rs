@@ -56,6 +56,8 @@ mod macos {
 
     #[derive(Serialize)]
     struct Choice {
+        #[serde(rename = "savedHost", skip_serializing_if = "Option::is_none")]
+        saved_host: Option<String>,
         title: Option<String>,
         username: Option<String>,
     }
@@ -165,6 +167,75 @@ mod macos {
         Ok(())
     }
 
+    #[test]
+    fn same_site_offer_orders_exact_origin_and_respects_entry_restrictions() {
+        let mut database = Database::new();
+        database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+        for (name, address, mode) in [
+            ("A sibling", "https://a.xjjj.com", None),
+            ("B exact", "https://b.xjjj.com", Some("仅此来源")),
+            ("C restricted", "https://c.xjjj.com", Some("仅此来源")),
+            ("D unknown", "https://d.xjjj.com", Some("unknown")),
+            ("E explicit default", "https://e.xjjj.com", Some("同一网站")),
+            ("F padded mode", "https://f.xjjj.com", Some(" 同一网站 ")),
+        ] {
+            let mut root = database.root_mut();
+            let mut entry = root.add_entry();
+            entry.set_unprotected(fields::TITLE, name);
+            entry.set_unprotected(fields::USERNAME, name);
+            entry.set_unprotected(fields::URL, address);
+            entry.set_protected(fields::PASSWORD, format!("{name}-fixture"));
+            if let Some(mode) = mode {
+                entry.set_unprotected("Keelune Autofill", mode);
+            }
+        }
+        let mut encrypted = Vec::new();
+        database.save(&mut encrypted, DatabaseKey::new().with_password("synthetic-only")).unwrap();
+        let host = CoreHost::default();
+        let token = host.unlock(&KdbxCodec, &encrypted, "synthetic-only").unwrap();
+        let forms = serde_json::from_value::<Vec<LoginForm>>(serde_json::json!([{
+            "actionOrigin": "https://b.xjjj.com",
+            "hasActionOverride": false,
+            "identifiers": [{"name": "user", "autocomplete": "username", "empty": true}],
+            "passwords": [{"name": "password", "autocomplete": "current-password", "empty": true}]
+        }])).unwrap();
+        let now = Instant::now();
+        for expected in ["B exact", "A sibling"] {
+            let mut flow = Autofill::default();
+            let mut selection = None;
+            let mut target = || flow.observe_target(
+                "https://b.xjjj.com", "synthetic".into(), 0, "witness".into(), &forms,
+            ).unwrap();
+            let initial = target();
+            let selected = target();
+            flow.prepare(&host, token, initial, now, |offer| {
+                assert_eq!(offer.candidates.len(), 3);
+                assert_eq!(offer.candidates[0].title.as_deref(), Some("B exact"));
+                assert_eq!(offer.candidates[0].saved_host, None);
+                for (title, saved_host) in [
+                    ("A sibling", "a.xjjj.com"),
+                    ("E explicit default", "e.xjjj.com"),
+                ] {
+                    assert!(offer.candidates[1..].iter().any(|candidate| {
+                        candidate.title.as_deref() == Some(title)
+                            && candidate.saved_host.as_deref() == Some(saved_host)
+                    }));
+                }
+                let choice = offer.candidates.iter().position(|candidate| {
+                    candidate.title.as_deref() == Some(expected)
+                }).unwrap();
+                selection = Some((offer.request, choice));
+                Ok(())
+            }).unwrap();
+            let (request, choice) = selection.unwrap();
+            flow.consume(&host, token, request, choice, &selected, now, |credential| {
+                assert!(credential.username.as_str() == expected);
+                assert!(credential.password.as_str() == format!("{expected}-fixture"));
+                Ok(())
+            }).unwrap();
+        }
+    }
+
     impl Session {
         fn new(origin: &str) -> Result<Self, Box<dyn std::error::Error>> {
             let host = CoreHost::default();
@@ -216,6 +287,7 @@ mod macos {
                                         .map(|candidate| Choice {
                                             title: candidate.title,
                                             username: candidate.username,
+                                            saved_host: candidate.saved_host,
                                         })
                                         .collect(),
                                 })

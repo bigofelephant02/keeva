@@ -30,6 +30,22 @@ fn https_origin(value: &str) -> Option<Origin> {
     Some(url.origin())
 }
 
+const MATCH_MODE_FIELD: &str = "Keelune Autofill";
+
+fn same_site_host(saved: &Origin, current: &Origin) -> Option<String> {
+    let (Origin::Tuple(_, url::Host::Domain(saved_host), 443),
+         Origin::Tuple(_, url::Host::Domain(current_host), 443)) = (saved, current)
+    else {
+        return None;
+    };
+    let local = |host: &str| host == "localhost" || host.ends_with(".localhost") || host.ends_with('.');
+    if local(saved_host) || local(current_host) {
+        return None;
+    }
+    let saved_domain = psl::domain_str(saved_host)?;
+    (Some(saved_domain) == psl::domain_str(current_host)).then(|| saved_host.clone())
+}
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoginField {
@@ -135,6 +151,8 @@ impl Target {
 pub struct Candidate {
     pub title: Option<String>,
     pub username: Option<String>,
+    #[serde(rename = "savedHost", skip_serializing_if = "Option::is_none")]
+    pub saved_host: Option<String>,
 }
 
 pub struct Offer {
@@ -200,8 +218,8 @@ impl Autofill {
         self.pending = None;
         let (revision, entries, candidates) = host.query_document(token, |model, revision| {
             let mut offset = 0;
-            let mut entries = Vec::new();
-            let mut candidates = Vec::new();
+            let mut exact = Vec::new();
+            let mut same_site = Vec::new();
             loop {
                 // Normal search excludes descendants of the recycle bin.
                 let (total, page) = model.search("", None, offset, MAX_PAGE_SIZE)?;
@@ -215,20 +233,42 @@ impl Autofill {
                         Err(CoreError::NotFound | CoreError::ResourceLimit) => continue,
                         Err(error) => return Err(error),
                     };
-                    if https_origin(&url).as_ref() != Some(&target.origin) {
-                        continue;
+                    let Some(saved) = https_origin(&url) else { continue };
+                    let saved_host = if saved == target.origin {
+                        None
+                    } else {
+                        let Some(saved_host) = same_site_host(&saved, &target.origin) else {
+                            continue;
+                        };
+                        match model.field_value(&entry.id, MATCH_MODE_FIELD) {
+                            Err(CoreError::NotFound) => {}
+                            Ok(mode) => {
+                                if Zeroizing::new(mode).as_str() != "同一网站" { continue; }
+                            }
+                            Err(CoreError::ResourceLimit | CoreError::UnsupportedFormat) => continue,
+                            Err(error) => return Err(error),
+                        }
+                        Some(saved_host)
+                    };
+                    let bucket = if saved_host.is_none() {
+                        if exact.len() == MAX_CANDIDATES {
+                            return Err(CoreError::ResourceLimit);
+                        }
+                        &mut exact
+                    } else {
+                        &mut same_site
+                    };
+                    if bucket.len() < MAX_CANDIDATES {
+                        bucket.push((entry.id, Candidate {
+                            title: entry.title,
+                            username: entry.username,
+                            saved_host,
+                        }));
                     }
-                    if entries.len() == MAX_CANDIDATES {
-                        return Err(CoreError::ResourceLimit);
-                    }
-                    entries.push(entry.id);
-                    candidates.push(Candidate {
-                        title: entry.title,
-                        username: entry.username,
-                    });
                 }
                 offset += count;
                 if offset >= total {
+                    let (entries, candidates) = exact.into_iter().chain(same_site).take(MAX_CANDIDATES).unzip::<_, _, Vec<_>, Vec<_>>();
                     return Ok((revision, entries, candidates));
                 }
                 if count == 0 {
@@ -420,4 +460,26 @@ mod tests {
             );
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn same_site_candidates_respect_public_and_private_suffixes_and_ports() {
+    let saved = https_origin("https://a.xjjj.com").unwrap();
+    for (url, matches) in [
+        ("https://xjjj.com", true),
+        ("https://b.xjjj.com/path", true),
+        ("https://a.xjjj.co", false),
+        ("https://xjjj.com.evil.example", false),
+        ("https://a.xjjj.com:8443", false),
+    ] {
+        assert_eq!(same_site_host(&saved, &https_origin(url).unwrap()).is_some(), matches);
+    }
+    for (left, right) in [
+        ("https://alice.github.io", "https://bob.github.io"),
+        ("https://test.localhost", "https://sub.test.localhost"),
+    ] {
+        assert!(same_site_host(&https_origin(left).unwrap(), &https_origin(right).unwrap()).is_none());
+    }
+    assert!(https_origin("http://xjjj.com").is_none());
 }
