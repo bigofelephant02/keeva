@@ -1,6 +1,9 @@
 import Darwin
 import Foundation
 import Security
+#if CHROME_AUTOFILL_RELAY
+import AppKit
+#endif
 #if !CHROME_AUTOFILL_RELAY
 import KeepluneNative
 #endif
@@ -189,6 +192,12 @@ enum KeeluneChromeNativeHost {
         exit(EXIT_FAILURE)
     }
 
+    private static func reply(_ status: String) {
+        guard var data = (try? JSONEncoder().encode(["status": status])).map({ Array($0) }),
+              ChromeWire.forward(&data, to: STDOUT_FILENO)
+        else { fail("browser reply unavailable") }
+    }
+
     static func main() {
         guard CommandLine.arguments.count == 2,
               let executable = Bundle.main.executableURL?.resolvingSymlinksInPath(),
@@ -196,10 +205,19 @@ enum KeeluneChromeNativeHost {
                 .deletingLastPathComponent().deletingLastPathComponent()),
               let registration = ChromeWire.Registration(app)
         else { fail("signed registration unavailable") }
-        guard CommandLine.arguments[1] == registration.extensionOrigin,
-              ChromeWire.signed([kSecGuestAttributePid as String: getppid()],
+        guard CommandLine.arguments[1] == registration.extensionOrigin
+        else { fail("extension identity refused") }
+        guard fcntl(STDIN_FILENO, F_SETFL, 0) == 0, fcntl(STDOUT_FILENO, F_SETFL, 0) == 0
+        else { fail("browser pipes unavailable") }
+        guard ChromeWire.signed([kSecGuestAttributePid as String: getppid()],
                                 matching: ChromeWire.chromeRequirement)
-        else { fail("browser identity refused") }
+        else { reply("browserUnverified"); return }
+        guard var first = ChromeWire.readFrame(STDIN_FILENO, limit: ChromeWire.maxRequest)
+        else { return }
+        if first == Array(#"{"action":"wake"}"#.utf8) {
+            reply(NSWorkspace.shared.open(app.bundleURL) ? "waking" : "unavailable")
+            return
+        }
         let peer = ChromeWire.openSocket()
         guard peer >= 0 else { fail("local connection unavailable") }
         defer { close(peer) }
@@ -210,14 +228,15 @@ enum KeeluneChromeNativeHost {
         guard read(peer, &hello, 1) == 1, hello == 1,
               ChromeWire.authenticate(peer, matching: registration.requirement(registration.application))
         else { fail("Keelune peer authentication failed") }
-        guard fcntl(STDIN_FILENO, F_SETFL, 0) == 0, fcntl(STDOUT_FILENO, F_SETFL, 0) == 0
-        else { fail("browser pipes unavailable") }
-        while var request = ChromeWire.readFrame(STDIN_FILENO, limit: ChromeWire.maxRequest) {
-            guard ChromeWire.forward(&request, to: peer),
+        repeat {
+            guard ChromeWire.forward(&first, to: peer),
                   var response = ChromeWire.readFrame(peer, limit: ChromeWire.maxReply),
                   ChromeWire.forward(&response, to: STDOUT_FILENO)
             else { fail("connection ended") }
-        }
+            guard let next = ChromeWire.readFrame(STDIN_FILENO, limit: ChromeWire.maxRequest)
+            else { return }
+            first = next
+        } while true
     }
 }
 #else

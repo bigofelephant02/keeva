@@ -3,16 +3,20 @@
 const status = document.getElementById("status");
 const accounts = document.getElementById("accounts");
 const site = document.getElementById("site");
+const openApp = document.getElementById("open-app");
+const reconnect = document.getElementById("reconnect");
 const retryPage = "页面已变化，请重新打开扩展";
 const messages = {
   filled: "已填入用户名和密码",
-  revoked: "请先在 Keelune 解锁，再重新打开扩展",
+  revoked: "密码库已锁定",
   changed: retryPage,
   targetChanged: retryPage,
   targetUnavailable: "未找到可填充的密码登录表单",
   noMatch: "当前网站没有匹配账号",
   noRequest: retryPage,
-  unavailable: "无法连接 Keelune，请确认应用已打开",
+  unavailable: "无法连接 Keelune",
+  browserUnverified: "无法验证 Chrome，请完全退出 Chrome 后重新打开",
+  waking: "已请求打开 Keelune，返回后重新连接",
 };
 
 function accountLabel(element, candidate) {
@@ -36,6 +40,7 @@ function present(result) {
   accounts.replaceChildren();
   const state = result.status === "denied" ? result.reason : result.status;
   status.dataset.state = state;
+  openApp.textContent = state === "revoked" ? "解锁 Keelune" : "打开 Keelune";
   if (state !== "offer") {
     status.textContent = messages[state] ?? "无法填充，请重新打开扩展";
     return;
@@ -75,4 +80,6 @@ async function request(message) {
   }
 }
 
+openApp.addEventListener("click", () => void request({ action: "wake" }));
+reconnect.addEventListener("click", () => void request({ action: "begin" }));
 void request({ action: "begin" });

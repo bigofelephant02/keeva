@@ -12,6 +12,7 @@ const MAX_RESPONSE: usize = 256 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
 enum Request {
+    Status,
     Prepare {
         origin: String,
         document: String,
@@ -39,6 +40,7 @@ enum Request {
 #[derive(Serialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 enum Response<'a> {
+    Ready,
     Offer {
         request: String,
         candidates: Vec<Candidate>,
@@ -70,6 +72,10 @@ fn respond(
     }
     let host = hosts().get(owner)?;
     match request {
+        Request::Status => {
+            host.session_revision(token)?;
+            reply(Response::Ready)
+        }
         Request::Prepare {
             origin,
             document,

@@ -31,3 +31,9 @@ button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
 .username { margin-top: 2px; }
 .fill { background: Highlight; color: HighlightText; text-align: center; }
 .fill:hover { background: color-mix(in srgb, Highlight 85%, CanvasText); }
+
+footer {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 14px;
+}

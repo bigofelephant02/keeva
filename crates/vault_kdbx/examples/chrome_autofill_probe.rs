@@ -29,6 +29,7 @@ mod macos {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase", tag = "action", deny_unknown_fields)]
     enum Request {
+        Status,
         Prepare {
             origin: String,
             document: String,
@@ -62,6 +63,7 @@ mod macos {
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase", tag = "status")]
     enum Response<'a> {
+        Ready,
         Offer {
             request: u64,
             candidates: Vec<Choice>,
@@ -191,6 +193,10 @@ mod macos {
             request: Request,
         ) -> io::Result<Zeroizing<Vec<u8>>> {
             match request {
+                Request::Status => match self.host.session_revision(self.token) {
+                    Ok(_) => frame(Response::Ready),
+                    Err(error) => denied(error),
+                },
                 Request::Prepare {
                     origin,
                     document,

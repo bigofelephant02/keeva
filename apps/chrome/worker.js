@@ -183,10 +183,13 @@ async function begin() {
     pending.origin = origin;
     pending.tabId = tab.id;
     pending.windowId = tab.windowId;
+    pending.port = chrome.runtime.connectNative(host);
+    const readiness = await exchange(pending, { action: "status" });
+    if (current !== pending) return { status: "targetChanged" };
+    if (readiness.status !== "ready") return { ...readiness, origin };
     const target = await inspect(pending);
     if (current !== pending) return { status: "targetChanged" };
     if (!target) return { status: "targetUnavailable", origin };
-    pending.port = chrome.runtime.connectNative(host);
     const offer = await exchange(pending, { action: "prepare", ...target });
     if (current !== pending) return { status: "targetChanged" };
     if (pending.revision !== target.revision) return { status: "targetChanged", origin };
@@ -241,10 +244,24 @@ async function choose(request, choice) {
   }
 }
 
+async function wake() {
+  const request = { port: chrome.runtime.connectNative(host) };
+  try {
+    return await exchange(request, { action: "wake" });
+  } finally {
+    request.port.disconnect();
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (sender.url !== chrome.runtime.getURL("choose.html")) return false;
-  if (message.action !== "begin" && message.action !== "choose") return false;
-  const result = message.action === "begin" ? begin() : choose(message.request, message.choice);
+  let result;
+  switch (message.action) {
+    case "begin": result = begin(); break;
+    case "choose": result = choose(message.request, message.choice); break;
+    case "wake": result = wake(); break;
+    default: return false;
+  }
   result.then(reply, () => reply({ status: "unavailable" }));
   return true;
 });

@@ -278,7 +278,7 @@ async function verify() {
   const popup = await until(async () => (await targets()).find((target) =>
     target.url === extensionOrigin + "choose.html"), "the account popup");
   const popupSession = await attach(popup.targetId);
-  assert.equal(await evaluate(popupSession, 'document.querySelectorAll("button").length'), 2);
+  assert.equal(await evaluate(popupSession, 'document.querySelectorAll("#accounts button").length'), 2);
   assert.equal(await evaluate(popupSession, 'document.querySelector("#site").textContent'), origin);
   const selected = await evaluate(popupSession, `(() => {
     const button = document.querySelectorAll("#accounts button")[1];
@@ -387,8 +387,20 @@ async function verify() {
   await count("count 7 3");
   assert.ok(await empty());
   console.log("PASS Core lock rejected the old request and Chrome fields stayed empty");
+  await evaluate(tab, 'document.querySelector("form").remove()');
+  await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+  const lockedWithoutForm = await until(async () => (await targets()).find((target) =>
+    target.url === extensionOrigin + "choose.html"), "the locked popup without a form");
+  const lockedWithoutFormSession = await attach(lockedWithoutForm.targetId);
+  await until(() => evaluate(lockedWithoutFormSession, 'document.querySelector("#status")?.dataset.state === "revoked"'),
+    "locked state without a login form");
+  assert.equal(await evaluate(lockedWithoutFormSession, 'document.querySelector("#open-app").textContent'),
+    "解锁 Keelune");
+  console.log("PASS lock status and unlock action are available without a login form");
+
   if (core) {
     assert.equal(await control("unlock"), "unlocked");
+    await navigate("/after-lock");
     const staleVault = await offer();
     assert.equal(await control("switch"), "unlocked");
     const rejected = await select(staleVault);
@@ -410,16 +422,18 @@ async function verify() {
     console.log("PASS the single account button filled both fields");
   }
 
-  await evaluate(tab, 'document.querySelector("form").remove()');
-  await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
-  const noFormPopup = await until(async () => (await targets()).find((target) =>
-    target.url === extensionOrigin + "choose.html"), "the no-form popup");
-  const noForm = await attach(noFormPopup.targetId);
-  await until(() => evaluate(noForm, 'document.querySelector("#status")?.dataset.state === "targetUnavailable"'),
-    "the missing login form message");
-  assert.equal(await evaluate(noForm, 'document.querySelectorAll("#accounts button").length'), 0);
-  console.log("PASS a page without a login form offered no fill action");
+  if (core) {
+    await evaluate(tab, 'document.querySelector("form").remove()');
+    await cdp("Extensions.triggerAction", { id, targetId: browserTab.targetId });
+    const noFormPopup = await until(async () => (await targets()).find((target) =>
+      target.url === extensionOrigin + "choose.html"), "the no-form popup");
+    const noForm = await attach(noFormPopup.targetId);
+    await until(() => evaluate(noForm, 'document.querySelector("#status")?.dataset.state === "targetUnavailable"'),
+      "the missing login form message");
+    assert.equal(await evaluate(noForm, 'document.querySelectorAll("#accounts button").length'), 0);
+    console.log("PASS a page without a login form offered no fill action");
 
+  }
   console.log(version.product);
   if (release) {
     await resume("Quit the verification Release normally, then type continue");
