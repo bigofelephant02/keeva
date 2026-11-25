@@ -399,7 +399,8 @@ class CoreBridge {
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportScope: NativeOutputScopeRegistration?
     private var pending = 0
-    private let clipboard = NativeProtectedClipboard()
+    private let clipboard: any NativeSensitiveClipboard
+    private let websiteOpener: any NativeWebsiteOpening
     private enum ClipboardWithdrawalKind: Hashable { case session, source }
     private enum ClipboardWithdrawalReceipt: Equatable {
         case session(host: UInt64, handle: UInt64, epoch: UInt64)
@@ -424,9 +425,12 @@ class CoreBridge {
 
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
          filePicker: any NativeFilePicking, applicationEvents: any NativeApplicationEvents,
+         clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
+        self.clipboard = clipboard
+        self.websiteOpener = websiteOpener
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -1960,7 +1964,7 @@ class CoreBridge {
                               self.attachmentSessionIsCurrent(handle, epoch) else { return false }
                         var current: UInt64 = 0
                         return kl_session_revision(self.host, token, &current) == KL_OK && current == revision
-                    }, launch: { NSWorkspace.shared.open($0) })
+                    }, launch: websiteOpener.open)
                 result(true)
             } catch { result(failure(error)) }
         case "stageAttachment": stageAttachment(args, result)

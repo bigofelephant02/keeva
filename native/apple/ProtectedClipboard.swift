@@ -28,9 +28,17 @@ struct NativeClipboardWriteWindow {
     }
 }
 
+protocol NativeSensitiveClipboard {
+    var ownershipTicket: UUID { get }
+    var noticeSeconds: Int? { get }
+    func write(_ text: String, window: NativeClipboardWriteWindow) throws
+    func clear() -> Bool
+    func clear(ownedBy expected: UUID) -> Bool
+}
+
 // Platform-owned pasteboard ticket, never a vault/session or business state.
 // A supplied private pasteboard keeps internal verification off the user's board.
-final class NativeProtectedClipboard {
+final class NativeProtectedClipboard: NativeSensitiveClipboard {
     private static let clearRetryInterval: TimeInterval = 0.25
     private let board: NSPasteboard
     private let clearContents: (NSPasteboard) -> Void
