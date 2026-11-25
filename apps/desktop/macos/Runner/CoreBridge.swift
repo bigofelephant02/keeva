@@ -172,8 +172,9 @@ class CoreBridge {
     private var interfaceBlocked = false
     private var commandAvailability = NativeCommandAvailability()
     // Window presentation only. Rust owns the history, its cursor and commands.
-    private var historyUndoTitle = "撤销"
-    private var historyRedoTitle = "重做"
+    // Titles are UI text sent by Flutter; nil until it sends them.
+    private var historyUndoTitle: String?
+    private var historyRedoTitle: String?
     private var entryActionStamp: UInt64?
     private struct NewLocation { let url: URL; let access: NativeWriteDirectoryAccess; let capability: WriteDirectoryCapability; let bookmark: DirectoryWriteBookmark }
     private final class CreationSelection: @unchecked Sendable {
@@ -1181,13 +1182,13 @@ class CoreBridge {
     }
     private func clearHistoryPresentation() {
         commandAvailability.clear()
-        historyUndoTitle = "撤销"; historyRedoTitle = "重做"
+        historyUndoTitle = nil; historyRedoTitle = nil
         entryActionStamp = nil
     }
     func historyMenuEnabled(redo: Bool) -> Bool {
         commandIsEnabled(redo ? "redoRequested" : "undoRequested")
     }
-    func historyMenuTitle(redo: Bool) -> String { redo ? historyRedoTitle : historyUndoTitle }
+    func historyMenuTitle(redo: Bool) -> String? { redo ? historyRedoTitle : historyUndoTitle }
     private func commandStamp() -> [String: Any] {
         var stamp: [String: Any] = ["selection": NSNull(), "handle": NSNull(), "epoch": NSNull()]
         if let selectionID { stamp["selection"] = selectionID }

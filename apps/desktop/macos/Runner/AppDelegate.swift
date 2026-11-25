@@ -215,7 +215,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
         if let editor = window.firstResponder as? NSTextView {
           return nativeHistoryEnabled(editor, redo: redo)
         }
-        menuItem.title = window.historyMenuTitle(redo: redo)
+        if let title = window.historyMenuTitle(redo: redo) { menuItem.title = title }
         return window.historyMenuEnabled(redo: redo)
       }
       let selector = NSSelectorFromString(redo ? "redo:" : "undo:")

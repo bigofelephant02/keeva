@@ -105,7 +105,7 @@ class MainFlutterWindow: NSWindow {
   }
   func requestEditingCommand(_ name: String) { core?.requestEditingCommand(name) }
   func historyMenuEnabled(redo: Bool) -> Bool { core?.historyMenuEnabled(redo: redo) ?? false }
-  func historyMenuTitle(redo: Bool) -> String { core?.historyMenuTitle(redo: redo) ?? (redo ? "重做" : "撤销") }
+  func historyMenuTitle(redo: Bool) -> String? { core?.historyMenuTitle(redo: redo) }
   func requestHistoryCommand(redo: Bool) { core?.requestHistoryCommand(redo: redo) }
   func entryMenuEnabled(recycle: Bool) -> Bool { core?.entryMenuEnabled(recycle: recycle) ?? false }
   func requestEntryCommand(recycle: Bool) { core?.requestEntryCommand(recycle: recycle) }
