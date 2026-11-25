@@ -28,6 +28,8 @@ import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
 import '../application/platform_error_text.dart';
+import 'capabilities.dart';
+import 'frb_effect_core.dart';
 
 const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
 
@@ -116,7 +118,9 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         bindLocation: files.prepareCandidate,
       ),
       attachmentExportAccess: const ChannelAttachmentExportAccess(channel),
-      websiteLauncher: const ChannelWebsiteLauncher(channel),
+      websiteLauncher: EffectWebsiteLauncher(
+        EffectExecutor(FrbEffectCore(), MacosCapabilities()),
+      ),
       clipboard: clipboard,
       vaultNavigationStore: metadata,
       entryMetadataStore: metadata,

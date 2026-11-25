@@ -58,7 +58,7 @@ abstract final class PlatformErrorText {
 
   static const _byReason = <String, Map<String, String>>{
     'website': {
-      'invalidAddress': '请先填写完整有效的 http:// 或 https:// 网址',
+      'invalidAddress': '请重新选择条目，并确认网址是无登录凭据的 http:// 或 https:// 地址',
       'stale': '密码库已锁定或条目已改变，请重新打开条目',
       'launchFailed': '无法打开网址，请检查默认浏览器设置后重试',
     },

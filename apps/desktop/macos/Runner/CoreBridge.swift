@@ -475,7 +475,7 @@ class CoreBridge {
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
-        capabilities = NativePlatformCapabilities(messenger: messenger, clipboard: clipboard)
+        capabilities = NativePlatformCapabilities(messenger: messenger, clipboard: clipboard, opener: websiteOpener)
         systemLockChannel.setStreamHandler(systemLockStream)
         unsubscribeApplicationEvents = applicationEvents.subscribe { [weak self] event in
             guard let self, !self.disposalStarted else { return }

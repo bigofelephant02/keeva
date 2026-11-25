@@ -388,6 +388,10 @@ pub fn register_product_flows(runtime: &mut EffectRuntime) {
         "clipboardExpiry",
         crate::clipboard_expiry::ExpiryFlow::boxed,
     );
+    runtime.register(
+        "openEntryWebsite",
+        crate::typed_website::OpenWebsiteFlow::boxed,
+    );
 }
 
 fn runtime() -> &'static std::sync::Mutex<EffectRuntime> {

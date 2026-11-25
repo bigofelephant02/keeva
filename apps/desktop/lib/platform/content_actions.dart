@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import '../application/picker_prompts.dart';
+import 'capabilities.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
 abstract interface class SensitiveClipboard {
@@ -29,45 +30,41 @@ void requireClipboardWithdrawal(Object? reply) {
   }
 }
 
-/// The platform consumes a one-use Rust authority. The opening handoff carries no URL through Dart.
+/// Opens an entry's address. Rust validates the entry and reads the address;
+/// the platform only runs the openUrl capability (effect instruction).
 abstract interface class EntryWebsiteLauncher {
-  Future<bool> open({
+  /// Returns null when opened, otherwise Rust's failure reason.
+  Future<String?> open({
     required int host,
     required int handle,
     required int epoch,
-    required int ticket,
+    required String entryId,
+    required int revision,
   });
 }
 
-class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
-  const ChannelWebsiteLauncher(this.channel);
-  final MethodChannel channel;
+class EffectWebsiteLauncher implements EntryWebsiteLauncher {
+  const EffectWebsiteLauncher(this.effects);
+  final EffectExecutor effects;
   @override
-  Future<bool> open({
+  Future<String?> open({
     required int host,
     required int handle,
     required int epoch,
-    required int ticket,
+    required String entryId,
+    required int revision,
   }) async {
-    final Object? opened;
-    try {
-      opened = await channel.invokeMethod<Object>('openPreparedWebsite', {
-        'host': host,
-        'handle': handle,
-        'epoch': epoch,
-        'ticket': ticket,
-      });
-    } on MissingPluginException {
-      // TODO: Register the one-use website launcher on newly supported hosts.
-      throw UnimplementedError('Website launcher is not registered for this host');
-    }
-    if (opened is! bool) {
-      throw PlatformException(
-        code: 'website_invalid_reply',
-        message: '无法确认网址是否已打开，请先查看浏览器。',
-      );
-    }
-    return opened;
+    final step = await effects.submit('openEntryWebsite', {
+      'host': host,
+      'session': handle,
+      'epoch': epoch,
+      'id': entryId,
+      'revision': revision,
+    });
+    final value = step['value'];
+    if (value is Map && value['opened'] == true) return null;
+    final failure = value is Map ? value['failure'] : null;
+    return failure is String ? failure : 'launchFailed';
   }
 }
 
