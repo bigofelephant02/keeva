@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/guides/architecture-boundaries.md", "reason": "平台原子能力清单、禁用词、效果指令方向"}
+{"file": ".trellis/spec/vault_native/backend/index.md", "reason": "FRB/C ABI 桥接与 effect.rs 约束"}
+{"file": ".trellis/spec/vault_application/backend/index.md", "reason": "业务流程与撤销归属"}
+{"file": ".trellis/spec/desktop/frontend/index.md", "reason": "Dart platform/ 薄代理约束"}
+{"file": "config/first-principle-platform-ports.toml", "reason": "端口配置"}

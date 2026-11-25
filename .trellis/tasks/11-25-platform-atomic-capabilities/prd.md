@@ -2,7 +2,7 @@
 
 ## Goal
 
-平台层（Swift Runner + Dart `lib/platform/`）只提供依赖操作系统的原子能力；业务编排、epoch/generation 判定、应用数据与策略全部归 Rust core，文案与展示状态归 UI。用户价值：换 UI 不重写业务；加 Windows/Linux 只实现能力清单，不复制产品流程（AGENTS.md 第一原则及 2026-11-14 可替换性要求）。
+平台层（Swift Runner + Dart `lib/platform/`）只提供依赖操作系统的原子能力；业务编排、epoch/generation 判定、应用数据与策略全部归 Rust core，文案与展示状态归 UI。用户价值：换 UI 不重写业务；加 Windows/Linux 只实现能力清单，不复制产品流程（见 [架构边界](../../spec/guides/architecture-boundaries.md)）。
 
 ## Background（已确认事实，来自只读扫描）
 
@@ -48,10 +48,10 @@
 
 ## Acceptance Criteria
 
-- [ ] AC1（R1）文档含能力清单与禁用词/禁用状态表。
-- [ ] AC2（R2）Swift Runner 与 Dart `lib/platform/` 中方法名、参数、存储字段不出现禁用词（可脚本 grep 检查）。
+- [x] AC1（R1）文档含能力清单与禁用词/禁用状态表（已在 architecture-boundaries.md 落地）。
+- [ ] AC2（R2）Swift Runner 与 Dart `lib/platform/` 中方法名、参数、存储字段不出现禁用词（按 [测试规则](../../spec/guides/testing-rules.md) §6，静态检查暂由代码审查把关）。
 - [ ] AC3（R3）平台层不再调用 `kl_scoped_*` 编排接口、不比较 epoch/generation。
-- [ ] AC4（R2/R6）每项原子能力有合约测试；新增平台仅需实现清单。
+- [ ] AC4（R2/R6）每项原子能力有合约测试（Rust，`crates/vault_platform_contract`，见测试规则 §6）；新增平台仅需实现清单。
 - [ ] AC5 沿调用链回答"换 UI 是否重写业务"与"加平台是否复制流程"，两者均为否。
 - [ ] AC6 ABI 变更同步 C header、Swift harness、错误映射与生命周期合同；lock/shutdown 后在途结果仍服从 epoch 撤销（判定在 Rust）。
 
