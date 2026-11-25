@@ -4,7 +4,8 @@ use crate::api::{
     BridgeBackupLocationResult as Outcome, BridgeBackupLocationWarning as Warning,
 };
 use std::future::Future;
-use std::sync::Mutex;
+use std::sync::{Mutex, Weak};
+use crate::backup_location::SelectionState;
 
 use crate::api::{BridgeAppPreferences, BridgePreferenceWriteIdentity, BridgeReadError};
 
@@ -23,7 +24,7 @@ struct PreferenceWindow {
 
 struct BackupLocationOperation {
     id: String,
-    selection: usize,
+    selection: Weak<SelectionState>,
     ticket: Option<u64>,
     committed_generation: Option<u64>,
 }
@@ -37,16 +38,27 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
     let retired = {
         let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
         let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
-        if visible && !matches {
+        if visible == matches {
+            return Ok(());
+        }
+        if let Some(write) = window.as_ref().and_then(|window| window.backup_location.as_ref())
+            && let Some(ticket) = write.ticket
+            && let Some(selection) = write.selection.upgrade()
+        {
+            // Keep admission serialized until the exact reservation is retired.
+            match selection.transition(3, ticket, 0) {
+                Ok(_) | Err(crate::Status::StaleEpoch) => {}
+                Err(_) => return Err(BridgeReadError::Internal),
+            }
+        }
+        if visible {
             window.replace(PreferenceWindow {
                 presentation: presentation.into(),
                 pending: None,
                 backup_location: None,
             })
-        } else if !visible && matches {
-            window.take()
         } else {
-            None
+            window.take()
         }
     };
     #[cfg(any(
@@ -80,7 +92,7 @@ pub(crate) fn with_live_window<T>(
 pub(crate) fn begin_backup_location_write(
     presentation: &str,
     operation: &str,
-    selection: usize,
+    selection: Weak<SelectionState>,
     reserve: impl FnOnce() -> Result<u64, crate::Status>,
 ) -> Result<u64, crate::Status> {
     use crate::Status;
@@ -120,7 +132,7 @@ pub(crate) fn commit_backup_location_write(
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
     let write = window.as_mut().filter(|window| window.presentation == presentation)
         .and_then(|window| window.backup_location.as_mut())
-        .filter(|write| write.id == operation && write.selection == selection)
+        .filter(|write| write.id == operation && write.selection.as_ptr() as usize == selection)
         .ok_or(Status::StaleEpoch)?;
     if write.committed_generation == Some(generation) {
         return Err(Status::Conflict);
@@ -145,7 +157,7 @@ pub(crate) fn cancel_backup_location_write(
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
     if let Some(window) = window.as_mut()
         && let Some(write) = window.backup_location.as_mut()
-        && write.selection == selection
+        && write.selection.as_ptr() as usize == selection
         && write.ticket == Some(ticket)
     {
         if window.presentation != presentation {
@@ -429,12 +441,16 @@ mod tests {
             operation: "closed-before-save".into(),
         };
         preference_window("window", true).unwrap();
-        let reservation = begin_backup_location_write("window", "backup", 1, || Ok(42)).unwrap();
+        let backup = std::sync::Arc::new(SelectionState::new());
+        begin_backup_location_write("window", "backup", std::sync::Arc::downgrade(&backup), ||
+            backup.reserve_change(|_| Ok(()))).unwrap();
         assert!(matches!(
             begin_preference_write(&identity, &expected),
             Err(BridgeReadError::Conflict)
         ));
-        cancel_backup_location_write("window", reservation, 1, || Ok(())).unwrap();
+        preference_window("window", false).unwrap();
+        assert!(backup.can_change());
+        preference_window("window", true).unwrap();
         let write = begin_preference_write(&identity, &expected).unwrap();
         let overlapping = BridgePreferenceWriteIdentity {
             presentation: "window".into(),

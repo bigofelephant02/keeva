@@ -349,6 +349,8 @@ uint32_t kl_backup_settings_finish_change(void *state, uint64_t ticket,
  * readback to adopt the exact durable reference and publish a fresh generation.
  * A failed readback keeps the selection unavailable and is safe to retry. */
 typedef uint32_t (*KlBackupSelectionReadback)(void *context, bool initial_import);
+/* A successful settings reservation is also retired when its window closes
+ * or is replaced. Disposing the selection invalidates its borrowed state. */
 uint32_t kl_backup_settings_begin(void *state, const uint8_t *presentation, size_t length,
     const uint8_t *operation, size_t operation_len, KlBackupSelectionReadback readback,
     void *context, uint64_t *ticket);

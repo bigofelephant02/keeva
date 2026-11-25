@@ -242,7 +242,10 @@ struct BackupLocationSmoke {
                 try selection.choose(external, ticket: ticket, settings: (presentation, operation))
                 try check((try? receiptLength(ticket)) == operation.utf8.count)
                 try check((try? receiptLength(ticket + 1)) == 0)
+                _ = try selection.beginChange(settings: (presentation, "dismissed-change"))
+                try check(!selection.canChange)
                 try check(kl_preferences_window_visibility(id.baseAddress, id.count, 0) == KL_OK)
+                try check(selection.canChange)
                 try check((try? receiptLength(ticket)) == 0)
             }
         }

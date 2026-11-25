@@ -393,15 +393,22 @@ pub unsafe extern "C" fn kl_backup_settings_begin(
     ticket: *mut u64,
 ) -> u32 {
     guard(|| {
-        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
-            .ok_or(Status::InvalidArgument)?;
+        let state = state.cast::<backup_location::SelectionState>();
+        if state.is_null() {
+            return Err(Status::InvalidArgument);
+        }
         let presentation = unsafe { settings_identity(presentation, length)? };
         let operation = unsafe { settings_identity(operation, operation_len)? };
         let readback = readback.ok_or(Status::InvalidArgument)?;
         if ticket.is_null() {
             return Err(Status::InvalidArgument);
         }
-        let reserved = settings_flow::begin_backup_location_write(presentation, operation, std::ptr::from_ref(state) as usize, || {
+        // The C handle owns one strong reference for the duration of this call.
+        let state = unsafe {
+            Arc::increment_strong_count(state);
+            Arc::from_raw(state)
+        };
+        let reserved = settings_flow::begin_backup_location_write(presentation, operation, Arc::downgrade(&state), || {
             state.reserve_change(|initial| match unsafe { readback(context, initial) } {
                 0 => Ok(()),
                 _ => Err(Status::CommitUncertain),
@@ -556,7 +563,7 @@ pub unsafe extern "C" fn kl_backup_selection_create(out: *mut *mut std::ffi::c_v
             return Err(Status::InvalidArgument);
         }
         unsafe {
-            out.write(Box::into_raw(Box::new(backup_location::SelectionState::new())).cast())
+            out.write(Arc::into_raw(Arc::new(backup_location::SelectionState::new())).cast_mut().cast())
         };
         Ok(())
     })
@@ -567,7 +574,7 @@ pub unsafe extern "C" fn kl_backup_selection_create(out: *mut *mut std::ffi::c_v
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_selection_dispose(state: *mut std::ffi::c_void) {
     if !state.is_null() {
-        drop(unsafe { Box::from_raw(state.cast::<backup_location::SelectionState>()) });
+        drop(unsafe { Arc::from_raw(state.cast::<backup_location::SelectionState>()) });
     }
 }
 

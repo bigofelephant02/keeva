@@ -94,8 +94,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   deinit {
-    _ = updatePreferenceWindow(visible: false)
-    cancelBackupLocationPicker()
+    retireSettingsPresentation()
     channel.setMethodCallHandler(nil)
     engine.shutDownEngine()
   }
@@ -147,6 +146,15 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
+    }
+  }
+
+  private func retireSettingsPresentation() {
+    if updatePreferenceWindow(visible: false) {
+      backupLocationTicket = nil
+      backupDirectoryPicker.cancel()
+    } else {
+      cancelBackupLocationPicker()
     }
   }
 
@@ -292,8 +300,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
-    _ = updatePreferenceWindow(visible: false)
-    cancelBackupLocationPicker()
+    retireSettingsPresentation()
   }
 
   func windowDidBecomeKey(_ notification: Notification) {
