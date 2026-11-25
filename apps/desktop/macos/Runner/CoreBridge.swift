@@ -507,10 +507,10 @@ class CoreBridge {
 
     private func checkSessionStatus() {
         guard let token = activeSession else { return }
-        var status = KlSessionStatus()
-        guard kl_session_status(host, token.handle, &status) == KL_OK, status.unlocked == 1, status.epoch == token.epoch else {
-            systemLock(); return
-        }
+        var attempted = false
+        let status = kl_scoped_reconcile_window_session(host, token, Self.lockEffect,
+            Unmanaged.passUnretained(self).toOpaque(), &attempted)
+        if attempted { systemLockStream.receipts.record(confirmed: status == KL_OK) }
     }
     private static func checkSavedLocation(_ local: NativeLocalWriteBinding, host: UInt64,
                                           handle: UInt64, epoch: UInt64, revision: UInt64) throws {

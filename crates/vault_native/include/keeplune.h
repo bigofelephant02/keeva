@@ -222,6 +222,10 @@ uint32_t kl_scoped_authority_release_status(uint32_t status);
 uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t current,
     KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
+/* Report whether retirement was attempted for a stale rendered token.
+ * Effects and context follow the same synchronous contract as window lock. */
+uint32_t kl_scoped_reconcile_window_session(uint64_t host, KlSessionToken rendered,
+    KlWindowLockEffect effect, void *context, bool *attempted);
 /* Gate installation of session grants on confirmed prior withdrawal. */
 uint32_t kl_scoped_session_admission(uint64_t host);
 /* Observed is the native fact that this exact session owns the active view.

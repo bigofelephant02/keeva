@@ -532,6 +532,36 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
     .unwrap_or(Status::Internal as u32)
 }
 
+/// Reconcile the session rendered by a window with the authoritative session.
+///
+/// # Safety
+/// The callback follows the owner-thread contract of kl_scoped_window_lock.
+/// attempted points to writable, nonaliasing Boolean storage.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_scoped_reconcile_window_session(
+    host: u64,
+    rendered: KlSessionToken,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+    attempted: *mut bool,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        if attempted.is_null() || effect.is_none() {
+            return Status::InvalidArgument as u32;
+        }
+        unsafe { attempted.write(false) };
+        let live = hosts().get(host).and_then(|owner| owner.status(rendered.handle));
+        if live.is_ok_and(|session| session.unlocked && session.epoch == rendered.epoch) {
+            return Status::Ok as u32;
+        }
+        unsafe {
+            attempted.write(true);
+            kl_scoped_window_lock(host, true, effect, context)
+        }
+    })
+    .unwrap_or(Status::Internal as u32)
+}
+
 /// Combine a primary outcome with two already attempted resource withdrawals.
 /// An unconfirmed cleanup takes precedence even if the primary operation failed.
 fn finish_selection(ticket: u64, result: u32, mut release: impl FnMut(AccessStep) -> u32) -> u32 {

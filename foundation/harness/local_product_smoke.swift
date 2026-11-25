@@ -96,8 +96,12 @@ private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
     var status = KlSessionStatus()
     try check(kl_session_status(owner, first.handle, &status) == KL_OK && status.unlocked == 1)
     var lock = LockWitness(host: owner, session: first.handle)
-    try check(kl_scoped_window_lock(owner, true, observeLock, &lock) == KL_INTERNAL)
-    try check(lock.revokedBeforeCleanup && lock.hidAfterFailure)
+    var attempted = true
+    try check(kl_scoped_reconcile_window_session(owner, first, observeLock, &lock, &attempted) == KL_OK)
+    try check(!attempted && !lock.revokedBeforeCleanup && !lock.hidAfterFailure)
+    let stale = KlSessionToken(handle: first.handle, epoch: first.epoch + 1)
+    try check(kl_scoped_reconcile_window_session(owner, stale, observeLock, &lock, &attempted) == KL_INTERNAL)
+    try check(attempted && lock.revokedBeforeCleanup && lock.hidAfterFailure)
 
     let second = try unlock(owner, selected, 0, editable: false)
     var departure = LockWitness(host: owner, session: second.handle)
