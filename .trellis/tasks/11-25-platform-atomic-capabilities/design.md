@@ -98,3 +98,5 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
   - 应用数据（paneWidths、navigation、recent、metadataDirectory）：迁移逻辑已在 Rust（pane_widths.rs、recent_vaults.rs、workspace_metadata），平台只读旧文件原始字节，无需改动；旧版本数据全部迁完后再删读取入口。
   - commandIsEnabled、requestClose、requestEntryCommand、设置/备份流程编排：依赖效果运行时接入真实流程，并入阶段 4。
   - 剪贴板计时：**待用户决定**。Swift 用 common-mode Timer 是为了模态对话框期间仍能到期清除；改由 Rust 计时并经效果指令清除，在模态期间可能延迟清除敏感内容。
+- 违规复核（2026-11-25 第 6 轮）：`kl_scoped_*` 调用 26 处（CoreBridge 23，三个 *ScopeBinding 各 1）；epoch/generation 比较 61 处（基线 65）。其中 FileAccess.swift 8 处、WriteDirectoryAccess.swift 9 处是平台对**自身系统句柄**（grant.generation）的校验，属于“只持有系统句柄”的允许范围，不计违规。实际违规集中在 CoreBridge（23 调用、35 比较），即阶段 4 的范围。
+- 4.1 回调步骤分析：ReadLocation/StoreLocation/AttachAuth 背后的业务数据已经交给 Rust（kl_source_locations、kl_resolve_source_identity、kl_quick_source_bind_platform），平台只提供 fd 目录读写。迁移的实质是把回调方向反转为效果指令，并把 openCandidate/selectionID/generation/activeSession 移入 Rust；特征测试见 scoped_source_handoff::tests（5 项）。
