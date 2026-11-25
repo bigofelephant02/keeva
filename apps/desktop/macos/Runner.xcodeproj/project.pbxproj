@@ -30,7 +30,6 @@
         A058B1500000000000000001 /* OutputScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A058B1500000000000000002 /* OutputScopeBinding.swift */; };
 		A054B1400000000000000001 /* RestoreScopeBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A054B1400000000000000002 /* RestoreScopeBinding.swift */; };
 		A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A042B1200000000000000002 /* EntryMetadataStore.swift */; };
-		A040B1100000000000000001 /* WebsiteLaunchBinding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A040B1100000000000000002 /* WebsiteLaunchBinding.swift */; };
 		AD0000000000000000000009 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0000000000000000000009 /* AppPreferences.swift */; };
 		AD000000000000000000000A /* ProtectedClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000A /* ProtectedClipboard.swift */; };
 		AD000000000000000000000B /* SystemLockEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC000000000000000000000B /* SystemLockEvents.swift */; };
@@ -90,7 +89,6 @@
         A058B1500000000000000002 /* OutputScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OutputScopeBinding.swift; path = "../../../native/apple/OutputScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A054B1400000000000000002 /* RestoreScopeBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RestoreScopeBinding.swift; path = "../../../native/apple/RestoreScopeBinding.swift"; sourceTree = SOURCE_ROOT; };
 		A042B1200000000000000002 /* EntryMetadataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EntryMetadataStore.swift; path = "../../../native/apple/EntryMetadataStore.swift"; sourceTree = SOURCE_ROOT; };
-		A040B1100000000000000002 /* WebsiteLaunchBinding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WebsiteLaunchBinding.swift; path = "../../../native/apple/WebsiteLaunchBinding.swift"; sourceTree = SOURCE_ROOT; };
 		AC0000000000000000000009 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppPreferences.swift; path = "../../../native/apple/AppPreferences.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000A /* ProtectedClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedClipboard.swift; path = "../../../native/apple/ProtectedClipboard.swift"; sourceTree = SOURCE_ROOT; };
 		AC000000000000000000000B /* SystemLockEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SystemLockEvents.swift; path = "../../../native/apple/SystemLockEvents.swift"; sourceTree = SOURCE_ROOT; };
@@ -368,7 +366,6 @@
 				AD000000000000000000000B /* SystemLockEvents.swift in Sources */,
 				AD000000000000000000000C /* WebsiteLink.swift in Sources */,
 				A042B1200000000000000001 /* EntryMetadataStore.swift in Sources */,
-				A040B1100000000000000001 /* WebsiteLaunchBinding.swift in Sources */,
 				AD000000000000000000000E /* NativeSecureInput.swift in Sources */,
 				AD000000000000000000000F /* SecureInputLifecycle.swift in Sources */,
 				AD0000000000000000000002 /* ReadSourceBinding.swift in Sources */,

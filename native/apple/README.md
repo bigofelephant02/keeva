@@ -12,7 +12,6 @@
 | [RecoveryWorkspace.swift](RecoveryWorkspace.swift)、[RecoveryReadScopeBinding.swift](RecoveryReadScopeBinding.swift)、[RestoreScopeBinding.swift](RestoreScopeBinding.swift) | 恢复工作区与对应文件作用域 |
 | [OutputScopeBinding.swift](OutputScopeBinding.swift) | 输出目标的文件作用域 |
 | [ProtectedClipboard.swift](ProtectedClipboard.swift) | 系统剪贴板读写、所有权检查与清理执行 |
-| [WebsiteLaunchBinding.swift](WebsiteLaunchBinding.swift) | 系统浏览器调用的能力交接 |
 | [SystemLockEvents.swift](SystemLockEvents.swift)、[SecureInputLifecycle.swift](SecureInputLifecycle.swift) | 系统事件及安全输入资源生命周期 |
 | [BiometricKeyStore.swift](BiometricKeyStore.swift)、[BiometricKeyStoreBridge.swift](BiometricKeyStoreBridge.swift) | 系统生物识别与安全凭据存取 |
 

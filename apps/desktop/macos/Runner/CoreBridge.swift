@@ -681,9 +681,6 @@ class CoreBridge {
 
     /// Structured facts only; Flutter maps code + reason to user text.
     private func failure(_ error: Error) -> FlutterError {
-        if let error = error as? NativeWebsiteFailure {
-            return FlutterError(code: "website", message: nil, details: ["reason": String(describing: error)])
-        }
         if let e = error as? NativeCoreFailure {
             return FlutterError(code: "core_\(e.status)", message: nil, details: nil)
         }
@@ -2045,23 +2042,6 @@ class CoreBridge {
         case "clearSensitiveClipboard":
             revokePrivacyContext()
             result(clearClipboard())
-        case "openPreparedWebsite":
-            guard Set(args.keys) == Set(["host", "handle", "epoch", "ticket"]),
-                  args["host"] as? UInt64 == host,
-                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let launchToken = args["ticket"] as? UInt64, launchToken != 0 else {
-                result(failure(NativeWebsiteFailure.stale)); return
-            }
-            let token = KlSessionToken(handle: handle, epoch: epoch)
-            let started = generation
-            do {
-                try NativeWebsiteLaunchBinding.consume(host: host, token: token, launchToken: launchToken,
-                    // TODO(阶段 4.1): window generation moves into Rust with selection.
-                    isCurrent: { _ in
-                        self.isCurrentWork(started) && self.presents(handle, epoch)
-                    }, launch: websiteOpener.open)
-                result(true)
-            } catch { result(failure(error)) }
         case "stageAttachment": stageAttachment(args, result)
         case "prepareAttachmentExportScope": prepareAttachmentExportScope(args, result)
         case "closeAttachmentExportScope":

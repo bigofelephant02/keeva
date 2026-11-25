@@ -46,7 +46,6 @@ pub(super) fn invalidate_hosts() {
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::protected_keychain::workspace::clear(None, None);
     crate::typed_unlock::attempts::clear(None);
-    crate::typed_website::clear_host(None);
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::local::drain();
     for host in drained {

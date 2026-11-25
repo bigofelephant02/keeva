@@ -182,8 +182,6 @@ func run() throws {
     var host: UInt64 = 0
     try expect(kl_host_create(&host), Int(KL_OK), "create host")
     defer { _ = kl_host_destroy(host) }
-    try expect(kl_website_consume(host, KlSessionToken(handle: 0, epoch: 0), 0, nil, nil),
-               Int(KL_INVALID_ARGUMENT), "website callback/authority contract")
 
     func unlock(_ passwordText: String) -> (UInt32, KlSessionToken) {
         let password = Array(passwordText.utf8)

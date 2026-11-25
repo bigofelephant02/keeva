@@ -40,7 +40,7 @@ secure_input = [
   "insertBacktab:", "cancelOperation:",
 ]
 os_content = [
-  "openPreparedWebsite", "pasteTotpQrImage", "selectTotpQrImage",
+  "pasteTotpQrImage", "selectTotpQrImage",
   "started", "cancelled", "image", "invalidImage",
 ]
 private_storage_and_legacy_reads = [

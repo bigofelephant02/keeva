@@ -38,20 +38,6 @@ enum {
 enum { KL_CREDENTIAL_PASSWORD = 1, KL_CREDENTIAL_KEY_FILE = 2 };
 
 typedef struct { uint64_t handle; uint64_t epoch; } KlSessionToken;
-/* One-shot capability from typed prepare_entry_website. At most one pending
- * ticket per host; a later prepare replaces it. lock/close/destroy revoke it.
- * Caller runs this bounded field handoff on the OS launch thread (no crypto/IO).
- * Callback runs synchronously at most once, with borrowed UTF-8 <=8192 bytes;
- * do not retain its pointer or unwind. Rust zeroizes bytes after callback return.
- * Callback may re-enter this ABI (no ticket/Core lock is held); it must perform
- * platform generation/session/revision checks immediately before OS launch.
- * Return KL_OK or a documented status; unknown callback status becomes INTERNAL.
- * Ticket is consumed even when callback or authoritative revalidation fails.
- * A mismatching/replayed ticket cannot consume a newer replacement. */
-typedef uint32_t (*KlWebsiteConsumer)(void *context, const uint8_t *value,
-                                    size_t length, uint64_t revision);
-uint32_t kl_website_consume(uint64_t host, KlSessionToken token, uint64_t launch_token,
-                            KlWebsiteConsumer consumer, void *context);
 #ifdef __APPLE__
 /* One opaque context per authenticated Chrome connection. Calls are serialized;
  * close consumes it after the last call. A zero token means no active session.

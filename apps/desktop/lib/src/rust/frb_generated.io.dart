@@ -1576,9 +1576,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BridgeVaultUnlock dco_decode_bridge_vault_unlock(dynamic raw);
 
   @protected
-  BridgeWebsiteLaunch dco_decode_bridge_website_launch(dynamic raw);
-
-  @protected
   BridgeWindowLockEvent dco_decode_bridge_window_lock_event(dynamic raw);
 
   @protected
@@ -3363,11 +3360,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BridgeVaultUnlock sse_decode_bridge_vault_unlock(
-    SseDeserializer deserializer,
-  );
-
-  @protected
-  BridgeWebsiteLaunch sse_decode_bridge_website_launch(
     SseDeserializer deserializer,
   );
 
@@ -5960,12 +5952,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_bridge_vault_unlock(
     BridgeVaultUnlock self,
-    SseSerializer serializer,
-  );
-
-  @protected
-  void sse_encode_bridge_website_launch(
-    BridgeWebsiteLaunch self,
     SseSerializer serializer,
   );
 

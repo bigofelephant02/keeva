@@ -162,39 +162,6 @@ fn host(handle: u64) -> Result<Arc<CoreHost>, Status> {
     hosts().get(handle).map_err(Status::from)
 }
 
-/// Consume a one-shot website capability. The callback receives borrowed UTF-8
-/// bytes for this call only and must not unwind or retain the pointer.
-/// # Safety
-/// `consumer` must be a valid synchronous callback; `context` must satisfy its
-/// own contract. No output pointer escapes the callback lifetime.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_website_consume(
-    host_handle: u64,
-    token: KlSessionToken,
-    launch_token: u64,
-    consumer: Option<typed_website::Consumer>,
-    context: *mut std::ffi::c_void,
-) -> u32 {
-    guard(|| {
-        let consumer = consumer.ok_or(Status::InvalidArgument)?;
-        if launch_token == 0 {
-            return Err(Status::InvalidArgument);
-        }
-        unsafe {
-            typed_website::consume(
-                host_handle,
-                SessionToken {
-                    handle: token.handle,
-                    epoch: token.epoch,
-                },
-                launch_token,
-                consumer,
-                context,
-            )
-        }
-    })
-}
-
 /// # Safety
 /// A nonempty input must reference readable initialized memory for the duration of the call.
 unsafe fn bytes<'a>(pointer: *const u8, length: usize, maximum: usize) -> Result<&'a [u8], Status> {
@@ -968,7 +935,6 @@ fn retire_host_capabilities(handle: u64) {
     typed_quick::clear(Some(handle), None);
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     protected_keychain::workspace::clear(Some(handle), None);
-    typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
@@ -1028,7 +994,6 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
         typed_quick::clear(Some(handle), None);
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         protected_keychain::workspace::clear(Some(handle), None);
-        typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
         result
     })
@@ -1053,7 +1018,6 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
     protected_keychain::registration::clear(Some(handle), None, false);
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     typed_quick::clear(Some(handle), None);
-    typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
     result
 }
@@ -1220,7 +1184,6 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
         typed_quick::clear(Some(host_handle), Some(source));
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         protected_keychain::workspace::clear(Some(host_handle), Some(source));
-        typed_website::clear_host(Some(host_handle));
         typed_unlock::attempts::clear_source(host_handle, source);
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         {
@@ -1230,7 +1193,6 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                     .map_err(Status::from);
                 local::clear_staged_host(Some(host_handle));
                 local::clear_source_registrations(Some(host_handle));
-                typed_website::clear_host(Some(host_handle));
                 typed_unlock::attempts::clear_source(host_handle, source);
                 result
             })
@@ -1240,7 +1202,6 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
             let result = host(host_handle)?
                 .source_revoke(source)
                 .map_err(Status::from);
-            typed_website::clear_host(Some(host_handle));
             typed_unlock::attempts::clear_source(host_handle, source);
             result
         }
@@ -1509,7 +1470,6 @@ pub unsafe extern "C" fn kl_session_lock(
         unsafe {
             out_status.write(KlSessionStatus::default());
         }
-        typed_website::clear_session(host_handle, session);
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         let status = local::attachment_lifecycle(|| {
             let result = host(host_handle)?.lock(session).map_err(Status::from);
@@ -1520,7 +1480,6 @@ pub unsafe extern "C" fn kl_session_lock(
         #[cfg(not(all(target_os = "macos", feature = "local-product")))]
         let status = host(host_handle)?.lock(session).map_err(Status::from)?;
         attachment_handoff::revoke(host_handle, Some((session, None)));
-        typed_website::clear_session(host_handle, session);
         unsafe {
             out_status.write(KlSessionStatus {
                 epoch: status.epoch,
@@ -1535,7 +1494,6 @@ pub unsafe extern "C" fn kl_session_lock(
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
     guard(|| {
-        typed_website::clear_session(host_handle, session);
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
@@ -1543,7 +1501,6 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
                 attachment_handoff::revoke(host_handle, Some((session, None)));
                 local::clear_staged_session(host_handle, session);
                 local::clear_source_registrations(Some(host_handle));
-                typed_website::clear_session(host_handle, session);
                 result
             })
         }
@@ -1551,7 +1508,6 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
         {
             let result = host(host_handle)?.close(session).map_err(Status::from);
             attachment_handoff::revoke(host_handle, Some((session, None)));
-            typed_website::clear_session(host_handle, session);
             result
         }
     })
@@ -1572,7 +1528,6 @@ fn close_session_token_in(
     let close = || {
         host.close_token(token)?;
         attachment_handoff::revoke(host_handle, Some((token.handle, Some(token.epoch))));
-        typed_website::clear_session(host_handle, token.handle);
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         local::clear_staged_session(host_handle, token.handle);
         Ok(())
