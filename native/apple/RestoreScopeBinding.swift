@@ -80,9 +80,11 @@ final class NativeRestoreScopeRegistration: @unchecked Sendable {
             recoveryAccess: provider.recoveryAccess, recovery: provider.recovery)
     }
 
-    func adoptRecovery(token: KlSessionToken, writer: UInt64, authority: UInt64) throws -> NativeLocalWriteBinding {
+    func installPendingWriter(token: KlSessionToken, writer: UInt64, authority: UInt64) throws -> NativeLocalWriteBinding {
         try requireOpen()
-        // Install observers while Rust still owns the exact restored receipt.
+        let status = kl_restore_scope_unlock_check(host, source, registration, token, writer, authority)
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        // Rust retains the pending receipt while native observers are installed.
         let candidate = try makeCandidate(token: token, writer: writer, authority: authority, previous: nil)
         candidate.claimEditingOwnership()
         return candidate

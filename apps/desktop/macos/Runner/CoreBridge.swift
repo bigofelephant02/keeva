@@ -2112,49 +2112,38 @@ class CoreBridge {
             let token = KlSessionToken(handle: handle, epoch: epoch)
             guard let choice = unlockFileScope, choice.ticket == ticket, choice.selection == selection,
                   choice.source == source, choice.generation == generation else { result(false); return }
-            if !choice.requiresWrite {
-                let response: Any
-                do {
-                    // Rust supplies a writer receipt only when this handoff needs
-                    // a native write binding. Match it to the exact owned resource.
-                    let candidate: NativeLocalWriteBinding?
-                    if let writer = args["writer"] as? UInt64 {
-                        guard let scope = choice.scope,
-                              args["registration"] as? UInt64 == scope.registration,
-                              let authority = args["authority"] as? UInt64,
-                              let owned = choice.candidate,
-                              owned.writerHandle == writer, owned.boundAuthority == authority,
-                              choice.token?.handle == handle, choice.token?.epoch == epoch else {
-                            throw FileAccessFailure.revoked
-                        }
-                        candidate = owned
-                    } else {
-                        guard choice.candidate == nil, args["registration"] == nil,
-                              args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
-                        candidate = nil
-                    }
-                    let publication = UnlockPayload(token: token, local: candidate)
-                    candidate?.claimEditingOwnership()
-                    try publishUnlocked(publication)
-                    response = true
-                } catch {
-                    response = failure(error)
+            guard let suppliedWriter = args["writer"] else {
+                guard !choice.requiresWrite, choice.candidate == nil,
+                      args["registration"] == nil, args["authority"] == nil else {
+                    result(failure(FileAccessFailure.revoked)); return
                 }
-                result(response)
+                do {
+                    try publishUnlocked(UnlockPayload(token: token, local: nil))
+                    result(true)
+                } catch { result(failure(error)) }
                 return
             }
-            // Install platform observers. Rust owns receipt acceptance and
-            // closes this scope after the shared handoff completes.
-            guard choice.canPublish, let restoreScope = choice.scope else {
-                result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
-            }
-            choice.canPublish = false
-            guard args["registration"] as? UInt64 == restoreScope.registration,
-                  restoreScope.host == host,
-                  let writer = args["writer"] as? UInt64, writer != 0,
+            guard let scope = choice.scope,
+                  args["registration"] as? UInt64 == scope.registration,
+                  scope.host == host,
+                  let writer = suppliedWriter as? UInt64, writer != 0,
                   let authority = args["authority"] as? UInt64, authority != 0 else {
-                result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
+                result(failure(FileAccessFailure.revoked)); return
             }
+            if let candidate = choice.candidate {
+                guard candidate.writerHandle == writer, candidate.boundAuthority == authority,
+                      choice.token?.handle == handle, choice.token?.epoch == epoch else {
+                    result(failure(FileAccessFailure.revoked)); return
+                }
+                do {
+                    candidate.claimEditingOwnership()
+                    try publishUnlocked(UnlockPayload(token: token, local: candidate))
+                    result(true)
+                } catch { result(failure(error)) }
+                return
+            }
+            guard choice.canPublish else { result(failure(FileAccessFailure.revoked)); return }
+            choice.canPublish = false
             work(result, publish: { payload in
                 guard let owned = payload as? UnlockPayload,
                       self.unlockFileScope === choice,
@@ -2164,12 +2153,12 @@ class CoreBridge {
                 try self.publishUnlocked(owned)
                 return true
             }) {
-                guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
+                guard Self.sessionIsCurrent(host: scope.host, handle: token.handle, epoch: token.epoch) else {
                     throw FileAccessFailure.revoked
                 }
-                let local = try restoreScope.adoptRecovery(token: token, writer: writer, authority: authority)
+                let local = try scope.installPendingWriter(token: token, writer: writer, authority: authority)
                 let owned = UnlockPayload(token: token, local: local)
-                guard Self.sessionIsCurrent(host: restoreScope.host, handle: token.handle, epoch: token.epoch) else {
+                guard Self.sessionIsCurrent(host: scope.host, handle: token.handle, epoch: token.epoch) else {
                     throw FileAccessFailure.revoked
                 }
                 return owned

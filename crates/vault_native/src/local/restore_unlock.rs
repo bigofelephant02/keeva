@@ -409,19 +409,38 @@ fn claim_restore(
 /// Validate the pending receipt before invoking the platform. Ownership stays
 /// with the restore registration until the platform confirms resource setup.
 pub(crate) fn check_recovery_typed(value: &BridgeRecoveryUnlock) -> Result<(), Status> {
-    let reg = get(value.host, value.registration)?;
-    if reg.fence.source != value.source {
-        return Err(Status::InvalidHandle);
-    }
-    let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-    let identity = Identity {
+    check_pending_restore(value.host, value.source, value.registration, Identity {
         token: SessionToken { handle: value.session_handle, epoch: value.epoch },
         writer: value.writer,
         authority: value.authority,
-    };
+    })
+}
+
+fn check_pending_restore(owner: u64, source: u64, registration: u64, identity: Identity) -> Result<(), Status> {
+    let reg = get(owner, registration)?;
+    if reg.fence.source != source {
+        return Err(Status::InvalidHandle);
+    }
+    let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
     reg.pending_restore.check(&reg.fence.host, identity, |context| {
         check_receipt_context(&reg, identity.writer, context)
     })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_restore_scope_unlock_check(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    token: KlSessionToken,
+    writer: u64,
+    authority: u64,
+) -> u32 {
+    guard(|| check_pending_restore(owner, source, registration, Identity {
+        token: SessionToken { handle: token.handle, epoch: token.epoch },
+        writer,
+        authority,
+    }))
 }
 
 pub(crate) fn claim_recovery_typed(

@@ -54,6 +54,9 @@ private func observe(_ raw: UnsafeMutableRawPointer?, _ scope: KlLocalScope) -> 
             try check(kl_host_create(&host) == KL_OK)
             defer { _ = kl_host_destroy(host) }
             try check(kl_source_create(host, &source) == KL_OK)
+            try check(kl_restore_scope_unlock_check(
+                host, source, 0, KlSessionToken(), 0, 0
+            ) == KL_INVALID_HANDLE)
             var ticket = KlSourceReadTicket(), version: UInt64 = 0
             try check(kl_source_read_begin(host, source, &ticket) == KL_OK)
             let code = input.withUnsafeBytes { bytes in
