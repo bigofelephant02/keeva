@@ -25,5 +25,10 @@ abstract final class PickerPrompts {
     'message': '选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。',
     ..._saveFields,
   };
+  static const backupFolder = {
+    'title': '选择自动备份位置',
+    'message': '自动备份将保存在所选文件夹。现有备份会保留在原位置。',
+    'button': '使用此文件夹',
+  };
   static const totpQrImage = {'title': '选择验证码二维码图片', 'message': ''};
 }

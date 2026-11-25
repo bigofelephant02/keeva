@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import '../application/platform_error_text.dart';
+import '../application/picker_prompts.dart';
 
 abstract interface class SettingsWindowAccess {
   Future<Map<String, dynamic>> read();
@@ -85,6 +86,7 @@ class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   }) => _snapshot('chooseBackupLocation', {
     'presentation': presentation,
     'operation': operation,
+    'prompt': PickerPrompts.backupFolder,
   });
 
   @override

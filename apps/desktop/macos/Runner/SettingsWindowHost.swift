@@ -78,11 +78,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         main.requestQuickUnlockEvent(.change,
           arguments: ["action": action, "presentation": self.quickPresentationID], result: result)
       case "chooseBackupLocation", "useDefaultBackupLocation":
-        guard let operation = self.settingsOperation(call.arguments) else {
+        let choosing = call.method == "chooseBackupLocation"
+        let keys: Set<String> = choosing ? ["presentation", "operation", "prompt"] : ["presentation", "operation"]
+        guard let operation = self.settingsOperation(call.arguments, keys: keys) else {
           result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
-        self.changeBackupLocation(operation: operation,
-          useDefault: call.method == "useDefaultBackupLocation", result: result)
+        let prompt = NativePanelPrompt((call.arguments as? [String: Any])?["prompt"] as? [String: Any])
+        self.changeBackupLocation(operation: operation, useDefault: !choosing, prompt: prompt, result: result)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -173,7 +175,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func changeBackupLocation(
-    operation: String, useDefault: Bool, result: @escaping FlutterResult
+    operation: String, useDefault: Bool, prompt: NativePanelPrompt, result: @escaping FlutterResult
   ) {
     let presentation = quickPresentationID
     defer { publishSnapshot() }
@@ -197,17 +199,17 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       result(FlutterError(code: "backup_location_unavailable", message: nil, details: nil))
       return
     }
-    presentBackupLocationPicker(presentation: presentation, operation: operation, ticket: ticket, result: result)
+    presentBackupLocationPicker(presentation: presentation, operation: operation, ticket: ticket, prompt: prompt, result: result)
   }
 
   private func presentBackupLocationPicker(
-    presentation: String, operation: String, ticket: UInt64, result: @escaping FlutterResult
+    presentation: String, operation: String, ticket: UInt64, prompt: NativePanelPrompt, result: @escaping FlutterResult
   ) {
     backupLocationTicket = ticket
     let location = backupLocation.locationSnapshot()
     let initialURL = location.available
       ? URL(fileURLWithPath: location.path, isDirectory: true) : nil
-    backupDirectoryPicker.choose(in: window, initialURL: initialURL) { [weak self] selection in
+    backupDirectoryPicker.choose(in: window, initialURL: initialURL, prompt: prompt) { [weak self] selection in
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }

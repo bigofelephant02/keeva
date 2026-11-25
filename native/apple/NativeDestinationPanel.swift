@@ -104,7 +104,7 @@ struct NativeDestinationSelection {
 
 
 protocol BackupDirectoryPicking {
-    func choose(in window: NSWindow, initialURL: URL?,
+    func choose(in window: NSWindow, initialURL: URL?, prompt: NativePanelPrompt,
                 completion: @escaping (Result<URL?, FileAccessFailure>) -> Void)
     func cancel()
 }
@@ -112,15 +112,15 @@ protocol BackupDirectoryPicking {
 final class AppKitBackupDirectoryPicker: BackupDirectoryPicking {
     private var panel: NSOpenPanel?
 
-    func choose(in window: NSWindow, initialURL: URL?,
+    func choose(in window: NSWindow, initialURL: URL?, prompt: NativePanelPrompt,
                 completion: @escaping (Result<URL?, FileAccessFailure>) -> Void) {
         guard Thread.isMainThread else { completion(.failure(.revoked)); return }
         guard panel == nil else { completion(.failure(.conflict)); return }
         let picker = NSOpenPanel()
         panel = picker
-        picker.title = "选择自动备份位置"
-        picker.message = "自动备份将保存在所选文件夹。现有备份会保留在原位置。"
-        picker.prompt = "使用此文件夹"
+        picker.title = prompt.title
+        picker.message = prompt.message
+        if !prompt.button.isEmpty { picker.prompt = prompt.button }
         picker.canChooseDirectories = true
         picker.canChooseFiles = false
         picker.allowsMultipleSelection = false
