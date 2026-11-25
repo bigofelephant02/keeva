@@ -158,7 +158,15 @@ class CoreBridge {
     }
     private var unlockFileScope: UnlockFileScope?
     private var activeSession: KlSessionToken? {
-        didSet { browserSessions.publish(host: host, token: activeSession) }
+        didSet {
+            if activeSession == nil { _ = kl_window_session_clear(host) }
+            browserSessions.publish(host: host, token: activeSession)
+        }
+    }
+    /// Rust decides whether a request names the session this window presents.
+    private func presents(_ handle: UInt64?, _ epoch: UInt64?) -> Bool {
+        guard let handle, let epoch else { return false }
+        return kl_window_session_is(host, KlSessionToken(handle: handle, epoch: epoch)) == KL_OK
     }
     private var lastActivityReport: TimeInterval?
     private var unsubscribeApplicationEvents: (() -> Void)?
@@ -911,6 +919,7 @@ class CoreBridge {
     private func publishUnlocked(_ value: UnlockPayload) throws {
         try requireWithdrawal(kl_scoped_session_admission(host))
         guard attachmentSessionIsCurrent(value.token.handle, value.token.epoch) else { throw FileAccessFailure.revoked }
+        try requireWithdrawal(kl_window_session_adopt(host, value.token))
         local = value.local
         activeSession = value.token
         lastActivityReport = nil
@@ -1236,7 +1245,7 @@ class CoreBridge {
         var retiredIntent: LocationIntent?
         closeWithdrawal = { [weak self] in
             guard let self, self.isCurrentWork(started), self.locationIntent === intent,
-                  self.activeSession?.handle == handle, self.activeSession?.epoch == epoch else {
+                  self.presents(handle, epoch) else {
                 return false
             }
             let status = self.reset(UInt32(KL_DEPART_WINDOW_CLOSE))
@@ -1284,7 +1293,7 @@ class CoreBridge {
         if keys == Set(["selection", "host", "handle", "epoch"]) {
             guard args["host"] as? UInt64 == host,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
@@ -1788,7 +1797,7 @@ class CoreBridge {
             guard (handle != nil && epoch != nil) || (args["handle"] is NSNull && args["epoch"] is NSNull) else {
                 result(false); return
             }
-            let contextMatches = handle == activeSession?.handle && epoch == activeSession?.epoch
+            let contextMatches = presents(handle, epoch)
             var nextCommands = NativeCommandAvailability()
             let commandsAccepted = nextCommands.update(args["commandAvailability"],
                 documentEdited: activeSession != nil && edited,
@@ -1845,7 +1854,7 @@ class CoreBridge {
             guard args["host"] as? UInt64 == host, args["selection"] as? String == selectionID,
                   let sourceID, let handle = args["handle"] as? UInt64,
                   let epoch = args["epoch"] as? UInt64,
-                  let session = activeSession, session.handle == handle, session.epoch == epoch,
+                  presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
@@ -1893,14 +1902,14 @@ class CoreBridge {
             guard args["host"] as? UInt64 == host,
                   args["selection"] as? String == selectionID,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let sourceID, activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  let sourceID, presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil)); return
             }
             let selection = selectionID
             let isCurrent = {
                 self.selectionID == selection && self.sourceID == sourceID &&
-                self.activeSession?.handle == handle && self.activeSession?.epoch == epoch &&
+                self.presents(handle, epoch) &&
                 self.attachmentSessionIsCurrent(handle, epoch)
             }
             do {
@@ -2057,8 +2066,7 @@ class CoreBridge {
                 try NativeWebsiteLaunchBinding.consume(host: host, token: token, launchToken: launchToken,
                     // TODO(阶段 4.1): window generation moves into Rust with selection.
                     isCurrent: { _ in
-                        self.isCurrentWork(started) && self.activeSession?.handle == handle
-                            && self.activeSession?.epoch == epoch
+                        self.isCurrentWork(started) && self.presents(handle, epoch)
                     }, launch: websiteOpener.open)
                 result(true)
             } catch { result(failure(error)) }
@@ -2074,7 +2082,7 @@ class CoreBridge {
         case "closeEditingAuthorizationScope": closeEditingAuthorizationScope(args, result)
         case "saveScopeIdentity":
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  presents(handle, epoch),
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
@@ -2090,7 +2098,7 @@ class CoreBridge {
                   args["writer"] as? UInt64 == local.writerHandle,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let revision = args["revision"] as? UInt64,
-                  activeSession?.handle == handle, activeSession?.epoch == epoch,
+                  presents(handle, epoch),
                   local.acceptsSession(handle: handle, epoch: epoch) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
@@ -2153,7 +2161,7 @@ class CoreBridge {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
             guard requestedHost == host else { result(false); return }
-            let observed = selection == selectionID && handle == activeSession?.handle && epoch == activeSession?.epoch
+            let observed = selection == selectionID && presents(handle, epoch)
             var matched = false
             let effects = ClipboardWithdrawalEffects(self, .session(host: host, handle: handle, epoch: epoch))
             let status = withExtendedLifetime(effects) {

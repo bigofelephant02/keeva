@@ -607,6 +607,10 @@ uint32_t kl_session_close_token(uint64_t host, KlSessionToken token);
 typedef struct { uint64_t host; uint64_t generation; } KlWorkToken;
 uint32_t kl_window_work_token(uint64_t host, KlWorkToken *out_token);
 uint32_t kl_window_work_current(uint64_t host, KlWorkToken token);
+/* The session a window presents: recorded and checked by Rust only. */
+uint32_t kl_window_session_adopt(uint64_t host, KlSessionToken token);
+uint32_t kl_window_session_clear(uint64_t host);
+uint32_t kl_window_session_is(uint64_t host, KlSessionToken token);
 uint32_t kl_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
     uint32_t credential_flags, KlSessionToken *out_token);
