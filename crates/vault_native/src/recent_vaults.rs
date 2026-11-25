@@ -51,12 +51,12 @@ impl RememberIntent {
 
 impl Drop for RememberIntent {
     fn drop(&mut self) {
-        if let Ok(mut active) = ACTIVE_REMEMBERS.lock() {
-            if let Some(intents) = active.get_mut(&self.directory) {
-                intents.remove(&self.id);
-                if intents.is_empty() {
-                    active.remove(&self.directory);
-                }
+        if let Ok(mut active) = ACTIVE_REMEMBERS.lock()
+            && let Some(intents) = active.get_mut(&self.directory)
+        {
+            intents.remove(&self.id);
+            if intents.is_empty() {
+                active.remove(&self.directory);
             }
         }
     }

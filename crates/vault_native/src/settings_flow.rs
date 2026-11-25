@@ -85,9 +85,9 @@ pub(crate) fn with_live_window<T>(
         return action();
     };
     let window = PREFERENCE_WINDOW.lock().map_err(|_| Error::Internal)?;
-    if !window
+    if window
         .as_ref()
-        .is_some_and(|window| window.presentation == presentation)
+        .is_none_or(|window| window.presentation != presentation)
     {
         return Err(Error::Cancelled);
     }

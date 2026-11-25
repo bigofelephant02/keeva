@@ -50,6 +50,8 @@ pub enum Capability {
 }
 
 impl Capability {
+    // TODO: effect runtime not yet wired to the bridge; remove allow when connected.
+    #[allow(dead_code)]
     pub const ALL: [Capability; 27] = [
         Self::PickOpenFile,
         Self::PickSaveFile,
@@ -150,6 +152,8 @@ pub enum EffectError {
 }
 
 /// What a flow asks for next.
+// TODO: effect runtime not yet wired to the bridge.
+#[allow(dead_code)]
 pub enum FlowReply {
     Effects(Vec<(Capability, Value)>),
     State(Value),
@@ -241,11 +245,13 @@ impl EffectRuntime {
         }
     }
 
+    #[allow(dead_code)] // TODO: effect runtime not yet wired.
     pub fn register(&mut self, name: &'static str, factory: FlowFactory) {
         self.flows.insert(name, factory);
     }
 
     /// Lock / shutdown / vault switch: every in-flight result becomes stale.
+    #[allow(dead_code)] // TODO: effect runtime not yet wired.
     pub fn revoke_all(&mut self) {
         self.epoch += 1;
         self.runs.clear();

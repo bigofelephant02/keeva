@@ -614,8 +614,10 @@ pub(crate) fn publish_configuration_result(
 }
 
 #[cfg(test)]
+type BeforeConfigurationHook = Option<Box<dyn FnOnce() -> Result<(), Error>>>;
+#[cfg(test)]
 thread_local! {
-    static BEFORE_CONFIGURATION_RESULT: std::cell::RefCell<Option<Box<dyn FnOnce() -> Result<(), Error>>>> =
+    static BEFORE_CONFIGURATION_RESULT: std::cell::RefCell<BeforeConfigurationHook> =
         const { std::cell::RefCell::new(None) };
 }
 struct FallbackCodec {

@@ -28,16 +28,16 @@ fn perform(
         .collect();
     let admission = match &mutation {
         VaultMutation::RestoreHistory { id, index, .. } => Admission::History {
-            id: *id,
+            id,
             index: *index,
             deleting: false,
         },
         VaultMutation::DeleteHistory { id, index, .. } => Admission::History {
-            id: *id,
+            id,
             index: *index,
             deleting: true,
         },
-        VaultMutation::AddAttachment { id, .. } => Admission::Attachment { id: *id },
+        VaultMutation::AddAttachment { id, .. } => Admission::Attachment { id },
         VaultMutation::RemoveAttachment { id, name, .. } => {
             Admission::AttachmentRemoval { id, name }
         }

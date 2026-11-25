@@ -56,9 +56,9 @@ impl Location {
             if grant.len() > MAX_GRANT {
                 return Err(Status::ResourceLimit);
             }
-            if !grant
+            if grant
                 .strip_prefix(DIRECTORY_ENVELOPE)
-                .is_some_and(|data| !data.is_empty())
+                .is_none_or(|data| data.is_empty())
             {
                 return Err(Status::InvalidArgument);
             }

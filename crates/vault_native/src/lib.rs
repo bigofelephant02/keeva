@@ -1,5 +1,7 @@
 //! Narrow synchronous C ABI for the Foundation native harness.
 //! All non-null pointers must satisfy the contract in include/keeplune.h.
+// FFI/bridge entry points mirror ABI parameter lists; arity is inherent.
+#![allow(clippy::too_many_arguments)]
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 use std::collections::BTreeMap;
 #[cfg(any(test, all(target_os = "macos", feature = "local-product")))]

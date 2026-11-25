@@ -88,7 +88,7 @@ fn validate_address(value: &str) -> Result<(), CoreError> {
         && parsed.username().is_empty()
         && parsed.password().is_none()
         && parsed.port() != Some(0);
-    drop(zeroize::Zeroizing::new(parsed.into_string()));
+    drop(zeroize::Zeroizing::new(String::from(parsed)));
     if allowed {
         Ok(())
     } else {

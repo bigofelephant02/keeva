@@ -6,7 +6,7 @@ CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
 
 check:
 	cargo fmt --all -- --check
-	cargo clippy $(CARGO_ARGS) --workspace --all-targets --all-features --locked
+	cargo clippy $(CARGO_ARGS) --workspace --all-targets --all-features --locked -- -D warnings
 
 test:
 	cargo test $(CARGO_ARGS) --workspace --locked
