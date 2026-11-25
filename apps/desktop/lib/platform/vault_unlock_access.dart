@@ -15,13 +15,11 @@ sealed class VaultUnlockScope {
 final class OrdinaryUnlockScope extends VaultUnlockScope {
   const OrdinaryUnlockScope(
     super.host, super.source, super.selection, super.ticket, {
-    required this.unlockAttempt,
     this.existingGrantRegistration,
   });
 
   @override
   bool get requestEditable => existingGrantRegistration != null;
-  final int unlockAttempt;
   final int? existingGrantRegistration;
 }
 
@@ -96,16 +94,14 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   @override
   Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt) async {
     final reply = await _prepare('prepareUnlock', selection, attempt);
-    final unlockAttempt = reply.raw['unlockAttempt'];
     final existingGrant = reply.raw['existingGrantRegistration'];
-    if (!_positive(unlockAttempt) ||
+    if (reply.raw.containsKey('unlockAttempt') ||
         reply.raw['registration'] != null ||
         (existingGrant != null && !_positive(existingGrant))) {
       throw _invalidScope();
     }
     return OrdinaryUnlockScope(
       reply.host, reply.source, selection, attempt,
-      unlockAttempt: unlockAttempt as int,
       existingGrantRegistration: existingGrant as int?,
     );
   }
@@ -193,8 +189,6 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
         'source': receipt.source.toInt(),
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
-        if (scope case OrdinaryUnlockScope(:final unlockAttempt))
-          'unlockAttempt': unlockAttempt,
         if (registration != null) 'registration': registration,
         if (writeGrant != null) 'writer': writeGrant.writer,
         if (writeGrant != null) 'authority': writeGrant.authority,

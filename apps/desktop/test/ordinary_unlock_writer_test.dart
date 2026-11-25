@@ -231,7 +231,6 @@ void main() {
       'source': 3,
       'selection': 'synthetic',
       'existingGrantRegistration': 4,
-      'unlockAttempt': 73,
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -270,7 +269,7 @@ void main() {
               expect(args['ticket'], attempt);
               expect(args['host'], 2);
               expect(args['source'], 3);
-              expect(args['unlockAttempt'], 73);
+              expect(args.containsKey('unlockAttempt'), false);
               expect(args['handle'], 1);
               expect(args['epoch'], 1);
               expect(args.containsKey('editable'), false);
@@ -433,15 +432,9 @@ void main() {
       expect((native.last.arguments as Map)['registration'], null);
     },
   );
-  test('missing unlock attempt rejects before KDF and closes the caller-known ticket', () async {
-    scope.remove('unlockAttempt');
-    await expectLater(unlock(), throwsA(failure('invalid')));
-    expect(api.events, ['native:prepare', 'native:end']);
-    expect((native.last.arguments as Map)['registration'], null);
-  });
-  for (final invalid in [0, -1, '73', true, 0x8000000000000000]) {
+  for (final invalid in [0, 73, null]) {
     test(
-      'invalid unlock attempt $invalid rejects before KDF and closes exactly',
+      'unexpected platform attempt $invalid rejects before KDF and closes exactly',
       () async {
         scope['unlockAttempt'] = invalid;
         await expectLater(unlock(), throwsA(failure('invalid')));

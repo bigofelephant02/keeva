@@ -945,13 +945,24 @@ class SyntheticRustApi implements RustLibApi {
   }) async {
     final ticket = 'synthetic-unlock-${++_unlockTicket}';
     if (!await isCurrent()) throw frb.BridgeReadError.staleEpoch;
-    final scope = await prepare(ticket);
-    if (scope == null ||
-        scope.ticket != ticket ||
-        scope.selection != selection) {
+    final suppliedScope = await prepare(ticket);
+    if (suppliedScope == null ||
+        suppliedScope.ticket != ticket ||
+        suppliedScope.selection != selection) {
       if (!await cancelPreparation(ticket)) throw frb.BridgeReadError.retirementUnconfirmed;
       throw frb.BridgeReadError.staleEpoch;
     }
+    final scope = suppliedScope.unlockAttempt != null || suppliedScope.recoveryRegistration != null
+        ? suppliedScope
+        : frb.BridgeUnlockPreparation(
+            host: suppliedScope.host,
+            source: suppliedScope.source,
+            selection: suppliedScope.selection,
+            ticket: suppliedScope.ticket,
+            requestEditable: suppliedScope.requestEditable,
+            canAuthorize: suppliedScope.canAuthorize,
+            unlockAttempt: BigInt.from(73),
+          );
     frb.BridgeUnlockHandoff? result;
     var published = false, closed = false, handoffAttempted = false;
     try {

@@ -77,36 +77,3 @@ final class NativeReadSourceBinding: @unchecked Sendable {
     }
 
 }
-
-// Rust owns every pending ordinary-unlock token, including read-only/no-grant
-// results. Closing this opaque attempt also handles a lost FRB response.
-final class NativeUnlockAttemptRegistration: @unchecked Sendable {
-    let host: UInt64
-    let source: UInt64
-    let registration: UInt64
-    private let mutex = NSLock()
-    private var closed = false
-    init(host: UInt64, source: UInt64) throws {
-        var registration: UInt64 = 0
-        let code = kl_unlock_attempt_register(host, source, &registration)
-        guard code == KL_OK, registration != 0 else {
-            throw NativeCoreFailure(status: code == KL_OK ? UInt32(KL_INTERNAL) : code)
-        }
-        self.host = host; self.source = source; self.registration = registration
-    }
-    func claim(token: KlSessionToken) throws {
-        mutex.lock(); let available = !closed; mutex.unlock()
-        guard available else { throw FileAccessFailure.revoked }
-        let code = kl_unlock_attempt_claim(host, source, registration, token)
-        guard code == KL_OK else { throw NativeCoreFailure(status: code) }
-    }
-    deinit { close() }
-    @discardableResult
-    func close() -> UInt32 {
-        mutex.lock(); defer { mutex.unlock() }
-        guard !closed else { return UInt32(KL_INVALID_HANDLE) }
-        let status = kl_unlock_attempt_close(host, source, registration)
-        closed = kl_scoped_release_status(status) == KL_OK
-        return status
-    }
-}

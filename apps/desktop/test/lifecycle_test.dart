@@ -160,7 +160,6 @@ void main() {
                 'source': 1,
                 'selection': (call.arguments as Map)['selection'],
                 'ticket': (call.arguments as Map)['attempt'],
-                'unlockAttempt': 73,
               };
             case 'activateUnlocked':
               return true;
@@ -247,7 +246,6 @@ void main() {
                 'source': 1,
                 'selection': (call.arguments as Map)['selection'],
                 'ticket': (call.arguments as Map)['attempt'],
-                'unlockAttempt': 73,
               };
             case 'activateUnlocked':
               return true;

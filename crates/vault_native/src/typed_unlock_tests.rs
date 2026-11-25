@@ -1700,6 +1700,49 @@ fn editable_unlock_without_writer_is_retired_before_platform_activation() {
 }
 
 #[test]
+fn rust_owned_attempt_retires_session_when_authentication_reply_is_lost() {
+    use crate::api::{BridgeReadError, BridgeUnlockAuthentication, BridgeUnlockPreparation};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = std::cell::Cell::new(None);
+    let closed = AtomicUsize::new(0);
+    let result = ready_future(crate::unlock_handoff::prepare_and_run(
+        "synthetic".into(),
+        |ticket| std::future::ready(Some(BridgeUnlockPreparation {
+            host: fixture.owner,
+            source: fixture.source,
+            selection: "synthetic".into(),
+            ticket,
+            request_editable: false,
+            can_authorize: false,
+            unlock_attempt: None,
+            recovery_registration: None,
+        })),
+        |_| std::future::ready(false),
+        |scope| {
+            let unlock = crate::api::unlock_vault(
+                fixture.owner, fixture.source, "fixture-only".into(), false,
+                scope.unlock_attempt.expect("Rust owns the attempt"),
+            ).unwrap();
+            session.set(Some(SessionToken { handle: unlock.session_handle, epoch: unlock.epoch }));
+            std::future::ready(BridgeUnlockAuthentication { unlock: None, recovery: None })
+        },
+        |_| std::future::ready(None),
+        |_, _| -> std::future::Ready<bool> { panic!("lost reply cannot activate") },
+        |_| -> std::future::Ready<bool> { panic!("no resources were installed") },
+        || {
+            closed.fetch_add(1, Ordering::SeqCst);
+            std::future::ready(true)
+        },
+        || std::future::ready(true),
+    ));
+    assert!(matches!(result, Err(BridgeReadError::Internal)));
+    assert_eq!(closed.load(Ordering::SeqCst), 1);
+    assert!(fixture.host.session_revision(session.get().unwrap()).is_err());
+}
+
+#[test]
 fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     let _gate = gate();
     let cancellations = AtomicUsize::new(0);

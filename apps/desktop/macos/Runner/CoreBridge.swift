@@ -121,20 +121,17 @@ class CoreBridge {
         let selection: String
         let source: UInt64
         let generation: UInt64
-        let attempt: NativeUnlockAttemptRegistration
         let scope: NativeRestoreScopeRegistration?
         var candidate: NativeLocalWriteBinding?
         var token: KlSessionToken?
         init(ticket: String, selection: String, source: UInt64, generation: UInt64,
-             attempt: NativeUnlockAttemptRegistration, scope: NativeRestoreScopeRegistration?) {
+             scope: NativeRestoreScopeRegistration?) {
             self.ticket = ticket; self.selection = selection; self.source = source
-            self.generation = generation; self.attempt = attempt; self.scope = scope
+            self.generation = generation; self.scope = scope
         }
         @discardableResult
         func close() -> UInt32 {
-            let scopeStatus = kl_scoped_release_status(scope?.close() ?? UInt32(KL_OK))
-            let attemptStatus = kl_scoped_release_status(attempt.close())
-            return kl_scoped_withdrawal_outcome(scopeStatus, attemptStatus, UInt32(KL_OK))
+            return scope?.close() ?? UInt32(KL_OK)
         }
         deinit { close() }
     }
@@ -2091,12 +2088,10 @@ class CoreBridge {
         case "prepareUnlock":
             withUnlockFileScope(args, result) { selection, source, ticket, register in
                 try self.retireUnlockScopes()
-                // The attempt owns a Rust receipt even without a write grant.
-                let attempt = try NativeUnlockAttemptRegistration(host: self.host, source: source)
                 let scope = try register?()
                 self.unlockEditingSelection = UnlockEditingSelection(ticket: ticket, selection: selection,
-                    source: source, generation: self.generation, attempt: attempt, scope: scope)
-                var fields: [String: Any] = ["unlockAttempt": attempt.registration]
+                    source: source, generation: self.generation, scope: scope)
+                var fields: [String: Any] = [:]
                 if let scope { fields["existingGrantRegistration"] = scope.registration }
                 return fields
             }
@@ -2158,7 +2153,6 @@ class CoreBridge {
             let token = KlSessionToken(handle: handle, epoch: epoch)
             if let choice = unlockEditingSelection {
                 guard choice.ticket == ticket, choice.selection == selection, choice.source == source,
-                      args["unlockAttempt"] as? UInt64 == choice.attempt.registration,
                       choice.generation == generation else { result(false); return }
                 let response: Any
                 do {

@@ -324,7 +324,6 @@ class SyntheticCore {
           'source': 1,
           'selection': expectedSource,
           'ticket': ordinaryUnlockTicket,
-          'unlockAttempt': 73,
           if (existingUnlockGrant) 'existingGrantRegistration': 62,
         };
       case 'adoptUnlockEditing':
@@ -349,11 +348,7 @@ class SyntheticCore {
         return true;
       case 'activateUnlocked':
         expectSync(args['selection'], expectedSource);
-        if (args['ticket'] == ordinaryUnlockTicket) {
-          expectSync(args['unlockAttempt'], 73);
-        } else {
-          expectSync(args.containsKey('unlockAttempt'), false);
-        }
+        expectSync(args.containsKey('unlockAttempt'), false);
         expectSync(
           [
             ordinaryUnlockTicket,

@@ -292,6 +292,27 @@ impl Drop for Provisional {
     }
 }
 
+struct OwnedUnlockAttempt {
+    host: u64,
+    source: u64,
+    id: u64,
+}
+
+impl OwnedUnlockAttempt {
+    fn close(&self) -> bool {
+        matches!(
+            crate::typed_unlock::attempts::close(self.host, self.source, self.id),
+            Ok(()) | Err(vault_domain::CoreError::InvalidHandle)
+        )
+    }
+}
+
+impl Drop for OwnedUnlockAttempt {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn prepare_and_run<P, PF, X, XF, A, AF, W, WF, H, HF, V, VF, C, CF, L, LF>(
     selection: String,
@@ -327,7 +348,7 @@ where
     }
     let ticket = format!("unlock-{}", vault_application::allocate_handle()?);
     let scope = prepare(ticket.clone()).await;
-    let scope = match scope {
+    let mut scope = match scope {
         Some(scope)
             if scope.selection == selection
                 && scope.ticket == ticket
@@ -343,6 +364,29 @@ where
             return Err(BridgeReadError::StaleEpoch);
         }
     };
+    if !current().await {
+        if !close().await {
+            return Err(BridgeReadError::RetirementUnconfirmed);
+        }
+        return Err(BridgeReadError::StaleEpoch);
+    }
+    let owned_attempt = if scope.unlock_attempt.is_none() && scope.recovery_registration.is_none() {
+        let id = match crate::typed_unlock::attempts::register(scope.host, scope.source) {
+            Ok(id) => id,
+            Err(error) => {
+                if !close().await {
+                    return Err(BridgeReadError::RetirementUnconfirmed);
+                }
+                return Err(error.into());
+            }
+        };
+        scope.unlock_attempt = Some(id);
+        Some(OwnedUnlockAttempt { host: scope.host, source: scope.source, id })
+    } else {
+        None
+    };
+    let close = &close;
+    let owned_attempt = &owned_attempt;
     run(
         scope.host,
         scope.source,
@@ -354,7 +398,11 @@ where
         authorize,
         handoff,
         withdraw_handoff,
-        close,
+        || async move {
+            let platform_closed = close().await;
+            let attempt_closed = owned_attempt.as_ref().is_none_or(OwnedUnlockAttempt::close);
+            platform_closed && attempt_closed
+        },
         current,
     )
     .await

@@ -282,13 +282,13 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   isCurrent: isCurrent,
   prepare: access.files.prepareOrdinary,
   cancelPreparation: access.files.cancelOrdinaryPreparation,
-  authenticate: (scope, host, source) async => (
+  authenticate: (prepared) async => (
     unlock: await _unlockWithPassword(
-      host,
-      source,
-      BigInt.from(scope.unlockAttempt),
+      prepared.host,
+      prepared.source,
+      prepared.unlockAttempt!,
       password,
-      scope.requestEditable,
+      prepared.requestEditable,
     ),
     recovered: null,
   ),
@@ -304,12 +304,12 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   isCurrent: isCurrent,
   prepare: access.files.prepareOrdinary,
   cancelPreparation: access.files.cancelOrdinaryPreparation,
-  authenticate: (scope, host, source) async => (
+  authenticate: (prepared) async => (
     unlock: await frb.quickUnlockVault(
-      hostHandle: host,
-      sourceHandle: source,
-      unlockAttempt: BigInt.from(scope.unlockAttempt),
-      requestEditable: scope.requestEditable,
+      hostHandle: prepared.host,
+      sourceHandle: prepared.source,
+      unlockAttempt: prepared.unlockAttempt!,
+      requestEditable: prepared.requestEditable,
     ),
     recovered: null,
   ),
@@ -326,10 +326,10 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   isCurrent: isCurrent,
   prepare: access.files.prepareRecovery,
   cancelPreparation: access.files.cancelRecoveryPreparation,
-  authenticate: (scope, host, source) => _recoverWithPassword(
-    host,
-    source,
-    BigInt.from(scope.registration),
+  authenticate: (prepared) => _recoverWithPassword(
+    prepared.host,
+    prepared.source,
+    prepared.recoveryRegistration!,
     password,
     isCurrent,
   ),
@@ -351,7 +351,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
     required String ticket,
   })
   cancelPreparation,
-  required Future<_UnlockAuthentication> Function(S, BigInt, BigInt)
+  required Future<_UnlockAuthentication> Function(frb.BridgeUnlockPreparation)
   authenticate,
 }) async {
   if (selection == null) throw _staleUnlock();
@@ -371,9 +371,6 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
         ticket: scope.ticket,
         requestEditable: scope.requestEditable,
         canAuthorize: ordinary?.existingGrantRegistration != null,
-        unlockAttempt: ordinary == null
-            ? null
-            : BigInt.from(ordinary.unlockAttempt),
         recoveryRegistration: scope is RecoveryUnlockScope
             ? BigInt.from((scope as RecoveryUnlockScope).registration)
             : null,
@@ -381,8 +378,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
     },
     cancelPreparation: (ticket) =>
         cancelPreparation(selection: selection, ticket: ticket),
-    authenticate: (prepared) =>
-        authenticate(scope, prepared.host, prepared.source),
+    authenticate: authenticate,
     authorizeWriter: (session) {
       final ordinary = scope as OrdinaryUnlockScope;
       return authorizeUnlockVaultEditing(
