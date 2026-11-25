@@ -1608,9 +1608,11 @@ class CoreBridge {
         Self.sessionIsCurrent(host: host, handle: handle, epoch: epoch)
     }
 
+    /// Rust decides whether the token is still current (unknown, stale epoch or
+    /// locked all fail); the platform only passes the opaque token back.
     private static func sessionIsCurrent(host: UInt64, handle: UInt64, epoch: UInt64) -> Bool {
-        var status = KlSessionStatus()
-        return kl_session_status(host, handle, &status) == KL_OK && status.unlocked == 1 && status.epoch == epoch
+        var revision: UInt64 = 0
+        return kl_session_revision(host, KlSessionToken(handle: handle, epoch: epoch), &revision) == KL_OK
     }
     private func stageAttachment(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard let local, let handle = args["handle"] as? UInt64,

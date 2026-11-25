@@ -874,12 +874,11 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
                               vaultAccess: NativeWriteDirectoryAccess, vault: WriteDirectoryCapability,
                               recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
         guard context != 0, authority != 0 else { throw FileAccessFailure.invalidGrant }
-        var state = KlLocalState(), session = KlSessionStatus()
+        var state = KlLocalState(), revision: UInt64 = 0
         let status = kl_local_state(host, context, &state)
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
         guard state.authority == authority,
-              kl_session_status(host, token.handle, &session) == KL_OK,
-              session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
+              kl_session_revision(host, token, &revision) == KL_OK else { throw FileAccessFailure.revoked }
         return try Self(owner: LocalHandle(host: host, context: context, token: token, ownsContext: true), authority: authority,
                         original: .directory(vaultAccess, vault), recoveryAccess: recoveryAccess, recovery: recovery)
     }
@@ -908,12 +907,11 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
                              original: NativeVaultWriteAccess,
                              recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability) throws -> NativeLocalWriteBinding {
         guard context != 0, authority != 0 else { throw FileAccessFailure.invalidGrant }
-        var state = KlLocalState(), session = KlSessionStatus()
+        var state = KlLocalState(), revision: UInt64 = 0
         let code = kl_local_state(host, context, &state)
         guard code == KL_OK else { throw NativeCoreFailure(status: code) }
         guard state.authority == authority,
-              kl_session_status(host, token.handle, &session) == KL_OK,
-              session.unlocked == 1, session.epoch == token.epoch else { throw FileAccessFailure.revoked }
+              kl_session_revision(host, token, &revision) == KL_OK else { throw FileAccessFailure.revoked }
         let owner: LocalHandle
         if let previous {
             guard previous.owner.host == host, previous.owner.context == context,
@@ -1015,12 +1013,9 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
     // existing backup admission; registration does not initiate a transaction.
     func prepareSaveScopePort() throws -> NativeSaveScopeRegistration {
         saveScopeMutex.lock(); defer { saveScopeMutex.unlock() }
-        var session = KlSessionStatus()
-        let sessionStatus = kl_session_status(owner.host, owner.token.handle, &session)
+        var revision: UInt64 = 0
+        let sessionStatus = kl_session_revision(owner.host, owner.token, &revision)
         guard sessionStatus == KL_OK else { throw NativeCoreFailure(status: sessionStatus) }
-        guard session.unlocked == 1, session.epoch == owner.token.epoch else {
-            throw NativeCoreFailure(status: UInt32(KL_STALE_EPOCH))
-        }
         if let registration = saveScopeRegistration, !registration.isWithdrawn { return registration }
         let provider = NativeSaveScopeProvider(original, recoveryAccess, recovery)
         var identity: UInt64 = 0
