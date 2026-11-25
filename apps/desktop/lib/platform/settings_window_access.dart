@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import '../application/platform_error_text.dart';
 
 abstract interface class SettingsWindowAccess {
   Future<Map<String, dynamic>> read();
@@ -23,7 +24,7 @@ abstract interface class SettingsWindowAccess {
   void stopListening();
 }
 
-const settingsWindowChannel = MethodChannel('dev.keeplune/settings-window');
+const settingsWindowChannel = CopyingMethodChannel('dev.keeplune/settings-window');
 
 class ChannelSettingsWindowAccess implements SettingsWindowAccess {
   const ChannelSettingsWindowAccess();

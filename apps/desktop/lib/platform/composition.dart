@@ -27,6 +27,7 @@ import 'settings_window_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
+import '../application/platform_error_text.dart';
 
 const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
 
@@ -65,7 +66,7 @@ Future<String> _privateMetadataDirectory(
 
 PlatformServices createPlatformServices(TargetPlatform platform) {
   if (platform == TargetPlatform.macOS) {
-    const channel = MethodChannel('dev.keeplune/core');
+    const channel = CopyingMethodChannel('dev.keeplune/core');
     final window = MacosWorkspaceWindow(channel);
     final clipboard = ClipboardRelay(channel);
     const files = MacosVaultLocations(channel);
