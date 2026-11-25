@@ -1,6 +1,5 @@
 import Cocoa
 import FlutterMacOS
-import KeepluneNative
 import Vision
 import ImageIO
 import UniformTypeIdentifiers
@@ -9,7 +8,7 @@ private enum QRCodeImageFailure: Error { case unsupported }
 
 enum NativeQRCodeImageResult {
     case cancelled
-    case payload(String)
+    case detections([String])
     case unreadableSelection
     case emptyClipboard
     case invalidImage
@@ -22,7 +21,7 @@ protocol NativeQRCodeImageAccess {
     func readQRCodeData(_ data: Data, _ receive: @escaping (NativeQRCodeImageResult) -> Void)
 }
 
-// OS image input only. OTP interpretation and validation remain in Rust.
+// Reports the payloads detected by Vision for each image.
 final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
     private let queue = DispatchQueue(label: "dev.keeplune.qr-image", qos: .userInitiated)
     fileprivate static let maxImageBytes = 32 * 1024 * 1024
@@ -46,7 +45,7 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
         return data
     }
 
-    private static func qrPayload(_ data: Data) throws -> String? {
+    private static func detectQRCodes(_ data: Data) throws -> [String] {
         guard !data.isEmpty, data.count <= Self.maxImageBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -59,19 +58,12 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
         let request = VNDetectBarcodesRequest()
         request.symbologies = [.qr]
         try VNImageRequestHandler(data: data, options: [:]).perform([request])
-        let payloads = (request.results ?? []).compactMap { $0.payloadStringValue }
-        let encoded = try JSONEncoder().encode(payloads)
-        var selected = 0
-        let status = encoded.withUnsafeBytes { raw in
-            kl_totp_image_payload_index(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, &selected)
-        }
-        guard status == KL_OK, payloads.indices.contains(selected) else { return nil }
-        return payloads[selected]
+        return (request.results ?? []).compactMap { $0.payloadStringValue }
     }
 
-    private func publishQRCode(_ text: String?, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
+    private func publishDetections(_ payloads: [String]?, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         DispatchQueue.main.async {
-            result(text.map(NativeQRCodeImageResult.payload) ?? .invalidImage)
+            result(payloads.map(NativeQRCodeImageResult.detections) ?? .invalidImage)
         }
     }
 
@@ -93,11 +85,8 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
         let scoped = url.startAccessingSecurityScopedResource()
         queue.async {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            var text: String?
-            do {
-                text = try Self.qrPayload(Self.readImageData(url))
-            } catch { /* Never return paths or recognized contents in errors. */ }
-            self.publishQRCode(text, result)
+            let payloads = try? Self.detectQRCodes(Self.readImageData(url))
+            self.publishDetections(payloads, result)
         }
     }
 
@@ -113,8 +102,8 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
 
     func readQRCodeData(_ data: Data, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         queue.async {
-            let text = try? Self.qrPayload(data)
-            self.publishQRCode(text, result)
+            let payloads = try? Self.detectQRCodes(data)
+            self.publishDetections(payloads, result)
         }
     }
 }
@@ -180,7 +169,7 @@ private final class NativeQRCodeDropView: NSView {
                 self.channel.invokeMethod("cancelled", arguments: nil)
                 return
             }
-            if case .payload(let text) = result {
+            if case .detections(let payloads) = result, let text = CoreBridge.totpImagePayload(payloads) {
                 self.channel.invokeMethod("image", arguments: text)
             } else {
                 self.channel.invokeMethod("invalidImage", arguments: nil)

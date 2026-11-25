@@ -1636,6 +1636,17 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
+    static func totpImagePayload(_ candidates: [String]) -> String? {
+        guard var encoded = try? JSONEncoder().encode(candidates) else { return nil }
+        defer { encoded.resetBytes(in: 0..<encoded.count) }
+        var selected = 0
+        let status = encoded.withUnsafeBytes { raw in
+            kl_totp_image_payload_index(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, &selected)
+        }
+        guard status == KL_OK, candidates.indices.contains(selected) else { return nil }
+        return candidates[selected]
+    }
+
     private func imageResult(_ result: @escaping FlutterResult) -> (NativeQRCodeImageResult) -> Void {
         let started = generation
         return { [weak self] value in
@@ -1644,15 +1655,21 @@ class CoreBridge {
             }
             switch value {
             case .cancelled: result(nil)
-            case .payload(let text): result(text)
+            case .detections(let payloads):
+                if let text = Self.totpImagePayload(payloads) { result(text) }
+                else { result(Self.invalidQRCodeImage) }
             case .unreadableSelection:
                 result(FlutterError(code: "qr_image", message: "无法取得所选图片，请重新选择", details: nil))
             case .emptyClipboard:
                 result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil))
             case .invalidImage:
-                result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil))
+                result(Self.invalidQRCodeImage)
             }
         }
+    }
+
+    private static var invalidQRCodeImage: FlutterError {
+        FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil)
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
