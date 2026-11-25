@@ -57,9 +57,9 @@ void main() {
       'registration': 67,
       'selection': 'synthetic',
     },
-    'closeRecoveryReadScope' || 'endUnlockEditingScope' || 'lock' => true,
+    'closeRecoveryReadScope' || 'releaseUnlockFileScope' || 'lock' => true,
     'syntheticRecoveryState' => 0,
-    'prepareUnlock' => {
+    'borrowUnlockFileScope' => {
       'host': 2,
       'source': 1,
       'selection': 'synthetic',

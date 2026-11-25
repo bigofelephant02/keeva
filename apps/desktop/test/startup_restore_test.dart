@@ -115,12 +115,12 @@ void main() {
                   'selection': (call.arguments as Map)['selection'],
                 };
               case 'closeRecoveryReadScope':
-              case 'endUnlockEditingScope':
+              case 'releaseUnlockFileScope':
               case 'closeSelection':
                 return true;
               case 'syntheticRecoveryState':
                 return 0;
-              case 'prepareUnlock':
+              case 'borrowUnlockFileScope':
                 return {
                   'host': 2,
                   'source': 1,

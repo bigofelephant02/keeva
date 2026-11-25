@@ -17,8 +17,8 @@ destination = [
 ]
 scoped_file_access = [
   "refreshRecoverySource", "prepareRecoveryReadScope", "closeRecoveryReadScope", "prepareCleanupRecoveryScope",
-  "closeCleanupRecoveryScope", "prepareRestoreUnlock", "endRestoreUnlockScope",
-  "prepareUnlock", "adoptUnlockEditing", "endUnlockEditingScope", "activateUnlocked",
+  "closeCleanupRecoveryScope", "borrowUnlockFileScope", "releaseUnlockFileScope",
+  "adoptUnlockEditing", "activateUnlocked",
   "revokeUnlocked", "selectVaultWriteScope", "adoptEditingAuthorization",
   "closeEditingAuthorizationScope", "saveScopeIdentity", "refreshSavedLocation",
   "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",

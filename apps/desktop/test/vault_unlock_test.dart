@@ -34,10 +34,11 @@ void main() {
             .setMockMethodCallHandler(channel, (call) async {
               calls.add(call);
               switch (call.method) {
-                case 'prepareUnlock':
+                case 'borrowUnlockFileScope':
                   expect((call.arguments as Map).keys.toSet(), {
                     'selection',
                     'attempt',
+                    'requireWrite',
                   });
                   attempt = (call.arguments as Map)['attempt'] as String;
                   return {
@@ -85,7 +86,7 @@ void main() {
                 case 'abandonUnlock':
                   expect(call.arguments, {'host': 2, 'handle': 7, 'epoch': 4});
                   return null;
-                case 'endUnlockEditingScope':
+                case 'releaseUnlockFileScope':
                 case 'revokeUnlocked':
                   return true;
               }

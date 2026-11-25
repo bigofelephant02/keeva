@@ -36,17 +36,12 @@ final class RecoveryUnlockScope extends VaultUnlockScope {
 
 /// Borrows and releases native file resources for a Rust unlock attempt.
 abstract interface class UnlockFileAccess {
-  Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt);
-  Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt);
+  Future<VaultUnlockScope> borrow(String selection, String attempt, {required bool requireWrite});
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required OrdinaryUnlockScope scope,
   });
-  Future<void> cancelOrdinaryPreparation({
-    required String selection,
-    required String ticket,
-  });
-  Future<void> cancelRecoveryPreparation({
+  Future<void> cancelPreparation({
     required String selection,
     required String ticket,
   });
@@ -92,42 +87,16 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   }
 
   @override
-  Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt) async {
-    final reply = await _prepare('prepareUnlock', selection, attempt);
-    final existingGrant = reply.raw['existingGrantRegistration'];
-    if (reply.raw.containsKey('unlockAttempt') ||
-        reply.raw['registration'] != null ||
-        (existingGrant != null && !_positive(existingGrant))) {
-      throw _invalidScope();
-    }
-    return OrdinaryUnlockScope(
-      reply.host, reply.source, selection, attempt,
-      existingGrantRegistration: existingGrant as int?,
-    );
-  }
-
-  @override
-  Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt) async {
-    final reply = await _prepare('prepareRestoreUnlock', selection, attempt);
-    final registration = reply.raw['registration'];
-    if (!_positive(registration) ||
-        reply.raw['unlockAttempt'] != null ||
-        reply.raw['existingGrantRegistration'] != null) {
-      throw _invalidScope();
-    }
-    return RecoveryUnlockScope(reply.host, reply.source, selection, attempt, registration as int);
-  }
-
-  Future<({Map<dynamic, dynamic> raw, int host, int source})> _prepare(
-    String method,
+  Future<VaultUnlockScope> borrow(
     String selection,
-    String attempt,
-  ) async {
+    String attempt, {
+    required bool requireWrite,
+  }) async {
     final Object? reply;
     try {
       reply = await channel.invokeMethod<Object>(
-        method,
-        {'selection': selection, 'attempt': attempt},
+        'borrowUnlockFileScope',
+        {'selection': selection, 'attempt': attempt, 'requireWrite': requireWrite},
       );
     } on MissingPluginException {
       // TODO: Register scoped unlock methods on new hosts.
@@ -145,7 +114,17 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
         ticket != attempt) {
       throw _invalidScope();
     }
-    return (raw: reply, host: host as int, source: source as int);
+    final registration = reply['registration'];
+    if (reply.containsKey('unlockAttempt') ||
+        (registration != null && !_positive(registration)) ||
+        (requireWrite && registration == null)) {
+      throw _invalidScope();
+    }
+    if (requireWrite) {
+      return RecoveryUnlockScope(host as int, source as int, selection, attempt, registration as int);
+    }
+    return OrdinaryUnlockScope(host as int, source as int, selection, attempt,
+      existingGrantRegistration: registration as int?);
   }
 
   PlatformException _invalidScope() =>
@@ -196,34 +175,24 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   }
 
   @override
-  Future<void> cancelOrdinaryPreparation({
+  Future<void> cancelPreparation({
     required String selection,
     required String ticket,
-  }) => _endScope('endUnlockEditingScope', {'selection': selection, 'ticket': ticket});
+  }) => _endScope({'selection': selection, 'ticket': ticket});
 
   @override
-  Future<void> cancelRecoveryPreparation({
-    required String selection,
-    required String ticket,
-  }) => _endScope('endRestoreUnlockScope', {'selection': selection, 'ticket': ticket});
+  Future<void> endScope(VaultUnlockScope scope) => _endScope({
+    'selection': scope.selection,
+    'ticket': scope.ticket,
+    'registration': switch (scope) {
+      OrdinaryUnlockScope(:final existingGrantRegistration) => existingGrantRegistration,
+      RecoveryUnlockScope(:final registration) => registration,
+    },
+  });
 
-  @override
-  Future<void> endScope(VaultUnlockScope scope) {
-    final (method, registration) = switch (scope) {
-      OrdinaryUnlockScope(:final existingGrantRegistration) =>
-        ('endUnlockEditingScope', existingGrantRegistration),
-      RecoveryUnlockScope(:final registration) => ('endRestoreUnlockScope', registration),
-    };
-    return _endScope(method, {
-      'selection': scope.selection,
-      'ticket': scope.ticket,
-      'registration': registration,
-    });
-  }
-
-  Future<void> _endScope(String method, Map<String, Object?> arguments) async {
+  Future<void> _endScope(Map<String, Object?> arguments) async {
     // False means this exact attempt is already absent.
-    await _acknowledge(method, arguments);
+    await _acknowledge('releaseUnlockFileScope', arguments);
   }
 
   @override

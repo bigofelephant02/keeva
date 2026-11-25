@@ -31,9 +31,10 @@ void main() {
             .setMockMethodCallHandler(channel, (call) async {
               calls.add(call);
               switch (call.method) {
-                case 'prepareRestoreUnlock':
+                case 'borrowUnlockFileScope':
                   final args = call.arguments as Map;
                   expect(args['selection'], 'synthetic');
+                  expect(args['requireWrite'], true);
                   restoreTicket = args['attempt'] as String;
                   return {
                     'host': 2,
@@ -97,7 +98,7 @@ void main() {
                     'writer': 19,
                   });
                   return null;
-                case 'endRestoreUnlockScope':
+                case 'releaseUnlockFileScope':
                   expect(call.arguments, {
                     'selection': 'synthetic',
                     'ticket': restoreTicket,
@@ -163,7 +164,7 @@ void main() {
           }
         }
         expect(
-          calls.where((c) => c.method == 'endRestoreUnlockScope').length,
+          calls.where((c) => c.method == 'releaseUnlockFileScope').length,
           1,
         );
         if (mode == 'reply-lost') {
@@ -186,10 +187,10 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       final arguments = call.arguments as Map;
       switch (call.method) {
-        case 'prepareRestoreUnlock':
+        case 'borrowUnlockFileScope':
           attempt = arguments['attempt'] as String;
           return {'selection': 'synthetic', 'ticket': attempt, 'registration': 55};
-        case 'endRestoreUnlockScope':
+        case 'releaseUnlockFileScope':
           expect(attempt, isNotNull);
           expect(arguments, {
             'selection': 'synthetic',
@@ -223,7 +224,7 @@ void main() {
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);
             switch (call.method) {
-              case 'prepareRestoreUnlock':
+              case 'borrowUnlockFileScope':
                 restoreTicket = (call.arguments as Map)['attempt'] as String;
                 return {
                   'host': 2,
@@ -244,7 +245,7 @@ void main() {
                 };
               case 'activateUnlocked':
                 return true;
-              case 'endRestoreUnlockScope':
+              case 'releaseUnlockFileScope':
                 laterSession = true;
                 expect(call.arguments, {
                   'selection': 'synthetic',

@@ -305,18 +305,19 @@ class SyntheticCore {
         return {'selection': expectedSource};
       case 'lock':
         return true;
-      case 'prepareRestoreUnlock':
-        expectSync(args['selection'], expectedSource);
-        restoreUnlockTicket = args['attempt'] as String;
-        return {
-          'host': 2,
-          'source': 1,
-          'selection': expectedSource,
-          'ticket': restoreUnlockTicket,
-          'registration': 55,
-        };
-      case 'prepareUnlock':
-        expectSync(args.keys.toSet(), {'selection', 'attempt'});
+      case 'borrowUnlockFileScope':
+        if (args['requireWrite'] == true) {
+          expectSync(args['selection'], expectedSource);
+          restoreUnlockTicket = args['attempt'] as String;
+          return {
+            'host': 2,
+            'source': 1,
+            'selection': expectedSource,
+            'ticket': restoreUnlockTicket,
+            'registration': 55,
+          };
+        }
+        expectSync(args.keys.toSet(), {'selection', 'attempt', 'requireWrite'});
         expectSync(args['selection'], expectedSource);
         ordinaryUnlockTicket = args['attempt'] as String;
         return {
@@ -324,7 +325,7 @@ class SyntheticCore {
           'source': 1,
           'selection': expectedSource,
           'ticket': ordinaryUnlockTicket,
-          if (existingUnlockGrant) 'existingGrantRegistration': 62,
+          if (existingUnlockGrant) 'registration': 62,
         };
       case 'adoptUnlockEditing':
         if (failUnlockObserver)
@@ -343,8 +344,7 @@ class SyntheticCore {
         });
         authorized = true;
         return true;
-      case 'endUnlockEditingScope':
-      case 'endRestoreUnlockScope':
+      case 'releaseUnlockFileScope':
         return true;
       case 'activateUnlocked':
         expectSync(args['selection'], expectedSource);

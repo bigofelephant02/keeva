@@ -568,12 +568,13 @@ class CoreBridge {
 
     private func withUnlockFileScope(
         _ args: [String: Any], _ result: FlutterResult,
-        prepare: (String, UInt64, String, (() throws -> NativeRestoreScopeRegistration)?) throws -> [String: Any]
+        prepare: (String, UInt64, String, Bool, (() throws -> NativeRestoreScopeRegistration)?) throws -> [String: Any]
     ) {
         guard admitSessionGrants(result) else { return }
-        guard Set(args.keys) == Set(["selection", "attempt"]),
+        guard Set(args.keys) == Set(["selection", "attempt", "requireWrite"]),
               args["selection"] as? String == selectionID, let selectionID, let source = binding,
               let ticket = args["attempt"] as? String, !ticket.isEmpty, ticket.utf8.count <= 128,
+              let requireWrite = args["requireWrite"] as? Bool,
               activeSession == nil, local == nil else {
             result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil))
             return
@@ -593,7 +594,7 @@ class CoreBridge {
             register = nil
         }
         do {
-            var fields = try prepare(selectionID, source.source, ticket, register)
+            var fields = try prepare(selectionID, source.source, ticket, requireWrite, register)
             fields["host"] = host
             fields["source"] = source.source
             fields["selection"] = selectionID
@@ -2073,37 +2074,18 @@ class CoreBridge {
                     ClipboardWithdrawalEffects.perform, Unmanaged.passUnretained(effects).toOpaque(), &matched)
             }
             if status == KL_OK { result(matched) } else { result(failure(NativeCoreFailure(status: status))) }
-        case "endRestoreUnlockScope":
-            let keys = Set(args.keys)
-            guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
-                  let choice = restoreUnlockSelection,
-                  args["selection"] as? String == choice.selection,
-                  args["ticket"] as? String == choice.ticket else {
-                result(false); return
-            }
-            guard args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
-                result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
-            }
-            respondScopeWithdrawal(closeRestoreUnlockScope(), result)
-        case "prepareUnlock":
-            withUnlockFileScope(args, result) { selection, source, ticket, register in
+        case "borrowUnlockFileScope":
+            withUnlockFileScope(args, result) { selection, source, ticket, requireWrite, register in
+                if requireWrite && register == nil { throw FlutterUnlockScopeError.recoveryPermission }
                 try self.retireUnlockScopes()
                 let scope = try register?()
-                self.unlockEditingSelection = UnlockEditingSelection(ticket: ticket, selection: selection,
-                    source: source, generation: self.generation, scope: scope)
-                var fields: [String: Any] = [:]
-                if let scope { fields["existingGrantRegistration"] = scope.registration }
-                return fields
-            }
-        case "prepareRestoreUnlock":
-            withUnlockFileScope(args, result) { selection, _, ticket, register in
-                guard let register else {
-                    throw FlutterUnlockScopeError.recoveryPermission
+                if requireWrite, let scope {
+                    self.restoreUnlockSelection = RestoreUnlockSelection(ticket: ticket, selection: selection, scope: scope)
+                } else {
+                    self.unlockEditingSelection = UnlockEditingSelection(ticket: ticket, selection: selection,
+                        source: source, generation: self.generation, scope: scope)
                 }
-                try self.retireUnlockScopes()
-                let scope = try register()
-                self.restoreUnlockSelection = RestoreUnlockSelection(ticket: ticket, selection: selection, scope: scope)
-                return ["registration": scope.registration]
+                return scope.map { ["registration": $0.registration] } ?? [:]
             }
         case "adoptUnlockEditing":
             guard Set(args.keys) == Set(["ticket", "selection", "host", "source", "registration", "handle", "epoch", "writer", "authority", "reusedWriter"]),
@@ -2128,12 +2110,20 @@ class CoreBridge {
             }) {
                 try scope.adoptEditing(token: token, writer: writer, authority: authority, previous: nil)
             }
-        case "endUnlockEditingScope":
+        case "releaseUnlockFileScope":
             let keys = Set(args.keys)
             guard keys == Set(["selection", "ticket"]) || keys == Set(["selection", "ticket", "registration"]),
-                  let choice = unlockEditingSelection,
-                  args["selection"] as? String == choice.selection,
-                  args["ticket"] as? String == choice.ticket else {
+                  let selection = args["selection"] as? String, let ticket = args["ticket"] as? String else {
+                result(false); return
+            }
+            if let choice = restoreUnlockSelection, choice.selection == selection, choice.ticket == ticket {
+                guard args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
+                    result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
+                }
+                respondScopeWithdrawal(closeRestoreUnlockScope(), result)
+                return
+            }
+            guard let choice = unlockEditingSelection, choice.selection == selection, choice.ticket == ticket else {
                 result(false); return
             }
             guard args["registration"] == nil ||

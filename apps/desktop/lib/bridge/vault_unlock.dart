@@ -276,12 +276,11 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-}) => _unlockScopedVault<OrdinaryUnlockScope>(
+}) => _unlockScopedVault(
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.files.prepareOrdinary,
-  cancelPreparation: access.files.cancelOrdinaryPreparation,
+  requireWrite: false,
   authenticate: (prepared) async => (
     unlock: await _unlockWithPassword(
       prepared.host,
@@ -298,12 +297,11 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   required VaultUnlockAccess access,
   required String? selection,
   required bool Function() isCurrent,
-}) => _unlockScopedVault<OrdinaryUnlockScope>(
+}) => _unlockScopedVault(
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.files.prepareOrdinary,
-  cancelPreparation: access.files.cancelOrdinaryPreparation,
+  requireWrite: false,
   authenticate: (prepared) async => (
     unlock: await frb.quickUnlockVault(
       hostHandle: prepared.host,
@@ -320,12 +318,11 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   required String? selection,
   required String password,
   required bool Function() isCurrent,
-}) => _unlockScopedVault<RecoveryUnlockScope>(
+}) => _unlockScopedVault(
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.files.prepareRecovery,
-  cancelPreparation: access.files.cancelRecoveryPreparation,
+  requireWrite: true,
   authenticate: (prepared) => _recoverWithPassword(
     prepared.host,
     prepared.source,
@@ -341,26 +338,21 @@ typedef _UnlockAuthentication = ({
 });
 
 /// The platform supplies file capabilities; Rust authenticates and owns sessions.
-Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
+Future<VaultUnlockReceipt> _unlockScopedVault({
   required VaultUnlockAccess access,
   required String? selection,
   required bool Function() isCurrent,
-  required Future<S> Function(String, String) prepare,
-  required Future<void> Function({
-    required String selection,
-    required String ticket,
-  })
-  cancelPreparation,
+  required bool requireWrite,
   required Future<_UnlockAuthentication> Function(frb.BridgeUnlockPreparation)
   authenticate,
 }) async {
   if (selection == null) throw _staleUnlock();
-  late S scope;
+  late VaultUnlockScope scope;
   return _completeVaultUnlock(
     selection: selection,
     isCurrent: isCurrent,
     prepare: (ticket) async {
-      scope = await prepare(selection, ticket);
+      scope = await access.files.borrow(selection, ticket, requireWrite: requireWrite);
       final ordinary = scope is OrdinaryUnlockScope
           ? scope as OrdinaryUnlockScope
           : null;
@@ -377,7 +369,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
       );
     },
     cancelPreparation: (ticket) =>
-        cancelPreparation(selection: selection, ticket: ticket),
+        access.files.cancelPreparation(selection: selection, ticket: ticket),
     authenticate: authenticate,
     authorizeWriter: (session) {
       final ordinary = scope as OrdinaryUnlockScope;

@@ -154,7 +154,7 @@ void main() {
                 'recovery': 0,
                 'read_only': true,
               };
-            case 'prepareUnlock':
+            case 'borrowUnlockFileScope':
               return {
                 'host': 2,
                 'source': 1,
@@ -237,10 +237,10 @@ void main() {
             case 'syntheticRecoveryState':
               return 0;
             case 'closeRecoveryReadScope':
-            case 'endUnlockEditingScope':
+            case 'releaseUnlockFileScope':
             case 'lock':
               return true;
-            case 'prepareUnlock':
+            case 'borrowUnlockFileScope':
               return {
                 'host': 2,
                 'source': 1,

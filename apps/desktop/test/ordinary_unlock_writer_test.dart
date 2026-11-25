@@ -230,7 +230,7 @@ void main() {
       'host': 2,
       'source': 3,
       'selection': 'synthetic',
-      'existingGrantRegistration': 4,
+      'registration': 4,
     };
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -238,9 +238,10 @@ void main() {
           final args = call.arguments as Map;
           expect(args.containsKey('password'), false);
           switch (call.method) {
-            case 'prepareUnlock':
+            case 'borrowUnlockFileScope':
               api.events.add('native:prepare');
-              expect(args.keys.toSet(), {'selection', 'attempt'});
+              expect(args.keys.toSet(), {'selection', 'attempt', 'requireWrite'});
+              expect(args['requireWrite'], false);
               expect(args['selection'], 'synthetic');
               attempt = args['attempt'] as String;
               await duringPrepare?.call();
@@ -273,7 +274,7 @@ void main() {
               expect(args['handle'], 1);
               expect(args['epoch'], 1);
               expect(args.containsKey('editable'), false);
-              if (api.editable && scope['existingGrantRegistration'] != null) {
+              if (api.editable && scope['registration'] != null) {
                 expect(args['registration'], 4);
                 expect(args['writer'], 17);
                 expect(args['authority'], 23);
@@ -285,7 +286,7 @@ void main() {
               if (activateError != null) throw activateError!;
               if (activateAccepted) api.attemptOwnsToken = false;
               return activateAccepted;
-            case 'endUnlockEditingScope':
+            case 'releaseUnlockFileScope':
               api.events.add('native:end');
               expect(args.keys.toSet(), {
                 'selection',
@@ -395,7 +396,7 @@ void main() {
     );
   });
   test('missing existing grant publishes the unlocked token without a panel or writer', () async {
-    scope.remove('existingGrantRegistration');
+    scope.remove('registration');
     api.editable = false;
     final result = await unlock();
     expect(result.session.editable, false);
@@ -455,7 +456,7 @@ void main() {
       () async {
         if (mode.startsWith('readonly')) api.editable = false;
         if (mode.endsWith('no-grant'))
-          scope.remove('existingGrantRegistration');
+          scope.remove('registration');
         api.lostUnlockReply = true;
         await expectLater(unlock(), throwsA(failure('lost-unlock-response')));
         expect(calls('unlock'), 1);
@@ -487,7 +488,7 @@ void main() {
   test(
     'invalid registration closes only original attempt and never starts KDF',
     () async {
-      scope['existingGrantRegistration'] = 0;
+      scope['registration'] = 0;
       await expectLater(unlock(), throwsA(failure('invalid')));
       expect(api.events, ['native:prepare', 'native:end']);
     },
