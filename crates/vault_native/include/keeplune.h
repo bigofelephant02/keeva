@@ -603,6 +603,10 @@ uint32_t kl_unlock_attempt_claim(uint64_t host, uint64_t source, uint64_t attemp
 uint32_t kl_unlock_attempt_close(uint64_t host, uint64_t source, uint64_t attempt);
 /* Epoch-exact cleanup after claim if native presentation adoption fails. */
 uint32_t kl_session_close_token(uint64_t host, KlSessionToken token);
+/* Window work: capture before an OS call, ask Rust afterwards. Opaque to the platform. */
+typedef struct { uint64_t host; uint64_t generation; } KlWorkToken;
+uint32_t kl_window_work_token(uint64_t host, KlWorkToken *out_token);
+uint32_t kl_window_work_current(uint64_t host, KlWorkToken token);
 uint32_t kl_source_unlock(uint64_t host, uint64_t source,
     const uint8_t *password, size_t password_len, const uint8_t *keyfile, size_t keyfile_len,
     uint32_t credential_flags, KlSessionToken *out_token);

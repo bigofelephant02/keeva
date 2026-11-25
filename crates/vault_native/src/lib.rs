@@ -82,6 +82,7 @@ mod typed_write_state;
 mod unlock_handoff;
 mod unlock_retirement;
 mod vault_settings;
+mod window_work;
 mod workspace_metadata;
 
 #[unsafe(no_mangle)]
@@ -979,6 +980,7 @@ fn destroy_host(handle: u64) -> Result<(), CoreError> {
     let host = hosts().remove(handle)?;
     host.shutdown();
     retire_host_capabilities(handle);
+    window_work::forget(handle);
     Ok(())
 }
 

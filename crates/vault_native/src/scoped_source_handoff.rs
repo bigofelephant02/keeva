@@ -569,6 +569,7 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
             }
             session_grants(&mut run);
             if full {
+                crate::window_work::invalidate(host);
                 run(LockEffect::InvalidateWork);
                 run(LockEffect::RestoreScope);
                 run(LockEffect::CreationScope);

@@ -139,13 +139,13 @@ class CoreBridge {
         let ticket: String
         let selection: String
         let source: UInt64
-        let generation: UInt64
+        let generation: KlWorkToken
         let scope: NativeRestoreScopeRegistration?
         let requiresWrite: Bool
         var canPublish = true
         var candidate: NativeLocalWriteBinding?
         var token: KlSessionToken?
-        init(ticket: String, selection: String, source: UInt64, generation: UInt64,
+        init(ticket: String, selection: String, source: UInt64, generation: KlWorkToken,
              scope: NativeRestoreScopeRegistration?, requiresWrite: Bool) {
             self.ticket = ticket; self.selection = selection; self.source = source
             self.generation = generation; self.scope = scope; self.requiresWrite = requiresWrite
@@ -180,13 +180,13 @@ class CoreBridge {
     private final class CreationSelection: @unchecked Sendable {
         let attempt: String
         let selection: String?
-        let generation: UInt64
+        let generation: KlWorkToken
         let location: NewLocation
         let scope: NativeCreationScopeRegistration
         var transferred = false
         private let mutex = NSLock()
         private var closed = false
-        init(attempt: String, selection: String?, generation: UInt64, location: NewLocation,
+        init(attempt: String, selection: String?, generation: KlWorkToken, location: NewLocation,
              scope: NativeCreationScopeRegistration) {
             self.attempt = attempt; self.selection = selection; self.generation = generation
             self.location = location; self.scope = scope
@@ -396,7 +396,14 @@ class CoreBridge {
         deinit { revoke() }
     }
     private struct UnlockPayload { let token: KlSessionToken; let local: NativeLocalWriteBinding? }
-    private var generation: UInt64 = 0
+    /// Opaque work token issued by Rust for this window host. Only Rust decides
+    /// whether a captured token is still current (lock, departure, new host).
+    private var generation: KlWorkToken {
+        var token = KlWorkToken()
+        _ = kl_window_work_token(host, &token)
+        return token
+    }
+    private func isCurrentWork(_ token: KlWorkToken) -> Bool { kl_window_work_current(host, token) == KL_OK }
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
     private var displayVaultName: String?
@@ -747,7 +754,6 @@ class CoreBridge {
     }
 
     private func clearPlatformSelection() {
-        generation += 1
         clearSessionPresentation()
         dropSource()
     }
@@ -834,7 +840,7 @@ class CoreBridge {
         case UInt32(KL_LOCK_EDITING_AUTHORIZATION): return owner.withdraw(&owner.editingAuthorizationSelection) { $0.close() }
         case UInt32(KL_LOCK_ATTACHMENT_READ): owner.attachmentRead?.shutdown(); owner.attachmentRead = nil
         case UInt32(KL_LOCK_ATTACHMENT_OUTPUT): return owner.withdraw(&owner.attachmentExportScope) { $0.close() }
-        case UInt32(KL_LOCK_INVALIDATE_WORK): owner.generation += 1
+        case UInt32(KL_LOCK_INVALIDATE_WORK): break // Rust advanced the work generation itself.
         case UInt32(KL_LOCK_RESTORE_SCOPE): return owner.closeUnlockFileScope(requiresWrite: true)
         case UInt32(KL_LOCK_CREATION_SCOPE): return owner.closeCreationScope()
         case UInt32(KL_LOCK_HIDE_SESSION): owner.clearSessionPresentation(); owner.local = nil
@@ -887,7 +893,7 @@ class CoreBridge {
             do { value = .success(try action()) } catch { value = .failure(error) }
             DispatchQueue.main.async {
                 self.pending -= 1
-                guard started == self.generation else {
+                guard self.isCurrentWork(started) else {
                     result(FlutterError(code: "cancelled", message: "操作已取消", details: nil)); return
                 }
                 switch value {
@@ -922,7 +928,7 @@ class CoreBridge {
             let started = generation
             guard let url = try filePicker.choose(.file, title: "打开密码库", message: "选择 KDBX 密码库。",
                                                   initialDirectory: nil) else { result(nil); return }
-            guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
+            guard isCurrentWork(started), locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try NativeRecoveryWorkspace.issueFileReference(fileBookmarks, for: url, writableEligible: true)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
@@ -1226,10 +1232,10 @@ class CoreBridge {
         let handle = activeSession?.handle
         let epoch = activeSession?.epoch
         closePending = true
-        var retiredGeneration: UInt64?
+        var retiredGeneration: KlWorkToken?
         var retiredIntent: LocationIntent?
         closeWithdrawal = { [weak self] in
-            guard let self, self.generation == started, self.locationIntent === intent,
+            guard let self, self.isCurrentWork(started), self.locationIntent === intent,
                   self.activeSession?.handle == handle, self.activeSession?.epoch == epoch else {
                 return false
             }
@@ -1248,7 +1254,7 @@ class CoreBridge {
             self.closePending = false
             self.closeWithdrawal = nil
             if (value as AnyObject?) === FlutterMethodNotImplemented {
-                guard self.generation == started, self.locationIntent === intent else {
+                guard self.isCurrentWork(started), self.locationIntent === intent else {
                     completion(false)
                     return
                 }
@@ -1262,7 +1268,7 @@ class CoreBridge {
                 return
             }
             completion(value as? Bool == true &&
-                retiredGeneration == self.generation && retiredIntent === self.locationIntent)
+                retiredGeneration.map(self.isCurrentWork) == true && retiredIntent === self.locationIntent)
         }
     }
 
@@ -1310,7 +1316,7 @@ class CoreBridge {
             let selected = try directoryGrants.regularChildURL(bookmark, filename: url.lastPathComponent)
             guard selected.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
             let capability = try writes.openBookmark(bookmark)
-            guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
+            guard isCurrentWork(started) else { writes.revoke(capability); throw FileAccessFailure.revoked }
             work(result, publish: { payload in
                 guard let choice = payload as? EditingAuthorizationSelection,
                       self.editingAuthorizationSelection == nil, self.local === previous,
@@ -1422,14 +1428,14 @@ class CoreBridge {
         do {
             try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
-            func isCurrent() -> Bool { generation == started && selectionID == selection && creationSelection == nil }
+            func isCurrent() -> Bool { isCurrentWork(started) && selectionID == selection && creationSelection == nil }
             let selected = try filePicker.chooseDestination(suggestedFilename: filename,
                 title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。")
             guard isCurrent() else { throw FileAccessFailure.revoked }
             guard let selected else { result(nil); return }
             let location = try borrowDestination(selected, isCurrent: isCurrent)
             do {
-                guard generation == started, selectionID == selection, creationSelection == nil else { throw FileAccessFailure.revoked }
+                guard isCurrentWork(started), selectionID == selection, creationSelection == nil else { throw FileAccessFailure.revoked }
                 let scope = try NativeCreationScopeRegistration(host: targetHost, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
                 let choice = CreationSelection(attempt: attempt, selection: selection, generation: started, location: location, scope: scope)
@@ -1449,7 +1455,7 @@ class CoreBridge {
               let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
               args["attempt"] as? String == choice.attempt,
               let request = args["request"] as? UInt64, request != 0,
-              choice.selection == selectionID, choice.generation == generation else {
+              choice.selection == selectionID, isCurrentWork(choice.generation) else {
             result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
         }
         do {
@@ -1481,7 +1487,7 @@ class CoreBridge {
                     result(FlutterError(code: code, message: nil, details: nil)); return
                 }
             case .selectedDirectory:
-                guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
+                guard creationSelection === choice, isCurrentWork(choice.generation), choice.selection == selectionID else { throw FileAccessFailure.revoked }
                 guard let directory = try filePicker.choose(.directory, title: "允许保存密码库",
                     message: "重新选择密码库所在文件夹，以便继续保存。",
                     initialDirectory: choice.location.url.deletingLastPathComponent()) else { result(nil); return }
@@ -1489,7 +1495,7 @@ class CoreBridge {
                 location = try open(directoryGrants.selectedDirectoryBookmark(directory))
             }
             do {
-                guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
+                guard creationSelection === choice, isCurrentWork(choice.generation), choice.selection == selectionID else { throw FileAccessFailure.revoked }
                 // Rust retires the previous registration as part of renewal.
                 let scope = try NativeCreationScopeRegistration(host: choice.scope.host, request: request, name: location.url.lastPathComponent,
                     access: location.access, capability: location.capability)
@@ -1520,7 +1526,7 @@ class CoreBridge {
 
         private var current: Bool {
             owner.creationSelection === choice && choice.selection == owner.selectionID &&
-                choice.generation == owner.generation
+                owner.isCurrentWork(choice.generation)
         }
 
         func perform(_ step: UInt32) throws -> UInt32 {
@@ -1625,7 +1631,7 @@ class CoreBridge {
                 message: "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。",
                 initialDirectory: nil) else { result(nil); return }
             guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
-            guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
+            guard isCurrentWork(started), attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
             let identity = try local.existingSaveScopeIdentity(registration: registration)
             let reads = NativeFileAccess(backend: fileBookmarks)
             let grant = try reads.openBookmark(fileBookmarks.issueBookmark(for: url, permission: .readOnly))
@@ -1654,7 +1660,7 @@ class CoreBridge {
         let started = generation
         do {
             func isCurrent() -> Bool {
-                generation == started && attachmentSessionIsCurrent(handle, epoch) && attachmentExportScope == nil
+                isCurrentWork(started) && attachmentSessionIsCurrent(handle, epoch) && attachmentExportScope == nil
             }
             let selected = try filePicker.chooseDestination(
                 suggestedFilename: suggestedName,
@@ -1686,7 +1692,7 @@ class CoreBridge {
     private func imageResult(_ result: @escaping FlutterResult) -> (NativeQRCodeImageResult) -> Void {
         let started = generation
         return { [weak self] value in
-            guard let self, started == self.generation else {
+            guard let self, self.isCurrentWork(started) else {
                 result(FlutterError(code: "core_4", message: nil, details: nil)); return
             }
             switch value {
@@ -2051,7 +2057,7 @@ class CoreBridge {
                 try NativeWebsiteLaunchBinding.consume(host: host, token: token, launchToken: launchToken,
                     // TODO(阶段 4.1): window generation moves into Rust with selection.
                     isCurrent: { _ in
-                        started == self.generation && self.activeSession?.handle == handle
+                        self.isCurrentWork(started) && self.activeSession?.handle == handle
                             && self.activeSession?.epoch == epoch
                     }, launch: websiteOpener.open)
                 result(true)
@@ -2173,13 +2179,13 @@ class CoreBridge {
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let writer = args["writer"] as? UInt64, writer != 0,
                   let authority = args["authority"] as? UInt64, authority != 0,
-                  choice.generation == generation, choice.selection == selectionID,
+                  isCurrentWork(choice.generation), choice.selection == selectionID,
                   binding?.source == choice.source, activeSession == nil, local == nil,
                   choice.candidate == nil else { result(false); return }
             let token = KlSessionToken(handle: handle, epoch: epoch)
             work(result, publish: { payload in
                 guard self.unlockFileScope === choice, let candidate = payload as? NativeLocalWriteBinding,
-                      choice.generation == self.generation, choice.selection == self.selectionID,
+                      self.isCurrentWork(choice.generation), choice.selection == self.selectionID,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
                 try scope.checkEditing(token: token, writer: writer, authority: authority)
                 choice.candidate = candidate; choice.token = token
@@ -2212,7 +2218,7 @@ class CoreBridge {
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
             guard let choice = unlockFileScope, choice.ticket == ticket, choice.selection == selection,
-                  choice.source == source, choice.generation == generation else { result(false); return }
+                  choice.source == source, isCurrentWork(choice.generation) else { result(false); return }
             guard let suppliedWriter = args["writer"] else {
                 guard !choice.requiresWrite, choice.candidate == nil,
                       args["registration"] == nil, args["authority"] == nil else {

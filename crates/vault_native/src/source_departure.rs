@@ -107,6 +107,8 @@ fn retire_source(
     native: bool,
     mut effect: impl FnMut(LockEffect) -> u32,
 ) -> Result<u32, Status> {
+    // Departure retires all in-flight window work, decided here in Rust.
+    crate::window_work::invalidate(host);
     // A window without a Core host has no identity for a shared retry record.
     // Its effects are local to the caller and can be attempted again in full.
     if host == 0 {

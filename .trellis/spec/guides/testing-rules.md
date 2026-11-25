@@ -70,3 +70,4 @@
 - 不自动安装或覆盖正式应用，只在用户要求时更新。默认不启动应用、不抢焦点；需要替换正在运行的应用时先正常退出并保护未保存内容，不强退。用户测试期间保留本地构建，测试结束后再退出、注销和清理。
 - 构建目录按固定用途复用，不保留每次修复的构建副本；验证结束清理旧隔离工作区的 `build`、`.dart_tool`、`ephemeral` 和废弃二进制。普通迭代保留增量缓存，不全量 `cargo clean`。Cargo、FRB 生成与 Release 构建串行执行，避免争锁。
 - 真实扩展、真机运行、独立 KDBX 客户端互操作、性能与安全审计分别记录，不由构建或单元测试代替。
+- macOS 应用链接 `target/local-product/release/libvault_native.a`（见 `apps/desktop/macos/Runner/Configs/AppInfo.xcconfig`），`fvm flutter build macos` 不会重建它。改了 Rust 后先执行：`MACOSX_DEPLOYMENT_TARGET=<项目部署目标> CARGO_PROFILE_RELEASE_STRIP=none cargo build --locked -p vault_native --features local-product --release --target-dir target/local-product`，否则构建链接的是旧库。
