@@ -54,6 +54,7 @@ private func observe(_ raw: UnsafeMutableRawPointer?, _ scope: KlLocalScope) -> 
             try check(kl_host_create(&host) == KL_OK)
             defer { _ = kl_host_destroy(host) }
             try check(kl_source_create(host, &source) == KL_OK)
+            try check(kl_quick_source_bind_platform(host, source, nil, -1, -1, nil) == KL_INVALID_ARGUMENT)
             try check(kl_restore_scope_unlock_check(
                 host, source, 0, KlSessionToken(), 0, 0
             ) == KL_INVALID_HANDLE)

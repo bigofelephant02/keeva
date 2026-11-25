@@ -203,14 +203,40 @@ pub unsafe extern "C" fn kl_quick_source_attach(
     config_fd: i32,
 ) -> u32 {
     guard(|| {
-        if stable.is_null() {
-            return Err(Status::InvalidArgument);
-        }
-        let mut identity = [0; 32];
-        // SAFETY: the caller provides exactly the documented readable span.
-        identity.copy_from_slice(unsafe { std::slice::from_raw_parts(stable, 32) });
-        let stable = EnrollmentSourceIdentity::new(identity).map_err(Status::from)?;
+        let stable = unsafe { read_identity(stable)? };
         attach(owner, source, stable, journal_fd, config_fd).map_err(Status::from)
+    })
+}
+
+unsafe fn read_identity(stable: *const u8) -> Result<EnrollmentSourceIdentity, Status> {
+    if stable.is_null() {
+        return Err(Status::InvalidArgument);
+    }
+    let mut identity = [0; 32];
+    // SAFETY: the caller provides exactly the documented readable span.
+    identity.copy_from_slice(unsafe { std::slice::from_raw_parts(stable, 32) });
+    EnrollmentSourceIdentity::new(identity).map_err(Status::from)
+}
+
+/// # Safety
+/// The identity, descriptors, and callback context follow the same contracts
+/// as kl_quick_source_attach and kl_quick_platform_register.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_quick_source_bind_platform(
+    owner: u64,
+    source: u64,
+    stable: *const u8,
+    journal_fd: i32,
+    config_fd: i32,
+    callbacks: *const crate::protected_keychain::callbacks::KlProtectedKeychainCallbacks,
+) -> u32 {
+    guard(|| {
+        let stable = unsafe { read_identity(stable)? };
+        unsafe {
+            super::super::registration::register_with(owner, source, callbacks, || {
+                attach(owner, source, stable, journal_fd, config_fd).map_err(Status::from)
+            })
+        }
     })
 }
 

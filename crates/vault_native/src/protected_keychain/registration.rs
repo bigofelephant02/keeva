@@ -204,56 +204,75 @@ pub unsafe extern "C" fn kl_quick_platform_register(
     source: u64,
     callbacks: *const KlProtectedKeychainCallbacks,
 ) -> u32 {
-    guard(|| {
-        if callbacks.is_null() {
-            return Err(Status::InvalidArgument);
+    guard(|| unsafe { register_with(owner, source, callbacks, || Ok(())) })
+}
+
+/// Register native callbacks, then attach their Rust-side source resources.
+/// Failed attachment retires only the slot created by this call.
+pub(super) unsafe fn register_with(
+    owner: u64,
+    source: u64,
+    callbacks: *const KlProtectedKeychainCallbacks,
+    attach: impl FnOnce() -> Result<(), Status>,
+) -> Result<(), Status> {
+    if callbacks.is_null() {
+        return Err(Status::InvalidArgument);
+    }
+    let active = host(owner)?;
+    let source_exists = || {
+        active.host_snapshot().map_err(Status::from)
+            .map(|snapshot| snapshot.sources.iter().any(|value| value.handle == source))
+    };
+    if !source_exists()? {
+        return Err(Status::InvalidHandle);
+    }
+    let provider = unsafe { CallbackProvider::new(callbacks.read()) }.map_err(Status::from)?;
+    let slot = Arc::new(Slot {
+        provider,
+        operations: Mutex::default(),
+        retired: AtomicBool::new(false),
+        cancel_epoch: AtomicU64::new(0),
+    });
+    {
+        let mut all = slots().lock().map_err(|_| Status::Internal)?;
+        if all.contains_key(&(owner, source)) {
+            return Err(Status::Conflict);
         }
-        let active = host(owner)?;
-        if !active
-            .host_snapshot()
-            .map_err(Status::from)?
-            .sources
-            .iter()
-            .any(|s| s.handle == source)
-        {
-            return Err(Status::InvalidHandle);
+        if all.len() >= 64 {
+            return Err(Status::ResourceLimit);
         }
-        let provider = unsafe { CallbackProvider::new(callbacks.read()) }.map_err(Status::from)?;
+        all.insert((owner, source), slot.clone());
+    }
+    let result = (|| {
+        if !crate::hosts().get(owner).ok().is_some_and(|host| Arc::ptr_eq(&host, &active))
+            || !source_exists()?
         {
-            let mut all = slots().lock().map_err(|_| Status::Internal)?;
-            if all.contains_key(&(owner, source)) {
-                return Err(Status::Conflict);
-            }
-            if all.len() >= 64 {
-                return Err(Status::ResourceLimit);
-            }
-            all.insert(
-                (owner, source),
-                Arc::new(Slot {
-                    provider,
-                    operations: Mutex::default(),
-                    retired: AtomicBool::new(false),
-                    cancel_epoch: AtomicU64::new(0),
-                }),
-            );
+            return Err(Status::StaleEpoch);
         }
-        if !crate::hosts()
-            .get(owner)
-            .ok()
-            .is_some_and(|h| Arc::ptr_eq(&h, &active))
-            || !active
-                .host_snapshot()
-                .map_err(Status::from)?
-                .sources
-                .iter()
-                .any(|s| s.handle == source)
-        {
-            clear(Some(owner), Some(source), true);
+        attach()?;
+        if slot.retired.load(Ordering::SeqCst) {
             return Err(Status::StaleEpoch);
         }
         Ok(())
-    })
+    })();
+    if result.is_err() {
+        let removed = {
+            let mut all = slots().lock().map_err(|_| Status::Internal)?;
+            let key = (owner, source);
+            if all.get(&key).is_some_and(|entry| Arc::ptr_eq(entry, &slot)) {
+                slot.retired.store(true, Ordering::SeqCst);
+                all.remove(&key)
+            } else {
+                None
+            }
+        };
+        if let Some(removed) = removed {
+            removed.cancel();
+        }
+    }
+    result
 }
+
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_quick_platform_unregister(owner: u64, source: u64) -> u32 {
     guard(|| {

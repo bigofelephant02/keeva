@@ -1126,6 +1126,10 @@ typedef struct {
  * Failure never grants configured status or permission to overwrite a vault. */
 uint32_t kl_quick_source_attach(uint64_t host, uint64_t source, const uint8_t *stable,
     int32_t journal_fd, int32_t configuration_fd);
+/* Same descriptor and callback contracts. If attachment fails, Rust retires
+ * only the callback registration created by this operation. */
+uint32_t kl_quick_source_bind_platform(uint64_t host, uint64_t source, const uint8_t *stable,
+    int32_t journal_fd, int32_t configuration_fd, const KlProtectedKeychainCallbacks *callbacks);
 #ifdef _WIN32
 /* Windows selected document and private metadata root are borrowed UTF-8 paths. */
 uint32_t kl_windows_quick_source_attach(uint64_t host, uint64_t source,

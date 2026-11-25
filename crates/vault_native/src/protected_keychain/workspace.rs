@@ -2,7 +2,7 @@
 #[cfg(all(unix, feature = "local-product"))]
 mod unix;
 #[cfg(all(unix, feature = "local-product"))]
-pub use unix::kl_quick_source_attach;
+pub use unix::{kl_quick_source_attach, kl_quick_source_bind_platform};
 #[cfg(all(windows, feature = "windows-local-write"))]
 pub(crate) mod windows;
 
