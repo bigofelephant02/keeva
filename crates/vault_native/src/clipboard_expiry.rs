@@ -69,6 +69,64 @@ pub fn forget() {
     with(|s| *s = State::Idle);
 }
 
+/// Effect flow (design.md 4.x, user decision 1): the UI submits
+/// `clipboardExpiry` with `now`; Rust decides whether a token is due and, if
+/// so, asks the platform to clear exactly that token.
+pub struct ExpiryFlow {
+    token: Option<String>,
+    now: u64,
+}
+
+impl ExpiryFlow {
+    pub fn boxed() -> Box<dyn crate::effect::Flow> {
+        Box::new(Self {
+            token: None,
+            now: 0,
+        })
+    }
+}
+
+impl crate::effect::Flow for ExpiryFlow {
+    fn start(
+        &mut self,
+        args: &serde_json::Value,
+    ) -> Result<crate::effect::FlowReply, crate::effect::EffectError> {
+        use crate::effect::{Capability, EffectError, FlowReply};
+        self.now = args
+            .get("now")
+            .and_then(serde_json::Value::as_u64)
+            .ok_or(EffectError::InvalidArgument)?;
+        Ok(match due(self.now) {
+            Some(token) => {
+                self.token = Some(token.clone());
+                FlowReply::Effects(vec![(
+                    Capability::ClipboardClearIfToken,
+                    serde_json::json!({ "token": token }),
+                )])
+            }
+            None => FlowReply::Done(serde_json::json!({ "remaining": remaining(self.now) })),
+        })
+    }
+
+    fn resume(
+        &mut self,
+        _: crate::effect::Capability,
+        outcome: &crate::effect::Outcome,
+    ) -> Result<crate::effect::FlowReply, crate::effect::EffectError> {
+        use crate::effect::{FlowReply, Outcome};
+        if let (Some(token), Outcome::Ok { value }) = (&self.token, outcome) {
+            let owned = value.get("wasOwned").and_then(serde_json::Value::as_bool) == Some(true);
+            if value.get("done").and_then(serde_json::Value::as_bool) == Some(true) {
+                cleared(token, owned, self.now);
+            }
+        }
+        // Not done or unimplemented: still due in Rust; the next wake-up retries.
+        Ok(FlowReply::Done(
+            serde_json::json!({ "remaining": remaining(self.now) }),
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

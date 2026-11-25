@@ -1,12 +1,11 @@
 import '../src/rust/api.dart'
     show
         clipboardAcceptsTextBytes,
-        clipboardCleared,
         clipboardForget,
-        clipboardDue,
-        clipboardRemaining,
         clipboardWritten,
         prepareClipboardWindow;
+import 'capabilities.dart';
+import 'frb_effect_core.dart';
 import 'content_actions.dart';
 import 'secure_input_access.dart' show InputPrivacyContext;
 
@@ -39,12 +38,6 @@ class _ClipboardTransport {
   _ClipboardTransport(this.channel);
   final MethodChannel channel;
 
-  /// Clears only the claim named by this opaque token (platform capability).
-  Future<({bool done, bool wasOwned})> clearIfToken(String token) async {
-    final reply = await channel.invokeMethod<Object>('clearClipboardIfToken', {'token': token});
-    if (reply is! Map) return (done: false, wasOwned: false);
-    return (done: reply['done'] == true, wasOwned: reply['wasOwned'] == true);
-  }
 
   Future<Object?> context() =>
       channel.invokeMethod<Object>('clipboardContext');
@@ -70,9 +63,12 @@ class _ClipboardTransport {
 // Captures a Native platform generation at each synchronous copy gesture. No
 // vault projection, session authority or copied text is retained in this relay.
 class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, InputPrivacyContext {
-  ClipboardRelay(MethodChannel channel)
-    : _transport = _ClipboardTransport(channel);
+  ClipboardRelay(MethodChannel channel, {EffectExecutor? effects})
+    : _transport = _ClipboardTransport(channel),
+      _effects = effects ?? EffectExecutor(const FrbEffectCore(), const MacosCapabilities());
   final _ClipboardTransport _transport;
+  /// Generic executor: Rust decides what is due, the platform runs capabilities.
+  final EffectExecutor _effects;
   final _notice = ValueNotifier<ClipboardNotice?>(null);
   ValueListenable<ClipboardNotice?> get notice => _notice;
   Timer? _noticeTimer;
@@ -93,22 +89,15 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     _noticeTimer?.cancel();
     Future<void> tick() async {
       if (generation != _noticeGeneration) return;
-      final due = clipboardDue(now: _now());
-      if (due != null) {
-        try {
-          final outcome = await _transport.clearIfToken(due);
-          if (outcome.done) {
-            clipboardCleared(token: due, ownedByUs: outcome.wasOwned, now: _now());
-          }
-        } on MissingPluginException {
-          // TODO: Register clearClipboardIfToken when bringing up a new host.
-          throw UnimplementedError('Protected clipboard clearing is not registered for this host');
-        } on Exception {
-          // Still due in Rust; the next tick retries the exact token.
-        }
+      Object? remaining;
+      try {
+        final step = await _effects.submit('clipboardExpiry', {'now': _now().toInt()});
+        remaining = (step['value'] as Map?)?['remaining'];
+      } on Exception {
+        // Still due in Rust; the next tick retries the exact token.
       }
       if (generation != _noticeGeneration) return;
-      final seconds = clipboardRemaining(now: _now())?.toInt();
+      final seconds = remaining is int ? remaining : null;
       _notice.value = seconds == null ? null : (seconds: seconds, source: source);
       if (seconds == null) return;
       _noticeTimer = Timer(const Duration(milliseconds: 250), () => unawaited(tick()));

@@ -43,7 +43,7 @@ mod attachment_handoff;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod attachment_stage_store;
 mod attachments;
-mod clipboard_expiry;
+pub mod clipboard_expiry;
 mod document_source_handoff;
 mod draft_submission;
 #[cfg(all(target_os = "macos", feature = "local-product"))]

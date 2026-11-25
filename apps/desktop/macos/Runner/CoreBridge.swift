@@ -427,6 +427,7 @@ class CoreBridge {
     private var attachmentExportScope: NativeOutputScopeRegistration?
     private var pending = 0
     private let clipboard: any NativeSensitiveClipboard
+    private var capabilities: NativePlatformCapabilities?
     private let websiteOpener: any NativeWebsiteOpening
     private enum ClipboardWithdrawalKind: Hashable { case session, source }
     private enum ClipboardWithdrawalReceipt: Equatable {
@@ -474,6 +475,7 @@ class CoreBridge {
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
+        capabilities = NativePlatformCapabilities(messenger: messenger, clipboard: clipboard)
         systemLockChannel.setStreamHandler(systemLockStream)
         unsubscribeApplicationEvents = applicationEvents.subscribe { [weak self] event in
             guard let self, !self.disposalStarted else { return }

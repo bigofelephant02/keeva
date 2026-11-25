@@ -122,14 +122,18 @@ impl Platform for FakePlatform {
                 }
             }
             C::ClipboardClearIfToken => {
-                let token = args.get("token").and_then(Value::as_u64);
+                // Tokens arrive as opaque strings from Rust; the fake parses its own.
+                let token = args.get("token").and_then(|t| {
+                    t.as_u64()
+                        .or_else(|| t.as_str().and_then(|s| s.parse().ok()))
+                });
                 let cleared =
                     matches!((&self.clipboard, token), (Some((_, t)), Some(a)) if *t == a);
                 if cleared {
                     self.clipboard = None;
                 }
                 Outcome::Ok {
-                    value: json!({ "cleared": cleared }),
+                    value: json!({ "cleared": cleared, "done": true, "wasOwned": cleared }),
                 }
             }
             C::FileIdentity => match args.get("handle").and_then(Value::as_u64) {

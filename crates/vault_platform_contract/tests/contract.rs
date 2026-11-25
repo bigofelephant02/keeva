@@ -83,13 +83,15 @@ fn clipboard_clear_respects_token() {
     };
     p.invoke(C::ClipboardWrite, &json!({ "text": "b" }));
     let stale = p.invoke(C::ClipboardClearIfToken, &first);
+    let Outcome::Ok { value } = stale else {
+        panic!("clear must report an outcome")
+    };
     assert_eq!(
-        stale,
-        Outcome::Ok {
-            value: json!({ "cleared": false })
-        },
+        value["cleared"],
+        json!(false),
         "stale token must not clear newer content"
     );
+    assert_eq!(value["wasOwned"], json!(false));
 }
 
 // Q2 (first principle): a flow completes on a platform that implements only the list.
@@ -190,4 +192,60 @@ fn releases_without_a_grant_fail() {
         ));
     }
     assert_eq!(p.open_handles(), 0);
+}
+
+mod product_flows {
+    use super::*;
+    use vault_native::clipboard_expiry as clip;
+    use vault_native::effect::register_product_flows;
+
+    fn product() -> EffectRuntime {
+        let mut runtime = EffectRuntime::new(11);
+        register_product_flows(&mut runtime);
+        runtime
+    }
+
+    fn expiry(now: u64) -> Intent {
+        Intent {
+            flow: "clipboardExpiry".into(),
+            args: json!({ "now": now }),
+        }
+    }
+
+    // Q1 + Q2: on a platform that implements only the list, a copied secret is
+    // cleared at the Rust deadline through clipboardClearIfToken alone.
+    #[test]
+    fn clipboard_expiry_runs_on_capability_list_only() {
+        clip::forget();
+        let mut p = FakePlatform::default();
+        let Outcome::Ok { value } = p.invoke(C::ClipboardWrite, &json!({ "text": "synthetic" }))
+        else {
+            panic!("write must succeed");
+        };
+        let token = value["token"].to_string();
+        assert!(clip::written(token, 130));
+        p.calls.clear();
+
+        let early = drive(&mut product(), &mut p, &expiry(129)).unwrap();
+        assert_eq!(
+            early,
+            Step::Done {
+                value: json!({ "remaining": 1 })
+            }
+        );
+        assert!(
+            p.calls.is_empty(),
+            "nothing is due before the Rust deadline"
+        );
+
+        let due = drive(&mut product(), &mut p, &expiry(130)).unwrap();
+        assert_eq!(p.calls, [C::ClipboardClearIfToken]);
+        assert_eq!(
+            due,
+            Step::Done {
+                value: json!({ "remaining": 0 })
+            }
+        );
+        clip::forget();
+    }
 }

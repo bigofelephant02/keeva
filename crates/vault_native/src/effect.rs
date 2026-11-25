@@ -245,7 +245,6 @@ impl EffectRuntime {
         }
     }
 
-    #[allow(dead_code)] // TODO: effect runtime not yet wired.
     pub fn register(&mut self, name: &'static str, factory: FlowFactory) {
         self.flows.insert(name, factory);
     }
@@ -382,14 +381,24 @@ pub const INPUT_MAX: usize = 256 * 1024;
 /// replay a step.
 pub const STEP_MAX: usize = 1024 * 1024;
 
+/// Every product flow driven by effect instructions. The FFI runtime and the
+/// FakePlatform contract tests register the same set.
+pub fn register_product_flows(runtime: &mut EffectRuntime) {
+    runtime.register(
+        "clipboardExpiry",
+        crate::clipboard_expiry::ExpiryFlow::boxed,
+    );
+}
+
 fn runtime() -> &'static std::sync::Mutex<EffectRuntime> {
     static RUNTIME: std::sync::OnceLock<std::sync::Mutex<EffectRuntime>> =
         std::sync::OnceLock::new();
     RUNTIME.get_or_init(|| {
         let mut seed = [0u8; 8];
         let _ = getrandom::fill(&mut seed);
-        // Flows register here as phase 4 migrates them.
-        std::sync::Mutex::new(EffectRuntime::new(u64::from_le_bytes(seed) | 1))
+        let mut runtime = EffectRuntime::new(u64::from_le_bytes(seed) | 1);
+        register_product_flows(&mut runtime);
+        std::sync::Mutex::new(runtime)
     })
 }
 
