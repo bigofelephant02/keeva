@@ -163,6 +163,11 @@ class CoreBridge {
             browserSessions.publish(host: host, token: activeSession)
         }
     }
+    /// Rust decides whether a request names the exact session in this token.
+    private func sameSession(_ handle: UInt64?, _ epoch: UInt64?, _ token: KlSessionToken) -> Bool {
+        guard let handle, let epoch else { return false }
+        return kl_session_token_same(KlSessionToken(handle: handle, epoch: epoch), token) == KL_OK
+    }
     /// Rust decides whether a request names the session this window presents.
     private func presents(_ handle: UInt64?, _ epoch: UInt64?) -> Bool {
         guard let handle, let epoch else { return false }
@@ -1307,7 +1312,7 @@ class CoreBridge {
         let previous = local, previousGrant = writeCapability, started = generation
         if let previous {
             let identity = previous.transportIdentity
-            guard let token, identity.host == host, identity.handle == token.handle, identity.epoch == token.epoch else {
+            guard let token, identity.host == host, sameSession(identity.handle, identity.epoch, token) else {
                 result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
             }
         }
@@ -1368,7 +1373,7 @@ class CoreBridge {
               args["ticket"] as? String == choice.ticket, args["registration"] as? UInt64 == scope.registration,
               args["selection"] as? String == choice.selection, selectionID == choice.selection,
               args["host"] as? UInt64 == host, args["source"] as? UInt64 == choice.source, binding?.source == choice.source,
-              args["handle"] as? UInt64 == token.handle, args["epoch"] as? UInt64 == token.epoch,
+              sameSession(args["handle"] as? UInt64, args["epoch"] as? UInt64, token),
               let writer = args["writer"] as? UInt64, let authority = args["authority"] as? UInt64,
               let reused = args["reusedWriter"] as? Bool, reused == (choice.previous != nil),
               choice.previous == nil || choice.previous?.writerHandle == writer,
@@ -2247,7 +2252,7 @@ class CoreBridge {
             }
             if let candidate = choice.candidate {
                 guard candidate.writerHandle == writer, candidate.boundAuthority == authority,
-                      choice.token?.handle == handle, choice.token?.epoch == epoch else {
+                      choice.token.map({ sameSession(handle, epoch, $0) }) == true else {
                     result(failure(FileAccessFailure.revoked)); return
                 }
                 do {

@@ -76,6 +76,17 @@ pub extern "C" fn kl_window_session_clear(host: u64) -> u32 {
     }
 }
 
+/// Ok if both opaque session tokens name the same session. Lets the platform
+/// pair a request with a token Rust issued without reading token fields.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_session_token_same(a: crate::KlSessionToken, b: crate::KlSessionToken) -> u32 {
+    if a.handle == b.handle && a.epoch == b.epoch {
+        Status::Ok as u32
+    } else {
+        Status::StaleEpoch as u32
+    }
+}
+
 /// Ok only if this token is the session the window currently presents.
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_window_session_is(host: u64, token: crate::KlSessionToken) -> u32 {
@@ -208,5 +219,12 @@ mod tests {
     fn adopting_an_unknown_session_fails() {
         assert_ne!(kl_window_session_adopt(9_013, session(77, 1)), 0);
         assert_ne!(kl_window_session_is(9_013, session(77, 1)), 0);
+    }
+
+    #[test]
+    fn token_identity_is_decided_by_rust() {
+        assert_eq!(kl_session_token_same(session(1, 2), session(1, 2)), 0);
+        assert_ne!(kl_session_token_same(session(1, 2), session(1, 3)), 0);
+        assert_ne!(kl_session_token_same(session(1, 2), session(2, 2)), 0);
     }
 }
