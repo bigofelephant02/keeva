@@ -26,6 +26,90 @@ pub(crate) fn save_backup_error(error: vault_application::storage::StorageError)
 const LOCK: &str = "backup-location.lock";
 pub(crate) const MAX_REFERENCE: usize = 1024 * 1024 + 65536;
 
+const MAX_BOOKMARK: usize = 1024 * 1024;
+const MAX_DISPLAY_PATH: usize = 32768;
+
+fn valid_display_path(path: &str) -> bool {
+    path.starts_with('/')
+        && path.len() <= MAX_DISPLAY_PATH
+        && path
+            .chars()
+            .all(|character| character >= ' ' && character != '\u{7f}')
+}
+
+/// # Safety
+/// Input and output are disjoint buffers as specified in keeplune.h.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_reference_encode(
+    path: *const u8,
+    path_len: usize,
+    bookmark: *const u8,
+    bookmark_len: usize,
+    out: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    crate::guard(|| unsafe {
+        crate::json_output_limited(out, capacity, out_len, MAX_REFERENCE, || {
+            let path = std::str::from_utf8(crate::bytes(path, path_len, MAX_DISPLAY_PATH)?)
+                .map_err(|_| Status::InvalidArgument)?;
+            let bookmark = crate::bytes(bookmark, bookmark_len, MAX_BOOKMARK)?;
+            if !valid_display_path(path) || bookmark.is_empty() {
+                return Err(Status::InvalidArgument);
+            }
+            let mut record = plist::Dictionary::new();
+            record.insert("version".into(), plist::Value::Integer(1_u64.into()));
+            record.insert("bookmark".into(), plist::Value::Data(bookmark.to_vec()));
+            record.insert("path".into(), plist::Value::String(path.to_owned()));
+            let mut encoded = Vec::new();
+            plist::Value::Dictionary(record)
+                .to_writer_binary(&mut encoded)
+                .map_err(|_| Status::Internal)?;
+            Ok(encoded)
+        })
+    })
+}
+
+type BackupReferenceFields =
+    unsafe extern "C" fn(*mut std::ffi::c_void, *const u8, usize, *const u8, usize);
+
+/// # Safety
+/// The input is readable and the callback uses its borrowed fields synchronously.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_reference_decode(
+    data: *const u8,
+    len: usize,
+    emit: Option<BackupReferenceFields>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    crate::guard(|| {
+        let emit = emit.ok_or(Status::InvalidArgument)?;
+        let input = unsafe { crate::bytes(data, len, MAX_REFERENCE)? };
+        let record = plist::Value::from_reader(std::io::Cursor::new(input)).ok();
+        let dictionary = record.as_ref().and_then(plist::Value::as_dictionary);
+        let path = dictionary
+            .and_then(|record| record.get("path"))
+            .and_then(plist::Value::as_string)
+            .filter(|path| valid_display_path(path))
+            .unwrap_or_default();
+        let bookmark = dictionary
+            .filter(|record| {
+                !path.is_empty()
+                    && record
+                        .get("version")
+                        .and_then(plist::Value::as_unsigned_integer)
+                        == Some(1)
+            })
+            .and_then(|record| record.get("bookmark"))
+            .and_then(plist::Value::as_data)
+            .filter(|bookmark| (1..=MAX_BOOKMARK).contains(&bookmark.len()));
+        let (grant, count) =
+            bookmark.map_or((std::ptr::null(), 0), |bytes| (bytes.as_ptr(), bytes.len()));
+        unsafe { emit(context, path.as_ptr(), path.len(), grant, count) };
+        Ok(())
+    })
+}
+
 #[cfg(test)]
 pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
     let _lock = lock(directory, LOCK).map_err(|_| Status::StorageUnavailable)?;
@@ -255,7 +339,12 @@ impl SelectionState {
     ) -> Result<Vec<u8>, Status> {
         let result = load();
         match result {
-            Ok(_) => self.0.lock().map_err(|_| Status::Internal)?.reference_observed = true,
+            Ok(_) => {
+                self.0
+                    .lock()
+                    .map_err(|_| Status::Internal)?
+                    .reference_observed = true
+            }
             Err(Status::CommitUncertain) => {
                 let mut state = self.0.lock().map_err(|_| Status::Internal)?;
                 let recovery = if state.reference_observed {
@@ -453,7 +542,9 @@ mod tests {
             Err(Status::CommitUncertain)
         );
         assert!(!state.can_change());
-        state.recover(|_| load_committed(directory).map(|_| ())).unwrap();
+        state
+            .recover(|_| load_committed(directory).map(|_| ()))
+            .unwrap();
         assert!(state.can_change());
         assert_eq!(load_committed(directory).unwrap(), b"next-reference");
     }
@@ -643,7 +734,10 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path();
         let selection = SelectionState::new();
-        assert_eq!(load_for_selection(directory, &selection), Err(Status::NotFound));
+        assert_eq!(
+            load_for_selection(directory, &selection),
+            Err(Status::NotFound)
+        );
         select(directory, b"synthetic-reference", || Ok(())).unwrap();
         assert_eq!(
             load_for_selection(directory, &selection).unwrap(),
@@ -683,15 +777,22 @@ impl SelectionState {
         })
     }
     pub(crate) fn lease(self: &std::sync::Arc<Self>) -> Result<SelectionLease, Status> {
-        self.lease_with_reference(|| Ok(())).map(|(lease, ())| lease)
+        self.lease_with_reference(|| Ok(()))
+            .map(|(lease, ())| lease)
     }
-    pub(crate) fn lease_with_reference<T>(self: &std::sync::Arc<Self>, read: impl FnOnce() -> Result<T, Status>) -> Result<(SelectionLease, T), Status> {
+    pub(crate) fn lease_with_reference<T>(
+        self: &std::sync::Arc<Self>,
+        read: impl FnOnce() -> Result<T, Status>,
+    ) -> Result<(SelectionLease, T), Status> {
         let (generation, reference) = self.admit_lease(0, false, read)?;
-        Ok((SelectionLease {
-            state: self.clone(),
-            generation,
-            observation: std::cell::Cell::new(0),
-        }, reference))
+        Ok((
+            SelectionLease {
+                state: self.clone(),
+                generation,
+                observation: std::cell::Cell::new(0),
+            },
+            reference,
+        ))
     }
 }
 #[cfg(test)]

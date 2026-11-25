@@ -252,7 +252,7 @@ private final class LegacyBackupLocationPreference: @unchecked Sendable {
 
 }
 
-/// Rust persists the choice. AppKit serializes and resolves its opaque bookmark.
+/// Rust persists the choice. AppKit resolves the opaque bookmark.
 struct RustBackupLocationStore: NativeBackupLocationStore {
     private let legacy: LegacyBackupLocationPreference
     private let metadataDirectory: URL?
@@ -387,24 +387,49 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         default: throw FileAccessFailure.unavailable
         }
     }
-    private static func displayPath(_ value: String) -> String {
-        guard !value.isEmpty, value.hasPrefix("/"),
-              value.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value != 127 }),
-              value.utf8.count <= 32768 else { return "" }
-        return value
+    private final class DecodedReference {
+        var selection: Selection = .invalidExternal(path: "")
     }
+
     private static func decode(_ data: Data) -> Selection {
-        guard data.count <= NativeWriteDirectoryAccess.maxBookmarkBytes + 65536,
-              let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-              let record = object as? [String: Any] else { return .invalidExternal(path: "") }
-        let path = displayPath(record["path"] as? String ?? "")
-        guard record["version"] as? Int == 1, let bookmark = record["bookmark"] as? Data,
-              !path.isEmpty, !bookmark.isEmpty,
-              bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else {
-            return .invalidExternal(path: path)
+        let decoded = DecodedReference()
+        let status = data.withUnsafeBytes { bytes in
+            kl_backup_reference_decode(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count,
+                { raw, path, pathLength, bookmark, bookmarkLength in
+                    guard let raw, let path else { return }
+                    let decoded = Unmanaged<DecodedReference>.fromOpaque(raw).takeUnretainedValue()
+                    let displayPath = String(decoding: UnsafeBufferPointer(start: path, count: pathLength), as: UTF8.self)
+                    if let bookmark {
+                        decoded.selection = .external(bookmark: Data(bytes: bookmark, count: bookmarkLength), path: displayPath)
+                    } else { decoded.selection = .invalidExternal(path: displayPath) }
+                }, Unmanaged.passUnretained(decoded).toOpaque())
         }
-        return .external(bookmark: bookmark, path: path)
+        return status == KL_OK ? decoded.selection : .invalidExternal(path: "")
     }
+
+    private static func encode(path: String, bookmark: Data) throws -> Data {
+        let pathBytes = Array(path.utf8)
+        var encoded = Data(count: NativeWriteDirectoryAccess.maxBookmarkBytes + 65536)
+        var length = 0
+        let status = pathBytes.withUnsafeBufferPointer { path in
+            bookmark.withUnsafeBytes { grant in
+                encoded.withUnsafeMutableBytes { output in
+                    kl_backup_reference_encode(path.baseAddress, path.count,
+                        grant.bindMemory(to: UInt8.self).baseAddress, grant.count,
+                        output.bindMemory(to: UInt8.self).baseAddress, output.count, &length)
+                }
+            }
+        }
+        guard status == KL_OK, length <= encoded.count else {
+            switch status {
+            case UInt32(KL_INVALID_ARGUMENT): throw FileAccessFailure.invalidGrant
+            case UInt32(KL_RESOURCE_LIMIT): throw FileAccessFailure.resourceLimit
+            default: throw FileAccessFailure.unavailable
+            }
+        }
+        return Data(encoded.prefix(length))
+    }
+
     func snapshot() -> NativeBackupLocationSnapshot {
         try? recoverCommittedLocation()
         mutex.lock(); defer { mutex.unlock() }
@@ -578,12 +603,9 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     func choose(_ url: URL, ticket: UInt64? = nil, settings: SettingsIdentity? = nil) throws {
         try change(ticket: ticket, settings: settings) { [self] in
             guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
-            let path = Self.displayPath(url.standardizedFileURL.path)
-            guard !path.isEmpty else { throw FileAccessFailure.invalidGrant }
+            let path = url.standardizedFileURL.path
             let bookmark = try backend.bookmark(forSelected: url)
-            guard !bookmark.isEmpty else { throw FileAccessFailure.invalidGrant }
-            guard bookmark.count <= NativeWriteDirectoryAccess.maxBookmarkBytes else { throw FileAccessFailure.resourceLimit }
-            let data = try PropertyListSerialization.data(fromPropertyList: ["version": 1, "bookmark": bookmark, "path": path], format: .binary, options: 0)
+            let data = try Self.encode(path: path, bookmark: bookmark)
             let (access, capability) = try backend.openExternal(bookmark)
             return (.external(bookmark: bookmark, path: path), data, access, capability)
         }

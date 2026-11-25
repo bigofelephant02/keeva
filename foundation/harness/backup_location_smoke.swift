@@ -280,6 +280,11 @@ struct BackupLocationSmoke {
         phase("external-selection-end")
         try check(!manager.snapshot().isDefault && manager.snapshot().available && manager.snapshot().path == external.path)
         let stored = try store.load()
+        guard let stored,
+              let legacyFields = try PropertyListSerialization.propertyList(from: stored, options: [], format: nil) as? [String: Any]
+        else { throw ProbeError.failed }
+        try check(legacyFields["version"] as? Int == 1 && legacyFields["path"] as? String == external.path)
+        try check((legacyFields["bookmark"] as? Data)?.isEmpty == false)
         for name in ["line\nbreak", "control\u{1F}", "delete\u{7F}"] {
             try refuses(.invalidGrant) { try manager.choose(root.appendingPathComponent(name, isDirectory: true)) }
             let unchanged = try store.load(); try check(unchanged == stored && manager.snapshot().path == external.path)

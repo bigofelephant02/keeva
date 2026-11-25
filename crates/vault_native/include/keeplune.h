@@ -307,6 +307,14 @@ uint32_t kl_backup_location_open(const uint8_t *directory, size_t directory_len,
 uint32_t kl_backup_location_write(const uint8_t *directory, size_t directory_len,
                                   const uint8_t *reference, size_t reference_len, uint32_t migrate_only);
 
+/* Encode and decode the durable external backup reference. Buffers must be
+ * disjoint. The decoder lends UTF-8 path and opaque grant to emit for the call.
+ * A NULL grant reports an invalid reference, with a displayable path if known. */
+typedef void (*KlBackupReferenceFields)(void *, const uint8_t *, size_t, const uint8_t *, size_t);
+uint32_t kl_backup_reference_encode(const uint8_t *path, size_t path_len,
+    const uint8_t *bookmark, size_t bookmark_len, uint8_t *out, size_t capacity, size_t *out_len);
+uint32_t kl_backup_reference_decode(const uint8_t *data, size_t len, KlBackupReferenceFields emit, void *context);
+
 /* Backup selection and lease ordering. The host coordinates OS references
    under its platform mutex. Observe 0 for unchanged, 1 for unavailable, 2 for available.
    Dispose only after all transitions have returned. */
