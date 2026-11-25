@@ -685,6 +685,10 @@ fn recovery_handoff_rejects_authority_revoked_during_scope_close() {
         .unwrap_or_else(|p| p.into_inner());
     let (f, source, _provider, registration) = prepared();
     let recovery = recover(&f, source, registration, PASSWORD).unwrap();
+    assert!(check_recovery_typed(&recovery).is_ok());
+    let mut stale = recovery.clone();
+    stale.authority = 0;
+    assert!(matches!(check_recovery_typed(&stale), Err(Status::StaleEpoch)));
     let writer = context(recovery.host, recovery.writer).unwrap();
     let original = f.bytes();
     let withdrawn = std::cell::Cell::new(false);

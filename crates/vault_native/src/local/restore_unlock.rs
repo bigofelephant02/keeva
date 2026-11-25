@@ -406,6 +406,24 @@ fn claim_restore(
     }).map(|receipt| receipt.witness())
 }
 
+/// Validate the pending receipt before invoking the platform. Ownership stays
+/// with the restore registration until the platform confirms resource setup.
+pub(crate) fn check_recovery_typed(value: &BridgeRecoveryUnlock) -> Result<(), Status> {
+    let reg = get(value.host, value.registration)?;
+    if reg.fence.source != value.source {
+        return Err(Status::InvalidHandle);
+    }
+    let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
+    let identity = Identity {
+        token: SessionToken { handle: value.session_handle, epoch: value.epoch },
+        writer: value.writer,
+        authority: value.authority,
+    };
+    reg.pending_restore.check(&reg.fence.host, identity, |context| {
+        check_receipt_context(&reg, identity.writer, context)
+    })
+}
+
 pub(crate) fn claim_recovery_typed(
     value: &BridgeRecoveryUnlock,
 ) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, Status> {

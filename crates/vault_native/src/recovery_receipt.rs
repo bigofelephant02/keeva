@@ -81,6 +81,28 @@ impl<P> Pending<P> {
         identity: Identity,
         check: impl FnOnce(&P) -> Result<(), Status>,
     ) -> Result<Receipt<P>, Status> {
+        self.with_checked(host, identity, check, |pending| {
+            pending.take().ok_or(Status::StaleEpoch)
+        })
+    }
+
+    #[cfg(all(unix, feature = "local-product"))]
+    pub(crate) fn check(
+        &self,
+        host: &CoreHost,
+        identity: Identity,
+        check: impl FnOnce(&P) -> Result<(), Status>,
+    ) -> Result<(), Status> {
+        self.with_checked(host, identity, check, |_| Ok(()))
+    }
+
+    fn with_checked<T>(
+        &self,
+        host: &CoreHost,
+        identity: Identity,
+        check: impl FnOnce(&P) -> Result<(), Status>,
+        finish: impl FnOnce(&mut Option<Receipt<P>>) -> Result<T, Status>,
+    ) -> Result<T, Status> {
         let witness = self.0.lock().map_err(|_| Status::Internal)?
             .as_ref().filter(|receipt| receipt.identity == identity)
             .ok_or(Status::StaleEpoch)?.witness;
@@ -89,7 +111,7 @@ impl<P> Pending<P> {
             let receipt = pending.as_ref().filter(|receipt| receipt.identity == identity)
                 .ok_or(Status::StaleEpoch)?;
             check(&receipt.platform)?;
-            pending.take().ok_or(Status::StaleEpoch)
+            finish(&mut pending)
         })
     }
 

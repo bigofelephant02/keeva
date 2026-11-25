@@ -525,6 +525,10 @@ where
         } else {
             None
         };
+        #[cfg(all(unix, feature = "local-product"))]
+        if let Some(recovery) = authentication.recovery.as_ref() {
+            crate::local::check_recovery_typed(recovery).map_err(|_| BridgeReadError::StaleEpoch)?;
+        }
         // Even a failed channel reply may follow a native activation.
         handoff_attempted = true;
         if !handoff(state.result(), authentication.recovery.clone()).await || !current().await {
