@@ -338,6 +338,9 @@ uint32_t kl_backup_selection_finish_change(void *state, uint64_t ticket,
 /* Settings receipt is recorded only when the scoped Rust commit succeeds. */
 uint32_t kl_backup_settings_receipt(const uint8_t *presentation, size_t length, uint64_t generation,
     uint8_t *out, size_t capacity, size_t *out_len);
+/* Cancels the exact reservation and releases preference-write admission. */
+uint32_t kl_backup_settings_cancel(void *state, uint64_t ticket,
+    const uint8_t *presentation, size_t presentation_len);
 uint32_t kl_backup_settings_finish_change(void *state, uint64_t ticket,
     const uint8_t *presentation, size_t presentation_len,
     const uint8_t *operation, size_t operation_len,

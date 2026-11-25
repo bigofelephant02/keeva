@@ -43,9 +43,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         NativeBackupDirectory.refreshLocationAvailability()
         self.respondSnapshot(result)
       case "savePreferences":
-        guard self.backupLocationTicket == nil else {
-          result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
-        }
         guard let args = call.arguments as? [String: Any],
               let operation = self.settingsOperation(args, keys: ["preferences", "presentation", "operation"]),
               let raw = args["preferences"] as? [String: Any],
@@ -152,7 +149,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func cancelBackupLocationPicker() {
     guard let ticket = backupLocationTicket else { return }
     backupLocationTicket = nil
-    NativeBackupDirectory.cancelLocationChange(ticket)
+    NativeBackupDirectory.cancelLocationChange(ticket, presentation: quickPresentationID)
     backupDirectoryPicker.cancel()
   }
 
@@ -174,7 +171,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       return
     }
     if useDefault {
-      defer { NativeBackupDirectory.cancelLocationChange(ticket) }
+      defer { NativeBackupDirectory.cancelLocationChange(ticket, presentation: presentation) }
       writeBackupLocation(result: result,
         failureMessage: "无法使用默认备份位置，请重试。") {
         try NativeBackupDirectory.useDefaultLocation(ticket: ticket, presentation: presentation, operation: operation)
@@ -201,7 +198,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       self.backupLocationTicket = nil
       defer {
-        NativeBackupDirectory.cancelLocationChange(ticket)
+        NativeBackupDirectory.cancelLocationChange(ticket, presentation: presentation)
         self.publishSnapshot()
       }
       guard self.window.isVisible, self.quickPresentationID == presentation else {
@@ -246,7 +243,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
     let observed = backupLocation ?? NativeBackupDirectory.locationSnapshot()
     var location = observed.transport
-    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationTicket == nil
+    location["canChange"] = NativeBackupDirectory.canChangeLocation
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationReceipt(location: observed) as Any? ?? NSNull(),

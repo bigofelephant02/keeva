@@ -23,6 +23,7 @@ struct PreferenceWindow {
 
 struct BackupLocationOperation {
     id: String,
+    selection: usize,
     ticket: Option<u64>,
     committed_generation: Option<u64>,
 }
@@ -79,6 +80,7 @@ pub(crate) fn with_live_window<T>(
 pub(crate) fn begin_backup_location_write(
     presentation: &str,
     operation: &str,
+    selection: usize,
     reserve: impl FnOnce() -> Result<u64, crate::Status>,
 ) -> Result<u64, crate::Status> {
     use crate::Status;
@@ -88,22 +90,20 @@ pub(crate) fn begin_backup_location_write(
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
     let current = window.as_mut().filter(|window| window.presentation == presentation)
         .ok_or(Status::StaleEpoch)?;
-    if current.backup_location.as_ref().is_some_and(|write| write.id == operation) {
+    if current.pending.as_ref().is_some_and(|write| write.active)
+        || current.backup_location.as_ref().is_some_and(|write| {
+            write.id == operation || write.ticket.is_some()
+        })
+    {
         return Err(Status::Conflict);
     }
     let mut write = BackupLocationOperation {
         id: operation.into(),
+        selection,
         ticket: None,
         committed_generation: None,
     };
     let ticket = reserve();
-    if ticket == Err(Status::Conflict)
-        && current.backup_location.as_ref().is_some_and(|previous| {
-            previous.ticket.is_some() && previous.committed_generation.is_none()
-        })
-    {
-        return ticket;
-    }
     write.ticket = ticket.as_ref().ok().copied();
     current.backup_location = Some(write);
     ticket
@@ -113,19 +113,49 @@ pub(crate) fn commit_backup_location_write(
     presentation: &str,
     operation: &str,
     generation: u64,
+    selection: usize,
     commit: impl FnOnce() -> Result<(), crate::Status>,
 ) -> Result<(), crate::Status> {
     use crate::Status;
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
     let write = window.as_mut().filter(|window| window.presentation == presentation)
         .and_then(|window| window.backup_location.as_mut())
-        .filter(|write| write.id == operation && write.ticket == Some(generation))
+        .filter(|write| write.id == operation && write.selection == selection)
         .ok_or(Status::StaleEpoch)?;
-    if write.committed_generation.is_some() {
+    if write.committed_generation == Some(generation) {
         return Err(Status::Conflict);
     }
-    commit()?;
+    if write.ticket != Some(generation) {
+        return Err(Status::StaleEpoch);
+    }
+    let result = commit();
+    write.ticket = None;
+    result?;
     write.committed_generation = Some(generation);
+    Ok(())
+}
+
+pub(crate) fn cancel_backup_location_write(
+    presentation: &str,
+    ticket: u64,
+    selection: usize,
+    cancel: impl FnOnce() -> Result<(), crate::Status>,
+) -> Result<(), crate::Status> {
+    use crate::Status;
+    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
+    if let Some(window) = window.as_mut()
+        && let Some(write) = window.backup_location.as_mut()
+        && write.selection == selection
+        && write.ticket == Some(ticket)
+    {
+        if window.presentation != presentation {
+            return Err(Status::StaleEpoch);
+        }
+        cancel()?;
+        write.ticket = None;
+    } else {
+        cancel()?;
+    }
     Ok(())
 }
 
@@ -158,9 +188,11 @@ pub(crate) fn begin_preference_write<'a>(
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
     let window = window.as_mut().filter(|window| window.presentation == identity.presentation)
         .ok_or(BridgeReadError::StaleEpoch)?;
-    if window.pending.as_ref().is_some_and(|pending| {
-        pending.active || pending.operation == identity.operation
-    }) {
+    if window.backup_location.as_ref().is_some_and(|write| write.ticket.is_some())
+        || window.pending.as_ref().is_some_and(|pending| {
+            pending.active || pending.operation == identity.operation
+        })
+    {
         return Err(BridgeReadError::Conflict);
     }
     window.pending = Some(PreferenceOperation {
@@ -397,6 +429,12 @@ mod tests {
             operation: "closed-before-save".into(),
         };
         preference_window("window", true).unwrap();
+        let reservation = begin_backup_location_write("window", "backup", 1, || Ok(42)).unwrap();
+        assert!(matches!(
+            begin_preference_write(&identity, &expected),
+            Err(BridgeReadError::Conflict)
+        ));
+        cancel_backup_location_write("window", reservation, 1, || Ok(())).unwrap();
         let write = begin_preference_write(&identity, &expected).unwrap();
         let overlapping = BridgePreferenceWriteIdentity {
             presentation: "window".into(),

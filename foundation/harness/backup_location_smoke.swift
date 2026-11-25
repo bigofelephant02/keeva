@@ -228,8 +228,11 @@ struct BackupLocationSmoke {
                     try check(status == KL_OK)
                     return length
                 }
+                let cancelled = try selection.beginChange(settings: (presentation, "cancelled-change"))
+                selection.cancelChange(cancelled, presentation: presentation)
                 let ticket = try selection.beginChange(settings: (presentation, operation))
                 try check((try? receiptLength(ticket)) == 0)
+                selection.cancelChange(cancelled, presentation: presentation)
                 try refuses(.conflict) {
                     try selection.beginChange(settings: (presentation, "competing-change"))
                 }

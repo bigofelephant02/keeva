@@ -401,7 +401,7 @@ pub unsafe extern "C" fn kl_backup_settings_begin(
         if ticket.is_null() {
             return Err(Status::InvalidArgument);
         }
-        let reserved = settings_flow::begin_backup_location_write(presentation, operation, || {
+        let reserved = settings_flow::begin_backup_location_write(presentation, operation, std::ptr::from_ref(state) as usize, || {
             state.reserve_change(|initial| match unsafe { readback(context, initial) } {
                 0 => Ok(()),
                 _ => Err(Status::CommitUncertain),
@@ -409,6 +409,26 @@ pub unsafe extern "C" fn kl_backup_settings_begin(
         })?;
         unsafe { ticket.write(reserved) };
         Ok(())
+    })
+}
+
+/// Cancel the exact directory reservation and release settings admission.
+/// # Safety
+/// State must be live and the presentation buffer must be readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_settings_cancel(
+    state: *mut std::ffi::c_void,
+    ticket: u64,
+    presentation: *const u8,
+    presentation_len: usize,
+) -> u32 {
+    guard(|| {
+        let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
+            .ok_or(Status::InvalidArgument)?;
+        let presentation = unsafe { settings_identity(presentation, presentation_len)? };
+        settings_flow::cancel_backup_location_write(presentation, ticket, std::ptr::from_ref(state) as usize, || {
+            state.transition(3, ticket, 0).map(|_| ())
+        })
     })
 }
 
@@ -603,7 +623,7 @@ pub unsafe extern "C" fn kl_backup_settings_finish_change(
     guard(|| {
         let presentation = unsafe { settings_identity(presentation, presentation_len)? };
         let operation = unsafe { settings_identity(operation, operation_len)? };
-        settings_flow::commit_backup_location_write(presentation, operation, ticket, || {
+        settings_flow::commit_backup_location_write(presentation, operation, ticket, state as usize, || {
             let result = unsafe {
                 kl_backup_selection_finish_change(state, ticket, prepare, persist, context)
             };

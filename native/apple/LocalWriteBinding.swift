@@ -174,7 +174,9 @@ enum NativeBackupDirectory {
     static func beginLocationChange(presentation: String, operation: String) throws -> UInt64 {
         try selected.beginChange(settings: (presentation, operation))
     }
-    static func cancelLocationChange(_ ticket: UInt64) { selected.cancelChange(ticket) }
+    static func cancelLocationChange(_ ticket: UInt64, presentation: String) {
+        selected.cancelChange(ticket, presentation: presentation)
+    }
     static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws {
         try selected.choose(url, ticket: ticket, settings: (presentation, operation))
     }
@@ -446,8 +448,14 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         try checkStatus(status)
     }
 
-    func cancelChange(_ ticket: UInt64) {
-        _ = try? transition(UInt32(KL_BACKUP_SELECTION_CANCEL_CHANGE), expected: ticket)
+    func cancelChange(_ ticket: UInt64, presentation: String? = nil) {
+        if let state, let presentation {
+            _ = Array(presentation.utf8).withUnsafeBufferPointer { id in
+                kl_backup_settings_cancel(state, ticket, id.baseAddress, id.count)
+            }
+        } else {
+            _ = try? transition(UInt32(KL_BACKUP_SELECTION_CANCEL_CHANGE), expected: ticket)
+        }
     }
 
     private final class ChangeEffects {
