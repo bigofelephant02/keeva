@@ -6,10 +6,20 @@ enum NativeSelectionTarget {
     case directory
 }
 
+/// Panel text supplied by the UI; the platform shows it unchanged.
+struct NativePanelPrompt {
+    var title = "", message = "", button = "", fieldLabel = "", invalidName = ""
+    init(_ raw: [String: Any]? = nil) {
+        func text(_ key: String) -> String { raw?[key] as? String ?? "" }
+        title = text("title"); message = text("message"); button = text("button")
+        fieldLabel = text("fieldLabel"); invalidName = text("invalidName")
+    }
+}
+
 protocol NativeFilePicking {
     func choose(_ target: NativeSelectionTarget, title: String, message: String,
                 initialDirectory: URL?) throws -> URL?
-    func chooseDestination(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection?
+    func chooseDestination(suggestedFilename: String, prompt: NativePanelPrompt) throws -> NativeDestinationSelection?
 }
 
 struct AppKitFilePicker: NativeFilePicking {
@@ -28,9 +38,8 @@ struct AppKitFilePicker: NativeFilePicking {
         return url
     }
 
-    func chooseDestination(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
-        try NativeDestinationPanel.choose(suggestedFilename: suggestedFilename, title: title,
-                                          message: message)
+    func chooseDestination(suggestedFilename: String, prompt: NativePanelPrompt) throws -> NativeDestinationSelection? {
+        try NativeDestinationPanel.choose(suggestedFilename: suggestedFilename, prompt: prompt)
     }
 }
 
@@ -43,13 +52,14 @@ struct NativeDestinationSelection {
 @MainActor enum NativeDestinationPanel {
     private final class Delegate: NSObject, NSOpenSavePanelDelegate {
         let filename: NSTextField
-        init(filename: NSTextField) { self.filename = filename }
+        let invalidName: String
+        init(filename: NSTextField, invalidName: String) { self.filename = filename; self.invalidName = invalidName }
         func panel(_ sender: Any, validate url: URL) throws {
             // This protects the selected-directory capability from path escape;
             // no extension, overwrite or vault-format decisions live here.
             guard Self.isSingleFilename(filename.stringValue) else {
                 throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteInvalidFileNameError,
-                    userInfo: [NSLocalizedDescriptionKey: "请输入有效的文件名，不能包含路径分隔符。"])
+                    userInfo: [NSLocalizedDescriptionKey: invalidName])
             }
         }
         static func isSingleFilename(_ name: String) -> Bool {
@@ -57,30 +67,30 @@ struct NativeDestinationSelection {
                 !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) || $0 == "/" || $0 == "\\" }
         }
     }
-    nonisolated static func choose(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
+    nonisolated static func choose(suggestedFilename: String, prompt: NativePanelPrompt) throws -> NativeDestinationSelection? {
         guard Thread.isMainThread else { throw FileAccessFailure.revoked }
         return try MainActor.assumeIsolated {
-            try chooseOnMain(suggestedFilename: suggestedFilename, title: title,
-                             message: message)
+            try chooseOnMain(suggestedFilename: suggestedFilename, prompt: prompt)
         }
     }
-    private static func chooseOnMain(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
+    private static func chooseOnMain(suggestedFilename: String, prompt: NativePanelPrompt) throws -> NativeDestinationSelection? {
         let panel = NSOpenPanel()
-        panel.title = title; panel.message = message; panel.prompt = "保存"
+        panel.title = prompt.title; panel.message = prompt.message
+        if !prompt.button.isEmpty { panel.prompt = prompt.button }
         panel.canChooseFiles = false; panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false; panel.canCreateDirectories = true
         let field = NSTextField(string: suggestedFilename)
-        field.setAccessibilityLabel("文件名")
+        field.setAccessibilityLabel(prompt.fieldLabel)
         field.translatesAutoresizingMaskIntoConstraints = false
         field.widthAnchor.constraint(equalToConstant: 320).isActive = true
-        let label = NSTextField(labelWithString: "文件名：")
+        let label = NSTextField(labelWithString: prompt.fieldLabel)
         let accessory = NSStackView(views: [label, field])
         accessory.orientation = .horizontal; accessory.alignment = .firstBaseline; accessory.spacing = 8
         accessory.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
         panel.accessoryView = accessory
         panel.isAccessoryViewDisclosed = true
         panel.initialFirstResponder = field
-        let delegate = Delegate(filename: field)
+        let delegate = Delegate(filename: field, invalidName: prompt.invalidName)
         panel.delegate = delegate
         let response = withExtendedLifetime(delegate) { panel.runModal() }
         guard response == .OK else { return nil }

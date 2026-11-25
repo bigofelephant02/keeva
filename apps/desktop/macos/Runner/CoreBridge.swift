@@ -1427,9 +1427,8 @@ class CoreBridge {
             try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
             func isCurrent() -> Bool { isCurrentWork(started) && selectionID == selection && creationSelection == nil }
-            let prompt = Self.prompt(args)
             let selected = try filePicker.chooseDestination(suggestedFilename: filename,
-                title: prompt.title, message: prompt.message)
+                prompt: NativePanelPrompt(args["prompt"] as? [String: Any]))
             guard isCurrent() else { throw FileAccessFailure.revoked }
             guard let selected else { result(nil); return }
             let location = try borrowDestination(selected, isCurrent: isCurrent)
@@ -1665,7 +1664,7 @@ class CoreBridge {
             }
             let selected = try filePicker.chooseDestination(
                 suggestedFilename: suggestedName,
-                title: Self.prompt(args).title, message: Self.prompt(args).message)
+                prompt: NativePanelPrompt(args["prompt"] as? [String: Any]))
             guard isCurrent() else { throw FileAccessFailure.revoked }
             guard let selected else { result(nil); return }
             let location = try borrowDestination(selected, isCurrent: isCurrent)

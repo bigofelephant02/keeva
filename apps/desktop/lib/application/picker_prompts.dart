@@ -5,6 +5,12 @@ abstract final class PickerPrompts {
   static const createVault = {
     'title': '新建密码库',
     'message': '选择保存位置并填写文件名。现有文件不会被覆盖。',
+    ..._saveFields,
+  };
+  static const _saveFields = {
+    'button': '保存',
+    'fieldLabel': '文件名：',
+    'invalidName': '请输入有效的文件名，不能包含路径分隔符。',
   };
   static const allowVaultFolder = {
     'title': '允许保存密码库',
@@ -17,6 +23,7 @@ abstract final class PickerPrompts {
   static const exportAttachment = {
     'title': '导出附件',
     'message': '选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。',
+    ..._saveFields,
   };
   static const totpQrImage = {'title': '选择验证码二维码图片', 'message': ''};
 }
