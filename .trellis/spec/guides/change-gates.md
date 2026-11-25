@@ -10,6 +10,8 @@
 | L1 | 阶段/功能完成，AI 主动执行 | `make test` |
 | L2 | 用户要求时 | `make release`、Release 构建、真机与互操作验收 |
 
+L2 脚本归类：`verify_foundation.py`/`verify_release.py`（发布总门禁）、`verify_keepass*`/`verify_preservation` 等互操作脚本（KDBX 独立客户端）、`verify_mac_*`/`verify_enospc`/`verify_conflict`（真实沙箱与故障）。新增检查优先写成 L1 契约测试，不再新增 `verify_*_gui` 固定证据脚本。
+
 每个克隆启用 `git config --local core.hooksPath .githooks`。AI 在提交前按下表自审暂存差异，结论写进提交说明，不另存回执。业务或桥接提交说明须包含：
 
 ```
