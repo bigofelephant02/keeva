@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/platform/quick_unlock_presentation.dart';
 import 'package:keeplune/platform/composition.dart';
 import 'package:keeplune/platform/macos_services.dart';
 import 'package:keeplune/platform/preference_storage.dart';
@@ -185,7 +186,7 @@ void main() {
       documentEdited: false,
       vaultName: null,
       commandAvailability: {},
-      quickUnlock: {},
+      quickUnlock: QuickUnlockPresentation(),
       entryActionStamp: 0,
       undoTitle: '',
       redoTitle: '',

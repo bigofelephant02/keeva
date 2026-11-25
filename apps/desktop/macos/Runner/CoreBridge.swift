@@ -21,9 +21,37 @@ private final class SystemLockStream: NSObject, FlutterStreamHandler {
     }
 }
 
+struct NativeQuickUnlockPresentation {
+    let configured: Bool
+    let canEnable: Bool
+    let canDisable: Bool
+    let working: Bool
+    let error: String?
+
+    static let empty = Self(configured: false, canEnable: false, canDisable: false, working: false, error: nil)
+
+    static func decode(_ raw: Any?) -> Self? {
+        guard let value = raw as? [String: Any],
+              Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
+              let configured = value["configured"] as? Bool,
+              let canEnable = value["canEnable"] as? Bool,
+              let canDisable = value["canDisable"] as? Bool,
+              let working = value["working"] as? Bool,
+              value["error"] is NSNull || (value["error"] as? String).map({ $0.utf8.count <= 512 }) == true else {
+            return nil
+        }
+        return Self(configured: configured, canEnable: canEnable, canDisable: canDisable,
+                    working: working, error: value["error"] as? String)
+    }
+
+    var transport: [String: Any] {
+        ["configured": configured, "canEnable": canEnable, "canDisable": canDisable,
+         "working": working, "error": error as Any? ?? NSNull()]
+    }
+}
+
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
-
 class CoreBridge {
     private let chromeSession = ChromeAutofillSession()
     private var chromeListener: ChromeAutofillListener?
@@ -136,8 +164,8 @@ class CoreBridge {
     private var workspacePresented = false
     private var closeWithdrawal: (() -> Bool)?
     // Ephemeral presentation forwarded from Flutter's typed Rust query; never preferences.
-    private var quickUnlockPresentation: [String: Any] = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
-    var quickUnlockSnapshot: [String: Any] { quickUnlockPresentation }
+    private var quickUnlockPresentation = NativeQuickUnlockPresentation.empty
+    var quickUnlockSnapshot: NativeQuickUnlockPresentation { quickUnlockPresentation }
     private var interfaceBlocked = false
     private var commandAvailability = NativeCommandAvailability()
     // Window presentation only. Rust owns the history, its cursor and commands.
@@ -734,7 +762,7 @@ class CoreBridge {
     private func clearSessionPresentation() {
         revokePrivacyContext()
         interfaceBlocked = false
-        quickUnlockPresentation = ["configured": false, "canEnable": false, "canDisable": false, "working": false, "error": NSNull()]
+        quickUnlockPresentation = .empty
 
         clearHistoryPresentation()
         activeSession = nil
@@ -1683,11 +1711,7 @@ class CoreBridge {
             guard commandsAccepted || nextCommands.isEnabled("lockRequested") else { result(false); return }
 
             if commandsAccepted {
-                guard let value = args["quickUnlock"] as? [String: Any],
-                      Set(value.keys) == Set(["configured", "canEnable", "canDisable", "working", "error"]),
-                      value["configured"] is Bool, value["canEnable"] is Bool,
-                      value["canDisable"] is Bool, value["working"] is Bool,
-                      value["error"] is NSNull || (value["error"] as? String).map({ $0.utf8.count <= 512 }) == true else {
+                guard let value = NativeQuickUnlockPresentation.decode(args["quickUnlock"]) else {
                     result(false); return
                 }
                 quickUnlockPresentation = value

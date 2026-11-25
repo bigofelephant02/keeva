@@ -347,7 +347,7 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
         for (final entry in _commands.entries)
           entry.key: state.commandAvailability.contains(entry.value),
       },
-      'quickUnlock': state.quickUnlock,
+      'quickUnlock': state.quickUnlock.toMap(),
       'entryActionStamp': state.entryActionStamp,
       'undoTitle': state.undoTitle,
       'redoTitle': state.redoTitle,

@@ -38,7 +38,7 @@ class MainFlutterWindow: NSWindow {
     titleVisibility = core?.hasActiveSession == true ? .hidden : .visible
     platformPresentationChanged?()
   }
-  var settingsPresentation: (preferences: NativeAppPreferences, quickUnlock: [String: Any])? {
+  var settingsPresentation: (preferences: NativeAppPreferences, quickUnlock: NativeQuickUnlockPresentation)? {
     guard let core, let preferences = core.currentPreferences else { return nil }
     return (preferences, core.quickUnlockSnapshot)
   }

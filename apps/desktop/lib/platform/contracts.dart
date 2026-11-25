@@ -12,6 +12,7 @@ import 'safe_write_access.dart';
 import 'preference_storage.dart';
 import 'backup_location_access.dart';
 import 'content_actions.dart';
+import 'quick_unlock_presentation.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 
@@ -187,7 +188,7 @@ typedef WorkspaceWindowPresentation = ({
   bool documentEdited,
   String? vaultName,
   Set<AppCommand> commandAvailability,
-  Map<String, Object?> quickUnlock,
+  QuickUnlockPresentation quickUnlock,
   int entryActionStamp,
   String undoTitle,
   String redoTitle,

@@ -4710,7 +4710,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         documentEdited: session != null && (dirty || hasWorkspaceEdits),
         vaultName: session == null ? null : (vaultTitle ?? vaultFileLabel(name ?? '密码库')),
         commandAvailability: nativeCommands.availability(),
-        quickUnlock: quickPresentation.toMap(),
+        quickUnlock: quickPresentation,
         entryActionStamp: selectionRequest,
         undoTitle: undoTitle(false),
         redoTitle: undoTitle(true),

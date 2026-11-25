@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'platform/backup_location_access.dart';
+import 'platform/quick_unlock_presentation.dart';
 import 'application/settings_pending_work.dart';
 
 export 'platform/backup_location_access.dart' show BackupLocationSnapshot;
+export 'platform/quick_unlock_presentation.dart' show QuickUnlockPresentation;
 
 const backupLocationCancelRefreshError = '已取消选择，但无法刷新备份位置状态。请重新打开设置核对。';
 
@@ -206,55 +208,6 @@ class AppPreferences {
     backupEnabled: backupEnabled ?? this.backupEnabled,
     backupLimit: backupLimit ?? this.backupLimit,
   );
-}
-
-/// Non-sensitive display projection supplied by the main Flutter host after a
-/// typed Rust query. It is never persisted as an application preference.
-class QuickUnlockPresentation {
-  const QuickUnlockPresentation({
-    this.configured = false,
-    this.canEnable = false,
-    this.canDisable = false,
-    this.working = false,
-    this.error,
-  });
-  final bool configured, canEnable, canDisable, working;
-  final String? error;
-
-  bool allowsChange(bool enabled, {required bool available}) =>
-      !working && (enabled ? available && canEnable : canDisable);
-
-  QuickUnlockPresentation pendingChange() => QuickUnlockPresentation(
-    configured: configured,
-    canEnable: false,
-    canDisable: false,
-    working: true,
-  );
-
-  static QuickUnlockPresentation? parse(Object? raw) {
-    if (raw is! Map ||
-        raw['configured'] is! bool ||
-        raw['canEnable'] is! bool ||
-        raw['canDisable'] is! bool ||
-        raw['working'] is! bool ||
-        (raw['error'] != null && raw['error'] is! String))
-      return null;
-    return QuickUnlockPresentation(
-      configured: raw['configured'] as bool,
-      canEnable: raw['canEnable'] as bool,
-      canDisable: raw['canDisable'] as bool,
-      working: raw['working'] as bool,
-      error: raw['error'] as String?,
-    );
-  }
-
-  Map<String, dynamic> toMap() => {
-    'configured': configured,
-    'canEnable': canEnable,
-    'canDisable': canDisable,
-    'working': working,
-    'error': error,
-  };
 }
 
 /// Shared Flutter content for the independent settings window and dialog host.

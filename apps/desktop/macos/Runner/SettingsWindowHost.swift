@@ -247,7 +247,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationReceipt(location: observed) as Any? ?? NSNull(),
-      "quickUnlock": state.quickUnlock,
+      "quickUnlock": state.quickUnlock.transport,
       "quickUnlockAvailable": quickUnlockAvailable, "backupLocation": location]
   }
 
