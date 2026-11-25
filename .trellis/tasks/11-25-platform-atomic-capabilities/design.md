@@ -17,18 +17,14 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 
 ## 阶段
 
-每个阶段单独提交，阶段结束时检查脚本的违规计数只能下降。
+每个阶段单独提交。提交说明按阶段 0 的审查清单写明违规数量变化，只能下降。
 
-### 阶段 0：门禁基线（只加检查，不改行为）
+### 阶段 0：审查基线（不加脚本，不改行为）
 
-- 扩展 `scripts/check_first_principle.py`：
-  - 对 Swift Runner 和 `lib/platform/` 做禁用词检查，覆盖方法名、通道方法、存储属性、参数；
-  - 检查禁用调用：`kl_scoped_*`、对 epoch/generation 的比较；
-  - 端口配置只允许出现能力清单条目。
-- `config/first-principle-platform-ports.toml` 改成两张表：`[capabilities]` 放清单内条目，`[exemptions]` 放现有违规，每条写明归属阶段。脚本对豁免表只报告、不拒绝；豁免表新增条目时拒绝。
-- 产出：违规基线数字，后续每阶段对照。
-- 实现：豁免基线单独放在 `config/first-principle-platform-exemptions.toml`，用 `--freeze-platform` 生成，用 `--platform-report` 统计。系统编辑命令（copySelection 等）不算违规。
-- **基线（2026-11-25，a8ff0c1e 之后）**：40 个文件，产品概念命名 362 个，`kl_scoped_*` 调用 26 处，epoch/generation 比较 65 处。CoreBridge.swift 一个文件占 99 个命名、23 处调用、35 处比较。
+按 [测试规则](../../spec/guides/testing-rules.md) §6，第一原则静态检查暂不重建，由代码审查把关；不新增检查脚本或豁免表。
+
+- 审查清单（每阶段提交前对平台层逐项核对）：Swift Runner 与 Dart `lib/platform/` 的方法名、通道方法、存储属性、参数不含 [架构边界](../../spec/guides/architecture-boundaries.md) 的禁用词；无 `kl_scoped_*` 调用；不比较 epoch/generation；`config/first-principle-platform-ports.toml` 只含能力清单条目。系统编辑命令（copySelection 等）不算违规。
+- **基线（2026-11-25，a8ff0c1e 之后，审查时一次性统计）**：40 个文件，产品概念命名 362 个，`kl_scoped_*` 调用 26 处，epoch/generation 比较 65 处。CoreBridge.swift 一个文件占 99 个命名、23 处调用、35 处比较。
 
 ### 阶段 1：能力层与执行器骨架
 
@@ -62,7 +58,7 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 
 1. 在 Rust 写状态机，用 FakePlatform 测试；
 2. Dart 改为提交意图；
-3. 删除对应的 Swift 方法、Dart 通道文件和豁免条目。
+3. 删除对应的 Swift 方法和 Dart 通道文件。
 
 | 顺序 | 流程 | 删除的平台入口 | 删除的 Dart 文件 |
 | --- | --- | --- | --- |
@@ -80,7 +76,7 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 
 ### 阶段 6：验收
 
-- 检查脚本 0 违规，豁免表为空。
+- 按阶段 0 审查清单核对，平台层 0 违规。
 - 全部能力通过合约测试。
 - FakePlatform 跑通 4.1–4.7 和阶段 5 的流程。
 - 沿调用链书面回答“换 UI 是否重写业务”“加平台是否复制流程”，两个答案都应为“否”。
