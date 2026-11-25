@@ -25,7 +25,7 @@ enum NativeWebsiteLaunchBinding {
                       let bytes, let text = String(bytes: UnsafeBufferPointer(start: bytes, count: length), encoding: .utf8) else {
                     throw NativeWebsiteFailure.invalidAddress
                 }
-                try NativeWebsiteLink.open(text, isCurrent: { try request.isCurrent(revision) }, launch: request.launch)
+                try NativeWebsiteLink.openValidated(text, isCurrent: { try request.isCurrent(revision) }, launch: request.launch)
                 return UInt32(KL_OK)
             } catch {
                 request.failure = error

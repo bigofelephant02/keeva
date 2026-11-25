@@ -1590,6 +1590,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "url",
  "vault_application",
  "vault_domain",
  "vault_host",

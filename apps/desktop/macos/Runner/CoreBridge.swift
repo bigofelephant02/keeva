@@ -623,9 +623,6 @@ class CoreBridge {
             let message: String
             switch error {
             case .invalidAddress: message = "请先填写完整有效的 http:// 或 https:// 网址"
-            case .unsupportedScheme: message = "仅支持打开 http:// 或 https:// 网址"
-            case .credentials: message = "网址不能包含用户名或密码，请使用条目的登录字段"
-            case .tooLong: message = "网址内容超出当前处理限制，请缩短网址或稍后重试"
             case .stale: message = "密码库已锁定或条目已改变，请重新打开条目"
             case .launchFailed: message = "无法打开网址，请检查默认浏览器设置后重试"
             }

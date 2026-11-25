@@ -35,6 +35,7 @@ vault_host = { path = "../vault_host" }
 vault_kdbx.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 tempfile = "3"
+url = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 vault_application = { workspace = true, features = ["autofill"] }

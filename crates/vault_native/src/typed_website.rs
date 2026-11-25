@@ -57,8 +57,8 @@ fn current(
     }
     Ok(())
 }
-// Reject unsafe schemes and credentials before issuing a ticket. The platform
-// still validates the address with the same URL parser it uses for OS launch.
+// Validate the entry before issuing a ticket. The OS adapter converts the
+// validated address to its native URL type without choosing launch policy.
 fn validate_address(value: &str) -> Result<(), CoreError> {
     if value.chars().any(char::is_control) {
         return Err(CoreError::InvalidArgument);
@@ -83,7 +83,17 @@ fn validate_address(value: &str) -> Result<(), CoreError> {
     {
         return Err(CoreError::InvalidArgument);
     }
-    Ok(())
+    let parsed = url::Url::parse(value.trim()).map_err(|_| CoreError::InvalidArgument)?;
+    let allowed = parsed.has_host()
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.port() != Some(0);
+    drop(zeroize::Zeroizing::new(parsed.into_string()));
+    if allowed {
+        Ok(())
+    } else {
+        Err(CoreError::InvalidArgument)
+    }
 }
 
 fn read(
