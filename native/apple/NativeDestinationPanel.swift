@@ -76,3 +76,42 @@ struct NativeDestinationSelection {
         } catch { access.shutdown(); throw error }
     }
 }
+
+
+@MainActor protocol BackupDirectoryPicking {
+    func choose(in window: NSWindow, initialURL: URL?,
+                completion: @escaping (Result<URL?, FileAccessFailure>) -> Void)
+    func cancel()
+}
+
+@MainActor final class AppKitBackupDirectoryPicker: BackupDirectoryPicking {
+    private var panel: NSOpenPanel?
+
+    func choose(in window: NSWindow, initialURL: URL?,
+                completion: @escaping (Result<URL?, FileAccessFailure>) -> Void) {
+        guard panel == nil else { completion(.failure(.conflict)); return }
+        let picker = NSOpenPanel()
+        panel = picker
+        picker.title = "选择自动备份位置"
+        picker.message = "自动备份将保存在所选文件夹。现有备份会保留在原位置。"
+        picker.prompt = "使用此文件夹"
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = false
+        picker.allowsMultipleSelection = false
+        picker.canCreateDirectories = true
+        if let initialURL { picker.directoryURL = initialURL }
+        picker.beginSheetModal(for: window) { [weak self] response in
+            guard self?.panel === picker else { completion(.success(nil)); return }
+            self?.panel = nil
+            guard response == .OK else { completion(.success(nil)); return }
+            guard let url = picker.url else { completion(.failure(.unavailable)); return }
+            completion(.success(url))
+        }
+    }
+
+    func cancel() {
+        let picker = panel
+        panel = nil
+        picker?.cancel(nil)
+    }
+}

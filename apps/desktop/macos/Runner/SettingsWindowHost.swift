@@ -12,7 +12,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
-  private var backupLocationPicker: (panel: NSOpenPanel, ticket: UInt64)?
+  private let backupDirectoryPicker: BackupDirectoryPicking = AppKitBackupDirectoryPicker()
+  private var backupLocationTicket: UInt64?
 
   init?(vaultWindow: MainFlutterWindow) {
     self.vaultWindow = vaultWindow
@@ -42,7 +43,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         NativeBackupDirectory.refreshLocationAvailability()
         self.respondSnapshot(result)
       case "savePreferences":
-        guard self.backupLocationPicker == nil else {
+        guard self.backupLocationTicket == nil else {
           result(FlutterError(code: "busy", message: "请先完成文件夹选择", details: nil)); return
         }
         guard let args = call.arguments as? [String: Any],
@@ -149,17 +150,16 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func cancelBackupLocationPicker() {
-    guard let picker = backupLocationPicker else { return }
-    // AppKit may deliver the sheet completion after the window closes.
-    backupLocationPicker = nil
-    NativeBackupDirectory.cancelLocationChange(picker.ticket)
-    picker.panel.cancel(nil)
+    guard let ticket = backupLocationTicket else { return }
+    backupLocationTicket = nil
+    NativeBackupDirectory.cancelLocationChange(ticket)
+    backupDirectoryPicker.cancel()
   }
 
   private func changeBackupLocation(
     operation: String, useDefault: Bool, result: @escaping FlutterResult
   ) {
-    guard backupLocationPicker == nil else {
+    guard backupLocationTicket == nil else {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
     }
     let presentation = quickPresentationID
@@ -188,25 +188,18 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     operation: String, ticket: UInt64, result: @escaping FlutterResult
   ) {
     let presentation = quickPresentationID
-    let panel = NSOpenPanel()
-    backupLocationPicker = (panel, ticket)
-    panel.title = "选择自动备份位置"
-    panel.message = "自动备份将保存在所选文件夹。现有备份会保留在原位置。"
-    panel.prompt = "使用此文件夹"
-    panel.canChooseDirectories = true
-    panel.canChooseFiles = false
-    panel.allowsMultipleSelection = false
-    panel.canCreateDirectories = true
+    backupLocationTicket = ticket
     let location = NativeBackupDirectory.locationSnapshot()
-    if location.available { panel.directoryURL = URL(fileURLWithPath: location.path, isDirectory: true) }
-    panel.beginSheetModal(for: window) { [weak self] response in
+    let initialURL = location.available
+      ? URL(fileURLWithPath: location.path, isDirectory: true) : nil
+    backupDirectoryPicker.choose(in: window, initialURL: initialURL) { [weak self] selection in
       guard let self else {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
-      guard self.backupLocationPicker?.panel === panel else {
+      guard self.backupLocationTicket == ticket else {
         result(nil); return
       }
-      self.backupLocationPicker = nil
+      self.backupLocationTicket = nil
       defer {
         NativeBackupDirectory.cancelLocationChange(ticket)
         self.publishSnapshot()
@@ -214,12 +207,14 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       guard self.window.isVisible, self.quickPresentationID == presentation else {
         result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
-      guard response == .OK else {
-        NativeBackupDirectory.cancelLocationChange(ticket)
+      let url: URL
+      switch selection {
+      case .success(nil):
         result(nil)
         return
-      }
-      guard let url = panel.url else {
+      case .success(let selected?):
+        url = selected
+      case .failure:
         result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
       }
       guard self.vaultWindow?.settingsPresentation != nil else {
@@ -251,7 +246,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
     let observed = backupLocation ?? NativeBackupDirectory.locationSnapshot()
     var location = observed.transport
-    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationPicker == nil
+    location["canChange"] = NativeBackupDirectory.canChangeLocation && backupLocationTicket == nil
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationReceipt(location: observed) as Any? ?? NSNull(),
