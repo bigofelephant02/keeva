@@ -65,6 +65,7 @@ class CoreBridge {
     private let systemLockStream = SystemLockStream()
     private let applicationWindow: any NativeApplicationWindowAccess
     private let filePicker: any NativeFilePicking
+    private let directoryGrants: any NativeDirectoryWriteGrantAccess
     private let fileBookmarks: any NativeFileBookmarkAccess
     private let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess
     private let revokeInputs: () -> Void
@@ -273,13 +274,13 @@ class CoreBridge {
         deinit { location?.access.shutdown() }
     }
 
-    private static func restoreSelectionWriter(_ stored: Data, for url: URL) throws -> NewLocation {
-        let bookmark = try DirectoryWriteBookmark.restore(stored)
-        let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
-        guard selected.url.standardizedFileURL == url.standardizedFileURL else {
+    private func restoreSelectionWriter(_ stored: Data, for url: URL) throws -> NewLocation {
+        let bookmark = try directoryGrants.restoreBookmark(stored)
+        let selected = try directoryGrants.readSelection(bookmark, filename: url.lastPathComponent)
+        guard selected.standardizedFileURL == url.standardizedFileURL else {
             throw FileAccessFailure.invalidGrant
         }
-        let writes = NativeWriteDirectoryAccess()
+        let writes = directoryGrants.makeAccess()
         do {
             let capability = try writes.openBookmark(bookmark)
             return NewLocation(url: url, access: writes, capability: capability, bookmark: bookmark)
@@ -427,7 +428,8 @@ class CoreBridge {
     }
 
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
-         filePicker: any NativeFilePicking, fileBookmarks: any NativeFileBookmarkAccess,
+         filePicker: any NativeFilePicking, directoryGrants: any NativeDirectoryWriteGrantAccess,
+         fileBookmarks: any NativeFileBookmarkAccess,
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
@@ -435,6 +437,7 @@ class CoreBridge {
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
+        self.directoryGrants = directoryGrants
         self.fileBookmarks = fileBookmarks
         self.clipboard = clipboard
         self.websiteOpener = websiteOpener
@@ -1037,7 +1040,7 @@ class CoreBridge {
                 try owner.quickUnlockPlatform.attach(host: host, source: source.source, identity: prepared.id, workspace: workspace)
             case UInt32(KL_SELECTION_RESTORE_WRITER):
                 guard let data = previous?.location.writeDirectoryBookmark else { throw FileAccessFailure.invalidGrant }
-                restoredLocation = try? CoreBridge.restoreSelectionWriter(data, for: candidate.url)
+                restoredLocation = try? owner.restoreSelectionWriter(data, for: candidate.url)
                 restored = restoredLocation.map(RestoredSelectionWriter.init)
                 facts.pointee.available = restoredLocation != nil
             case UInt32(KL_SELECTION_PROBE_SCOPED):
@@ -1067,7 +1070,7 @@ class CoreBridge {
                         owner.writeCapability = writes.capability
                     } else {
                         writes?.access.shutdown()
-                        owner.writeAccess = NativeWriteDirectoryAccess()
+                        owner.writeAccess = owner.directoryGrants.makeAccess()
                         owner.writeCapability = nil
                     }
                     owner.selectedFileWritable = writable
@@ -1273,9 +1276,9 @@ class CoreBridge {
             guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
                 throw FileAccessFailure.unavailable
             }
-            let bookmark = try DirectoryWriteBookmark.restore(stored)
-            let selected = try bookmark.currentReadSelection(filename: url.lastPathComponent)
-            guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
+            let bookmark = try directoryGrants.restoreBookmark(stored)
+            let selected = try directoryGrants.readSelection(bookmark, filename: url.lastPathComponent)
+            guard selected.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
             let capability = try writes.openBookmark(bookmark)
             guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
             work(result, publish: { payload in
@@ -1403,11 +1406,11 @@ class CoreBridge {
         }
         do {
             func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
-                let writes = NativeWriteDirectoryAccess()
+                let writes = directoryGrants.makeAccess()
                 do {
                     let capability = try writes.openBookmark(bookmark)
-                    let selected = try bookmark.currentReadSelection(filename: choice.location.url.lastPathComponent)
-                    guard selected.url.standardizedFileURL == choice.location.url.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+                    let selected = try directoryGrants.readSelection(bookmark, filename: choice.location.url.lastPathComponent)
+                    guard selected.standardizedFileURL == choice.location.url.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                     return NewLocation(url: choice.location.url, access: writes, capability: capability, bookmark: bookmark)
                 } catch { writes.shutdown(); throw error }
             }

@@ -68,6 +68,24 @@ struct DirectoryWriteBookmark: Sendable {
     }
 }
 
+protocol NativeDirectoryWriteGrantAccess: Sendable {
+    func makeAccess() -> NativeWriteDirectoryAccess
+    func restoreBookmark(_ data: Data) throws -> DirectoryWriteBookmark
+    func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark
+    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL
+}
+
+struct SecurityScopedDirectoryGrants: NativeDirectoryWriteGrantAccess {
+    func makeAccess() -> NativeWriteDirectoryAccess { NativeWriteDirectoryAccess() }
+    func restoreBookmark(_ data: Data) throws -> DirectoryWriteBookmark { try DirectoryWriteBookmark.restore(data) }
+    func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark {
+        try DirectoryWriteBookmark.forSelectedDirectory(url)
+    }
+    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL {
+        try bookmark.currentReadSelection(filename: filename).url
+    }
+}
+
 protocol DirectoryWriteScopeBackend: Sendable {
     func resolveWrite(_ bookmark: Data) throws -> (url: URL, stale: Bool)
     func startWrite(_ url: URL) -> Bool

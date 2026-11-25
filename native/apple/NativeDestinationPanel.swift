@@ -14,6 +14,8 @@ protocol NativeFilePicking {
 }
 
 struct AppKitFilePicker: NativeFilePicking {
+    let directoryGrants: any NativeDirectoryWriteGrantAccess
+
     func choose(_ target: NativeSelectionTarget, title: String, message: String,
                 initialDirectory: URL?) throws -> URL? {
         guard Thread.isMainThread else { throw FileAccessFailure.revoked }
@@ -32,7 +34,7 @@ struct AppKitFilePicker: NativeFilePicking {
     func chooseDestination(suggestedFilename: String, title: String, message: String,
                            isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
         try NativeDestinationPanel.choose(suggestedFilename: suggestedFilename, title: title,
-                                          message: message, isCurrent: isCurrent)
+                                          message: message, directoryGrants: directoryGrants, isCurrent: isCurrent)
     }
 }
 
@@ -68,14 +70,16 @@ struct NativeDestinationSelection {
         }
     }
     nonisolated static func choose(suggestedFilename: String, title: String, message: String,
+                       directoryGrants: any NativeDirectoryWriteGrantAccess,
                        isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
         guard Thread.isMainThread else { throw FileAccessFailure.revoked }
         return try MainActor.assumeIsolated {
             try chooseOnMain(suggestedFilename: suggestedFilename, title: title,
-                             message: message, isCurrent: isCurrent)
+                             message: message, directoryGrants: directoryGrants, isCurrent: isCurrent)
         }
     }
     private static func chooseOnMain(suggestedFilename: String, title: String, message: String,
+                       directoryGrants: any NativeDirectoryWriteGrantAccess,
                        isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
         guard isCurrent() else { throw FileAccessFailure.revoked }
         let panel = NSOpenPanel()
@@ -102,9 +106,9 @@ struct NativeDestinationSelection {
         guard directory.isFileURL, Delegate.isSingleFilename(field.stringValue) else { throw FileAccessFailure.invalidGrant }
         let target = directory.appendingPathComponent(field.stringValue, isDirectory: false)
         guard target.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-        let access = NativeWriteDirectoryAccess()
+        let access = directoryGrants.makeAccess()
         do {
-            let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(directory)
+            let bookmark = try directoryGrants.selectedDirectoryBookmark(directory)
             let capability = try access.openBookmark(bookmark)
             guard isCurrent(), access.isCurrent(capability) else { throw FileAccessFailure.revoked }
             return NativeDestinationSelection(url: target, access: access, capability: capability, bookmark: bookmark)
