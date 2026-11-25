@@ -18,8 +18,14 @@ fn perform(
         VaultMutation::Batch { operations } => *operations,
         _ => std::slice::from_ref(&mutation),
     };
-    let removals: Vec<_> = operations.iter().filter_map(VaultMutation::recycle_removal).collect();
-    let restores: Vec<_> = operations.iter().filter_map(VaultMutation::recycle_restore).collect();
+    let removals: Vec<_> = operations
+        .iter()
+        .filter_map(VaultMutation::recycle_removal)
+        .collect();
+    let restores: Vec<_> = operations
+        .iter()
+        .filter_map(VaultMutation::recycle_restore)
+        .collect();
     let admission = match &mutation {
         VaultMutation::RestoreHistory { id, index, .. } => Admission::History {
             id: *id,
@@ -31,9 +37,7 @@ fn perform(
             index: *index,
             deleting: true,
         },
-        VaultMutation::AddAttachment { id, .. } => {
-            Admission::Attachment { id: *id }
-        }
+        VaultMutation::AddAttachment { id, .. } => Admission::Attachment { id: *id },
         VaultMutation::RemoveAttachment { id, name, .. } => {
             Admission::AttachmentRemoval { id, name }
         }
@@ -116,7 +120,10 @@ pub(crate) fn mutate_metadata_typed(
         request,
         expected_revision,
         policy,
-        VaultMutation::EditMetadata { revision: expected_revision, edit },
+        VaultMutation::EditMetadata {
+            revision: expected_revision,
+            edit,
+        },
         high_risk,
     )
 }
@@ -148,21 +155,13 @@ pub(crate) fn mutate_entry_content_typed(
                 }
             }
         }
-        Kind::RemoveAttachment => {
-            VaultMutation::RemoveAttachment {
-                id: &input.id,
-                name: attachment_removal_name(input)?,
-                revision: expected_revision,
-            }
-        }
+        Kind::RemoveAttachment => VaultMutation::RemoveAttachment {
+            id: &input.id,
+            name: attachment_removal_name(input)?,
+            revision: expected_revision,
+        },
     };
-    perform(
-        request,
-        expected_revision,
-        policy,
-        mutation,
-        false,
-    )
+    perform(request, expected_revision, policy, mutation, false)
 }
 pub(crate) fn empty_recycle_bin_typed(
     request: &BridgeSafeSaveRequest,

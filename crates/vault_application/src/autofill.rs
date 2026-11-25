@@ -33,12 +33,15 @@ fn https_origin(value: &str) -> Option<Origin> {
 const MATCH_MODE_FIELD: &str = "Keelune Autofill";
 
 fn same_site_host(saved: &Origin, current: &Origin) -> Option<String> {
-    let (Origin::Tuple(_, url::Host::Domain(saved_host), 443),
-         Origin::Tuple(_, url::Host::Domain(current_host), 443)) = (saved, current)
+    let (
+        Origin::Tuple(_, url::Host::Domain(saved_host), 443),
+        Origin::Tuple(_, url::Host::Domain(current_host), 443),
+    ) = (saved, current)
     else {
         return None;
     };
-    let local = |host: &str| host == "localhost" || host.ends_with(".localhost") || host.ends_with('.');
+    let local =
+        |host: &str| host == "localhost" || host.ends_with(".localhost") || host.ends_with('.');
     if local(saved_host) || local(current_host) {
         return None;
     }
@@ -72,9 +75,16 @@ pub struct LoginTarget {
 fn select_login_target(origin: &str, forms: &[LoginForm]) -> Option<LoginTarget> {
     let mut matched = None;
     for (form, candidate) in forms.iter().enumerate() {
-        if candidate.action_origin != origin || candidate.has_action_override { continue; }
-        let [password] = candidate.passwords.as_slice() else { continue };
-        let mut declared = candidate.identifiers.iter().enumerate()
+        if candidate.action_origin != origin || candidate.has_action_override {
+            continue;
+        }
+        let [password] = candidate.passwords.as_slice() else {
+            continue;
+        };
+        let mut declared = candidate
+            .identifiers
+            .iter()
+            .enumerate()
             .filter(|(_, field)| field.autocomplete.eq_ignore_ascii_case("username"));
         let first = declared.next();
         let unmarked = |field: &LoginField| {
@@ -82,13 +92,17 @@ fn select_login_target(origin: &str, forms: &[LoginForm]) -> Option<LoginTarget>
                 || field.autocomplete.eq_ignore_ascii_case("off")
                 || field.autocomplete.eq_ignore_ascii_case("on")
         };
-        let identifier = if password.autocomplete.eq_ignore_ascii_case("current-password") {
+        let identifier = if password
+            .autocomplete
+            .eq_ignore_ascii_case("current-password")
+        {
             match first {
                 Some((index, _)) if declared.next().is_none() => index,
                 _ => continue,
             }
         } else if let [identifier] = candidate.identifiers.as_slice()
-            && unmarked(identifier) && unmarked(password)
+            && unmarked(identifier)
+            && unmarked(password)
             && identifier.name.eq_ignore_ascii_case("username")
             && password.name.eq_ignore_ascii_case("password")
         {
@@ -233,7 +247,9 @@ impl Autofill {
                         Err(CoreError::NotFound | CoreError::ResourceLimit) => continue,
                         Err(error) => return Err(error),
                     };
-                    let Some(saved) = https_origin(&url) else { continue };
+                    let Some(saved) = https_origin(&url) else {
+                        continue;
+                    };
                     let saved_host = if saved == target.origin {
                         None
                     } else {
@@ -243,9 +259,13 @@ impl Autofill {
                         match model.field_value(&entry.id, MATCH_MODE_FIELD) {
                             Err(CoreError::NotFound) => {}
                             Ok(mode) => {
-                                if Zeroizing::new(mode).as_str() != "同一网站" { continue; }
+                                if Zeroizing::new(mode).as_str() != "同一网站" {
+                                    continue;
+                                }
                             }
-                            Err(CoreError::ResourceLimit | CoreError::UnsupportedFormat) => continue,
+                            Err(CoreError::ResourceLimit | CoreError::UnsupportedFormat) => {
+                                continue;
+                            }
                             Err(error) => return Err(error),
                         }
                         Some(saved_host)
@@ -259,16 +279,23 @@ impl Autofill {
                         &mut same_site
                     };
                     if bucket.len() < MAX_CANDIDATES {
-                        bucket.push((entry.id, Candidate {
-                            title: entry.title,
-                            username: entry.username,
-                            saved_host,
-                        }));
+                        bucket.push((
+                            entry.id,
+                            Candidate {
+                                title: entry.title,
+                                username: entry.username,
+                                saved_host,
+                            },
+                        ));
                     }
                 }
                 offset += count;
                 if offset >= total {
-                    let (entries, candidates) = exact.into_iter().chain(same_site).take(MAX_CANDIDATES).unzip::<_, _, Vec<_>, Vec<_>>();
+                    let (entries, candidates) = exact
+                        .into_iter()
+                        .chain(same_site)
+                        .take(MAX_CANDIDATES)
+                        .unzip::<_, _, Vec<_>, Vec<_>>();
                     return Ok((revision, entries, candidates));
                 }
                 if count == 0 {
@@ -393,10 +420,17 @@ mod tests {
     #[test]
     fn completion_requires_the_exact_request_and_a_live_session() {
         let host = CoreHost::default();
-        let token = SessionToken { handle: 1, epoch: 1 };
+        let token = SessionToken {
+            handle: 1,
+            epoch: 1,
+        };
         let mut fill = Autofill {
             pending: None,
-            delivered: Some(Delivered { request: 7, token, revision: 0 }),
+            delivered: Some(Delivered {
+                request: 7,
+                token,
+                revision: 0,
+            }),
         };
         let reject_publish = |_| panic!("an invalid completion must not be published");
         assert_eq!(
@@ -416,7 +450,10 @@ mod tests {
     #[test]
     fn expired_or_replaced_browser_target_cannot_disclose_credentials() {
         let host = CoreHost::default();
-        let token = SessionToken { handle: 1, epoch: 1 };
+        let token = SessionToken {
+            handle: 1,
+            epoch: 1,
+        };
         let now = Instant::now();
         let target = |revision| {
             Target::new(
@@ -427,8 +464,16 @@ mod tests {
                 &[LoginForm {
                     action_origin: "https://fill.example.invalid".into(),
                     has_action_override: false,
-                    identifiers: vec![LoginField { name: String::new(), autocomplete: "username".into(), empty: true }],
-                    passwords: vec![LoginField { name: String::new(), autocomplete: "current-password".into(), empty: true }],
+                    identifiers: vec![LoginField {
+                        name: String::new(),
+                        autocomplete: "username".into(),
+                        empty: true,
+                    }],
+                    passwords: vec![LoginField {
+                        name: String::new(),
+                        autocomplete: "current-password".into(),
+                        empty: true,
+                    }],
                 }],
             )
             .unwrap()
@@ -473,13 +518,18 @@ fn same_site_candidates_respect_public_and_private_suffixes_and_ports() {
         ("https://xjjj.com.evil.example", false),
         ("https://a.xjjj.com:8443", false),
     ] {
-        assert_eq!(same_site_host(&saved, &https_origin(url).unwrap()).is_some(), matches);
+        assert_eq!(
+            same_site_host(&saved, &https_origin(url).unwrap()).is_some(),
+            matches
+        );
     }
     for (left, right) in [
         ("https://alice.github.io", "https://bob.github.io"),
         ("https://test.localhost", "https://sub.test.localhost"),
     ] {
-        assert!(same_site_host(&https_origin(left).unwrap(), &https_origin(right).unwrap()).is_none());
+        assert!(
+            same_site_host(&https_origin(left).unwrap(), &https_origin(right).unwrap()).is_none()
+        );
     }
     assert!(https_origin("http://xjjj.com").is_none());
 }

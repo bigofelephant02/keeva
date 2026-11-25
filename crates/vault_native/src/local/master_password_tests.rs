@@ -13,7 +13,9 @@ fn credential_preparation_does_not_open_scope_after_cleanup_changes_revision() {
     use std::future::ready;
     use std::sync::Arc;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let (bytes, _) = input("password");
     let f = Fixture::new_with_credentials(&bytes, old_credentials("password", &[]));
     let request = f.request();
@@ -26,12 +28,16 @@ fn credential_preparation_does_not_open_scope_after_cleanup_changes_revision() {
         session: request.session_handle,
         epoch: request.epoch,
     };
-    crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        writer.host
-            .edit_title(writer.token, writer.binding, &entry, "synthetic revised")
-            .unwrap();
-        Box::pin(ready(true))
-    }))
+    crate::attachment_handoff::defer_close(
+        scope,
+        Box::new(move || {
+            writer
+                .host
+                .edit_title(writer.token, writer.binding, &entry, "synthetic revised")
+                .unwrap();
+            Box::pin(ready(true))
+        }),
+    )
     .unwrap();
     let result = futures::executor::block_on(crate::save_handoff::credential_save_state(
         scope,

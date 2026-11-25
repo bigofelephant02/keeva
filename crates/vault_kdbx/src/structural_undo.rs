@@ -1072,7 +1072,12 @@ mod tests {
             Err(CoreError::InvalidArgument)
         ));
         assert!(matches!(
-            structure::stage_model(&doc, M::Batch { operations: &operations }),
+            structure::stage_model(
+                &doc,
+                M::Batch {
+                    operations: &operations
+                }
+            ),
             Err(CoreError::InvalidArgument)
         ));
         assert!(doc.database == original);

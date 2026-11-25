@@ -3,7 +3,10 @@ use super::*;
 use crate::api::{
     BridgeRecoveryUnlock, BridgeRecoveryUnlockError, recovery_unlock_error as bridge,
 };
-use crate::{recovery_receipt::{self, Editing, Identity, Pending, Receipt}, typed_unlock::SourceFence};
+use crate::{
+    recovery_receipt::{self, Editing, Identity, Pending, Receipt},
+    typed_unlock::SourceFence,
+};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type RestoreAction = unsafe extern "C" fn(*mut c_void, KlLocalScope, KlLocalScope) -> u32;
 #[repr(C)]
@@ -115,7 +118,11 @@ fn own_restored(r: &Registration, value: &BridgeRecoveryUnlock) -> Result<(), St
         .map_err(Status::from)?;
     r.pending_restore.publish(
         &r.fence.host,
-        Identity { token: c.token, writer: value.writer, authority: value.authority },
+        Identity {
+            token: c.token,
+            writer: value.writer,
+            authority: value.authority,
+        },
         c.binding,
         witness,
         c,
@@ -178,10 +185,11 @@ pub unsafe extern "C" fn kl_restore_scope_register(
         if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
             return Err(Status::InvalidArgument);
         }
-        let fence = SourceFence::capture(owner, source).map_err(|error| match Status::from(error) {
-            Status::NotFound => Status::Conflict,
-            status => status,
-        })?;
+        let fence =
+            SourceFence::capture(owner, source).map_err(|error| match Status::from(error) {
+                Status::NotFound => Status::Conflict,
+                status => status,
+            })?;
         unsafe { port.retain.expect("validated provider")(port.context) };
         let r = Arc::new(Registration {
             pending_restore: Pending::default(),
@@ -236,7 +244,14 @@ struct Invocation<'a> {
     result: Mutex<Option<Result<BridgeRecoveryUnlock, Status>>>,
 }
 fn cleanup(r: &Registration, value: &BridgeRecoveryUnlock) {
-    if abandon(r.fence.owner, value.session_handle, value.epoch, value.writer).is_err() {
+    if abandon(
+        r.fence.owner,
+        value.session_handle,
+        value.epoch,
+        value.writer,
+    )
+    .is_err()
+    {
         // The scope still knows the exact owner even after registry removal.
         let _ = crate::close_session_token_in(
             r.fence.owner,
@@ -267,7 +282,10 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
                     recovery,
                     call.reg.name.clone(),
                     id,
-                    vault_application::UnlockCredentials { password: Some(call.password), keyfile: None },
+                    vault_application::UnlockCredentials {
+                        password: Some(call.password),
+                        keyfile: None,
+                    },
                     Some((&call.reg.fence, &call.reg.active)),
                 )
             }?;
@@ -283,7 +301,12 @@ unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlL
             };
             let checked = (|| {
                 validate(call.reg)?;
-                let status = call.reg.fence.host.status(token.handle).map_err(Status::from)?;
+                let status = call
+                    .reg
+                    .fence
+                    .host
+                    .status(token.handle)
+                    .map_err(Status::from)?;
                 if status.epoch != token.epoch {
                     return Err(Status::StaleEpoch);
                 }
@@ -401,30 +424,46 @@ fn claim_restore(
         return Err(Status::InvalidHandle);
     }
     let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-    reg.pending_restore.claim(&reg.fence.host, identity, |context| {
-        check_receipt_context(&reg, identity.writer, context)
-    }).map(|receipt| receipt.witness())
+    reg.pending_restore
+        .claim(&reg.fence.host, identity, |context| {
+            check_receipt_context(&reg, identity.writer, context)
+        })
+        .map(|receipt| receipt.witness())
 }
 
 /// Validate the pending receipt before invoking the platform. Ownership stays
 /// with the restore registration until the platform confirms resource setup.
 pub(crate) fn check_recovery_typed(value: &BridgeRecoveryUnlock) -> Result<(), Status> {
-    check_pending_restore(value.host, value.source, value.registration, Identity {
-        token: SessionToken { handle: value.session_handle, epoch: value.epoch },
-        writer: value.writer,
-        authority: value.authority,
-    })
+    check_pending_restore(
+        value.host,
+        value.source,
+        value.registration,
+        Identity {
+            token: SessionToken {
+                handle: value.session_handle,
+                epoch: value.epoch,
+            },
+            writer: value.writer,
+            authority: value.authority,
+        },
+    )
 }
 
-fn check_pending_restore(owner: u64, source: u64, registration: u64, identity: Identity) -> Result<(), Status> {
+fn check_pending_restore(
+    owner: u64,
+    source: u64,
+    registration: u64,
+    identity: Identity,
+) -> Result<(), Status> {
     let reg = get(owner, registration)?;
     if reg.fence.source != source {
         return Err(Status::InvalidHandle);
     }
     let _operation = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-    reg.pending_restore.check(&reg.fence.host, identity, |context| {
-        check_receipt_context(&reg, identity.writer, context)
-    })
+    reg.pending_restore
+        .check(&reg.fence.host, identity, |context| {
+            check_receipt_context(&reg, identity.writer, context)
+        })
 }
 
 #[unsafe(no_mangle)]
@@ -436,20 +475,39 @@ pub extern "C" fn kl_restore_scope_unlock_check(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| check_pending_restore(owner, source, registration, Identity {
-        token: SessionToken { handle: token.handle, epoch: token.epoch },
-        writer,
-        authority,
-    }))
+    guard(|| {
+        check_pending_restore(
+            owner,
+            source,
+            registration,
+            Identity {
+                token: SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                },
+                writer,
+                authority,
+            },
+        )
+    })
 }
 
 pub(crate) fn claim_recovery_typed(
     value: &BridgeRecoveryUnlock,
 ) -> Result<vault_application::editing_authorization::EditingAuthorizationWitness, Status> {
-    claim_restore(value.host, value.source, value.registration, Identity {
-        token: SessionToken { handle: value.session_handle, epoch: value.epoch },
-        writer: value.writer, authority: value.authority,
-    })
+    claim_restore(
+        value.host,
+        value.source,
+        value.registration,
+        Identity {
+            token: SessionToken {
+                handle: value.session_handle,
+                epoch: value.epoch,
+            },
+            writer: value.writer,
+            authority: value.authority,
+        },
+    )
 }
 
 #[unsafe(no_mangle)]
@@ -461,10 +519,22 @@ pub extern "C" fn kl_restore_scope_unlock_claim(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| claim_restore(owner, source, registration, Identity {
-        token: SessionToken { handle: token.handle, epoch: token.epoch },
-        writer, authority,
-    }).map(|_| ()))
+    guard(|| {
+        claim_restore(
+            owner,
+            source,
+            registration,
+            Identity {
+                token: SessionToken {
+                    handle: token.handle,
+                    epoch: token.epoch,
+                },
+                writer,
+                authority,
+            },
+        )
+        .map(|_| ())
+    })
 }
 pub(super) fn abandon(owner: u64, session: u64, epoch: u64, writer: u64) -> Result<(), Status> {
     let c = context(owner, writer)?;
@@ -504,7 +574,8 @@ pub(crate) use recovery_cleanup::cleanup as cleanup_saved_recovery_typed;
 #[path = "editing_authorization.rs"]
 mod editing_authorization;
 pub(crate) use editing_authorization::{
-    abandon as abandon_editing_authorization_typed, authorize as authorize_vault_editing_typed, claim_typed as claim_editing_authorization_typed,
+    abandon as abandon_editing_authorization_typed, authorize as authorize_vault_editing_typed,
+    claim_typed as claim_editing_authorization_typed,
     confirm as confirm_editing_authorization_typed,
 };
 impl Drop for Registration {

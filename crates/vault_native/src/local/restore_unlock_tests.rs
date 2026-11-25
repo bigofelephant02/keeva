@@ -688,7 +688,10 @@ fn recovery_handoff_rejects_authority_revoked_during_scope_close() {
     assert!(check_recovery_typed(&recovery).is_ok());
     let mut stale = recovery.clone();
     stale.authority = 0;
-    assert!(matches!(check_recovery_typed(&stale), Err(Status::StaleEpoch)));
+    assert!(matches!(
+        check_recovery_typed(&stale),
+        Err(Status::StaleEpoch)
+    ));
     let writer = context(recovery.host, recovery.writer).unwrap();
     let original = f.bytes();
     let withdrawn = std::cell::Cell::new(false);
@@ -699,17 +702,19 @@ fn recovery_handoff_rejects_authority_revoked_during_scope_close() {
         false,
         None,
         Some(registration),
-        || std::future::ready(crate::api::BridgeUnlockAuthentication {
-            unlock: Some(crate::api::BridgeVaultUnlock {
-                host: recovery.host,
-                source,
-                session_handle: recovery.session_handle,
-                epoch: recovery.epoch,
-                editable: true,
-                vault_name: recovery.vault_name.clone(),
-            }),
-            recovery: Some(recovery.clone()),
-        }),
+        || {
+            std::future::ready(crate::api::BridgeUnlockAuthentication {
+                unlock: Some(crate::api::BridgeVaultUnlock {
+                    host: recovery.host,
+                    source,
+                    session_handle: recovery.session_handle,
+                    epoch: recovery.epoch,
+                    editable: true,
+                    vault_name: recovery.vault_name.clone(),
+                }),
+                recovery: Some(recovery.clone()),
+            })
+        },
         |_| std::future::ready(None),
         |_, _| std::future::ready(true),
         |_| {
@@ -717,21 +722,25 @@ fn recovery_handoff_rejects_authority_revoked_during_scope_close() {
             std::future::ready(true)
         },
         || {
-            writer.host.save_revoke_authority(writer.binding, recovery.authority).unwrap();
+            writer
+                .host
+                .save_revoke_authority(writer.binding, recovery.authority)
+                .unwrap();
             assert!(writer.host.session_revision(writer.token).is_ok());
             std::future::ready(kl_restore_scope_unregister(recovery.host, registration) == 0)
         },
         || std::future::ready(true),
     ));
-    assert!(matches!(result, Err(crate::api::BridgeReadError::StaleEpoch)));
+    assert!(matches!(
+        result,
+        Err(crate::api::BridgeReadError::StaleEpoch)
+    ));
     assert!(withdrawn.get());
     assert!(context(recovery.host, recovery.writer).is_err());
     assert!(writer.host.session_revision(writer.token).is_err());
     assert!(f.recovery_blob().is_ok());
     assert!(f.bytes() == original);
 }
-
-
 
 #[test]
 fn typed_recovery_success_reply_lost_scope_close_reclaims_exact_token_writer_keeps_cipher() {

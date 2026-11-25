@@ -89,8 +89,13 @@ fn departure_effects(run: &mut impl FnMut(LockEffect)) {
     run(LockEffect::Selection);
     run(LockEffect::CreationScope);
     session_grants(run);
-    for step in [LockEffect::RestoreScope, LockEffect::InvalidateWork,
-                 LockEffect::HideSession, LockEffect::ClearClipboard, LockEffect::DropSource] {
+    for step in [
+        LockEffect::RestoreScope,
+        LockEffect::InvalidateWork,
+        LockEffect::HideSession,
+        LockEffect::ClearClipboard,
+        LockEffect::DropSource,
+    ] {
         run(step);
     }
 }
@@ -106,13 +111,19 @@ fn retire_source(
     // Its effects are local to the caller and can be attempted again in full.
     if host == 0 {
         if selected.is_some() {
-            return Err(if retry { Status::NotFound } else { Status::InvalidArgument });
+            return Err(if retry {
+                Status::NotFound
+            } else {
+                Status::InvalidArgument
+            });
         }
         let mut failure = 0;
         if native && !retry {
             departure_effects(&mut |step| {
                 let status = effect(step);
-                if failure == 0 { failure = status; }
+                if failure == 0 {
+                    failure = status;
+                }
             });
         }
         return Ok(failure);
@@ -195,8 +206,11 @@ pub unsafe extern "C" fn kl_scoped_window_destroy(
         };
         let withdrawal = retire_source(host, None, false, true, |step| unsafe {
             effect(context, step as u32)
-        }).unwrap_or_else(|error| error as u32);
-        let destroyed = if host == 0 { 0 } else {
+        })
+        .unwrap_or_else(|error| error as u32);
+        let destroyed = if host == 0 {
+            0
+        } else {
             kl_scoped_release_status(crate::kl_host_destroy(host))
         };
         kl_scoped_withdrawal_outcome(destroyed, withdrawal, 0)

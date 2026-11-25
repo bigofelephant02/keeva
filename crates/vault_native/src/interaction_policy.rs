@@ -8,8 +8,10 @@ pub(crate) const FIELD_REVEAL_SECONDS: u32 = 30;
 
 pub(crate) fn history_field_requires_reveal(name: &str, protected: bool) -> bool {
     let name = name.to_lowercase();
-    protected || matches!(name.as_str(), "password" | "totp")
-        || name.starts_with("otp") || name.starts_with("timeotp")
+    protected
+        || matches!(name.as_str(), "password" | "totp")
+        || name.starts_with("otp")
+        || name.starts_with("timeotp")
 }
 
 #[cfg(test)]

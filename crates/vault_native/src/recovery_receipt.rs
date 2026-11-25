@@ -52,7 +52,9 @@ impl<P> Default for Pending<P> {
 impl<P> Pending<P> {
     pub(crate) fn contains(&self, matches: impl FnOnce(Identity) -> bool) -> Result<bool, Status> {
         let pending = self.0.lock().map_err(|_| Status::Internal)?;
-        Ok(pending.as_ref().is_some_and(|receipt| matches(receipt.identity)))
+        Ok(pending
+            .as_ref()
+            .is_some_and(|receipt| matches(receipt.identity)))
     }
 
     pub(crate) fn publish(
@@ -70,7 +72,12 @@ impl<P> Pending<P> {
             if pending.is_some() {
                 return Err(Status::Conflict);
             }
-            *pending = Some(Receipt { identity, binding, platform, witness });
+            *pending = Some(Receipt {
+                identity,
+                binding,
+                platform,
+                witness,
+            });
             Ok(())
         })?
     }
@@ -103,12 +110,19 @@ impl<P> Pending<P> {
         check: impl FnOnce(&P) -> Result<(), Status>,
         finish: impl FnOnce(&mut Option<Receipt<P>>) -> Result<T, Status>,
     ) -> Result<T, Status> {
-        let witness = self.0.lock().map_err(|_| Status::Internal)?
-            .as_ref().filter(|receipt| receipt.identity == identity)
-            .ok_or(Status::StaleEpoch)?.witness;
+        let witness = self
+            .0
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .as_ref()
+            .filter(|receipt| receipt.identity == identity)
+            .ok_or(Status::StaleEpoch)?
+            .witness;
         with_live_receipt(host, identity, identity, witness, || {
             let mut pending = self.0.lock().map_err(|_| Status::Internal)?;
-            let receipt = pending.as_ref().filter(|receipt| receipt.identity == identity)
+            let receipt = pending
+                .as_ref()
+                .filter(|receipt| receipt.identity == identity)
                 .ok_or(Status::StaleEpoch)?;
             check(&receipt.platform)?;
             finish(&mut pending)
@@ -116,12 +130,16 @@ impl<P> Pending<P> {
     }
 
     pub(crate) fn withdraw(&self) -> Option<Receipt<P>> {
-        self.0.lock().unwrap_or_else(|error| error.into_inner()).take()
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take()
     }
 }
 
 pub(crate) fn discard(host: &CoreHost, token: SessionToken, binding: u64) -> Result<(), Status> {
-    host.discard_recovery_source(token, binding).map_err(Status::from)
+    host.discard_recovery_source(token, binding)
+        .map_err(Status::from)
 }
 
 enum EditingState<P> {
@@ -147,14 +165,22 @@ impl<P> Default for Editing<P> {
 impl<P> Editing<P> {
     pub(crate) fn contains(&self, matches: impl FnOnce(&P) -> bool) -> Result<bool, Status> {
         let slot = self.0.lock().map_err(|_| Status::Internal)?;
-        Ok(slot.as_ref().is_some_and(|state| matches(match state {
-            EditingState::Preparing(platform) => platform,
-            EditingState::Pending(receipt) | EditingState::Confirmed(receipt) => &receipt.platform,
-        })))
+        Ok(slot.as_ref().is_some_and(|state| {
+            matches(match state {
+                EditingState::Preparing(platform) => platform,
+                EditingState::Pending(receipt) | EditingState::Confirmed(receipt) => {
+                    &receipt.platform
+                }
+            })
+        }))
     }
 
     #[cfg(all(target_os = "macos", feature = "local-product"))]
-    pub(crate) fn prepare(&self, platform: P, check: impl FnOnce() -> Result<(), Status>) -> Result<(), Status> {
+    pub(crate) fn prepare(
+        &self,
+        platform: P,
+        check: impl FnOnce() -> Result<(), Status>,
+    ) -> Result<(), Status> {
         let mut slot = self.0.lock().map_err(|_| Status::Internal)?;
         check()?;
         if slot.is_some() {
@@ -179,7 +205,10 @@ impl<P> Editing<P> {
                 return Err(Status::Conflict);
             }
             *slot = Some(EditingState::Pending(Receipt {
-                identity, witness, platform, binding: identity.writer,
+                identity,
+                witness,
+                platform,
+                binding: identity.writer,
             }));
             Ok(())
         })?
@@ -203,32 +232,49 @@ impl<P> Editing<P> {
         with_live_receipt(host, expected, identity, witness, || {
             let mut slot = self.0.lock().map_err(|_| Status::Internal)?;
             match (&step, slot.as_ref()) {
-                (EditingStep::Check | EditingStep::Confirm, Some(EditingState::Pending(receipt)))
+                (
+                    EditingStep::Check | EditingStep::Confirm,
+                    Some(EditingState::Pending(receipt)),
+                )
                 | (EditingStep::Claim, Some(EditingState::Confirmed(receipt))) => {
                     if receipt.identity != identity {
                         return Err(Status::StaleEpoch);
                     }
                     check(&receipt.platform)?;
                 }
-                (EditingStep::Confirm, Some(EditingState::Confirmed(_))) => return Err(Status::Conflict),
+                (EditingStep::Confirm, Some(EditingState::Confirmed(_))) => {
+                    return Err(Status::Conflict);
+                }
                 _ => return Err(Status::StaleEpoch),
             }
             match (step, slot.take()) {
-                (EditingStep::Check, state) => { *slot = state; Ok(None) }
+                (EditingStep::Check, state) => {
+                    *slot = state;
+                    Ok(None)
+                }
                 (EditingStep::Confirm, Some(EditingState::Pending(receipt))) => {
                     *slot = Some(EditingState::Confirmed(receipt));
                     Ok(None)
                 }
                 (EditingStep::Claim, Some(EditingState::Confirmed(receipt))) => Ok(Some(receipt)),
-                (_, state) => { *slot = state; Err(Status::StaleEpoch) }
+                (_, state) => {
+                    *slot = state;
+                    Err(Status::StaleEpoch)
+                }
             }
         })
     }
 
     pub(crate) fn withdraw(&self) -> Option<P> {
-        self.0.lock().unwrap_or_else(|error| error.into_inner()).take().map(|state| match state {
-            EditingState::Preparing(platform) => platform,
-            EditingState::Pending(receipt) | EditingState::Confirmed(receipt) => receipt.platform,
-        })
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take()
+            .map(|state| match state {
+                EditingState::Preparing(platform) => platform,
+                EditingState::Pending(receipt) | EditingState::Confirmed(receipt) => {
+                    receipt.platform
+                }
+            })
     }
 }

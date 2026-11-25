@@ -106,7 +106,10 @@ fn gate() -> std::sync::MutexGuard<'static, ()> {
 #[test]
 fn native_launch_receives_a_canonical_scheme_and_preserves_the_path() {
     unsafe extern "C" fn check_address(
-        _: *mut c_void, bytes: *const u8, length: usize, _: u64,
+        _: *mut c_void,
+        bytes: *const u8,
+        length: usize,
+        _: u64,
     ) -> u32 {
         let address = unsafe { std::slice::from_raw_parts(bytes, length) };
         if address == b"https://synthetic.invalid/MixedCase" {
@@ -120,7 +123,13 @@ fn native_launch_receives_a_canonical_scheme_and_preserves_the_path() {
     let f = Fixture::new("  HtTpS://synthetic.invalid/MixedCase  ");
     let launch = f.prepare().unwrap();
     let result = unsafe {
-        consume(f.owner, f.token, launch.launch_token, check_address, std::ptr::null_mut())
+        consume(
+            f.owner,
+            f.token,
+            launch.launch_token,
+            check_address,
+            std::ptr::null_mut(),
+        )
     };
     assert!(result.is_ok());
 }
@@ -202,10 +211,7 @@ fn a_late_read_cannot_replace_or_revive_a_newer_launch_ticket() {
                 newer_nonce.set(newer.launch_token);
                 if consume_during_read {
                     let mut probe = Probe::default();
-                    assert_eq!(
-                        f.consume(newer.launch_token, &mut probe),
-                        Status::Ok as u32
-                    );
+                    assert_eq!(f.consume(newer.launch_token, &mut probe), Status::Ok as u32);
                     assert_eq!(probe.calls, 1);
                 }
             }));

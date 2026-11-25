@@ -109,7 +109,8 @@ pub(crate) fn plan(
     if draft.fields.len() > 256 {
         return Err(Error::Validation("draft_fields_limit"));
     }
-    if !crate::attachment_handoff::workspace_attachment_count_allowed(draft.attachment_tokens.len()) {
+    if !crate::attachment_handoff::workspace_attachment_count_allowed(draft.attachment_tokens.len())
+    {
         return Err(Error::Validation("draft_attachment_limit"));
     }
     let creating = draft.id.is_none();
@@ -165,7 +166,9 @@ pub(crate) fn plan(
                 FieldCheck::Keep | FieldCheck::Omit => (),
             }
             if original.as_deref() != Some(field.name.as_str())
-                && base.as_ref().is_some_and(|base| base.field_names.contains(field.name.as_str()))
+                && base
+                    .as_ref()
+                    .is_some_and(|base| base.field_names.contains(field.name.as_str()))
             {
                 return Err(Error::Validation("draft_field_exists"));
             }

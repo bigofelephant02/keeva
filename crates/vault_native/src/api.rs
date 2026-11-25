@@ -622,9 +622,14 @@ pub async fn run_workspace_mutation(
         attempted.store(true, Ordering::Relaxed);
         open()
     };
-    match crate::mutation_flow::with_write_scope(scope, grant.revision, open, policy, dispatch, |request, policy| {
-        mutation.apply(request, grant.revision, policy)
-    })
+    match crate::mutation_flow::with_write_scope(
+        scope,
+        grant.revision,
+        open,
+        policy,
+        dispatch,
+        |request, policy| mutation.apply(request, grant.revision, policy),
+    )
     .await
     {
         Ok(state) => result.accepted = Some(state),
@@ -634,7 +639,9 @@ pub async fn run_workspace_mutation(
     if attempted.load(Ordering::Relaxed) && !close().await {
         if crate::attachment_handoff::defer_close(scope, Box::new(close)).is_ok() {
             if result.save_error.is_none() {
-                result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
+                result
+                    .failure
+                    .get_or_insert_with(|| "save_scope_unavailable".into());
             }
         } else {
             let _ = observe_session_mutation(host, session, epoch, None, true);
@@ -664,7 +671,9 @@ async fn prepare_workspace_mutation<F: std::future::Future<Output = bool>>(
     is_current: impl Fn() -> F,
 ) -> Result<WorkspaceWriteGrant, BridgeWorkspaceGrantError> {
     use BridgeWorkspaceGrantError as Error;
-    if !is_current().await { return Err(Error::Revoked); }
+    if !is_current().await {
+        return Err(Error::Revoked);
+    }
     let check_conflict = || {
         if session_save_conflicted(host_handle, session_handle, epoch)? {
             return Err(Error::ExternalModification);
@@ -672,35 +681,73 @@ async fn prepare_workspace_mutation<F: std::future::Future<Output = bool>>(
         Ok(())
     };
     check_conflict()?;
-    let mut state = query_session_write_state(host_handle, session_handle, epoch).map_err(Error::from)?;
-    if state.needs_recovery { return Err(Error::Recovery); }
+    let mut state =
+        query_session_write_state(host_handle, session_handle, epoch).map_err(Error::from)?;
+    if state.needs_recovery {
+        return Err(Error::Recovery);
+    }
     let can_renew = selection.is_some();
     if expected_revision.is_some_and(|r| r != state.revision)
-        || (require_clean || can_renew) && state.dirty {
+        || (require_clean || can_renew) && state.dirty
+    {
         return Err(Error::Conflict);
     }
     if !state.can_save && (can_renew || require_clean) {
-        if !can_renew { return Err(Error::Conflict); }
-        let issue = super::save_handoff::renew_writer(selection, BridgeEditingSessionIdentity {
-            host: host_handle, session: session_handle, epoch,
-        }, state.revision, select_grant, adopt_grant, close_grant, &is_current).await;
+        if !can_renew {
+            return Err(Error::Conflict);
+        }
+        let issue = super::save_handoff::renew_writer(
+            selection,
+            BridgeEditingSessionIdentity {
+                host: host_handle,
+                session: session_handle,
+                epoch,
+            },
+            state.revision,
+            select_grant,
+            adopt_grant,
+            close_grant,
+            &is_current,
+        )
+        .await;
         if let Some(code) = issue {
             return Err(super::save_handoff::grant_error(&code));
         }
-        state = query_clean_session_write_state(host_handle, session_handle, epoch, Some(state.revision), true)
-            .map_err(Error::from)?;
+        state = query_clean_session_write_state(
+            host_handle,
+            session_handle,
+            epoch,
+            Some(state.revision),
+            true,
+        )
+        .map_err(Error::from)?;
     }
-    if !is_current().await { return Err(Error::Revoked); }
+    if !is_current().await {
+        return Err(Error::Revoked);
+    }
     check_conflict()?;
-    Ok(WorkspaceWriteGrant { revision: state.revision, newly_observed_writable: can_renew.then_some(state.can_save) })
+    Ok(WorkspaceWriteGrant {
+        revision: state.revision,
+        newly_observed_writable: can_renew.then_some(state.can_save),
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeWorkspaceGrantError { Revoked, Denied, Conflict, ExternalModification, Recovery, Unavailable, Uncertain }
+pub enum BridgeWorkspaceGrantError {
+    Revoked,
+    Denied,
+    Conflict,
+    ExternalModification,
+    Recovery,
+    Unavailable,
+    Uncertain,
+}
 impl From<BridgeReadError> for BridgeWorkspaceGrantError {
     fn from(error: BridgeReadError) -> Self {
         match error {
-            BridgeReadError::InvalidHandle | BridgeReadError::Locked | BridgeReadError::StaleEpoch => Self::Revoked,
+            BridgeReadError::InvalidHandle
+            | BridgeReadError::Locked
+            | BridgeReadError::StaleEpoch => Self::Revoked,
             BridgeReadError::Conflict => Self::Conflict,
             BridgeReadError::RecoveryRequired => Self::Recovery,
             BridgeReadError::StorageUnavailable => Self::Unavailable,
@@ -797,7 +844,8 @@ pub async fn retire_unlock_result(
     authority: Option<u64>,
     withdraw_presentation: impl FnOnce() -> DartFnFuture<bool>,
 ) -> Result<(), BridgeReadError> {
-    let retired = super::unlock_retirement::retire(host_handle, session_handle, epoch, writer, authority);
+    let retired =
+        super::unlock_retirement::retire(host_handle, session_handle, epoch, writer, authority);
     super::unlock_retirement::confirm_withdrawal(retired, withdraw_presentation()).await
 }
 /// A one-shot launch capability; the URL never crosses the Dart bridge.
@@ -1022,7 +1070,11 @@ pub fn query_entry_draft(
     expected_revision: u64,
 ) -> Result<BridgeEntryDraft, BridgeReadError> {
     super::typed_history_reads::entry_draft(
-        host_handle, session_handle, epoch, &entry_id, expected_revision,
+        host_handle,
+        session_handle,
+        epoch,
+        &entry_id,
+        expected_revision,
     )
 }
 
@@ -1260,8 +1312,15 @@ pub async fn run_draft_workspace_commit(
         return result;
     }
     let (host, session, epoch) = (session.host, session.session, session.epoch);
-    let token = vault_application::SessionToken { handle: session, epoch };
-    let retirement = BridgeAttachmentRetirementScope { host, session, epoch };
+    let token = vault_application::SessionToken {
+        handle: session,
+        epoch,
+    };
+    let retirement = BridgeAttachmentRetirementScope {
+        host,
+        session,
+        epoch,
+    };
     let planned = super::draft_submission::plan(host, token, revision, draft);
     if !current().await || !crate::attachment_handoff::live(&retirement) {
         result.grant_error = Some(BridgeWorkspaceGrantError::Revoked);
@@ -1321,11 +1380,19 @@ pub async fn run_draft_workspace_commit(
         }
     };
     let validate_target = || {
-        let removals: Vec<_> = workspace.remove_attachments.iter().map(String::as_str).collect();
-        let fields: Vec<_> = workspace.fields.iter().map(|field| vault_domain::FieldEditTarget {
-            name: &field.name,
-            remove: field.remove,
-        }).collect();
+        let removals: Vec<_> = workspace
+            .remove_attachments
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let fields: Vec<_> = workspace
+            .fields
+            .iter()
+            .map(|field| vault_domain::FieldEditTarget {
+                name: &field.name,
+                remove: field.remove,
+            })
+            .collect();
         let target = vault_domain::EntryWorkspaceTarget {
             id: workspace.id.as_deref(),
             group: workspace.group.as_deref(),
@@ -1333,7 +1400,9 @@ pub async fn run_draft_workspace_commit(
             attachment_additions: &additions,
             fields: &fields,
         };
-        crate::hosts().get(host)?.validate_entry_workspace_target(token, revision, target)
+        crate::hosts()
+            .get(host)?
+            .validate_entry_workspace_target(token, revision, target)
     };
     match validate_target() {
         Ok(vault_domain::EntryWorkspaceTargetCheck::Valid) => (),
@@ -1374,7 +1443,8 @@ pub async fn run_draft_workspace_commit(
             return result;
         }
     }
-    if let Err(issue) = query_clean_session_write_state(host, session, epoch, Some(revision), true) {
+    if let Err(issue) = query_clean_session_write_state(host, session, epoch, Some(revision), true)
+    {
         result.grant_error = Some(issue.into());
         return result;
     }
@@ -1505,8 +1575,7 @@ pub struct BridgeAttachmentRetirementScope {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeAttachmentHandoff {
-    owner:
-        futures::lock::Mutex<super::attachment_handoff::Owner>,
+    owner: futures::lock::Mutex<super::attachment_handoff::Owner>,
 }
 
 impl BridgeAttachmentHandoff {
@@ -1531,7 +1600,10 @@ impl BridgeAttachmentHandoff {
         current: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<BridgeSaveScopeReply, BridgeWorkspaceGrantError> {
         use super::attachment_handoff::{defer_close, live, prepare_write_scope};
-        use std::sync::{Mutex, atomic::{AtomicBool, Ordering}};
+        use std::sync::{
+            Mutex,
+            atomic::{AtomicBool, Ordering},
+        };
 
         let mut owner = self.owner.lock().await;
         owner.bind_scope(scope)?;
@@ -1556,24 +1628,41 @@ impl BridgeAttachmentHandoff {
             if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
                 return Err(BridgeWorkspaceGrantError::ExternalModification);
             }
-            query_clean_session_write_state(scope.host, scope.session, scope.epoch, Some(revision), true)?;
+            query_clean_session_write_state(
+                scope.host,
+                scope.session,
+                scope.epoch,
+                Some(revision),
+                true,
+            )?;
             Ok(())
         };
         let attempted = AtomicBool::new(false);
         let preflight = Mutex::new(None);
-        let mut reply = prepare_write_scope(scope, || async {
-            if let Err(issue) = check() {
-                *preflight.lock().unwrap_or_else(|error| error.into_inner()) = Some(issue);
-                return BridgeSaveScopeReply { request: None, failure: None };
-            }
-            attempted.store(true, Ordering::Relaxed);
-            open().await
-        }, &current).await;
+        let mut reply = prepare_write_scope(
+            scope,
+            || async {
+                if let Err(issue) = check() {
+                    *preflight.lock().unwrap_or_else(|error| error.into_inner()) = Some(issue);
+                    return BridgeSaveScopeReply {
+                        request: None,
+                        failure: None,
+                    };
+                }
+                attempted.store(true, Ordering::Relaxed);
+                open().await
+            },
+            &current,
+        )
+        .await;
         if !attempted.load(Ordering::Relaxed) {
             if !current().await || !live(&scope) {
                 return Err(BridgeWorkspaceGrantError::Revoked);
             }
-            if let Some(issue) = preflight.into_inner().unwrap_or_else(|error| error.into_inner()) {
+            if let Some(issue) = preflight
+                .into_inner()
+                .unwrap_or_else(|error| error.into_inner())
+            {
                 return Err(issue);
             }
             return Ok(reply);
@@ -1692,7 +1781,9 @@ impl BridgeAttachmentHandoff {
         let retirement = {
             let mut owner = self.owner.lock().await;
             owner.bind_scope(scope)?;
-            owner.retire(consumed).map(|tokens| (tokens, owner.scope_close.take()))
+            owner
+                .retire(consumed)
+                .map(|tokens| (tokens, owner.scope_close.take()))
         };
         if let Some((tokens, scope_close)) = retirement {
             super::attachment_handoff::enqueue(
@@ -1771,7 +1862,11 @@ pub async fn prepare_credential_change(
         }
         if let Some(code) = super::save_handoff::renew_writer(
             selection,
-            BridgeEditingSessionIdentity { host, session, epoch },
+            BridgeEditingSessionIdentity {
+                host,
+                session,
+                epoch,
+            },
             before.revision,
             select_grant,
             adopt_grant,
@@ -1804,7 +1899,14 @@ pub async fn prepare_credential_change(
     let close = std::sync::Arc::new(close);
     let read = || {
         let ticket = next_read.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        super::save_handoff::credential_save_state(scope, before.revision, ticket, &open, close.clone(), &is_current)
+        super::save_handoff::credential_save_state(
+            scope,
+            before.revision,
+            ticket,
+            &open,
+            close.clone(),
+            &is_current,
+        )
     };
     let prepared =
         super::save_handoff::prepare_credentials(epoch, before.revision, read, save, &is_current)
@@ -1996,7 +2098,10 @@ pub fn recycle_notice_can_undo(
         && history.revision == saved_revision
         && !history.pending
         && history.can_undo
-        && matches!(history.undo_kind, Some(BridgeStructuralActionKind::EntryTrash))
+        && matches!(
+            history.undo_kind,
+            Some(BridgeStructuralActionKind::EntryTrash)
+        )
 }
 
 #[cfg(all(target_os = "macos", feature = "local-product"))]
@@ -2208,14 +2313,16 @@ pub fn plan_vault_settings_change(
     input: BridgeVaultSettingsInput,
 ) -> Result<BridgeVaultSettingsDecision, BridgeReadError> {
     use BridgeVaultSettingsDecision as Decision;
-    Ok(match super::vault_settings::plan(scope, revision, &input)? {
-        super::vault_settings::Plan::Invalid => Decision::Invalid,
-        super::vault_settings::Plan::Unchanged => Decision::Unchanged,
-        super::vault_settings::Plan::Ready(change) if change.confirm_history_pruning => {
-            Decision::ConfirmHistory
-        }
-        super::vault_settings::Plan::Ready(_) => Decision::Ready,
-    })
+    Ok(
+        match super::vault_settings::plan(scope, revision, &input)? {
+            super::vault_settings::Plan::Invalid => Decision::Invalid,
+            super::vault_settings::Plan::Unchanged => Decision::Unchanged,
+            super::vault_settings::Plan::Ready(change) if change.confirm_history_pruning => {
+                Decision::ConfirmHistory
+            }
+            super::vault_settings::Plan::Ready(_) => Decision::Ready,
+        },
+    )
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeEntryContentMutationKind {
@@ -2296,7 +2403,9 @@ pub fn entry_move_targets(
         .into_iter()
         .filter(|group| {
             vault_domain::validate_move(
-                vault_domain::MoveSource::Entry { parent: current_group },
+                vault_domain::MoveSource::Entry {
+                    parent: current_group,
+                },
                 group.id.as_str(),
                 source_recycled,
                 group.recycled || group.recycle_bin,
@@ -2343,7 +2452,9 @@ pub fn group_move_targets(id: String, groups: Vec<BridgeMoveGroup>) -> Vec<Strin
         };
         valid.extend(path.into_iter().map(|node| (node, allowed)));
         if vault_domain::validate_move(
-            vault_domain::MoveSource::Group { parent: source.parent.as_deref() },
+            vault_domain::MoveSource::Group {
+                parent: source.parent.as_deref(),
+            },
             target.id.as_str(),
             source.recycled || source.recycle_bin,
             target.recycled || target.recycle_bin,
@@ -2523,9 +2634,7 @@ pub enum BridgePreferenceEffect {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgePreferencePresentation {
-    state: futures::lock::Mutex<
-        super::app_preferences::Presentation,
-    >,
+    state: futures::lock::Mutex<super::app_preferences::Presentation>,
 }
 
 impl BridgePreferencePresentation {
@@ -2542,9 +2651,9 @@ impl BridgePreferencePresentation {
         purpose: BridgePreferenceReadPurpose,
         legacy: impl Fn() -> DartFnFuture<Option<String>>,
         apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>
-            + Send
-            + Sync
-            + 'static,
+        + Send
+        + Sync
+        + 'static,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -2585,9 +2694,9 @@ impl BridgePreferencePresentation {
         settings: Option<BridgePreferenceWriteIdentity>,
         committed: impl Fn() -> DartFnFuture<()>,
         apply: impl Fn(BridgePreferenceEffect, BridgeAppPreferences) -> DartFnFuture<bool>
-            + Send
-            + Sync
-            + 'static,
+        + Send
+        + Sync
+        + 'static,
         manages_clipboard: bool,
         presents_preferences: bool,
         has_legacy_navigation: bool,
@@ -2756,7 +2865,9 @@ impl BridgeRecentOpenState {
         let references: std::collections::BTreeMap<_, _> =
             ids.iter().cloned().zip(references).collect();
         let mut snapshot = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-        snapshot.unavailable.retain(|id| references.contains_key(id));
+        snapshot
+            .unavailable
+            .retain(|id| references.contains_key(id));
         snapshot.references = references;
         ids
     }
@@ -2850,18 +2961,27 @@ pub struct BridgeRecentSource {
     pub reference: Option<String>,
 }
 
-pub enum BridgeLegacyReferenceFormat { LocalPaths, ContentUris }
+pub enum BridgeLegacyReferenceFormat {
+    LocalPaths,
+    ContentUris,
+}
 
 pub async fn import_legacy_file_references(
     format: BridgeLegacyReferenceFormat,
     payload: Option<String>,
     describe: impl Fn(String) -> DartFnFuture<Option<BridgeRecentVault>>,
 ) -> Result<Vec<BridgeRecentVault>, BridgeReadError> {
-    let Some(payload) = payload else { return Ok(Vec::new()); };
+    let Some(payload) = payload else {
+        return Ok(Vec::new());
+    };
     let references = super::recent_vaults::legacy_references(format, &payload)?;
     let mut entries = Vec::with_capacity(references.len());
     for reference in references {
-        entries.push(describe(reference).await.ok_or(BridgeReadError::StorageUnavailable)?);
+        entries.push(
+            describe(reference)
+                .await
+                .ok_or(BridgeReadError::StorageUnavailable)?,
+        );
     }
     Ok(entries)
 }
@@ -2929,8 +3049,15 @@ pub async fn remember_recent_vault_with_grant(
         releases_grants,
         format,
         |entry| {
-            let Some(source) = source.as_ref() else { return Ok(()); };
-            super::recent_vaults::bind_title_source(source.host, source.source, path, &entry.reference)
+            let Some(source) = source.as_ref() else {
+                return Ok(());
+            };
+            super::recent_vaults::bind_title_source(
+                source.host,
+                source.source,
+                path,
+                &entry.reference,
+            )
         },
         &intent,
     )
@@ -3134,31 +3261,41 @@ pub async fn query_favorite_entry_page(
         directory.as_ref(),
         scope.clone(),
         legacy,
-        |favorites| entry_page(
-            scope.host,
-            scope.session,
-            scope.epoch,
-            offset,
-            BridgeEntryQuery {
-                kind: BridgeEntryQueryKind::All,
-                value: String::new(),
-                workspace: Some(BridgeWorkspaceEntryOptions {
-                    search,
-                    group: None,
-                    tag: None,
-                    order,
-                    descending,
-                }),
-            },
-            Some(&favorites.favorites),
-        ),
-    ).await
+        |favorites| {
+            entry_page(
+                scope.host,
+                scope.session,
+                scope.epoch,
+                offset,
+                BridgeEntryQuery {
+                    kind: BridgeEntryQueryKind::All,
+                    value: String::new(),
+                    workspace: Some(BridgeWorkspaceEntryOptions {
+                        search,
+                        group: None,
+                        tag: None,
+                        order,
+                        descending,
+                    }),
+                },
+                Some(&favorites.favorites),
+            )
+        },
+    )
+    .await
 }
 
-pub(crate) fn adjacent_page_offsets(offset: u64, total: u64, limit: u32) -> (Option<u64>, Option<u64>) {
+pub(crate) fn adjacent_page_offsets(
+    offset: u64,
+    total: u64,
+    limit: u32,
+) -> (Option<u64>, Option<u64>) {
     let limit = u64::from(limit);
     let next = offset.saturating_add(limit);
-    ((offset > 0).then(|| offset.saturating_sub(limit)), (next < total).then_some(next))
+    (
+        (offset > 0).then(|| offset.saturating_sub(limit)),
+        (next < total).then_some(next),
+    )
 }
 
 fn entry_page(
@@ -3216,7 +3353,8 @@ fn entry_page(
         }
     }
     .map_err(BridgeReadError::from)?;
-    let (previous_offset, next_offset) = adjacent_page_offsets(page.offset, page.total, vault_domain::MAX_PAGE_SIZE);
+    let (previous_offset, next_offset) =
+        adjacent_page_offsets(page.offset, page.total, vault_domain::MAX_PAGE_SIZE);
     Ok(BridgeEntryPage {
         epoch: page.epoch,
         revision: page.revision,
@@ -3317,7 +3455,9 @@ pub fn query_entry_detail(
             })
             .collect(),
         tags: detail.tags,
-        content_mutation_allowed: vault_domain::allows_entry_content_mutation(detail.location.as_ref()),
+        content_mutation_allowed: vault_domain::allows_entry_content_mutation(
+            detail.location.as_ref(),
+        ),
         location: detail.location.map(|location| BridgeEntryLocation {
             group: location.group,
             name: location.name,
@@ -3617,8 +3757,8 @@ pub async fn prepare_recycle_action(
         restore_path,
         recycled_entry_count: None,
     };
-    plan.recycled_entry_count = validate_recycle_plan_target(&plan)
-        .map_err(BridgeReadError::from)?;
+    plan.recycled_entry_count =
+        validate_recycle_plan_target(&plan).map_err(BridgeReadError::from)?;
     Ok(Some(plan))
 }
 
@@ -3629,9 +3769,14 @@ fn validate_recycle_plan_target(
     use vault_domain::{CoreError, RecycleRemoval, RecycleRestore};
 
     let host = crate::hosts().get(plan.host)?;
-    let token = vault_application::SessionToken { handle: plan.session, epoch: plan.epoch };
+    let token = vault_application::SessionToken {
+        handle: plan.session,
+        epoch: plan.epoch,
+    };
     if plan.action == Empty {
-        return host.clearable_recycle_entry_count(token, plan.revision).map(Some);
+        return host
+            .clearable_recycle_entry_count(token, plan.revision)
+            .map(Some);
     }
     let id = plan.id.as_deref().ok_or(CoreError::InvalidArgument)?;
     match plan.action {
@@ -3639,28 +3784,38 @@ fn validate_recycle_plan_target(
             if plan.destination.is_some() {
                 return Err(CoreError::InvalidArgument);
             }
-            host.validate_recycle_removals(token, Some(plan.revision), &[RecycleRemoval {
-                id,
-                group: plan.group,
-                permanent: plan.action == Delete,
-            }])?;
+            host.validate_recycle_removals(
+                token,
+                Some(plan.revision),
+                &[RecycleRemoval {
+                    id,
+                    group: plan.group,
+                    permanent: plan.action == Delete,
+                }],
+            )?;
         }
         Restore => {
-            host.validate_recycle_restores(token, Some(plan.revision), &[RecycleRestore {
-                id,
-                group: plan.group,
-                destination: plan.destination.as_deref(),
-            }])?;
+            host.validate_recycle_restores(
+                token,
+                Some(plan.revision),
+                &[RecycleRestore {
+                    id,
+                    group: plan.group,
+                    destination: plan.destination.as_deref(),
+                }],
+            )?;
         }
         Empty => unreachable!(),
     }
     Ok(None)
 }
 
-pub(crate) fn revalidate_recycle_plan(plan: &BridgeRecycleActionPlan) -> Result<(), BridgeSaveError> {
-    validate_recycle_plan_target(plan).map(|_| ()).map_err(|error| {
-        save_error_from_code(super::Status::from(error) as u32)
-    })
+pub(crate) fn revalidate_recycle_plan(
+    plan: &BridgeRecycleActionPlan,
+) -> Result<(), BridgeSaveError> {
+    validate_recycle_plan_target(plan)
+        .map(|_| ())
+        .map_err(|error| save_error_from_code(super::Status::from(error) as u32))
 }
 
 pub(crate) fn apply_recycle_action(
@@ -3813,7 +3968,11 @@ mod tests {
         let history = |epoch| BridgeStructuralHistory {
             binding: 1,
             scope: BridgeSafeSaveRequest {
-                host_handle: 2, session_handle: 3, epoch, writer: 5, registration: 6,
+                host_handle: 2,
+                session_handle: 3,
+                epoch,
+                writer: 5,
+                registration: 6,
             },
             revision: 8,
             saved_revision: 8,
@@ -3827,7 +3986,11 @@ mod tests {
             redo_count: 0,
             blocked: BridgeStructuralHistoryBlocked::None,
         };
-        let session = || BridgeEditingSessionIdentity { host: 2, session: 3, epoch: 4 };
+        let session = || BridgeEditingSessionIdentity {
+            host: 2,
+            session: 3,
+            epoch: 4,
+        };
         assert!(!recycle_notice_can_undo(history(4), session(), 7));
         assert!(recycle_notice_can_undo(history(4), session(), 8));
         assert!(!recycle_notice_can_undo(history(5), session(), 8));
@@ -3838,7 +4001,10 @@ mod tests {
         let state = BridgeRecentOpenState::new();
         let ids = state.replace_references(vec!["abc".into(), "synthetic-other".into()]);
         let id = ids[0].clone();
-        assert_eq!(id, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            id,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
         assert_eq!(state.reference(id.clone()).as_deref(), Some("abc"));
         let unavailable = Some("file_access".to_string());
         let missing = Some("notFound".to_string());
@@ -3855,7 +4021,14 @@ mod tests {
         );
         assert!(state.unavailable().is_empty());
         assert_eq!(
-            state.failed(Some(id.clone()), true, true, unavailable.clone(), missing.clone(), true),
+            state.failed(
+                Some(id.clone()),
+                true,
+                true,
+                unavailable.clone(),
+                missing.clone(),
+                true
+            ),
             BridgeVaultOpenFeedback::OperationFailure
         );
         assert_eq!(state.unavailable(), vec![id.clone()]);
@@ -3874,7 +4047,10 @@ mod tests {
 
         for accepted in [false, true] {
             for code in ["core_10", "core_11", "save_grant_unconfirmed"] {
-                assert!(matches!(recycle_failure_action(accepted, false, code.into()), Action::Stop));
+                assert!(matches!(
+                    recycle_failure_action(accepted, false, code.into()),
+                    Action::Stop
+                ));
             }
             assert!(matches!(
                 recycle_failure_action(accepted, true, "save_scope_unavailable".into()),
@@ -3903,15 +4079,27 @@ mod tests {
         for revoked in [false, true] {
             let owner = crate::hosts().create().unwrap();
             let host = crate::hosts().get(owner).unwrap();
-            let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+            let token = host
+                .unlock(&RoutingCodec, b"synthetic", "synthetic")
+                .unwrap();
             let asked = Cell::new(false);
             let result = futures::executor::block_on(super::prepare_recycle_action(
-                owner, token.handle, token.epoch, 0, BridgeRecycleAction::Restore,
-                Some("synthetic-recycled".into()), false, false,
+                owner,
+                token.handle,
+                token.epoch,
+                0,
+                BridgeRecycleAction::Restore,
+                Some("synthetic-recycled".into()),
+                false,
+                false,
                 |_| {
                     asked.set(true);
-                    if revoked { host.lock(token.handle).unwrap(); }
-                    Box::pin(async move { revoked.then_some(BridgeRecycleRestoreChoice { group: None }) })
+                    if revoked {
+                        host.lock(token.handle).unwrap();
+                    }
+                    Box::pin(async move {
+                        revoked.then_some(BridgeRecycleRestoreChoice { group: None })
+                    })
                 },
                 || Box::pin(async { true }),
             ));
@@ -3932,7 +4120,9 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let observations = Cell::new(0);
         let result = futures::executor::block_on(super::prepare_recycle_action(
             owner,
@@ -3963,7 +4153,9 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let state = super::query_session_write_state(owner, token.handle, token.epoch).unwrap();
         assert!(!state.can_save);
         let plan = futures::executor::block_on(super::prepare_recycle_action(
@@ -3999,7 +4191,9 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let result = WorkspaceMutation::Entries(vec![BridgeEntryMutation {
             kind: BridgeEntryMutationKind::Copy,
             id: "synthetic-recycled".into(),
@@ -4027,24 +4221,27 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let revision = host.session_revision(token).unwrap();
 
-        let result = futures::executor::block_on(super::BridgeAttachmentHandoff::new().prepare_scope(
-            BridgeAttachmentRetirementScope {
-                host: owner,
-                session: token.handle,
-                epoch: token.epoch,
-            },
-            revision + 1,
-            Some("synthetic-selection".into()),
-            |_| Box::pin(async { panic!("a stale draft cannot request write authority") }),
-            |_, _| Box::pin(async { panic!("there is no grant to adopt") }),
-            |_, _| Box::pin(async { panic!("there is no grant to close") }),
-            || Box::pin(async { panic!("a stale draft cannot open an attachment scope") }),
-            || Box::pin(async { panic!("there is no attachment scope to close") }),
-            || Box::pin(async { true }),
-        ));
+        let result =
+            futures::executor::block_on(super::BridgeAttachmentHandoff::new().prepare_scope(
+                BridgeAttachmentRetirementScope {
+                    host: owner,
+                    session: token.handle,
+                    epoch: token.epoch,
+                },
+                revision + 1,
+                Some("synthetic-selection".into()),
+                |_| Box::pin(async { panic!("a stale draft cannot request write authority") }),
+                |_, _| Box::pin(async { panic!("there is no grant to adopt") }),
+                |_, _| Box::pin(async { panic!("there is no grant to close") }),
+                || Box::pin(async { panic!("a stale draft cannot open an attachment scope") }),
+                || Box::pin(async { panic!("there is no attachment scope to close") }),
+                || Box::pin(async { true }),
+            ));
         assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
         crate::destroy_host(owner).unwrap();
     }
@@ -4054,29 +4251,46 @@ mod tests {
         for discarded in [false, true] {
             let owner = crate::hosts().create().unwrap();
             let host = crate::hosts().get(owner).unwrap();
-            let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+            let session = host
+                .unlock(&RoutingCodec, b"synthetic", "synthetic")
+                .unwrap();
             let scope = super::BridgeAttachmentRetirementScope {
-                host: owner, session: session.handle, epoch: session.epoch,
+                host: owner,
+                session: session.handle,
+                epoch: session.epoch,
             };
             let handoff = super::BridgeAttachmentHandoff::new();
             futures::executor::block_on(async {
-                handoff.pick(
-                    scope,
-                    || Box::pin(async { Some(super::BridgeStagedAttachment {
-                        name: Some("synthetic.bin".into()),
-                        bytes: Some(1),
-                        token: Some("synthetic-token".into()),
-                    }) }),
-                    |_| Box::pin(async { panic!("the picker result is valid") }),
-                    || Box::pin(async { true }),
-                ).await.unwrap().unwrap();
-                let outcome = handoff.remove("synthetic-token".into(), |tokens| {
-                    assert_eq!(tokens, ["synthetic-token"]);
-                    host.lock(session.handle).unwrap();
-                    Box::pin(std::future::ready(discarded))
-                }).await;
+                handoff
+                    .pick(
+                        scope,
+                        || {
+                            Box::pin(async {
+                                Some(super::BridgeStagedAttachment {
+                                    name: Some("synthetic.bin".into()),
+                                    bytes: Some(1),
+                                    token: Some("synthetic-token".into()),
+                                })
+                            })
+                        },
+                        |_| Box::pin(async { panic!("the picker result is valid") }),
+                        || Box::pin(async { true }),
+                    )
+                    .await
+                    .unwrap()
+                    .unwrap();
+                let outcome = handoff
+                    .remove("synthetic-token".into(), |tokens| {
+                        assert_eq!(tokens, ["synthetic-token"]);
+                        host.lock(session.handle).unwrap();
+                        Box::pin(std::future::ready(discarded))
+                    })
+                    .await;
                 assert!(matches!(outcome, Err(super::BridgeReadError::StaleEpoch)));
-                assert_eq!(handoff.owner.lock().await.owns("synthetic-token"), !discarded);
+                assert_eq!(
+                    handoff.owner.lock().await.owns("synthetic-token"),
+                    !discarded
+                );
             });
             crate::destroy_host(owner).unwrap();
         }
@@ -4086,7 +4300,9 @@ mod tests {
     fn empty_attachment_picker_reply_after_lock_is_revoked() {
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let session = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let scope = super::BridgeAttachmentRetirementScope {
             host: owner,
             session: session.handle,
@@ -4112,7 +4328,9 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let session = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let scope = super::BridgeAttachmentRetirementScope {
             host: owner,
             session: session.handle,
@@ -4122,13 +4340,15 @@ mod tests {
         let obsolete = current.clone();
         let result = futures::executor::block_on(super::BridgeAttachmentHandoff::new().pick(
             scope,
-            || Box::pin(async {
-                Some(super::BridgeStagedAttachment {
-                    name: None,
-                    bytes: Some(0),
-                    token: Some("synthetic-rejected-token".into()),
+            || {
+                Box::pin(async {
+                    Some(super::BridgeStagedAttachment {
+                        name: None,
+                        bytes: Some(0),
+                        token: Some("synthetic-rejected-token".into()),
+                    })
                 })
-            }),
+            },
             move |tokens| {
                 assert_eq!(tokens, ["synthetic-rejected-token"]);
                 obsolete.store(false, Ordering::SeqCst);
@@ -4143,7 +4363,10 @@ mod tests {
 
     #[test]
     fn full_attachment_draft_rejects_picker_and_releases_a_late_extra_token() {
-        use super::{BridgeAttachmentHandoff, BridgeAttachmentRetirementScope, BridgeReadError, BridgeStagedAttachment};
+        use super::{
+            BridgeAttachmentHandoff, BridgeAttachmentRetirementScope, BridgeReadError,
+            BridgeStagedAttachment,
+        };
         use crate::attachment_handoff::MAX_WORKSPACE_ATTACHMENTS;
         use std::sync::Mutex;
 
@@ -4157,7 +4380,9 @@ mod tests {
 
         let host_handle = crate::hosts().create().unwrap();
         let host = crate::hosts().get(host_handle).unwrap();
-        let session = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let session = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let scope = BridgeAttachmentRetirementScope {
             host: host_handle,
             session: session.handle,
@@ -4167,55 +4392,87 @@ mod tests {
         let discarded = Arc::new(Mutex::new(Vec::new()));
         futures::executor::block_on(async {
             for index in 0..MAX_WORKSPACE_ATTACHMENTS - 1 {
-                assert!(handoff.pick(
-                    scope,
-                    move || Box::pin(async move { Some(attachment(index)) }),
-                    |_| Box::pin(async { panic!("accepted attachments are retained") }),
-                    || Box::pin(async { true }),
-                ).await.unwrap().is_some());
+                assert!(
+                    handoff
+                        .pick(
+                            scope,
+                            move || Box::pin(async move { Some(attachment(index)) }),
+                            |_| Box::pin(async { panic!("accepted attachments are retained") }),
+                            || Box::pin(async { true }),
+                        )
+                        .await
+                        .unwrap()
+                        .is_some()
+                );
             }
 
             let last = handoff.clone();
             let released = discarded.clone();
-            let late = handoff.pick(
-                scope,
-                move || {
-                    let last = last.clone();
-                    Box::pin(async move {
-                        assert!(last.pick(
-                            scope,
-                            || Box::pin(async { Some(attachment(MAX_WORKSPACE_ATTACHMENTS - 1)) }),
-                            |_| Box::pin(async { panic!("the last available slot is retained") }),
-                            || Box::pin(async { true }),
-                        ).await.unwrap().is_some());
-                        Some(attachment(MAX_WORKSPACE_ATTACHMENTS))
-                    })
-                },
-                move |tokens| {
-                    released.lock().unwrap().extend(tokens);
-                    Box::pin(async { true })
-                },
-                || Box::pin(async { true }),
-            ).await;
+            let late = handoff
+                .pick(
+                    scope,
+                    move || {
+                        let last = last.clone();
+                        Box::pin(async move {
+                            assert!(
+                                last.pick(
+                                    scope,
+                                    || Box::pin(async {
+                                        Some(attachment(MAX_WORKSPACE_ATTACHMENTS - 1))
+                                    }),
+                                    |_| Box::pin(async {
+                                        panic!("the last available slot is retained")
+                                    }),
+                                    || Box::pin(async { true }),
+                                )
+                                .await
+                                .unwrap()
+                                .is_some()
+                            );
+                            Some(attachment(MAX_WORKSPACE_ATTACHMENTS))
+                        })
+                    },
+                    move |tokens| {
+                        released.lock().unwrap().extend(tokens);
+                        Box::pin(async { true })
+                    },
+                    || Box::pin(async { true }),
+                )
+                .await;
             assert!(matches!(late, Err(BridgeReadError::ResourceLimit)));
-            assert_eq!(*discarded.lock().unwrap(), [format!("synthetic-token-{MAX_WORKSPACE_ATTACHMENTS}")]);
+            assert_eq!(
+                *discarded.lock().unwrap(),
+                [format!("synthetic-token-{MAX_WORKSPACE_ATTACHMENTS}")]
+            );
 
-            let full = handoff.pick(
-                scope,
-                || Box::pin(async { panic!("a full draft should not open the system picker") }),
-                |_| Box::pin(async { panic!("there is no new token to release") }),
-                || Box::pin(async { true }),
-            ).await;
+            let full = handoff
+                .pick(
+                    scope,
+                    || Box::pin(async { panic!("a full draft should not open the system picker") }),
+                    |_| Box::pin(async { panic!("there is no new token to release") }),
+                    || Box::pin(async { true }),
+                )
+                .await;
             assert!(matches!(full, Err(BridgeReadError::ResourceLimit)));
 
-            assert!(handoff.remove("synthetic-token-0".into(), |_| Box::pin(async { true }))
-                .await.unwrap());
-            assert!(handoff.pick(
-                scope,
-                || Box::pin(async { Some(attachment(MAX_WORKSPACE_ATTACHMENTS + 1)) }),
-                |_| Box::pin(async { panic!("removing an attachment makes room") }),
-                || Box::pin(async { true }),
-            ).await.unwrap().is_some());
+            assert!(
+                handoff
+                    .remove("synthetic-token-0".into(), |_| Box::pin(async { true }))
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                handoff
+                    .pick(
+                        scope,
+                        || Box::pin(async { Some(attachment(MAX_WORKSPACE_ATTACHMENTS + 1)) }),
+                        |_| Box::pin(async { panic!("removing an attachment makes room") }),
+                        || Box::pin(async { true }),
+                    )
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
         });
         crate::destroy_host(host_handle).unwrap();
     }
@@ -4392,10 +4649,12 @@ mod tests {
                 group: "parent-id".into(),
                 name: "合成分组".into(),
                 recycled: true,
-                recycle_origin: (id == "synthetic-recycled").then_some(vault_domain::RecycleOrigin {
-                    path: None,
-                    available: false,
-                }),
+                recycle_origin: (id == "synthetic-recycled").then_some(
+                    vault_domain::RecycleOrigin {
+                        path: None,
+                        available: false,
+                    },
+                ),
             }))
         }
         fn validate_recycle_removal(
@@ -4876,7 +5135,9 @@ mod tests {
 
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&RoutingCodec, b"synthetic", "synthetic").unwrap();
+        let token = host
+            .unlock(&RoutingCodec, b"synthetic", "synthetic")
+            .unwrap();
         let scope = BridgeAttachmentRetirementScope {
             host: owner,
             session: token.handle,
@@ -4914,17 +5175,15 @@ mod tests {
         use super::{BridgeUnlockPreflight as Preflight, BridgeUnlockWorkflowResult as Outcome};
         let window = super::BridgeWindowSelection::new();
         window.publish("synthetic-selection".into(), false).unwrap();
-        let result = futures::executor::block_on(
-            super::run_unlock_workflow(
-                &window,
-                true,
-                || Box::pin(async { Preflight::Failed }),
-                || panic!("do not prepare after an unsuccessful file refresh"),
-                || panic!("do not inspect recovery after an unsuccessful file refresh"),
-                |_| panic!("do not authenticate after an unsuccessful file refresh"),
-                || Box::pin(async { true }),
-            ),
-        );
+        let result = futures::executor::block_on(super::run_unlock_workflow(
+            &window,
+            true,
+            || Box::pin(async { Preflight::Failed }),
+            || panic!("do not prepare after an unsuccessful file refresh"),
+            || panic!("do not inspect recovery after an unsuccessful file refresh"),
+            |_| panic!("do not authenticate after an unsuccessful file refresh"),
+            || Box::pin(async { true }),
+        ));
         assert!(matches!(result, Outcome::Failed));
     }
 
@@ -4959,13 +5218,28 @@ mod tests {
         let owner = BridgeSelectionRetirements::new();
         let view = BridgeRecentOpenState::new();
         futures::executor::block_on(async {
-            let old = owner.refresh_recent_list(None, || Box::pin(async {}))
-                .await.unwrap().unwrap();
-            owner.remove_recent_list_entry(|| Box::pin(async {})).await.unwrap();
-            let current = owner.refresh_recent_list(None, || Box::pin(async {}))
-                .await.unwrap().unwrap();
-            let ids = owner.publish_recent_list(current, &view, vec!["current".into()]).unwrap();
-            assert!(owner.publish_recent_list(old, &view, vec!["removed".into()]).is_none());
+            let old = owner
+                .refresh_recent_list(None, || Box::pin(async {}))
+                .await
+                .unwrap()
+                .unwrap();
+            owner
+                .remove_recent_list_entry(|| Box::pin(async {}))
+                .await
+                .unwrap();
+            let current = owner
+                .refresh_recent_list(None, || Box::pin(async {}))
+                .await
+                .unwrap()
+                .unwrap();
+            let ids = owner
+                .publish_recent_list(current, &view, vec!["current".into()])
+                .unwrap();
+            assert!(
+                owner
+                    .publish_recent_list(old, &view, vec!["removed".into()])
+                    .is_none()
+            );
             assert_eq!(view.reference(ids[0].clone()).as_deref(), Some("current"));
         });
     }
@@ -4995,7 +5269,10 @@ mod tests {
             );
             let removing = async {
                 entered.await.unwrap();
-                owner.remove_recent_list_entry(|| Box::pin(async {})).await.unwrap();
+                owner
+                    .remove_recent_list_entry(|| Box::pin(async {}))
+                    .await
+                    .unwrap();
                 release.send(()).unwrap();
             };
             let (outcome, ()) = futures::join!(restoring, removing);
@@ -5007,7 +5284,10 @@ mod tests {
 
     #[test]
     fn cancelled_selection_release_preserves_the_exact_reference_before_admission() {
-        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+        use std::{
+            future::{Future, pending, ready},
+            task::{Context, Waker},
+        };
 
         let owner = super::BridgeSelectionRetirements::new();
         for wait_for_serial in [true, false] {
@@ -5017,13 +5297,21 @@ mod tests {
                 |_| Box::pin(pending()),
                 |_| panic!("retained-state admission has not finished"),
             ));
-            assert!(release.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+            assert!(
+                release
+                    .as_mut()
+                    .poll(&mut Context::from_waker(Waker::noop()))
+                    .is_pending()
+            );
             drop(release);
             drop(serial);
             let intent = owner.selection_intent(false, None, None).unwrap().unwrap();
             let calls = std::cell::Cell::new(0);
             let retried = futures::executor::block_on(owner.prepare_replacement(
-                intent, None, || Box::pin(ready(true)), |_| Box::pin(ready(false)),
+                intent,
+                None,
+                || Box::pin(ready(true)),
+                |_| Box::pin(ready(false)),
                 |reference| {
                     assert_eq!(reference, "synthetic-reference");
                     calls.set(calls.get() + 1);
@@ -5039,30 +5327,50 @@ mod tests {
 
     #[test]
     fn cancelled_replacement_queues_the_picker_reference_until_adoption_replies() {
-        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+        use std::{
+            future::{Future, pending, ready},
+            task::{Context, Waker},
+        };
 
         let owner = super::BridgeSelectionRetirements::new();
         let intent = owner.selection_intent(false, None, None).unwrap().unwrap();
         let mut open = Box::pin(owner.open_replacement(
-            intent, None, || Box::pin(ready(true)), |_| Box::pin(ready(false)),
+            intent,
+            None,
+            || Box::pin(ready(true)),
+            |_| Box::pin(ready(false)),
             |_| panic!("no reference to release before the picker"),
-            || Box::pin(ready(true)), |_| Box::pin(ready(true)),
+            || Box::pin(ready(true)),
+            |_| Box::pin(ready(true)),
             || Box::pin(ready(Some("synthetic-picker".into()))),
             |reference| {
                 assert_eq!(reference, "synthetic-picker");
                 Box::pin(pending())
             },
         ));
-        assert!(open.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        assert!(
+            open.as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
         assert!(owner.pending.lock().unwrap().is_empty());
         drop(open);
-        assert_eq!(owner.pending.lock().unwrap().iter().next().map(String::as_str), Some("synthetic-picker"));
+        assert_eq!(
+            owner
+                .pending
+                .lock()
+                .unwrap()
+                .iter()
+                .next()
+                .map(String::as_str),
+            Some("synthetic-picker")
+        );
     }
 
     #[test]
     fn selected_source_retries_only_the_unconfirmed_previous_reference() {
-        use std::{cell::Cell, future::ready};
         use super::{BridgeReadError, BridgeSelectionRetirements, BridgeSourceAdoption};
+        use std::{cell::Cell, future::ready};
 
         let owner = BridgeSelectionRetirements::new();
         let selected = Cell::new("synthetic-previous");
@@ -5087,7 +5395,10 @@ mod tests {
             || Box::pin(ready(Some(selected.get().into()))),
             || Box::pin(ready(true)),
         ));
-        assert!(matches!(result, Err(BridgeReadError::RetirementUnconfirmed)));
+        assert!(matches!(
+            result,
+            Err(BridgeReadError::RetirementUnconfirmed)
+        ));
         let intent = owner.selection_intent(false, None, None).unwrap().unwrap();
         let retries = Cell::new(0);
         let result = futures::executor::block_on(owner.prepare_replacement(
@@ -5109,21 +5420,36 @@ mod tests {
 
     #[test]
     fn aborted_direct_handoff_preserves_both_references_until_acknowledged() {
-        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+        use std::{
+            future::{Future, pending, ready},
+            task::{Context, Waker},
+        };
 
         let owner = super::BridgeSelectionRetirements::new();
         let mut handoff = Box::pin(super::run_selected_source_handoff(
-            &owner, "synthetic-new".into(), || Box::pin(ready(true)),
-            || Box::pin(pending()), |_| panic!("adoption has not acknowledged"),
-            || Box::pin(ready(true)), false, false,
+            &owner,
+            "synthetic-new".into(),
+            || Box::pin(ready(true)),
+            || Box::pin(pending()),
+            |_| panic!("adoption has not acknowledged"),
+            || Box::pin(ready(true)),
+            false,
+            false,
             || Box::pin(ready(Some("synthetic-previous".into()))),
             || Box::pin(ready(true)),
         ));
-        assert!(handoff.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        assert!(
+            handoff
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
         drop(handoff);
         let pending = owner.pending.lock().unwrap();
-        assert_eq!(pending.iter().map(String::as_str).collect::<Vec<_>>(),
-            ["synthetic-new", "synthetic-previous"]);
+        assert_eq!(
+            pending.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["synthetic-new", "synthetic-previous"]
+        );
     }
 
     #[test]
@@ -5143,17 +5469,25 @@ mod tests {
             |_| panic!("an adopted reference belongs to the new owner"),
             || Box::pin(ready(current.get())),
         ));
-        assert!(matches!(outcome, Ok(super::BridgeSourceReloadOutcome::NotAdopted)));
+        assert!(matches!(
+            outcome,
+            Ok(super::BridgeSourceReloadOutcome::NotAdopted)
+        ));
         assert!(owner.pending.lock().unwrap().is_empty());
     }
 
     #[test]
     fn interrupted_reload_preserves_the_owned_and_returned_references() {
-        use std::{future::{Future, pending, ready}, task::{Context, Waker}};
+        use std::{
+            future::{Future, pending, ready},
+            task::{Context, Waker},
+        };
 
         let owner = super::BridgeSelectionRetirements::new();
         let mut reload = Box::pin(super::reload_selected_source(
-            &owner, Some("synthetic-expected".into()), true,
+            &owner,
+            Some("synthetic-expected".into()),
+            true,
             |_| Box::pin(ready(Some("synthetic-returned".into()))),
             || panic!("a different selection cannot be adopted"),
             |reference| {
@@ -5162,11 +5496,18 @@ mod tests {
             },
             || Box::pin(ready(true)),
         ));
-        assert!(reload.as_mut().poll(&mut Context::from_waker(Waker::noop())).is_pending());
+        assert!(
+            reload
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
         drop(reload);
         let pending = owner.pending.lock().unwrap();
-        assert_eq!(pending.iter().map(String::as_str).collect::<Vec<_>>(),
-            ["synthetic-expected", "synthetic-returned"]);
+        assert_eq!(
+            pending.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["synthetic-expected", "synthetic-returned"]
+        );
     }
 
     #[test]
@@ -5187,7 +5528,10 @@ mod tests {
 
     #[test]
     fn typed_entry_page_rejects_result_completed_after_lock_and_shutdown() {
-        use super::{BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind as Kind, BridgeWorkspaceEntryOptions};
+        use super::{
+            BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind as Kind,
+            BridgeWorkspaceEntryOptions,
+        };
 
         // The formal workspace uses the combined query, while independent
         // bridge clients still exercise the four individual query kinds.
@@ -5208,7 +5552,11 @@ mod tests {
                     descending: false,
                 }),
                 kind: kind.unwrap_or(Kind::All),
-                value: if kind.is_some() { search.into() } else { String::new() },
+                value: if kind.is_some() {
+                    search.into()
+                } else {
+                    String::new()
+                },
             };
             for shutdown in [false, true] {
                 let host_handle = super::super::hosts().create().unwrap();
@@ -5226,13 +5574,7 @@ mod tests {
                     )
                     .unwrap();
                 let reading = std::thread::spawn(move || {
-                    super::query_entry_page(
-                        host_handle,
-                        token.handle,
-                        token.epoch,
-                        0,
-                        query(),
-                    )
+                    super::query_entry_page(host_handle, token.handle, token.epoch, 0, query())
                 });
                 entered.wait();
                 if shutdown {
@@ -5252,25 +5594,13 @@ mod tests {
                     "shutdown={shutdown}"
                 );
                 assert!(
-                    super::query_entry_page(
-                        host_handle,
-                        token.handle,
-                        token.epoch,
-                        0,
-                        query()
-                    )
-                    .is_err()
+                    super::query_entry_page(host_handle, token.handle, token.epoch, 0, query())
+                        .is_err()
                 );
                 host.shutdown();
                 super::super::hosts().remove(host_handle).unwrap();
                 assert!(matches!(
-                    super::query_entry_page(
-                        host_handle,
-                        token.handle,
-                        token.epoch,
-                        0,
-                        query()
-                    ),
+                    super::query_entry_page(host_handle, token.handle, token.epoch, 0, query()),
                     Err(super::BridgeReadError::InvalidHandle)
                 ));
             }
@@ -5739,8 +6069,17 @@ pub async fn run_unlock_workflow(
     perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> BridgeUnlockWorkflowResult {
-    run_window_unlock_workflow(window, None, using_password, refresh_source, prepare_source,
-        read_recovery, perform, is_current).await
+    run_window_unlock_workflow(
+        window,
+        None,
+        using_password,
+        refresh_source,
+        prepare_source,
+        read_recovery,
+        perform,
+        is_current,
+    )
+    .await
 }
 
 async fn run_window_unlock_workflow(
@@ -5757,13 +6096,14 @@ async fn run_window_unlock_workflow(
     use BridgeUnlockStep as Step;
     use BridgeUnlockStepResult as Reply;
     use BridgeUnlockWorkflowResult as Outcome;
-    if !is_current().await { return Outcome::Cancelled; }
+    if !is_current().await {
+        return Outcome::Cancelled;
+    }
     let Some((selection, generation)) = window.begin_unlock_workflow() else {
         return Outcome::Cancelled;
     };
-    let current = || async {
-        is_current().await && window.authentication_is_current(&selection, generation)
-    };
+    let current =
+        || async { is_current().await && window.authentication_is_current(&selection, generation) };
     if !current().await {
         return Outcome::Cancelled;
     }
@@ -5784,9 +6124,11 @@ async fn run_window_unlock_workflow(
         },
         None => None,
     };
-    let document_is_current = || document_source.as_ref().is_none_or(|(owner, source)| {
-        owner.current().ok().flatten().as_ref() == Some(source)
-    });
+    let document_is_current = || {
+        document_source
+            .as_ref()
+            .is_none_or(|(owner, source)| owner.current().ok().flatten().as_ref() == Some(source))
+    };
     let active = || async { current().await && document_is_current() };
     let prepared = prepare_source().await;
     if !active().await {
@@ -5815,20 +6157,30 @@ async fn run_window_unlock_workflow(
                 };
             }
             let authenticating = matches!(
-                step, Step::AuthenticateReadOnly | Step::AuthenticateWithWriter | Step::AuthenticateRecovery
+                step,
+                Step::AuthenticateReadOnly
+                    | Step::AuthenticateWithWriter
+                    | Step::AuthenticateRecovery
             );
             if authenticating && (!document_is_current() || !activity.begin()) {
                 return Reply::Cancelled;
             }
             let publishing = matches!(step, Step::PublishOrdinary | Step::PublishRecovery);
-            if publishing && (!document_is_current() || !activity.window.authentication_is_current(selection, generation)) {
+            if publishing
+                && (!document_is_current()
+                    || !activity
+                        .window
+                        .authentication_is_current(selection, generation))
+            {
                 return Reply::Cancelled;
             }
             let rejecting = matches!(step, Step::RejectReceipt);
             let reply = perform(step).await;
             // Any non-confirming revocation reply leaves the exact receipt unresolved.
             let unconfirmed = reply == Reply::Interrupted || (rejecting && reply != Reply::Done);
-            if unconfirmed && document_is_current() { activity.interrupt(); }
+            if unconfirmed && document_is_current() {
+                activity.interrupt();
+            }
             reply
         }
     };
@@ -5854,11 +6206,15 @@ struct WindowUnlockActivity<'a> {
 
 impl WindowUnlockActivity<'_> {
     fn begin(&self) -> bool {
-        self.window.lock_state().begin_authentication(self.generation)
+        self.window
+            .lock_state()
+            .begin_authentication(self.generation)
     }
 
     fn finish(&self) {
-        self.window.lock_state().finish_authentication(self.generation);
+        self.window
+            .lock_state()
+            .finish_authentication(self.generation);
     }
 
     fn interrupt(&self) {
@@ -5869,7 +6225,9 @@ impl WindowUnlockActivity<'_> {
     }
 
     fn close_failed_source(
-        &self, owner: &super::document_source_handoff::Owner, expected: &BridgeDocumentSource,
+        &self,
+        owner: &super::document_source_handoff::Owner,
+        expected: &BridgeDocumentSource,
     ) -> BridgeUnlockStepResult {
         let mut lock = self.window.lock_state();
         if lock.authentication_generation() != Some(self.generation) {
@@ -5884,11 +6242,17 @@ impl WindowUnlockActivity<'_> {
 }
 
 impl Drop for WindowUnlockActivity<'_> {
-    fn drop(&mut self) { self.finish(); }
+    fn drop(&mut self) {
+        self.finish();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BridgeRecoveryDirectoryTask { Inspect, Cleanup, RetireForUnlock }
+pub enum BridgeRecoveryDirectoryTask {
+    Inspect,
+    Cleanup,
+    RetireForUnlock,
+}
 
 pub struct BridgeRecoveryDirectoryGrant {
     pub selection: Option<String>,
@@ -5905,18 +6269,38 @@ pub struct BridgeRecoveryDirectoryBorrow {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BridgeRecoveryDirectoryError {
-    Stale, Unavailable, InvalidScope, BorrowFailed, Uncertain, UnlockUnavailable,
-    Conflict, NotFound, ResourceLimit, StorageUnavailable, RecoveryRequired,
+    Stale,
+    Unavailable,
+    InvalidScope,
+    BorrowFailed,
+    Uncertain,
+    UnlockUnavailable,
+    Conflict,
+    NotFound,
+    ResourceLimit,
+    StorageUnavailable,
+    RecoveryRequired,
 }
 
 pub async fn run_scoped_recovery(
-    task: BridgeRecoveryDirectoryTask, selection: Option<String>, needs_refresh: bool,
+    task: BridgeRecoveryDirectoryTask,
+    selection: Option<String>,
+    needs_refresh: bool,
     refresh: impl Fn(String) -> DartFnFuture<BridgeRecoveryDirectoryBorrow>,
     borrow: impl Fn(String) -> DartFnFuture<BridgeRecoveryDirectoryBorrow>,
     release: impl Fn() -> DartFnFuture<bool>,
     current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<Option<BridgeRecoveryDisposition>, BridgeRecoveryDirectoryError> {
-    crate::recovery_directory::run(task, selection, needs_refresh, refresh, borrow, release, current).await
+    crate::recovery_directory::run(
+        task,
+        selection,
+        needs_refresh,
+        refresh,
+        borrow,
+        release,
+        current,
+    )
+    .await
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -6120,14 +6504,26 @@ pub fn configure_vault_quick_unlock(
         } else {
             super::typed_quick::disable
         };
-        let publish = |state| super::typed_quick::publish_configuration_result(
+        let publish = |state| {
+            super::typed_quick::publish_configuration_result(
+                host_handle,
+                source_handle,
+                vault_application::SessionToken {
+                    handle: session_handle,
+                    epoch,
+                },
+                operation,
+                state,
+            )
+        };
+        let failure = match action(
             host_handle,
             source_handle,
-            vault_application::SessionToken { handle: session_handle, epoch },
+            session_handle,
+            epoch,
             operation,
-            state,
-        );
-        let failure = match action(host_handle, source_handle, session_handle, epoch, operation, presentation.as_deref()) {
+            presentation.as_deref(),
+        ) {
             Ok(state) if state.enabled == enabled => return Ok(state),
             Err(
                 error @ (Error::Cancelled
@@ -6212,7 +6608,8 @@ pub struct BridgeDocumentSourceOwner {
 
 #[flutter_rust_bridge::frb(opaque)]
 pub struct BridgeDocumentRetirement {
-    result: futures::future::Shared<futures::future::BoxFuture<'static, Result<(), BridgeReadError>>>,
+    result:
+        futures::future::Shared<futures::future::BoxFuture<'static, Result<(), BridgeReadError>>>,
 }
 impl BridgeDocumentRetirement {
     pub async fn confirmation(&self) -> Result<(), BridgeReadError> {
@@ -6230,7 +6627,9 @@ impl BridgeDocumentSourceOwner {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn creation_form(&self) -> Result<BridgeCreationForm, BridgeReadError> {
-        Ok(BridgeCreationForm { owner: self.owner.creation_form()? })
+        Ok(BridgeCreationForm {
+            owner: self.owner.creation_form()?,
+        })
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -6239,15 +6638,26 @@ impl BridgeDocumentSourceOwner {
     }
 
     pub async fn run_unlock_workflow(
-        &self, window: &BridgeWindowSelection, using_password: bool,
+        &self,
+        window: &BridgeWindowSelection,
+        using_password: bool,
         refresh_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
         prepare_source: impl Fn() -> DartFnFuture<BridgeUnlockPreflight>,
         read_recovery: impl Fn() -> DartFnFuture<Option<BridgeRecoveryDisposition>>,
         perform: impl Fn(BridgeUnlockStep) -> DartFnFuture<BridgeUnlockStepResult>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> BridgeUnlockWorkflowResult {
-        run_window_unlock_workflow(window, Some(&self.owner), using_password, refresh_source,
-            prepare_source, read_recovery, perform, is_current).await
+        run_window_unlock_workflow(
+            window,
+            Some(&self.owner),
+            using_password,
+            refresh_source,
+            prepare_source,
+            read_recovery,
+            perform,
+            is_current,
+        )
+        .await
     }
 
     #[flutter_rust_bridge::frb(sync)]
@@ -6257,7 +6667,10 @@ impl BridgeDocumentSourceOwner {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn retire(
-        &self, retain: bool, selection: Option<String>, has_clipboard: bool,
+        &self,
+        retain: bool,
+        selection: Option<String>,
+        has_clipboard: bool,
         clear: impl Fn() -> DartFnFuture<bool> + Send + Sync + 'static,
         release: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
         release_creation: impl Fn(String) -> DartFnFuture<bool> + Send + Sync + 'static,
@@ -6266,30 +6679,54 @@ impl BridgeDocumentSourceOwner {
         let owner = self.owner.clone();
         let retired = owner.retire(retain, selection);
         let result = async move {
-            owner.finish_withdrawal(has_clipboard, None, retired.is_ok(), clear, release, release_creation).await
-        }.boxed().shared();
+            owner
+                .finish_withdrawal(
+                    has_clipboard,
+                    None,
+                    retired.is_ok(),
+                    clear,
+                    release,
+                    release_creation,
+                )
+                .await
+        }
+        .boxed()
+        .shared();
         BridgeDocumentRetirement { result }
     }
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn selection_retirements(&self) -> BridgeSelectionRetirements {
-        BridgeSelectionRetirements { creation_owner: self.owner.clone(), ..BridgeSelectionRetirements::new() }
+        BridgeSelectionRetirements {
+            creation_owner: self.owner.clone(),
+            ..BridgeSelectionRetirements::new()
+        }
     }
 
     pub async fn adopt(
         &self,
         path: String,
-        has_clipboard: bool, clear: impl Fn() -> DartFnFuture<bool>,
+        has_clipboard: bool,
+        clear: impl Fn() -> DartFnFuture<bool>,
         release: impl Fn(String) -> DartFnFuture<bool>,
         release_creation: impl Fn(String) -> DartFnFuture<bool>,
         selection: String,
         current: impl Fn() -> DartFnFuture<bool>,
         present: impl Fn() -> DartFnFuture<bool>,
     ) -> Result<(), BridgeReadError> {
-        let withdraw = |candidate| self.owner.finish_withdrawal(
-            has_clipboard, Some(candidate), true, clear, release, release_creation,
-        );
-        self.owner.adopt(path, selection, current, withdraw, present).await?;
+        let withdraw = |candidate| {
+            self.owner.finish_withdrawal(
+                has_clipboard,
+                Some(candidate),
+                true,
+                clear,
+                release,
+                release_creation,
+            )
+        };
+        self.owner
+            .adopt(path, selection, current, withdraw, present)
+            .await?;
         Ok(())
     }
 }
@@ -6464,8 +6901,16 @@ pub async fn run_selected_editing_authorization(
     close: impl Fn(u64, bool) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeEditingAuthorizationError> {
-    super::unlock_handoff::selected_editing(selection, session, expected_revision, select, adopt, close, is_current)
-        .await
+    super::unlock_handoff::selected_editing(
+        selection,
+        session,
+        expected_revision,
+        select,
+        adopt,
+        close,
+        is_current,
+    )
+    .await
 }
 
 pub async fn run_document_editing_authorization(
@@ -6579,7 +7024,11 @@ pub struct BridgeCreationScope {
     pub ticket: String,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum BridgeCreationGrantSource { Current, Saved, SelectedDirectory }
+pub enum BridgeCreationGrantSource {
+    Current,
+    Saved,
+    SelectedDirectory,
+}
 
 pub struct BridgeCreationScopeReply {
     pub scope: Option<BridgeCreationScope>,
@@ -6608,7 +7057,12 @@ pub async fn submit_creation_flow(
     title: String,
     password: String,
     open: impl Fn(String, String) -> DartFnFuture<BridgeCreationScopeReply>,
-    renew: impl Fn(u64, u64, String, BridgeCreationGrantSource) -> DartFnFuture<BridgeCreationScopeReply>,
+    renew: impl Fn(
+        u64,
+        u64,
+        String,
+        BridgeCreationGrantSource,
+    ) -> DartFnFuture<BridgeCreationScopeReply>,
     activate: impl Fn(BridgeVaultCreationReceipt, String) -> DartFnFuture<BridgeCreatedLocationReply>,
     close: impl Fn(String) -> DartFnFuture<bool>,
     is_current: impl Fn() -> DartFnFuture<bool>,
@@ -6679,10 +7133,15 @@ pub async fn read_structural_history_scoped(
     use std::sync::atomic::{AtomicBool, Ordering};
 
     let attempted = AtomicBool::new(false);
-    let opened = prepare_write_scope(scope, || {
-        attempted.store(true, Ordering::Relaxed);
-        open()
-    }, &current).await;
+    let opened = prepare_write_scope(
+        scope,
+        || {
+            attempted.store(true, Ordering::Relaxed);
+            open()
+        },
+        &current,
+    )
+    .await;
     let result = match (opened.failure.as_deref(), opened.request) {
         (None, Some(request)) => query_structural_history(request),
         (Some(code), _) if super::save_handoff::revoked(code) => Err(Error::StaleEpoch),
@@ -6786,9 +7245,21 @@ pub async fn run_save_handoff(
         revision,
         scope,
         policy,
-        |revision| super::save_handoff::renew_writer(selection.clone(), BridgeEditingSessionIdentity {
-            host, session, epoch,
-        }, revision, &select_grant, &adopt_grant, &close_grant, &is_current),
+        |revision| {
+            super::save_handoff::renew_writer(
+                selection.clone(),
+                BridgeEditingSessionIdentity {
+                    host,
+                    session,
+                    epoch,
+                },
+                revision,
+                &select_grant,
+                &adopt_grant,
+                &close_grant,
+                &is_current,
+            )
+        },
         refresh,
         || {
             let close = close.clone();
@@ -6854,11 +7325,17 @@ pub struct BridgeHistoryRunOutcome {
 
 impl BridgeHistoryRunOutcome {
     fn with_result(result: BridgeHistoryRunResult) -> Self {
-        Self { result, failure: None }
+        Self {
+            result,
+            failure: None,
+        }
     }
 
     fn failed(code: String) -> Self {
-        Self { result: BridgeHistoryRunResult::Incomplete, failure: Some(code) }
+        Self {
+            result: BridgeHistoryRunResult::Incomplete,
+            failure: Some(code),
+        }
     }
 }
 
@@ -6930,25 +7407,38 @@ impl BridgeMutationCoordinator {
         }
         let (host, session, epoch) = (target.host, target.session, target.epoch);
         let pending = self.receipt.revision();
-        let scope = BridgeAttachmentRetirementScope { host, session, epoch };
+        let scope = BridgeAttachmentRetirementScope {
+            host,
+            session,
+            epoch,
+        };
         match crate::attachment_handoff::retry_current(scope, &is_current).await {
             Ok(()) => {}
             Err(BridgeReadError::StaleEpoch) => return Ok(incomplete()),
-            Err(_) => return Ok(BridgeHistoryRunOutcome::failed("save_scope_unavailable".into())),
+            Err(_) => {
+                return Ok(BridgeHistoryRunOutcome::failed(
+                    "save_scope_unavailable".into(),
+                ));
+            }
         }
         let conflict = || session_save_conflicted(host, session, epoch);
         let external_change = || BridgeHistoryRunOutcome::failed("external_modification".into());
         if conflict()? {
             return Ok(external_change());
         }
-        let denied = || BridgeHistoryRunOutcome::with_result(if pending.is_some() {
-            ResultKind::AcceptedNeedsAuthorization
-        } else {
-            ResultKind::NeedsAuthorization
-        });
+        let denied = || {
+            BridgeHistoryRunOutcome::with_result(if pending.is_some() {
+                ResultKind::AcceptedNeedsAuthorization
+            } else {
+                ResultKind::NeedsAuthorization
+            })
+        };
         if pending.is_none() {
             crate::hosts().get(host)?.validate_history_mutation_target(
-                vault_application::SessionToken { handle: session, epoch },
+                vault_application::SessionToken {
+                    handle: session,
+                    epoch,
+                },
                 &target.entry_id,
                 target.index,
                 target.revision,
@@ -7000,13 +7490,19 @@ impl BridgeMutationCoordinator {
         let mut state = read()?;
         if !state.can_save {
             if selection.is_none()
-                || !state.read_only_reasons.contains(&BridgeReadOnlyReason::WritePermissionRequired)
+                || !state
+                    .read_only_reasons
+                    .contains(&BridgeReadOnlyReason::WritePermissionRequired)
             {
                 return Ok(denied());
             }
             let failure = super::save_handoff::renew_writer(
                 selection,
-                BridgeEditingSessionIdentity { host, session, epoch },
+                BridgeEditingSessionIdentity {
+                    host,
+                    session,
+                    epoch,
+                },
                 expected,
                 select_grant,
                 adopt_grant,
@@ -7020,12 +7516,16 @@ impl BridgeMutationCoordinator {
                     Grant::Denied => Ok(denied()),
                     Grant::Revoked => Ok(incomplete()),
                     Grant::Conflict => Err(BridgeReadError::Conflict),
-                    Grant::ExternalModification => Ok(BridgeHistoryRunOutcome::failed("external_modification".into())),
+                    Grant::ExternalModification => Ok(BridgeHistoryRunOutcome::failed(
+                        "external_modification".into(),
+                    )),
                     Grant::Recovery => Err(BridgeReadError::RecoveryRequired),
                     Grant::Unavailable => Err(BridgeReadError::StorageUnavailable),
                     Grant::Uncertain => {
                         self.receipt.failure("save_grant_unconfirmed");
-                        Ok(BridgeHistoryRunOutcome::failed("save_grant_unconfirmed".into()))
+                        Ok(BridgeHistoryRunOutcome::failed(
+                            "save_grant_unconfirmed".into(),
+                        ))
                     }
                 };
             }
@@ -7052,23 +7552,36 @@ impl BridgeMutationCoordinator {
                 attempted.store(true, Ordering::Relaxed);
                 open()
             };
-            let applied = crate::mutation_flow::submit_history(&target, open, &policy, &is_current).await;
+            let applied =
+                crate::mutation_flow::submit_history(&target, open, &policy, &is_current).await;
             let mut result = match applied {
                 Ok(revision) => {
                     if self.receipt.record(revision) && is_current().await {
                         accepted(revision).await;
                     }
-                    BridgeMutationExecution { unchanged: false, revision: Some(revision), failure: None }
+                    BridgeMutationExecution {
+                        unchanged: false,
+                        revision: Some(revision),
+                        failure: None,
+                    }
                 }
-                Err(code) => BridgeMutationExecution { unchanged: false, revision: None, failure: Some(code) },
+                Err(code) => BridgeMutationExecution {
+                    unchanged: false,
+                    revision: None,
+                    failure: Some(code),
+                },
             };
             if attempted.load(Ordering::Relaxed) && !close().await {
                 let pending_close = close.clone();
-                if crate::attachment_handoff::defer_close(scope, Box::new(move || pending_close())).is_err() {
+                if crate::attachment_handoff::defer_close(scope, Box::new(move || pending_close()))
+                    .is_err()
+                {
                     let _ = observe_session_mutation(host, session, epoch, None, true);
                     result.failure = Some("save_grant_unconfirmed".into());
                 } else {
-                    result.failure.get_or_insert_with(|| "save_scope_unavailable".into());
+                    result
+                        .failure
+                        .get_or_insert_with(|| "save_scope_unavailable".into());
                 }
             }
             *failure.lock().unwrap_or_else(|error| error.into_inner()) = result.failure.clone();
@@ -7089,13 +7602,25 @@ impl BridgeMutationCoordinator {
         };
         let saved = self
             .receipt
-            .run_reserved(false, Some(target.clone()), execute, persist, &accepted, &is_current)
+            .run_reserved(
+                false,
+                Some(target.clone()),
+                execute,
+                persist,
+                &accepted,
+                &is_current,
+            )
             .await;
-        Ok(match failure.into_inner().unwrap_or_else(|error| error.into_inner()) {
-            Some(code) => BridgeHistoryRunOutcome::failed(code),
-            None if saved => BridgeHistoryRunOutcome::with_result(ResultKind::Saved),
-            None => incomplete(),
-        })
+        Ok(
+            match failure
+                .into_inner()
+                .unwrap_or_else(|error| error.into_inner())
+            {
+                Some(code) => BridgeHistoryRunOutcome::failed(code),
+                None if saved => BridgeHistoryRunOutcome::with_result(ResultKind::Saved),
+                None => incomplete(),
+            },
+        )
     }
 
     pub async fn run(
@@ -7147,7 +7672,11 @@ pub fn classify_mutation_failure(accepted: bool, code: String) -> BridgeMutation
 pub fn credential_retry_blocked(code: String) -> bool {
     matches!(
         code.as_str(),
-        "credential_unconfirmed" | "mutation_unconfirmed" | "save_grant_unconfirmed" | "core_14" | "core_15"
+        "credential_unconfirmed"
+            | "mutation_unconfirmed"
+            | "save_grant_unconfirmed"
+            | "core_14"
+            | "core_15"
     )
 }
 
@@ -7197,15 +7726,17 @@ pub async fn add_staged_entry_attachment(
         Err(BridgeReadError::StaleEpoch) => return reply(false, None),
         Err(_) => return reply(false, Some("attachment_unavailable".into())),
     }
-    let check_target = || check_attachment_edit_target(scope, &entry, revision).map_err(|error| {
-        let code = match error {
-            BridgeWorkspaceGrantError::Conflict => "core_10",
-            BridgeWorkspaceGrantError::Revoked => "core_4",
-            BridgeWorkspaceGrantError::ExternalModification => "external_modification",
-            _ => "attachment_unavailable",
-        };
-        code.to_owned()
-    });
+    let check_target = || {
+        check_attachment_edit_target(scope, &entry, revision).map_err(|error| {
+            let code = match error {
+                BridgeWorkspaceGrantError::Conflict => "core_10",
+                BridgeWorkspaceGrantError::Revoked => "core_4",
+                BridgeWorkspaceGrantError::ExternalModification => "external_modification",
+                _ => "attachment_unavailable",
+            };
+            code.to_owned()
+        })
+    };
     if let Err(code) = check_target() {
         return reply(false, Some(code));
     }
@@ -7325,7 +7856,10 @@ pub async fn add_staged_entry_attachment(
                             return Err(issue);
                         }
                         super::save_handoff::confirm_submitted_save(
-                            scope.host, scope.session, scope.epoch, version,
+                            scope.host,
+                            scope.session,
+                            scope.epoch,
+                            version,
                         )
                         .map_err(|_| "save_unconfirmed")?;
                         Ok(true)
@@ -7406,9 +7940,14 @@ fn check_attachment_edit_target(
     if session_save_conflicted(scope.host, scope.session, scope.epoch)? {
         return Err(BridgeWorkspaceGrantError::ExternalModification);
     }
-    let host = crate::hosts().get(scope.host).map_err(BridgeReadError::from)?;
+    let host = crate::hosts()
+        .get(scope.host)
+        .map_err(BridgeReadError::from)?;
     host.validate_entry_content_target(
-        vault_application::SessionToken { handle: scope.session, epoch: scope.epoch },
+        vault_application::SessionToken {
+            handle: scope.session,
+            epoch: scope.epoch,
+        },
         entry,
         revision,
     )
@@ -7443,7 +7982,11 @@ pub async fn run_attachment_change(
     is_current: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<BridgeAttachmentChangeOutcome, BridgeWorkspaceGrantError> {
     use BridgeAttachmentChangeOutcome as Outcome;
-    let target = BridgeAttachmentRetirementScope { host: scope.host, session: scope.session, epoch: scope.epoch };
+    let target = BridgeAttachmentRetirementScope {
+        host: scope.host,
+        session: scope.session,
+        epoch: scope.epoch,
+    };
     if !is_current().await {
         return Ok(Outcome::Cancelled);
     }
@@ -7461,7 +8004,9 @@ pub async fn run_attachment_change(
     .await?
     {
         BridgeSubmittedSaveResult::Cancelled => return Ok(Outcome::Cancelled),
-        BridgeSubmittedSaveResult::Conflict => return Err(BridgeWorkspaceGrantError::ExternalModification),
+        BridgeSubmittedSaveResult::Conflict => {
+            return Err(BridgeWorkspaceGrantError::ExternalModification);
+        }
         BridgeSubmittedSaveResult::Failed => return Ok(Outcome::SaveFailed),
         BridgeSubmittedSaveResult::Complete => (),
     }
@@ -7501,11 +8046,13 @@ pub async fn run_attachment_change(
     }
     check_attachment_edit_target(target, &entry_id, revision)?;
     let result = submit().await;
-    Ok(if is_current().await && super::attachment_handoff::live(&target) {
-        result
-    } else {
-        Outcome::Cancelled
-    })
+    Ok(
+        if is_current().await && super::attachment_handoff::live(&target) {
+            result
+        } else {
+            Outcome::Cancelled
+        },
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -7526,9 +8073,7 @@ pub async fn run_attachment_export(
         session,
         epoch,
     };
-    let current = || async {
-        is_current().await && super::attachment_handoff::live(&retirement)
-    };
+    let current = || async { is_current().await && super::attachment_handoff::live(&retirement) };
     let mut acquired = false;
     let result = async {
         super::attachment_handoff::retry_current(retirement, &is_current)
@@ -7657,7 +8202,10 @@ pub async fn confirm_preferences_save(
     if !is_current().await {
         return Err(BridgeReadError::StaleEpoch);
     }
-    let identity = BridgePreferenceWriteIdentity { presentation, operation };
+    let identity = BridgePreferenceWriteIdentity {
+        presentation,
+        operation,
+    };
     let _write = crate::settings_flow::begin_preference_write(&identity, &expected)?;
     for attempt in 0..2 {
         if !is_current().await {
@@ -7666,7 +8214,9 @@ pub async fn confirm_preferences_save(
         let reply = if attempt == 0 {
             write().await
         } else {
-            crate::app_preferences::wait_for_observation(read_back()).await.flatten()
+            crate::app_preferences::wait_for_observation(read_back())
+                .await
+                .flatten()
         };
         if !is_current().await {
             return Err(BridgeReadError::StaleEpoch);
@@ -7675,7 +8225,11 @@ pub async fn confirm_preferences_save(
         if confirmed
             && let Some(reply) = reply
             && let Some(saved) = crate::settings_flow::confirm_preference_observation(
-                reply, &identity.presentation, &identity.operation, &expected, attempt != 0,
+                reply,
+                &identity.presentation,
+                &identity.operation,
+                &expected,
+                attempt != 0,
             )
         {
             return Ok(saved);
@@ -7719,7 +8273,12 @@ pub fn reconcile_backup_location_observation(
     readback: bool,
 ) -> BridgeBackupLocationReply {
     crate::settings_flow::reconcile_observation(
-        &presentation, &operation, direct, pushed, events_at_request != events_at_reply, readback,
+        &presentation,
+        &operation,
+        direct,
+        pushed,
+        events_at_request != events_at_reply,
+        readback,
     )
 }
 
@@ -7820,7 +8379,9 @@ pub async fn confirm_quick_unlock_change(
     if dispatched {
         return Result::Pending;
     }
-    let observation = crate::app_preferences::wait_for_observation(read_back()).await.flatten();
+    let observation = crate::app_preferences::wait_for_observation(read_back())
+        .await
+        .flatten();
     if !is_current().await {
         return Result::Revoked;
     }
@@ -7886,7 +8447,11 @@ pub async fn finish_submitted_save(
         return Ok(Outcome::Cancelled);
     }
     let Some(scope) = scope else {
-        return Ok(if recovery_can_renew.is_some() { Outcome::Cancelled } else { Outcome::Complete });
+        return Ok(if recovery_can_renew.is_some() {
+            Outcome::Cancelled
+        } else {
+            Outcome::Complete
+        });
     };
     if !workspace_available {
         return Ok(Outcome::Cancelled);
@@ -7949,9 +8514,8 @@ pub async fn prepare_window_close(
     let Some(epoch) = window.lock_state().close_epoch() else {
         return Ok(false);
     };
-    let current = || async {
-        is_current().await && window.lock_state().close_epoch() == Some(epoch)
-    };
+    let current =
+        || async { is_current().await && window.lock_state().close_epoch() == Some(epoch) };
     if !current().await {
         return Ok(false);
     }
@@ -8016,7 +8580,10 @@ fn window_close_preparation_requires_the_document_retirement_receipt() {
         || Box::pin(ready(true)),
     ));
     assert!(retired.get());
-    assert!(matches!(approved, Err(BridgeReadError::RetirementUnconfirmed)));
+    assert!(matches!(
+        approved,
+        Err(BridgeReadError::RetirementUnconfirmed)
+    ));
 }
 
 #[cfg(test)]
@@ -8058,7 +8625,9 @@ fn window_close_checks_rust_epoch_before_saving_and_retiring() {
             None,
             false,
             || {
-                if revoke_during_settlement { replace(); }
+                if revoke_during_settlement {
+                    replace();
+                }
                 Box::pin(ready(true))
             },
             || {
@@ -8080,7 +8649,10 @@ fn window_close_does_not_start_while_rust_lock_is_pending() {
     use std::future::ready;
 
     let window = BridgeWindowSelection::new();
-    window.begin_lock_event(BridgeWindowLockEvent::Manual).unwrap().unwrap();
+    window
+        .begin_lock_event(BridgeWindowLockEvent::Manual)
+        .unwrap()
+        .unwrap();
     let approved = futures::executor::block_on(prepare_window_close(
         &window,
         None,
@@ -8130,9 +8702,7 @@ pub async fn run_save_conflict_exit(
             let valid = window.lock_state().finish_conflict_exit(ticket);
             valid && exit().await
         },
-        || async {
-            is_current().await && window.lock_state().owns_conflict_exit(ticket)
-        },
+        || async { is_current().await && window.lock_state().owns_conflict_exit(ticket) },
     )
     .await
 }
@@ -8230,7 +8800,10 @@ impl BridgeWindowSelection {
     }
 
     #[flutter_rust_bridge::frb(sync)]
-    pub fn begin_lock_event(&self, event: BridgeWindowLockEvent) -> Result<Option<u64>, BridgeReadError> {
+    pub fn begin_lock_event(
+        &self,
+        event: BridgeWindowLockEvent,
+    ) -> Result<Option<u64>, BridgeReadError> {
         let mut lock = self.lock_state();
         let ticket = if matches!(event, BridgeWindowLockEvent::Background) {
             lock.begin_background_lock()?
@@ -8253,8 +8826,12 @@ impl BridgeWindowSelection {
     ) -> BridgeWindowLockOutcome {
         let event = {
             let mut lock = self.lock_state();
-            if !lock.owns(ticket) { return BridgeWindowLockOutcome::Revoked; }
-            let Some(event) = lock.event.take() else { return BridgeWindowLockOutcome::Revoked; };
+            if !lock.owns(ticket) {
+                return BridgeWindowLockOutcome::Revoked;
+            }
+            let Some(event) = lock.event.take() else {
+                return BridgeWindowLockOutcome::Revoked;
+            };
             event
         };
         let (host_receipt, requires_host_confirmation, inspect_recovery) = event.plan();
@@ -8266,26 +8843,42 @@ impl BridgeWindowSelection {
             }
         };
         self.finish_lock(
-            ticket, host_receipt, requires_host_confirmation, retire, revoke_host, inspect, is_current,
-        ).await
+            ticket,
+            host_receipt,
+            requires_host_confirmation,
+            retire,
+            revoke_host,
+            inspect,
+            is_current,
+        )
+        .await
     }
 
     pub(crate) async fn finish_lock(
-        &self, ticket: u64, host_receipt: Option<bool>, requires_host_confirmation: bool,
+        &self,
+        ticket: u64,
+        host_receipt: Option<bool>,
+        requires_host_confirmation: bool,
         retire: impl Fn() -> DartFnFuture<bool>,
         revoke_host: impl Fn() -> DartFnFuture<bool>,
         inspect: impl Fn() -> DartFnFuture<()>,
         is_current: impl Fn() -> DartFnFuture<bool>,
     ) -> BridgeWindowLockOutcome {
         use BridgeWindowLockOutcome::*;
-        if !self.lock_state().owns(ticket) { return Revoked; }
+        if !self.lock_state().owns(ticket) {
+            return Revoked;
+        }
         let local = retire().await;
-        if !is_current().await || !self.lock_state().owns(ticket) { return Revoked; }
+        if !is_current().await || !self.lock_state().owns(ticket) {
+            return Revoked;
+        }
         let confirmed = match host_receipt {
             Some(receipt) => receipt,
             None => !requires_host_confirmation || revoke_host().await,
         };
-        if !is_current().await { return Revoked; }
+        if !is_current().await {
+            return Revoked;
+        }
         let lock_epoch = {
             let mut lock = self.lock_state();
             let outcome = lock.finish(ticket, local && confirmed);
@@ -8325,7 +8918,9 @@ impl BridgeWindowSelection {
     #[flutter_rust_bridge::frb(sync)]
     pub fn observe(&self, selection: Option<String>) {
         let mut state = self.state.lock().unwrap_or_else(|err| err.into_inner());
-        if selection.is_none() { self.lock_state().reopened(); }
+        if selection.is_none() {
+            self.lock_state().reopened();
+        }
         if state.as_ref().map(|(id, _)| id) != selection.as_ref() {
             if selection.is_some() {
                 let mut lock = self.lock_state();
@@ -8393,20 +8988,31 @@ struct PendingSelection<'a> {
 impl PendingSelection<'_> {
     fn queue(&mut self) {
         if let Some(selection) = self.selection.take() {
-            self.owner.pending.lock().unwrap_or_else(|error| error.into_inner())
+            self.owner
+                .pending
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
                 .insert(selection.to_owned());
         }
     }
 
-    fn settle(&mut self) { self.selection = None; }
+    fn settle(&mut self) {
+        self.selection = None;
+    }
 
     fn acknowledge(&mut self, released: bool) {
-        if released { self.settle(); } else { self.queue(); }
+        if released {
+            self.settle();
+        } else {
+            self.queue();
+        }
     }
 }
 
 impl Drop for PendingSelection<'_> {
-    fn drop(&mut self) { self.queue(); }
+    fn drop(&mut self) {
+        self.queue();
+    }
 }
 
 struct PendingRecentRemoval<'a>(&'a BridgeSelectionRetirements);
@@ -8430,7 +9036,9 @@ impl BridgeSelectionRetirements {
 
     #[flutter_rust_bridge::frb(sync)]
     pub fn creation_form(&self) -> Result<BridgeCreationForm, BridgeReadError> {
-        Ok(BridgeCreationForm { owner: self.creation_owner.creation_form()? })
+        Ok(BridgeCreationForm {
+            owner: self.creation_owner.creation_form()?,
+        })
     }
 
     fn intents(
@@ -8459,7 +9067,10 @@ impl BridgeSelectionRetirements {
         if state.recent_removals != 0 || startup.is_some_and(|ticket| !state.owns_startup(ticket)) {
             return Ok(None);
         }
-        state.recent_list = state.recent_list.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
+        state.recent_list = state
+            .recent_list
+            .checked_add(1)
+            .ok_or(BridgeReadError::ResourceLimit)?;
         if startup.is_some() {
             state.startup_recent_list = state.recent_list;
         }
@@ -8471,7 +9082,9 @@ impl BridgeSelectionRetirements {
         startup: Option<u64>,
         read: impl Fn() -> DartFnFuture<()>,
     ) -> Result<Option<u64>, BridgeReadError> {
-        let Some(ticket) = self.begin_recent_list(startup)? else { return Ok(None); };
+        let Some(ticket) = self.begin_recent_list(startup)? else {
+            return Ok(None);
+        };
         read().await;
         Ok(Some(ticket))
     }
@@ -8495,7 +9108,9 @@ impl BridgeSelectionRetirements {
         references: Vec<String>,
     ) -> Option<Vec<String>> {
         let state = self.intents();
-        state.owns_startup(startup).then(|| view.replace_references(references))
+        state
+            .owns_startup(startup)
+            .then(|| view.replace_references(references))
     }
 
     pub async fn remove_recent_list_entry(
@@ -8504,8 +9119,13 @@ impl BridgeSelectionRetirements {
     ) -> Result<(), BridgeReadError> {
         {
             let mut state = self.intents();
-            let next = state.recent_list.checked_add(1).ok_or(BridgeReadError::ResourceLimit)?;
-            state.recent_removals = state.recent_removals.checked_add(1)
+            let next = state
+                .recent_list
+                .checked_add(1)
+                .ok_or(BridgeReadError::ResourceLimit)?;
+            state.recent_removals = state
+                .recent_removals
+                .checked_add(1)
                 .ok_or(BridgeReadError::ResourceLimit)?;
             state.recent_list = next;
         }
@@ -8609,7 +9229,10 @@ impl BridgeSelectionRetirements {
         {
             return Ok(false);
         }
-        let withdrawn = self.creation_owner.withdraw_creation(release_creation).await;
+        let withdrawn = self
+            .creation_owner
+            .withdraw_creation(release_creation)
+            .await;
         if !self.selection_current(intent, startup) || !current().await {
             return Ok(false);
         }
@@ -8617,7 +9240,10 @@ impl BridgeSelectionRetirements {
         let Some(selection) = choose().await else {
             return Ok(false);
         };
-        let mut pending = PendingSelection { owner: self, selection: Some(&selection) };
+        let mut pending = PendingSelection {
+            owner: self,
+            selection: Some(&selection),
+        };
         if !self.selection_current(intent, startup) || !current().await {
             let released = self.release(selection.clone(), retained, release).await;
             pending.settle();
@@ -8673,7 +9299,10 @@ impl BridgeSelectionRetirements {
         retained: impl Fn(String) -> F,
         release: impl Fn(String) -> DartFnFuture<bool>,
     ) -> Option<bool> {
-        let pending = PendingSelection { owner: self, selection: Some(&selection) };
+        let pending = PendingSelection {
+            owner: self,
+            selection: Some(&selection),
+        };
         let _guard = self.serial.lock().await;
         let mut pending = pending;
         if retained(selection.clone()).await {
@@ -8681,7 +9310,8 @@ impl BridgeSelectionRetirements {
             return None;
         }
         pending.queue();
-        self.release_one(selection.clone(), &retained, &release).await
+        self.release_one(selection.clone(), &retained, &release)
+            .await
     }
 
     async fn retry(
@@ -8763,7 +9393,10 @@ pub async fn reload_selected_source(
             NotAdopted
         });
     };
-    let mut pending = PendingSelection { owner: retirements, selection: owns_selection.then_some(selection.as_str()) };
+    let mut pending = PendingSelection {
+        owner: retirements,
+        selection: owns_selection.then_some(selection.as_str()),
+    };
     let mut retired = true;
     let outcome = if is_current().await {
         match read(selection.clone()).await {
@@ -8774,14 +9407,25 @@ pub async fn reload_selected_source(
                 if !is_current().await {
                     let released = release(selection.clone()).await;
                     pending.acknowledge(released);
-                    return if released { Ok(NotAdopted) } else { Err(BridgeReadError::RetirementUnconfirmed) };
+                    return if released {
+                        Ok(NotAdopted)
+                    } else {
+                        Err(BridgeReadError::RetirementUnconfirmed)
+                    };
                 }
                 let adopted = adopt().await;
                 pending.settle();
-                return Ok(if adopted && is_current().await { Adopted } else { NotAdopted });
+                return Ok(if adopted && is_current().await {
+                    Adopted
+                } else {
+                    NotAdopted
+                });
             }
             Some(actual) => {
-                let mut returned = PendingSelection { owner: retirements, selection: Some(&actual) };
+                let mut returned = PendingSelection {
+                    owner: retirements,
+                    selection: Some(&actual),
+                };
                 retired = release(actual.clone()).await;
                 returned.acknowledge(retired);
                 if is_current().await {
@@ -8801,7 +9445,11 @@ pub async fn reload_selected_source(
         retired &= released;
     }
     if retired {
-        Ok(if is_current().await { outcome } else { NotAdopted })
+        Ok(if is_current().await {
+            outcome
+        } else {
+            NotAdopted
+        })
     } else {
         Err(BridgeReadError::RetirementUnconfirmed)
     }
@@ -8836,7 +9484,10 @@ pub async fn run_selected_source_handoff(
                 != Some(false)
         }
     };
-    let mut pending = PendingSelection { owner: retirements, selection: Some(&selection) };
+    let mut pending = PendingSelection {
+        owner: retirements,
+        selection: Some(&selection),
+    };
     if refresh && is_current().await && retained().await.as_deref() != Some(selection.as_str()) {
         let released = retire(selection.clone()).await;
         pending.acknowledge(released);
@@ -8851,7 +9502,9 @@ pub async fn run_selected_source_handoff(
         if is_current().await {
             let mut before_adoption = PendingSelection {
                 owner: retirements,
-                selection: previous.as_deref().filter(|previous| *previous != selection.as_str()),
+                selection: previous
+                    .as_deref()
+                    .filter(|previous| *previous != selection.as_str()),
             };
             let result = adopt().await;
             before_adoption.settle();
@@ -8865,7 +9518,10 @@ pub async fn run_selected_source_handoff(
     let mut retired = true;
     let accepted = if let Some(result) = adoption {
         if let Some(previous) = result.previous.filter(|previous| previous != &selection) {
-            let mut replaced = PendingSelection { owner: retirements, selection: Some(&previous) };
+            let mut replaced = PendingSelection {
+                owner: retirements,
+                selection: Some(&previous),
+            };
             retired = retire(previous.clone()).await;
             replaced.acknowledge(retired);
         }
@@ -8907,7 +9563,8 @@ pub async fn complete_created_source_handoff(
     retained: impl Fn() -> DartFnFuture<bool>,
     selected: impl Fn() -> DartFnFuture<bool>,
 ) -> Result<bool, BridgeReadError> {
-    super::creation_flow::complete_handoff(&selection, adopt, close, unlock, retained, selected).await
+    super::creation_flow::complete_handoff(&selection, adopt, close, unlock, retained, selected)
+        .await
 }
 
 /// Compatibility entry for the generated bridge.

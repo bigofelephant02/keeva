@@ -164,7 +164,9 @@ impl Drop for Fixture {
 fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group() {
     use crate::api::{BridgeRecycleAction, BridgeRecyclePlanError};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for has_group in [false, true] {
         let mut db = keepass::db::Database::new();
         db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
@@ -175,10 +177,16 @@ fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group(
             db.group_mut(bin).unwrap().add_group();
         }
         let mut bytes = Vec::new();
-        db.save(&mut bytes, keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+        db.save(
+            &mut bytes,
+            keepass::DatabaseKey::new().with_password("fixture-only"),
+        )
+        .unwrap();
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let token = host.unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only").unwrap();
+        let token = host
+            .unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only")
+            .unwrap();
         let result = futures::executor::block_on(crate::api::prepare_recycle_action(
             owner,
             token.handle,
@@ -192,7 +200,9 @@ fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group(
             || Box::pin(async { true }),
         ));
         if has_group {
-            assert!(matches!(result, Ok(Some(plan)) if plan.confirm && plan.recycled_entry_count == Some(0)));
+            assert!(
+                matches!(result, Ok(Some(plan)) if plan.confirm && plan.recycled_entry_count == Some(0))
+            );
         } else {
             assert!(matches!(result, Err(BridgeRecyclePlanError::Unavailable)));
         }
@@ -204,13 +214,22 @@ fn clear_confirmation_distinguishes_an_empty_bin_from_a_bin_with_an_empty_group(
 fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
     use crate::api::{BridgeRecycleAction, BridgeRecyclePlanError, prepare_recycle_action};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for recycled in [false, true] {
         let f = Fixture::with_recycle_state(recycled);
         for action in [BridgeRecycleAction::Trash, BridgeRecycleAction::Delete] {
             let result = futures::executor::block_on(prepare_recycle_action(
-                f.owner, f.token.handle, f.token.epoch, 0, action, Some(f.id.clone()),
-                false, false, |_| panic!("there is no restore destination"),
+                f.owner,
+                f.token.handle,
+                f.token.epoch,
+                0,
+                action,
+                Some(f.id.clone()),
+                false,
+                false,
+                |_| panic!("there is no restore destination"),
                 || Box::pin(async { true }),
             ));
             if (action == BridgeRecycleAction::Delete) == recycled {
@@ -224,9 +243,13 @@ fn recycle_removal_plans_refuse_wrong_entry_state_before_confirmation() {
 
 #[test]
 fn recycle_planning_rejects_outdated_entry_and_group_projections() {
-    use crate::api::{BridgeRecycleAction as Action, BridgeRecyclePlanError, prepare_recycle_action};
+    use crate::api::{
+        BridgeRecycleAction as Action, BridgeRecyclePlanError, prepare_recycle_action,
+    };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::with_recycle_state(true);
     for (action, id, group) in [
         (Action::Restore, Some(fixture.id.clone()), false),
@@ -257,7 +280,9 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
         BridgeSaveError, BridgeWorkspaceMutation, run_workspace_mutation,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for recycled in [false, true] {
         let f = Fixture::with_recycle_state(recycled);
         let scope = BridgeAttachmentRetirementScope {
@@ -280,7 +305,11 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
                     session: scope.session,
                     epoch: scope.epoch,
                     revision: 0,
-                    action: if recycled { BridgeRecycleAction::Restore } else { BridgeRecycleAction::Delete },
+                    action: if recycled {
+                        BridgeRecycleAction::Restore
+                    } else {
+                        BridgeRecycleAction::Delete
+                    },
                     confirm: !recycled,
                     bin_disabled: false,
                     id: Some(f.id.clone()),
@@ -301,7 +330,10 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
             || Box::pin(async { true }),
             || Box::pin(async { true }),
         ));
-        assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+        assert!(matches!(
+            result.save_error,
+            Some(BridgeSaveError::InvalidArgument)
+        ));
         assert!(result.accepted.is_none());
         if recycled {
             let plan = futures::executor::block_on(crate::api::prepare_recycle_action(
@@ -313,9 +345,14 @@ fn unsafe_recycle_plans_cannot_request_a_writer() {
                 Some(f.id.clone()),
                 false,
                 false,
-                |_| Box::pin(async { Some(crate::api::BridgeRecycleRestoreChoice { group: None }) }),
+                |_| {
+                    Box::pin(async { Some(crate::api::BridgeRecycleRestoreChoice { group: None }) })
+                },
                 || Box::pin(async { true }),
-            )).ok().flatten().expect("the root was selected explicitly");
+            ))
+            .ok()
+            .flatten()
+            .expect("the root was selected explicitly");
             assert!(plan.restore_root && plan.destination.is_some());
             assert!(crate::api::revalidate_recycle_plan(&plan).is_ok());
         }
@@ -330,7 +367,9 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
         run_workspace_mutation,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let mut db = keepass::db::Database::new();
     db.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
     let root = db.root().id();
@@ -343,11 +382,21 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
     db.meta.recyclebin_uuid = Some(bin.uuid());
     db.meta.recyclebin_enabled = Some(true);
     let mut bytes = Vec::new();
-    db.save(&mut bytes, keepass::DatabaseKey::new().with_password("fixture-only")).unwrap();
+    db.save(
+        &mut bytes,
+        keepass::DatabaseKey::new().with_password("fixture-only"),
+    )
+    .unwrap();
     let owner = crate::hosts().create().unwrap();
     let host = crate::hosts().get(owner).unwrap();
-    let token = host.unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only").unwrap();
-    let scope = BridgeAttachmentRetirementScope { host: owner, session: token.handle, epoch: token.epoch };
+    let token = host
+        .unlock(&vault_kdbx::KdbxCodec, &bytes, "fixture-only")
+        .unwrap();
+    let scope = BridgeAttachmentRetirementScope {
+        host: owner,
+        session: token.handle,
+        epoch: token.epoch,
+    };
 
     for (source_group, destination, revision) in [
         (Some(group), child, None),
@@ -360,12 +409,14 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
             scope,
             revision,
             BridgeWorkspaceMutation {
-                entries: source_group.is_none().then(|| vec![BridgeEntryMutation {
-                    kind: BridgeEntryMutationKind::Move,
-                    id: entry.uuid().to_string(),
-                    target_group: Some(destination.uuid().to_string()),
-                    tags: Vec::new(),
-                }]),
+                entries: source_group.is_none().then(|| {
+                    vec![BridgeEntryMutation {
+                        kind: BridgeEntryMutationKind::Move,
+                        id: entry.uuid().to_string(),
+                        target_group: Some(destination.uuid().to_string()),
+                        tags: Vec::new(),
+                    }]
+                }),
                 group: source_group.map(|source| BridgeGroupMutation {
                     kind: BridgeGroupMutationKind::Move,
                     id: Some(source.uuid().to_string()),
@@ -391,17 +442,25 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
         if revision.is_some() {
             assert_eq!(result.failure.as_deref(), Some("move_reselect"));
         } else {
-            assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+            assert!(matches!(
+                result.save_error,
+                Some(BridgeSaveError::InvalidArgument)
+            ));
         }
         assert!(result.accepted.is_none());
     }
-    let valid_move = || crate::mutation_flow::WorkspaceMutation::Group(BridgeGroupMutation {
-        kind: BridgeGroupMutationKind::Move,
-        id: Some(child.uuid().to_string()),
-        parent: Some(root.uuid().to_string()),
-        name: None,
-    });
-    assert!(matches!(valid_move().prepare(scope, None), Ok((_, Some(0)))));
+    let valid_move = || {
+        crate::mutation_flow::WorkspaceMutation::Group(BridgeGroupMutation {
+            kind: BridgeGroupMutationKind::Move,
+            id: Some(child.uuid().to_string()),
+            parent: Some(root.uuid().to_string()),
+            name: None,
+        })
+    };
+    assert!(matches!(
+        valid_move().prepare(scope, None),
+        Ok((_, Some(0)))
+    ));
     assert!(matches!(
         valid_move().prepare(scope, Some(1)),
         Err(crate::mutation_flow::SubmissionFailure::Scope(code)) if code == "move_reselect"
@@ -412,10 +471,13 @@ fn invalid_group_and_entry_moves_are_refused_before_a_write_grant() {
         target_group: Some(root.uuid().to_string()),
         tags: Vec::new(),
     };
-    let duplicates = crate::mutation_flow::WorkspaceMutation::Entries(vec![entry_move(), entry_move()]);
+    let duplicates =
+        crate::mutation_flow::WorkspaceMutation::Entries(vec![entry_move(), entry_move()]);
     assert!(matches!(
         duplicates.prepare(scope, None),
-        Err(crate::mutation_flow::SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
+        Err(crate::mutation_flow::SubmissionFailure::Save(
+            BridgeSaveError::InvalidArgument
+        ))
     ));
     assert_eq!(host.session_revision(token).unwrap(), 0);
     crate::destroy_host(owner).unwrap();
@@ -430,7 +492,9 @@ fn direct_removals_validate_before_authorization_and_capture_the_revision() {
     };
     use crate::mutation_flow::WorkspaceMutation;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::new();
     let scope = BridgeAttachmentRetirementScope {
         host: fixture.owner,
@@ -443,7 +507,12 @@ fn direct_removals_validate_before_authorization_and_capture_the_revision() {
         target_group: None,
         tags: Vec::new(),
     };
-    let root = fixture.host.groups(fixture.token, 0, 1).unwrap().groups.remove(0);
+    let root = fixture
+        .host
+        .groups(fixture.token, 0, 1)
+        .unwrap()
+        .groups
+        .remove(0);
     for is_group in [false, true] {
         let result = futures::executor::block_on(run_workspace_mutation(
             scope,
@@ -493,7 +562,9 @@ fn direct_restore_requires_a_valid_destination_before_writer_acquisition() {
     };
     use crate::mutation_flow::WorkspaceMutation;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::with_recycle_state(true);
     let scope = BridgeAttachmentRetirementScope {
         host: fixture.owner,
@@ -530,7 +601,12 @@ fn direct_restore_requires_a_valid_destination_before_writer_acquisition() {
     ));
     assert_eq!(result.save_error, Some(BridgeSaveError::InvalidArgument));
     assert!(result.accepted.is_none());
-    let root = fixture.host.groups(fixture.token, 0, 1).unwrap().groups.remove(0);
+    let root = fixture
+        .host
+        .groups(fixture.token, 0, 1)
+        .unwrap()
+        .groups
+        .remove(0);
     let restore = WorkspaceMutation::Entries(vec![restore(Some(root.id))]);
     assert!(matches!(restore.prepare(scope, None), Ok((_, Some(0)))));
 }
@@ -543,7 +619,9 @@ fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
     };
     use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for recycled in [false, true] {
         let fixture = Fixture::with_recycle_state(recycled);
         let scope = BridgeAttachmentRetirementScope {
@@ -551,15 +629,20 @@ fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
             session: fixture.token.handle,
             epoch: fixture.token.epoch,
         };
-        let edit = |tags| WorkspaceMutation::Entries(vec![BridgeEntryMutation {
-            id: fixture.id.clone(),
-            kind: BridgeEntryMutationKind::AddTags,
-            target_group: None,
-            tags,
-        }]);
+        let edit = |tags| {
+            WorkspaceMutation::Entries(vec![BridgeEntryMutation {
+                id: fixture.id.clone(),
+                kind: BridgeEntryMutationKind::AddTags,
+                target_group: None,
+                tags,
+            }])
+        };
         let prepared = edit(vec!["synthetic-tag".into()]).prepare(scope, None);
         if recycled {
-            assert!(matches!(prepared, Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))));
+            assert!(matches!(
+                prepared,
+                Err(SubmissionFailure::Save(BridgeSaveError::InvalidArgument))
+            ));
         } else {
             assert!(matches!(prepared, Ok((_, Some(0)))));
         }
@@ -599,9 +682,15 @@ fn tag_mutation_preflight_checks_the_entry_and_pins_its_revision() {
                 || Box::pin(async { true }),
                 || Box::pin(async { true }),
             ));
-            assert!(matches!(result.save_error, Some(BridgeSaveError::InvalidArgument)));
+            assert!(matches!(
+                result.save_error,
+                Some(BridgeSaveError::InvalidArgument)
+            ));
             assert!(result.accepted.is_none());
-            let detail = fixture.host.entry_detail(fixture.token, &fixture.id).unwrap();
+            let detail = fixture
+                .host
+                .entry_detail(fixture.token, &fixture.id)
+                .unwrap();
             assert_eq!(detail.revision, 0);
             assert!(detail.tags.is_empty());
         }
@@ -615,7 +704,9 @@ fn malformed_draft_payload_is_rejected_before_borrowing_a_writer() {
         run_draft_workspace_commit,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::new();
     for (tags, removed_attachments) in [
         (vec!["duplicate".to_owned(); 2], Vec::new()),
@@ -656,10 +747,16 @@ fn draft_targets_are_checked_before_writer_acquisition() {
         BridgeSaveError, run_draft_workspace_commit,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::with_recycle_state(true);
     let groups = fixture.host.groups(fixture.token, 0, 2).unwrap().groups;
-    let bin = groups.into_iter().find(|group| group.recycle_bin).unwrap().id;
+    let bin = groups
+        .into_iter()
+        .find(|group| group.recycle_bin)
+        .unwrap()
+        .id;
     let field = |name: &str, value: &str| BridgeDraftMutationField {
         name: name.into(),
         value: value.into(),
@@ -668,26 +765,38 @@ fn draft_targets_are_checked_before_writer_acquisition() {
         remove: false,
     };
     for (draft, error) in [
-        (BridgeDraftWorkspaceSubmission {
-            id: Some(fixture.id.clone()),
-            tags: vec!["synthetic".into()],
-            ..Default::default()
-        }, BridgeSaveError::InvalidArgument),
-        (BridgeDraftWorkspaceSubmission {
-            id: Some(fixture.empty.clone()),
-            group: Some(bin),
-            ..Default::default()
-        }, BridgeSaveError::InvalidArgument),
-        (BridgeDraftWorkspaceSubmission {
-            id: Some(fixture.empty.clone()),
-            removed_attachments: vec!["missing.bin".into()],
-            ..Default::default()
-        }, BridgeSaveError::NotFound),
-        (BridgeDraftWorkspaceSubmission {
-            group: Some("00000000-0000-0000-0000-000000000001".into()),
-            fields: vec![field("Title", "Synthetic"), field("Keeplune.Type", "login")],
-            ..Default::default()
-        }, BridgeSaveError::NotFound),
+        (
+            BridgeDraftWorkspaceSubmission {
+                id: Some(fixture.id.clone()),
+                tags: vec!["synthetic".into()],
+                ..Default::default()
+            },
+            BridgeSaveError::InvalidArgument,
+        ),
+        (
+            BridgeDraftWorkspaceSubmission {
+                id: Some(fixture.empty.clone()),
+                group: Some(bin),
+                ..Default::default()
+            },
+            BridgeSaveError::InvalidArgument,
+        ),
+        (
+            BridgeDraftWorkspaceSubmission {
+                id: Some(fixture.empty.clone()),
+                removed_attachments: vec!["missing.bin".into()],
+                ..Default::default()
+            },
+            BridgeSaveError::NotFound,
+        ),
+        (
+            BridgeDraftWorkspaceSubmission {
+                group: Some("00000000-0000-0000-0000-000000000001".into()),
+                fields: vec![field("Title", "Synthetic"), field("Keeplune.Type", "login")],
+                ..Default::default()
+            },
+            BridgeSaveError::NotFound,
+        ),
     ] {
         let result = futures::executor::block_on(run_draft_workspace_commit(
             BridgeEditingSessionIdentity {
@@ -720,24 +829,31 @@ fn direct_attachment_removal_checks_the_name_and_revision_before_authorization()
     };
     use crate::mutation_flow::{SubmissionFailure, WorkspaceMutation};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::new();
     let scope = BridgeAttachmentRetirementScope {
         host: fixture.owner,
         session: fixture.token.handle,
         epoch: fixture.token.epoch,
     };
-    let remove = |name: &str| WorkspaceMutation::Content(BridgeEntryContentMutation {
-        kind: BridgeEntryContentMutationKind::RemoveAttachment,
-        id: fixture.id.clone(),
-        index: None,
-        name: Some(name.into()),
-    });
+    let remove = |name: &str| {
+        WorkspaceMutation::Content(BridgeEntryContentMutation {
+            kind: BridgeEntryContentMutationKind::RemoveAttachment,
+            id: fixture.id.clone(),
+            index: None,
+            name: Some(name.into()),
+        })
+    };
     assert!(matches!(
         remove("missing.bin").prepare(scope, None),
         Err(SubmissionFailure::Save(BridgeSaveError::NotFound))
     ));
-    assert!(matches!(remove("empty.bin").prepare(scope, None), Ok((_, Some(0)))));
+    assert!(matches!(
+        remove("empty.bin").prepare(scope, None),
+        Ok((_, Some(0)))
+    ));
     assert!(matches!(
         remove("empty.bin").prepare(scope, Some(1)),
         Err(SubmissionFailure::Save(BridgeSaveError::Conflict))
@@ -751,7 +867,9 @@ fn draft_cannot_replace_an_occupied_field_by_adding_or_renaming() {
         run_draft_workspace_commit,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::new();
     for original_name in [None, Some("Notes".into())] {
         let result = futures::executor::block_on(run_draft_workspace_commit(
@@ -794,10 +912,17 @@ fn group_name_edits_validate_target_and_revision_before_write_authority() {
         BridgeSaveError as Error, BridgeWorkspaceMutation, run_workspace_mutation,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let fixture = Fixture::with_recycle_state(true);
     let groups = fixture.host.groups(fixture.token, 0, 2).unwrap().groups;
-    let bin = groups.iter().find(|group| group.recycle_bin).unwrap().id.clone();
+    let bin = groups
+        .iter()
+        .find(|group| group.recycle_bin)
+        .unwrap()
+        .id
+        .clone();
     let scope = BridgeAttachmentRetirementScope {
         host: fixture.owner,
         session: fixture.token.handle,
@@ -859,15 +984,14 @@ fn group_name_edits_validate_target_and_revision_before_write_authority() {
 fn unavailable_history_targets_stop_before_saving_or_requesting_authority() {
     use crate::api::{BridgeHistoryMutationTarget, BridgeMutationCoordinator};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for recycled in [false, true] {
         let f = Fixture::with_recycle_state(recycled);
-        let detail = crate::api::query_entry_detail(
-            f.owner,
-            f.token.handle,
-            f.token.epoch,
-            f.id.clone(),
-        ).unwrap();
+        let detail =
+            crate::api::query_entry_detail(f.owner, f.token.handle, f.token.epoch, f.id.clone())
+                .unwrap();
         assert_eq!(detail.content_mutation_allowed, !recycled);
         let total = f.page(0, 1).unwrap().total;
         let (index, expected) = if recycled {
@@ -913,10 +1037,16 @@ fn recycled_attachment_target_stops_before_borrowing_or_opening_a_write_scope() 
         add_staged_entry_attachment, run_attachment_change,
     };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::with_recycle_state(true);
     let result = futures::executor::block_on(run_attachment_change(
-        BridgeEditingSessionIdentity { host: f.owner, session: f.token.handle, epoch: f.token.epoch },
+        BridgeEditingSessionIdentity {
+            host: f.owner,
+            session: f.token.handle,
+            epoch: f.token.epoch,
+        },
         f.id.clone(),
         0,
         Some("synthetic-selection".into()),
@@ -931,7 +1061,11 @@ fn recycled_attachment_target_stops_before_borrowing_or_opening_a_write_scope() 
     assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
 
     let result = futures::executor::block_on(add_staged_entry_attachment(
-        BridgeAttachmentRetirementScope { host: f.owner, session: f.token.handle, epoch: f.token.epoch },
+        BridgeAttachmentRetirementScope {
+            host: f.owner,
+            session: f.token.handle,
+            epoch: f.token.epoch,
+        },
         f.id.clone(),
         0,
         || panic!("direct intake must check the target before opening a scope"),
@@ -954,7 +1088,9 @@ fn attachment_intake_suppresses_late_scope_and_picker_failures() {
     };
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::new();
     let scope = BridgeAttachmentRetirementScope {
         host: f.owner,
@@ -971,7 +1107,10 @@ fn attachment_intake_suppresses_late_scope_and_picker_failures() {
             || {
                 let reply = if expire_at_open {
                     current.store(false, Ordering::SeqCst);
-                    BridgeSaveScopeReply { request: None, failure: Some("late_open".into()) }
+                    BridgeSaveScopeReply {
+                        request: None,
+                        failure: Some("late_open".into()),
+                    }
                 } else {
                     BridgeSaveScopeReply {
                         request: Some(BridgeSafeSaveRequest {
@@ -992,7 +1131,10 @@ fn attachment_intake_suppresses_late_scope_and_picker_failures() {
                     assert!(!expire_at_open);
                     current.store(false, Ordering::SeqCst);
                     Box::pin(async {
-                        BridgeAttachmentPickReply { item: None, failure: Some("late_pick".into()) }
+                        BridgeAttachmentPickReply {
+                            item: None,
+                            failure: Some("late_pick".into()),
+                        }
                     })
                 }
             },
@@ -1184,20 +1326,31 @@ fn typed_attachment_metadata_counts_bytes_and_pages_without_disclosing_payload()
 }
 #[test]
 fn attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::build(false, true, true);
-    let preview = |name| attachment_text_preview(f.owner, f.token.handle, f.token.epoch, &f.id, 0, name);
+    let preview =
+        |name| attachment_text_preview(f.owner, f.token.handle, f.token.epoch, &f.id, 0, name);
     assert_eq!(
         preview("bounded.txt").unwrap().text.len(),
         vault_application::attachments::MAX_ATTACHMENT_TEXT_PREVIEW_BYTES,
     );
-    assert!(matches!(preview("oversized.txt"), Err(BridgeReadError::ResourceLimit)));
+    assert!(matches!(
+        preview("oversized.txt"),
+        Err(BridgeReadError::ResourceLimit)
+    ));
     let host = f.host.clone();
     let session = f.token.handle;
     AFTER_QUERY.with(|hook| {
-        *hook.borrow_mut() = Some(Box::new(move || { host.lock(session).unwrap(); }));
+        *hook.borrow_mut() = Some(Box::new(move || {
+            host.lock(session).unwrap();
+        }));
     });
-    assert!(matches!(preview("oversized.txt"), Err(BridgeReadError::StaleEpoch)));
+    assert!(matches!(
+        preview("oversized.txt"),
+        Err(BridgeReadError::StaleEpoch)
+    ));
 }
 
 #[test]
@@ -1346,23 +1499,37 @@ fn typed_current_entry_field_preserves_empty_key_and_exact_bounded_explicit_disc
 
 #[test]
 fn entry_draft_withholds_the_whole_snapshot_on_failure_or_lock() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let oversized = Fixture::new();
-    let draft = |f: &Fixture| {
-        query_entry_draft(f.owner, f.token.handle, f.token.epoch, f.id.clone(), 0)
-    };
-    assert!(matches!(draft(&oversized), Err(BridgeReadError::ResourceLimit)));
+    let draft =
+        |f: &Fixture| query_entry_draft(f.owner, f.token.handle, f.token.epoch, f.id.clone(), 0);
+    assert!(matches!(
+        draft(&oversized),
+        Err(BridgeReadError::ResourceLimit)
+    ));
     let recycled = Fixture::build(true, false, false);
-    assert!(matches!(draft(&recycled), Err(BridgeReadError::InvalidArgument)));
+    assert!(matches!(
+        draft(&recycled),
+        Err(BridgeReadError::InvalidArgument)
+    ));
     let detail = query_entry_detail(
-        recycled.owner, recycled.token.handle, recycled.token.epoch, recycled.id.clone(),
-    ).unwrap();
+        recycled.owner,
+        recycled.token.handle,
+        recycled.token.epoch,
+        recycled.id.clone(),
+    )
+    .unwrap();
     assert!(!detail.content_mutation_allowed);
 
     let f = Fixture::build(false, false, false);
     let snapshot = draft(&f).unwrap();
     let page = snapshot.attachments;
-    assert_eq!((page.epoch, page.revision, page.total), (f.token.epoch, 0, 3));
+    assert_eq!(
+        (page.epoch, page.revision, page.total),
+        (f.token.epoch, 0, 3)
+    );
     assert_eq!(page.attachments.len(), 3);
     assert!(snapshot.fields.iter().any(|field| {
         field.name == "Password" && field.protected && field.value == "synthetic protected 2"
@@ -1386,7 +1553,9 @@ fn entry_draft_withholds_the_whole_snapshot_on_failure_or_lock() {
 fn workspace_field_copy_fences_current_and_historical_values() {
     use BridgeClipboardCopyOutcome::*;
     use futures::executor::block_on;
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     for index in [None, Some(0)] {
         let f = Fixture::new();
         let session = || BridgeEditingSessionIdentity {

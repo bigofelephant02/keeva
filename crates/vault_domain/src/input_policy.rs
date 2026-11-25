@@ -124,7 +124,8 @@ pub fn tag_payload<'a>(tags: impl IntoIterator<Item = &'a str>) -> Result<usize,
         if index >= MAX_ENTRY_TAGS {
             return Err(CoreError::ResourceLimit);
         }
-        bytes = bytes.checked_add(tag.len() + 1)
+        bytes = bytes
+            .checked_add(tag.len() + 1)
             .filter(|total| *total <= MAX_TAG_PAYLOAD)
             .ok_or(CoreError::ResourceLimit)?;
     }
@@ -134,7 +135,10 @@ pub fn tag_payload<'a>(tags: impl IntoIterator<Item = &'a str>) -> Result<usize,
 pub fn checked_tags(tags: &[String]) -> Result<usize, CoreError> {
     let bytes = tag_payload(tags.iter().map(String::as_str))?;
     let mut seen = std::collections::BTreeSet::new();
-    if tags.iter().any(|name| tag(name) != Check::Valid || !seen.insert(name.as_str())) {
+    if tags
+        .iter()
+        .any(|name| tag(name) != Check::Valid || !seen.insert(name.as_str()))
+    {
         return Err(CoreError::InvalidArgument);
     }
     Ok(bytes)
@@ -182,7 +186,14 @@ pub fn select_tag(mut selected: Vec<String>, name: String, choose: bool) -> (Vec
     if selected.contains(&name) {
         return (selected, Check::Valid);
     }
-    if tag_payload(selected.iter().map(String::as_str).chain(std::iter::once(name.as_str()))).is_err() {
+    if tag_payload(
+        selected
+            .iter()
+            .map(String::as_str)
+            .chain(std::iter::once(name.as_str())),
+    )
+    .is_err()
+    {
         return (selected, Check::Limit);
     }
     selected.push(name);

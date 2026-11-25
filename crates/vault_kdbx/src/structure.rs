@@ -25,7 +25,10 @@ pub(super) fn group_name_target(
     Ok((editable_group(document, id)?, name.len()))
 }
 
-pub(super) fn editable_group(document: &KdbxDocument, id: Option<&str>) -> Result<GroupId, CoreError> {
+pub(super) fn editable_group(
+    document: &KdbxDocument,
+    id: Option<&str>,
+) -> Result<GroupId, CoreError> {
     let group = group(document, id)?;
     recycle::require_not_recycled(&document.database, group)?;
     Ok(group)
@@ -46,13 +49,22 @@ pub(super) fn validate_field_edit_targets<'a>(
             (false, true) => (),
         }
     }
-    if entry.fields.len().saturating_sub(removals).saturating_add(additions) > 256 {
+    if entry
+        .fields
+        .len()
+        .saturating_sub(removals)
+        .saturating_add(additions)
+        > 256
+    {
         return Err(CoreError::ResourceLimit);
     }
     Ok(())
 }
 
-fn new_tags<'a>(existing: &'a [String], requested: &'a [String]) -> impl Iterator<Item = &'a String> {
+fn new_tags<'a>(
+    existing: &'a [String],
+    requested: &'a [String],
+) -> impl Iterator<Item = &'a String> {
     requested.iter().filter(move |tag| !existing.contains(tag))
 }
 
@@ -80,7 +92,10 @@ fn apply_tag_edit(
 ) -> Result<Option<EntryId>, CoreError> {
     let vault_domain::EntryTagEdit { id, tags, add } = edit;
     let entry_id = document.entry_for_edit(id)?.id();
-    let mut entry = document.database.entry_mut(entry_id).ok_or(CoreError::NotFound)?;
+    let mut entry = document
+        .database
+        .entry_mut(entry_id)
+        .ok_or(CoreError::NotFound)?;
     let additions = if add {
         let tags = new_tags(&entry.tags, tags).cloned().collect::<Vec<_>>();
         if tags.is_empty() {
@@ -113,7 +128,9 @@ pub(super) fn validate_entry_move(
 ) -> Result<(), CoreError> {
     let parent = database.entry(id).ok_or(CoreError::NotFound)?.parent().id();
     vault_domain::validate_move(
-        vault_domain::MoveSource::Entry { parent: Some(parent) },
+        vault_domain::MoveSource::Entry {
+            parent: Some(parent),
+        },
         destination,
         recycle::is_recycled(database, parent),
         recycle::is_recycled(database, destination),
@@ -128,7 +145,9 @@ pub(super) fn validate_group_move(
 ) -> Result<(), CoreError> {
     let source = database.group(id).ok_or(CoreError::NotFound)?;
     vault_domain::validate_move(
-        vault_domain::MoveSource::Group { parent: source.parent().map(|parent| parent.id()) },
+        vault_domain::MoveSource::Group {
+            parent: source.parent().map(|parent| parent.id()),
+        },
         destination,
         recycle::is_recycled(database, id),
         recycle::is_recycled(database, destination),
@@ -137,11 +156,7 @@ pub(super) fn validate_group_move(
 }
 
 #[cfg(feature = "local-write")]
-fn move_entry(
-    database: &mut Database,
-    id: EntryId,
-    destination: GroupId,
-) -> Result<(), CoreError> {
+fn move_entry(database: &mut Database, id: EntryId, destination: GroupId) -> Result<(), CoreError> {
     validate_entry_move(database, id, destination)?;
     let mut entry = database.entry_mut(id).ok_or(CoreError::NotFound)?;
     entry
@@ -299,7 +314,9 @@ pub(super) fn stage_create_entry(
     ))
 }
 #[cfg(feature = "local-write")]
-pub(super) fn batch_targets<'a>(operations: &[vault_domain::VaultMutation<'a>]) -> Result<Vec<&'a str>, CoreError> {
+pub(super) fn batch_targets<'a>(
+    operations: &[vault_domain::VaultMutation<'a>],
+) -> Result<Vec<&'a str>, CoreError> {
     vault_domain::batch_targets_by(operations, |id| {
         let uuid = id.parse().map_err(|_| CoreError::InvalidArgument)?;
         Ok(keepass::db::EntryId::from_uuid(uuid).uuid())
@@ -352,8 +369,9 @@ fn stage_model_capturing_creation(
                     let destination = group(document, Some(parent))?;
                     recycle::check_move(&document.database, source, destination)?;
                 }
-                VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } =>
-                    validate_tag_edit(document, operation.entry_tag_edit().unwrap())?,
+                VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } => {
+                    validate_tag_edit(document, operation.entry_tag_edit().unwrap())?
+                }
                 _ => return Err(CoreError::InvalidArgument),
             }
         }
@@ -401,7 +419,8 @@ fn stage_model_capturing_creation(
             history::selected(document, id, *index)?;
             history::prune_scratch_charge(&document.database, entry.id())?
         }
-        VaultMutation::RestoreHistory { id, index, .. } => document.entry_for_edit(id)?
+        VaultMutation::RestoreHistory { id, index, .. } => document
+            .entry_for_edit(id)?
             .history_restore_allocation_charge(
                 usize::try_from(*index).map_err(|_| CoreError::NotFound)?,
             )
@@ -461,12 +480,8 @@ fn stage_model_capturing_creation(
             }
             (group(document, Some(parent))?, id.len() + parent.len())
         }
-        VaultMutation::CreateGroup { parent, name } => {
-            group_name_target(document, *parent, name)?
-        }
-        VaultMutation::RenameGroup { id, name } => {
-            group_name_target(document, Some(id), name)?
-        }
+        VaultMutation::CreateGroup { parent, name } => group_name_target(document, *parent, name)?,
+        VaultMutation::RenameGroup { id, name } => group_name_target(document, Some(id), name)?,
         VaultMutation::AddTags { id, tags } | VaultMutation::RemoveTags { id, tags } => {
             validate_tag_edit(document, mutation.entry_tag_edit().unwrap())?;
             let bytes = id.len()
@@ -568,9 +583,7 @@ fn stage_model_capturing_creation(
         (0, 0)
     };
     let history_scratch = match &mutation {
-        VaultMutation::EditMetadata { edit, .. }
-            if edit.changes_history_limits() =>
-        {
+        VaultMutation::EditMetadata { edit, .. } if edit.changes_history_limits() => {
             metadata::prune_charge(document)?
         }
         _ => history_target
@@ -760,7 +773,9 @@ fn stage_model_capturing_creation(
                         move_group(&mut staged.database, source, destination)?;
                     }
                     VaultMutation::AddTags { .. } | VaultMutation::RemoveTags { .. } => {
-                        if let Some(entry) = apply_tag_edit(&mut staged, operation.entry_tag_edit().unwrap())? {
+                        if let Some(entry) =
+                            apply_tag_edit(&mut staged, operation.entry_tag_edit().unwrap())?
+                        {
                             tag_history.push(entry);
                         }
                     }
@@ -1708,19 +1723,37 @@ mod tests {
 
     #[test]
     fn single_and_batch_tag_additions_respect_existing_entry_limits() {
-        let by_count = (0..64).map(|index| format!("tag-{index}")).collect::<Vec<_>>();
-        let by_bytes = (0..16).map(|index| format!("{index:02}{}", "a".repeat(125))).collect::<Vec<_>>();
+        let by_count = (0..64)
+            .map(|index| format!("tag-{index}"))
+            .collect::<Vec<_>>();
+        let by_bytes = (0..16)
+            .map(|index| format!("{index:02}{}", "a".repeat(125)))
+            .collect::<Vec<_>>();
         for existing in [by_count, by_bytes] {
             let (mut doc, _, _, _, entry) = movement_document();
             doc.database.entry_mut(entry).unwrap().tags = existing.clone();
             let id = entry.uuid().to_string();
             let addition = ["next".to_owned()];
-            let add = VaultMutation::AddTags { id: &id, tags: &addition };
-            for operation in [add, VaultMutation::Batch { operations: std::slice::from_ref(&add) }] {
-                assert!(matches!(stage(&doc, operation), Err(CoreError::ResourceLimit)));
+            let add = VaultMutation::AddTags {
+                id: &id,
+                tags: &addition,
+            };
+            for operation in [
+                add,
+                VaultMutation::Batch {
+                    operations: std::slice::from_ref(&add),
+                },
+            ] {
+                assert!(matches!(
+                    stage(&doc, operation),
+                    Err(CoreError::ResourceLimit)
+                ));
             }
             assert_eq!(doc.database.entry(entry).unwrap().tags, existing);
-            let remove = VaultMutation::RemoveTags { id: &id, tags: &existing[..1] };
+            let remove = VaultMutation::RemoveTags {
+                id: &id,
+                tags: &existing[..1],
+            };
             assert!(stage(&doc, remove).is_ok());
         }
     }
@@ -1736,9 +1769,18 @@ mod tests {
             }
         }
         let entry = doc.database.entry(entry).unwrap();
-        let add = vault_domain::FieldEditTarget { name: "Replacement", remove: false };
-        let remove = vault_domain::FieldEditTarget { name: "Field 0", remove: true };
-        assert!(matches!(validate_field_edit_targets(&entry, [add]), Err(CoreError::ResourceLimit)));
+        let add = vault_domain::FieldEditTarget {
+            name: "Replacement",
+            remove: false,
+        };
+        let remove = vault_domain::FieldEditTarget {
+            name: "Field 0",
+            remove: true,
+        };
+        assert!(matches!(
+            validate_field_edit_targets(&entry, [add]),
+            Err(CoreError::ResourceLimit)
+        ));
         assert!(validate_field_edit_targets(&entry, [remove, add]).is_ok());
     }
 
@@ -1748,12 +1790,23 @@ mod tests {
         let id = entry.uuid().to_string();
         for tags in [vec!["bad;tag".to_owned()], vec!["repeat".to_owned(); 2]] {
             for edit in [
-                VaultMutation::AddTags { id: &id, tags: &tags },
-                VaultMutation::RemoveTags { id: &id, tags: &tags },
+                VaultMutation::AddTags {
+                    id: &id,
+                    tags: &tags,
+                },
+                VaultMutation::RemoveTags {
+                    id: &id,
+                    tags: &tags,
+                },
             ] {
-                let batch = VaultMutation::Batch { operations: std::slice::from_ref(&edit) };
+                let batch = VaultMutation::Batch {
+                    operations: std::slice::from_ref(&edit),
+                };
                 for operation in [edit, batch] {
-                    assert!(matches!(stage(&doc, operation), Err(CoreError::InvalidArgument)));
+                    assert!(matches!(
+                        stage(&doc, operation),
+                        Err(CoreError::InvalidArgument)
+                    ));
                 }
             }
         }

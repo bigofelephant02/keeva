@@ -96,7 +96,10 @@ impl CoreHost {
                     .and_then(|entry| entry.recycle_origin)
             }
             .ok_or(CoreError::NotFound)?;
-            match recycle_restore_route(origin.available, !matches!(choice, RestoreChoice::Unselected))? {
+            match recycle_restore_route(
+                origin.available,
+                !matches!(choice, RestoreChoice::Unselected),
+            )? {
                 RecycleRestoreRoute::Original => Ok(RestorePlan::Original(origin.path)),
                 RecycleRestoreRoute::ChooseDestination => Ok(RestorePlan::ChooseDestination),
                 RecycleRestoreRoute::Explicit => {

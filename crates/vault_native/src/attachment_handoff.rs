@@ -329,8 +329,14 @@ mod tests {
             token: Some(token.into()),
         };
         let mut owner = Owner::default();
-        assert!(matches!(owner.admit(&attachment("first"), true), Admission::Accepted));
-        assert!(matches!(owner.admit(&attachment("first"), true), Admission::Duplicate));
+        assert!(matches!(
+            owner.admit(&attachment("first"), true),
+            Admission::Accepted
+        ));
+        assert!(matches!(
+            owner.admit(&attachment("first"), true),
+            Admission::Duplicate
+        ));
         assert!(matches!(
             owner.admit(&attachment("second"), true),
             Admission::Rejected(BridgeReadError::Conflict)
@@ -338,7 +344,10 @@ mod tests {
         assert!(owner.owns("first"));
         assert!(!owner.owns("second"));
         assert!(owner.transfer("first"));
-        assert!(matches!(owner.admit(&attachment("replacement"), true), Admission::Accepted));
+        assert!(matches!(
+            owner.admit(&attachment("replacement"), true),
+            Admission::Accepted
+        ));
         assert_eq!(owner.retire(false), Some(vec!["replacement".into()]));
     }
 

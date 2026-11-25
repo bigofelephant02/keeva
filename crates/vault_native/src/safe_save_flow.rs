@@ -14,7 +14,10 @@ pub(crate) fn validate_backup_retention(limit: u32) -> Result<(), Status> {
     Ok(())
 }
 
-pub(crate) fn require_no_source_conflict(host: &CoreHost, token: SessionToken) -> Result<(), Status> {
+pub(crate) fn require_no_source_conflict(
+    host: &CoreHost,
+    token: SessionToken,
+) -> Result<(), Status> {
     if host.session_save_conflicted(token)? {
         return Err(Status::ExternalModification);
     }

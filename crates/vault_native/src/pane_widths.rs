@@ -107,9 +107,36 @@ mod tests {
         let order = WriteOrder::default();
         let earlier = order.begin().unwrap();
         let later = order.begin().unwrap();
-        order.write(root.path(), later, Widths { sidebar: 240.0, entries: 380.0 }).unwrap();
-        order.write(root.path(), earlier, Widths { sidebar: 190.0, entries: 300.0 }).unwrap();
-        order.write(root.path(), later, Widths { sidebar: 200.0, entries: 320.0 }).unwrap();
+        order
+            .write(
+                root.path(),
+                later,
+                Widths {
+                    sidebar: 240.0,
+                    entries: 380.0,
+                },
+            )
+            .unwrap();
+        order
+            .write(
+                root.path(),
+                earlier,
+                Widths {
+                    sidebar: 190.0,
+                    entries: 300.0,
+                },
+            )
+            .unwrap();
+        order
+            .write(
+                root.path(),
+                later,
+                Widths {
+                    sidebar: 200.0,
+                    entries: 320.0,
+                },
+            )
+            .unwrap();
         let saved = load(root.path(), None).unwrap().unwrap().widths.unwrap();
         assert_eq!((saved.sidebar, saved.entries), (240.0, 380.0));
     }

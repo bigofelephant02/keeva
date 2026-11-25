@@ -1,7 +1,9 @@
 //! Private recovery metadata reads bound to Core's encrypted source snapshot.
 use super::*;
 use crate::api::{BridgeRecoveryDisposition, BridgeRecoveryState, BridgeRecoveryStateError};
-use crate::{recovery_directory::ScopedSourceIdentity, recovery_inspection, typed_unlock::SourceFence};
+use crate::{
+    recovery_directory::ScopedSourceIdentity, recovery_inspection, typed_unlock::SourceFence,
+};
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 type ReadAction = unsafe extern "C" fn(*mut c_void, KlLocalScope) -> u32;
 #[repr(C)]
@@ -180,29 +182,44 @@ pub(crate) fn query_recovery_state_typed(
         .filter(|reg| reg.fence.owner == owner && reg.fence.source == source)
         .cloned()
         .ok_or(BridgeRecoveryStateError::InvalidHandle)?;
-    let _operation = reg.operation.try_lock().map_err(|_| BridgeRecoveryStateError::Conflict)?;
+    let _operation = reg
+        .operation
+        .try_lock()
+        .map_err(|_| BridgeRecoveryStateError::Conflict)?;
     let scope = ScopedSourceIdentity {
-        owner, source, registration, epoch: reg.fence.epoch, generation: reg.fence.generation,
+        owner,
+        source,
+        registration,
+        epoch: reg.fence.epoch,
+        generation: reg.fence.generation,
     };
-    recovery_inspection::query(&reg.fence.host, scope, || validate(&reg), |observed| {
-        let call = Call {
-            reg: &reg,
-            observed,
-            thread: std::thread::current().id(),
-            count: AtomicUsize::new(0),
-            result: Mutex::new(None),
-        };
-        let outer = unsafe {
-            reg.port.0.with_scope.expect("validated provider")(
-                reg.port.0.context,
-                action,
-                std::ptr::from_ref(&call).cast_mut().cast(),
-            )
-        };
-        raw_status(outer)?;
-        if call.count.load(Ordering::SeqCst) != 1 {
-            return Err(Status::InvalidArgument);
-        }
-        call.result.into_inner().map_err(|_| Status::Internal)?.ok_or(Status::InvalidArgument)?
-    })
+    recovery_inspection::query(
+        &reg.fence.host,
+        scope,
+        || validate(&reg),
+        |observed| {
+            let call = Call {
+                reg: &reg,
+                observed,
+                thread: std::thread::current().id(),
+                count: AtomicUsize::new(0),
+                result: Mutex::new(None),
+            };
+            let outer = unsafe {
+                reg.port.0.with_scope.expect("validated provider")(
+                    reg.port.0.context,
+                    action,
+                    std::ptr::from_ref(&call).cast_mut().cast(),
+                )
+            };
+            raw_status(outer)?;
+            if call.count.load(Ordering::SeqCst) != 1 {
+                return Err(Status::InvalidArgument);
+            }
+            call.result
+                .into_inner()
+                .map_err(|_| Status::Internal)?
+                .ok_or(Status::InvalidArgument)?
+        },
+    )
 }

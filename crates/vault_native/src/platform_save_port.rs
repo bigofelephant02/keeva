@@ -1345,7 +1345,10 @@ mod tests {
                 b"invalid synthetic index",
             )
             .unwrap();
-            assert!(matches!(f.save(true), Err(BridgeSaveError::RecoveryRequired)));
+            assert!(matches!(
+                f.save(true),
+                Err(BridgeSaveError::RecoveryRequired)
+            ));
             assert_eq!(f.original(), b"old encrypted synthetic");
             let c = context(f.request.host_handle, f.request.writer).unwrap();
             assert_eq!(

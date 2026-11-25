@@ -45,7 +45,9 @@ struct SubmissionWithdrawal<'a> {
 impl Drop for SubmissionWithdrawal<'_> {
     fn drop(&mut self) {
         if !self.confirmed {
-            self.flow.retirement_unconfirmed.store(true, Ordering::SeqCst);
+            self.flow
+                .retirement_unconfirmed
+                .store(true, Ordering::SeqCst);
             self.flow.closed.store(true, Ordering::SeqCst);
         }
     }
@@ -135,15 +137,17 @@ fn start_with_host(
     Ok(id)
 }
 fn status(flow: Option<&Flow>, failure: Option<&str>) -> Outcome {
-    if flow.is_some_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst)) || matches!(
-        failure,
-        Some(
-            "created_not_opened"
-                | "creation_retirement_unconfirmed"
-                | "retirementUnconfirmed"
-                | "core_15"
+    if flow.is_some_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst))
+        || matches!(
+            failure,
+            Some(
+                "created_not_opened"
+                    | "creation_retirement_unconfirmed"
+                    | "retirementUnconfirmed"
+                    | "core_15"
+            )
         )
-    ) {
+    {
         return Outcome::CheckDestination;
     }
     if let Some(flow) = flow
@@ -286,19 +290,36 @@ where
         let renew_needed = flow.state.lock().map_err(|_| "core_15")?.renew;
         if renew_needed {
             let mut replacement = None;
-            for source in [BridgeCreationGrantSource::Current, BridgeCreationGrantSource::Saved,
-                           BridgeCreationGrantSource::SelectedDirectory] {
-                if !flow.live() || !current().await { return Err("core_4".into()); }
+            for source in [
+                BridgeCreationGrantSource::Current,
+                BridgeCreationGrantSource::Saved,
+                BridgeCreationGrantSource::SelectedDirectory,
+            ] {
+                if !flow.live() || !current().await {
+                    return Err("core_4".into());
+                }
                 let reply = renew(receipt.host, receipt.request, flow.ticket.clone(), source).await;
-                if !flow.live() || !current().await { return Err("core_4".into()); }
+                if !flow.live() || !current().await {
+                    return Err("core_4".into());
+                }
                 if let Some(error) = reply.error {
-                    if source == BridgeCreationGrantSource::Saved &&
-                        matches!(error.as_str(), "bookmark_invalid" | "bookmark_stale" | "bookmark_denied" | "bookmark_missing") {
+                    if source == BridgeCreationGrantSource::Saved
+                        && matches!(
+                            error.as_str(),
+                            "bookmark_invalid"
+                                | "bookmark_stale"
+                                | "bookmark_denied"
+                                | "bookmark_missing"
+                        )
+                    {
                         continue;
                     }
                     return Err(error);
                 }
-                if reply.scope.is_some() { replacement = reply.scope; break; }
+                if reply.scope.is_some() {
+                    replacement = reply.scope;
+                    break;
+                }
             }
             let scope = replacement.ok_or("cancelled")?;
             if !scope_matches(&flow, &scope, Some(receipt.host)) {
@@ -347,7 +368,10 @@ where
         }
         let reply = activate(receipt.clone(), flow.ticket.clone()).await;
         if (!flow.live() || !current().await)
-            && !matches!(reply.error.as_deref(), Some("core_15" | "creation_retirement_unconfirmed"))
+            && !matches!(
+                reply.error.as_deref(),
+                Some("core_15" | "creation_retirement_unconfirmed")
+            )
         {
             return Err("created_not_opened".into());
         }
@@ -403,7 +427,10 @@ where
     // including an open callback whose acknowledgement was lost.
     let retire = !flow.live() || !current().await || flow.receipt()?.is_none() || conflict;
     if retire {
-        let mut withdrawal = SubmissionWithdrawal { flow: &flow, confirmed: false };
+        let mut withdrawal = SubmissionWithdrawal {
+            flow: &flow,
+            confirmed: false,
+        };
         let cancelled = flow.cancel_candidate();
         let released = close(flow.ticket.clone()).await;
         if cancelled && released {
@@ -429,8 +456,7 @@ where
         error,
     })
 }
-static RETIRING: futures::lock::Mutex<()> =
-    futures::lock::Mutex::new(());
+static RETIRING: futures::lock::Mutex<()> = futures::lock::Mutex::new(());
 
 pub(crate) async fn close<C, CF>(id: u64, close: C) -> Result<(), Error>
 where
@@ -459,7 +485,10 @@ where
 #[derive(Default)]
 pub(crate) struct CreationWindow;
 
-pub(crate) async fn drain_retired<C, CF>(window: Option<&Arc<CreationWindow>>, release: &C) -> Result<(), Error>
+pub(crate) async fn drain_retired<C, CF>(
+    window: Option<&Arc<CreationWindow>>,
+    release: &C,
+) -> Result<(), Error>
 where
     C: Fn(String) -> CF,
     CF: Future<Output = bool>,
@@ -468,10 +497,14 @@ where
         .lock()
         .map_err(|_| Error::Internal)?
         .iter()
-        .filter(|(_, flow)| flow.managed && !flow.live() && match (&flow.window, window) {
-            (Some(owner), Some(window)) => Arc::ptr_eq(owner, window),
-            (None, None) => true,
-            _ => false,
+        .filter(|(_, flow)| {
+            flow.managed
+                && !flow.live()
+                && match (&flow.window, window) {
+                    (Some(owner), Some(window)) => Arc::ptr_eq(owner, window),
+                    (None, None) => true,
+                    _ => false,
+                }
         })
         .map(|(id, _)| *id)
         .collect();
@@ -507,7 +540,11 @@ impl Drop for FormOwner {
 
 impl FormOwner {
     pub(crate) fn for_window(window: Arc<CreationWindow>) -> Self {
-        Self { window: Some(window), state: Default::default(), serial: Default::default() }
+        Self {
+            window: Some(window),
+            state: Default::default(),
+            serial: Default::default(),
+        }
     }
 
     fn state(&self) -> Result<std::sync::MutexGuard<'_, FormState>, Error> {
@@ -564,9 +601,12 @@ impl FormOwner {
             if state.closed {
                 return Ok(None);
             }
-            if state.terminal.is_none() && state.attempt.as_ref().is_some_and(|attempt| {
-                get(attempt.flow).is_ok_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst))
-            }) {
+            if state.terminal.is_none()
+                && state.attempt.as_ref().is_some_and(|attempt| {
+                    get(attempt.flow)
+                        .is_ok_and(|flow| flow.retirement_unconfirmed.load(Ordering::SeqCst))
+                })
+            {
                 state.terminal = Some(Outcome::CheckDestination);
             }
             state.terminal
@@ -584,8 +624,9 @@ impl FormOwner {
             {
                 self.state()?.terminal = Some(Outcome::CreatedNeedsOpen);
                 self.finish(release).await?;
-                return Ok((current().await && !self.state()?.closed)
-                    .then_some(Outcome::CreatedNeedsOpen));
+                return Ok(
+                    (current().await && !self.state()?.closed).then_some(Outcome::CreatedNeedsOpen)
+                );
             }
         }
         let resume = can_resume && self.state()?.attempt.is_some();
@@ -627,7 +668,12 @@ impl FormOwner {
                 attempt.clone()
             } else {
                 let host = crate::hosts().create().map_err(|_| Error::ResourceLimit)?;
-                let flow = start_with_host(Some(host), prepared.selection.clone(), true, self.window.clone());
+                let flow = start_with_host(
+                    Some(host),
+                    prepared.selection.clone(),
+                    true,
+                    self.window.clone(),
+                );
                 let flow = match flow {
                     Ok(flow) => flow,
                     Err(error) => {
@@ -719,16 +765,22 @@ where
     if !adopted || !retained().await {
         return Ok(false);
     }
-    let Some(proof) = unlock().await else { return Ok(false) };
+    let Some(proof) = unlock().await else {
+        return Ok(false);
+    };
     if proof.selection != selection || !selected().await {
         return Ok(false);
     }
     let receipt = proof.unlock;
-    let Ok(host) = crate::hosts().get(receipt.host) else { return Ok(false) };
-    Ok(host.host_snapshot()?.sessions.iter().any(|session|
-        session.unlocked && session.handle == receipt.session_handle &&
-        session.epoch == receipt.epoch && session.source == Some(receipt.source)
-    ))
+    let Ok(host) = crate::hosts().get(receipt.host) else {
+        return Ok(false);
+    };
+    Ok(host.host_snapshot()?.sessions.iter().any(|session| {
+        session.unlocked
+            && session.handle == receipt.session_handle
+            && session.epoch == receipt.epoch
+            && session.source == Some(receipt.source)
+    }))
 }
 #[cfg(test)]
 mod tests {
@@ -738,17 +790,19 @@ mod tests {
         use std::future::ready;
         use std::sync::atomic::AtomicUsize;
         let closes = AtomicUsize::new(0);
-        let adopted =
-            futures::executor::block_on(complete_handoff(
-                "synthetic", || ready(false),
-                || {
-                    closes.fetch_add(1, Ordering::SeqCst);
-                    ready(true)
-                },
-                || -> std::future::Ready<Option<BridgeCreatedAuthentication>> { panic!("failed adoption must not unlock") },
-                || ready(true),
-                || ready(false),
-            ));
+        let adopted = futures::executor::block_on(complete_handoff(
+            "synthetic",
+            || ready(false),
+            || {
+                closes.fetch_add(1, Ordering::SeqCst);
+                ready(true)
+            },
+            || -> std::future::Ready<Option<BridgeCreatedAuthentication>> {
+                panic!("failed adoption must not unlock")
+            },
+            || ready(true),
+            || ready(false),
+        ));
         assert!(!adopted.unwrap());
         assert_eq!(closes.load(Ordering::SeqCst), 1);
     }
@@ -759,15 +813,24 @@ mod tests {
         use std::future::ready;
         for selection in [None, Some("another-file"), Some("created-file")] {
             let result = block_on(complete_handoff(
-                "created-file", || ready(true), || ready(true),
-                || ready(selection.map(|id| BridgeCreatedAuthentication {
-                    selection: id.into(),
-                    unlock: BridgeVaultUnlock {
-                        host: 0, source: 1, session_handle: 1, epoch: 1,
-                        editable: false, vault_name: None,
-                    },
-                })),
-                || ready(true), || ready(true),
+                "created-file",
+                || ready(true),
+                || ready(true),
+                || {
+                    ready(selection.map(|id| BridgeCreatedAuthentication {
+                        selection: id.into(),
+                        unlock: BridgeVaultUnlock {
+                            host: 0,
+                            source: 1,
+                            session_handle: 1,
+                            epoch: 1,
+                            editable: false,
+                            vault_name: None,
+                        },
+                    }))
+                },
+                || ready(true),
+                || ready(true),
             ));
             assert!(matches!(result, Ok(false)));
         }
@@ -832,44 +895,67 @@ mod tests {
     #[test]
     fn unconfirmed_submission_withdrawal_keeps_the_exact_creation_request() {
         use futures::executor::block_on;
-        use std::{future::{pending, ready}, task::{Context, Poll, Waker}};
+        use std::{
+            future::{pending, ready},
+            task::{Context, Poll, Waker},
+        };
 
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         for drop_before_reply in [false, true] {
             let id = start_with_host(None, None, true, None).unwrap();
             let flow = get(id).unwrap();
             flow.accept(BridgeVaultCreationReceipt {
-                host: 0, request: 1, registration: 2, phase: BridgeVaultCreationPhase::ReadyToCreate,
-            }).unwrap();
+                host: 0,
+                request: 1,
+                registration: 2,
+                phase: BridgeVaultCreationPhase::ReadyToCreate,
+            })
+            .unwrap();
             let mut attempt = Box::pin(submit(
-                id, "Synthetic".into(), "fixture-only".into(),
-                |_, _| -> std::future::Ready<_> { panic!("cancelled creation must not open a destination") },
-                |_, _, _, _| -> std::future::Ready<_> { panic!("cancelled creation must not renew") },
+                id,
+                "Synthetic".into(),
+                "fixture-only".into(),
+                |_, _| -> std::future::Ready<_> {
+                    panic!("cancelled creation must not open a destination")
+                },
+                |_, _, _, _| -> std::future::Ready<_> {
+                    panic!("cancelled creation must not renew")
+                },
                 |_, _| -> std::future::Ready<_> { panic!("cancelled creation must not activate") },
                 |ticket| {
                     assert_eq!(ticket, flow.ticket);
                     async {
-                        if drop_before_reply { pending::<()>().await; }
+                        if drop_before_reply {
+                            pending::<()>().await;
+                        }
                         false
                     }
                 },
                 || ready(false),
             ));
-            let reply = attempt.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+            let reply = attempt
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()));
             if drop_before_reply {
                 assert!(reply.is_pending());
             } else {
-                assert!(matches!(reply, Poll::Ready(Ok(submission)) if submission.outcome == Outcome::CheckDestination));
+                assert!(
+                    matches!(reply, Poll::Ready(Ok(submission)) if submission.outcome == Outcome::CheckDestination)
+                );
             }
             drop(attempt);
             assert!(!flow.live());
             assert_eq!(outcome(Some(id), None), Outcome::CheckDestination);
             let receipt = flow.receipt().unwrap().unwrap();
-            assert_eq!((receipt.host, receipt.request, receipt.registration), (0, 1, 2));
+            assert_eq!(
+                (receipt.host, receipt.request, receipt.registration),
+                (0, 1, 2)
+            );
             block_on(close(id, |ticket| {
                 assert_eq!(ticket, flow.ticket);
                 ready(true)
-            })).unwrap();
+            }))
+            .unwrap();
             assert!(matches!(get(id), Err(Error::InvalidHandle)));
         }
     }
@@ -887,7 +973,11 @@ mod tests {
             let form = owner.creation_form().unwrap();
             let host = crate::hosts().create().unwrap();
             let flow = start_with_host(Some(host), None, true, form.window.clone()).unwrap();
-            form.state().unwrap().attempt = Some(BridgeCreationFormAttempt { flow, host, selection: None });
+            form.state().unwrap().attempt = Some(BridgeCreationFormAttempt {
+                flow,
+                host,
+                selection: None,
+            });
             flow
         };
         let first_flow = prepare_form(&first);
@@ -901,18 +991,31 @@ mod tests {
             calls.push(ticket);
             ready(calls.len() > 1)
         };
-        let finish = |owner: &Owner| block_on(owner.finish_withdrawal(
-            false, None, true, || ready(true), |_| ready(true), &release,
+        let finish = |owner: &Owner| {
+            block_on(owner.finish_withdrawal(
+                false,
+                None,
+                true,
+                || ready(true),
+                |_| ready(true),
+                &release,
+            ))
+        };
+        assert!(matches!(
+            finish(&first),
+            Err(BridgeReadError::RetirementUnconfirmed)
         ));
-        assert!(matches!(finish(&first), Err(BridgeReadError::RetirementUnconfirmed)));
         assert!(finish(&first).is_ok());
         assert!(get(other_flow).is_ok());
         assert!(finish(&other).is_ok());
-        assert_eq!(*seen.borrow(), [
-            format!("vault-creation-{first_flow}"),
-            format!("vault-creation-{first_flow}"),
-            format!("vault-creation-{other_flow}"),
-        ]);
+        assert_eq!(
+            *seen.borrow(),
+            [
+                format!("vault-creation-{first_flow}"),
+                format!("vault-creation-{first_flow}"),
+                format!("vault-creation-{other_flow}"),
+            ]
+        );
     }
 
     #[test]
@@ -987,18 +1090,31 @@ mod tests {
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         for (name, password, error) in [
             ("Synthetic", String::new(), "core_1"),
-            ("Synthetic", "x".repeat(vault_domain::input_policy::MAX_PASSWORD_BYTES + 1), "core_9"),
+            (
+                "Synthetic",
+                "x".repeat(vault_domain::input_policy::MAX_PASSWORD_BYTES + 1),
+                "core_9",
+            ),
             ("   ", "synthetic".into(), "core_1"),
         ] {
             let id = start_with_host(None, None, true, None).unwrap();
             let result = block_on(submit(
-                id, name.into(), password,
-                |_, _| -> Ready<BridgeCreationScopeReply> { panic!("invalid input requested a destination") },
-                |_, _, _, _| -> Ready<BridgeCreationScopeReply> { panic!("invalid input requested renewal") },
-                |_, _| -> Ready<BridgeCreatedLocationReply> { panic!("invalid input requested activation") },
+                id,
+                name.into(),
+                password,
+                |_, _| -> Ready<BridgeCreationScopeReply> {
+                    panic!("invalid input requested a destination")
+                },
+                |_, _, _, _| -> Ready<BridgeCreationScopeReply> {
+                    panic!("invalid input requested renewal")
+                },
+                |_, _| -> Ready<BridgeCreatedLocationReply> {
+                    panic!("invalid input requested activation")
+                },
                 |_| ready(true),
                 || ready(true),
-            )).unwrap();
+            ))
+            .unwrap();
             assert_eq!(result.error.as_deref(), Some(error));
             assert!(result.location.is_none());
             block_on(close(id, |_| ready(true))).unwrap();
@@ -1008,7 +1124,10 @@ mod tests {
     #[test]
     fn revoked_destination_failure_uses_the_shared_withdrawal_result() {
         use futures::executor::block_on;
-        use std::{cell::Cell, future::{Ready, ready}};
+        use std::{
+            cell::Cell,
+            future::{Ready, ready},
+        };
 
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();
         for (released, expected) in [(true, "core_4"), (false, "creation_retirement_unconfirmed")] {
@@ -1016,10 +1135,15 @@ mod tests {
             let flow = get(id).unwrap();
             let current = Cell::new(true);
             let result = block_on(submit(
-                id, "Synthetic".into(), "fixture-only".into(),
+                id,
+                "Synthetic".into(),
+                "fixture-only".into(),
                 |_, _| {
                     current.set(false);
-                    ready(BridgeCreationScopeReply { scope: None, error: Some("unavailable".into()) })
+                    ready(BridgeCreationScopeReply {
+                        scope: None,
+                        error: Some("unavailable".into()),
+                    })
                 },
                 |_, _, _, _| -> Ready<BridgeCreationScopeReply> { panic!("unexpected renewal") },
                 |_, _| -> Ready<BridgeCreatedLocationReply> { panic!("unexpected activation") },
@@ -1028,7 +1152,8 @@ mod tests {
                     ready(released)
                 },
                 || ready(current.get()),
-            )).unwrap();
+            ))
+            .unwrap();
             assert_eq!(result.error.as_deref(), Some(expected));
             assert!(result.location.is_none());
             block_on(close(id, |_| ready(true))).unwrap();

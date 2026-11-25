@@ -95,8 +95,14 @@ pub(super) fn creation_charge(
     Ok(charge)
 }
 
-pub(super) fn validate_removal(entry: &keepass::db::EntryRef<'_>, name: &str) -> Result<(), CoreError> {
-    entry.attachment_data_by_name(name).map(|_| ()).ok_or(CoreError::NotFound)
+pub(super) fn validate_removal(
+    entry: &keepass::db::EntryRef<'_>,
+    name: &str,
+) -> Result<(), CoreError> {
+    entry
+        .attachment_data_by_name(name)
+        .map(|_| ())
+        .ok_or(CoreError::NotFound)
 }
 
 pub(super) fn addition_conflicts(

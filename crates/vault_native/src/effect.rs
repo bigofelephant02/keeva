@@ -128,9 +128,15 @@ pub struct Intent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Step {
-    Effects { effects: Vec<Effect> },
-    State { state: Value },
-    Done { value: Value },
+    Effects {
+        effects: Vec<Effect>,
+    },
+    State {
+        state: Value,
+    },
+    Done {
+        value: Value,
+    },
     /// Nothing for the host to do (e.g. a stale result was discarded).
     Idle,
 }
@@ -153,7 +159,11 @@ pub enum FlowReply {
 /// A Rust business flow driven by intents and effect results.
 pub trait Flow: Send {
     fn start(&mut self, args: &Value) -> Result<FlowReply, EffectError>;
-    fn resume(&mut self, capability: Capability, outcome: &Outcome) -> Result<FlowReply, EffectError>;
+    fn resume(
+        &mut self,
+        capability: Capability,
+        outcome: &Outcome,
+    ) -> Result<FlowReply, EffectError>;
 }
 
 type FlowFactory = fn() -> Box<dyn Flow>;
@@ -367,7 +377,8 @@ pub const INPUT_MAX: usize = 256 * 1024;
 pub const STEP_MAX: usize = 1024 * 1024;
 
 fn runtime() -> &'static std::sync::Mutex<EffectRuntime> {
-    static RUNTIME: std::sync::OnceLock<std::sync::Mutex<EffectRuntime>> = std::sync::OnceLock::new();
+    static RUNTIME: std::sync::OnceLock<std::sync::Mutex<EffectRuntime>> =
+        std::sync::OnceLock::new();
     RUNTIME.get_or_init(|| {
         let mut seed = [0u8; 8];
         let _ = getrandom::fill(&mut seed);
@@ -388,14 +399,22 @@ impl From<EffectError> for vault_domain::CoreError {
 
 /// JSON in, JSON Step out; shared by both ABI entries.
 pub(crate) fn submit_json(input: &[u8]) -> Result<Vec<u8>, vault_domain::CoreError> {
-    let intent: Intent = serde_json::from_slice(input).map_err(|_| vault_domain::CoreError::InvalidArgument)?;
-    let step = runtime().lock().map_err(|_| vault_domain::CoreError::Internal)?.submit_intent(&intent)?;
+    let intent: Intent =
+        serde_json::from_slice(input).map_err(|_| vault_domain::CoreError::InvalidArgument)?;
+    let step = runtime()
+        .lock()
+        .map_err(|_| vault_domain::CoreError::Internal)?
+        .submit_intent(&intent)?;
     serde_json::to_vec(&step).map_err(|_| vault_domain::CoreError::Internal)
 }
 
 pub(crate) fn complete_json(input: &[u8]) -> Result<Vec<u8>, vault_domain::CoreError> {
-    let result: EffectResult = serde_json::from_slice(input).map_err(|_| vault_domain::CoreError::InvalidArgument)?;
-    let step = runtime().lock().map_err(|_| vault_domain::CoreError::Internal)?.complete_effect(&result)?;
+    let result: EffectResult =
+        serde_json::from_slice(input).map_err(|_| vault_domain::CoreError::InvalidArgument)?;
+    let step = runtime()
+        .lock()
+        .map_err(|_| vault_domain::CoreError::Internal)?
+        .complete_effect(&result)?;
     serde_json::to_vec(&step).map_err(|_| vault_domain::CoreError::Internal)
 }
 
@@ -418,7 +437,11 @@ mod tests {
             )]))
         }
 
-        fn resume(&mut self, capability: Capability, outcome: &Outcome) -> Result<FlowReply, EffectError> {
+        fn resume(
+            &mut self,
+            capability: Capability,
+            outcome: &Outcome,
+        ) -> Result<FlowReply, EffectError> {
             match (capability, outcome) {
                 (Capability::BeginAccess, Outcome::Ok { value }) => {
                     self.handle = value.get("handle").cloned();
@@ -461,18 +484,39 @@ mod tests {
 
     #[test]
     fn token_round_trips() {
-        let fields = TokenFields { instance: 1, epoch: 2, generation: 3, nonce: u64::MAX };
+        let fields = TokenFields {
+            instance: 1,
+            epoch: 2,
+            generation: 3,
+            nonce: u64::MAX,
+        };
         assert_eq!(decode_token(&encode_token(fields)), Ok(fields));
         assert_eq!(decode_token("nope"), Err(EffectError::InvalidToken));
-        assert_eq!(decode_token(&"A".repeat(100)), Err(EffectError::InvalidToken));
+        assert_eq!(
+            decode_token(&"A".repeat(100)),
+            Err(EffectError::InvalidToken)
+        );
     }
 
     #[test]
     fn capability_names_are_system_terms() {
         let banned = [
-            "vault", "unlock", "entry", "recycle", "attachment", "creation", "recovery",
-            "cleanup", "backup", "preference", "editing", "history", "epoch", "generation",
-            "selection", "session",
+            "vault",
+            "unlock",
+            "entry",
+            "recycle",
+            "attachment",
+            "creation",
+            "recovery",
+            "cleanup",
+            "backup",
+            "preference",
+            "editing",
+            "history",
+            "epoch",
+            "generation",
+            "selection",
+            "session",
         ];
         for capability in Capability::ALL {
             let name = serde_json::to_string(&capability).unwrap().to_lowercase();
@@ -485,58 +529,114 @@ mod tests {
     #[test]
     fn full_round_trip_completes() {
         let mut rt = runtime();
-        let begin = only(rt.submit_intent(&Intent { flow: "probe".into(), args: json!({ "reference": "r" }) }).unwrap());
+        let begin = only(
+            rt.submit_intent(&Intent {
+                flow: "probe".into(),
+                args: json!({ "reference": "r" }),
+            })
+            .unwrap(),
+        );
         assert_eq!(begin.capability, Capability::BeginAccess);
-        let identity = only(rt.complete_effect(&ok(&begin, json!({ "handle": 5 }))).unwrap());
+        let identity = only(
+            rt.complete_effect(&ok(&begin, json!({ "handle": 5 })))
+                .unwrap(),
+        );
         assert_eq!(identity.capability, Capability::FileIdentity);
-        let end = only(rt.complete_effect(&ok(&identity, json!({ "dev": 1, "ino": 2 }))).unwrap());
+        let end = only(
+            rt.complete_effect(&ok(&identity, json!({ "dev": 1, "ino": 2 })))
+                .unwrap(),
+        );
         assert_eq!(end.capability, Capability::EndAccess);
         assert_eq!(end.args, json!({ "handle": 5 }));
         let done = rt.complete_effect(&ok(&end, Value::Null)).unwrap();
-        assert_eq!(done, Step::Done { value: json!({ "ok": true }) });
+        assert_eq!(
+            done,
+            Step::Done {
+                value: json!({ "ok": true })
+            }
+        );
         assert_eq!(rt.pending_len(), 0);
     }
 
     #[test]
     fn stale_handle_is_released_by_rust() {
         let mut rt = runtime();
-        let begin = only(rt.submit_intent(&Intent { flow: "probe".into(), args: json!({ "reference": "r" }) }).unwrap());
+        let begin = only(
+            rt.submit_intent(&Intent {
+                flow: "probe".into(),
+                args: json!({ "reference": "r" }),
+            })
+            .unwrap(),
+        );
         rt.revoke_all();
-        let release = only(rt.complete_effect(&ok(&begin, json!({ "handle": 9 }))).unwrap());
+        let release = only(
+            rt.complete_effect(&ok(&begin, json!({ "handle": 9 })))
+                .unwrap(),
+        );
         assert_eq!(release.capability, Capability::EndAccess);
         assert_eq!(release.args, json!({ "handle": 9 }));
-        assert_eq!(rt.complete_effect(&ok(&release, Value::Null)).unwrap(), Step::Idle);
+        assert_eq!(
+            rt.complete_effect(&ok(&release, Value::Null)).unwrap(),
+            Step::Idle
+        );
         assert_eq!(rt.pending_len(), 0);
     }
 
     #[test]
     fn stale_result_without_handle_is_dropped() {
         let mut rt = runtime();
-        let begin = only(rt.submit_intent(&Intent { flow: "probe".into(), args: json!({ "reference": "r" }) }).unwrap());
+        let begin = only(
+            rt.submit_intent(&Intent {
+                flow: "probe".into(),
+                args: json!({ "reference": "r" }),
+            })
+            .unwrap(),
+        );
         rt.revoke_all();
-        let cancelled = EffectResult { id: begin.id, token: begin.token.clone(), outcome: Outcome::Cancelled };
+        let cancelled = EffectResult {
+            id: begin.id,
+            token: begin.token.clone(),
+            outcome: Outcome::Cancelled,
+        };
         assert_eq!(rt.complete_effect(&cancelled).unwrap(), Step::Idle);
     }
 
     #[test]
     fn forged_or_replayed_tokens_are_rejected() {
         let mut rt = runtime();
-        let begin = only(rt.submit_intent(&Intent { flow: "probe".into(), args: json!({ "reference": "r" }) }).unwrap());
+        let begin = only(
+            rt.submit_intent(&Intent {
+                flow: "probe".into(),
+                args: json!({ "reference": "r" }),
+            })
+            .unwrap(),
+        );
         let mut forged = ok(&begin, json!({ "handle": 1 }));
-        forged.token = encode_token(TokenFields { instance: 7, epoch: 1, generation: 1, nonce: 0 });
+        forged.token = encode_token(TokenFields {
+            instance: 7,
+            epoch: 1,
+            generation: 1,
+            nonce: 0,
+        });
         assert_eq!(rt.complete_effect(&forged), Err(EffectError::InvalidToken));
         let other = EffectRuntime::new(8);
         let _ = other;
         let genuine = ok(&begin, json!({ "handle": 1 }));
         rt.complete_effect(&genuine).unwrap();
-        assert_eq!(rt.complete_effect(&genuine), Err(EffectError::UnknownEffect));
+        assert_eq!(
+            rt.complete_effect(&genuine),
+            Err(EffectError::UnknownEffect)
+        );
     }
 
     #[test]
     fn unknown_flow_is_explicit_failure() {
         let mut rt = runtime();
         assert_eq!(
-            rt.submit_intent(&Intent { flow: "nope".into(), args: Value::Null }),
+            rt.submit_intent(&Intent {
+                flow: "nope".into(),
+                args: Value::Null
+            }),
             Err(EffectError::UnknownFlow)
         );
     }

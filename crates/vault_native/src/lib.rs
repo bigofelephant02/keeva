@@ -25,6 +25,10 @@ mod clipboard_policy;
 mod creation_receipt;
 mod document_entry;
 mod effect;
+mod frb_generated;
+mod frb_handler;
+mod interaction_policy;
+mod pane_widths;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_cleanup_flow;
 mod recovery_directory;
@@ -32,10 +36,6 @@ mod recovery_directory;
 mod recovery_inspection;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_receipt;
-mod frb_generated;
-mod frb_handler;
-mod interaction_policy;
-mod pane_widths;
 
 mod attachment_handoff;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
@@ -43,7 +43,6 @@ mod attachment_stage_store;
 mod attachments;
 mod document_source_handoff;
 mod draft_submission;
-mod vault_settings;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 pub mod enrollment_namespace;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
@@ -58,13 +57,13 @@ mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
+mod reference_reopen;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod safe_save_flow;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod scoped_source_handoff;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod source_departure;
-mod reference_reopen;
 mod source_identity;
 mod source_locations;
 mod source_snapshot;
@@ -80,6 +79,7 @@ mod typed_website;
 mod typed_write_state;
 mod unlock_handoff;
 mod unlock_retirement;
+mod vault_settings;
 mod workspace_metadata;
 
 #[unsafe(no_mangle)]
@@ -240,7 +240,16 @@ pub unsafe extern "C" fn kl_submit_intent(
     capacity: usize,
     out_len: *mut usize,
 ) -> u32 {
-    guard(|| unsafe { effect_call(input, input_len, buffer, capacity, out_len, effect::submit_json) })
+    guard(|| unsafe {
+        effect_call(
+            input,
+            input_len,
+            buffer,
+            capacity,
+            out_len,
+            effect::submit_json,
+        )
+    })
 }
 
 /// V32: return one effect result with its original token; get the next Step.
@@ -254,7 +263,16 @@ pub unsafe extern "C" fn kl_complete_effect(
     capacity: usize,
     out_len: *mut usize,
 ) -> u32 {
-    guard(|| unsafe { effect_call(input, input_len, buffer, capacity, out_len, effect::complete_json) })
+    guard(|| unsafe {
+        effect_call(
+            input,
+            input_len,
+            buffer,
+            capacity,
+            out_len,
+            effect::complete_json,
+        )
+    })
 }
 
 unsafe fn effect_call(
@@ -273,7 +291,11 @@ unsafe fn effect_call(
         return Err(Status::BufferTooSmall);
     }
     let input = unsafe { bytes(input, input_len, effect::INPUT_MAX)? };
-    unsafe { json_output_limited(buffer, capacity, out_len, effect::STEP_MAX, || run(input).map_err(Status::from)) }
+    unsafe {
+        json_output_limited(buffer, capacity, out_len, effect::STEP_MAX, || {
+            run(input).map_err(Status::from)
+        })
+    }
 }
 
 /// Update the global navigation preference from the native settings host.
@@ -307,7 +329,8 @@ pub unsafe extern "C" fn kl_set_workspace_navigation_enabled(
     })
 }
 
-type LegacyFavoritesSnapshot = unsafe extern "C" fn(*mut std::ffi::c_void, u32, *mut u8, usize, *mut usize) -> u32;
+type LegacyFavoritesSnapshot =
+    unsafe extern "C" fn(*mut std::ffi::c_void, u32, *mut u8, usize, *mut usize) -> u32;
 /// # Safety
 /// Buffers are disjoint and the callback borrows its arguments synchronously.
 #[unsafe(no_mangle)]
@@ -331,7 +354,9 @@ pub unsafe extern "C" fn kl_select_legacy_favorites(
                         Ok(Some(data))
                     }
                     code if code == Status::NotFound as u32 => Ok(None),
-                    code if code == Status::ResourceLimit as u32 || code == 0 => Err(Status::ResourceLimit),
+                    code if code == Status::ResourceLimit as u32 || code == 0 => {
+                        Err(Status::ResourceLimit)
+                    }
                     _ => Err(Status::InvalidArgument),
                 }
             })?;
@@ -366,10 +391,14 @@ pub unsafe extern "C" fn kl_select_legacy_navigation(
 /// The presentation bytes must be readable for the stated length.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_preferences_window_visibility(
-    presentation: *const u8, length: usize, visible: u32,
+    presentation: *const u8,
+    length: usize,
+    visible: u32,
 ) -> u32 {
     guard(|| {
-        if visible > 1 { return Err(Status::InvalidArgument); }
+        if visible > 1 {
+            return Err(Status::InvalidArgument);
+        }
         let id = std::str::from_utf8(unsafe { bytes(presentation, length, 128)? })
             .map_err(|_| Status::InvalidArgument)?;
         settings_flow::preference_window(id, visible == 1).map_err(|error| match error {
@@ -383,7 +412,11 @@ pub unsafe extern "C" fn kl_preferences_window_visibility(
 /// The presentation and output buffers must be valid and disjoint.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_preferences_window_receipt(
-    presentation: *const u8, length: usize, out: *mut u8, capacity: usize, out_len: *mut usize,
+    presentation: *const u8,
+    length: usize,
+    out: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
         json_output_limited(out, capacity, out_len, 128, || {
@@ -402,7 +435,10 @@ pub unsafe extern "C" fn kl_preferences_window_receipt(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_settings_begin(
     state: *mut std::ffi::c_void,
-    presentation: *const u8, length: usize, operation: *const u8, operation_len: usize,
+    presentation: *const u8,
+    length: usize,
+    operation: *const u8,
+    operation_len: usize,
     readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
     context: *mut std::ffi::c_void,
     ticket: *mut u64,
@@ -423,12 +459,17 @@ pub unsafe extern "C" fn kl_backup_settings_begin(
             Arc::increment_strong_count(state);
             Arc::from_raw(state)
         };
-        let reserved = settings_flow::begin_backup_location_write(presentation, operation, Arc::downgrade(&state), || {
-            state.reserve_change(|initial| match unsafe { readback(context, initial) } {
-                0 => Ok(()),
-                _ => Err(Status::CommitUncertain),
-            })
-        })?;
+        let reserved = settings_flow::begin_backup_location_write(
+            presentation,
+            operation,
+            Arc::downgrade(&state),
+            || {
+                state.reserve_change(|initial| match unsafe { readback(context, initial) } {
+                    0 => Ok(()),
+                    _ => Err(Status::CommitUncertain),
+                })
+            },
+        )?;
         unsafe { ticket.write(reserved) };
         Ok(())
     })
@@ -448,9 +489,12 @@ pub unsafe extern "C" fn kl_backup_settings_cancel(
         let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
             .ok_or(Status::InvalidArgument)?;
         let presentation = unsafe { settings_identity(presentation, presentation_len)? };
-        settings_flow::cancel_backup_location_write(presentation, ticket, std::ptr::from_ref(state) as usize, || {
-            state.transition(3, ticket, 0).map(|_| ())
-        })
+        settings_flow::cancel_backup_location_write(
+            presentation,
+            ticket,
+            std::ptr::from_ref(state) as usize,
+            || state.transition(3, ticket, 0).map(|_| ()),
+        )
     })
 }
 
@@ -462,13 +506,21 @@ unsafe fn settings_identity<'a>(value: *const u8, len: usize) -> Result<&'a str,
 /// The presentation and output buffers must be valid and disjoint.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_settings_receipt(
-    presentation: *const u8, length: usize, generation: u64, out: *mut u8, capacity: usize, out_len: *mut usize,
+    presentation: *const u8,
+    length: usize,
+    generation: u64,
+    out: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
         json_output_limited(out, capacity, out_len, 128, || {
-            settings_flow::backup_location_receipt(settings_identity(presentation, length)?, generation)
-                .map(|receipt| receipt.unwrap_or_default().into_bytes())
-                .map_err(|_| Status::Internal)
+            settings_flow::backup_location_receipt(
+                settings_identity(presentation, length)?,
+                generation,
+            )
+            .map(|receipt| receipt.unwrap_or_default().into_bytes())
+            .map_err(|_| Status::Internal)
         })
     })
 }
@@ -499,7 +551,8 @@ pub unsafe extern "C" fn kl_backup_location_read(
     })
 }
 
-type KlLegacyBackupLocation = unsafe extern "C" fn(*mut std::ffi::c_void, *mut u8, usize, *mut usize) -> u32;
+type KlLegacyBackupLocation =
+    unsafe extern "C" fn(*mut std::ffi::c_void, *mut u8, usize, *mut usize) -> u32;
 
 /// # Safety
 /// The caller supplies disjoint valid buffers, and the optional legacy reader
@@ -516,30 +569,43 @@ pub unsafe extern "C" fn kl_backup_location_open(
     out_len: *mut usize,
 ) -> u32 {
     guard(|| unsafe {
-        json_output_limited(buffer, capacity, out_len, backup_location::MAX_REFERENCE, || {
-            let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
-                .map_err(|_| Status::InvalidArgument)?;
-            let load = || backup_location::open(path.as_ref(), || {
-                let read = legacy.ok_or(Status::NotFound)?;
-                let mut data = vec![0; backup_location::MAX_REFERENCE];
-                let mut size = 0;
-                let status = read(context, data.as_mut_ptr(), data.len(), &mut size);
-                match status {
-                    0 => {}
-                    code if code == Status::ResourceLimit as u32 => return Err(Status::ResourceLimit),
-                    _ => return Err(Status::StorageUnavailable),
+        json_output_limited(
+            buffer,
+            capacity,
+            out_len,
+            backup_location::MAX_REFERENCE,
+            || {
+                let path = std::str::from_utf8(bytes(directory, directory_len, 16 * 1024)?)
+                    .map_err(|_| Status::InvalidArgument)?;
+                let load = || {
+                    backup_location::open(path.as_ref(), || {
+                        let read = legacy.ok_or(Status::NotFound)?;
+                        let mut data = vec![0; backup_location::MAX_REFERENCE];
+                        let mut size = 0;
+                        let status = read(context, data.as_mut_ptr(), data.len(), &mut size);
+                        match status {
+                            0 => {}
+                            code if code == Status::ResourceLimit as u32 => {
+                                return Err(Status::ResourceLimit);
+                            }
+                            _ => return Err(Status::StorageUnavailable),
+                        }
+                        if size > data.len() {
+                            return Err(Status::ResourceLimit);
+                        }
+                        data.truncate(size);
+                        Ok(data)
+                    })
+                };
+                match selection_state
+                    .cast::<backup_location::SelectionState>()
+                    .as_ref()
+                {
+                    Some(state) => state.initialize(load),
+                    None => load(),
                 }
-                if size > data.len() {
-                    return Err(Status::ResourceLimit);
-                }
-                data.truncate(size);
-                Ok(data)
-            });
-            match selection_state.cast::<backup_location::SelectionState>().as_ref() {
-                Some(state) => state.initialize(load),
-                None => load(),
-            }
-        })
+            },
+        )
     })
 }
 
@@ -578,7 +644,11 @@ pub unsafe extern "C" fn kl_backup_selection_create(out: *mut *mut std::ffi::c_v
             return Err(Status::InvalidArgument);
         }
         unsafe {
-            out.write(Arc::into_raw(Arc::new(backup_location::SelectionState::new())).cast_mut().cast())
+            out.write(
+                Arc::into_raw(Arc::new(backup_location::SelectionState::new()))
+                    .cast_mut()
+                    .cast(),
+            )
         };
         Ok(())
     })
@@ -624,8 +694,11 @@ pub unsafe extern "C" fn kl_backup_selection_finish_change(
             code if code == Status::CommitUncertain as u32 => Err(Status::CommitUncertain),
             _ => Err(Status::StorageUnavailable),
         };
-        state.finish_change(ticket, || check(unsafe { prepare(context) }),
-            || check(unsafe { persist(context) }))
+        state.finish_change(
+            ticket,
+            || check(unsafe { prepare(context) }),
+            || check(unsafe { persist(context) }),
+        )
     })
 }
 
@@ -636,42 +709,53 @@ pub unsafe extern "C" fn kl_backup_selection_finish_change(
 pub unsafe extern "C" fn kl_backup_settings_finish_change(
     state: *mut std::ffi::c_void,
     ticket: u64,
-    presentation: *const u8, presentation_len: usize,
-    operation: *const u8, operation_len: usize,
+    presentation: *const u8,
+    presentation_len: usize,
+    operation: *const u8,
+    operation_len: usize,
     prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
     persist: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
     context: *mut std::ffi::c_void,
 ) -> u32 {
     guard(|| {
-        if state.is_null() { return Err(Status::InvalidArgument); }
+        if state.is_null() {
+            return Err(Status::InvalidArgument);
+        }
         let presentation = unsafe { settings_identity(presentation, presentation_len)? };
         let operation = unsafe { settings_identity(operation, operation_len)? };
         if prepare.is_none() != persist.is_none() {
             return Err(Status::InvalidArgument);
         }
-        settings_flow::finish_backup_location_write(presentation, operation, ticket, state as usize, prepare.is_some(), || {
-            let selection = unsafe { &*state.cast::<backup_location::SelectionState>() };
-            if prepare.is_none() {
-                return selection.transition(3, ticket, 0).map(|_| ());
-            }
-            let result = unsafe {
-                kl_backup_selection_finish_change(state, ticket, prepare, persist, context)
-            };
-            if result != Status::Ok as u32 {
-                // The settings identity has already been matched. Finish may
-                // have retired the ticket itself, so an absent ticket is safe.
-                match selection.transition(3, ticket, 0) {
-                    Ok(_) | Err(Status::StaleEpoch) => {}
-                    Err(_) => return Err(Status::CommitUncertain),
+        settings_flow::finish_backup_location_write(
+            presentation,
+            operation,
+            ticket,
+            state as usize,
+            prepare.is_some(),
+            || {
+                let selection = unsafe { &*state.cast::<backup_location::SelectionState>() };
+                if prepare.is_none() {
+                    return selection.transition(3, ticket, 0).map(|_| ());
                 }
-            }
-            match result {
-                0 => Ok(()),
-                code if code == Status::CommitUncertain as u32 => Err(Status::CommitUncertain),
-                code if code == Status::StaleEpoch as u32 => Err(Status::StaleEpoch),
-                _ => Err(Status::StorageUnavailable),
-            }
-        })
+                let result = unsafe {
+                    kl_backup_selection_finish_change(state, ticket, prepare, persist, context)
+                };
+                if result != Status::Ok as u32 {
+                    // The settings identity has already been matched. Finish may
+                    // have retired the ticket itself, so an absent ticket is safe.
+                    match selection.transition(3, ticket, 0) {
+                        Ok(_) | Err(Status::StaleEpoch) => {}
+                        Err(_) => return Err(Status::CommitUncertain),
+                    }
+                }
+                match result {
+                    0 => Ok(()),
+                    code if code == Status::CommitUncertain as u32 => Err(Status::CommitUncertain),
+                    code if code == Status::StaleEpoch as u32 => Err(Status::StaleEpoch),
+                    _ => Err(Status::StorageUnavailable),
+                }
+            },
+        )
     })
 }
 
@@ -682,8 +766,10 @@ pub unsafe extern "C" fn kl_backup_settings_finish_change(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_backup_settings_apply(
     state: *mut std::ffi::c_void,
-    presentation: *const u8, presentation_len: usize,
-    operation: *const u8, operation_len: usize,
+    presentation: *const u8,
+    presentation_len: usize,
+    operation: *const u8,
+    operation_len: usize,
     readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
     readback_context: *mut std::ffi::c_void,
     prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
@@ -695,16 +781,31 @@ pub unsafe extern "C" fn kl_backup_settings_apply(
     }
     let mut ticket = 0;
     let admission = unsafe {
-        kl_backup_settings_begin(state, presentation, presentation_len, operation, operation_len,
-                                 readback, readback_context, &mut ticket)
+        kl_backup_settings_begin(
+            state,
+            presentation,
+            presentation_len,
+            operation,
+            operation_len,
+            readback,
+            readback_context,
+            &mut ticket,
+        )
     };
     if admission != Status::Ok as u32 {
         return admission;
     }
     let outcome = unsafe {
         kl_backup_settings_finish_change(
-            state, ticket, presentation, presentation_len, operation, operation_len,
-            prepare, persist, effect_context,
+            state,
+            ticket,
+            presentation,
+            presentation_len,
+            operation,
+            operation_len,
+            prepare,
+            persist,
+            effect_context,
         )
     };
     if outcome != Status::Ok as u32 {
@@ -751,10 +852,11 @@ pub unsafe extern "C" fn kl_backup_selection_reserve_change(
         if ticket.is_null() {
             return Err(Status::InvalidArgument);
         }
-        let reserved = state.reserve_change(|initial| match unsafe { readback(context, initial) } {
-            0 => Ok(()),
-            _ => Err(Status::CommitUncertain),
-        })?;
+        let reserved =
+            state.reserve_change(|initial| match unsafe { readback(context, initial) } {
+                0 => Ok(()),
+                _ => Err(Status::CommitUncertain),
+            })?;
         unsafe { ticket.write(reserved) };
         Ok(())
     })
@@ -776,13 +878,18 @@ pub unsafe extern "C" fn kl_backup_selection_with_lease(
             .ok_or(Status::InvalidArgument)?;
         let read_committed = read_committed.ok_or(Status::InvalidArgument)?;
         let perform = perform.ok_or(Status::InvalidArgument)?;
-        state.with_lease(expected, only_when_idle, || {
-            if unsafe { read_committed(context) } == Status::Ok as u32 {
-                Ok(())
-            } else {
-                Err(Status::StorageUnavailable)
-            }
-        }, || unsafe { perform(context) })
+        state.with_lease(
+            expected,
+            only_when_idle,
+            || {
+                if unsafe { read_committed(context) } == Status::Ok as u32 {
+                    Ok(())
+                } else {
+                    Err(Status::StorageUnavailable)
+                }
+            },
+            || unsafe { perform(context) },
+        )
     })
 }
 

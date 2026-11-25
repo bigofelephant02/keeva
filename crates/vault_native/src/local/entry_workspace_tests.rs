@@ -77,7 +77,9 @@ fn workspace(id: Option<String>, token: String) -> BridgeEntryWorkspace {
 }
 #[test]
 fn recorded_source_conflict_keeps_the_unaccepted_attachment_and_revision() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = fixture();
     let token = stage(&f, "synthetic-conflict.bin", b"synthetic");
     let context = f.owner();
@@ -123,33 +125,35 @@ fn unchanged_draft_at_its_exact_revision_never_borrows_a_writer() {
     use std::future::ready;
     let f = fixture();
     let request = f.request();
-    let read = |revision| futures::executor::block_on(run_draft_workspace_commit(
-        BridgeEditingSessionIdentity {
-            host: request.host_handle,
-            session: request.session_handle,
-            epoch: request.epoch,
-        },
-        revision,
-        BridgeDraftWorkspaceSubmission {
-            id: Some(id(&f)),
-            fields: vec![BridgeDraftMutationField {
-                name: "Title".into(),
-                original_name: Some("Title".into()),
-                value: "synthetic original".into(),
-                protected: false,
-                remove: false,
-            }],
-            ..Default::default()
-        },
-        None,
-        None,
-        |_| panic!("unchanged draft requested authorization"),
-        |_, _| panic!("unchanged draft adopted a grant"),
-        |_, _| panic!("unchanged draft retired a grant"),
-        || panic!("unchanged draft opened a writer scope"),
-        || panic!("unchanged draft closed a writer scope"),
-        || Box::pin(ready(true)),
-    ));
+    let read = |revision| {
+        futures::executor::block_on(run_draft_workspace_commit(
+            BridgeEditingSessionIdentity {
+                host: request.host_handle,
+                session: request.session_handle,
+                epoch: request.epoch,
+            },
+            revision,
+            BridgeDraftWorkspaceSubmission {
+                id: Some(id(&f)),
+                fields: vec![BridgeDraftMutationField {
+                    name: "Title".into(),
+                    original_name: Some("Title".into()),
+                    value: "synthetic original".into(),
+                    protected: false,
+                    remove: false,
+                }],
+                ..Default::default()
+            },
+            None,
+            None,
+            |_| panic!("unchanged draft requested authorization"),
+            |_, _| panic!("unchanged draft adopted a grant"),
+            |_, _| panic!("unchanged draft retired a grant"),
+            || panic!("unchanged draft opened a writer scope"),
+            || panic!("unchanged draft closed a writer scope"),
+            || Box::pin(ready(true)),
+        ))
+    };
     let base = revision(&f);
     let unchanged = read(base);
     assert!(unchanged.unchanged && unchanged.receipt.is_none());
@@ -175,7 +179,9 @@ fn shared_mutation_scope_rejects_a_revision_changed_during_cleanup() {
     use crate::mutation_flow::{SubmissionFailure, with_write_scope};
     use std::future::ready;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = fixture();
     let request = f.request();
     let base = revision(&f);
@@ -186,12 +192,16 @@ fn shared_mutation_scope_rejects_a_revision_changed_during_cleanup() {
         session: request.session_handle,
         epoch: request.epoch,
     };
-    crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        writer.host
-            .edit_title(writer.token, writer.binding, &entry_id, "synthetic changed")
-            .unwrap();
-        Box::pin(ready(true))
-    }))
+    crate::attachment_handoff::defer_close(
+        scope,
+        Box::new(move || {
+            writer
+                .host
+                .edit_title(writer.token, writer.binding, &entry_id, "synthetic changed")
+                .unwrap();
+            Box::pin(ready(true))
+        }),
+    )
     .unwrap();
     let result = futures::executor::block_on(with_write_scope(
         scope,
@@ -210,7 +220,9 @@ fn shared_mutation_scope_rejects_a_revision_changed_during_cleanup() {
 fn draft_attachment_scope_rechecks_revision_after_previous_cleanup() {
     use std::future::ready;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = fixture();
     let request = f.request();
     let base = revision(&f);
@@ -221,12 +233,16 @@ fn draft_attachment_scope_rechecks_revision_after_previous_cleanup() {
         session: request.session_handle,
         epoch: request.epoch,
     };
-    crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        writer.host
-            .edit_title(writer.token, writer.binding, &entry, "synthetic changed")
-            .unwrap();
-        Box::pin(ready(true))
-    }))
+    crate::attachment_handoff::defer_close(
+        scope,
+        Box::new(move || {
+            writer
+                .host
+                .edit_title(writer.token, writer.binding, &entry, "synthetic changed")
+                .unwrap();
+            Box::pin(ready(true))
+        }),
+    )
     .unwrap();
     let result = futures::executor::block_on(BridgeAttachmentHandoff::new().prepare_scope(
         scope,
@@ -242,10 +258,11 @@ fn draft_attachment_scope_rechecks_revision_after_previous_cleanup() {
     assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
 }
 
-
 #[test]
 fn draft_attachment_tokens_are_checked_before_authorization() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = fixture();
     let request = f.request();
     let token = stage(&f, "synthetic.bin", &[1, 2, 3]);
@@ -283,9 +300,11 @@ fn draft_attachment_tokens_are_checked_before_authorization() {
         assert!(result.receipt.is_none());
     }
     assert_eq!(revision(&f), base);
-    assert_eq!(crate::attachment_stage_store::available_names(&request, &[token]).unwrap(), ["synthetic.bin"]);
+    assert_eq!(
+        crate::attachment_stage_store::available_names(&request, &[token]).unwrap(),
+        ["synthetic.bin"]
+    );
 }
-
 
 #[test]
 fn typed_workspace_edit_create_and_add_accept_exact_candidate_and_consume_tokens() {
@@ -506,7 +525,6 @@ fn attachment_discard_continues_when_the_inflight_borrow_is_dropped() {
     assert!(!attachment_staging::contains_for_test(&token));
     attachment_staging::discard(&request, tokens).unwrap();
 }
-
 
 #[test]
 fn workspace_group_only_move_keeps_structural_undo_but_mixed_edit_is_one_history_barrier() {

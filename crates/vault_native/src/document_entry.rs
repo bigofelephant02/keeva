@@ -120,8 +120,9 @@ mod tests {
     #[test]
     fn workspace_queries_use_the_group_or_persisted_favorites_before_sorting() {
         use crate::api::{
-            BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind, BridgeWorkspaceEntryOptions,
-            BridgeMetadataScope, query_entry_page, query_favorite_entry_page, workspace_favorites,
+            BridgeEntryOrder, BridgeEntryQuery, BridgeEntryQueryKind, BridgeMetadataScope,
+            BridgeWorkspaceEntryOptions, query_entry_page, query_favorite_entry_page,
+            workspace_favorites,
         };
 
         let _gate = crate::ABI_TEST_GATE.lock().unwrap();

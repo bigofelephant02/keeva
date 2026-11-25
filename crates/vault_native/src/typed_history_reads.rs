@@ -80,9 +80,12 @@ impl Read {
             return Err(BridgeReadError::InvalidArgument);
         }
         let value = match history_index {
-            Some(index) => self.host.history_field(self.token, id, index, self.expected, name),
+            Some(index) => self
+                .host
+                .history_field(self.token, id, index, self.expected, name),
             None => self.host.field_value(self.token, id, name),
-        }.map_err(|error| self.recheck_error(error))?;
+        }
+        .map_err(|error| self.recheck_error(error))?;
         if value.epoch != self.token.epoch {
             return Err(BridgeReadError::StaleEpoch);
         }
@@ -165,7 +168,8 @@ pub(crate) fn history_page(
         .history_page(read.token, id, offset, limit)
         .map_err(|error| read.recheck_error(error))?;
     read.finish(page.revision)?;
-    let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
+    let (previous_offset, next_offset) =
+        crate::api::adjacent_page_offsets(page.offset, page.total, limit);
     Ok(BridgeHistoryPage {
         epoch: page.epoch,
         revision: page.revision,
@@ -231,15 +235,20 @@ pub(crate) fn entry_draft(
     expected: u64,
 ) -> Result<BridgeEntryDraft, BridgeReadError> {
     let read = Read::new(owner, session, epoch, id, expected)?;
-    let (fields, page) = read.host.entry_draft(read.token, id, expected)
+    let (fields, page) = read
+        .host
+        .entry_draft(read.token, id, expected)
         .map_err(|error| read.recheck_error(error))?;
     read.finish(page.revision)?;
     Ok(BridgeEntryDraft {
-        fields: fields.into_iter().map(|mut field| BridgeEntryDraftField {
-            name: field.name,
-            protected: field.protected,
-            value: std::mem::take(&mut *field.value),
-        }).collect(),
+        fields: fields
+            .into_iter()
+            .map(|mut field| BridgeEntryDraftField {
+                name: field.name,
+                protected: field.protected,
+                value: std::mem::take(&mut *field.value),
+            })
+            .collect(),
         attachments: attachment_page(page, vault_domain::MAX_PAGE_SIZE),
     })
 }
@@ -263,7 +272,8 @@ pub(crate) fn attachments(
 }
 
 fn attachment_page(page: vault_domain::AttachmentPage, limit: u32) -> BridgeAttachmentPage {
-    let (previous_offset, next_offset) = crate::api::adjacent_page_offsets(page.offset, page.total, limit);
+    let (previous_offset, next_offset) =
+        crate::api::adjacent_page_offsets(page.offset, page.total, limit);
     BridgeAttachmentPage {
         epoch: page.epoch,
         revision: page.revision,

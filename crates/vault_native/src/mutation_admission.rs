@@ -20,8 +20,13 @@ pub(crate) enum Admission<'a> {
         restores: &'a [vault_domain::RecycleRestore<'a>],
         high_risk: bool,
     },
-    Attachment { id: &'a str },
-    AttachmentRemoval { id: &'a str, name: &'a str },
+    Attachment {
+        id: &'a str,
+    },
+    AttachmentRemoval {
+        id: &'a str,
+        name: &'a str,
+    },
     History {
         id: &'a str,
         index: u64,
@@ -61,27 +66,47 @@ impl Admission<'_> {
                 cursor,
             )?,
             Self::Attachment { id } => {
-                flow.host.validate_entry_content_target(flow.token, id, flow.revision)?;
+                flow.host
+                    .validate_entry_content_target(flow.token, id, flow.revision)?;
                 false
             }
             Self::AttachmentRemoval { id, name } => {
-                flow.host.validate_attachment_removal(flow.token, Some(flow.revision), id, name)?;
+                flow.host
+                    .validate_attachment_removal(flow.token, Some(flow.revision), id, name)?;
                 false
             }
-            Self::History { id, index, deleting } => {
-                flow.host.validate_history_mutation_target(flow.token, id, index, flow.revision)?;
+            Self::History {
+                id,
+                index,
+                deleting,
+            } => {
+                flow.host
+                    .validate_history_mutation_target(flow.token, id, index, flow.revision)?;
                 deleting
             }
             Self::EmptyRecycleBin => {
-                flow.host.clearable_recycle_entry_count(flow.token, flow.revision)?;
+                flow.host
+                    .clearable_recycle_entry_count(flow.token, flow.revision)?;
                 true
             }
-            Self::Recycle { removals, restores, high_risk } => {
+            Self::Recycle {
+                removals,
+                restores,
+                high_risk,
+            } => {
                 if !removals.is_empty() {
-                    flow.host.validate_recycle_removals(flow.token, Some(flow.revision), removals)?;
+                    flow.host.validate_recycle_removals(
+                        flow.token,
+                        Some(flow.revision),
+                        removals,
+                    )?;
                 }
                 if !restores.is_empty() {
-                    flow.host.validate_recycle_restores(flow.token, Some(flow.revision), restores)?;
+                    flow.host.validate_recycle_restores(
+                        flow.token,
+                        Some(flow.revision),
+                        restores,
+                    )?;
                 }
                 high_risk
             }
@@ -93,7 +118,10 @@ impl Admission<'_> {
             Self::CleanWorkspace
                 | Self::HighRisk
                 | Self::EmptyRecycleBin
-                | Self::Recycle { high_risk: true, .. }
+                | Self::Recycle {
+                    high_risk: true,
+                    ..
+                }
                 | Self::Structural { .. }
                 | Self::History { deleting: true, .. }
         ) && !state.is_clean_at(flow.revision)

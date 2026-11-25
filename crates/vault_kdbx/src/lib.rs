@@ -370,7 +370,10 @@ fn entry_summary(entry: &EntryRef<'_>) -> EntrySummary {
         },
         entry_type: summary_field(entry.fields.get("Keeplune.Type")),
         created_at: entry.times.creation.map(|time| time.and_utc().timestamp()),
-        modified_at: entry.times.last_modification.map(|time| time.and_utc().timestamp()),
+        modified_at: entry
+            .times
+            .last_modification
+            .map(|time| time.and_utc().timestamp()),
         recycle_origin: None,
     }
 }
@@ -383,7 +386,11 @@ impl KdbxDocument {
         limit: u32,
         matches: impl Fn(&EntryRef<'_>, GroupId) -> bool,
     ) -> Result<(u64, Vec<EntrySummary>), CoreError> {
-        let bin = if group.is_none() { recycle::bin(&self.database) } else { None };
+        let bin = if group.is_none() {
+            recycle::bin(&self.database)
+        } else {
+            None
+        };
         let mut total = 0;
         let mut entries = Vec::new();
         for id in &self.order {
@@ -403,7 +410,6 @@ impl KdbxDocument {
         }
         Ok((total, entries))
     }
-
 
     fn entry_for_edit(&self, id: &str) -> Result<keepass::db::EntryRef<'_>, CoreError> {
         let entry = self.selected_entry(id)?;
@@ -592,9 +598,10 @@ impl VaultDocument for KdbxDocument {
             for name in attachment_removals {
                 attachments::validate_removal(&entry, name)?;
             }
-            if attachment_additions.iter().any(|name| {
-                attachments::addition_conflicts(&entry, name, attachment_removals)
-            }) {
+            if attachment_additions
+                .iter()
+                .any(|name| attachments::addition_conflicts(&entry, name, attachment_removals))
+            {
                 return Ok(Check::AttachmentNameConflict);
             }
         } else if !attachment_removals.is_empty() {
@@ -621,7 +628,10 @@ impl VaultDocument for KdbxDocument {
         recycle::validate_removal(&self.database, target)
     }
 
-    fn validate_recycle_restore(&self, target: vault_domain::RecycleRestore<'_>) -> Result<(), CoreError> {
+    fn validate_recycle_restore(
+        &self,
+        target: vault_domain::RecycleRestore<'_>,
+    ) -> Result<(), CoreError> {
         recycle::restore_destination(&self.database, target).map(|_| ())
     }
 
@@ -784,12 +794,20 @@ impl VaultDocument for KdbxDocument {
         offset: u64,
         limit: u32,
     ) -> Result<(u64, Vec<vault_domain::EntrySummary>), CoreError> {
-        let group = group.map(|id| structure::group(self, Some(id))).transpose()?;
+        let group = group
+            .map(|id| structure::group(self, Some(id)))
+            .transpose()?;
         let query = query.to_lowercase();
         let (selected_matches, matching_groups) = match (query.is_empty(), group) {
             (true, _) => (false, None),
-            (false, Some(group)) => (search_groups::selected_path_matches(&self.database, group, &query)?, None),
-            (false, None) => (false, Some(search_groups::matching(&self.database, &query)?)),
+            (false, Some(group)) => (
+                search_groups::selected_path_matches(&self.database, group, &query)?,
+                None,
+            ),
+            (false, None) => (
+                false,
+                Some(search_groups::matching(&self.database, &query)?),
+            ),
         };
         self.workspace_entry_candidates(group, offset, limit, |entry, parent| {
             query.is_empty()
@@ -913,7 +931,10 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(document.entry_tags(&entry_id).unwrap(), ["direct", "shared"]);
+        assert_eq!(
+            document.entry_tags(&entry_id).unwrap(),
+            ["direct", "shared"]
+        );
         assert_eq!(
             document.selected_entry(&entry_id).unwrap().tags.len(),
             vault_domain::input_policy::MAX_ENTRY_TAGS + 3,

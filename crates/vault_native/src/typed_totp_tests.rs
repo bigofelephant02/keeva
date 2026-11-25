@@ -300,7 +300,9 @@ fn copy_revoked_while_sampling_time_never_requests_a_clipboard_write() {
     use crate::api::{BridgeTotpCopyResult, copy_entry_totp};
     use std::future::ready;
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::new();
     let result = futures::executor::block_on(copy_entry_totp(
         f.owner,
@@ -323,7 +325,9 @@ fn revoked_totp_copy_does_not_request_another_clock_sample() {
     use crate::api::{BridgeTotpCopyResult, copy_entry_totp};
     use std::{cell::Cell, future::ready};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::new();
     let samples = Cell::new(0);
     let result = futures::executor::block_on(copy_entry_totp(

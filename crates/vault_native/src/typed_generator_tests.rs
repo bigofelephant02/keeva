@@ -81,7 +81,9 @@ fn options(
 fn generated_password_copy_invalidates_a_locked_sessions_receipt() {
     use BridgeClipboardCopyOutcome::*;
     use futures::executor::block_on;
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let f = Fixture::new();
     let session = || BridgeEditingSessionIdentity {
         host: f.owner,

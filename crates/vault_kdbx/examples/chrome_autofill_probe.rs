@@ -71,7 +71,7 @@ mod macos {
             candidates: Vec<Choice>,
         },
         Credential {
-        login: LoginTarget,
+            login: LoginTarget,
             username: &'a str,
             password: &'a str,
         },
@@ -190,22 +190,37 @@ mod macos {
             }
         }
         let mut encrypted = Vec::new();
-        database.save(&mut encrypted, DatabaseKey::new().with_password("synthetic-only")).unwrap();
+        database
+            .save(
+                &mut encrypted,
+                DatabaseKey::new().with_password("synthetic-only"),
+            )
+            .unwrap();
         let host = CoreHost::default();
-        let token = host.unlock(&KdbxCodec, &encrypted, "synthetic-only").unwrap();
+        let token = host
+            .unlock(&KdbxCodec, &encrypted, "synthetic-only")
+            .unwrap();
         let forms = serde_json::from_value::<Vec<LoginForm>>(serde_json::json!([{
             "actionOrigin": "https://b.xjjj.com",
             "hasActionOverride": false,
             "identifiers": [{"name": "user", "autocomplete": "username", "empty": true}],
             "passwords": [{"name": "password", "autocomplete": "current-password", "empty": true}]
-        }])).unwrap();
+        }]))
+        .unwrap();
         let now = Instant::now();
         for expected in ["B exact", "A sibling"] {
             let mut flow = Autofill::default();
             let mut selection = None;
-            let mut target = || flow.observe_target(
-                "https://b.xjjj.com", "synthetic".into(), 0, "witness".into(), &forms,
-            ).unwrap();
+            let mut target = || {
+                flow.observe_target(
+                    "https://b.xjjj.com",
+                    "synthetic".into(),
+                    0,
+                    "witness".into(),
+                    &forms,
+                )
+                .unwrap()
+            };
             let initial = target();
             let selected = target();
             flow.prepare(&host, token, initial, now, |offer| {
@@ -221,18 +236,30 @@ mod macos {
                             && candidate.saved_host.as_deref() == Some(saved_host)
                     }));
                 }
-                let choice = offer.candidates.iter().position(|candidate| {
-                    candidate.title.as_deref() == Some(expected)
-                }).unwrap();
+                let choice = offer
+                    .candidates
+                    .iter()
+                    .position(|candidate| candidate.title.as_deref() == Some(expected))
+                    .unwrap();
                 selection = Some((offer.request, choice));
                 Ok(())
-            }).unwrap();
+            })
+            .unwrap();
             let (request, choice) = selection.unwrap();
-            flow.consume(&host, token, request, choice, &selected, now, |credential| {
-                assert!(credential.username.as_str() == expected);
-                assert!(credential.password.as_str() == format!("{expected}-fixture"));
-                Ok(())
-            }).unwrap();
+            flow.consume(
+                &host,
+                token,
+                request,
+                choice,
+                &selected,
+                now,
+                |credential| {
+                    assert!(credential.username.as_str() == expected);
+                    assert!(credential.password.as_str() == format!("{expected}-fixture"));
+                    Ok(())
+                },
+            )
+            .unwrap();
         }
     }
 
@@ -276,26 +303,28 @@ mod macos {
                     forms,
                 } => {
                     let mut response = None;
-                    let result = flow.observe_target(&origin, document, revision, witness, &forms).and_then(|target| {
-                        flow.prepare(&self.host, self.token, target, Instant::now(), |offer| {
-                            response = Some(
-                                frame(Response::Offer {
-                                    request: offer.request,
-                                    candidates: offer
-                                        .candidates
-                                        .into_iter()
-                                        .map(|candidate| Choice {
-                                            title: candidate.title,
-                                            username: candidate.username,
-                                            saved_host: candidate.saved_host,
-                                        })
-                                        .collect(),
-                                })
-                                .map_err(|_| CoreError::Internal)?,
-                            );
-                            Ok(())
-                        })
-                    });
+                    let result = flow
+                        .observe_target(&origin, document, revision, witness, &forms)
+                        .and_then(|target| {
+                            flow.prepare(&self.host, self.token, target, Instant::now(), |offer| {
+                                response = Some(
+                                    frame(Response::Offer {
+                                        request: offer.request,
+                                        candidates: offer
+                                            .candidates
+                                            .into_iter()
+                                            .map(|candidate| Choice {
+                                                title: candidate.title,
+                                                username: candidate.username,
+                                                saved_host: candidate.saved_host,
+                                            })
+                                            .collect(),
+                                    })
+                                    .map_err(|_| CoreError::Internal)?,
+                                );
+                                Ok(())
+                            })
+                        });
                     match result {
                         Ok(()) => response.ok_or(io::ErrorKind::InvalidData.into()),
                         Err(error) => denied(error),
@@ -312,27 +341,29 @@ mod macos {
                 } => {
                     self.consumptions += 1;
                     let mut response = None;
-                    let result = flow.observe_target(&origin, document, revision, witness, &forms).and_then(|target| {
-                        flow.consume(
-                            &self.host,
-                            self.token,
-                            request,
-                            choice,
-                            &target,
-                            Instant::now(),
-                            |credential| {
-                                response = Some(
-                                    frame(Response::Credential {
-                                        login: target.login(),
-                                        username: &credential.username,
-                                        password: &credential.password,
-                                    })
-                                    .map_err(|_| CoreError::Internal)?,
-                                );
-                                Ok(())
-                            },
-                        )
-                    });
+                    let result = flow
+                        .observe_target(&origin, document, revision, witness, &forms)
+                        .and_then(|target| {
+                            flow.consume(
+                                &self.host,
+                                self.token,
+                                request,
+                                choice,
+                                &target,
+                                Instant::now(),
+                                |credential| {
+                                    response = Some(
+                                        frame(Response::Credential {
+                                            login: target.login(),
+                                            username: &credential.username,
+                                            password: &credential.password,
+                                        })
+                                        .map_err(|_| CoreError::Internal)?,
+                                    );
+                                    Ok(())
+                                },
+                            )
+                        });
                     match result {
                         Ok(()) => {
                             self.deliveries += 1;

@@ -278,13 +278,20 @@ impl VaultMetadataEdit<'_> {
     }
 
     pub fn validate(&self) -> Result<(), CoreError> {
-        if self.name.is_none() && !self.changes_history_limits() && self.recycle_bin_enabled.is_none()
-            || self.name.is_some_and(|name| input_policy::vault_name(name) != input_policy::Check::Valid)
+        if self.name.is_none()
+            && !self.changes_history_limits()
+            && self.recycle_bin_enabled.is_none()
+            || self
+                .name
+                .is_some_and(|name| input_policy::vault_name(name) != input_policy::Check::Valid)
             || self.changes_history_limits() && !self.confirm_history_pruning
         {
             return Err(CoreError::InvalidArgument);
         }
-        for value in [self.history_max_items, self.history_max_size].into_iter().flatten() {
+        for value in [self.history_max_items, self.history_max_size]
+            .into_iter()
+            .flatten()
+        {
             input_policy::validate_history_limit(value)?;
         }
         Ok(())
@@ -488,27 +495,30 @@ pub fn batch_targets_by<'a, I: Ord>(
 ) -> Result<Vec<&'a str>, CoreError> {
     validate_batch_size(operations.len())?;
     let mut seen = std::collections::BTreeSet::new();
-    operations.iter().map(|operation| {
-        use VaultMutation::*;
-        let id = match *operation {
-            TrashEntry { id }
-            | RestoreEntry { id, .. }
-            | DeleteEntry { id }
-            | TrashGroup { id }
-            | RestoreGroup { id, .. }
-            | DeleteGroup { id }
-            | MoveEntry { id, .. }
-            | CopyEntry { id }
-            | MoveGroup { id, .. }
-            | AddTags { id, .. }
-            | RemoveTags { id, .. } => id,
-            _ => return Err(CoreError::InvalidArgument),
-        };
-        if !seen.insert(identity(id)?) {
-            return Err(CoreError::InvalidArgument);
-        }
-        Ok(id)
-    }).collect()
+    operations
+        .iter()
+        .map(|operation| {
+            use VaultMutation::*;
+            let id = match *operation {
+                TrashEntry { id }
+                | RestoreEntry { id, .. }
+                | DeleteEntry { id }
+                | TrashGroup { id }
+                | RestoreGroup { id, .. }
+                | DeleteGroup { id }
+                | MoveEntry { id, .. }
+                | CopyEntry { id }
+                | MoveGroup { id, .. }
+                | AddTags { id, .. }
+                | RemoveTags { id, .. } => id,
+                _ => return Err(CoreError::InvalidArgument),
+            };
+            if !seen.insert(identity(id)?) {
+                return Err(CoreError::InvalidArgument);
+            }
+            Ok(id)
+        })
+        .collect()
 }
 
 impl<'a> VaultMutation<'a> {
@@ -527,7 +537,11 @@ impl<'a> VaultMutation<'a> {
             Self::RestoreGroup { id, destination } => (id, true, destination),
             _ => return None,
         };
-        Some(RecycleRestore { id, group, destination })
+        Some(RecycleRestore {
+            id,
+            group,
+            destination,
+        })
     }
 
     pub fn recycle_removal(&self) -> Option<RecycleRemoval<'a>> {
@@ -538,7 +552,11 @@ impl<'a> VaultMutation<'a> {
             Self::DeleteGroup { id } => (*id, true, true),
             _ => return None,
         };
-        Some(RecycleRemoval { id, group, permanent })
+        Some(RecycleRemoval {
+            id,
+            group,
+            permanent,
+        })
     }
 }
 

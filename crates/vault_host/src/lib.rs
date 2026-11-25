@@ -136,7 +136,10 @@ mod tests {
         let new = registry.create().unwrap();
         let new_host = registry.get(new).unwrap();
         let source = new_host.source_create().unwrap();
-        assert_eq!(registry.check_source_adoption(new, source, Some(old)), Err(CoreError::Conflict));
+        assert_eq!(
+            registry.check_source_adoption(new, source, Some(old)),
+            Err(CoreError::Conflict)
+        );
         assert_eq!(
             registry.adopt_source(new, source, Some(old)),
             Err(CoreError::Conflict)
@@ -144,7 +147,9 @@ mod tests {
         assert!(registry.get(old).is_ok());
         let read = new_host.source_read_begin(source).unwrap();
         new_host.source_read_publish(read, b"synthetic").unwrap();
-        registry.check_source_adoption(new, source, Some(old)).unwrap();
+        registry
+            .check_source_adoption(new, source, Some(old))
+            .unwrap();
         assert!(registry.get(old).is_ok());
         registry.adopt_source(new, source, Some(old)).unwrap();
         assert!(registry.get(old).is_err());

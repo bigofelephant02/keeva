@@ -427,9 +427,22 @@ impl CoreHost {
     ) -> Result<SavePlan, CoreError> {
         use vault_domain::VaultMutation;
         match &mutation {
-            VaultMutation::RestoreHistory { id, index, revision }
-            | VaultMutation::DeleteHistory { id, index, revision } => {
-                self.validate_history_mutation_target(token, id, *index, expected.unwrap_or(*revision))?;
+            VaultMutation::RestoreHistory {
+                id,
+                index,
+                revision,
+            }
+            | VaultMutation::DeleteHistory {
+                id,
+                index,
+                revision,
+            } => {
+                self.validate_history_mutation_target(
+                    token,
+                    id,
+                    *index,
+                    expected.unwrap_or(*revision),
+                )?;
             }
             VaultMutation::AddAttachment { id, revision, .. }
             | VaultMutation::RemoveAttachment { id, revision, .. } => {

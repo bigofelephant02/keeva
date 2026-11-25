@@ -102,11 +102,15 @@ pub fn phrase_entropy_floor(word_count: u32) -> Result<u32, CoreError> {
 }
 
 pub fn valid_password_exclusions(excluded: &str) -> bool {
-    excluded.len() <= MAX_PASSWORD_EXCLUSIONS as usize && excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
+    excluded.len() <= MAX_PASSWORD_EXCLUSIONS as usize
+        && excluded.bytes().all(|byte| (0x20..=0x7e).contains(&byte))
 }
 
 fn alphabet(options: PasswordOptions, excluded: &str) -> Result<Vec<(u8, u32)>, CoreError> {
-    if !(MIN_PASSWORD_LENGTH..=MAX_PASSWORD_LENGTH).contains(&options.length) || options.classes == 0 || options.classes & !15 != 0 {
+    if !(MIN_PASSWORD_LENGTH..=MAX_PASSWORD_LENGTH).contains(&options.length)
+        || options.classes == 0
+        || options.classes & !15 != 0
+    {
         return Err(CoreError::InvalidArgument);
     }
     if !valid_password_exclusions(excluded) {

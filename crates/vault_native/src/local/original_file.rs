@@ -144,9 +144,9 @@ impl<'a> OriginalScope<'a> {
     ) -> Result<EncryptedSnapshot, StorageError> {
         self.verify(file)?;
         match (&self.transport, file) {
-            (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) => {
-                state.bind(*fd, &self.fence)?.read_with_pending_transaction(name)
-            }
+            (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) => state
+                .bind(*fd, &self.fence)?
+                .read_with_pending_transaction(name),
             _ => self.read(file, name),
         }
     }
@@ -161,7 +161,9 @@ impl<'a> OriginalScope<'a> {
         if let (OriginalTransport::Directory(fd), OriginalFile::Directory(state)) =
             (&self.transport, file)
         {
-            state.bind(*fd, &self.fence)?.settle_published(name, expected)?;
+            state
+                .bind(*fd, &self.fence)?
+                .settle_published(name, expected)?;
         }
         Ok(())
     }

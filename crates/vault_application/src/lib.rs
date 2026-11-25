@@ -1,9 +1,9 @@
 //! Core session ownership. No Flutter, native ABI, codec or OS dependency.
 #![forbid(unsafe_code)]
 
+pub mod entry_draft;
 #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
 pub mod save;
-pub mod entry_draft;
 
 #[cfg(feature = "local-write")]
 pub mod creation;
@@ -155,11 +155,17 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
-    fn validate_recycle_restore(&self, _target: vault_domain::RecycleRestore<'_>) -> Result<(), CoreError> {
+    fn validate_recycle_restore(
+        &self,
+        _target: vault_domain::RecycleRestore<'_>,
+    ) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 
-    fn validate_move_target(&self, _target: &vault_domain::MoveTarget<'_>) -> Result<(), CoreError> {
+    fn validate_move_target(
+        &self,
+        _target: &vault_domain::MoveTarget<'_>,
+    ) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 
@@ -178,7 +184,11 @@ pub trait VaultDocument: Send {
         Err(CoreError::UnsupportedFormat)
     }
 
-    fn validate_group_name_edit(&self, _target: Option<&str>, _name: &str) -> Result<(), CoreError> {
+    fn validate_group_name_edit(
+        &self,
+        _target: Option<&str>,
+        _name: &str,
+    ) -> Result<(), CoreError> {
         Err(CoreError::UnsupportedFormat)
     }
 
@@ -1064,12 +1074,19 @@ impl CoreHost {
     }
 
     /// Register the user's new destination before a caller waits on storage.
-    pub fn begin_navigation_write(&self, token: SessionToken) -> Result<NavigationWriteIntent, CoreError> {
+    pub fn begin_navigation_write(
+        &self,
+        token: SessionToken,
+    ) -> Result<NavigationWriteIntent, CoreError> {
         let mut state = self.state()?;
         let session = Self::active_session_mut(&mut state, token)?;
         let write = allocate_handle()?;
         session.navigation_write = Some(write);
-        Ok(NavigationWriteIntent { token, revision: session.revision, write })
+        Ok(NavigationWriteIntent {
+            token,
+            revision: session.revision,
+            write,
+        })
     }
 
     /// Consume the current intent at the atomic publication boundary.
@@ -1078,7 +1095,12 @@ impl CoreHost {
         intent: &NavigationWriteIntent,
         publish: impl FnOnce() -> Result<(), E>,
     ) -> Result<(), E> {
-        self.publish_metadata(intent.token, Some(intent.revision), Some(intent.write), publish)
+        self.publish_metadata(
+            intent.token,
+            Some(intent.revision),
+            Some(intent.write),
+            publish,
+        )
     }
 
     fn publish_metadata<T, E: From<CoreError>>(
@@ -1137,7 +1159,10 @@ impl CoreHost {
 
     pub fn begin_save_conflict_exit(&self, token: SessionToken) -> Result<Option<u64>, CoreError> {
         let mut state = self.state()?;
-        let Some(conflict) = Self::active_session_mut(&mut state, token)?.save_conflict.as_mut() else {
+        let Some(conflict) = Self::active_session_mut(&mut state, token)?
+            .save_conflict
+            .as_mut()
+        else {
             return Ok(None);
         };
         if conflict.exit_request.is_some() {
@@ -1687,7 +1712,10 @@ impl CoreHost {
                 return Err(CoreError::ResourceLimit);
             }
             let mut names = std::collections::HashSet::with_capacity(fields.len());
-            if fields.iter().any(|field| !names.insert(field.name.as_str())) {
+            if fields
+                .iter()
+                .any(|field| !names.insert(field.name.as_str()))
+            {
                 return Err(CoreError::Conflict);
             }
             Ok(vault_domain::HistoryDetail {
@@ -1908,7 +1936,11 @@ impl CoreHost {
 
     /// Check adoption before an adapter releases the previous source's grants.
     /// The final adoption must validate the same conditions again.
-    pub fn check_source_adoption(&self, source: u64, previous: Option<&CoreHost>) -> Result<(), CoreError> {
+    pub fn check_source_adoption(
+        &self,
+        source: u64,
+        previous: Option<&CoreHost>,
+    ) -> Result<(), CoreError> {
         self.source_adoption_states(source, previous).map(|_| ())
     }
 
@@ -2080,7 +2112,11 @@ mod tests {
             ))
         }
 
-        fn history_fields(&self, _: &str, _: u64) -> Result<Vec<vault_domain::EntryField>, CoreError> {
+        fn history_fields(
+            &self,
+            _: &str,
+            _: u64,
+        ) -> Result<Vec<vault_domain::EntryField>, CoreError> {
             Ok(vec![
                 vault_domain::EntryField {
                     name: "Title".into(),
@@ -2106,7 +2142,11 @@ mod tests {
     fn history_rejects_inconsistent_version_pages_and_details_in_core() {
         let host = CoreHost::default();
         let token = host
-            .unlock(&Codec(Arc::new(AtomicUsize::new(0))), b"synthetic", "synthetic")
+            .unlock(
+                &Codec(Arc::new(AtomicUsize::new(0))),
+                b"synthetic",
+                "synthetic",
+            )
             .unwrap();
         assert!(host.history_page(token, "valid", 0, 2).is_ok());
         for id in ["short", "duplicate", "skipped", "reordered"] {
@@ -2125,7 +2165,11 @@ mod tests {
     fn revision_bound_metadata_cannot_publish_after_a_document_change() {
         let host = CoreHost::default();
         let token = host
-            .unlock(&Codec(Arc::new(AtomicUsize::new(0))), b"synthetic", "synthetic")
+            .unlock(
+                &Codec(Arc::new(AtomicUsize::new(0))),
+                b"synthetic",
+                "synthetic",
+            )
             .unwrap();
         let observed = host.session_revision(token).unwrap();
         let navigation = host.begin_navigation_write(token).unwrap();
@@ -2142,9 +2186,10 @@ mod tests {
             }),
             Err(CoreError::Conflict)
         );
-        assert!(host
-            .publish_session_metadata::<(), CoreError>(token, Some(observed + 1), || Ok(()))
-            .is_ok());
+        assert!(
+            host.publish_session_metadata::<(), CoreError>(token, Some(observed + 1), || Ok(()))
+                .is_ok()
+        );
         assert_eq!(
             host.publish_navigation_metadata::<CoreError>(&navigation, || {
                 panic!("a navigation intent cannot move to the new revision")
@@ -2152,7 +2197,10 @@ mod tests {
             Err(CoreError::Conflict)
         );
         let current = host.begin_navigation_write(token).unwrap();
-        assert!(host.publish_navigation_metadata::<CoreError>(&current, || Ok(())).is_ok());
+        assert!(
+            host.publish_navigation_metadata::<CoreError>(&current, || Ok(()))
+                .is_ok()
+        );
         assert_eq!(
             host.publish_navigation_metadata::<CoreError>(&current, || {
                 panic!("a consumed navigation intent reached publication")

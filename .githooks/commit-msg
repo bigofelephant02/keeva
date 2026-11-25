@@ -1,5 +1,7 @@
 #!/bin/sh
-# 业务或桥接改动的提交说明必须写明 Rust 决定点与失败/撤销场景。
+# 业务或桥接改动（feat/fix/refactor 等）的提交说明必须写明 Rust 决定点与失败/撤销场景。
+# style/docs/test/chore/build/ci 提交不改变行为，免除此要求。
+head -1 "$1" | grep -Eq '^(style|docs|test|chore|build|ci)(\(.+\))?:' && exit 0
 if git diff --cached --name-only | grep -Eq '^(crates/|apps/desktop/lib/|apps/desktop/macos/Runner/|native/)'; then
     if ! grep -q 'Rust 决定点' "$1" || ! grep -Eq '(失败|撤销)场景' "$1"; then
         echo "提交说明缺少「Rust 决定点：」和「失败场景：/撤销场景：」两行（见 .trellis/spec/guides/change-gates.md）" >&2

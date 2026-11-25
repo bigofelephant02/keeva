@@ -11,10 +11,7 @@ impl Matches {
         self.ids.contains(&id)
     }
 }
-pub(super) fn matching(
-    database: &Database,
-    query: &str,
-) -> Result<Matches, CoreError> {
+pub(super) fn matching(database: &Database, query: &str) -> Result<Matches, CoreError> {
     // Pay before allocating traversal/index buckets or Unicode case conversions.
     // Factor four covers case expansion; 256/node covers simultaneous vector
     // growth and HashSet bucket rehashing with GroupId and traversal metadata.
@@ -64,7 +61,11 @@ pub(super) fn selected_path_matches(
     let bin = recycle::bin(database);
     for _ in 0..100_000 {
         let group = database.group(id).ok_or(CoreError::Internal)?;
-        let bytes = group.name.len().checked_mul(4).ok_or(CoreError::ResourceLimit)?;
+        let bytes = group
+            .name
+            .len()
+            .checked_mul(4)
+            .ok_or(CoreError::ResourceLimit)?;
         let _lease = resident::shared().reserve(bytes)?;
         if group.name.to_lowercase().contains(query) {
             return Ok(true);
@@ -72,7 +73,9 @@ pub(super) fn selected_path_matches(
         if bin == Some(id) {
             return Ok(false);
         }
-        let Some(parent) = group.parent() else { return Ok(false); };
+        let Some(parent) = group.parent() else {
+            return Ok(false);
+        };
         id = parent.id();
     }
     Err(CoreError::ResourceLimit)
@@ -188,8 +191,14 @@ mod tests {
         assert!(workspace_search(&bin, "").unwrap().entries == top.entries);
         assert!(workspace_search(&recycled_child, "").unwrap().entries == nested.entries);
         assert_eq!(workspace_search(&bin, "合成root").unwrap().total, 0);
-        assert_eq!(workspace_search(&recycled_child, "合成root").unwrap().total, 0);
-        assert_eq!(workspace_search(&active_group, "合成root").unwrap().total, 205);
+        assert_eq!(
+            workspace_search(&recycled_child, "合成root").unwrap().total,
+            0
+        );
+        assert_eq!(
+            workspace_search(&active_group, "合成root").unwrap().total,
+            205
+        );
         assert_eq!(workspace_search(&active_group, "web").unwrap().total, 205);
         assert_eq!(host.tag_catalog(token).unwrap(), ["shared"]);
         let tagged = host.page_by_tag(token, "shared", 0, 100).unwrap();
@@ -214,9 +223,24 @@ mod tests {
         assert_eq!(live.entries[0].id, active_entry);
         assert_eq!(workspace_tag(None, "deleted", "shared").unwrap().total, 0);
         assert!(workspace_tag(Some(&bin), "", "shared").unwrap().entries == top.entries);
-        assert!(workspace_tag(Some(&recycled_child), "deleted", "shared").unwrap().entries == nested.entries);
-        assert_eq!(workspace_tag(Some(&recycled_child), "deleted", "deleted-only").unwrap().total, 0);
-        assert_eq!(workspace_tag(Some(&recycled_child), "unmatched", "shared").unwrap().total, 0);
+        assert!(
+            workspace_tag(Some(&recycled_child), "deleted", "shared")
+                .unwrap()
+                .entries
+                == nested.entries
+        );
+        assert_eq!(
+            workspace_tag(Some(&recycled_child), "deleted", "deleted-only")
+                .unwrap()
+                .total,
+            0
+        );
+        assert_eq!(
+            workspace_tag(Some(&recycled_child), "unmatched", "shared")
+                .unwrap()
+                .total,
+            0
+        );
         for query in ["synthetic secret query", "synthetic protected username"] {
             assert_eq!(workspace_search(&recycled_child, query).unwrap().total, 0);
         }

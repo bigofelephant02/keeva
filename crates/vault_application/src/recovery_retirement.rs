@@ -249,7 +249,14 @@ mod tests {
                 },
             );
             assert_eq!(removed.get(), matches);
-            assert_eq!(result, if matches { Ok(()) } else { Err(StorageError::Conflict) });
+            assert_eq!(
+                result,
+                if matches {
+                    Ok(())
+                } else {
+                    Err(StorageError::Conflict)
+                }
+            );
         }
     }
 
@@ -282,7 +289,14 @@ mod tests {
             );
             assert_eq!(reads.get(), 2);
             assert_eq!(confirmed.get(), !changes);
-            assert_eq!(result, if changes { Err(StorageError::Conflict) } else { Ok(()) });
+            assert_eq!(
+                result,
+                if changes {
+                    Err(StorageError::Conflict)
+                } else {
+                    Ok(())
+                }
+            );
         }
     }
 

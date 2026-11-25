@@ -93,8 +93,7 @@ fn real_password_and_explicit_empty_password_share_host_and_readonly_boundary() 
             assert_eq!(result.epoch, 1);
             assert_eq!(
                 result.editable,
-                editable
-                    && cfg!(all(target_os = "macos", feature = "local-product"))
+                editable && cfg!(all(target_os = "macos", feature = "local-product"))
             );
             assert!(
                 f.host
@@ -338,8 +337,7 @@ fn unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim
                 .unwrap();
         assert_eq!(
             value.editable,
-            editable
-                && cfg!(all(target_os = "macos", feature = "local-product"))
+            editable && cfg!(all(target_os = "macos", feature = "local-product"))
         );
         assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);
         assert_eq!(
@@ -592,7 +590,11 @@ fn rejected_published_unlock_retires_core_before_withdrawing_presentation() {
         };
         let calls = AtomicUsize::new(0);
         let result = ready_future(crate::api::retire_unlock_result(
-            f.owner, token.handle, token.epoch, None, authority,
+            f.owner,
+            token.handle,
+            token.epoch,
+            None,
+            authority,
             || {
                 assert!(f.host.session_revision(token).is_err());
                 calls.fetch_add(1, Ordering::SeqCst);
@@ -603,7 +605,10 @@ fn rejected_published_unlock_retires_core_before_withdrawing_presentation() {
         if confirmed {
             assert!(result.is_ok());
         } else {
-            assert!(matches!(result, Err(crate::api::BridgeReadError::RetirementUnconfirmed)));
+            assert!(matches!(
+                result,
+                Err(crate::api::BridgeReadError::RetirementUnconfirmed)
+            ));
         }
     }
 }
@@ -612,9 +617,12 @@ fn rejected_published_unlock_retires_core_before_withdrawing_presentation() {
 fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
     let _gate = gate();
     for (adopt, close_ok, withdraw_ok, revoke_on_close, revoke_after_scope_check) in [
-        (true, true, true, false, false), (false, true, true, false, false),
-        (true, false, true, false, false), (false, true, false, false, false),
-        (true, true, true, true, false), (true, true, false, true, false),
+        (true, true, true, false, false),
+        (false, true, true, false, false),
+        (true, false, true, false, false),
+        (false, true, false, false, false),
+        (true, true, true, true, false),
+        (true, true, false, true, false),
         (true, true, true, false, true),
     ] {
         let f = Fixture::new("fixture-only");
@@ -660,15 +668,31 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
             |receipt| {
                 withdrawals.fetch_add(1, Ordering::SeqCst);
                 let token = token.lock().unwrap().unwrap();
-                assert_eq!((receipt.host, receipt.source, receipt.session_handle, receipt.epoch),
-                           (f.owner, f.source, token.handle, token.epoch));
-                assert!(f.host.session_revision(SessionToken { handle: token.handle, epoch: token.epoch }).is_err());
+                assert_eq!(
+                    (
+                        receipt.host,
+                        receipt.source,
+                        receipt.session_handle,
+                        receipt.epoch
+                    ),
+                    (f.owner, f.source, token.handle, token.epoch)
+                );
+                assert!(
+                    f.host
+                        .session_revision(SessionToken {
+                            handle: token.handle,
+                            epoch: token.epoch
+                        })
+                        .is_err()
+                );
                 std::future::ready(withdraw_ok)
             },
             || {
                 close_calls.fetch_add(1, Ordering::SeqCst);
                 attempts::kl_unlock_attempt_close(f.owner, f.source, attempt);
-                if revoke_on_close { f.host.lock(token.lock().unwrap().unwrap().handle).unwrap(); }
+                if revoke_on_close {
+                    f.host.lock(token.lock().unwrap().unwrap().handle).unwrap();
+                }
                 std::future::ready(close_ok)
             },
             || {
@@ -695,7 +719,10 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
         assert_eq!(live, accepted);
         assert_eq!(withdrawals.load(Ordering::SeqCst), usize::from(!accepted));
         if !close_ok || !withdraw_ok {
-            assert!(matches!(result, Err(crate::api::BridgeReadError::RetirementUnconfirmed)));
+            assert!(matches!(
+                result,
+                Err(crate::api::BridgeReadError::RetirementUnconfirmed)
+            ));
         }
     }
 }
@@ -716,7 +743,12 @@ fn cancelled_export_after_revocation_is_not_reported_as_current_cancellation() {
         0,
         || {
             live.store(false, Ordering::SeqCst);
-            Box::pin(async { crate::api::BridgeAttachmentExportOpenReply { scope: None, failed: false } })
+            Box::pin(async {
+                crate::api::BridgeAttachmentExportOpenReply {
+                    scope: None,
+                    failed: false,
+                }
+            })
         },
         || panic!("a cancelled picker did not acquire a scope to release"),
         || {
@@ -758,11 +790,14 @@ fn cancelled_export_checks_rust_epoch_even_when_the_view_is_current() {
             || panic!("no destination was acquired"),
             || Box::pin(async { true }),
         ));
-        assert_eq!(result, match (lock, failed) {
-            (true, _) => Err(Error::StaleEpoch),
-            (false, true) => Err(Error::StorageUnavailable),
-            (false, false) => Ok(false),
-        });
+        assert_eq!(
+            result,
+            match (lock, failed) {
+                (true, _) => Err(Error::StaleEpoch),
+                (false, true) => Err(Error::StorageUnavailable),
+                (false, false) => Ok(false),
+            }
+        );
     }
 }
 
@@ -803,21 +838,34 @@ fn rejected_export_cannot_publish_its_error_after_lock_during_destination_close(
         let session = f.unlock("fixture-only", false).unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
         let result = ready_future(crate::api::run_attachment_export(
-            f.owner, session.session_handle, session.epoch,
-            f.entry_id.clone(), "synthetic.bin".into(), 0,
-            || Box::pin(std::future::ready(crate::api::BridgeAttachmentExportOpenReply { scope: Some(BridgeAttachmentExportScope {
-                host: f.owner,
-                session: session.session_handle,
-                epoch: session.epoch,
-                registration: u64::MAX,
-            }), failed: false })),
+            f.owner,
+            session.session_handle,
+            session.epoch,
+            f.entry_id.clone(),
+            "synthetic.bin".into(),
+            0,
+            || {
+                Box::pin(std::future::ready(
+                    crate::api::BridgeAttachmentExportOpenReply {
+                        scope: Some(BridgeAttachmentExportScope {
+                            host: f.owner,
+                            session: session.session_handle,
+                            epoch: session.epoch,
+                            registration: u64::MAX,
+                        }),
+                        failed: false,
+                    },
+                ))
+            },
             {
                 let host = f.host.clone();
                 let handle = session.session_handle;
                 let calls = calls.clone();
                 move || {
                     calls.fetch_add(1, Ordering::SeqCst);
-                    if lock { host.lock(handle).unwrap(); }
+                    if lock {
+                        host.lock(handle).unwrap();
+                    }
                     Box::pin(async { true })
                 }
             },
@@ -827,7 +875,10 @@ fn rejected_export_cannot_publish_its_error_after_lock_during_destination_close(
         if lock {
             assert_eq!(result, Err(Error::StaleEpoch));
         } else {
-            assert!(matches!(result, Err(Error::InvalidHandle | Error::InvalidArgument | Error::NotFound)));
+            assert!(matches!(
+                result,
+                Err(Error::InvalidHandle | Error::InvalidArgument | Error::NotFound)
+            ));
         }
     }
 }
@@ -854,7 +905,12 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
                 epoch: session.epoch,
                 registration: 0,
             };
-            Box::pin(async move { crate::api::BridgeAttachmentExportOpenReply { scope: Some(scope), failed: false } })
+            Box::pin(async move {
+                crate::api::BridgeAttachmentExportOpenReply {
+                    scope: Some(scope),
+                    failed: false,
+                }
+            })
         },
         {
             let attempts = Arc::clone(&attempts);
@@ -880,7 +936,12 @@ fn next_export_retries_failed_destination_withdrawal_before_opening_a_picker() {
         0,
         || {
             assert_eq!(attempts.load(Ordering::SeqCst), 2);
-            Box::pin(async { crate::api::BridgeAttachmentExportOpenReply { scope: None, failed: false } })
+            Box::pin(async {
+                crate::api::BridgeAttachmentExportOpenReply {
+                    scope: None,
+                    failed: false,
+                }
+            })
         },
         || panic!("the second operation cancelled before obtaining its own grant"),
         || Box::pin(async { true }),
@@ -940,7 +1001,10 @@ fn save_scope_failure_cannot_hide_a_new_core_conflict() {
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
-    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let token = SessionToken {
+        handle: session.session_handle,
+        epoch: session.epoch,
+    };
     let revision = fixture.host.session_revision(token).unwrap();
     let closes = Arc::new(AtomicUsize::new(0));
     let close_count = Arc::clone(&closes);
@@ -952,7 +1016,10 @@ fn save_scope_failure_cannot_hide_a_new_core_conflict() {
         || {
             fixture.host.record_save_conflict(token).unwrap();
             Box::pin(async {
-                BridgeSaveScopeReply { request: None, failure: Some("unavailable".into()) }
+                BridgeSaveScopeReply {
+                    request: None,
+                    failure: Some("unavailable".into()),
+                }
             })
         },
         || panic!("no writer arrived"),
@@ -967,7 +1034,10 @@ fn save_scope_failure_cannot_hide_a_new_core_conflict() {
         },
         || Box::pin(async { true }),
     ));
-    assert!(matches!(result.error, Some(BridgeSaveError::ExternalModification)));
+    assert!(matches!(
+        result.error,
+        Some(BridgeSaveError::ExternalModification)
+    ));
     assert!(result.saved.is_none());
     assert_eq!(closes.load(Ordering::SeqCst), 1);
 }
@@ -990,10 +1060,13 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
     };
     let attempts = Arc::new(AtomicUsize::new(0));
     let close_attempts = attempts.clone();
-    crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        let confirmed = close_attempts.fetch_add(1, Ordering::SeqCst) >= 2;
-        Box::pin(async move { confirmed })
-    }))
+    crate::attachment_handoff::defer_close(
+        scope,
+        Box::new(move || {
+            let confirmed = close_attempts.fetch_add(1, Ordering::SeqCst) >= 2;
+            Box::pin(async move { confirmed })
+        }),
+    )
     .unwrap();
 
     let document_result = ready_future(run_document_editing_authorization(
@@ -1008,7 +1081,10 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
         |_| panic!("no new scope was opened"),
         || Box::pin(async { true }),
     ));
-    assert!(matches!(document_result, Err(BridgeEditingAuthorizationError::StorageUnavailable)));
+    assert!(matches!(
+        document_result,
+        Err(BridgeEditingAuthorizationError::StorageUnavailable)
+    ));
 
     for ready in [false, true] {
         let result = ready_future(run_selected_editing_authorization(
@@ -1031,7 +1107,10 @@ fn editing_authorization_cannot_select_until_the_previous_scope_is_closed() {
         if ready {
             assert!(matches!(result, Ok(false)));
         } else {
-            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StorageUnavailable)));
+            assert!(matches!(
+                result,
+                Err(BridgeEditingAuthorizationError::StorageUnavailable)
+            ));
         }
     }
 }
@@ -1049,7 +1128,10 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
     for late in [false, true] {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
-        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let token = SessionToken {
+            handle: session.session_handle,
+            epoch: session.epoch,
+        };
         let identity = BridgeEditingSessionIdentity {
             host: fixture.owner,
             session: token.handle,
@@ -1086,7 +1168,10 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
             },
             || Box::pin(ready(true)),
         ));
-        assert!(matches!(result, Err(BridgeEditingAuthorizationError::ExternalModification)));
+        assert!(matches!(
+            result,
+            Err(BridgeEditingAuthorizationError::ExternalModification)
+        ));
         assert_eq!(closes.load(Ordering::SeqCst), usize::from(late));
 
         let document = ready_future(run_document_editing_authorization(
@@ -1097,7 +1182,10 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
             |_| panic!("no document grant to release"),
             || Box::pin(ready(true)),
         ));
-        assert!(matches!(document, Err(BridgeEditingAuthorizationError::ExternalModification)));
+        assert!(matches!(
+            document,
+            Err(BridgeEditingAuthorizationError::ExternalModification)
+        ));
     }
 }
 
@@ -1131,7 +1219,10 @@ fn missing_editing_grant_after_native_lock_is_revoked_in_both_routes() {
                 |_, _| panic!("no grant to release"),
                 || Box::pin(ready(true)),
             ));
-            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+            assert!(matches!(
+                result,
+                Err(BridgeEditingAuthorizationError::StaleEpoch)
+            ));
         } else {
             let result = ready_future(run_document_editing_authorization(
                 identity,
@@ -1144,7 +1235,10 @@ fn missing_editing_grant_after_native_lock_is_revoked_in_both_routes() {
                 |_| panic!("no grant to release"),
                 || Box::pin(ready(true)),
             ));
-            assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+            assert!(matches!(
+                result,
+                Err(BridgeEditingAuthorizationError::StaleEpoch)
+            ));
         }
     }
 }
@@ -1182,9 +1276,15 @@ fn revoked_document_editing_open_only_releases_a_returned_registration() {
             || Box::pin(ready(current.get())),
         ));
         if close_confirmed {
-            assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+            assert!(matches!(
+                outcome,
+                Err(BridgeEditingAuthorizationError::StaleEpoch)
+            ));
         } else {
-            assert!(matches!(outcome, Err(BridgeEditingAuthorizationError::CommitUncertain)));
+            assert!(matches!(
+                outcome,
+                Err(BridgeEditingAuthorizationError::CommitUncertain)
+            ));
         }
         assert_eq!(released.get(), registration);
     }
@@ -1252,7 +1352,11 @@ fn clean_submitted_save_cannot_complete_after_lock_during_observation() {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
         let outcome = ready_future(finish_submitted(
-            fixture.owner, session.session_handle, session.epoch, Some(0), None,
+            fixture.owner,
+            session.session_handle,
+            session.epoch,
+            Some(0),
+            None,
             |state| {
                 assert!(!state.dirty);
                 if lock {
@@ -1263,7 +1367,11 @@ fn clean_submitted_save_cannot_complete_after_lock_during_observation() {
             |_| async { panic!("no submitted changes to save") },
             || ready(true),
         ));
-        let expected = if lock { Outcome::Cancelled } else { Outcome::Complete };
+        let expected = if lock {
+            Outcome::Cancelled
+        } else {
+            Outcome::Complete
+        };
         assert!(matches!(outcome, Ok(result) if result == expected));
     }
 }
@@ -1276,7 +1384,12 @@ fn submitted_save_confirmation_requires_the_exact_live_revision() {
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
     let confirm = |revision| {
-        confirm_submitted_save(fixture.owner, session.session_handle, session.epoch, revision)
+        confirm_submitted_save(
+            fixture.owner,
+            session.session_handle,
+            session.epoch,
+            revision,
+        )
     };
     assert!(confirm(0).is_ok());
     assert!(matches!(confirm(1), Err(BridgeReadError::CommitUncertain)));
@@ -1300,10 +1413,13 @@ fn history_command_waits_for_the_previous_write_scope_to_close() {
     };
     let releases = Arc::new(AtomicUsize::new(0));
     let released = releases.clone();
-    crate::attachment_handoff::defer_close(scope, Box::new(move || {
-        released.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async { false })
-    }))
+    crate::attachment_handoff::defer_close(
+        scope,
+        Box::new(move || {
+            released.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { false })
+        }),
+    )
     .unwrap();
 
     let coordinator = BridgeMutationCoordinator::new();
@@ -1341,7 +1457,10 @@ fn recorded_source_conflict_stops_history_before_authorization_or_save() {
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
-    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let token = SessionToken {
+        handle: session.session_handle,
+        epoch: session.epoch,
+    };
     let revision = fixture.host.session_revision(token).unwrap();
     fixture.host.record_save_conflict(token).unwrap();
 
@@ -1368,7 +1487,8 @@ fn recorded_source_conflict_stops_history_before_authorization_or_save() {
             |_| panic!("no history change was accepted"),
             |_| panic!("no session observation needed before conflict resolution"),
             || Box::pin(async { true }),
-        )).unwrap();
+        ))
+        .unwrap();
         assert_eq!(outcome.failure.as_deref(), Some("external_modification"));
         assert_eq!(fixture.host.session_revision(token).unwrap(), revision);
     }
@@ -1376,17 +1496,28 @@ fn recorded_source_conflict_stops_history_before_authorization_or_save() {
 
 #[test]
 fn attachment_change_checks_external_conflict_after_session_observation() {
-    use crate::api::{BridgeEditingSessionIdentity, BridgeWorkspaceGrantError, run_attachment_change};
+    use crate::api::{
+        BridgeEditingSessionIdentity, BridgeWorkspaceGrantError, run_attachment_change,
+    };
     use std::future::ready;
 
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
-    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let token = SessionToken {
+        handle: session.session_handle,
+        epoch: session.epoch,
+    };
     let revision = fixture.host.session_revision(token).unwrap();
-    let id = fixture.host.page(token, 0, 1).unwrap().entries[0].id.clone();
+    let id = fixture.host.page(token, 0, 1).unwrap().entries[0]
+        .id
+        .clone();
     let outcome = ready_future(run_attachment_change(
-        BridgeEditingSessionIdentity { host: fixture.owner, session: token.handle, epoch: token.epoch },
+        BridgeEditingSessionIdentity {
+            host: fixture.owner,
+            session: token.handle,
+            epoch: token.epoch,
+        },
         id,
         revision,
         Some("synthetic-selection".into()),
@@ -1401,12 +1532,17 @@ fn attachment_change_checks_external_conflict_after_session_observation() {
         || panic!("a conflicted attachment change must not dispatch"),
         || Box::pin(ready(true)),
     ));
-    assert!(matches!(outcome, Err(BridgeWorkspaceGrantError::ExternalModification)));
+    assert!(matches!(
+        outcome,
+        Err(BridgeWorkspaceGrantError::ExternalModification)
+    ));
 }
 
 #[test]
 fn window_lock_events_choose_effects_and_reject_superseded_tickets() {
-    use crate::api::{BridgeWindowLockEvent as Event, BridgeWindowLockOutcome as Outcome, BridgeWindowSelection};
+    use crate::api::{
+        BridgeWindowLockEvent as Event, BridgeWindowLockOutcome as Outcome, BridgeWindowSelection,
+    };
     use std::{cell::Cell, future::ready};
 
     for (event, expected_revoke, expected_inspect, unconfirmed) in [
@@ -1419,13 +1555,29 @@ fn window_lock_events_choose_effects_and_reject_superseded_tickets() {
         (Event::Background, true, false, false),
     ] {
         let window = BridgeWindowSelection::new();
-        assert!(window.begin_lock_event(Event::Background).unwrap().is_none());
+        assert!(
+            window
+                .begin_lock_event(Event::Background)
+                .unwrap()
+                .is_none()
+        );
         let superseded = window.begin_lock_event(Event::Manual).unwrap().unwrap();
-        assert!(window.begin_lock_event(Event::SessionRetired).unwrap().is_some());
-        assert!(matches!(ready_future(window.run_lock_event(
-            superseded, || panic!("old retirement"), || panic!("old revocation"),
-            || panic!("old inspection"), || Box::pin(ready(true)),
-        )), Outcome::Revoked));
+        assert!(
+            window
+                .begin_lock_event(Event::SessionRetired)
+                .unwrap()
+                .is_some()
+        );
+        assert!(matches!(
+            ready_future(window.run_lock_event(
+                superseded,
+                || panic!("old retirement"),
+                || panic!("old revocation"),
+                || panic!("old inspection"),
+                || Box::pin(ready(true)),
+            )),
+            Outcome::Revoked
+        ));
         let window = BridgeWindowSelection::new();
         assert!(window.begin_password_submission().unwrap().is_some());
         let ticket = window.begin_lock_event(event).unwrap().unwrap();
@@ -1435,11 +1587,20 @@ fn window_lock_events_choose_effects_and_reject_superseded_tickets() {
         let outcome = ready_future(window.run_lock_event(
             ticket,
             || Box::pin(ready(true)),
-            || { revoked.set(true); Box::pin(ready(true)) },
-            || { inspected.set(true); Box::pin(ready(())) },
+            || {
+                revoked.set(true);
+                Box::pin(ready(true))
+            },
+            || {
+                inspected.set(true);
+                Box::pin(ready(()))
+            },
             || Box::pin(ready(true)),
         ));
-        assert!(matches!((outcome, unconfirmed), (Outcome::Locked, false) | (Outcome::Unconfirmed, true)));
+        assert!(matches!(
+            (outcome, unconfirmed),
+            (Outcome::Locked, false) | (Outcome::Unconfirmed, true)
+        ));
         assert_eq!(revoked.get(), expected_revoke);
         assert_eq!(inspected.get(), expected_inspect);
     }
@@ -1454,17 +1615,35 @@ fn window_lock_requires_platform_acknowledgement_and_rechecks_after_retry() {
     let window = crate::api::BridgeWindowSelection::new();
     let status = |acknowledged| {
         let ticket = window.begin_lock(None).unwrap();
-        ready_future(window.finish_lock(ticket, None, true, || Box::pin(async { true }),
-            || Box::pin(async move { acknowledged }), || Box::pin(async {}),
-            || Box::pin(std::future::ready(current.get()))))
+        ready_future(window.finish_lock(
+            ticket,
+            None,
+            true,
+            || Box::pin(async { true }),
+            || Box::pin(async move { acknowledged }),
+            || Box::pin(async {}),
+            || Box::pin(std::future::ready(current.get())),
+        ))
     };
-    assert!(matches!(status(false), BridgeWindowLockOutcome::Unconfirmed));
+    assert!(matches!(
+        status(false),
+        BridgeWindowLockOutcome::Unconfirmed
+    ));
     window.publish("fresh-selection".into(), false).unwrap();
     assert!(matches!(status(true), BridgeWindowLockOutcome::Locked));
     let ticket = window.begin_lock(None).unwrap();
-    let late = ready_future(window.finish_lock(ticket, None, true, || Box::pin(async { true }),
-        || { current.set(false); Box::pin(async { true }) }, || Box::pin(async {}),
-        || Box::pin(std::future::ready(current.get()))));
+    let late = ready_future(window.finish_lock(
+        ticket,
+        None,
+        true,
+        || Box::pin(async { true }),
+        || {
+            current.set(false);
+            Box::pin(async { true })
+        },
+        || Box::pin(async {}),
+        || Box::pin(std::future::ready(current.get())),
+    ));
     assert!(matches!(late, BridgeWindowLockOutcome::Revoked));
 }
 
@@ -1502,7 +1681,8 @@ fn recovery_inspection_cannot_publish_a_superseded_window_lock() {
 fn background_retires_matching_authentication_before_late_receipt_publication() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
-        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome,
+        BridgeWindowSelection,
     };
     use std::cell::Cell;
 
@@ -1548,7 +1728,8 @@ fn background_retires_matching_authentication_before_late_receipt_publication() 
 fn background_lock_retires_quick_unlock_during_final_presentation() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
-        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome,
+        BridgeWindowSelection,
     };
     use std::cell::Cell;
 
@@ -1563,9 +1744,13 @@ fn background_lock_retires_quick_unlock_during_final_presentation() {
         || Box::pin(async { Some(BridgeRecoveryDisposition::None) }),
         |step| {
             match step {
-                Step::FinishPresentation => assert!(window.begin_background_lock().unwrap().is_some()),
+                Step::FinishPresentation => {
+                    assert!(window.begin_background_lock().unwrap().is_some())
+                }
                 Step::RejectReceipt => rejected.set(true),
-                Step::PrepareQuickMetadata | Step::AuthenticateWithWriter | Step::PublishOrdinary => {}
+                Step::PrepareQuickMetadata
+                | Step::AuthenticateWithWriter
+                | Step::PublishOrdinary => {}
                 _ => panic!("unexpected unlock effect"),
             }
             Box::pin(async { Reply::Done })
@@ -1580,13 +1765,22 @@ fn background_lock_retires_quick_unlock_during_final_presentation() {
 fn retired_unlocks_reject_authentication_without_ui_fencing() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
-        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome,
+        BridgeWindowSelection,
     };
     use std::cell::Cell;
 
-    enum Retirement { Cancel, Reopen, Supersede }
+    enum Retirement {
+        Cancel,
+        Reopen,
+        Supersede,
+    }
 
-    for retirement in [Retirement::Cancel, Retirement::Reopen, Retirement::Supersede] {
+    for retirement in [
+        Retirement::Cancel,
+        Retirement::Reopen,
+        Retirement::Supersede,
+    ] {
         let window = BridgeWindowSelection::new();
         window.publish("synthetic-selection".into(), false).unwrap();
         let rejected = Cell::new(false);
@@ -1632,7 +1826,8 @@ fn retired_unlocks_reject_authentication_without_ui_fencing() {
 fn current_unlock_withdrawal_failure_blocks_reauthentication_until_reopening() {
     use crate::api::{
         BridgeRecoveryDisposition, BridgeUnlockPreflight as Preflight, BridgeUnlockStep as Step,
-        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome, BridgeWindowSelection,
+        BridgeUnlockStepResult as Reply, BridgeUnlockWorkflowResult as Outcome,
+        BridgeWindowSelection,
     };
 
     for withdrawal in [Reply::Interrupted, Reply::Failed, Reply::Cancelled] {
@@ -1670,37 +1865,55 @@ fn editable_unlock_without_writer_is_retired_before_platform_activation() {
     let fixture = Fixture::new("fixture-only");
     let attempt = register_attempt(&fixture);
     let mut unlock = crate::api::unlock_vault(
-        fixture.owner, fixture.source, "fixture-only".into(), false, attempt,
-    ).unwrap();
+        fixture.owner,
+        fixture.source,
+        "fixture-only".into(),
+        false,
+        attempt,
+    )
+    .unwrap();
     let token = result_token(&unlock);
     unlock.editable = true;
     let closed = AtomicUsize::new(0);
     let result = ready_future(crate::unlock_handoff::run(
-        fixture.owner, fixture.source, true, false, Some(attempt), None,
-        || std::future::ready(BridgeUnlockAuthentication {
-            unlock: Some(unlock.clone()),
-            recovery: None,
-        }),
+        fixture.owner,
+        fixture.source,
+        true,
+        false,
+        Some(attempt),
+        None,
+        || {
+            std::future::ready(BridgeUnlockAuthentication {
+                unlock: Some(unlock.clone()),
+                recovery: None,
+            })
+        },
         |_| -> std::future::Ready<Option<crate::api::BridgeEditingAuthorization>> {
             panic!("no writer capability was supplied")
         },
         |_, _| -> std::future::Ready<bool> {
             panic!("writerless editable receipt must not reach the platform")
         },
-        |_| -> std::future::Ready<bool> {
-            panic!("no platform resources were installed")
-        },
+        |_| -> std::future::Ready<bool> { panic!("no platform resources were installed") },
         || {
             closed.fetch_add(1, Ordering::SeqCst);
-            std::future::ready(crate::api::close_unlock_attempt(
-                fixture.owner, fixture.source, attempt,
-            ).is_ok())
+            std::future::ready(
+                crate::api::close_unlock_attempt(fixture.owner, fixture.source, attempt).is_ok(),
+            )
         },
         || std::future::ready(true),
     ));
     assert!(matches!(result, Err(BridgeReadError::InvalidArgument)));
     assert_eq!(closed.load(Ordering::SeqCst), 1);
-    assert!(fixture.host.session_revision(SessionToken { handle: token.handle, epoch: token.epoch }).is_err());
+    assert!(
+        fixture
+            .host
+            .session_revision(SessionToken {
+                handle: token.handle,
+                epoch: token.epoch
+            })
+            .is_err()
+    );
 }
 
 #[test]
@@ -1713,24 +1926,36 @@ fn rust_owned_attempt_retires_session_when_authentication_reply_is_lost() {
     let closed = AtomicUsize::new(0);
     let result = ready_future(crate::unlock_handoff::prepare_and_run(
         "synthetic".into(),
-        |ticket| std::future::ready(Some(BridgeUnlockPreparation {
-            host: fixture.owner,
-            source: fixture.source,
-            selection: "synthetic".into(),
-            ticket,
-            request_editable: false,
-            can_authorize: false,
-            unlock_attempt: None,
-            recovery_registration: None,
-        })),
+        |ticket| {
+            std::future::ready(Some(BridgeUnlockPreparation {
+                host: fixture.owner,
+                source: fixture.source,
+                selection: "synthetic".into(),
+                ticket,
+                request_editable: false,
+                can_authorize: false,
+                unlock_attempt: None,
+                recovery_registration: None,
+            }))
+        },
         |_| std::future::ready(false),
         |scope| {
             let unlock = crate::api::unlock_vault(
-                fixture.owner, fixture.source, "fixture-only".into(), false,
+                fixture.owner,
+                fixture.source,
+                "fixture-only".into(),
+                false,
                 scope.unlock_attempt.expect("Rust owns the attempt"),
-            ).unwrap();
-            session.set(Some(SessionToken { handle: unlock.session_handle, epoch: unlock.epoch }));
-            std::future::ready(BridgeUnlockAuthentication { unlock: None, recovery: None })
+            )
+            .unwrap();
+            session.set(Some(SessionToken {
+                handle: unlock.session_handle,
+                epoch: unlock.epoch,
+            }));
+            std::future::ready(BridgeUnlockAuthentication {
+                unlock: None,
+                recovery: None,
+            })
         },
         |_| std::future::ready(None),
         |_, _| -> std::future::Ready<bool> { panic!("lost reply cannot activate") },
@@ -1743,7 +1968,12 @@ fn rust_owned_attempt_retires_session_when_authentication_reply_is_lost() {
     ));
     assert!(matches!(result, Err(BridgeReadError::Internal)));
     assert_eq!(closed.load(Ordering::SeqCst), 1);
-    assert!(fixture.host.session_revision(session.get().unwrap()).is_err());
+    assert!(
+        fixture
+            .host
+            .session_revision(session.get().unwrap())
+            .is_err()
+    );
 }
 
 #[test]
@@ -1784,8 +2014,6 @@ fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     assert_eq!(cancellations.load(Ordering::SeqCst), 1);
 }
 
-
-
 #[test]
 fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
     use crate::api::BridgeReadError;
@@ -1795,9 +2023,15 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
     for lock_during_confirm in [false, true] {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
-        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let token = SessionToken {
+            handle: session.session_handle,
+            epoch: session.epoch,
+        };
         let without_conflict = ready_future(crate::save_handoff::conflict_exit(
-            fixture.owner, token, true, true,
+            fixture.owner,
+            token,
+            true,
+            true,
             || async { panic!("a clean session cannot request conflict exit") },
             || async { panic!("a clean session cannot retire through conflict exit") },
             || async { panic!("a clean session cannot use conflict exit") },
@@ -1859,14 +2093,22 @@ fn late_conflict_retirement_cannot_exit_after_a_replacement_selection() {
     for replacement_phase in [None, Some("confirmation"), Some("retirement")] {
         let fixture = Fixture::new("fixture-only");
         let session = fixture.unlock("fixture-only", false).unwrap();
-        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+        let token = SessionToken {
+            handle: session.session_handle,
+            epoch: session.epoch,
+        };
         fixture.host.record_save_conflict(token).unwrap();
         let window = BridgeWindowSelection::new();
         window.publish("original".into(), false).unwrap();
         let retired = Cell::new(false);
         let exited = Cell::new(false);
         let result = ready_future(run_save_conflict_exit(
-            &window, fixture.owner, token.handle, token.epoch, false, true,
+            &window,
+            fixture.owner,
+            token.handle,
+            token.epoch,
+            false,
+            true,
             || {
                 if replacement_phase == Some("confirmation") {
                     window.publish("replacement".into(), false).unwrap();
@@ -1902,10 +2144,16 @@ fn fallback_conflict_exit_cannot_retire_after_lock_during_confirmation() {
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", false).unwrap();
-    let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
+    let token = SessionToken {
+        handle: session.session_handle,
+        epoch: session.epoch,
+    };
     fixture.host.record_save_conflict(token).unwrap();
     let result = ready_future(crate::save_handoff::conflict_exit(
-        fixture.owner, token, false, true,
+        fixture.owner,
+        token,
+        false,
+        true,
         || {
             fixture.host.lock(token.handle).unwrap();
             ready(true)
@@ -1925,9 +2173,8 @@ fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
     let _gate = gate();
     let fixture = Fixture::new("fixture-only");
     let session = fixture.unlock("fixture-only", true).unwrap();
-    let read = || {
-        query_session_write_state(fixture.owner, session.session_handle, session.epoch).unwrap()
-    };
+    let read =
+        || query_session_write_state(fixture.owner, session.session_handle, session.epoch).unwrap();
     let before = read();
     assert!(!before.needs_recovery);
 
@@ -1936,10 +2183,12 @@ fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
         session.session_handle,
         session.epoch,
         before.revision,
-        || ready(BridgeSaveScopeReply {
-            request: None,
-            failure: Some("save_scope_invalid".into()),
-        }),
+        || {
+            ready(BridgeSaveScopeReply {
+                request: None,
+                failure: Some("save_scope_invalid".into()),
+            })
+        },
         || async { panic!("no scope to configure") },
         |_| async { panic!("an invalid scope cannot request another grant") },
         |_, _| async { panic!("nothing was saved") },

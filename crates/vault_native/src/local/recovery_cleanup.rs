@@ -1,8 +1,8 @@
 //! Already-saved draft retirement through the existing owned two-scope port.
 use super::*;
 use crate::api::{BridgeRecoveryCleanupError, BridgeRecoveryCleanupResult};
-use vault_application::recovery_retirement::RecoveryRetirementTicket;
 use crate::recovery_cleanup_flow::{self, Effects, Scope};
+use vault_application::recovery_retirement::RecoveryRetirementTicket;
 struct Call<'a> {
     reg: &'a Registration,
     ticket: RecoveryRetirementTicket,
@@ -104,7 +104,9 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
     let original = unsafe { OriginalScope::borrow(v.borrowed())? };
     let id = RecoveryId::new(call.reg.id).map_err(Status::from)?;
     let file = original.bind_new(id, &call.reg.name)?;
-    let before = original.read_with_pending_transaction(&file, &call.reg.name).map_err(storage)?;
+    let before = original
+        .read_with_pending_transaction(&file, &call.reg.name)
+        .map_err(storage)?;
     call.reg
         .fence
         .host
@@ -126,7 +128,8 @@ fn run(call: &Call<'_>, vault: KlLocalScope, recovery: KlLocalScope) -> Result<(
         },
         |_, fingerprint| store.retire(fingerprint),
         || Ok(()),
-    ).map_err(|error| rfence.error(storage(error)))?;
+    )
+    .map_err(|error| rfence.error(storage(error)))?;
     check(call)
 }
 unsafe extern "C" fn action(raw: *mut c_void, vault: KlLocalScope, recovery: KlLocalScope) -> u32 {

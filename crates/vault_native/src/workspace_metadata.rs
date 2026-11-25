@@ -123,10 +123,14 @@ pub(crate) fn persist(
     };
     match scope {
         Some(MetadataPublication::Session(scope)) => {
-            scope.host.publish_session_metadata(scope.token, None, publish)?;
+            scope
+                .host
+                .publish_session_metadata(scope.token, None, publish)?;
         }
         Some(MetadataPublication::Document(scope)) => {
-            scope.host.publish_session_metadata(scope.token, Some(scope.revision), publish)?;
+            scope
+                .host
+                .publish_session_metadata(scope.token, Some(scope.revision), publish)?;
         }
         Some(MetadataPublication::Navigation(scope, write)) => {
             write.publish(scope, publish)?;
@@ -210,7 +214,8 @@ pub(crate) fn select_legacy_favorites(
 ) -> Result<Favorites, crate::Status> {
     use crate::Status;
     if let Some(current) = load(2)? {
-        let state: Favorites = serde_json::from_slice(&current).map_err(|_| Status::InvalidArgument)?;
+        let state: Favorites =
+            serde_json::from_slice(&current).map_err(|_| Status::InvalidArgument)?;
         if state.version > i64::MAX as u64 {
             return Err(Status::InvalidArgument);
         }
@@ -372,18 +377,23 @@ impl Default for Navigation {
 }
 
 /// Select the current file's location from the retired macOS preference.
-pub(crate) fn select_legacy_navigation(payload: &[u8], source: &[u8; 32]) -> Result<Option<Location>, Error> {
+pub(crate) fn select_legacy_navigation(
+    payload: &[u8],
+    source: &[u8; 32],
+) -> Result<Option<Location>, Error> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     #[derive(Deserialize)]
     struct LegacyLocation {
         source: String,
         location: Location,
     }
-    let records: Vec<LegacyLocation> = serde_json::from_slice(payload)
-        .map_err(|_| Error::InvalidDatabase)?;
+    let records: Vec<LegacyLocation> =
+        serde_json::from_slice(payload).map_err(|_| Error::InvalidDatabase)?;
     let mut selected = None;
     for record in records {
-        let identity = STANDARD.decode(record.source).map_err(|_| Error::InvalidDatabase)?;
+        let identity = STANDARD
+            .decode(record.source)
+            .map_err(|_| Error::InvalidDatabase)?;
         if selected.is_none() && identity.as_slice() == source {
             selected = Some(record.location);
         }
@@ -500,16 +510,22 @@ where
     }
     match navigation(directory, request, NavigationCommand::Confirm)? {
         NavigationRead::Value(Some(current))
-            if current == candidate && navigation_sequence(&order)? == observed => match prepared {
-            Some(true) => Ok(Some(current.location)),
-            _ => Err(Error::StorageUnavailable),
-        },
+            if current == candidate && navigation_sequence(&order)? == observed =>
+        {
+            match prepared {
+                Some(true) => Ok(Some(current.location)),
+                _ => Err(Error::StorageUnavailable),
+            }
+        }
         _ => Ok(None),
     }
 }
 
 fn navigation_sequence(order: &Mutex<u64>) -> Result<u64, Error> {
-    order.lock().map(|sequence| *sequence).map_err(|_| Error::Internal)
+    order
+        .lock()
+        .map(|sequence| *sequence)
+        .map_err(|_| Error::Internal)
 }
 
 pub(crate) struct NavigationWrite {
@@ -520,7 +536,11 @@ pub(crate) struct NavigationWrite {
 }
 
 impl NavigationWrite {
-    fn publish(&self, scope: &Scope, publish: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
+    fn publish(
+        &self,
+        scope: &Scope,
+        publish: impl FnOnce() -> Result<(), Error>,
+    ) -> Result<(), Error> {
         let latest = self.latest.lock().map_err(|_| Error::Internal)?;
         if *latest != self.write.sequence() {
             return Err(Error::Conflict);
@@ -532,7 +552,10 @@ impl NavigationWrite {
 fn navigation_order(root: String) -> Result<Arc<Mutex<u64>>, Error> {
     // Only outstanding requests need to remember which intent superseded them.
     static ROOTS: OnceLock<Mutex<HashMap<String, Weak<Mutex<u64>>>>> = OnceLock::new();
-    let mut roots = ROOTS.get_or_init(Mutex::default).lock().map_err(|_| Error::Internal)?;
+    let mut roots = ROOTS
+        .get_or_init(Mutex::default)
+        .lock()
+        .map_err(|_| Error::Internal)?;
     roots.retain(|_, latest| latest.strong_count() != 0);
     let latest = roots.get(&root).and_then(Weak::upgrade).unwrap_or_else(|| {
         let latest = Arc::new(Mutex::new(0));
@@ -564,7 +587,12 @@ pub(crate) fn prepare_navigation(
 }
 
 pub(crate) fn write_navigation(directory: &Path, intent: &NavigationWrite) -> Result<(), Error> {
-    navigation(directory, intent.request.clone(), NavigationCommand::Write(intent)).map(|_| ())
+    navigation(
+        directory,
+        intent.request.clone(),
+        NavigationCommand::Write(intent),
+    )
+    .map(|_| ())
 }
 
 fn navigation(
@@ -634,9 +662,10 @@ fn navigation(
             && has_current_index
             && was_enabled
             && !can_import
-            && index.records.first().is_some_and(|(root, saved)| {
-                root == &scope.root && saved == &location
-            })
+            && index
+                .records
+                .first()
+                .is_some_and(|(root, saved)| root == &scope.root && saved == &location)
         {
             intent.publish(&scope, || Ok(()))?;
             // A previous publication may have returned before directory sync.
@@ -661,7 +690,12 @@ fn navigation(
             _ => MetadataPublication::Document(&scope),
         };
         preferences.navigation = Some(index);
-        persist(directory, app_preferences::INDEX, &preferences, Some(witness))?;
+        persist(
+            directory,
+            app_preferences::INDEX,
+            &preferences,
+            Some(witness),
+        )?;
         scope.check_revision()?;
         return Ok(NavigationRead::Value(Some(NavigationSnapshot {
             location,
@@ -687,10 +721,12 @@ fn navigation(
         .map(|location| resolve_location(&scope, location))
         .transpose()?;
     scope.check_revision()?;
-    Ok(NavigationRead::Value(current.map(|location| NavigationSnapshot {
-        location,
-        policy_change,
-        revision: scope.revision,
+    Ok(NavigationRead::Value(current.map(|location| {
+        NavigationSnapshot {
+            location,
+            policy_change,
+            revision: scope.revision,
+        }
     })))
 }
 
@@ -777,16 +813,29 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
         app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
-        let favorites = Location { section: "favorites".into(), group: None };
+        let favorites = Location {
+            section: "favorites".into(),
+            group: None,
+        };
         let original = prepare_navigation(second.clone(), favorites.clone()).unwrap();
         write_navigation(path, &original).unwrap();
         drop(original);
-        let delayed = prepare_navigation(first.clone(), Location { section: "all".into(), group: None }).unwrap();
+        let delayed = prepare_navigation(
+            first.clone(),
+            Location {
+                section: "all".into(),
+                group: None,
+            },
+        )
+        .unwrap();
         let reaffirmed = prepare_navigation(second.clone(), favorites.clone()).unwrap();
         write_navigation(path, &reaffirmed).unwrap();
         drop(reaffirmed);
         assert_eq!(write_navigation(path, &delayed), Err(Error::Conflict));
-        assert!(futures::executor::block_on(restored_location(path, first.clone())) == Some(favorites.clone()));
+        assert!(
+            futures::executor::block_on(restored_location(path, first.clone()))
+                == Some(favorites.clone())
+        );
         let obsolete_restore = futures::executor::block_on(restore_navigation(
             path,
             first.clone(),
@@ -797,7 +846,8 @@ mod tests {
                 write_navigation(path, &newer).unwrap();
                 std::future::ready(Some(true))
             },
-        )).unwrap();
+        ))
+        .unwrap();
         assert!(obsolete_restore.is_none());
         crate::api::close_document_host(first.host).unwrap();
     }
@@ -807,12 +857,18 @@ mod tests {
         let scope = synthetic_scope();
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path();
-        let competing = fs::OpenOptions::new().read(true).write(true)
-            .create_new(true).open(path.join(FAVORITES_LOCK)).unwrap();
+        let competing = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(path.join(FAVORITES_LOCK))
+            .unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            competing.set_permissions(fs::Permissions::from_mode(0o600)).unwrap();
+            competing
+                .set_permissions(fs::Permissions::from_mode(0o600))
+                .unwrap();
         }
         futures::executor::block_on(project_favorites(
             path,
@@ -827,7 +883,8 @@ mod tests {
                 assert!(competing.try_lock().is_err());
                 Ok(())
             },
-        )).unwrap();
+        ))
+        .unwrap();
         competing.try_lock().unwrap();
         competing.unlock().unwrap();
         crate::api::close_document_host(scope.host).unwrap();
@@ -986,7 +1043,10 @@ mod tests {
         app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
         let intent = prepare_navigation(
             scope.clone(),
-            Location { section: "all".into(), group: None },
+            Location {
+                section: "all".into(),
+                group: None,
+            },
         )
         .unwrap();
         write_navigation(path, &intent).unwrap();
@@ -1015,7 +1075,10 @@ mod tests {
         let path = directory.path();
         let scope = synthetic_scope();
         app_preferences::load(path, Some(r#"{"restoreNavigation":true}"#)).unwrap();
-        let location = Location { section: "all".into(), group: None };
+        let location = Location {
+            section: "all".into(),
+            group: None,
+        };
         let first = prepare_navigation(scope.clone(), location.clone()).unwrap();
         write_navigation(path, &first).unwrap();
         #[cfg(unix)]
@@ -1026,17 +1089,26 @@ mod tests {
         let duplicate = prepare_navigation(scope.clone(), location).unwrap();
         write_navigation(path, &duplicate).unwrap();
         #[cfg(unix)]
-        assert_eq!(fs::metadata(&index).unwrap().ino(), original.metadata().unwrap().ino());
+        assert_eq!(
+            fs::metadata(&index).unwrap().ino(),
+            original.metadata().unwrap().ino()
+        );
         assert_eq!(write_navigation(path, &duplicate), Err(Error::Conflict));
 
         let changed = prepare_navigation(
             scope.clone(),
-            Location { section: "favorites".into(), group: None },
+            Location {
+                section: "favorites".into(),
+                group: None,
+            },
         )
         .unwrap();
         write_navigation(path, &changed).unwrap();
         #[cfg(unix)]
-        assert_ne!(fs::metadata(&index).unwrap().ino(), original.metadata().unwrap().ino());
+        assert_ne!(
+            fs::metadata(&index).unwrap().ino(),
+            original.metadata().unwrap().ino()
+        );
         crate::api::close_document_host(scope.host).unwrap();
     }
 

@@ -151,9 +151,13 @@ pub(super) fn stage_entry(
             return Err(CoreError::Conflict);
         }
     }
-    super::structure::validate_field_edit_targets(&entry, changes.iter().map(|change| {
-        vault_domain::FieldEditTarget { name: &change.name, remove: change.remove }
-    }))?;
+    super::structure::validate_field_edit_targets(
+        &entry,
+        changes.iter().map(|change| vault_domain::FieldEditTarget {
+            name: &change.name,
+            remove: change.remove,
+        }),
+    )?;
     let destination = destination
         .map(|value| super::structure::editable_group(document, Some(value)))
         .transpose()?;

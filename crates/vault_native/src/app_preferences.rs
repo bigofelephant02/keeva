@@ -126,10 +126,12 @@ pub(crate) fn read_save_policy(directory: &Path) -> Result<BridgeSafeSavePolicy,
 pub(crate) fn idle_remaining_ms(directory: &Path, elapsed_ms: u32) -> u32 {
     // The record is replaced atomically. A lock-free reader sees a complete
     // snapshot and does not wait for settings or navigation writers.
-    read_stored(directory).ok().flatten().map_or(
-        idle_lock_read_budget().unavailable_remaining_ms,
-        |stored| (stored.value.idle_minutes * 60_000).saturating_sub(elapsed_ms),
-    )
+    read_stored(directory)
+        .ok()
+        .flatten()
+        .map_or(idle_lock_read_budget().unavailable_remaining_ms, |stored| {
+            (stored.value.idle_minutes * 60_000).saturating_sub(elapsed_ms)
+        })
 }
 
 pub(crate) fn idle_lock_read_budget() -> BridgeIdleLockReadBudget {
@@ -318,7 +320,9 @@ fn acknowledge(
     let mut stored = read_stored(directory)?.ok_or(Error::NotFound)?;
     let pending = match effect {
         BridgePreferenceEffect::ClearClipboard => &mut stored.effects.clear_clipboard,
-        BridgePreferenceEffect::ClearLegacyNavigation => &mut stored.effects.clear_legacy_navigation,
+        BridgePreferenceEffect::ClearLegacyNavigation => {
+            &mut stored.effects.clear_legacy_navigation
+        }
         BridgePreferenceEffect::Publish => return Err(Error::InvalidArgument),
     };
     if *pending == Some(sequence) {
@@ -554,21 +558,21 @@ fn commit(
             .is_ok();
         // A failed write can have published before losing its receipt. Read
         // under the same file lock, without submitting the change twice.
-        let observed = saved || read_stored(directory)
-            .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == *expected));
+        let observed = saved
+            || read_stored(directory)
+                .is_ok_and(|stored| stored.is_some_and(|stored| stored.value == *expected));
         (saved, observed)
     };
     match settings {
-        Some(identity) => crate::settings_flow::commit_preference_write(identity, expected, publish),
+        Some(identity) => {
+            crate::settings_flow::commit_preference_write(identity, expected, publish)
+        }
         None => Ok(publish()),
     }
 }
 
 #[cfg(test)]
-fn save(
-    directory: &Path,
-    value: Preferences,
-) -> Result<BridgeAppPreferencesUpdate, Error> {
+fn save(directory: &Path, value: Preferences) -> Result<BridgeAppPreferencesUpdate, Error> {
     if !valid(&value) {
         return Err(Error::InvalidArgument);
     }
@@ -598,7 +602,9 @@ fn persist_update_locked(
         stored.navigation_cleanup_pending = true;
     }
     let clear_clipboard = stored.value.clipboard_seconds != value.clipboard_seconds;
-    stored.effects.schedule(clear_clipboard, clear_legacy_navigation)?;
+    stored
+        .effects
+        .schedule(clear_clipboard, clear_legacy_navigation)?;
     stored.value = value;
     persist(directory, INDEX, stored, None)?;
     Ok(BridgeAppPreferencesUpdate {
@@ -718,13 +724,23 @@ mod tests {
             .unwrap()
         };
         assert!(!flush().value.restore_navigation);
-        assert!(read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
+        assert!(
+            read_stored(path)
+                .unwrap()
+                .unwrap()
+                .navigation_cleanup_pending
+        );
 
         std::fs::remove_dir(obsolete).unwrap();
         assert!(!load(path, None).unwrap().unwrap().restore_navigation);
         let snapshot = flush();
         assert!(!snapshot.value.restore_navigation);
-        assert!(!read_stored(path).unwrap().unwrap().navigation_cleanup_pending);
+        assert!(
+            !read_stored(path)
+                .unwrap()
+                .unwrap()
+                .navigation_cleanup_pending
+        );
     }
 
     #[test]
@@ -743,9 +759,12 @@ mod tests {
             ready(None)
         }))
         .unwrap();
-        block_on(ensure_loaded(path, || -> std::future::Ready<Option<String>> {
-            panic!("the durable store must bypass the legacy provider")
-        }))
+        block_on(ensure_loaded(
+            path,
+            || -> std::future::Ready<Option<String>> {
+                panic!("the durable store must bypass the legacy provider")
+            },
+        ))
         .unwrap();
         assert_eq!(load(path, None).unwrap().unwrap().idle_minutes, 15);
     }
@@ -755,16 +774,29 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
         let value = load(path, Some("{}")).unwrap().unwrap();
-        let value = save(path, Preferences { clipboard_seconds: 15, ..value })
-            .unwrap()
-            .value;
+        let value = save(
+            path,
+            Preferences {
+                clipboard_seconds: 15,
+                ..value
+            },
+        )
+        .unwrap()
+        .value;
         let first = read_stored(path)
             .unwrap()
             .unwrap()
             .effects
             .clear_clipboard
             .unwrap();
-        save(path, Preferences { clipboard_seconds: 60, ..value }).unwrap();
+        save(
+            path,
+            Preferences {
+                clipboard_seconds: 60,
+                ..value
+            },
+        )
+        .unwrap();
         acknowledge(path, BridgePreferenceEffect::ClearClipboard, first).unwrap();
         let pending = read_stored(path).unwrap().unwrap().effects.clear_clipboard;
         assert!(pending.is_some_and(|sequence| sequence > first));
@@ -778,7 +810,11 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
-        load(path, Some(r#"{"restoreNavigation":true,"clipboardSeconds":15}"#)).unwrap();
+        load(
+            path,
+            Some(r#"{"restoreNavigation":true,"clipboardSeconds":15}"#),
+        )
+        .unwrap();
         save(path, Preferences::default()).unwrap();
 
         let observed = RefCell::new(Vec::new());
@@ -844,7 +880,11 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
-        load(path, Some(r#"{"clipboardSeconds":15,"restoreNavigation":true}"#)).unwrap();
+        load(
+            path,
+            Some(r#"{"clipboardSeconds":15,"restoreNavigation":true}"#),
+        )
+        .unwrap();
         let legacy = path.join("00000000-0000-0000-0000-000000000001.navigation.json");
         std::fs::write(&legacy, b"synthetic location").unwrap();
         assert!(read_save_policy(path).unwrap().automatic_enabled);

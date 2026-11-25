@@ -360,23 +360,21 @@ fn stale_recovery_refresh_cannot_acquire_a_directory() {
     };
     use std::{cell::Cell, future::ready};
     let live = Cell::new(true);
-    let result = futures::executor::block_on(
-        crate::recovery_directory::run(
-            Task::Inspect,
-            Some("synthetic".into()),
-            true,
-            |_| {
-                live.set(false);
-                ready(Borrow {
-                    grant: None,
-                    error: None,
-                    can_reselect: false,
-                })
-            },
-            |_| -> std::future::Ready<Borrow> { panic!("a lost selection cannot borrow a grant") },
-            || -> std::future::Ready<bool> { panic!("no grant was acquired") },
-            || ready(live.get()),
-        ),
-    );
+    let result = futures::executor::block_on(crate::recovery_directory::run(
+        Task::Inspect,
+        Some("synthetic".into()),
+        true,
+        |_| {
+            live.set(false);
+            ready(Borrow {
+                grant: None,
+                error: None,
+                can_reselect: false,
+            })
+        },
+        |_| -> std::future::Ready<Borrow> { panic!("a lost selection cannot borrow a grant") },
+        || -> std::future::Ready<bool> { panic!("no grant was acquired") },
+        || ready(live.get()),
+    ));
     assert_eq!(result, Err(Error::Stale));
 }

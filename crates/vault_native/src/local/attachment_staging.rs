@@ -93,8 +93,20 @@ pub unsafe extern "C" fn kl_local_stage_attachment_fd(
     out_size: *mut usize,
 ) -> u32 {
     unsafe {
-        stage_attachment_fd(host, writer, session, epoch, registration, name, name_len,
-            descriptor, output, capacity, out_size, || true)
+        stage_attachment_fd(
+            host,
+            writer,
+            session,
+            epoch,
+            registration,
+            name,
+            name_len,
+            descriptor,
+            output,
+            capacity,
+            out_size,
+            || true,
+        )
     }
 }
 
@@ -120,8 +132,20 @@ pub unsafe extern "C" fn kl_local_stage_attachment_verified_fd(
     context: *mut std::ffi::c_void,
 ) -> u32 {
     unsafe {
-        stage_attachment_fd(host, writer, session, epoch, registration, name, name_len,
-            descriptor, output, capacity, out_size, || confirm.is_some_and(|effect| effect(context)))
+        stage_attachment_fd(
+            host,
+            writer,
+            session,
+            epoch,
+            registration,
+            name,
+            name_len,
+            descriptor,
+            output,
+            capacity,
+            out_size,
+            || confirm.is_some_and(|effect| effect(context)),
+        )
     }
 }
 

@@ -1,8 +1,11 @@
 //! Shared retirement reservation and outcome for scoped filesystem transports.
-use crate::{Status, api::{BridgeRecoveryCleanupError as Error, BridgeRecoveryCleanupResult}};
+pub(crate) use crate::recovery_directory::ScopedSourceIdentity as Scope;
+use crate::{
+    Status,
+    api::{BridgeRecoveryCleanupError as Error, BridgeRecoveryCleanupResult},
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vault_application::{CoreHost, recovery_retirement::RecoveryRetirementTicket};
-pub(crate) use crate::recovery_directory::ScopedSourceIdentity as Scope;
 
 struct Reservation<'a> {
     host: &'a CoreHost,
@@ -32,12 +35,20 @@ pub(crate) fn run(
     retire: impl FnOnce(RecoveryRetirementTicket, &Effects) -> Result<(), Status>,
 ) -> Result<BridgeRecoveryCleanupResult, Status> {
     let ticket = host.prepare_recovery_retirement(scope.source, scope.epoch, scope.generation)?;
-    let mut reservation = Reservation { host, ticket: Some(ticket) };
+    let mut reservation = Reservation {
+        host,
+        ticket: Some(ticket),
+    };
     let effects = Effects::default();
     if let Err(error) = retire(ticket, &effects) {
-        return Err(if effects.0.load(Ordering::SeqCst) { Status::CommitUncertain } else { error });
+        return Err(if effects.0.load(Ordering::SeqCst) {
+            Status::CommitUncertain
+        } else {
+            error
+        });
     }
-    let source_epoch = host.finish_recovery_retirement(ticket)
+    let source_epoch = host
+        .finish_recovery_retirement(ticket)
         .map_err(|_| Status::CommitUncertain)?;
     reservation.ticket = None;
     Ok(BridgeRecoveryCleanupResult {
@@ -77,15 +88,27 @@ mod tests {
             host.source_read_publish(read, b"synthetic").unwrap();
             let state = host.host_snapshot().unwrap();
             let epoch = state.sources[0].epoch;
-            let outcome = run(&host, Scope {
-                owner: 1, source, registration: 1, epoch, generation: state.generation,
-            }, |_, effects| {
-                if published {
-                    effects.record();
-                }
-                Err(Status::StorageUnavailable)
-            });
-            let expected = if published { Status::CommitUncertain } else { Status::StorageUnavailable };
+            let outcome = run(
+                &host,
+                Scope {
+                    owner: 1,
+                    source,
+                    registration: 1,
+                    epoch,
+                    generation: state.generation,
+                },
+                |_, effects| {
+                    if published {
+                        effects.record();
+                    }
+                    Err(Status::StorageUnavailable)
+                },
+            );
+            let expected = if published {
+                Status::CommitUncertain
+            } else {
+                Status::StorageUnavailable
+            };
             assert!(matches!(outcome, Err(error) if error == expected));
             let refreshed = host.host_snapshot().unwrap();
             assert!(refreshed.sources[0].epoch > epoch);

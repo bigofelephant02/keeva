@@ -1,8 +1,8 @@
 //! Fresh-grant binding/reauthorization; pending results owned by the scope.
 use super::*;
 use crate::api::editing_authorization_error as bridge;
-use crate::recovery_receipt::{EditingStep, Identity};
 use crate::api::{BridgeEditingAuthorization, BridgeEditingAuthorizationError};
+use crate::recovery_receipt::{EditingStep, Identity};
 use vault_application::editing_authorization::EditingAuthorizationWitness;
 #[derive(Clone)]
 pub(super) struct PendingAuthorization {
@@ -13,7 +13,11 @@ pub(super) struct PendingAuthorization {
 }
 impl PendingAuthorization {
     fn identity(&self) -> Identity {
-        Identity { token: self.context.token, writer: self.writer, authority: self.authority }
+        Identity {
+            token: self.context.token,
+            writer: self.writer,
+            authority: self.authority,
+        }
     }
 }
 fn abandon_pending(p: PendingAuthorization) -> Result<(), Status> {
@@ -57,10 +61,14 @@ fn check(reg: &Registration, w: EditingAuthorizationWitness) -> Result<(), Statu
     if !reg.active.load(Ordering::SeqCst) {
         return Err(Status::StaleEpoch);
     }
-    if !Arc::ptr_eq(&hosts().get(reg.fence.owner).map_err(Status::from)?, &reg.fence.host) {
+    if !Arc::ptr_eq(
+        &hosts().get(reg.fence.owner).map_err(Status::from)?,
+        &reg.fence.host,
+    ) {
         return Err(Status::InvalidHandle);
     }
-    reg.fence.host
+    reg.fence
+        .host
         .check_editing_authorization(w)
         .map_err(Status::from)
 }
@@ -197,7 +205,10 @@ fn run(
             let c = context(call.reg.fence.owner, writer)?;
             // Register cleanup BEFORE any subsequent check can fail or lose a receipt.
             let pending = PendingAuthorization {
-                context: c.clone(), writer, authority, reused: false,
+                context: c.clone(),
+                writer,
+                authority,
+                reused: false,
             };
             if let Err(error) = call.reg.editing.prepare(pending.clone(), || {
                 check_receipt_context(call.reg, writer, &c)
@@ -212,9 +223,17 @@ fn run(
             (writer, authority, receipt, c, false)
         };
     *call.witness.lock().map_err(|_| Status::Internal)? = receipt.witness;
-    let pending = PendingAuthorization { context: c, writer, authority, reused };
+    let pending = PendingAuthorization {
+        context: c,
+        writer,
+        authority,
+        reused,
+    };
     if let Err(error) = call.reg.editing.publish(
-        &call.reg.fence.host, pending.identity(), receipt.witness, pending.clone(),
+        &call.reg.fence.host,
+        pending.identity(),
+        receipt.witness,
+        pending.clone(),
         |value| check_receipt_context(call.reg, writer, &value.context),
     ) {
         if reused {
@@ -331,7 +350,8 @@ pub(crate) fn authorize(
             });
         let result = match result {
             Some(Ok(mut value)) => match tail.and_then(|()| {
-                reg.fence.host
+                reg.fence
+                    .host
                     .check_editing_authorization_live(current)
                     .map_err(Status::from)
             }) {
@@ -378,10 +398,18 @@ pub(crate) fn confirm(
             return Err(Status::InvalidHandle);
         }
         let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-        let identity = Identity { token: SessionToken { handle: session, epoch }, writer, authority };
-        reg.editing.advance(&reg.fence.host, identity, EditingStep::Confirm, |value| {
-            check_receipt_context(&reg, writer, &value.context)
-        })?;
+        let identity = Identity {
+            token: SessionToken {
+                handle: session,
+                epoch,
+            },
+            writer,
+            authority,
+        };
+        reg.editing
+            .advance(&reg.fence.host, identity, EditingStep::Confirm, |value| {
+                check_receipt_context(&reg, writer, &value.context)
+            })?;
         Ok(())
     })()
     .map_err(bridge)
@@ -434,19 +462,42 @@ fn platform_adoption(
         return Err(Status::InvalidHandle);
     }
     let _serial = reg.operation.try_lock().map_err(|_| Status::Conflict)?;
-    let identity = Identity { token: SessionToken { handle: token.handle, epoch: token.epoch }, writer, authority };
-    let step = if claim { EditingStep::Claim } else { EditingStep::Check };
-    reg.editing.advance(&reg.fence.host, identity, step, |value| {
-        check_receipt_context(&reg, writer, &value.context)
-    }).map(|value| value.map(|receipt| receipt.witness()))
+    let identity = Identity {
+        token: SessionToken {
+            handle: token.handle,
+            epoch: token.epoch,
+        },
+        writer,
+        authority,
+    };
+    let step = if claim {
+        EditingStep::Claim
+    } else {
+        EditingStep::Check
+    };
+    reg.editing
+        .advance(&reg.fence.host, identity, step, |value| {
+            check_receipt_context(&reg, writer, &value.context)
+        })
+        .map(|value| value.map(|receipt| receipt.witness()))
 }
 
-pub(crate) fn claim_typed(value: &crate::api::BridgeEditingAuthorization) -> Result<EditingAuthorizationWitness, Status> {
+pub(crate) fn claim_typed(
+    value: &crate::api::BridgeEditingAuthorization,
+) -> Result<EditingAuthorizationWitness, Status> {
     platform_adoption(
-        value.host, value.source, value.registration,
-        KlSessionToken { handle: value.session_handle, epoch: value.epoch },
-        value.writer, value.authority, true,
-    )?.ok_or(Status::StaleEpoch)
+        value.host,
+        value.source,
+        value.registration,
+        KlSessionToken {
+            handle: value.session_handle,
+            epoch: value.epoch,
+        },
+        value.writer,
+        value.authority,
+        true,
+    )?
+    .ok_or(Status::StaleEpoch)
 }
 
 #[unsafe(no_mangle)]
@@ -458,7 +509,9 @@ pub extern "C" fn kl_restore_scope_editing_check(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| platform_adoption(owner, source, registration, token, writer, authority, false).map(|_| ()))
+    guard(|| {
+        platform_adoption(owner, source, registration, token, writer, authority, false).map(|_| ())
+    })
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_restore_scope_editing_claim(
@@ -469,5 +522,7 @@ pub extern "C" fn kl_restore_scope_editing_claim(
     writer: u64,
     authority: u64,
 ) -> u32 {
-    guard(|| platform_adoption(owner, source, registration, token, writer, authority, true).map(|_| ()))
+    guard(|| {
+        platform_adoption(owner, source, registration, token, writer, authority, true).map(|_| ())
+    })
 }

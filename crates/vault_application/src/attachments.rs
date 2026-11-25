@@ -155,13 +155,16 @@ impl CoreHost {
             }
             let (total, attachments) = model.attachments(id, 0, MAX_PAGE_SIZE)?;
             check_attachment_page(total, 0, MAX_PAGE_SIZE, &attachments)?;
-            Ok((fields, vault_domain::AttachmentPage {
-                epoch: token.epoch,
-                revision: expected_revision,
-                total,
-                offset: 0,
-                attachments,
-            }))
+            Ok((
+                fields,
+                vault_domain::AttachmentPage {
+                    epoch: token.epoch,
+                    revision: expected_revision,
+                    total,
+                    offset: 0,
+                    attachments,
+                },
+            ))
         })
     }
     pub fn preview_attachment_text(

@@ -401,15 +401,33 @@ impl CoreHost {
         credentials: UnlockCredentials<'_>,
         capability: P,
         settle: impl FnOnce(
-            &P, crate::editing_authorization::EditingAuthorizationWitness, StorageVersion,
+            &P,
+            crate::editing_authorization::EditingAuthorizationWitness,
+            StorageVersion,
         ) -> Result<(), E>,
         publish: impl FnOnce(
-            P, SessionToken, u64, crate::editing_authorization::EditingAuthorizationWitness,
+            P,
+            SessionToken,
+            u64,
+            crate::editing_authorization::EditingAuthorizationWitness,
         ) -> Result<T, E>,
     ) -> Result<T, E> {
-        let RecoveryResume { source, epoch, generation, id, blob, observed } = request;
+        let RecoveryResume {
+            source,
+            epoch,
+            generation,
+            id,
+            blob,
+            observed,
+        } = request;
         let (token, binding) = self.unlock_recovery_source_at(
-            codec, source, id, &blob, &observed, credentials, Some((epoch, generation)),
+            codec,
+            source,
+            id,
+            &blob,
+            &observed,
+            credentials,
+            Some((epoch, generation)),
         )?;
         let version = observed.version;
         drop(observed);
@@ -417,7 +435,12 @@ impl CoreHost {
         let result = (|| {
             let state = self.save_status(binding)?;
             let witness = self.prepare_editing_authorization(
-                token, source, epoch, generation, state.revision, Some((binding, state.authority)),
+                token,
+                source,
+                epoch,
+                generation,
+                state.revision,
+                Some((binding, state.authority)),
             )?;
             settle(&capability, witness, version)?;
             self.check_editing_authorization_live(witness)?;
@@ -430,7 +453,11 @@ impl CoreHost {
     }
 
     #[cfg(feature = "local-write")]
-    pub fn discard_recovery_source(&self, token: SessionToken, binding: u64) -> Result<(), CoreError> {
+    pub fn discard_recovery_source(
+        &self,
+        token: SessionToken,
+        binding: u64,
+    ) -> Result<(), CoreError> {
         {
             let mut state = self.state()?;
             if let Some(current) = state.saves.bindings.get(&binding) {

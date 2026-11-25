@@ -7,12 +7,18 @@ use vault_domain::{CoreError, EntryEdit, FieldEdit, NewAttachment, VaultMutation
 
 pub(crate) fn workspace_fields(input: &mut BridgeEntryWorkspace) -> Result<Vec<FieldEdit>, Status> {
     crate::draft_submission::validate_workspace(input)?;
-    Ok(input.fields.iter_mut().map(|field| FieldEdit {
-        protected: (field.name == "otp" && !field.remove).then_some(true).or(field.protected),
-        name: std::mem::take(&mut field.name),
-        value: std::mem::take(&mut field.value),
-        remove: field.remove,
-    }).collect())
+    Ok(input
+        .fields
+        .iter_mut()
+        .map(|field| FieldEdit {
+            protected: (field.name == "otp" && !field.remove)
+                .then_some(true)
+                .or(field.protected),
+            name: std::mem::take(&mut field.name),
+            value: std::mem::take(&mut field.value),
+            remove: field.remove,
+        })
+        .collect())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -87,7 +93,8 @@ pub(crate) fn commit(
 ) -> Result<(vault_application::save::SaveStatus, String), Status> {
     use crate::mutation_admission::{Admission, with_mutation_scope};
     let fields = workspace_fields(&mut input)?;
-    if !crate::attachment_handoff::workspace_attachment_count_allowed(input.attachment_tokens.len()) {
+    if !crate::attachment_handoff::workspace_attachment_count_allowed(input.attachment_tokens.len())
+    {
         return Err(Status::ResourceLimit);
     }
     #[cfg(target_os = "macos")]

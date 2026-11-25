@@ -124,16 +124,23 @@ pub fn ensure_snapshot(
                 let name = point
                     .file_name()
                     .map_err(|_| StorageError::RecoveryRequired)?;
-                let committed = port.read(&name, MAX_SNAPSHOT_BYTES).map_err(|error| match error {
-                    StorageError::NotFound | StorageError::ResourceLimit => StorageError::RecoveryRequired,
-                    _ => StorageError::CommitUncertain,
-                })?;
+                let committed =
+                    port.read(&name, MAX_SNAPSHOT_BYTES)
+                        .map_err(|error| match error {
+                            StorageError::NotFound | StorageError::ResourceLimit => {
+                                StorageError::RecoveryRequired
+                            }
+                            _ => StorageError::CommitUncertain,
+                        })?;
                 let committed_fingerprint: [u8; 32] = Sha256::digest(committed).into();
                 if expected != committed_fingerprint {
                     return Err(StorageError::RecoveryRequired);
                 }
                 finish_committed(
-                    port, &index, retired.as_ref().map_or(&[], BackupIndex::entries), &pending_name,
+                    port,
+                    &index,
+                    retired.as_ref().map_or(&[], BackupIndex::entries),
+                    &pending_name,
                 )?;
                 if point.kind == kind && expected == fingerprint {
                     return Ok(point.clone());
@@ -392,6 +399,10 @@ mod tests {
             Err(StorageError::RecoveryRequired)
         );
         assert!(port.files.borrow().contains_key(&old.file_name().unwrap()));
-        assert!(port.files.borrow().contains_key(&format!("pending-{ID}.json")));
+        assert!(
+            port.files
+                .borrow()
+                .contains_key(&format!("pending-{ID}.json"))
+        );
     }
 }

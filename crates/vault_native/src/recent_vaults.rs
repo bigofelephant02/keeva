@@ -26,13 +26,21 @@ impl RememberIntent {
     pub(crate) fn begin(directory: &Path) -> Result<Self, Error> {
         let id = vault_application::allocate_handle()?;
         let mut active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
-        active.entry(directory.to_owned()).or_default().insert(id, HashSet::new());
-        Ok(Self { directory: directory.to_owned(), id })
+        active
+            .entry(directory.to_owned())
+            .or_default()
+            .insert(id, HashSet::new());
+        Ok(Self {
+            directory: directory.to_owned(),
+            id,
+        })
     }
 
     fn check(&self, reference: &str) -> Result<(), Error> {
         let active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
-        let removed = active.get(&self.directory).and_then(|intents| intents.get(&self.id))
+        let removed = active
+            .get(&self.directory)
+            .and_then(|intents| intents.get(&self.id))
             .ok_or(Error::StaleEpoch)?;
         if removed.iter().any(|old| same_reference(old, reference)) {
             return Err(Error::StaleEpoch);
@@ -69,39 +77,79 @@ static TITLE_BINDINGS: Mutex<BTreeMap<u64, TitleBinding>> = Mutex::new(BTreeMap:
 
 /// Bind the file reference returned for an adopted source. Subsequent unlocks
 /// and saves resolve the title target from the Rust session, never from a row.
-pub(crate) fn bind_title_source(host: u64, source: u64, directory: &Path, reference: &str) -> Result<(), Error> {
-    if !valid_reference(reference) { return Err(Error::InvalidArgument); }
+pub(crate) fn bind_title_source(
+    host: u64,
+    source: u64,
+    directory: &Path,
+    reference: &str,
+) -> Result<(), Error> {
+    if !valid_reference(reference) {
+        return Err(Error::InvalidArgument);
+    }
     let mut bindings = TITLE_BINDINGS.lock().map_err(|_| Error::Internal)?;
     let state = crate::hosts().get(host)?.host_snapshot()?;
-    if !state.sources.iter().any(|entry| entry.handle == source && entry.has_snapshot) {
+    if !state
+        .sources
+        .iter()
+        .any(|entry| entry.handle == source && entry.has_snapshot)
+    {
         return Err(Error::StaleEpoch);
     }
     if let Some(previous) = bindings.get(&host) {
-        if previous.source != source || previous.reference != reference || previous.directory.as_path() != directory {
+        if previous.source != source
+            || previous.reference != reference
+            || previous.directory.as_path() != directory
+        {
             return Err(Error::Conflict);
         }
         return Ok(());
     }
-    bindings.insert(host, TitleBinding { source, directory: directory.to_owned(), reference: reference.to_owned() });
+    bindings.insert(
+        host,
+        TitleBinding {
+            source,
+            directory: directory.to_owned(),
+            reference: reference.to_owned(),
+        },
+    );
     Ok(())
 }
 
 pub(crate) fn forget_title_source(host: u64) {
-    TITLE_BINDINGS.lock().unwrap_or_else(|error| error.into_inner()).remove(&host);
+    TITLE_BINDINGS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(&host);
 }
 
 pub(crate) fn refresh_bound_title(host: u64, token: SessionToken) -> Result<(), Error> {
-    let binding = TITLE_BINDINGS.lock().map_err(|_| Error::Internal)?.get(&host).cloned();
-    let Some(binding) = binding else { return Ok(()); };
+    let binding = TITLE_BINDINGS
+        .lock()
+        .map_err(|_| Error::Internal)?
+        .get(&host)
+        .cloned();
+    let Some(binding) = binding else {
+        return Ok(());
+    };
     let owner = crate::hosts().get(host)?;
     let state = owner.host_snapshot()?;
-    if !state.sessions.iter().any(|entry| entry.handle == token.handle && entry.epoch == token.epoch
-        && entry.unlocked && entry.source == Some(binding.source)) {
+    if !state.sessions.iter().any(|entry| {
+        entry.handle == token.handle
+            && entry.epoch == token.epoch
+            && entry.unlocked
+            && entry.source == Some(binding.source)
+    }) {
         return Err(Error::StaleEpoch);
     }
-    name_from_session(&binding.directory, &binding.reference, BridgeMetadataScope {
-        host, session: token.handle, epoch: token.epoch,
-    })
+    name_from_session(
+        &binding.directory,
+        &binding.reference,
+        BridgeMetadataScope {
+            host,
+            session: token.handle,
+            epoch: token.epoch,
+        },
+    )
 }
 
 pub(crate) fn private_options() -> OpenOptions {
@@ -175,32 +223,52 @@ pub(crate) fn reference_id(reference: &str) -> String {
 /// Serialize operations on the same OS reference across threads and processes.
 /// A reference whose effect is in flight must not block another reference.
 fn lock_grant(directory: &Path, reference: &str) -> Result<File, Error> {
-    let file = open_lock(directory, &format!("recent-grant-{}.lock", reference_id(reference)))?;
+    let file = open_lock(
+        directory,
+        &format!("recent-grant-{}.lock", reference_id(reference)),
+    )?;
     file.try_lock().map_err(|_| Error::StorageUnavailable)?;
     Ok(file)
 }
 
 /// Decode only the formats actually written by the retired clients. The host
 /// describes each surviving reference using its own filesystem or SAF provider.
-pub(crate) fn legacy_references(format: crate::api::BridgeLegacyReferenceFormat, payload: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn legacy_references(
+    format: crate::api::BridgeLegacyReferenceFormat,
+    payload: &str,
+) -> Result<Vec<String>, Error> {
     use crate::api::BridgeLegacyReferenceFormat::{ContentUris, LocalPaths};
     use serde_json::Value;
-    if payload.len() > MAX_BYTES as usize { return Err(Error::ResourceLimit); }
+    if payload.len() > MAX_BYTES as usize {
+        return Err(Error::ResourceLimit);
+    }
     let value = serde_json::from_str(payload).map_err(|_| Error::InvalidDatabase)?;
     match (format, value) {
         (LocalPaths, Value::String(path)) if !path.is_empty() => Ok(vec![path]),
-        (LocalPaths, Value::Array(values)) => Ok(values.into_iter().filter_map(|v| match v {
-            Value::String(path) if !path.is_empty() => Some(path),
-            _ => None,
-        }).collect()),
+        (LocalPaths, Value::Array(values)) => Ok(values
+            .into_iter()
+            .filter_map(|v| match v {
+                Value::String(path) if !path.is_empty() => Some(path),
+                _ => None,
+            })
+            .collect()),
         (ContentUris, value) => {
             let records = match value {
                 Value::Array(records) if records.len() <= 10 => records,
                 Value::Object(_) => vec![value],
                 _ => return Err(Error::InvalidDatabase),
             };
-            records.into_iter().map(|record| record.get("uri").and_then(Value::as_str)
-                .filter(|uri| valid_reference(uri)).map(str::to_owned).ok_or(Error::InvalidDatabase)).collect()
+            records
+                .into_iter()
+                .map(|record| {
+                    record
+                        .get("uri")
+                        .and_then(Value::as_str)
+                        .filter(|uri| valid_reference(uri))
+                        .map(str::to_owned)
+                        .ok_or(Error::InvalidDatabase)
+                })
+                .collect()
         }
         _ => Err(Error::InvalidDatabase),
     }
@@ -295,7 +363,12 @@ fn persist_guarded(
     let mut staged = tempfile::NamedTempFile::new_in(directory).map_err(|_| Error::Internal)?;
     staged.write_all(&bytes).map_err(|_| Error::Internal)?;
     staged.as_file().sync_all().map_err(|_| Error::Internal)?;
-    let publish = || staged.persist(directory.join(INDEX)).map(|_| ()).map_err(|_| Error::Internal);
+    let publish = || {
+        staged
+            .persist(directory.join(INDEX))
+            .map(|_| ())
+            .map_err(|_| Error::Internal)
+    };
     if let Some((host, token, revision)) = session {
         host.publish_session_metadata(token, Some(revision), publish)?;
     } else {
@@ -395,7 +468,9 @@ pub(crate) fn remove(
     reference: &str,
     releases_grants: bool,
 ) -> Result<(), Error> {
-    let _grant = releases_grants.then(|| lock_grant(directory, reference)).transpose()?;
+    let _grant = releases_grants
+        .then(|| lock_grant(directory, reference))
+        .transpose()?;
     let _lock = lock(directory, "recent-vaults.lock")?;
     let mut index = load(directory)?.unwrap_or_default();
     let mut active = ACTIVE_REMEMBERS.lock().map_err(|_| Error::Internal)?;
@@ -424,13 +499,18 @@ fn name_from_session(
     scope: BridgeMetadataScope,
 ) -> Result<(), Error> {
     let host = crate::hosts().get(scope.host)?;
-    let token = SessionToken { handle: scope.session, epoch: scope.epoch };
+    let token = SessionToken {
+        handle: scope.session,
+        epoch: scope.epoch,
+    };
     let revision = host.session_revision(token)?;
     let state = host.session_write_state(token)?;
     if state.dirty || state.needs_recovery {
         return Ok(());
     }
-    let Some(title) = host.vault_name(token)? else { return Ok(()); };
+    let Some(title) = host.vault_name(token)? else {
+        return Ok(());
+    };
     name(directory, reference, &title, Some((&host, token, revision)))
 }
 
@@ -482,10 +562,16 @@ where
         load(directory)?.unwrap_or_default().retired
     };
     for reference in pending {
-        let Ok(_grant) = lock_grant(directory, &reference) else { continue; };
+        let Ok(_grant) = lock_grant(directory, &reference) else {
+            continue;
+        };
         {
             let _lock = lock(directory, "recent-vaults.lock")?;
-            if !load(directory)?.unwrap_or_default().retired.contains(&reference) {
+            if !load(directory)?
+                .unwrap_or_default()
+                .retired
+                .contains(&reference)
+            {
                 continue;
             }
         }
@@ -546,7 +632,9 @@ where
         return Err(Error::StorageUnavailable);
     }
 
-    let _grant = grant_reference.map(|reference| lock_grant(directory, reference)).transpose()?;
+    let _grant = grant_reference
+        .map(|reference| lock_grant(directory, reference))
+        .transpose()?;
     if let Some(reference) = expected.as_deref() {
         intent.check(reference)?;
     }
@@ -556,8 +644,13 @@ where
         stage_grant(directory, reference)?;
     }
 
-    let mut entry = retain(grant_reference.map(str::to_owned)).await.ok_or(Error::StorageUnavailable)?;
-    if expected.as_deref().is_some_and(|reference| reference != entry.reference) {
+    let mut entry = retain(grant_reference.map(str::to_owned))
+        .await
+        .ok_or(Error::StorageUnavailable)?;
+    if expected
+        .as_deref()
+        .is_some_and(|reference| reference != entry.reference)
+    {
         // Journal an unexpected receipt without touching a reference still used by history.
         if releases_grants {
             stage_grant(directory, &entry.reference)?;
@@ -592,7 +685,8 @@ mod tests {
         RF: Future<Output = Option<Entry>>,
     {
         let intent = RememberIntent::begin(directory)?;
-        super::remember_with_grant(identify, retain, releases_grants, format, recorded, &intent).await
+        super::remember_with_grant(identify, retain, releases_grants, format, recorded, &intent)
+            .await
     }
 
     #[test]
@@ -632,7 +726,10 @@ mod tests {
 
         let fresh = RememberIntent::begin(directory).unwrap();
         commit_remember(entry("removed", "Fresh.kdbx"), false, &fresh).unwrap();
-        assert_eq!(load(directory).unwrap().unwrap().entries[0].filename, "Fresh.kdbx");
+        assert_eq!(
+            load(directory).unwrap().unwrap().entries[0].filename,
+            "Fresh.kdbx"
+        );
     }
 
     #[test]
@@ -671,8 +768,14 @@ mod tests {
     #[test]
     fn historical_formats_preserve_order_and_refuse_incomplete_android_import() {
         use crate::api::BridgeLegacyReferenceFormat::{ContentUris, LocalPaths};
-        assert_eq!(legacy_references(LocalPaths, r#"["a",null,"","b"]"#).unwrap(), ["a","b"]);
-        assert_eq!(legacy_references(ContentUris, r#"{"uri":"content://synthetic/a"}"#).unwrap(), ["content://synthetic/a"]);
+        assert_eq!(
+            legacy_references(LocalPaths, r#"["a",null,"","b"]"#).unwrap(),
+            ["a", "b"]
+        );
+        assert_eq!(
+            legacy_references(ContentUris, r#"{"uri":"content://synthetic/a"}"#).unwrap(),
+            ["content://synthetic/a"]
+        );
         assert!(legacy_references(ContentUris, r#"[{"uri":"content://synthetic/a"},{}]"#).is_err());
     }
 
@@ -711,22 +814,41 @@ mod tests {
         remember(directory, entry("recent", "Test.kdbx")).unwrap();
         let owner = crate::hosts().create().unwrap();
         let host = crate::hosts().get(owner).unwrap();
-        let credentials = || UnlockCredentials { password: Some("synthetic"), keyfile: None };
+        let credentials = || UnlockCredentials {
+            password: Some("synthetic"),
+            keyfile: None,
+        };
         let source = || {
             let id = host.source_create().unwrap();
-            host.source_read_publish(host.source_read_begin(id).unwrap(), b"synthetic").unwrap();
+            host.source_read_publish(host.source_read_begin(id).unwrap(), b"synthetic")
+                .unwrap();
             id
         };
         let adopted = source();
         bind_title_source(owner, adopted, directory, "recent").unwrap();
-        let foreign = host.unlock_source(&NamedVault, source(), credentials()).unwrap();
-        assert!(matches!(refresh_bound_title(owner, foreign), Err(Error::StaleEpoch)));
+        let foreign = host
+            .unlock_source(&NamedVault, source(), credentials())
+            .unwrap();
+        assert!(matches!(
+            refresh_bound_title(owner, foreign),
+            Err(Error::StaleEpoch)
+        ));
         assert!(load(directory).unwrap().unwrap().entries[0].title.is_none());
-        let token = host.unlock_source(&NamedVault, adopted, credentials()).unwrap();
+        let token = host
+            .unlock_source(&NamedVault, adopted, credentials())
+            .unwrap();
         refresh_bound_title(owner, token).unwrap();
         let revision = host.session_revision(token).unwrap();
         host.lock(token.handle).unwrap();
-        assert!(matches!(name(directory, "recent", "Stale title", Some((&host, token, revision))), Err(Error::StaleEpoch)));
+        assert!(matches!(
+            name(
+                directory,
+                "recent",
+                "Stale title",
+                Some((&host, token, revision))
+            ),
+            Err(Error::StaleEpoch)
+        ));
         crate::destroy_host(owner).unwrap();
         name(directory, "recent", "  ", None).unwrap();
         let index = load(directory).unwrap().unwrap();
@@ -773,7 +895,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(saved.reference, "recent");
-        assert_eq!(load(directory).unwrap().unwrap().entries[0].reference, saved.reference);
+        assert_eq!(
+            load(directory).unwrap().unwrap().entries[0].reference,
+            saved.reference
+        );
     }
 
     #[test]
@@ -864,7 +989,11 @@ mod tests {
     #[test]
     fn records_a_new_entry_without_waiting_for_an_old_grant() {
         use futures::{executor::block_on, poll};
-        use std::{future::{pending, ready}, pin::pin, task::Poll};
+        use std::{
+            future::{pending, ready},
+            pin::pin,
+            task::Poll,
+        };
 
         let root = tempfile::tempdir().unwrap();
         let directory = root.path();
@@ -885,18 +1014,26 @@ mod tests {
                 },
                 true,
                 None,
-                |entry| { assert_eq!(entry.reference, "new"); Ok(()) },
+                |entry| {
+                    assert_eq!(entry.reference, "new");
+                    Ok(())
+                },
             ));
             assert!(matches!(poll!(unrelated.as_mut()), Poll::Ready(Ok(_))));
             let mut same = pin!(remember_with_grant(
                 directory,
                 || ready(Some("old".into())),
-                |_| -> std::future::Ready<Option<Entry>> { panic!("an in-flight retirement owns this grant") },
+                |_| -> std::future::Ready<Option<Entry>> {
+                    panic!("an in-flight retirement owns this grant")
+                },
                 true,
                 None,
                 |_| Ok(()),
             ));
-            assert!(matches!(poll!(same.as_mut()), Poll::Ready(Err(Error::StorageUnavailable))));
+            assert!(matches!(
+                poll!(same.as_mut()),
+                Poll::Ready(Err(Error::StorageUnavailable))
+            ));
         });
         let index = load(directory).unwrap().unwrap();
         assert_eq!(index.entries[0].reference, "new");
@@ -930,7 +1067,8 @@ mod tests {
             block_on(finish_retirements(directory, |reference| {
                 released.borrow_mut().push(reference);
                 ready(false)
-            })).unwrap();
+            }))
+            .unwrap();
             let index = load(directory).unwrap().unwrap();
             if returned_is_live {
                 assert_eq!(index.entries[0].filename, "Existing.kdbx");
@@ -1050,5 +1188,4 @@ mod tests {
             "damaged"
         );
     }
-
 }

@@ -84,19 +84,13 @@ fn respond(
             forms,
         } => {
             let target = flow.observe_target(&origin, document, revision, witness, &forms)?;
-            flow.prepare(
-                &host,
-                token,
-                target,
-                Instant::now(),
-                |offer| {
-                    reply(Response::Offer {
-                        request: offer.request.to_string(),
-                        candidates: offer.candidates,
-                    })
-                },
-            )
-        },
+            flow.prepare(&host, token, target, Instant::now(), |offer| {
+                reply(Response::Offer {
+                    request: offer.request.to_string(),
+                    candidates: offer.candidates,
+                })
+            })
+        }
         Request::Consume {
             request,
             choice,

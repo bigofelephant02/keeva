@@ -233,7 +233,10 @@ impl<D: Directory> Transaction<D> {
     }
 
     /// Hook is fixture-only: tests inject errors or terminate the child at exact stages.
-    #[cfg(all(unix, any(test, feature = "dev-fixtures", feature = "acceptance-probe")))]
+    #[cfg(all(
+        unix,
+        any(test, feature = "dev-fixtures", feature = "acceptance-probe")
+    ))]
     pub fn commit_with_hook(
         &self,
         name: &str,
@@ -423,7 +426,9 @@ impl<D: Directory> Transaction<D> {
     pub(crate) fn settle_published(&self, name: &str, expected: &[u8]) -> Result<(), StorageError> {
         let paths = self.directory.paths(name)?;
         let _lock = self.directory.lock(&paths.lock)?;
-        let current = self.directory.load(&paths.target, MAX_SNAPSHOT_BYTES)?
+        let current = self
+            .directory
+            .load(&paths.target, MAX_SNAPSHOT_BYTES)?
             .filter(|file| file.bytes.as_slice() == expected)
             .ok_or(StorageError::ExternalModification)?;
         let Some(journal) = self.directory.load(&paths.intent, JOURNAL_BYTES)? else {
@@ -596,22 +601,29 @@ impl<D: Directory> Transaction<D> {
         vault_application::recovery_retirement::archive_recovery_record(
             hash,
             || {
-                self.directory.load(&paths.target, MAX_SNAPSHOT_BYTES).map(|file| {
-                    // Linking changes ctime, but not this identity or the content hash.
-                    file.map(|file| (file.stamp.hash, (file.stamp.dev, file.stamp.inode)))
-                })
+                self.directory
+                    .load(&paths.target, MAX_SNAPSHOT_BYTES)
+                    .map(|file| {
+                        // Linking changes ctime, but not this identity or the content hash.
+                        file.map(|file| (file.stamp.hash, (file.stamp.dev, file.stamp.inode)))
+                    })
             },
             || {
-                self.directory.load(&archive, MAX_SNAPSHOT_BYTES)
+                self.directory
+                    .load(&archive, MAX_SNAPSHOT_BYTES)
                     .map(|file| file.map(|file| (file.stamp.hash, ())))
             },
-            || self.directory.link(&paths.target, &archive).map_err(|error| {
-                if error.kind() == io::ErrorKind::AlreadyExists {
-                    StorageError::Conflict
-                } else {
-                    self.directory.failed_io(error)
-                }
-            }),
+            || {
+                self.directory
+                    .link(&paths.target, &archive)
+                    .map_err(|error| {
+                        if error.kind() == io::ErrorKind::AlreadyExists {
+                            StorageError::Conflict
+                        } else {
+                            self.directory.failed_io(error)
+                        }
+                    })
+            },
             || self.directory.sync(),
             || self.directory.remove(&paths.target),
         )?;

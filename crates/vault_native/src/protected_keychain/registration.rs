@@ -220,7 +220,9 @@ pub(super) unsafe fn register_with(
     }
     let active = host(owner)?;
     let source_exists = || {
-        active.host_snapshot().map_err(Status::from)
+        active
+            .host_snapshot()
+            .map_err(Status::from)
             .map(|snapshot| snapshot.sources.iter().any(|value| value.handle == source))
     };
     if !source_exists()? {
@@ -244,7 +246,10 @@ pub(super) unsafe fn register_with(
         all.insert((owner, source), slot.clone());
     }
     let result = (|| {
-        if !crate::hosts().get(owner).ok().is_some_and(|host| Arc::ptr_eq(&host, &active))
+        if !crate::hosts()
+            .get(owner)
+            .ok()
+            .is_some_and(|host| Arc::ptr_eq(&host, &active))
             || !source_exists()?
         {
             return Err(Status::StaleEpoch);
@@ -289,5 +294,4 @@ pub extern "C" fn kl_quick_platform_cancel(owner: u64, source: u64) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
-}
+mod tests {}

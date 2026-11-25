@@ -10,9 +10,9 @@ pub(super) use recovery_read::query_recovery_state_typed;
 mod restore_unlock;
 pub(super) use restore_unlock::{
     abandon_editing_authorization_typed, abandon_typed as abandon_recovery_unlock_typed,
-    authorize_vault_editing_typed, claim_editing_authorization_typed, cleanup_saved_recovery_typed,
-    confirm_editing_authorization_typed,
-    check_recovery_typed, claim_recovery_typed, restore as restore_vault_typed,
+    authorize_vault_editing_typed, check_recovery_typed, claim_editing_authorization_typed,
+    claim_recovery_typed, cleanup_saved_recovery_typed, confirm_editing_authorization_typed,
+    restore as restore_vault_typed,
 };
 pub(super) fn clear_source_registrations(owner: Option<u64>) {
     output_scope::clear(owner);
@@ -70,8 +70,8 @@ use std::{
 };
 use vault_application::{
     save::{
-        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication,
-        RecoveryStore, SavePhase, SaveStatus, SaveTicket,
+        RecoveryBlob, RecoveryDraft, RecoveryId, RecoveryPublication, RecoveryStore, SavePhase,
+        SaveStatus, SaveTicket,
     },
     storage::{StorageError, StorageProvider},
 };
@@ -1322,11 +1322,13 @@ pub unsafe extern "C" fn kl_local_restore(
         let creds = unsafe { read_unlock_credentials(flags, p, pl, k, kl)? };
         let name = unsafe { text(name, len, 255)? }.to_owned();
         let id = unsafe { identity(id)? };
-        let (token, handle, cookie) = unsafe {
-            restore_scoped(host_handle, source, vault, recovery, name, id, creds, None)
-        }?;
+        let (token, handle, cookie) =
+            unsafe { restore_scoped(host_handle, source, vault, recovery, name, id, creds, None) }?;
         unsafe {
-            token_out.write(KlSessionToken { handle: token.handle, epoch: token.epoch });
+            token_out.write(KlSessionToken {
+                handle: token.handle,
+                epoch: token.epoch,
+            });
             out.write(handle);
             authority.write(cookie);
         }
@@ -1343,28 +1345,36 @@ struct RestoreSettlement<'a> {
 
 impl RestoreSettlement<'_> {
     fn require_active(&self) -> io::Result<()> {
-        self.platform.check_status(if self.active.load(Ordering::SeqCst) {
-            0
-        } else {
-            Status::StaleEpoch as u32
-        })
+        self.platform
+            .check_status(if self.active.load(Ordering::SeqCst) {
+                0
+            } else {
+                Status::StaleEpoch as u32
+            })
     }
 }
 
 impl NamespaceFence for RestoreSettlement<'_> {
     fn check(&self) -> io::Result<()> {
         self.require_active()?;
-        if let Err(error) = self.source.host.check_editing_authorization_live(self.witness) {
+        if let Err(error) = self
+            .source
+            .host
+            .check_editing_authorization_live(self.witness)
+        {
             self.platform.check_status(Status::from(error) as u32)?;
         }
         self.platform.check()
     }
 
     fn publish(&self, operation: NamespaceMutation<'_>) -> io::Result<()> {
-        match self.source.host.publish_editing_authorization(self.witness, || {
-            self.require_active()?;
-            self.platform.publish(operation)
-        }) {
+        match self
+            .source
+            .host
+            .publish_editing_authorization(self.witness, || {
+                self.require_active()?;
+                self.platform.publish(operation)
+            }) {
             Ok(result) => result,
             Err(error) => self.platform.check_status(Status::from(error) as u32),
         }
@@ -1383,7 +1393,10 @@ unsafe fn restore_scoped(
     name: String,
     id: RecoveryId,
     creds: vault_application::UnlockCredentials<'_>,
-    registration: Option<(&crate::typed_unlock::SourceFence, &std::sync::atomic::AtomicBool)>,
+    registration: Option<(
+        &crate::typed_unlock::SourceFence,
+        &std::sync::atomic::AtomicBool,
+    )>,
 ) -> Result<(SessionToken, u64, u64), Status> {
     let host = host(owner)?;
     let original = unsafe { OriginalScope::borrow(vault)? };
@@ -1393,12 +1406,24 @@ unsafe fn restore_scoped(
         original.read_with_pending_transaction(&file, &name)
     } else {
         original.read(&file, &name)
-    }.map_err(storage)?;
+    }
+    .map_err(storage)?;
     let recovery = RecoveryFileState::new(rfd, id, &rfence).map_err(storage)?;
-    let blob = recovery.bind(rfd, &rfence).map_err(storage)?.read().map_err(storage)?;
+    let blob = recovery
+        .bind(rfd, &rfence)
+        .map_err(storage)?
+        .read()
+        .map_err(storage)?;
     let publish = |(file, recovery, name), token, binding| {
         let (handle, cookie) = register(Context {
-            host_handle: owner, host: host.clone(), token, binding, file, recovery, id, name,
+            host_handle: owner,
+            host: host.clone(),
+            token,
+            binding,
+            file,
+            recovery,
+            id,
+            name,
         })?;
         Ok((token, handle, cookie))
     };
@@ -1420,7 +1445,12 @@ unsafe fn restore_scoped(
             creds,
             (file, recovery, name),
             |(file, _, name), witness, version| {
-                let authority = RestoreSettlement { platform: &original.fence, source, active, witness };
+                let authority = RestoreSettlement {
+                    platform: &original.fence,
+                    source,
+                    active,
+                    witness,
+                };
                 let settled = original.settle_observed(file, name, version, &authority);
                 authority.require_active().map_err(|_| Status::StaleEpoch)?;
                 settled.map_err(|error| original.fence.error(storage(error)))
@@ -1430,7 +1460,12 @@ unsafe fn restore_scoped(
     }
     // The legacy harness has no registered lease. It reads only a clean original.
     let (token, binding) = host.unlock_recovery_source(
-        &vault_kdbx::EditableKdbxCodec, source, id, &blob, &observed, creds,
+        &vault_kdbx::EditableKdbxCodec,
+        source,
+        id,
+        &blob,
+        &observed,
+        creds,
     )?;
     let result = publish((file, recovery, name), token, binding);
     if result.is_err() {

@@ -163,7 +163,11 @@ struct State {
     retirement: Retirement,
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Retirement { Active, Pending, Running }
+enum Retirement {
+    Active,
+    Pending,
+    Running,
+}
 struct Operation {
     owner: u64,
     source: u64,
@@ -209,7 +213,12 @@ fn check_start(
     Ok(previous.cloned())
 }
 
-fn start(owner: u64, source: u64, ticket: u64, presentation: Option<&str>) -> Result<Arc<Operation>, Error> {
+fn start(
+    owner: u64,
+    source: u64,
+    ticket: u64,
+    presentation: Option<&str>,
+) -> Result<Arc<Operation>, Error> {
     if ticket == 0 {
         return Err(Error::InvalidArgument);
     }
@@ -368,21 +377,23 @@ fn clear_with(owner: Option<u64>, source: Option<u64>, mut schedule: impl FnMut(
             .filter(|(h, s)| owner.is_none_or(|v| v == *h) && source.is_none_or(|v| v == *s))
             .copied()
             .collect();
-        keys.into_iter().filter_map(|key| {
-            let op = all.get(&key)?.clone();
-            let mut state = op.state.lock().ok()?;
-            if state.done && state.accepted {
-                all.remove(&key);
-                return None;
-            }
-            if state.retirement != Retirement::Active {
-                return None;
-            }
-            state.cancelled = true;
-            state.retirement = Retirement::Pending;
-            drop(state);
-            Some(op)
-        }).collect::<Vec<_>>()
+        keys.into_iter()
+            .filter_map(|key| {
+                let op = all.get(&key)?.clone();
+                let mut state = op.state.lock().ok()?;
+                if state.done && state.accepted {
+                    all.remove(&key);
+                    return None;
+                }
+                if state.retirement != Retirement::Active {
+                    return None;
+                }
+                state.cancelled = true;
+                state.retirement = Retirement::Pending;
+                drop(state);
+                Some(op)
+            })
+            .collect::<Vec<_>>()
     } else {
         vec![]
     };
@@ -395,14 +406,21 @@ fn clear_with(owner: Option<u64>, source: Option<u64>, mut schedule: impl FnMut(
 }
 
 fn retire_pending(op: &Arc<Operation>) {
-    let Ok(mut state) = op.state.lock() else { return; };
-    if state.retirement != Retirement::Pending { return; }
+    let Ok(mut state) = op.state.lock() else {
+        return;
+    };
+    if state.retirement != Retirement::Pending {
+        return;
+    }
     state.retirement = Retirement::Running;
     drop(state);
     if matches!(abort(op), Ok(()) | Err(Error::InvalidHandle)) {
         if let Ok(mut all) = operations().lock() {
             let key = (op.owner, op.source);
-            if all.get(&key).is_some_and(|current| Arc::ptr_eq(current, op)) {
+            if all
+                .get(&key)
+                .is_some_and(|current| Arc::ptr_eq(current, op))
+            {
                 all.remove(&key);
             }
         }
@@ -412,10 +430,14 @@ fn retire_pending(op: &Arc<Operation>) {
 }
 
 pub(crate) fn retry_pending_retirements() {
-    let Ok(all) = operations().lock() else { return; };
+    let Ok(all) = operations().lock() else {
+        return;
+    };
     let pending = all.values().cloned().collect::<Vec<_>>();
     drop(all);
-    for op in pending { retire_pending(&op); }
+    for op in pending {
+        retire_pending(&op);
+    }
 }
 #[cfg(test)]
 thread_local! {static ENABLE_STAGE:std::cell::Cell<&'static str>=const{std::cell::Cell::new("not-started")};}
@@ -522,8 +544,13 @@ pub(crate) fn disable(
             state.committing_disable = true;
             Ok(())
         })?;
-        let token = SessionToken { handle: session, epoch };
-        op.host.configuration_disable(source, token).map_err(error)?;
+        let token = SessionToken {
+            handle: session,
+            epoch,
+        };
+        op.host
+            .configuration_disable(source, token)
+            .map_err(error)?;
         let view = query(owner, source, Some(session), Some(epoch))?;
         if view.enabled {
             return Err(Error::Uncertain);
@@ -547,18 +574,31 @@ pub(crate) fn publish_configuration_result(
     if let Some(hook) = BEFORE_CONFIGURATION_RESULT.with(|hook| hook.borrow_mut().take()) {
         hook()?;
     }
-    let op = operations().lock().map_err(|_| Error::Internal)?
+    let op = operations()
+        .lock()
+        .map_err(|_| Error::Internal)?
         .get(&(owner, source))
         .filter(|op| op.ticket == ticket)
         .cloned()
         .ok_or(Error::StaleEpoch)?;
-    let committed_disable = op.state.lock().map_err(|_| Error::Internal)?.committing_disable;
-    let presentation = if committed_disable { None } else { op.presentation.as_deref() };
+    let committed_disable = op
+        .state
+        .lock()
+        .map_err(|_| Error::Internal)?
+        .committing_disable;
+    let presentation = if committed_disable {
+        None
+    } else {
+        op.presentation.as_deref()
+    };
     crate::settings_flow::with_live_window(presentation, || {
-        crate::hosts().get(owner).map_err(error)?
+        crate::hosts()
+            .get(owner)
+            .map_err(error)?
             .publish_session_metadata(token, None, || {
                 let all = operations().lock().map_err(|_| CoreError::Internal)?;
-                let op = all.get(&(owner, source))
+                let op = all
+                    .get(&(owner, source))
                     .filter(|op| op.ticket == ticket)
                     .ok_or(CoreError::StaleEpoch)?;
                 let mut state = op.state.lock().map_err(|_| CoreError::Internal)?;

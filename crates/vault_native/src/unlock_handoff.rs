@@ -1,8 +1,8 @@
 //! UI-independent provisional-session handoff. Callbacks are capability adapters
 //! and presentation liveness only; Rust owns ordering, acceptance and rollback.
 use crate::{api::*, typed_unlock::SourceFence};
-use vault_application::{CoreHost, SessionToken};
 use std::future::Future;
+use vault_application::{CoreHost, SessionToken};
 
 pub(crate) async fn run_workflow<R, RF, P, PF, C, CF>(
     using_password: bool,
@@ -26,7 +26,8 @@ where
 
     let perform = &perform;
     let fail = |reply| async move {
-        if using_password && reply != Reply::Interrupted
+        if using_password
+            && reply != Reply::Interrupted
             && perform(Step::CloseFailedSource).await != Reply::Done
         {
             return Result::RetirementUnconfirmed;
@@ -222,7 +223,8 @@ impl UnlockProof {
 
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 fn check_writer_witness(host: &CoreHost, witness: WriterWitness) -> Result<(), BridgeReadError> {
-    host.check_editing_authorization_live(witness).map_err(|_| BridgeReadError::StaleEpoch)
+    host.check_editing_authorization_live(witness)
+        .map_err(|_| BridgeReadError::StaleEpoch)
 }
 #[cfg(not(all(target_os = "macos", feature = "local-product")))]
 fn check_writer_witness(_: &CoreHost, _: WriterWitness) -> Result<(), BridgeReadError> {
@@ -230,7 +232,9 @@ fn check_writer_witness(_: &CoreHost, _: WriterWitness) -> Result<(), BridgeRead
 }
 
 fn ordinary_writer_witness(
-    fence: &SourceFence, token: SessionToken, value: &BridgeEditingAuthorization,
+    fence: &SourceFence,
+    token: SessionToken,
+    value: &BridgeEditingAuthorization,
 ) -> Result<WriterWitness, BridgeReadError> {
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     let binding = crate::local::binding_for_writer(fence.owner, value.writer)
@@ -241,7 +245,11 @@ fn ordinary_writer_witness(
             return Err(BridgeReadError::StaleEpoch);
         }
         let witness = fence.host.prepare_editing_authorization(
-            token, fence.source, fence.epoch, fence.generation, value.revision,
+            token,
+            fence.source,
+            fence.epoch,
+            fence.generation,
+            value.revision,
             Some((binding, value.authority)),
         )?;
         check_writer_witness(&fence.host, witness)?;
@@ -379,7 +387,11 @@ where
             }
         };
         scope.unlock_attempt = Some(id);
-        Some(OwnedUnlockAttempt { host: scope.host, source: scope.source, id })
+        Some(OwnedUnlockAttempt {
+            host: scope.host,
+            source: scope.source,
+            id,
+        })
     } else {
         None
     };
@@ -480,7 +492,8 @@ where
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
-        let writer = if state.unlock.editable && can_authorize && authentication.recovery.is_none() {
+        let writer = if state.unlock.editable && can_authorize && authentication.recovery.is_none()
+        {
             let writer = authorize(state.unlock.clone())
                 .await
                 .ok_or(BridgeReadError::Internal)?;
@@ -525,7 +538,8 @@ where
         };
         #[cfg(all(target_os = "macos", feature = "local-product"))]
         if let Some(recovery) = authentication.recovery.as_ref() {
-            crate::local::check_recovery_typed(recovery).map_err(|_| BridgeReadError::StaleEpoch)?;
+            crate::local::check_recovery_typed(recovery)
+                .map_err(|_| BridgeReadError::StaleEpoch)?;
         }
         // Even a failed channel reply may follow a native activation.
         handoff_attempted = true;
@@ -569,7 +583,8 @@ where
             let retired = state.retire();
             crate::unlock_retirement::confirm_withdrawal(retired, async {
                 !handoff_attempted || withdraw_handoff(state.unlock.clone()).await
-            }).await?;
+            })
+            .await?;
         }
         return Err(error);
     }
@@ -622,7 +637,10 @@ fn editable_revision(
     token: vault_application::SessionToken,
 ) -> Result<u64, BridgeEditingAuthorizationError> {
     use BridgeEditingAuthorizationError as Error;
-    if host.session_save_conflicted(token).map_err(|_| Error::StaleEpoch)? {
+    if host
+        .session_save_conflicted(token)
+        .map_err(|_| Error::StaleEpoch)?
+    {
         return Err(Error::ExternalModification);
     }
     host.session_revision(token).map_err(|_| Error::StaleEpoch)
@@ -634,10 +652,13 @@ fn editing_revision(
     let host = crate::hosts()
         .get(session.host)
         .map_err(|_| BridgeEditingAuthorizationError::InvalidHandle)?;
-    editable_revision(&host, vault_application::SessionToken {
-        handle: session.session,
-        epoch: session.epoch,
-    })
+    editable_revision(
+        &host,
+        vault_application::SessionToken {
+            handle: session.session,
+            epoch: session.epoch,
+        },
+    )
 }
 
 async fn editing_revision_after_cleanup<F: std::future::Future<Output = bool>>(
@@ -660,14 +681,23 @@ async fn editing_revision_after_cleanup<F: std::future::Future<Output = bool>>(
 }
 
 pub(crate) async fn selected_editing<S, SF, A, AF, C, CF, L, LF>(
-    selection: Option<String>, session: Option<BridgeEditingSessionIdentity>, expected_revision: Option<u64>,
-    select: S, adopt: A, close: C, current: L,
+    selection: Option<String>,
+    session: Option<BridgeEditingSessionIdentity>,
+    expected_revision: Option<u64>,
+    select: S,
+    adopt: A,
+    close: C,
+    current: L,
 ) -> Result<bool, BridgeEditingAuthorizationError>
 where
-    S: Fn(String) -> SF, SF: std::future::Future<Output = Option<BridgeSelectedEditingScope>>,
-    A: Fn(String, BridgeEditingAuthorization) -> AF, AF: std::future::Future<Output = bool>,
-    C: Fn(u64, bool) -> CF, CF: std::future::Future<Output = bool>,
-    L: Fn() -> LF, LF: std::future::Future<Output = bool>,
+    S: Fn(String) -> SF,
+    SF: std::future::Future<Output = Option<BridgeSelectedEditingScope>>,
+    A: Fn(String, BridgeEditingAuthorization) -> AF,
+    AF: std::future::Future<Output = bool>,
+    C: Fn(u64, bool) -> CF,
+    CF: std::future::Future<Output = bool>,
+    L: Fn() -> LF,
+    LF: std::future::Future<Output = bool>,
 {
     use BridgeEditingAuthorizationError as Error;
 
@@ -707,26 +737,30 @@ where
     };
     let registration = scope.registration;
     let result = match session {
-        Some(session) if scope.source != 0
-            && !scope.ticket.is_empty()
-            && matches!(
-                (scope.previous_writer, scope.previous_authority),
-                (None, None) | (Some(1..), Some(1..))
-            ) => editing(
-            session.host,
-            scope.source,
-            registration,
-            session.session,
-            session.epoch,
-            revision,
-            scope.previous_writer,
-            scope.previous_authority,
-            |value| adopt(scope.ticket.clone(), value),
-            |_| close(registration, true),
-            &current,
-        )
-        .await
-        .map(|_| true),
+        Some(session)
+            if scope.source != 0
+                && !scope.ticket.is_empty()
+                && matches!(
+                    (scope.previous_writer, scope.previous_authority),
+                    (None, None) | (Some(1..), Some(1..))
+                ) =>
+        {
+            editing(
+                session.host,
+                scope.source,
+                registration,
+                session.session,
+                session.epoch,
+                revision,
+                scope.previous_writer,
+                scope.previous_authority,
+                |value| adopt(scope.ticket.clone(), value),
+                |_| close(registration, true),
+                &current,
+            )
+            .await
+            .map(|_| true)
+        }
         _ => Err(Error::StaleEpoch),
     };
     if result.is_err() && !close(registration, false).await {
@@ -810,7 +844,10 @@ where
         return Err(Error::StaleEpoch);
     }
     let live = crate::hosts().get(host).map_err(|_| Error::InvalidHandle)?;
-    let token = vault_application::SessionToken { handle: session, epoch };
+    let token = vault_application::SessionToken {
+        handle: session,
+        epoch,
+    };
     let read_revision = || editable_revision(&live, token);
     let current_revision = read_revision()?;
     if revision.is_some_and(|revision| revision != current_revision) {
@@ -831,7 +868,9 @@ where
         if !current().await || !adopt(value.clone()).await || !current().await {
             return Err(Error::StaleEpoch);
         }
-        if read_revision()? != current_revision { return Err(Error::Conflict); }
+        if read_revision()? != current_revision {
+            return Err(Error::Conflict);
+        }
         confirm_editing_authorization(
             host,
             source,
@@ -854,7 +893,10 @@ where
         if read_revision()? != current_revision {
             return Err(Error::Conflict);
         }
-        if !std::sync::Arc::ptr_eq(&live, &crate::hosts().get(host).map_err(|_| Error::StaleEpoch)?) {
+        if !std::sync::Arc::ptr_eq(
+            &live,
+            &crate::hosts().get(host).map_err(|_| Error::StaleEpoch)?,
+        ) {
             return Err(Error::StaleEpoch);
         }
         check_claim(&live)
@@ -868,7 +910,9 @@ where
     Ok(value)
 }
 
-pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<WriterWitness, BridgeReadError> {
+pub(crate) fn claim_recovery(
+    value: &BridgeRecoveryUnlock,
+) -> Result<WriterWitness, BridgeReadError> {
     #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         crate::local::claim_recovery_typed(value).map_err(|_| BridgeReadError::StaleEpoch)
@@ -900,7 +944,8 @@ fn claim_editing(
     #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = value;
-        type Check = fn(&vault_application::CoreHost) -> Result<(), BridgeEditingAuthorizationError>;
+        type Check =
+            fn(&vault_application::CoreHost) -> Result<(), BridgeEditingAuthorizationError>;
         Err::<Check, _>(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
@@ -994,13 +1039,23 @@ mod workflow_tests {
     fn failed_authentication_reports_unconfirmed_source_retirement() {
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
-        let (result, steps) = advance(true, &[BridgeRecoveryDisposition::None], |step| match step {
-            Step::AuthenticateWithWriter => Reply::Failed,
-            Step::CloseFailedSource => Reply::Interrupted,
-            _ => panic!("unexpected unlock effect"),
-        });
-        assert!(matches!(result, BridgeUnlockWorkflowResult::RetirementUnconfirmed));
-        assert!(matches!(steps.as_slice(), [Step::AuthenticateWithWriter, Step::CloseFailedSource]));
+        let (result, steps) = advance(
+            true,
+            &[BridgeRecoveryDisposition::None],
+            |step| match step {
+                Step::AuthenticateWithWriter => Reply::Failed,
+                Step::CloseFailedSource => Reply::Interrupted,
+                _ => panic!("unexpected unlock effect"),
+            },
+        );
+        assert!(matches!(
+            result,
+            BridgeUnlockWorkflowResult::RetirementUnconfirmed
+        ));
+        assert!(matches!(
+            steps.as_slice(),
+            [Step::AuthenticateWithWriter, Step::CloseFailedSource]
+        ));
     }
 
     #[test]
@@ -1075,7 +1130,10 @@ mod workflow_tests {
             || ready(live.get()),
         ))
         .poll(&mut Context::from_waker(Waker::noop()));
-        assert!(matches!(result, Poll::Ready(BridgeUnlockWorkflowResult::Failed)));
+        assert!(matches!(
+            result,
+            Poll::Ready(BridgeUnlockWorkflowResult::Failed)
+        ));
     }
 
     #[test]
@@ -1109,15 +1167,20 @@ mod workflow_tests {
     fn recovery_retains_workspace_only_for_a_confirmed_presentation_failure() {
         use BridgeUnlockStep as Step;
         use BridgeUnlockStepResult as Reply;
-        for failure in [Reply::Failed, Reply::Interrupted, Reply::RecoveredPresentationFailed] {
-            let (result, steps) = advance(
-                true,
-                &[BridgeRecoveryDisposition::Unsaved],
-                |step| match step {
-                    Step::FinishPresentation => failure,
-                    _ => Reply::Done,
-                },
-            );
+        for failure in [
+            Reply::Failed,
+            Reply::Interrupted,
+            Reply::RecoveredPresentationFailed,
+        ] {
+            let (result, steps) =
+                advance(
+                    true,
+                    &[BridgeRecoveryDisposition::Unsaved],
+                    |step| match step {
+                        Step::FinishPresentation => failure,
+                        _ => Reply::Done,
+                    },
+                );
             assert!(matches!(result, BridgeUnlockWorkflowResult::Failed));
             assert_eq!(
                 steps.iter().any(|step| matches!(step, Step::RejectReceipt)),

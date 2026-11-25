@@ -1,6 +1,7 @@
 //! Selection ownership for hosts that supply an OS-scoped file capability.
 use crate::source_departure::{
-    LockCallback, LockEffect, kl_scoped_release_status, kl_scoped_withdrawal_outcome, session_grants,
+    LockCallback, LockEffect, kl_scoped_release_status, kl_scoped_withdrawal_outcome,
+    session_grants,
 };
 use crate::{KlSessionToken, Status, adopt_vault_source, destroy_host, guard, hosts};
 use std::{
@@ -212,29 +213,43 @@ pub unsafe extern "C" fn kl_scoped_selection_prepare(
             return Err(Status::InvalidArgument);
         }
         unsafe { out_host.write(0) };
-        let host = prepare_selection(ticket, previous, creation_host, creation_request,
-            creation_registration, false)?;
+        let host = prepare_selection(
+            ticket,
+            previous,
+            creation_host,
+            creation_request,
+            creation_registration,
+            false,
+        )?;
         unsafe { out_host.write(host) };
         Ok(())
     })
 }
 
 fn prepare_selection(
-    ticket: u64, previous: u64, creation_host: u64, creation_request: u64,
-    creation_registration: u64, activating: bool,
+    ticket: u64,
+    previous: u64,
+    creation_host: u64,
+    creation_request: u64,
+    creation_registration: u64,
+    activating: bool,
 ) -> Result<u64, Status> {
     with_intent(ticket, |intent| {
         if intent.activation_started != activating {
             return Err(Status::Conflict);
         }
         if (creation_host, creation_request, creation_registration) != (0, 0, 0) {
-            if creation_host == 0 || creation_host == previous
-                || creation_request == 0 || creation_registration == 0
+            if creation_host == 0
+                || creation_host == previous
+                || creation_request == 0
+                || creation_registration == 0
             {
                 return Err(Status::InvalidArgument);
             }
             crate::local::vault_creation::verify_created_receipt(
-                creation_host, creation_request, creation_registration,
+                creation_host,
+                creation_request,
+                creation_registration,
             )?;
         }
         intent.prepare((previous != 0).then_some(previous))
@@ -345,7 +360,10 @@ struct SessionWithdrawal {
 static SESSION_WITHDRAWALS: Mutex<BTreeMap<u64, SessionWithdrawal>> = Mutex::new(BTreeMap::new());
 
 pub(crate) fn confirm_session_withdrawal(host: u64) {
-    SESSION_WITHDRAWALS.lock().unwrap_or_else(|e| e.into_inner()).remove(&host);
+    SESSION_WITHDRAWALS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&host);
 }
 
 /// Native handles belonging to a new session may be installed only after the
@@ -353,7 +371,11 @@ pub(crate) fn confirm_session_withdrawal(host: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_scoped_session_admission(host: u64) -> u32 {
     guard(|| {
-        if SESSION_WITHDRAWALS.lock().map_err(|_| Status::Internal)?.contains_key(&host) {
+        if SESSION_WITHDRAWALS
+            .lock()
+            .map_err(|_| Status::Internal)?
+            .contains_key(&host)
+        {
             return Err(Status::CommitUncertain);
         }
         Ok(())
@@ -366,41 +388,61 @@ pub extern "C" fn kl_scoped_session_admission(host: u64) -> u32 {
 /// `matched` is writable. The effect uses the owner-thread contract of window lock.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_scoped_session_withdraw(
-    host: u64, token: KlSessionToken, observed: bool, effect: Option<LockCallback>,
-    context: *mut c_void, matched: *mut bool,
+    host: u64,
+    token: KlSessionToken,
+    observed: bool,
+    effect: Option<LockCallback>,
+    context: *mut c_void,
+    matched: *mut bool,
 ) -> u32 {
     std::panic::catch_unwind(|| {
-        let Some(effect) = effect else { return Status::InvalidArgument as u32; };
+        let Some(effect) = effect else {
+            return Status::InvalidArgument as u32;
+        };
         if matched.is_null() || host == 0 || token.handle == 0 || token.epoch == 0 {
             return Status::InvalidArgument as u32;
         }
         unsafe { matched.write(false) };
         let token = (token.handle, token.epoch);
         let mut remaining = {
-            let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else { return Status::Internal as u32; };
+            let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else {
+                return Status::Internal as u32;
+            };
             let entry = match pending.entry(host) {
                 std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
                 std::collections::btree_map::Entry::Vacant(entry) if observed => {
                     let mut effects = Vec::new();
                     session_grants(&mut |step| effects.push(step));
                     effects.extend([LockEffect::HideSession, LockEffect::ClearClipboard]);
-                    entry.insert(SessionWithdrawal { token, remaining: effects, busy: false })
+                    entry.insert(SessionWithdrawal {
+                        token,
+                        remaining: effects,
+                        busy: false,
+                    })
                 }
                 std::collections::btree_map::Entry::Vacant(_) => return 0,
             };
-            if entry.token != token { return 0; }
+            if entry.token != token {
+                return 0;
+            }
             unsafe { matched.write(true) };
-            if entry.busy { return Status::CommitUncertain as u32; }
+            if entry.busy {
+                return Status::CommitUncertain as u32;
+            }
             entry.busy = true;
             std::mem::take(&mut entry.remaining)
         };
         let mut failure = 0;
         remaining.retain(|step| {
             let status = unsafe { effect(context, *step as u32) };
-            if failure == 0 { failure = status; }
+            if failure == 0 {
+                failure = status;
+            }
             status != 0
         });
-        let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else { return Status::Internal as u32; };
+        let Ok(mut pending) = SESSION_WITHDRAWALS.lock() else {
+            return Status::Internal as u32;
+        };
         if let Some(entry) = pending.get_mut(&host).filter(|entry| entry.token == token) {
             if failure == 0 {
                 pending.remove(&host);
@@ -410,7 +452,8 @@ pub unsafe extern "C" fn kl_scoped_session_withdraw(
             }
         }
         failure
-    }).unwrap_or(Status::Internal as u32)
+    })
+    .unwrap_or(Status::Internal as u32)
 }
 
 /// A stale exact write authority was superseded; it cannot authorize its writer.
@@ -468,7 +511,9 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
     let admission = guard(|| {
         with_intent(ticket, |intent| {
             let candidate = intent.admission((current != 0).then_some(current))?;
-            hosts().check_source_adoption(candidate.host, source, candidate.previous).map_err(Status::from)
+            hosts()
+                .check_source_adoption(candidate.host, source, candidate.previous)
+                .map_err(Status::from)
         })
     });
     if admission != 0 {
@@ -483,7 +528,9 @@ pub unsafe extern "C" fn kl_scoped_selection_publish(
         return clipboard;
     }
     let status = kl_scoped_selection_commit(ticket, source, current);
-    if status == 0 { confirm_session_withdrawal(current); }
+    if status == 0 {
+        confirm_session_withdrawal(current);
+    }
     status
 }
 
@@ -526,7 +573,9 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
             run(LockEffect::ClearClipboard);
         });
         let status = kl_scoped_withdrawal_outcome(locked, withdrawal, 0);
-        if full && status == 0 { confirm_session_withdrawal(host); }
+        if full && status == 0 {
+            confirm_session_withdrawal(host);
+        }
         status
     })
     .unwrap_or(Status::Internal as u32)
@@ -569,7 +618,9 @@ pub unsafe extern "C" fn kl_scoped_reconcile_window_session(
             return Status::InvalidArgument as u32;
         }
         unsafe { attempted.write(false) };
-        let live = hosts().get(host).and_then(|owner| owner.status(rendered.handle));
+        let live = hosts()
+            .get(host)
+            .and_then(|owner| owner.status(rendered.handle));
         if live.is_ok_and(|session| session.unlocked && session.epoch == rendered.epoch) {
             return Status::Ok as u32;
         }
@@ -608,19 +659,26 @@ type CandidateRelease = unsafe extern "C" fn(*mut c_void, u32) -> u32;
 /// context borrow that exact candidate synchronously for this call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_scoped_replace_selection(
-    previous: u64, candidate: u64, release: Option<CandidateRelease>,
-    context: *mut c_void, out_ticket: *mut u64,
+    previous: u64,
+    candidate: u64,
+    release: Option<CandidateRelease>,
+    context: *mut c_void,
+    out_ticket: *mut u64,
 ) -> u32 {
     if out_ticket.is_null() || candidate != 0 && release.is_none() {
         return Status::InvalidArgument as u32;
     }
     unsafe { out_ticket.write(0) };
     let revoked = kl_scoped_selection_revoke(previous);
-    let cleanup = if candidate == 0 { 0 } else {
+    let cleanup = if candidate == 0 {
+        0
+    } else {
         unsafe { kl_scoped_selection_finish(candidate, 0, release, context) }
     };
     let status = kl_scoped_withdrawal_outcome(revoked, cleanup, 0);
-    if status != 0 { return status; }
+    if status != 0 {
+        return status;
+    }
     unsafe { kl_scoped_selection_begin(out_ticket) }
 }
 
@@ -629,14 +687,27 @@ pub unsafe extern "C" fn kl_scoped_replace_selection(
 /// observation OK confirms withdrawal and permits forwarding its original error.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn kl_scoped_prepared_selection(
-    ticket: u64, prepared: bool, release: Option<CandidateRelease>, context: *mut c_void,
+    ticket: u64,
+    prepared: bool,
+    release: Option<CandidateRelease>,
+    context: *mut c_void,
 ) -> u32 {
     let result = if prepared {
-        guard(|| with_intent(ticket, |state| {
-            if state.source_ready && !state.finished { Ok(()) } else { Err(Status::StaleEpoch) }
-        }))
-    } else { 0 };
-    if prepared && result == 0 { return 0; }
+        guard(|| {
+            with_intent(ticket, |state| {
+                if state.source_ready && !state.finished {
+                    Ok(())
+                } else {
+                    Err(Status::StaleEpoch)
+                }
+            })
+        })
+    } else {
+        0
+    };
+    if prepared && result == 0 {
+        return 0;
+    }
     unsafe { kl_scoped_selection_finish(ticket, result, release, context) }
 }
 
@@ -692,9 +763,11 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
         };
         match with_intent(ticket, Intent::begin_activation) {
             Ok(()) => (),
-            Err(Status::StaleEpoch) => return finish_selection(ticket, Status::StaleEpoch as u32, |step| {
-                call(step, 0, false).err().unwrap_or(0)
-            }),
+            Err(Status::StaleEpoch) => {
+                return finish_selection(ticket, Status::StaleEpoch as u32, |step| {
+                    call(step, 0, false).err().unwrap_or(0)
+                });
+            }
             // A duplicate cannot run cleanup callbacks for the admitted activation.
             Err(status) => return status as u32,
         }
@@ -732,17 +805,19 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                 writable.set(can_write);
                 Ok(source)
             },
-            |host, source| std::future::ready((|| {
-                // Keep this exact intent alive across the owner-thread callback.
-                // A successful native reply alone cannot establish Core adoption.
-                let intent = intent_handle(ticket).map_err(|error| error as u32)?;
-                call(AccessStep::Publish, host, writable.get())?;
-                let state = intent.lock().map_err(|_| Status::Internal as u32)?;
-                if state.committed != Some((host, source)) {
-                    return Err(Status::StaleEpoch as u32);
-                }
-                Ok(Some(()))
-            })()),
+            |host, source| {
+                std::future::ready((|| {
+                    // Keep this exact intent alive across the owner-thread callback.
+                    // A successful native reply alone cannot establish Core adoption.
+                    let intent = intent_handle(ticket).map_err(|error| error as u32)?;
+                    call(AccessStep::Publish, host, writable.get())?;
+                    let state = intent.lock().map_err(|_| Status::Internal as u32)?;
+                    if state.committed != Some((host, source)) {
+                        return Err(Status::StaleEpoch as u32);
+                    }
+                    Ok(Some(()))
+                })())
+            },
             // The same finalizer also runs after publication or failed admission.
             |_| Ok(()),
         );

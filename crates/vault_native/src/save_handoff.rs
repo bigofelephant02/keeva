@@ -40,8 +40,11 @@ where
         let state = verify_revision(host, session, epoch, revision)?;
         // A save retry can arrive after the accepted edit lost its writer.
         // Check the original revision on both sides of the OS prompt.
-        let needs_grant = state.dirty && !state.can_save && state.read_only_reasons
-            .contains(&BridgeReadOnlyReason::WritePermissionRequired);
+        let needs_grant = state.dirty
+            && !state.can_save
+            && state
+                .read_only_reasons
+                .contains(&BridgeReadOnlyReason::WritePermissionRequired);
         let renew_once = || async {
             if !current().await {
                 return Err(Failure::Code("core_4"));
@@ -112,7 +115,13 @@ where
             return Err(Failure::Code("save_unconfirmed"));
         }
         // Recent names are optional metadata and cannot turn a saved vault into a retry.
-        let _ = crate::recent_vaults::refresh_bound_title(host, vault_application::SessionToken { handle: session, epoch });
+        let _ = crate::recent_vaults::refresh_bound_title(
+            host,
+            vault_application::SessionToken {
+                handle: session,
+                epoch,
+            },
+        );
         if !current().await {
             return Err(Failure::Code("core_4"));
         }
@@ -124,19 +133,27 @@ where
         Ok(saved)
     }
     .await;
-    let closed = if attempted_scope { close().await } else { Ok(true) };
+    let closed = if attempted_scope {
+        close().await
+    } else {
+        Ok(true)
+    };
     let current = current().await;
     let token = vault_application::SessionToken {
         handle: session,
         epoch,
     };
     let owner = crate::hosts().get(host);
-    if closed.is_err() && let Ok(owner) = &owner {
+    if closed.is_err()
+        && let Ok(owner) = &owner
+    {
         let _ = owner.observe_mutation(token, None, true);
     }
     // Keep a real conflict on the live session even if the UI dismissed its command.
-    if matches!(&result, Err(Failure::Save(BridgeSaveError::ExternalModification)))
-        && let Ok(owner) = &owner
+    if matches!(
+        &result,
+        Err(Failure::Save(BridgeSaveError::ExternalModification))
+    ) && let Ok(owner) = &owner
     {
         let _ = owner.record_save_conflict(token);
     }
@@ -185,7 +202,12 @@ enum Failure {
     Save(BridgeSaveError),
     Code(&'static str),
 }
-fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result<BridgeSessionWriteState, Failure> {
+fn verify_revision(
+    host: u64,
+    session: u64,
+    epoch: u64,
+    revision: u64,
+) -> Result<BridgeSessionWriteState, Failure> {
     let read_error = |error| {
         Failure::Code(match error {
             BridgeReadError::InvalidHandle
@@ -207,33 +229,63 @@ fn verify_revision(host: u64, session: u64, epoch: u64, revision: u64) -> Result
     Ok(state)
 }
 pub(crate) async fn renew_writer<S, SF, A, AF, C, CF, L, LF>(
-    selection: Option<String>, session: BridgeEditingSessionIdentity, revision: u64,
-    select: S, adopt: A, close: C, current: L,
+    selection: Option<String>,
+    session: BridgeEditingSessionIdentity,
+    revision: u64,
+    select: S,
+    adopt: A,
+    close: C,
+    current: L,
 ) -> Option<String>
 where
-    S: Fn(String) -> SF, SF: Future<Output = BridgeSaveGrantReply>,
-    A: Fn(String, BridgeEditingAuthorization) -> AF, AF: Future<Output = Option<String>>,
-    C: Fn(u64, bool) -> CF, CF: Future<Output = Option<String>>,
-    L: Fn() -> LF, LF: Future<Output = bool>,
+    S: Fn(String) -> SF,
+    SF: Future<Output = BridgeSaveGrantReply>,
+    A: Fn(String, BridgeEditingAuthorization) -> AF,
+    AF: Future<Output = Option<String>>,
+    C: Fn(u64, bool) -> CF,
+    CF: Future<Output = Option<String>>,
+    L: Fn() -> LF,
+    LF: Future<Output = bool>,
 {
     use BridgeEditingAuthorizationError as Error;
-    if selection.is_none() { return Some("unavailable".into()); }
+    if selection.is_none() {
+        return Some("unavailable".into());
+    }
     let observed = std::sync::Mutex::new(None);
     let remember = |failure: Option<String>| {
         let success = failure.is_none();
         if let Some(issue) = failure {
-            observed.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(issue);
+            observed
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert(issue);
         }
         success
     };
     let token = (session.host, session.session, session.epoch);
     let result = crate::unlock_handoff::selected_editing(
-        selection, Some(session), Some(revision),
-        |id| { let reply = select(id); async { let reply = reply.await; remember(reply.failure); reply.scope } },
-        |ticket, receipt| { let effect = adopt(ticket, receipt); async { remember(effect.await) } },
-        |registration, complete| { let effect = close(registration, complete); async { remember(effect.await) } },
+        selection,
+        Some(session),
+        Some(revision),
+        |id| {
+            let reply = select(id);
+            async {
+                let reply = reply.await;
+                remember(reply.failure);
+                reply.scope
+            }
+        },
+        |ticket, receipt| {
+            let effect = adopt(ticket, receipt);
+            async { remember(effect.await) }
+        },
+        |registration, complete| {
+            let effect = close(registration, complete);
+            async { remember(effect.await) }
+        },
         &current,
-    ).await;
+    )
+    .await;
     let issue = observed.into_inner().unwrap_or_else(|e| e.into_inner());
     let failure = match result {
         Err(Error::CommitUncertain | Error::Internal) => Some("core_15".into()),
@@ -255,7 +307,10 @@ where
         }
         Some(BridgeWorkspaceGrantError::ExternalModification) => {
             if let Ok(host) = crate::hosts().get(token.0) {
-                let _ = host.record_save_conflict(vault_application::SessionToken { handle: token.1, epoch: token.2 });
+                let _ = host.record_save_conflict(vault_application::SessionToken {
+                    handle: token.1,
+                    epoch: token.2,
+                });
             }
         }
         _ => {}
@@ -319,8 +374,14 @@ mod tests {
     use super::*;
     #[test]
     fn renewal_distinguishes_an_uncertain_grant_from_a_cancelled_prompt() {
-        assert!(matches!(renewal_outcome(Some("core_15"), true), Err(Failure::Code("save_grant_unconfirmed"))));
-        assert!(matches!(renewal_outcome(Some("cancelled"), true), Err(Failure::Code("save_authorization"))));
+        assert!(matches!(
+            renewal_outcome(Some("core_15"), true),
+            Err(Failure::Code("save_grant_unconfirmed"))
+        ));
+        assert!(matches!(
+            renewal_outcome(Some("cancelled"), true),
+            Err(Failure::Code("save_authorization"))
+        ));
         assert!(renewal_outcome(None, true).is_ok());
         assert!(renewal_outcome(None, false).is_err());
     }
@@ -348,7 +409,10 @@ mod tests {
         assert!(renewable("grant_missing"));
         assert!(matches!(scope_failure("core_10"), Failure::Code("core_10")));
         assert!(matches!(scope_failure("core_14"), Failure::Code("core_14")));
-        assert!(matches!(scope_failure("core_15"), Failure::Code("save_unconfirmed")));
+        assert!(matches!(
+            scope_failure("core_15"),
+            Failure::Code("save_unconfirmed")
+        ));
     }
 }
 
@@ -381,22 +445,28 @@ where
         return Ok(Outcome::Cancelled);
     }
     let live_revision = || {
-        crate::hosts().get(host)?.session_revision(vault_application::SessionToken {
-            handle: session,
-            epoch,
-        })
+        crate::hosts()
+            .get(host)?
+            .session_revision(vault_application::SessionToken {
+                handle: session,
+                epoch,
+            })
     };
     let state = match query_session_write_state(host, session, epoch) {
         Ok(state) if state.revision == revision => state,
         Ok(_) => return Err(BridgeReadError::Conflict),
-        Err(BridgeReadError::InvalidHandle | BridgeReadError::Locked |
-            BridgeReadError::StaleEpoch) => return Ok(Outcome::Cancelled),
+        Err(
+            BridgeReadError::InvalidHandle | BridgeReadError::Locked | BridgeReadError::StaleEpoch,
+        ) => return Ok(Outcome::Cancelled),
         Err(error) => return Err(error),
     };
     if expected.is_some_and(|expected| expected != revision) {
         return Err(BridgeReadError::Conflict);
     }
-    if state.needs_recovery || recovery_can_renew.is_some_and(|can_renew| !state.dirty || !(state.can_save || can_renew)) {
+    if state.needs_recovery
+        || recovery_can_renew
+            .is_some_and(|can_renew| !state.dirty || !(state.can_save || can_renew))
+    {
         return Err(BridgeReadError::RecoveryRequired);
     }
     if !state.dirty {
@@ -411,8 +481,11 @@ where
     }
     match live_revision() {
         Ok(_) => (),
-        Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::Locked |
-            vault_domain::CoreError::StaleEpoch) => return Ok(Outcome::Cancelled),
+        Err(
+            vault_domain::CoreError::InvalidHandle
+            | vault_domain::CoreError::Locked
+            | vault_domain::CoreError::StaleEpoch,
+        ) => return Ok(Outcome::Cancelled),
         Err(error) => return Err(error.into()),
     }
     if outcome == Outcome::Failed && session_save_conflicted(host, session, epoch)? {
@@ -522,13 +595,18 @@ where
                 attempted.store(true, Ordering::Relaxed);
                 open(ticket).await
             }
-            _ => BridgeSaveScopeReply { request: None, failure: Some("core_4".into()) },
+            _ => BridgeSaveScopeReply {
+                request: None,
+                failure: Some("core_4".into()),
+            },
         }
     };
     let opened = crate::attachment_handoff::prepare_write_scope(scope, open_current, current).await;
     let state = match (opened.request, opened.failure) {
         (Some(request), None) => query_save_state(request).map_err(|error| match error {
-            BridgeSaveError::CommitUncertain | BridgeSaveError::RecoveryRequired => Error::Uncertain,
+            BridgeSaveError::CommitUncertain | BridgeSaveError::RecoveryRequired => {
+                Error::Uncertain
+            }
             BridgeSaveError::ExternalModification => Error::ExternalModification,
             _ => Error::StateUnavailable,
         }),
@@ -537,7 +615,9 @@ where
         _ => Err(Error::StateUnavailable),
     };
     if attempted.load(Ordering::Relaxed) && !close(ticket).await {
-        if crate::attachment_handoff::defer_close(scope, Box::new(move || Box::pin(close(ticket)))).is_err() {
+        if crate::attachment_handoff::defer_close(scope, Box::new(move || Box::pin(close(ticket))))
+            .is_err()
+        {
             let _ = observe_session_mutation(scope.host, scope.session, scope.epoch, None, true);
             return Err(Error::AuthorizationUnconfirmed);
         }

@@ -502,7 +502,12 @@ fn scoped_structural_history_rejects_revision_changed_during_scope_cleanup() {
         },
         move || {
             c.host
-                .edit_title(c.token, c.binding, &targets.entry_primary, "synthetic changed")
+                .edit_title(
+                    c.token,
+                    c.binding,
+                    &targets.entry_primary,
+                    "synthetic changed",
+                )
                 .unwrap();
             Box::pin(std::future::ready(true))
         },
@@ -597,7 +602,9 @@ fn verified_structural_commits_survive_transport_failure_and_same_revision_retry
 fn invalid_permanent_entry_delete_refuses_backup_before_mutation() {
     use crate::api::{BridgeEntryMutation, BridgeEntryMutationKind, mutate_entries};
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let (bytes, targets) = seed();
     let f = Fixture::new(&bytes);
     f.reset_mask();
@@ -619,7 +626,9 @@ fn invalid_permanent_entry_delete_refuses_backup_before_mutation() {
 
 #[test]
 fn a_second_clear_of_the_recycle_bin_borrows_no_backup_or_recovery_scope() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let (bytes, _) = seed();
     let f = Fixture::new(&bytes);
     let clear = |revision| crate::api::empty_recycle_bin(f.request(), revision, policy());
@@ -628,20 +637,33 @@ fn a_second_clear_of_the_recycle_bin_borrows_no_backup_or_recovery_scope() {
     let saved = f.bytes();
     f.reset_mask();
 
-    assert!(matches!(clear(accepted.revision), Err(BridgeSaveError::InvalidArgument)));
+    assert!(matches!(
+        clear(accepted.revision),
+        Err(BridgeSaveError::InvalidArgument)
+    ));
     assert_eq!(f.requested_mask(), 0);
     assert!(f.bytes() == saved);
-    assert_eq!(crate::api::query_save_state(f.request()).unwrap().revision, accepted.revision);
+    assert_eq!(
+        crate::api::query_save_state(f.request()).unwrap().revision,
+        accepted.revision
+    );
 }
 
 #[test]
 fn typed_history_mutation_refuses_recycled_entries_without_backup_or_candidate() {
-    use crate::api::{BridgeEntryContentMutation, BridgeEntryContentMutationKind, mutate_entry_content};
+    use crate::api::{
+        BridgeEntryContentMutation, BridgeEntryContentMutationKind, mutate_entry_content,
+    };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let (bytes, targets) = seed();
     let f = Fixture::new(&bytes);
-    for kind in [BridgeEntryContentMutationKind::RestoreHistory, BridgeEntryContentMutationKind::DeleteHistory] {
+    for kind in [
+        BridgeEntryContentMutationKind::RestoreHistory,
+        BridgeEntryContentMutationKind::DeleteHistory,
+    ] {
         f.reset_mask();
         let result = mutate_entry_content(
             f.request(),
@@ -658,14 +680,21 @@ fn typed_history_mutation_refuses_recycled_entries_without_backup_or_candidate()
         assert_eq!(f.requested_mask(), 0);
         assert!(f.bytes() == bytes);
     }
-    assert_eq!(crate::api::query_save_state(f.request()).unwrap().revision, 0);
+    assert_eq!(
+        crate::api::query_save_state(f.request()).unwrap().revision,
+        0
+    );
 }
 
 #[test]
 fn pending_save_routes_external_conflict_without_attempting_to_write() {
-    use crate::api::{BridgeEditingSessionIdentity, BridgeSubmittedSaveResult, finish_submitted_save};
+    use crate::api::{
+        BridgeEditingSessionIdentity, BridgeSubmittedSaveResult, finish_submitted_save,
+    };
 
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
+    let _gate = crate::ABI_TEST_GATE
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let (bytes, targets) = seed();
     let f = Fixture::new(&bytes);
     let revision = stage(&f, &targets, "entry_move");
@@ -680,19 +709,24 @@ fn pending_save_routes_external_conflict_without_attempting_to_write() {
         true,
         Some(revision),
         None,
-        |state| Box::pin(async move {
-            assert!(state.dirty);
-            true
-        }),
+        |state| {
+            Box::pin(async move {
+                assert!(state.dirty);
+                true
+            })
+        },
         |_| panic!("a recorded conflict must not retry the save"),
         || Box::pin(async { true }),
         || Box::pin(async { true }),
-    )).unwrap();
+    ))
+    .unwrap();
     assert!(matches!(result, BridgeSubmittedSaveResult::Cancelled));
     assert!(f.bytes() == bytes);
-    assert_eq!(context.host.session_revision(context.token).unwrap(), revision);
+    assert_eq!(
+        context.host.session_revision(context.token).unwrap(),
+        revision
+    );
 }
-
 
 #[test]
 fn initially_clean_confirmation_cannot_fall_back_to_saving_an_interleaved_candidate() {

@@ -550,17 +550,37 @@ fn ordinary_unlock_withdraws_writer_revoked_while_closing_the_attempt() {
     let writer = std::cell::Cell::new(None);
     let withdrawn = std::cell::Cell::new(false);
     let result = futures::executor::block_on(crate::unlock_handoff::run(
-        owner, source, true, true, Some(attempt), None,
-        || std::future::ready(crate::api::BridgeUnlockAuthentication {
-            unlock: Some(crate::api::unlock_vault(owner, source, PASSWORD.into(), true, attempt).unwrap()),
-            recovery: None,
-        }),
+        owner,
+        source,
+        true,
+        true,
+        Some(attempt),
+        None,
+        || {
+            std::future::ready(crate::api::BridgeUnlockAuthentication {
+                unlock: Some(
+                    crate::api::unlock_vault(owner, source, PASSWORD.into(), true, attempt)
+                        .unwrap(),
+                ),
+                recovery: None,
+            })
+        },
         |unlock| async move {
             crate::unlock_handoff::editing(
-                owner, source, registration, unlock.session_handle, unlock.epoch,
-                Some(0), None, None, |_| std::future::ready(true), |_| std::future::ready(true),
+                owner,
+                source,
+                registration,
+                unlock.session_handle,
+                unlock.epoch,
+                Some(0),
+                None,
+                None,
+                |_| std::future::ready(true),
+                |_| std::future::ready(true),
                 || std::future::ready(true),
-            ).await.ok()
+            )
+            .await
+            .ok()
         },
         |value, _| {
             writer.set(value.writer.zip(value.authority));
@@ -573,13 +593,19 @@ fn ordinary_unlock_withdraws_writer_revoked_while_closing_the_attempt() {
         || {
             let (writer, authority) = writer.get().unwrap();
             let context = context(owner, writer).unwrap();
-            context.host.save_revoke_authority(context.binding, authority).unwrap();
+            context
+                .host
+                .save_revoke_authority(context.binding, authority)
+                .unwrap();
             assert_eq!(context.host.session_revision(context.token).unwrap(), 0);
             std::future::ready(crate::api::close_unlock_attempt(owner, source, attempt).is_ok())
         },
         || std::future::ready(true),
     ));
-    assert!(matches!(result, Err(crate::api::BridgeReadError::StaleEpoch)));
+    assert!(matches!(
+        result,
+        Err(crate::api::BridgeReadError::StaleEpoch)
+    ));
     assert!(withdrawn.get());
     assert!(context(owner, writer.get().unwrap().0).is_err());
     f.close();
@@ -606,13 +632,17 @@ fn editing_handoff_rejects_authority_revoked_by_the_final_platform_callback() {
         |_| std::future::ready(true),
         |value| {
             let context = context(owner, value.writer).unwrap();
-            host.save_revoke_authority(context.binding, value.authority).unwrap();
+            host.save_revoke_authority(context.binding, value.authority)
+                .unwrap();
             writer.set(Some(value.writer));
             std::future::ready(true)
         },
         || std::future::ready(true),
     ));
-    assert!(matches!(result, Err(BridgeEditingAuthorizationError::StaleEpoch)));
+    assert!(matches!(
+        result,
+        Err(BridgeEditingAuthorizationError::StaleEpoch)
+    ));
     assert!(context(owner, writer.get().unwrap()).is_err());
     assert_eq!(host.session_revision(f.token).unwrap(), 0);
     f.close();

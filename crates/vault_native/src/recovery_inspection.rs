@@ -1,6 +1,9 @@
 use crate::{
     Status,
-    api::{BridgeRecoveryDisposition as Disposition, BridgeRecoveryState, BridgeRecoveryStateError as Error},
+    api::{
+        BridgeRecoveryDisposition as Disposition, BridgeRecoveryState,
+        BridgeRecoveryStateError as Error,
+    },
     recovery_directory::ScopedSourceIdentity,
 };
 use vault_application::{
@@ -54,7 +57,8 @@ pub(crate) fn query(
 ) -> Result<BridgeRecoveryState, Error> {
     let read = || {
         check_scope()?;
-        let observed = host.with_source_snapshot(scope.source, scope.epoch, scope.generation, inspect)?;
+        let observed =
+            host.with_source_snapshot(scope.source, scope.epoch, scope.generation, inspect)?;
         check_scope()?;
         Ok(BridgeRecoveryState {
             host: scope.owner,
@@ -92,7 +96,8 @@ mod tests {
         let host = vault_application::CoreHost::default();
         let source = host.source_create().unwrap();
         let read = host.source_read_begin(source).unwrap();
-        host.source_read_publish(read, b"synthetic snapshot").unwrap();
+        host.source_read_publish(read, b"synthetic snapshot")
+            .unwrap();
         let state = host.host_snapshot().unwrap();
         let scope = ScopedSourceIdentity {
             owner: 1,
@@ -102,13 +107,22 @@ mod tests {
             generation: state.generation,
         };
         let active = Cell::new(true);
-        let result = query(&host, scope, || {
-            if active.get() { Ok(()) } else { Err(Status::StaleEpoch) }
-        }, |observed| {
-            assert_eq!(observed, b"synthetic snapshot");
-            active.set(false);
-            Ok(Disposition::AlreadySaved)
-        });
+        let result = query(
+            &host,
+            scope,
+            || {
+                if active.get() {
+                    Ok(())
+                } else {
+                    Err(Status::StaleEpoch)
+                }
+            },
+            |observed| {
+                assert_eq!(observed, b"synthetic snapshot");
+                active.set(false);
+                Ok(Disposition::AlreadySaved)
+            },
+        );
         assert!(matches!(result, Err(Error::StaleEpoch)));
     }
 }

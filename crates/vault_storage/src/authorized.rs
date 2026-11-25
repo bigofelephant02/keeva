@@ -82,7 +82,10 @@ impl AuthorizedFileProvider<'_> {
         self.inner.recover(name)
     }
 
-    pub fn read_with_pending_transaction(&self, name: &str) -> Result<EncryptedSnapshot, StorageError> {
+    pub fn read_with_pending_transaction(
+        &self,
+        name: &str,
+    ) -> Result<EncryptedSnapshot, StorageError> {
         self.inner.read_snapshot_checked(name, true, |_, _| Ok(()))
     }
 

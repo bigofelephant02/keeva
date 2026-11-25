@@ -191,8 +191,11 @@ pub(super) fn validate_removal(
         }
         id
     } else {
-        database.entry(keepass::db::EntryId::from_uuid(uuid))
-            .ok_or(CoreError::NotFound)?.parent().id()
+        database
+            .entry(keepass::db::EntryId::from_uuid(uuid))
+            .ok_or(CoreError::NotFound)?
+            .parent()
+            .id()
     };
     let recycled = is_recycled(database, group);
     if target.permanent {
@@ -249,7 +252,11 @@ pub(super) fn apply(
                 M::TrashEntry { .. } => ensure_bin(database)?,
                 M::RestoreEntry { id, destination } => restore_destination(
                     database,
-                    vault_domain::RecycleRestore { id, group: false, destination },
+                    vault_domain::RecycleRestore {
+                        id,
+                        group: false,
+                        destination,
+                    },
                 )?,
                 M::DeleteEntry { .. } => {
                     if !database.delete_entry_permanently(id) {
@@ -271,7 +278,11 @@ pub(super) fn apply(
                 M::TrashGroup { .. } => ensure_bin(database)?,
                 M::RestoreGroup { id, destination } => restore_destination(
                     database,
-                    vault_domain::RecycleRestore { id, group: true, destination },
+                    vault_domain::RecycleRestore {
+                        id,
+                        group: true,
+                        destination,
+                    },
                 )?,
                 M::DeleteGroup { .. } => {
                     if !database.delete_group_permanently(id) {
@@ -688,7 +699,10 @@ mod tests {
             .is_err()
         );
         let empty = changed(&trashed, M::EmptyRecycleBin);
-        assert_eq!(clearable_entry_count(&empty.database), Err(CoreError::InvalidArgument));
+        assert_eq!(
+            clearable_entry_count(&empty.database),
+            Err(CoreError::InvalidArgument)
+        );
         assert!(empty.selected_entry(&id).is_err());
         assert_eq!(empty.database.iter_all_groups().count(), 2);
         assert_eq!(empty.database.deleted_objects.len(), 3);

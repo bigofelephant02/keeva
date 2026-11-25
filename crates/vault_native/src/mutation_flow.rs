@@ -1,12 +1,12 @@
 //! Accepted mutation receipts and retry admission outlive UI presentation state.
 use crate::api::{
     BridgeAttachmentRetirementScope, BridgeCredentialMutation, BridgeEditorBaseError,
-    BridgeEntryContentMutation, BridgeEntryContentMutationKind, BridgeInputCheck,
-    BridgeEntryMutation, BridgeGroupMutation, BridgeMutationExecution,
-    BridgeMutationRetryAction as Action, BridgeReadError, BridgeRecycleActionPlan, BridgeSafeSavePolicy,
-    BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply, BridgeSaveState,
-    BridgeStructuralHistoryMutation, BridgeVaultMetadataMutation, BridgeVaultSettingsUpdate,
-    BridgeWorkspaceMutation,
+    BridgeEntryContentMutation, BridgeEntryContentMutationKind, BridgeEntryMutation,
+    BridgeGroupMutation, BridgeInputCheck, BridgeMutationExecution,
+    BridgeMutationRetryAction as Action, BridgeReadError, BridgeRecycleActionPlan,
+    BridgeSafeSavePolicy, BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply,
+    BridgeSaveState, BridgeStructuralHistoryMutation, BridgeVaultMetadataMutation,
+    BridgeVaultSettingsUpdate, BridgeWorkspaceMutation,
 };
 use std::{
     future::Future,
@@ -212,7 +212,9 @@ fn validate_group_name_edit(
     name: &str,
 ) -> Result<u64, SubmissionFailure> {
     let validate = || {
-        crate::hosts().get(owner)?.validate_group_name_edit(token, revision, target, name)
+        crate::hosts()
+            .get(owner)?
+            .validate_group_name_edit(token, revision, target, name)
     };
     validate().map_err(|error| match error {
         vault_domain::CoreError::Conflict => SubmissionFailure::Scope("group_edit_reopen".into()),
@@ -235,9 +237,8 @@ impl WorkspaceMutation {
             handle: scope.session,
             epoch: scope.epoch,
         };
-        let save_error = |status: crate::Status| {
-            Error::Save(crate::api::save_error_from_code(status as u32))
-        };
+        let save_error =
+            |status: crate::Status| Error::Save(crate::api::save_error_from_code(status as u32));
         if let Self::Recycle(plan) = &self {
             crate::api::revalidate_recycle_plan(plan).map_err(Error::Save)?;
         }
@@ -255,7 +256,11 @@ impl WorkspaceMutation {
                 }
                 VaultMutation::RenameGroup { id, name } => {
                     revision = Some(validate_group_name_edit(
-                        scope.host, token, revision, Some(id), name,
+                        scope.host,
+                        token,
+                        revision,
+                        Some(id),
+                        name,
                     )?);
                 }
                 VaultMutation::MoveGroup { id, parent } => moves.push(vault_domain::MoveTarget {
@@ -272,11 +277,13 @@ impl WorkspaceMutation {
                 for mutation in entry_operations(entries).map_err(save_error)? {
                     match mutation {
                         VaultMutation::CopyEntry { id } => copies.push(id),
-                        VaultMutation::MoveEntry { id, group } => moves.push(vault_domain::MoveTarget {
-                            id,
-                            destination: group,
-                            group: false,
-                        }),
+                        VaultMutation::MoveEntry { id, group } => {
+                            moves.push(vault_domain::MoveTarget {
+                                id,
+                                destination: group,
+                                group: false,
+                            })
+                        }
                         mutation => {
                             removals.extend(mutation.recycle_removal());
                             restores.extend(mutation.recycle_restore());
@@ -285,11 +292,16 @@ impl WorkspaceMutation {
                     }
                 }
             }
-            Self::Content(content) if content.kind == BridgeEntryContentMutationKind::RemoveAttachment => {
+            Self::Content(content)
+                if content.kind == BridgeEntryContentMutationKind::RemoveAttachment =>
+            {
                 let name = attachment_removal_name(content).map_err(save_error)?;
                 let validate = || {
                     crate::hosts().get(scope.host)?.validate_attachment_removal(
-                        token, revision, &content.id, name,
+                        token,
+                        revision,
+                        &content.id,
+                        name,
                     )
                 };
                 revision = Some(validate().map_err(|error| save_error(error.into()))?);
@@ -298,13 +310,17 @@ impl WorkspaceMutation {
         }
         if !copies.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_entry_copy_targets(token, revision, &copies)
+                crate::hosts()
+                    .get(scope.host)?
+                    .validate_entry_copy_targets(token, revision, &copies)
             };
             revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         if !moves.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_move_targets(token, revision, &moves)
+                crate::hosts()
+                    .get(scope.host)?
+                    .validate_move_targets(token, revision, &moves)
             };
             revision = Some(validate().map_err(|error| match error {
                 vault_domain::CoreError::Conflict => Error::Scope("move_reselect".into()),
@@ -313,19 +329,25 @@ impl WorkspaceMutation {
         }
         if !removals.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_recycle_removals(token, revision, &removals)
+                crate::hosts()
+                    .get(scope.host)?
+                    .validate_recycle_removals(token, revision, &removals)
             };
             revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         if !restores.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_recycle_restores(token, revision, &restores)
+                crate::hosts()
+                    .get(scope.host)?
+                    .validate_recycle_restores(token, revision, &restores)
             };
             revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
         if !tag_edits.is_empty() {
             let validate = || {
-                crate::hosts().get(scope.host)?.validate_tag_edits(token, revision, &tag_edits)
+                crate::hosts()
+                    .get(scope.host)?
+                    .validate_tag_edits(token, revision, &tag_edits)
             };
             revision = Some(validate().map_err(|error| save_error(error.into()))?);
         }
@@ -333,15 +355,15 @@ impl WorkspaceMutation {
             return Ok((self, revision));
         };
         let revision = revision.ok_or(Error::Save(BridgeSaveError::InvalidArgument))?;
-        let plan = crate::vault_settings::plan(scope, revision, &update.input).map_err(|error| {
-            match error {
+        let plan = crate::vault_settings::plan(scope, revision, &update.input).map_err(
+            |error| match error {
                 BridgeReadError::Conflict => Error::Save(BridgeSaveError::Conflict),
-                BridgeReadError::InvalidHandle | BridgeReadError::Locked | BridgeReadError::StaleEpoch => {
-                    Error::Save(BridgeSaveError::StaleEpoch)
-                }
+                BridgeReadError::InvalidHandle
+                | BridgeReadError::Locked
+                | BridgeReadError::StaleEpoch => Error::Save(BridgeSaveError::StaleEpoch),
                 _ => Error::Scope("vault_settings_unavailable".into()),
-            }
-        })?;
+            },
+        )?;
         match plan {
             Plan::Invalid => Err(Error::Scope("vault_settings_invalid".into())),
             Plan::Unchanged => Err(Error::Scope("vault_settings_unchanged".into())),
@@ -364,19 +386,32 @@ impl WorkspaceMutation {
             Self::Recycle(plan) => (plan.host, plan.session, plan.epoch, plan.revision),
             Self::Structural(history) => {
                 let request = history.expected.scope;
-                (request.host_handle, request.session_handle, request.epoch, history.expected.revision)
+                (
+                    request.host_handle,
+                    request.session_handle,
+                    request.epoch,
+                    history.expected.revision,
+                )
             }
             Self::Credential(credential) => {
-                if vault_domain::input_policy::validate_new_password(credential.password.len()).is_err() {
+                if vault_domain::input_policy::validate_new_password(credential.password.len())
+                    .is_err()
+                {
                     return Err(Error::Scope("master_password_required".into()));
                 }
-                return crate::api::validate_editor_base_revision(&credential.expected, scope.epoch, supplied)
-                    .map(Some)
-                    .map_err(|error| match error {
-                        BridgeEditorBaseError::Stale => Error::Save(BridgeSaveError::StaleEpoch),
-                        BridgeEditorBaseError::Dirty => Error::Scope("dirty".into()),
-                        BridgeEditorBaseError::RevisionChanged => Error::Save(BridgeSaveError::Conflict),
-                    });
+                return crate::api::validate_editor_base_revision(
+                    &credential.expected,
+                    scope.epoch,
+                    supplied,
+                )
+                .map(Some)
+                .map_err(|error| match error {
+                    BridgeEditorBaseError::Stale => Error::Save(BridgeSaveError::StaleEpoch),
+                    BridgeEditorBaseError::Dirty => Error::Scope("dirty".into()),
+                    BridgeEditorBaseError::RevisionChanged => {
+                        Error::Save(BridgeSaveError::Conflict)
+                    }
+                });
             }
             _ => return Ok(supplied),
         };
@@ -393,7 +428,9 @@ impl WorkspaceMutation {
         match self {
             Self::Entries(entries) => entry_high_risk(entries),
             Self::Group(group) => group.kind == crate::api::BridgeGroupMutationKind::Delete,
-            Self::Recycle(_) | Self::Metadata(_) | Self::Structural(_) | Self::Credential(_) => true,
+            Self::Recycle(_) | Self::Metadata(_) | Self::Structural(_) | Self::Credential(_) => {
+                true
+            }
             _ => false,
         }
     }
@@ -412,10 +449,15 @@ impl WorkspaceMutation {
             Self::Metadata(metadata) => mutate_metadata(request, revision, metadata, policy),
             Self::VaultSettings(_) => Err(BridgeSaveError::InvalidArgument),
             Self::Recycle(plan) => apply_recycle_action(request, plan, policy),
-            Self::Structural(history) =>
-                execute_structural_history(request, &history.expected, history.direction, policy),
-            Self::Credential(mut credential) =>
-                change_master_password(request, revision, std::mem::take(&mut credential.password), policy),
+            Self::Structural(history) => {
+                execute_structural_history(request, &history.expected, history.direction, policy)
+            }
+            Self::Credential(mut credential) => change_master_password(
+                request,
+                revision,
+                std::mem::take(&mut credential.password),
+                policy,
+            ),
         }
     }
 }
@@ -431,7 +473,10 @@ pub(crate) async fn with_write_scope<O, OF, P, PF, C, CF>(
     open: O,
     policy: P,
     current: C,
-    apply: impl FnOnce(BridgeSafeSaveRequest, BridgeSafeSavePolicy) -> Result<BridgeSaveState, BridgeSaveError>,
+    apply: impl FnOnce(
+        BridgeSafeSaveRequest,
+        BridgeSafeSavePolicy,
+    ) -> Result<BridgeSaveState, BridgeSaveError>,
 ) -> Result<BridgeSaveState, SubmissionFailure>
 where
     O: Fn() -> OF,
@@ -452,12 +497,20 @@ where
         let failure = match revision {
             Ok(revision) if revision == expected_revision => return open().await,
             Ok(_) => "core_10",
-            Err(vault_domain::CoreError::InvalidHandle | vault_domain::CoreError::Locked | vault_domain::CoreError::StaleEpoch) => "core_4",
+            Err(
+                vault_domain::CoreError::InvalidHandle
+                | vault_domain::CoreError::Locked
+                | vault_domain::CoreError::StaleEpoch,
+            ) => "core_4",
             Err(_) => "save_scope_unavailable",
         };
-        BridgeSaveScopeReply { request: None, failure: Some(failure.into()) }
+        BridgeSaveScopeReply {
+            request: None,
+            failure: Some(failure.into()),
+        }
     };
-    let opened = crate::attachment_handoff::prepare_write_scope(scope, open_current, &current).await;
+    let opened =
+        crate::attachment_handoff::prepare_write_scope(scope, open_current, &current).await;
     if let Some(code) = opened.failure {
         return Err(Error::Scope(if crate::save_handoff::revoked(&code) {
             "core_4".into()
@@ -491,20 +544,31 @@ where
     CF: Future<Output = bool>,
 {
     let (host, session, epoch) = (target.host, target.session, target.epoch);
-    let scope = BridgeAttachmentRetirementScope { host, session, epoch };
-    let result = with_write_scope(scope, target.revision, open, policy, current, |request, policy| {
-        let mutation = BridgeEntryContentMutation {
-            kind: if target.deleting {
-                BridgeEntryContentMutationKind::DeleteHistory
-            } else {
-                BridgeEntryContentMutationKind::RestoreHistory
-            },
-            id: target.entry_id.clone(),
-            index: Some(target.index),
-            name: None,
-        };
-        crate::api::mutate_entry_content(request, target.revision, mutation, policy)
-    })
+    let scope = BridgeAttachmentRetirementScope {
+        host,
+        session,
+        epoch,
+    };
+    let result = with_write_scope(
+        scope,
+        target.revision,
+        open,
+        policy,
+        current,
+        |request, policy| {
+            let mutation = BridgeEntryContentMutation {
+                kind: if target.deleting {
+                    BridgeEntryContentMutationKind::DeleteHistory
+                } else {
+                    BridgeEntryContentMutationKind::RestoreHistory
+                },
+                id: target.entry_id.clone(),
+                index: Some(target.index),
+                name: None,
+            };
+            crate::api::mutate_entry_content(request, target.revision, mutation, policy)
+        },
+    )
     .await
     .map_err(|error| match error {
         SubmissionFailure::Scope(code) => code,
@@ -573,18 +637,19 @@ impl Receipt {
     }
     pub(crate) fn failure(&self, code: &str) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if code == "save_grant_unconfirmed" || state.revision.is_none()
-            && matches!(
-                code,
-                "core_14"
-                    | "core_15"
-                    | "core_255"
-                    | "mutation_unconfirmed"
-                    | "workspace_unconfirmed"
-                    | "credential_unconfirmed"
-                    | "bridge_unavailable"
-                    | "unknown"
-            )
+        if code == "save_grant_unconfirmed"
+            || state.revision.is_none()
+                && matches!(
+                    code,
+                    "core_14"
+                        | "core_15"
+                        | "core_255"
+                        | "mutation_unconfirmed"
+                        | "workspace_unconfirmed"
+                        | "credential_unconfirmed"
+                        | "bridge_unavailable"
+                        | "unknown"
+                )
         {
             state.blocked = true;
         }
@@ -830,7 +895,8 @@ mod tests {
     #[test]
     fn retry_stops_before_reentering_an_unconfirmed_grant() {
         use crate::api::{
-            BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome, BridgeSaveFailureContext,
+            BridgeConfirmedMutationAttempt, BridgeConfirmedMutationOutcome,
+            BridgeSaveFailureContext,
         };
         use futures::executor::block_on;
         use std::{cell::Cell, future::ready};
@@ -907,7 +973,9 @@ mod tests {
         assert!(matches!(receipt.action(true), Action::PersistAccepted));
         assert!(!run(retire));
         assert!(matches!(receipt.action(true), Action::RequireConfirmation));
-        assert!(!run(|_| panic!("unconfirmed withdrawal must block another write")));
+        assert!(!run(|_| panic!(
+            "unconfirmed withdrawal must block another write"
+        )));
         assert_eq!(receipt.revision(), Some(7));
     }
 
@@ -938,7 +1006,9 @@ mod tests {
         assert!(!block_on(receipt.run(
             true,
             None,
-            || -> Ready<BridgeMutationExecution> { panic!("the accepted mutation cannot be replayed") },
+            || -> Ready<BridgeMutationExecution> {
+                panic!("the accepted mutation cannot be replayed")
+            },
             |_| -> Ready<Option<String>> { panic!("the conflicting receipt cannot be retried") },
             |_| -> Ready<()> { panic!("nothing can be published") },
             || ready(true),

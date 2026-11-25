@@ -367,9 +367,9 @@ pub mod editing_authorization;
 pub(crate) mod plan_budget;
 mod recovery;
 mod workflow;
-use recovery::RecoveryTarget;
 #[cfg(feature = "local-write")]
 pub use recovery::RecoveryResume;
+use recovery::RecoveryTarget;
 pub use recovery::{
     MAX_RECOVERY_CIPHERTEXT, RecoveryBlob, RecoveryDisposition, RecoveryDraft, RecoveryId,
     RecoveryPublication, RecoveryRead, RecoveryStore,

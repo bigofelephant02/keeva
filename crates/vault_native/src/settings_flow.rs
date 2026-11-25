@@ -3,9 +3,9 @@ use crate::api::{
     BridgeBackupLocation as Location, BridgeBackupLocationReply as Reply,
     BridgeBackupLocationResult as Outcome, BridgeBackupLocationWarning as Warning,
 };
+use crate::backup_location::SelectionState;
 use std::future::Future;
 use std::sync::{Mutex, Weak};
-use crate::backup_location::SelectionState;
 
 use crate::api::{BridgeAppPreferences, BridgePreferenceWriteIdentity, BridgeReadError};
 
@@ -36,12 +36,18 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
         return Err(BridgeReadError::InvalidArgument);
     }
     let retired = {
-        let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-        let matches = window.as_ref().is_some_and(|window| window.presentation == presentation);
+        let mut window = PREFERENCE_WINDOW
+            .lock()
+            .map_err(|_| BridgeReadError::Internal)?;
+        let matches = window
+            .as_ref()
+            .is_some_and(|window| window.presentation == presentation);
         if visible == matches {
             return Ok(());
         }
-        if let Some(write) = window.as_ref().and_then(|window| window.backup_location.as_ref())
+        if let Some(write) = window
+            .as_ref()
+            .and_then(|window| window.backup_location.as_ref())
             && let Some(ticket) = write.ticket
             && let Some(selection) = write.selection.upgrade()
         {
@@ -75,9 +81,14 @@ pub(crate) fn with_live_window<T>(
     action: impl FnOnce() -> Result<T, crate::api::BridgeQuickUnlockError>,
 ) -> Result<T, crate::api::BridgeQuickUnlockError> {
     use crate::api::BridgeQuickUnlockError as Error;
-    let Some(presentation) = presentation else { return action(); };
+    let Some(presentation) = presentation else {
+        return action();
+    };
     let window = PREFERENCE_WINDOW.lock().map_err(|_| Error::Internal)?;
-    if !window.as_ref().is_some_and(|window| window.presentation == presentation) {
+    if !window
+        .as_ref()
+        .is_some_and(|window| window.presentation == presentation)
+    {
         return Err(Error::Cancelled);
     }
     action()
@@ -94,12 +105,15 @@ pub(crate) fn begin_backup_location_write(
         return Err(Status::InvalidArgument);
     }
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
-    let current = window.as_mut().filter(|window| window.presentation == presentation)
+    let current = window
+        .as_mut()
+        .filter(|window| window.presentation == presentation)
         .ok_or(Status::StaleEpoch)?;
     if current.pending.as_ref().is_some_and(|write| write.active)
-        || current.backup_location.as_ref().is_some_and(|write| {
-            write.id == operation || write.ticket.is_some()
-        })
+        || current
+            .backup_location
+            .as_ref()
+            .is_some_and(|write| write.id == operation || write.ticket.is_some())
     {
         return Err(Status::Conflict);
     }
@@ -125,7 +139,9 @@ pub(crate) fn finish_backup_location_write(
 ) -> Result<(), crate::Status> {
     use crate::Status;
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
-    let write = window.as_mut().filter(|window| window.presentation == presentation)
+    let write = window
+        .as_mut()
+        .filter(|window| window.presentation == presentation)
         .and_then(|window| window.backup_location.as_mut())
         .filter(|write| write.id == operation && write.selection.as_ptr() as usize == selection)
         .ok_or(Status::StaleEpoch)?;
@@ -168,9 +184,16 @@ pub(crate) fn cancel_backup_location_write(
     Ok(())
 }
 
-pub(crate) fn backup_location_receipt(presentation: &str, generation: u64) -> Result<Option<String>, BridgeReadError> {
-    let window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-    Ok(window.as_ref().filter(|window| window.presentation == presentation)
+pub(crate) fn backup_location_receipt(
+    presentation: &str,
+    generation: u64,
+) -> Result<Option<String>, BridgeReadError> {
+    let window = PREFERENCE_WINDOW
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?;
+    Ok(window
+        .as_ref()
+        .filter(|window| window.presentation == presentation)
         .and_then(|window| window.backup_location.as_ref())
         .filter(|write| write.committed_generation == Some(generation))
         .map(|write| write.id.clone()))
@@ -194,13 +217,21 @@ pub(crate) fn begin_preference_write<'a>(
     if identity.operation.is_empty() || identity.operation.len() > 128 {
         return Err(BridgeReadError::InvalidArgument);
     }
-    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-    let window = window.as_mut().filter(|window| window.presentation == identity.presentation)
+    let mut window = PREFERENCE_WINDOW
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?;
+    let window = window
+        .as_mut()
+        .filter(|window| window.presentation == identity.presentation)
         .ok_or(BridgeReadError::StaleEpoch)?;
-    if window.backup_location.as_ref().is_some_and(|write| write.ticket.is_some())
-        || window.pending.as_ref().is_some_and(|pending| {
-            pending.active || pending.operation == identity.operation
-        })
+    if window
+        .backup_location
+        .as_ref()
+        .is_some_and(|write| write.ticket.is_some())
+        || window
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.active || pending.operation == identity.operation)
     {
         return Err(BridgeReadError::Conflict);
     }
@@ -218,8 +249,12 @@ fn preference_operation<T>(
     identity: &BridgePreferenceWriteIdentity,
     action: impl FnOnce(&mut PreferenceOperation) -> Result<T, BridgeReadError>,
 ) -> Result<T, BridgeReadError> {
-    let mut window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-    let pending = window.as_mut().filter(|window| window.presentation == identity.presentation)
+    let mut window = PREFERENCE_WINDOW
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?;
+    let pending = window
+        .as_mut()
+        .filter(|window| window.presentation == identity.presentation)
         .and_then(|window| window.pending.as_mut())
         .filter(|pending| pending.operation == identity.operation)
         .ok_or(BridgeReadError::StaleEpoch)?;
@@ -242,7 +277,9 @@ pub(crate) fn commit_preference_write(
     })
 }
 
-pub(crate) fn confirm_preference_publication(identity: &BridgePreferenceWriteIdentity) -> Result<(), BridgeReadError> {
+pub(crate) fn confirm_preference_publication(
+    identity: &BridgePreferenceWriteIdentity,
+) -> Result<(), BridgeReadError> {
     preference_operation(identity, |pending| {
         if !pending.active || !pending.attempted {
             return Err(BridgeReadError::StaleEpoch);
@@ -253,14 +290,20 @@ pub(crate) fn confirm_preference_publication(identity: &BridgePreferenceWriteIde
 }
 
 pub(crate) fn preference_receipt(presentation: &str) -> Result<Option<String>, BridgeReadError> {
-    let window = PREFERENCE_WINDOW.lock().map_err(|_| BridgeReadError::Internal)?;
-    Ok(window.as_ref().filter(|window| window.presentation == presentation)
+    let window = PREFERENCE_WINDOW
+        .lock()
+        .map_err(|_| BridgeReadError::Internal)?;
+    Ok(window
+        .as_ref()
+        .filter(|window| window.presentation == presentation)
         .and_then(|window| window.pending.as_ref())
         .filter(|pending| pending.confirmed)
         .map(|pending| pending.operation.clone()))
 }
 
-pub(crate) fn preference_write_confirmed(identity: &BridgePreferenceWriteIdentity) -> Result<bool, BridgeReadError> {
+pub(crate) fn preference_write_confirmed(
+    identity: &BridgePreferenceWriteIdentity,
+) -> Result<bool, BridgeReadError> {
     preference_operation(identity, |pending| Ok(pending.confirmed))
 }
 
@@ -276,7 +319,8 @@ pub(crate) fn confirm_preference_observation(
             && snapshot.receipt_presentation.as_deref() == Some(presentation)
             && snapshot.receipt_operation.as_deref() == Some(operation)
     };
-    let snapshot = reply.pushed
+    let snapshot = reply
+        .pushed
         .filter(|snapshot| {
             reply.events_at_request != reply.events_at_reply
                 && snapshot.presentation == presentation
@@ -359,7 +403,8 @@ where
         return None;
     }
     if reply.cancelled {
-        if let (Some(old), Some(value)) = (original.as_ref(), readback.and_then(|reply| reply.value))
+        if let (Some(old), Some(value)) =
+            (original.as_ref(), readback.and_then(|reply| reply.value))
             && old.path == value.path
             && old.is_default == value.is_default
         {
@@ -428,7 +473,9 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let directory = directory.path().to_str().unwrap();
         let path = std::path::Path::new(directory);
-        crate::app_preferences::load(path, Some("{}")).unwrap().unwrap();
+        crate::app_preferences::load(path, Some("{}"))
+            .unwrap()
+            .unwrap();
         let expected = BridgeAppPreferences {
             appearance: "dark".into(),
             ..BridgeAppPreferences::default()
@@ -439,8 +486,13 @@ mod tests {
         };
         preference_window("window", true).unwrap();
         let backup = std::sync::Arc::new(SelectionState::new());
-        begin_backup_location_write("window", "backup", std::sync::Arc::downgrade(&backup), ||
-            backup.reserve_change(|_| Ok(()))).unwrap();
+        begin_backup_location_write(
+            "window",
+            "backup",
+            std::sync::Arc::downgrade(&backup),
+            || backup.reserve_change(|_| Ok(())),
+        )
+        .unwrap();
         assert!(matches!(
             begin_preference_write(&identity, &expected),
             Err(BridgeReadError::Conflict)
@@ -467,7 +519,9 @@ mod tests {
             }),
             || panic!("a revoked write must not notify the presentation"),
             |_, _| panic!("a revoked write must not publish effects"),
-            false, false, false,
+            false,
+            false,
+            false,
         ));
         assert!(matches!(revoked, Err(BridgeReadError::StaleEpoch)));
         assert!(
@@ -499,7 +553,9 @@ mod tests {
                                 }),
                                 || Box::pin(async {}),
                                 |_, _| panic!("no platform effects are configured"),
-                                false, false, false,
+                                false,
+                                false,
+                                false,
                             )
                             .await
                             .unwrap();
@@ -507,7 +563,10 @@ mod tests {
                     })
                 },
                 || {
-                    assert_eq!(preference_receipt("window").unwrap().as_deref(), Some("current-save"));
+                    assert_eq!(
+                        preference_receipt("window").unwrap().as_deref(),
+                        Some("current-save")
+                    );
                     if close {
                         preference_window("window", false).unwrap();
                     }
@@ -524,7 +583,10 @@ mod tests {
                 },
                 || Box::pin(async { true }),
             ));
-            assert_eq!(result.is_ok(), operation == "current-save" && !close && !partial);
+            assert_eq!(
+                result.is_ok(),
+                operation == "current-save" && !close && !partial
+            );
             preference_window("window", false).unwrap();
             assert!(preference_receipt("window").unwrap().is_none());
         }
@@ -532,7 +594,9 @@ mod tests {
 
     #[test]
     fn newer_native_observation_must_match_the_requested_write_to_confirm_it() {
-        use crate::api::{BridgeBackupLocationObservation as Observation, BridgeBackupLocationWrite};
+        use crate::api::{
+            BridgeBackupLocationObservation as Observation, BridgeBackupLocationWrite,
+        };
         let observation = |operation: &str, available| {
             let mut value = location("/synthetic/backup");
             value.available = available;
@@ -609,12 +673,25 @@ mod tests {
         for cancelled in [false, true] {
             let result = futures::executor::block_on(change(
                 Some(location("/old")),
-                || std::future::ready(Reply { value: None, confirmed: false, cancelled }),
+                || {
+                    std::future::ready(Reply {
+                        value: None,
+                        confirmed: false,
+                        cancelled,
+                    })
+                },
                 std::future::pending::<Reply>,
                 || std::future::ready(true),
             ))
             .unwrap();
-            assert_eq!(result.warning, if cancelled { Warning::CancellationUnconfirmed } else { Warning::Unavailable });
+            assert_eq!(
+                result.warning,
+                if cancelled {
+                    Warning::CancellationUnconfirmed
+                } else {
+                    Warning::Unavailable
+                }
+            );
             let location = result.value.unwrap();
             assert_eq!(location.path, "/old");
             assert!(!location.can_change);
@@ -684,7 +761,14 @@ mod tests {
                 let result = run(confirm_quick_unlock_change(
                     enabled,
                     || Box::pin(async { false }),
-                    || Box::pin(async move { Some(BridgeQuickUnlockObservation { working, configured }) }),
+                    || {
+                        Box::pin(async move {
+                            Some(BridgeQuickUnlockObservation {
+                                working,
+                                configured,
+                            })
+                        })
+                    },
                     || Box::pin(async { true }),
                 ));
                 assert_eq!(result, expected);
