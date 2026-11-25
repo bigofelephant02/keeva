@@ -39,7 +39,6 @@ void main() {
                     'host': 2,
                     'source': 1,
                     'selection': 'synthetic',
-                    'requestEditable': true,
                     'ticket': restoreTicket,
                     'registration': 55,
                   };
@@ -230,7 +229,6 @@ void main() {
                   'host': 2,
                   'source': 1,
                   'selection': 'synthetic',
-                  'requestEditable': true,
                   'ticket': restoreTicket,
                   'registration': 55,
                 };

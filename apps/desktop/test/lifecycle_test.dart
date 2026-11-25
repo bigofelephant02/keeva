@@ -159,7 +159,6 @@ void main() {
                 'host': 2,
                 'source': 1,
                 'selection': (call.arguments as Map)['selection'],
-                'requestEditable': true,
                 'ticket': (call.arguments as Map)['attempt'],
                 'unlockAttempt': 73,
               };
@@ -198,7 +197,7 @@ void main() {
       'host': 2,
       'handle': 1,
       'epoch': 1,
-      'editable': true,
+      'editable': false,
       'selection': 'synthetic',
     });
     await tester.pumpAndSettle();
@@ -247,7 +246,6 @@ void main() {
                 'host': 2,
                 'source': 1,
                 'selection': (call.arguments as Map)['selection'],
-                'requestEditable': true,
                 'ticket': (call.arguments as Map)['attempt'],
                 'unlockAttempt': 73,
               };
@@ -258,7 +256,7 @@ void main() {
                 'host': 2,
                 'handle': 1,
                 'epoch': 1,
-                'editable': true,
+                'editable': false,
                 'selection': 'synthetic',
               };
             case 'writeStatus':

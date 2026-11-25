@@ -15,13 +15,12 @@ sealed class VaultUnlockScope {
 final class OrdinaryUnlockScope extends VaultUnlockScope {
   const OrdinaryUnlockScope(
     super.host, super.source, super.selection, super.ticket, {
-    required this.requestEditable,
     required this.unlockAttempt,
     this.existingGrantRegistration,
   });
 
   @override
-  final bool requestEditable;
+  bool get requestEditable => existingGrantRegistration != null;
   final int unlockAttempt;
   final int? existingGrantRegistration;
 }
@@ -101,12 +100,11 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
     final existingGrant = reply.raw['existingGrantRegistration'];
     if (!_positive(unlockAttempt) ||
         reply.raw['registration'] != null ||
-        (existingGrant != null && (!reply.editable || !_positive(existingGrant)))) {
+        (existingGrant != null && !_positive(existingGrant))) {
       throw _invalidScope();
     }
     return OrdinaryUnlockScope(
       reply.host, reply.source, selection, attempt,
-      requestEditable: reply.editable,
       unlockAttempt: unlockAttempt as int,
       existingGrantRegistration: existingGrant as int?,
     );
@@ -116,7 +114,7 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
   Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt) async {
     final reply = await _prepare('prepareRestoreUnlock', selection, attempt);
     final registration = reply.raw['registration'];
-    if (!_positive(registration) || !reply.editable ||
+    if (!_positive(registration) ||
         reply.raw['unlockAttempt'] != null ||
         reply.raw['existingGrantRegistration'] != null) {
       throw _invalidScope();
@@ -124,7 +122,7 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
     return RecoveryUnlockScope(reply.host, reply.source, selection, attempt, registration as int);
   }
 
-  Future<({Map<dynamic, dynamic> raw, int host, int source, bool editable})> _prepare(
+  Future<({Map<dynamic, dynamic> raw, int host, int source})> _prepare(
     String method,
     String selection,
     String attempt,
@@ -141,18 +139,17 @@ class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAc
     }
     if (reply is! Map) throw _invalidScope();
     final host = reply['host'], source = reply['source'];
-    final ticket = reply['ticket'], editable = reply['requestEditable'];
+    final ticket = reply['ticket'];
     if (!_positive(host) ||
         !_positive(source) ||
         reply['selection'] != selection ||
-        editable is! bool ||
         ticket is! String ||
         ticket.isEmpty ||
         ticket.length > 256 ||
         ticket != attempt) {
       throw _invalidScope();
     }
-    return (raw: reply, host: host as int, source: source as int, editable: editable);
+    return (raw: reply, host: host as int, source: source as int);
   }
 
   PlatformException _invalidScope() =>

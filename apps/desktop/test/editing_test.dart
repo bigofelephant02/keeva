@@ -312,7 +312,6 @@ class SyntheticCore {
           'host': 2,
           'source': 1,
           'selection': expectedSource,
-          'requestEditable': true,
           'ticket': restoreUnlockTicket,
           'registration': 55,
         };
@@ -324,7 +323,6 @@ class SyntheticCore {
           'host': 2,
           'source': 1,
           'selection': expectedSource,
-          'requestEditable': true,
           'ticket': ordinaryUnlockTicket,
           'unlockAttempt': 73,
           if (existingUnlockGrant) 'existingGrantRegistration': 62,
@@ -365,7 +363,7 @@ class SyntheticCore {
         );
         if (existingUnlockGrant &&
             args['ticket'] == ordinaryUnlockTicket &&
-            args['editable'] == true) {
+            !readOnly) {
           expectSync(args['registration'], 62);
           expectSync(args['writer'], 17);
           expectSync(args['authority'], 23);

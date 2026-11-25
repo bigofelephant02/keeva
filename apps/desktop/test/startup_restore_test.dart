@@ -125,7 +125,6 @@ void main() {
                   'host': 2,
                   'source': 1,
                   'selection': (call.arguments as Map)['selection'],
-                  'requestEditable': true,
                   'ticket': (call.arguments as Map)['attempt'],
                   'unlockAttempt': 73,
                 };

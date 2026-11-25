@@ -600,7 +600,6 @@ class CoreBridge {
             fields["host"] = host
             fields["source"] = source.source
             fields["selection"] = selectionID
-            fields["requestEditable"] = register != nil
             fields["ticket"] = ticket
             result(fields)
         } catch FlutterUnlockScopeError.recoveryPermission {

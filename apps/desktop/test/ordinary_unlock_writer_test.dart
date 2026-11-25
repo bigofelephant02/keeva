@@ -230,7 +230,6 @@ void main() {
       'host': 2,
       'source': 3,
       'selection': 'synthetic',
-      'requestEditable': true,
       'existingGrantRegistration': 4,
       'unlockAttempt': 73,
     };
@@ -398,7 +397,9 @@ void main() {
   });
   test('missing existing grant publishes the unlocked token without a panel or writer', () async {
     scope.remove('existingGrantRegistration');
+    api.editable = false;
     final result = await unlock();
+    expect(result.session.editable, false);
     expect(result.writer, isNull);
     expect(api.events, [
       'native:prepare',

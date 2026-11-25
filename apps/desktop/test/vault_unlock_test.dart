@@ -48,7 +48,6 @@ void main() {
                         : 'synthetic',
                     'ticket': attempt,
                     'unlockAttempt': 73,
-                    'requestEditable': mode != 'readonly-mismatch',
                   };
                 case 'testUnlockSelection':
                   return {'selection': 'synthetic'};
@@ -71,7 +70,7 @@ void main() {
                         ? 'unexpected transport data'
                         : 7,
                     'epoch': 4,
-                    'editable': true,
+                    'editable': mode == 'readonly-mismatch',
                     'vaultName': 'Synthetic',
                   };
                 case 'activateUnlocked':
@@ -137,7 +136,7 @@ void main() {
           );
           expect(
             calls.where((c) => c.method == 'revokeUnlocked').length,
-            shouldClose ? 1 : 0,
+            {'late-platform', 'platform-refused'}.contains(mode) ? 1 : 0,
           );
           if ({
             'bad-scope',
