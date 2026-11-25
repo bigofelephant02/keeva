@@ -12,17 +12,6 @@ abstract interface class SecureInputAccess {
   bool hasFocus(BuildContext context);
 }
 
-/// Flutter's concealed editor owns text focus and shortcuts on Windows.
-class WindowsSecureInputAccess implements SecureInputAccess {
-  const WindowsSecureInputAccess();
-
-  @override
-  Widget concealedField(TextField field, {required String label}) => field;
-
-  @override
-  bool hasFocus(BuildContext context) => false;
-}
-
 class UnsupportedSecureInput implements SecureInputAccess {
   const UnsupportedSecureInput(this.platform);
 

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:convert';
 
 import 'rust_pane_widths.dart';
@@ -16,14 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
 import 'core_runtime.dart';
-import 'android_documents.dart';
 import 'rust_recent_vaults.dart';
 import 'rust_workspace_metadata.dart';
-import 'document_files.dart';
-import 'linux_documents.dart';
-import 'windows_documents.dart';
-import 'windows_backup_location.dart';
-import 'backup_location_access.dart';
 import 'macos_services.dart';
 import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
@@ -34,8 +27,6 @@ import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
 
 const _sessionLockChannel = MethodChannel('dev.keeplune/session-lock');
-const _contentChannel = MethodChannel('dev.keeplune/content');
-const _linuxDocumentChannel = MethodChannel('dev.keeplune/linux-documents');
 
 /// The only platform selection point for these ports. Tests override this
 /// provider with synthetic implementations, not production channel mocks.
@@ -70,167 +61,7 @@ Future<String> _privateMetadataDirectory(
   return path;
 }
 
-Future<String> _entryMetadataDirectory(MethodChannel channel) async {
-  try {
-    return await _privateMetadataDirectory(channel, 'entryMetadataDirectory');
-  } on PlatformFailure catch (error) {
-    throw PlatformException(
-      code: error.code,
-      message: error.message,
-      details: error.details,
-    );
-  }
-}
-
-PlatformServices _documentServices({
-  required TargetPlatform platform,
-  required CoreRuntime runtime,
-  required DocumentFiles files,
-  required VaultRecentHistory recentHistory,
-  required MethodChannel metadataChannel,
-  required PreferenceReader preferences,
-  Future<void> Function(Map<String, dynamic>)? publishPreferences,
-  Future<String?> Function()? legacyPaneWidths,
-  BackupLocationAccess? backupLocation,
-  VaultCreationAccess? creation,
-  DocumentSaveAccessFactory? documentWriter,
-  EditingAuthorizationAccess? editingAuthorization,
-  AttachmentExportAccess? attachmentExport,
-  WorkspaceWindow? workspaceWindow,
-  Future<void> Function()? applicationExit,
-  bool protectedClipboardAvailable = false,
-  bool systemLockEventsAvailable = false,
-  SecureInputAccess? secureInput,
-}) {
-  final metadata = RustWorkspaceMetadata(
-    () => _entryMetadataDirectory(metadataChannel),
-  );
-  final clipboard = !protectedClipboardAvailable ? null : ClipboardRelay(_contentChannel);
-  return PlatformServices(
-    settingsPresentation: const SettingsPresentation.inline(),
-    backupLocationAccess: backupLocation,
-    runtime: runtime,
-    secureInput: secureInput ?? UnsupportedSecureInput(platform.name),
-    systemLockEvents: systemLockEventsAvailable
-        ? receiveSessionLockEvents(_sessionLockChannel)
-        : null,
-    vaultFiles: files,
-    recentHistory: recentHistory,
-    websiteLauncher: const ChannelWebsiteLauncher(_contentChannel),
-    clipboard: clipboard,
-    entryMetadataStore: metadata,
-    vaultNavigationStore: metadata,
-    preferences: RustPreferenceStorage(
-      directory: () => _entryMetadataDirectory(metadataChannel),
-      legacy: preferences,
-      clearClipboard: clipboard?.clearOwned,
-      publish: publishPreferences,
-    ),
-    paneWidthStorage: RustPaneWidths(
-      directory: () => _entryMetadataDirectory(metadataChannel),
-      legacy: legacyPaneWidths,
-    ),
-    totpQrImages: platform == TargetPlatform.windows
-          // TODO(Windows, Android): Provide native QR image drop transport.
-        ? channelTotpQrImages(_contentChannel)
-        : null,
-    vaultCreationAccess: creation,
-    documentEditingSaveAccess: documentWriter,
-    editingAuthorizationAccess: editingAuthorization,
-    documentRecoverySaveAccess: documentWriter,
-    attachmentExportAccess: attachmentExport,
-    workspaceWindow: workspaceWindow,
-    applicationExit: applicationExit,
-  );
-}
-
 PlatformServices createPlatformServices(TargetPlatform platform) {
-  if (platform == TargetPlatform.windows) {
-    const files = WindowsDocumentFiles();
-    const channel = WindowsDocumentFiles.channel;
-    const window = MethodChannel('dev.keeplune/window');
-    return _documentServices(
-      platform: platform,
-      runtime: DynamicRustRuntime(() => File(Platform.resolvedExecutable)
-          .parent.uri.resolve('vault_native.dll').toFilePath()),
-      files: files,
-      secureInput: const WindowsSecureInputAccess(),
-      recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(channel, 'entryMetadataDirectory'),
-        files: files,
-      ),
-      creation: const ChannelVaultCreationAccess(channel),
-      editingAuthorization: WindowsEditingAuthorizationAccess(files),
-      backupLocation: WindowsBackupLocationAccess(
-        directory: () => _entryMetadataDirectory(channel),
-      ),
-      documentWriter: (writer) =>
-          ChannelSafeWriteAccess(channel, expectedWriter: writer),
-      attachmentExport: const ChannelAttachmentExportAccess(channel),
-      protectedClipboardAvailable: true,
-      systemLockEventsAvailable: true,
-      workspaceWindow: ChannelWorkspaceWindow(window),
-      applicationExit: () => window.invokeMethod<void>('requestApplicationExit'),
-      metadataChannel: channel,
-      preferences: const JsonPreferenceReader(channel),
-      publishPreferences: (preferences) async {
-        final accepted = await window.invokeMethod<bool>('applyAppearance', preferences['appearance']);
-        if (accepted != true) throw PlatformException(code: 'appearance_unavailable');
-      },
-    );
-  }
-  if (platform == TargetPlatform.android) {
-    // TODO: Bind a Rust-controlled writer once SAF supports conditional publication and recovery.
-    const files = AndroidDocumentFiles();
-    return _documentServices(
-      platform: platform,
-      runtime: DynamicRustRuntime(() => 'libvault_native.so'),
-      files: files,
-      recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(
-          _contentChannel,
-          'vaultMetadataDirectory',
-        ),
-        files: files,
-        identifyFileReference: files.identifyFileReference,
-        releaseFileReference: files.releaseFileReference,
-      ),
-      // TODO(Android): Rebind native secure input when its revocable clipboard is available.
-      systemLockEventsAvailable: true,
-      metadataChannel: _contentChannel,
-      preferences: const JsonPreferenceReader(_contentChannel),
-    );
-  }
-  if (platform == TargetPlatform.linux) {
-    const files = LinuxDocumentFiles();
-    return _documentServices(
-      platform: platform,
-      runtime: DynamicRustRuntime(
-        () =>
-            File(Platform.resolvedExecutable).parent.uri
-                .resolve('lib/libvault_native.so')
-                .toFilePath(),
-      ),
-      files: files,
-      recentHistory: RustRecentVaults(
-        directory: () => _privateMetadataDirectory(
-          _linuxDocumentChannel,
-          'entryMetadataDirectory',
-        ),
-        files: files,
-      ),
-      metadataChannel: _linuxDocumentChannel,
-      protectedClipboardAvailable: true,
-      systemLockEventsAvailable: true,
-      preferences: const JsonPreferenceReader(_linuxDocumentChannel),
-      legacyPaneWidths: () =>
-          _linuxDocumentChannel.invokeMethod<String>('readPaneWidths'),
-      creation: const ChannelVaultCreationAccess(_linuxDocumentChannel),
-      attachmentExport: const ChannelAttachmentExportAccess(
-        _linuxDocumentChannel,
-      ),
-    );
-  }
   if (platform == TargetPlatform.macOS) {
     const channel = MethodChannel('dev.keeplune/core');
     final window = MacosWorkspaceWindow(channel);
@@ -303,5 +134,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
     );
   }
+  // TODO(Windows, Linux, Android): Implement and assemble the platform ports.
   return PlatformServices(secureInput: UnsupportedSecureInput(platform.name));
 }

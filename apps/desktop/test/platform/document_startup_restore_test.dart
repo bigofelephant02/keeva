@@ -29,9 +29,7 @@ import 'package:keeplune/platform/document_files.dart';
 import 'package:keeplune/platform/preference_storage.dart';
 import 'package:keeplune/preferences_dialog.dart' show AppPreferences;
 import 'package:flutter/services.dart';
-import 'package:keeplune/platform/linux_documents.dart';
 import '../synthetic_linux_save_access.dart';
-import 'package:keeplune/platform/android_documents.dart';
 import 'package:keeplune/src/rust/api.dart';
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -770,67 +768,6 @@ WindowSessionController _testWindowSession() {
 }
 
 void main() {
-  test('Android temporary access opens a vault without advertising a recent record', () async {
-    RustLib.dispose();
-    RustLib.initMock(api: _Core());
-    const channel = MethodChannel('dev.keeplune/documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async => switch (call.method) {
-      'choose' => {'id': document.id, 'name': document.name, 'path': document.encryptedPath},
-      'release' => true,
-      _ => fail('Unexpected Android document command'),
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final window = _testWindowSession();
-    final model = DocumentVaults(
-      const AndroidDocumentFiles(),
-      recentHistory: SyntheticRecentHistory(() async => [], onRemember: (_) async {
-        throw const PlatformFailure('recent', '未能保存最近记录');
-      }),
-      windowSession: window,
-      resolveConflict: (_) async => fail('unexpected save conflict'),
-      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-    );
-    addTearDown(model.dispose);
-
-    expect(await model.vaultOpenFlow.requestOpen(), isTrue);
-    expect(model.name, document.name);
-    expect(model.error, '未能保存最近记录');
-  });
-
-  test('a missing Android document release reports an unimplemented capability', () async {
-    const channel = MethodChannel('dev.keeplune/documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (_) async {
-      throw MissingPluginException();
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    const files = AndroidDocumentFiles();
-
-    await expectLater(
-      files.release(document.id),
-      throwsA(isA<UnimplementedError>()),
-    );
-  });
-
-  test('Android creation requires a create-only destination adapter', () async {
-    final window = _testWindowSession();
-    final model = DocumentVaults(
-      const AndroidDocumentFiles(),
-      windowSession: window,
-      resolveConflict: (_) async => fail('unexpected save conflict'),
-      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-    );
-    addTearDown(model.dispose);
-
-    await expectLater(
-      model.create('Synthetic', 'synthetic-only'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(model.name, isNull);
-    expect(model.busy, isFalse);
-  });
-
   test('rejected document unlock closes its Rust host and supports reselection', () async {
     final window = WindowSessionController();
     addTearDown(window.dispose);
@@ -1164,23 +1101,6 @@ void main() {
     expect(core.unlocks, 1);
   });
 
-  test('Linux imports both old paths and reopens by the selected reference', () async {
-    final directory = await Directory.systemTemp.createTemp('keelune-recent-id-');
-    addTearDown(() => directory.delete(recursive: true));
-    final path = (await File('${directory.path}/synthetic.kdbx').writeAsBytes([0])).path;
-    const channel = MethodChannel('dev.keeplune/linux-documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'readLastOpened');
-      return jsonEncode([path, '$path.older']);
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    const files = LinuxDocumentFiles();
-    final imported = await files.legacyFileReferences();
-    expect(imported.map((item) => item.reference), [path, '$path.older']);
-    expect((await files.reopen(imported.last.reference)).encryptedPath, '$path.older');
-  });
-
   test('external conflict during unlock keeps the selected document locked', () async {
     final core = _RecoveryCore(disposition: BridgeRecoveryDisposition.conflict);
     RustLib.dispose();
@@ -1240,81 +1160,6 @@ void main() {
     expect(model.error, contains('已被其他应用修改'));
     expect(window.value.operation, operation + 1);
     expect(core.unlocks, 0);
-  });
-
-  test('Linux document unlock sends exact recovery and save identities', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final directory = await Directory.systemTemp.createTemp('keelune-resume-');
-    addTearDown(() => directory.delete(recursive: true));
-    final fixture = await File('${directory.path}/synthetic.kdbx').writeAsBytes([0]);
-    final selection = fixture.path;
-    final core = _ResumeCore()..expectedPath = selection;
-    RustLib.dispose();
-    RustLib.initMock(api: core);
-    const channel = MethodChannel('dev.keeplune/linux-documents');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'choose':
-          return selection;
-      }
-      calls.add(call.method);
-      const source = {'host': 1, 'source': 2};
-      const writer = {'host': 1, 'handle': 1, 'epoch': 1, 'writer': 8};
-      switch (call.method) {
-        case 'prepareDocumentRecoveryReadScope':
-          expect(call.arguments, {...source, 'selection': selection});
-          return 3;
-        case 'closeDocumentRecoveryReadScope':
-          expect(call.arguments, {'host': 1, 'registration': 3});
-          return true;
-        case 'prepareDocumentRestoreScope':
-          expect(call.arguments, {...source, 'selection': selection});
-          return 4;
-        case 'prepareDocumentSaveScope':
-          expect(call.arguments, {...writer, 'selection': selection});
-          return 5;
-        case 'closeDocumentSaveScope':
-          expect(call.arguments, {...writer, 'registration': 5});
-          return true;
-        case 'closeDocumentRestoreScope':
-          expect(call.arguments, {'host': 1, 'registration': 4});
-          return true;
-        default:
-          fail('Unexpected document method: ${call.method}');
-      }
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final window = _testWindowSession();
-    final model = DocumentVaults(
-      const LinuxDocumentFiles(),
-      windowSession: window,
-      resolveConflict: (_) async => fail('unexpected save conflict'),
-      prepareReplacement: (current) => window.finishSubmittedChanges(isCurrent: current),
-      recoverySaveAccess: SyntheticLinuxSaveAccess.new,
-      readSavePolicy: () => const BridgeSafeSavePolicy(automaticEnabled: true, retentionLimit: 12),
-    );
-    addTearDown(model.dispose);
-
-    expect(await model.vaultOpenFlow.requestOpen(), isTrue);
-    expect(await model.unlock('synthetic-password'), isTrue, reason: model.error);
-    expect(model.unlocked, isTrue);
-    expect(core.unlocks, 0);
-    expect(core.saves, 1);
-    expect(calls, [
-      'prepareDocumentRecoveryReadScope',
-      'closeDocumentRecoveryReadScope',
-      'prepareDocumentRestoreScope',
-      'closeDocumentRestoreScope',
-      'prepareDocumentSaveScope',
-      'closeDocumentSaveScope',
-    ]);
-
-    final workspace = model.workspace as RustVaultWorkspaceAccess;
-    await workspace.saveWorkspace(expectedRevision: 1);
-    expect(core.saves, 2);
-    expect(calls.skip(6), ['prepareDocumentSaveScope', 'closeDocumentSaveScope']);
   });
 
   test('lock revokes an in-flight startup source before its result arrives', () async {
@@ -1480,12 +1325,8 @@ void main() {
     expect(active, isNull);
   });
 
-  for (final platform in [
-    TargetPlatform.linux,
-    TargetPlatform.android,
-    TargetPlatform.windows,
-  ]) {
-    testWidgets('read-only document detail uses shared login actions on $platform', (tester) async {
+  for (final copyAvailable in [true, false]) {
+    testWidgets('read-only document detail uses shared login actions with clipboard available: $copyAvailable', (tester) async {
       tester.view.physicalSize = const Size(1120, 760);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -1493,19 +1334,17 @@ void main() {
       RustLib.dispose();
       final core = _ReadOnlyDetailCore();
       RustLib.initMock(api: core);
-      final content = createPlatformServices(platform);
+      final content = createPlatformServices(TargetPlatform.macOS);
       final services = PlatformServices(
         runtime: _Runtime(),
-        secureInput: platform == TargetPlatform.windows
-            ? content.secureInput
-            : const SyntheticSecureInput(),
+        secureInput: const SyntheticSecureInput(),
         vaultFiles: _RecoveryFiles(),
         recentHistory: _documentHistory(),
         preferences: const _Preferences(),
-        clipboard: content.clipboard,
+        clipboard: copyAvailable ? content.clipboard : null,
         websiteLauncher: content.websiteLauncher,
       );
-      const channel = MethodChannel('dev.keeplune/content');
+      const channel = MethodChannel('dev.keeplune/core');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       final handoffs = <MethodCall>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -1536,7 +1375,6 @@ void main() {
       ), findsOneWidget);
       final username = find.byWidgetPredicate((widget) => widget is VaultDetailField && widget.name == 'UserName');
       final copy = find.descendant(of: username, matching: find.byTooltip('复制'));
-      final copyAvailable = platform != TargetPlatform.android;
       if (copyAvailable) {
         await tester.tap(copy);
         await tester.pumpAndSettle();
@@ -1558,12 +1396,8 @@ void main() {
 
       final previousChecks = core.hostChecks;
       core.hostUnlocked = false;
-      if (platform == TargetPlatform.linux) {
-        await tester.pump(const Duration(seconds: 1));
-      } else {
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      }
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(core.hostChecks, greaterThan(previousChecks));
       expect(find.byKey(const Key('password')), findsOneWidget);

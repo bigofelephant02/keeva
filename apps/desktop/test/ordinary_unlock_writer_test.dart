@@ -1,10 +1,8 @@
 import 'package:keeplune/platform/vault_unlock_access.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/bridge/editing_authorization.dart';
 import 'package:keeplune/bridge/editing_state.dart';
 import 'package:keeplune/bridge/vault_unlock.dart';
-import 'package:keeplune/platform/linux_documents.dart';
 import 'package:keeplune/src/rust/api.dart' as frb;
 import 'package:keeplune/src/rust/frb_generated.dart';
 
@@ -335,61 +333,6 @@ void main() {
   int calls(String event) => api.events.where((value) => value == event).length;
   Matcher failure(String code) =>
       isA<PlatformException>().having((e) => e.code, 'code', code);
-
-  for (final claimAccepted in [true, false]) {
-    test(
-      'document editing releases the exact confirmed scope: $claimAccepted',
-      () async {
-        const documents = MethodChannel('dev.keeplune/linux-documents');
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        addTearDown(() => messenger.setMockMethodCallHandler(documents, null));
-        messenger.setMockMethodCallHandler(documents, (call) async {
-          api.events.add(call.method);
-          switch (call.method) {
-            case 'prepareDocumentRestoreScope':
-              expect(call.arguments, {
-                'selection': 'synthetic',
-                'host': 2,
-                'source': 3,
-              });
-              return 4;
-            case 'closeDocumentRestoreScope':
-              expect(call.arguments, {'host': 2, 'registration': 4});
-              if (!claimAccepted) throw PlatformException(code: 'core_4');
-              return true;
-            default:
-              fail('Unexpected file capability');
-          }
-        });
-        final result = authorizeDocumentEditing(
-          access: const LinuxDocumentFiles(),
-          session: const BridgeUnlockState(
-            host: 2,
-            handle: 1,
-            epoch: 1,
-            editable: true,
-            selection: 'synthetic',
-          ),
-          source: 3,
-          isCurrent: () => current,
-        );
-        if (claimAccepted) {
-          expect((await result).writer, BigInt.from(17));
-        } else {
-          await expectLater(result, throwsA(failure('core_15')));
-        }
-        expect(api.events, [
-          'prepareDocumentRestoreScope',
-          'state',
-          'authorize',
-          'confirm',
-          'closeDocumentRestoreScope',
-          if (!claimAccepted) 'abandon-writer',
-        ]);
-      },
-    );
-  }
 
   for (final mode in [
     'success',

@@ -4,16 +4,6 @@ import '../src/rust/api.dart';
 import '../src/rust/frb_generated.dart';
 import 'contracts.dart';
 
-class DynamicRustRuntime implements CoreRuntime {
-  const DynamicRustRuntime(this.libraryPath);
-
-  final String Function() libraryPath;
-
-  @override
-  Future<void> initialize() =>
-      initializeRustRuntime(ExternalLibrary.open(libraryPath()));
-}
-
 /// One initialization per application entry, with retry after a failed attempt.
 class SharedCoreRuntime implements CoreRuntime {
   SharedCoreRuntime(this._runtime);

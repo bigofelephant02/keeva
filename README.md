@@ -19,17 +19,7 @@ python3 scripts/run_macos.py
 
 需要仓库提供的 Cargo 镜像配置时，可设置 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。开发与合成验证约定见 [AGENTS.md](AGENTS.md)。
 
-## 在 Linux 本地运行
-
-准备 FVM、仓库固定的 Rust、Clang、CMake、Ninja、pkg-config 和 GTK 3 开发文件。从仓库根目录运行：
-
-```sh
-fvm install
-cd apps/desktop
-fvm flutter run -d linux
-```
-
-构建 Release 时，在 `apps/desktop` 运行 `fvm flutter build linux --release`。Flutter 的 CMake 构建会编译 Rust 并将共享库打包到应用中。替换本地构建前，先保存修改并正常退出正在运行的本地版。开发试用使用合成库。
+Windows、Linux 和 Android 的平台能力待接入。
 
 ## 仓库结构
 

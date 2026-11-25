@@ -4,7 +4,6 @@ import 'package:keeplune/platform/rust_pane_widths.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:keeplune/platform/android_documents.dart';
 import 'package:keeplune/platform/content_actions.dart';
 import 'package:keeplune/platform/contracts.dart';
 import 'package:keeplune/platform/composition.dart';
@@ -51,7 +50,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-  test('Android system lock failure reaches the stream listener', () async {
+  test('macOS system lock failure reaches the stream listener', () async {
     const lockChannel = MethodChannel('dev.keeplune/session-lock');
     messenger.setMockMethodCallHandler(lockChannel, (call) async {
       if (call.method == 'listen') {
@@ -67,7 +66,7 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(lockChannel, null));
     await expectLater(
-      createPlatformServices(TargetPlatform.android).systemLockEvents!.first,
+      createPlatformServices(TargetPlatform.macOS).systemLockEvents!.first,
       throwsA(
         isA<PlatformException>().having(
           (error) => error.code,
@@ -185,17 +184,8 @@ void main() {
     await window.present(presentation);
   });
 
-  test('every supported host uses shared Rust pane persistence', () {
-    for (final platform in [
-      TargetPlatform.macOS,
-      TargetPlatform.linux,
-      TargetPlatform.android,
-    ]) {
-      expect(
-        createPlatformServices(platform).paneWidthStorage,
-        isA<RustPaneWidths>(),
-      );
-    }
+  test('macOS uses shared Rust pane persistence', () {
+    expect(createPlatformServices(TargetPlatform.macOS).paneWidthStorage, isA<RustPaneWidths>());
   });
 
   test('pane width storage forwards Rust failures as platform exceptions', () async {
@@ -216,31 +206,21 @@ void main() {
     );
   });
 
-  test('Windows supplies clipboard, system lock and backup capabilities', () {
-    final services = createPlatformServices(TargetPlatform.windows);
-    expect(services.clipboard, isA<GuardedSensitiveClipboard>());
-    expect(services.systemLockEvents, isNotNull);
-    expect(services.backupLocationAccess, isNotNull);
-  });
+  for (final platform in [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.android]) {
+    test('${platform.name} explicitly reports missing platform capabilities', () {
+      final services = createPlatformServices(platform);
+      expect(services.requireCoreRuntime, throwsUnimplementedError);
+      expect(services.requireVaultFiles, throwsUnimplementedError);
+      expect(services.clipboard, isNull);
+      expect(services.systemLockEvents, isNull);
+    });
+  }
 
-  test('Android omits unavailable platform capabilities', () {
-    final services = createPlatformServices(TargetPlatform.android);
-    expect(services.clipboard, isNull);
-    expect(services.systemLockEvents, isNotNull);
-    expect(services.backupLocationAccess, isNull);
-  });
-
-  for (final platform in [
-    TargetPlatform.macOS,
-    TargetPlatform.linux,
-    TargetPlatform.windows,
-  ]) {
+  for (final platform in [TargetPlatform.macOS]) {
     test(
       '${platform.name} composes a clipboard that revokes pending reads',
       () async {
-        const core = MethodChannel('dev.keeplune/core');
-        const content = MethodChannel('dev.keeplune/content');
-        final transport = platform == TargetPlatform.macOS ? core : content;
+        const transport = MethodChannel('dev.keeplune/core');
         final calls = <String>[];
         messenger.setMockMethodCallHandler(transport, (call) async {
           calls.add(call.method);
@@ -289,8 +269,8 @@ void main() {
     );
   }
 
-  test('Linux sends the captured context when a queued copy reaches the host', () async {
-    const channel = MethodChannel('dev.keeplune/content');
+  test('macOS sends the captured context when a queued copy reaches the host', () async {
+    const channel = MethodChannel('dev.keeplune/core');
     var nativeContext = 'before-lock';
     final writeStarted = Completer<void>();
     final deliverWrite = Completer<void>();
@@ -307,7 +287,7 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    final clipboard = createPlatformServices(TargetPlatform.linux).clipboard!
+    final clipboard = createPlatformServices(TargetPlatform.macOS).clipboard!
         as GuardedSensitiveClipboard;
     final copy = clipboard.withCopyAuthority((current) async {
       expect(current(), isTrue);
@@ -408,19 +388,6 @@ void main() {
     await adapter.release('old');
     await adapter.release('old');
 
-    const androidChannel = MethodChannel('dev.keeplune/documents');
-    const android = AndroidDocumentFiles();
-    var androidReleased = false;
-    messenger.setMockMethodCallHandler(androidChannel, (call) async {
-      expect(call.method, 'release');
-      expect(call.arguments, {'id': 'old'});
-      final released = !androidReleased;
-      androidReleased = true;
-      return released;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(androidChannel, null));
-    await android.release('old');
-    await android.release('old');
   });
   test(
     'macOS creation returns the same prepared location contract as opening',
