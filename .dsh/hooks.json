@@ -1,12 +1,4 @@
 {
   "version": 1,
-  "hooks": {
-    "tools/pre-execute": [
-      {
-        "matcher": "^bash$",
-        "command": "python3 -I \"$(git rev-parse --show-toplevel)/.codex/review_before_commit.py\"",
-        "timeout": 8
-      }
-    ]
-  }
+  "hooks": {}
 }

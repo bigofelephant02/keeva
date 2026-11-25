@@ -1,0 +1,8 @@
+#!/bin/sh
+# 业务或桥接改动的提交说明必须写明 Rust 决定点与失败/撤销场景。
+if git diff --cached --name-only | grep -Eq '^(crates/|apps/desktop/lib/|apps/desktop/macos/Runner/|native/)'; then
+    if ! grep -q 'Rust 决定点' "$1" || ! grep -Eq '(失败|撤销)场景' "$1"; then
+        echo "提交说明缺少「Rust 决定点：」和「失败场景：/撤销场景：」两行（见 .trellis/spec/guides/change-gates.md）" >&2
+        exit 1
+    fi
+fi

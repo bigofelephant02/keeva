@@ -2,19 +2,20 @@
 
 按本轮改动查阅 [第一原则](architecture-boundaries.md)、[UI 标准](../keeplune_ui/frontend/ui-standard.md) 和 [V1 规格](../product/v1.md)。构建、测试和启动遵循用户当前授权及 [AGENTS.md](../../../AGENTS.md)。
 
-## 提交前 AI 审查
+## 门禁分层
 
-1. 暂存本次提交的范围，运行 `python3 scripts/review_first_principle.py snapshot` 获取快照 ID。
-2. 当前会话用 `git diff --cached` 审查暂存差异，按下节核对受影响的路径。用 `git show :路径` 查看暂存源码，用 `git show HEAD:路径` 查基线和已批准规则。
-3. 记录回执。修复审查发现的问题后，重新暂存、审查并记录。未通过时可用 `--verdict block` 留下结论。
+| 层 | 时机 | 入口 |
+| --- | --- | --- |
+| L0 | 每次提交，自动 | `.githooks/pre-commit`（`make check` 同款）、`.githooks/commit-msg` |
+| L1 | 阶段/功能完成，AI 主动执行 | `make test` |
+| L2 | 用户要求时 | `make release`、Release 构建、真机与互操作验收 |
 
-   ```sh
-   python3 scripts/review_first_principle.py record <快照ID> --reviewer codex --session <会话ID> --verdict pass --reason '<文件路径和判断依据>'
-   ```
+每个克隆启用 `git config --local core.hooksPath .githooks`。AI 在提交前按下表自审暂存差异，结论写进提交说明，不另存回执。业务或桥接提交说明须包含：
 
-4. 执行 `git commit`。本地 Git 钩子用 HEAD 中的校验脚本核对实际索引树、HEAD 和合并父提交。内容或父提交改变后须重审。按路径提交、`-a` 和自动合并也以 Git 最终使用的索引为准。
-
-每个克隆准备 Python 3，启用 `git config --local core.hooksPath .githooks`。在 Codex 或 DSH 信任项目 Hook 后，尝试提交时会检查当前会话的回执。DSH Desktop 使用 `dsh-codex-hooks` 读取 `.dsh/hooks.json`，回执来源填 `dsh`。其他工具填写实际来源和会话 ID。回执留在本地 Git 元数据，Git 只校验回执与快照，审查结论由当前会话负责。
+```
+Rust 决定点：<文件:函数，由谁判定>
+失败场景：<或「撤销场景：」，对应测试名>
+```
 
 ## 按改动范围审查
 

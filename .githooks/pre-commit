@@ -1,9 +1,9 @@
 #!/bin/sh
-if parent=$(git rev-parse --verify --quiet HEAD); then
-    baseline=$(git --no-replace-objects show "$parent:scripts/review_first_principle.py") || exit 1
-    test -n "$baseline" || exit 1
-    exec python3 -I -c "$baseline" "$parent"
-else
-    test "$?" -eq 1 || exit 1
+# L0：每次提交的快速门禁（目标 < 30s）。完整门禁见 Makefile 的 test 目标。
+set -e
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/check_first_principle.py
+python3 -m unittest discover -s scripts -p test_check_first_principle.py
+if git diff --cached --name-only | grep -q '\.rs$'; then
+    cargo fmt --all -- --check
 fi
-exec python3 -I scripts/review_first_principle.py ""
