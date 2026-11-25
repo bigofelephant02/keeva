@@ -44,7 +44,7 @@
 | 时机 | 入口 | 内容 |
 | --- | --- | --- |
 | 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust 时跑 `cargo fmt --check` |
-| 功能完成（AI 主动） | `make check`、`make test` | fmt + clippy；`cargo test --workspace` |
+| 功能完成（AI 主动） | `make check`、`make test` | fmt + clippy；`cargo test --workspace --all-features` |
 | 用户要求时 | 交付说明 | Release 构建、真机 GUI、KDBX 互操作、专项审计 |
 
 - clippy 以 `-D warnings` 拦截，新增警告必须当场修掉或带理由局部放行。

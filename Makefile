@@ -9,4 +9,4 @@ check:
 	cargo clippy $(CARGO_ARGS) --workspace --all-targets --all-features --locked -- -D warnings
 
 test:
-	cargo test $(CARGO_ARGS) --workspace --locked
+	cargo test $(CARGO_ARGS) --workspace --all-features --locked

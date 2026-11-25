@@ -16,7 +16,7 @@
 
 ## 验证
 
-- 功能完成时执行 `make check`（fmt + clippy `-D warnings`）与 `make test`（`cargo test --workspace`），通过后再提交。
+- 功能完成时执行 `make check`（fmt + clippy `-D warnings`）与 `make test`（`cargo test --workspace --all-features`），通过后再提交。
 - 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。Flutter 用 `fvm flutter`。
 - 测试类型、准入条件与 Release 交付见 [测试规则](.trellis/spec/guides/testing-rules.md)。
 
