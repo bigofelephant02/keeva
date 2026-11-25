@@ -123,7 +123,7 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 
 | 验收项 | 结果 |
 | --- | --- |
-| 审查清单 0 违规 | 平台层 Rust 业务 epoch/generation 比较 0 处（剩余 24 处分类：系统句柄自校验 17、参数形态 4、Dart 本地监听计数 2、editing_authorization_access 回复匹配 1 为已知遗留）；平台生成用户文案 0 处（保留系统菜单默认标题、设置窗口标题两项窗口资源；Touch ID 原因待决）；菜单 selector 与路由无产品词 |
+| 审查清单 0 违规 | 平台层 Rust 业务 epoch/generation 比较 0 处（剩余 23 处分类：系统句柄自校验 17、参数形态 4、Dart 本地监听计数 2；editing_authorization_access 回复匹配已于 5e058dea 移入 Rust）；平台生成用户文案 0 处（保留系统菜单默认标题、设置窗口标题两项窗口资源；Touch ID 原因待决）；菜单 selector 与路由无产品词 |
 | 全部能力通过合约测试 | 是：vault_platform_contract 8 项，覆盖清单 27 项能力的调用、结构化结果、缺失即 Unimplemented 且不替代、授予/释放、剪贴板 token、撤销后由 Rust 释放 |
 | FakePlatform 跑通 4.1–4.7 与 5 | 部分：效果运行时尚未注册真实业务流程，FakePlatform 只跑通合成流程；4.1 选择流程由 scoped_source_handoff 7 项特征测试（含合成 KDBX 成功路径）覆盖，其余流程由既有 775 项 Rust 测试覆盖其 Rust 决定点 |
 | 书面回答 | 见下 |
@@ -134,7 +134,7 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 **加平台是否要复制流程：否，但有边界。** 新平台需实现：能力清单 27 项（合约测试即验收标准）、文件选择与目录授权、事件上报（菜单 identifier、锁屏、关闭请求）。业务有效性全部调用 Rust 判定，平台不再持有 generation 或比较 epoch。现有 `kl_scoped_*` 选择流程为“平台上报事件、Rust 决定”的事件驱动形态，新平台需按同一顺序上报这些事件（begin→inspect→activate→finish），这是调用约定而非复制业务判断。
 
 **未完成项（不阻塞验收结论，列给用户）**
-1. editing_authorization_access 回复匹配（需改 FRB BridgeSelectedEditingScope）。
+1. ~~editing_authorization_access 回复匹配~~：已完成（5e058dea，BridgeEditingScope.reply_* 由 Rust 比对）。
 2. 剪贴板到期计时归属（待用户决定）。
 3. Touch ID 提示原因迁移（待用户决定）。
 4. 业务流程尚未改写为 submit_intent/complete_effect（4.1 复核认为只换调用约定、不迁移决定，按改动克制未做；如需统一由用户决定）。
