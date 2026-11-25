@@ -4,7 +4,7 @@
 
 ## 门禁
 
-门禁、允许的测试类型和新增检查的准入条件以 [测试规则](../../../docs/testing-rules.md) 为准。
+门禁、允许的测试类型和新增检查的准入条件以 [测试规则](testing-rules.md) 为准。
 
 每个克隆启用 `git config --local core.hooksPath .githooks`。AI 在提交前按下表自审暂存差异，结论写进提交说明，不另存回执。提交说明写清行为变化和实际执行的检查。
 
