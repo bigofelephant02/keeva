@@ -9,13 +9,10 @@ enum NativeSelectionTarget {
 protocol NativeFilePicking {
     func choose(_ target: NativeSelectionTarget, title: String, message: String,
                 initialDirectory: URL?) throws -> URL?
-    func chooseDestination(suggestedFilename: String, title: String, message: String,
-                           isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection?
+    func chooseDestination(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection?
 }
 
 struct AppKitFilePicker: NativeFilePicking {
-    let directoryGrants: any NativeDirectoryWriteGrantAccess
-
     func choose(_ target: NativeSelectionTarget, title: String, message: String,
                 initialDirectory: URL?) throws -> URL? {
         guard Thread.isMainThread else { throw FileAccessFailure.revoked }
@@ -31,32 +28,23 @@ struct AppKitFilePicker: NativeFilePicking {
         return url
     }
 
-    func chooseDestination(suggestedFilename: String, title: String, message: String,
-                           isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
+    func chooseDestination(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
         try NativeDestinationPanel.choose(suggestedFilename: suggestedFilename, title: title,
-                                          message: message, directoryGrants: directoryGrants, isCurrent: isCurrent)
+                                          message: message)
     }
 }
 
-// One system directory selection plus its native filename accessory. The
-// resulting authority is explicitly directory-scoped; never upgraded from a
-// file bookmark. Rust still owns filename/business validation and publication.
+// The panel reports the chosen directory and the filename entered in its accessory.
 struct NativeDestinationSelection {
-    let url: URL
-    let access: NativeWriteDirectoryAccess
-    let capability: WriteDirectoryCapability
-    let bookmark: DirectoryWriteBookmark
+    let directory: URL
+    let filename: String
 }
 
 @MainActor enum NativeDestinationPanel {
     private final class Delegate: NSObject, NSOpenSavePanelDelegate {
         let filename: NSTextField
-        let isCurrent: @MainActor () -> Bool
-        init(filename: NSTextField, isCurrent: @escaping @MainActor () -> Bool) {
-            self.filename = filename; self.isCurrent = isCurrent
-        }
+        init(filename: NSTextField) { self.filename = filename }
         func panel(_ sender: Any, validate url: URL) throws {
-            guard isCurrent() else { throw FileAccessFailure.revoked }
             // This protects the selected-directory capability from path escape;
             // no extension, overwrite or vault-format decisions live here.
             guard Self.isSingleFilename(filename.stringValue) else {
@@ -69,19 +57,14 @@ struct NativeDestinationSelection {
                 !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) || $0 == "/" || $0 == "\\" }
         }
     }
-    nonisolated static func choose(suggestedFilename: String, title: String, message: String,
-                       directoryGrants: any NativeDirectoryWriteGrantAccess,
-                       isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
+    nonisolated static func choose(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
         guard Thread.isMainThread else { throw FileAccessFailure.revoked }
         return try MainActor.assumeIsolated {
             try chooseOnMain(suggestedFilename: suggestedFilename, title: title,
-                             message: message, directoryGrants: directoryGrants, isCurrent: isCurrent)
+                             message: message)
         }
     }
-    private static func chooseOnMain(suggestedFilename: String, title: String, message: String,
-                       directoryGrants: any NativeDirectoryWriteGrantAccess,
-                       isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
-        guard isCurrent() else { throw FileAccessFailure.revoked }
+    private static func chooseOnMain(suggestedFilename: String, title: String, message: String) throws -> NativeDestinationSelection? {
         let panel = NSOpenPanel()
         panel.title = title; panel.message = message; panel.prompt = "保存"
         panel.canChooseFiles = false; panel.canChooseDirectories = true
@@ -97,22 +80,15 @@ struct NativeDestinationSelection {
         panel.accessoryView = accessory
         panel.isAccessoryViewDisclosed = true
         panel.initialFirstResponder = field
-        let delegate = Delegate(filename: field, isCurrent: isCurrent)
+        let delegate = Delegate(filename: field)
         panel.delegate = delegate
         let response = withExtendedLifetime(delegate) { panel.runModal() }
-        guard isCurrent() else { throw FileAccessFailure.revoked }
         guard response == .OK else { return nil }
         guard let directory = panel.url else { throw FileAccessFailure.unavailable }
         guard directory.isFileURL, Delegate.isSingleFilename(field.stringValue) else { throw FileAccessFailure.invalidGrant }
         let target = directory.appendingPathComponent(field.stringValue, isDirectory: false)
         guard target.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-        let access = directoryGrants.makeAccess()
-        do {
-            let bookmark = try directoryGrants.selectedDirectoryBookmark(directory)
-            let capability = try access.openBookmark(bookmark)
-            guard isCurrent(), access.isCurrent(capability) else { throw FileAccessFailure.revoked }
-            return NativeDestinationSelection(url: target, access: access, capability: capability, bookmark: bookmark)
-        } catch { access.shutdown(); throw error }
+        return NativeDestinationSelection(directory: directory, filename: field.stringValue)
     }
 }
 

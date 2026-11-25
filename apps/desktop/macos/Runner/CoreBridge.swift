@@ -1360,6 +1360,22 @@ class CoreBridge {
         ["host": choice.scope.host, "registration": choice.scope.registration,
          "selection": choice.selection.map { $0 as Any } ?? NSNull(), "ticket": choice.attempt]
     }
+    private func borrowDestination(_ selection: NativeDestinationSelection,
+                                   isCurrent: () -> Bool) throws -> NewLocation {
+        guard isCurrent() else { throw FileAccessFailure.revoked }
+        let access = directoryGrants.makeAccess()
+        do {
+            let bookmark = try directoryGrants.selectedDirectoryBookmark(selection.directory)
+            let capability = try access.openBookmark(bookmark)
+            guard isCurrent(), access.isCurrent(capability) else { throw FileAccessFailure.revoked }
+            let url = selection.directory.appendingPathComponent(selection.filename, isDirectory: false)
+            return NewLocation(url: url, access: access, capability: capability, bookmark: bookmark)
+        } catch {
+            access.shutdown()
+            throw error
+        }
+    }
+
     private func prepareCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
         guard Set(args.keys) == Set(["host", "selection", "filename", "attempt"]),
               let targetHost = args["host"] as? UInt64, targetHost != 0, targetHost != host,
@@ -1373,10 +1389,12 @@ class CoreBridge {
         do {
             try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
-            guard let selected = try filePicker.chooseDestination(suggestedFilename: filename,
-                title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。",
-                isCurrent: { self.generation == started && self.selectionID == selection }) else { result(nil); return }
-            let location = NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
+            func isCurrent() -> Bool { generation == started && selectionID == selection && creationSelection == nil }
+            let selected = try filePicker.chooseDestination(suggestedFilename: filename,
+                title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。")
+            guard isCurrent() else { throw FileAccessFailure.revoked }
+            guard let selected else { result(nil); return }
+            let location = try borrowDestination(selected, isCurrent: isCurrent)
             do {
                 guard generation == started, selectionID == selection, creationSelection == nil else { throw FileAccessFailure.revoked }
                 let scope = try NativeCreationScopeRegistration(host: targetHost, name: location.url.lastPathComponent,
@@ -1599,11 +1617,16 @@ class CoreBridge {
         }
         let started = generation
         do {
-            guard let selected = try filePicker.chooseDestination(
+            func isCurrent() -> Bool {
+                generation == started && attachmentSessionIsCurrent(handle, epoch) && attachmentExportScope == nil
+            }
+            let selected = try filePicker.chooseDestination(
                 suggestedFilename: suggestedName,
-                title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。",
-                isCurrent: { self.generation == started && self.attachmentSessionIsCurrent(handle, epoch) }) else { result(nil); return }
-            let url = selected.url, writes = selected.access, grant = selected.capability
+                title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。")
+            guard isCurrent() else { throw FileAccessFailure.revoked }
+            guard let selected else { result(nil); return }
+            let location = try borrowDestination(selected, isCurrent: isCurrent)
+            let url = location.url, writes = location.access, grant = location.capability
             do {
                 let scope = try NativeOutputScopeRegistration(host: host, token: KlSessionToken(handle: handle, epoch: epoch),
                     name: url.lastPathComponent, access: writes, capability: grant)

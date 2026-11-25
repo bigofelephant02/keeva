@@ -161,7 +161,7 @@ class MainFlutterWindow: NSWindow {
     let fileBookmarks = SecurityScopedBookmarks()
     let directoryGrants = SecurityScopedDirectoryGrants(fileBookmarks: fileBookmarks)
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
-      filePicker: AppKitFilePicker(directoryGrants: directoryGrants), directoryGrants: directoryGrants,
+      filePicker: AppKitFilePicker(), directoryGrants: directoryGrants,
       fileBookmarks: fileBookmarks, applicationEvents: AppKitApplicationEvents(),
       clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages,
       workspaceStorage: MacosWorkspaceStorage(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants),
