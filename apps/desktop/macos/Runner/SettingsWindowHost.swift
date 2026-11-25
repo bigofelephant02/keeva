@@ -211,21 +211,21 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         result(nil); return
       }
       self.backupLocationTicket = nil
-      defer {
-        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
-        self.publishSnapshot()
-      }
+      defer { self.publishSnapshot() }
       let url: URL
       switch selection {
       case .success(nil):
+        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         result(nil)
         return
       case .success(let selected?):
         url = selected
       case .failure:
+        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
       }
       guard self.vaultWindow?.settingsPresentation != nil else {
+        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
       self.writeBackupLocation(result: result,

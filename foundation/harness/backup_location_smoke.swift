@@ -245,6 +245,12 @@ struct BackupLocationSmoke {
                 try selection.useDefault(settings: (presentation, "immediate-default"))
                 try check(selection.snapshot().isDefault)
                 try check((try? receiptLength(selection.currentGeneration)) == "immediate-default".utf8.count)
+                let rejected = try selection.beginChange(settings: (presentation, "bad-directory"))
+                try refuses(.invalidGrant) {
+                    try selection.choose(URL(string: "https://synthetic.invalid")!, ticket: rejected,
+                                         settings: (presentation, "bad-directory"))
+                }
+                try check(selection.canChange)
                 _ = try selection.beginChange(settings: (presentation, "dismissed-change"))
                 try check(!selection.canChange)
                 try check(kl_preferences_window_visibility(id.baseAddress, id.count, 0) == KL_OK)
