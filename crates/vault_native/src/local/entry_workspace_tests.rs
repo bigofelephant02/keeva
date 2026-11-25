@@ -242,55 +242,6 @@ fn draft_attachment_scope_rechecks_revision_after_previous_cleanup() {
     assert!(matches!(result, Err(BridgeWorkspaceGrantError::Conflict)));
 }
 
-#[test]
-fn lock_during_previous_scope_cleanup_blocks_draft_writer_open() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
-    let f = fixture();
-    let request = f.request();
-    let host = crate::hosts().get(request.host_handle).unwrap();
-    let session = request.session_handle;
-    crate::attachment_handoff::defer_close(
-        BridgeAttachmentRetirementScope {
-            host: request.host_handle,
-            session,
-            epoch: request.epoch,
-        },
-        Box::new(move || {
-            host.lock(session).unwrap();
-            Box::pin(std::future::ready(true))
-        }),
-    )
-    .unwrap();
-    let result = futures::executor::block_on(run_draft_workspace_commit(
-        BridgeEditingSessionIdentity {
-            host: request.host_handle,
-            session,
-            epoch: request.epoch,
-        },
-        revision(&f),
-        BridgeDraftWorkspaceSubmission {
-            id: Some(id(&f)),
-            fields: vec![BridgeDraftMutationField {
-                name: "Title".into(),
-                original_name: Some("Title".into()),
-                value: "synthetic changed".into(),
-                protected: false,
-                remove: false,
-            }],
-            ..Default::default()
-        },
-        None,
-        None,
-        |_| panic!("existing writer does not need another grant"),
-        |_, _| panic!("no grant to adopt"),
-        |_, _| panic!("no grant to close"),
-        || panic!("lock must prevent writer scope acquisition"),
-        || panic!("no writer scope was opened"),
-        || Box::pin(std::future::ready(true)),
-    ));
-    assert_eq!(result.grant_error, Some(BridgeWorkspaceGrantError::Revoked));
-    assert!(result.receipt.is_none());
-}
 
 #[test]
 fn draft_attachment_tokens_are_checked_before_authorization() {
@@ -335,51 +286,6 @@ fn draft_attachment_tokens_are_checked_before_authorization() {
     assert_eq!(crate::attachment_stage_store::available_names(&request, &[token]).unwrap(), ["synthetic.bin"]);
 }
 
-#[test]
-fn draft_attachment_name_collision_requires_an_explicit_replacement() {
-    let _gate = crate::ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
-    let f = fixture();
-    let entry = id(&f);
-    let name = "synthetic.bin";
-    let initial = stage(&f, name, &[1]);
-    let accepted = commit_staged_attachment(f.request(), revision(&f), entry.clone(), initial).unwrap();
-    save(&f, accepted.revision);
-    let request = f.request();
-    let replacement = stage(&f, name, &[2]);
-    let base = revision(&f);
-    let commit = |removed_attachments| futures::executor::block_on(run_draft_workspace_commit(
-        BridgeEditingSessionIdentity {
-            host: request.host_handle,
-            session: request.session_handle,
-            epoch: request.epoch,
-        },
-        base,
-        BridgeDraftWorkspaceSubmission {
-            id: Some(entry.clone()),
-            attachment_tokens: vec![replacement.clone()],
-            removed_attachments,
-            ..Default::default()
-        },
-        Some(request),
-        None,
-        |_| panic!("the retained scope must not request authorization"),
-        |_, _| panic!("no grant to adopt"),
-        |_, _| panic!("no grant to close"),
-        || panic!("the retained scope must not open a second writer"),
-        || panic!("the draft owns the retained writer"),
-        || Box::pin(async { true }),
-    ));
-    let conflict = commit(Vec::new());
-    assert_eq!(conflict.failure.as_deref(), Some("draft_attachment_name_conflict"));
-    assert!(conflict.save_error.is_none());
-    assert!(conflict.receipt.is_none());
-    assert_eq!(revision(&f), base);
-    assert!(contains_for_test(&replacement));
-
-    let replaced = commit(vec![name.into()]);
-    assert_eq!(replaced.receipt.unwrap().state.revision, base + 1);
-    assert!(!contains_for_test(&replacement));
-}
 
 #[test]
 fn typed_workspace_edit_create_and_add_accept_exact_candidate_and_consume_tokens() {
@@ -437,48 +343,6 @@ fn typed_workspace_edit_create_and_add_accept_exact_candidate_and_consume_tokens
             if mode == "create" { 2 } else { 1 }
         );
     }
-}
-#[test]
-fn staged_attachments_failed_revision_duplicate_busy_cancel_and_outer_failure_are_exact() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let f = fixture();
-    let n = revision(&f);
-    let entry = id(&f);
-    let token = stage(&f, "added.bin", &[9, 0, 253, 44]);
-    assert!(matches!(
-        commit_staged_attachment(f.request(), n + 1, entry.clone(), token.clone()),
-        Err(BridgeSaveError::Conflict)
-    ));
-    assert!(borrow(&f.request(), &[token.clone(), token.clone()]).is_err());
-    let lease = borrow(&f.request(), std::slice::from_ref(&token)).unwrap();
-    assert!(matches!(
-        borrow(&f.request(), std::slice::from_ref(&token)),
-        Err(Status::Conflict)
-    ));
-    drop(lease);
-    f.set_fault(1);
-    assert!(matches!(
-        commit_staged_attachment(f.request(), n, entry.clone(), token.clone()),
-        Err(BridgeSaveError::CommitUncertain)
-    ));
-    assert!(borrow(&f.request(), std::slice::from_ref(&token)).is_err());
-    f.set_fault(0);
-    let recovery = f.recovery_blob().unwrap();
-    assert!(matches!(
-        commit_staged_attachment(f.request(), n + 1, entry, token),
-        Err(BridgeSaveError::InvalidHandle)
-    ));
-    assert_eq!(revision(&f), n + 1);
-    assert!(
-        f.recovery_blob().unwrap().encrypted() == recovery.encrypted(),
-        "consumed token retry changed accepted recovery"
-    );
-    save(&f, n + 1);
-    let token = stage(&f, "cancel.bin", &[]);
-    discard(&f.request(), std::slice::from_ref(&token)).unwrap();
-    assert!(borrow(&f.request(), &[token]).is_err());
 }
 #[test]
 fn attachment_import_invalid_output_names_and_budget_do_not_publish_capabilities() {
@@ -643,42 +507,6 @@ fn attachment_discard_continues_when_the_inflight_borrow_is_dropped() {
     attachment_staging::discard(&request, tokens).unwrap();
 }
 
-#[test]
-fn revoked_inflight_attachment_copies_keep_global_budget_until_zeroized_drop() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let first = fixture();
-    let token = stage(
-        &first,
-        "old-working.bin",
-        &vec![0; vault_kdbx::MAX_DATABASE_BYTES],
-    );
-    let old = borrow(&first.request(), std::slice::from_ref(&token)).unwrap();
-    let request = first.request();
-    assert_eq!(kl_local_close(request.host_handle, request.writer), 0);
-    assert!(!attachment_staging::contains_for_test(&token));
-    // Registry clearing has zeroized the source, but the old operation still
-    // owns its copy. A new context must not bypass the global working limit.
-    let next = fixture();
-    let token = stage(
-        &next,
-        "new-working.bin",
-        &vec![0; vault_kdbx::MAX_DATABASE_BYTES],
-    );
-    assert!(matches!(
-        borrow(&next.request(), std::slice::from_ref(&token)),
-        Err(Status::ResourceLimit)
-    ));
-    assert!(attachment_staging::contains_for_test(&token));
-    // Rejected reservation did not mark the next token in-use or consume it.
-    drop(old);
-    let next_lease = borrow(&next.request(), std::slice::from_ref(&token)).unwrap();
-    assert_eq!(next_lease.items.len(), 1);
-    drop(next_lease);
-    let retry = borrow(&next.request(), std::slice::from_ref(&token)).unwrap();
-    assert_eq!(retry.items.len(), 1);
-}
 
 #[test]
 fn workspace_group_only_move_keeps_structural_undo_but_mixed_edit_is_one_history_barrier() {

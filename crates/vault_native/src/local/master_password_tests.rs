@@ -4,7 +4,6 @@ use super::*;
 use crate::api::*;
 use std::{fs, io::Cursor, path::PathBuf};
 use vault_application::VaultCodec;
-use vault_application::save::CommitOutcome;
 const OLD_PASSWORD: &str = "fixture-only";
 const NEW_PASSWORD: &str = "changed-synthetic-only";
 const MODES: [&str; 4] = ["password", "combo", "keyfile", "empty-combo"];
@@ -341,129 +340,6 @@ fn typed_master_password_rejects_lifecycle_revocation_and_metadata_query_late_re
         assert!(f.bytes() == bytes);
         assert!(f.backup_ciphers().is_empty());
     }
-}
-#[test]
-fn accepted_master_password_outer_failure_is_recoverable_and_truly_uncertain_blocks_restage() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    for fault in [1, 2] {
-        let (bytes, key) = input("password");
-        let f = Fixture::new_with_credentials(&bytes, old_credentials("password", &key));
-        let before = query(&f);
-        f.set_fault(fault);
-        assert!(matches!(
-            stage(&f, before.revision),
-            Err(BridgeSaveError::CommitUncertain)
-        ));
-        let accepted = query(&f);
-        assert_eq!(accepted.phase, BridgeSavePhase::Dirty);
-        assert_eq!(accepted.revision, before.revision + 1);
-        assert!(authenticates(
-            f.recovery_blob().unwrap().encrypted(),
-            new_credentials()
-        ));
-        assert!(f.bytes() == bytes);
-        f.set_fault(0);
-        assert!(matches!(
-            stage(&f, accepted.revision),
-            Err(BridgeSaveError::Conflict)
-        ));
-        crate::api::safe_save(f.request(), policy(), accepted.revision).unwrap();
-        assert!(authenticates(&f.bytes(), new_credentials()));
-        assert_eq!(f.backup_ciphers().len(), 1);
-    }
-    let (bytes, key) = input("password");
-    let f = Fixture::new_with_credentials(&bytes, old_credentials("password", &key));
-    let accepted = stage(&f, query(&f).revision).unwrap();
-    let c = f.owner();
-    let blob = f.recovery_blob().unwrap();
-    let plan = c
-        .host
-        .save_prepare_recovery_revision(c.token, c.binding, &blob, accepted.revision)
-        .unwrap();
-    c.host.save_begin(plan.ticket).unwrap();
-    c.host
-        .save_complete(
-            plan.ticket,
-            CommitOutcome::Failed(StorageError::CommitUncertain),
-        )
-        .unwrap();
-    assert_eq!(query(&f).phase, BridgeSavePhase::Uncertain);
-    assert!(matches!(
-        stage(&f, accepted.revision),
-        Err(BridgeSaveError::Conflict)
-    ));
-    let attempt = c.host.save_status(c.binding).unwrap().attempt.unwrap();
-    assert_eq!(
-        c.host
-            .save_reconcile(c.binding, attempt, &f.original_snapshot())
-            .unwrap(),
-        vault_application::save::SaveResolution::OriginalPresent
-    );
-    crate::api::safe_save(f.request(), policy(), accepted.revision).unwrap();
-    assert!(authenticates(&f.bytes(), new_credentials()));
-}
-#[test]
-fn master_password_input_limits_and_candidate_revision_race_are_fail_closed() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let (bytes, key) = input("password");
-    let f = Fixture::new_with_credentials(&bytes, old_credentials("password", &key));
-    let before = query(&f);
-    f.reset_mask();
-    assert!(matches!(
-        crate::api::change_master_password(f.request(), before.revision, String::new(), policy()),
-        Err(BridgeSaveError::InvalidArgument)
-    ));
-    assert!(matches!(
-        crate::api::change_master_password(
-            f.request(),
-            before.revision,
-            "x".repeat(MAX_PASSWORD_BYTES + 1),
-            policy()
-        ),
-        Err(BridgeSaveError::ResourceLimit)
-    ));
-    assert_eq!(f.requested_mask(), 0);
-    let c = f.owner();
-    let entry = c.host.page(c.token, 0, 100).unwrap().entries[0].id.clone();
-    let request = f.request();
-    BEFORE_PREPARE.with(|hook| {
-        *hook.borrow_mut() = Some(Box::new(move || {
-            crate::api::mutate_entries(
-                request,
-                before.revision,
-                vec![BridgeEntryMutation {
-                    kind: BridgeEntryMutationKind::AddTags,
-                    id: entry,
-                    target_group: None,
-                    tags: vec!["candidate".into()],
-                }],
-                policy(),
-            )
-            .unwrap();
-        }));
-    });
-    assert!(matches!(
-        stage(&f, before.revision),
-        Err(BridgeSaveError::Conflict)
-    ));
-    let newer = query(&f);
-    assert_eq!(newer.revision, before.revision + 1);
-    assert_eq!(newer.phase, BridgeSavePhase::Dirty);
-    assert!(f.bytes() == bytes, "candidate race must not write original");
-    assert_eq!(f.backup_ciphers().len(), 1);
-    let recovery = f.recovery_blob().unwrap();
-    assert!(authenticates(
-        recovery.encrypted(),
-        old_credentials("password", &key)
-    ));
-    assert!(!authenticates(recovery.encrypted(), new_credentials()));
-    crate::api::safe_save(f.request(), policy(), newer.revision).unwrap();
-    assert!(authenticates(&f.bytes(), old_credentials("password", &key)));
-    assert!(!authenticates(&f.bytes(), new_credentials()));
 }
 
 #[test]

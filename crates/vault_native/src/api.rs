@@ -2831,7 +2831,7 @@ impl BridgeRecentOpenState {
 }
 
 /// Public metadata and an opaque host file-access reference. No vault secrets.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct BridgeRecentVault {
     pub reference: String,
     pub filename: String,

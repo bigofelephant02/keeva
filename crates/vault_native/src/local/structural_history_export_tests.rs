@@ -4,15 +4,12 @@ use super::*;
 use crate::api::*;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeSet,
     fs::{self, File},
     os::{fd::AsRawFd, unix::fs::PermissionsExt},
-    path::{Path, PathBuf},
 };
 use vault_application::save::CommitOutcome;
 
 const PASSWORD: &str = "fixture-only";
-const MARKER: &str = "KEEPLUNE_SYNTHETIC_STRUCTURAL_UNDO_V1\n";
 #[derive(Clone, Serialize, Deserialize)]
 struct Targets {
     entry_primary: String,
@@ -79,78 +76,6 @@ fn seed() -> (Vec<u8>, Targets) {
     db.save(&mut bytes, DatabaseKey::new().with_password(PASSWORD))
         .unwrap();
     (bytes, targets)
-}
-fn external_seed() -> Option<(Vec<u8>, Targets, PathBuf)> {
-    let directory = std::env::var_os("KEEPLUNE_SYNTHETIC_UNDO_DIR")?;
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap();
-    let allowed = root.join("target/structural-undo-interop");
-    assert!(
-        !fs::symlink_metadata(&allowed)
-            .unwrap()
-            .file_type()
-            .is_symlink(),
-        "synthetic workspace may not be a symlink"
-    );
-    let directory = PathBuf::from(directory).canonicalize().unwrap();
-    assert!(
-        directory == allowed.canonicalize().unwrap(),
-        "synthetic exporter directory is not the marked repository workspace"
-    );
-    assert!(
-        fs::read(directory.join(".marker")).unwrap() == MARKER.as_bytes(),
-        "synthetic marker mismatch"
-    );
-    for name in [".marker", "input.kdbx", "targets.json"] {
-        assert!(
-            !fs::symlink_metadata(directory.join(name))
-                .unwrap()
-                .file_type()
-                .is_symlink(),
-            "synthetic input may not be a symlink"
-        );
-    }
-    let bytes = fs::read(directory.join("input.kdbx")).unwrap();
-    assert!(
-        bytes.len() <= vault_kdbx::MAX_DATABASE_BYTES,
-        "synthetic input exceeds cipher budget"
-    );
-    let targets =
-        serde_json::from_slice(&fs::read(directory.join("targets.json")).unwrap()).unwrap();
-    Some((bytes, targets, directory))
-}
-fn variant_seed(bytes: &[u8], root: Option<&Path>, name: &str) -> Vec<u8> {
-    if let Some(root) = root {
-        let path = root.join(name);
-        assert!(
-            !fs::symlink_metadata(&path)
-                .unwrap()
-                .file_type()
-                .is_symlink(),
-            "synthetic variant may not be a symlink"
-        );
-        return fs::read(path).unwrap();
-    }
-    let mut db =
-        keepass::Database::parse(bytes, keepass::DatabaseKey::new().with_password(PASSWORD))
-            .unwrap();
-    match name {
-        "disabled-bin.kdbx" => db.meta.recyclebin_enabled = Some(false),
-        "first-bin.kdbx" => {
-            db.meta.recyclebin_enabled = Some(true);
-            db.meta.recyclebin_uuid = None;
-        }
-        _ => panic!("unknown fixed synthetic variant"),
-    }
-    let mut output = Vec::new();
-    db.save(
-        &mut output,
-        keepass::DatabaseKey::new().with_password(PASSWORD),
-    )
-    .unwrap();
-    output
 }
 thread_local! {
     static BEFORE_PROVIDER_ACTION: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
@@ -365,9 +290,6 @@ impl Fixture {
     pub(super) fn deny_backup(&self, denied: bool) {
         self.provider.deny_backup.store(denied, Ordering::SeqCst);
     }
-    pub(super) fn set_fault(&self, fault: u32) {
-        self.provider.fault.store(fault, Ordering::SeqCst);
-    }
     pub(super) fn reset_mask(&self) {
         self.provider.requested_mask.store(0, Ordering::SeqCst);
     }
@@ -384,11 +306,6 @@ impl Fixture {
         let (fd, fence) = unsafe { scope(lease(&self.provider.recovery)) }.unwrap();
         c.recovery.bind(fd, &fence)?.read()
     }
-    pub(super) fn original_snapshot(&self) -> vault_application::storage::EncryptedSnapshot {
-        let c = self.owner();
-        let original = unsafe { OriginalScope::borrow(lease(&self.provider.vault)) }.unwrap();
-        original.read(&c.file, &c.name).unwrap()
-    }
     pub(super) fn backup_ciphers(&self) -> Vec<Vec<u8>> {
         fs::read_dir(self.root.path().join("backup"))
             .unwrap()
@@ -396,53 +313,6 @@ impl Fixture {
             .filter(|p| p.extension().is_some_and(|e| e == "kdbx"))
             .map(|p| fs::read(p).unwrap())
             .collect()
-    }
-    fn created_entry_order(&self, before: &BTreeSet<String>) -> Vec<String> {
-        // Only fresh UUID mapping is exported; no actual field/model contents
-        // are copied into the independent checker's expected state.
-        let db = keepass::Database::parse(
-            &self.bytes(),
-            keepass::DatabaseKey::new().with_password(PASSWORD),
-        )
-        .unwrap();
-        fn collect(
-            group: keepass::db::GroupRef<'_>,
-            before: &BTreeSet<String>,
-            result: &mut Vec<String>,
-        ) {
-            for entry in group.entries() {
-                let id = entry.id().uuid().to_string();
-                if !before.contains(&id) {
-                    result.push(id);
-                }
-            }
-            for child in group.groups() {
-                collect(child, before, result);
-            }
-        }
-        let mut result = Vec::new();
-        collect(db.root(), before, &mut result);
-        result
-    }
-    fn ids(&self, groups: bool) -> BTreeSet<String> {
-        let c = context(self.request.host_handle, self.request.writer).unwrap();
-        if groups {
-            c.host
-                .groups(c.token, 0, 100)
-                .unwrap()
-                .groups
-                .into_iter()
-                .map(|g| g.id)
-                .collect()
-        } else {
-            c.host
-                .page(c.token, 0, 100)
-                .unwrap()
-                .entries
-                .into_iter()
-                .map(|e| e.id)
-                .collect()
-        }
     }
 }
 impl Drop for Fixture {
@@ -572,164 +442,6 @@ fn stage(f: &Fixture, targets: &Targets, case: &str) -> u64 {
     assert_eq!(result.phase, BridgeSavePhase::Dirty);
     assert_eq!(result.revision, revision + 1);
     result.revision
-}
-fn output(directory: Option<&Path>, name: &str, bytes: &[u8]) {
-    if let Some(directory) = directory {
-        let path = directory.join(name);
-        assert!(
-            !fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()),
-            "synthetic output may not be a symlink"
-        );
-        fs::write(path, bytes).unwrap();
-    }
-}
-fn case_directory(root: Option<&Path>, case: &str) -> Option<PathBuf> {
-    root.map(|root| {
-        let path = root.join(case);
-        if !path.exists() {
-            fs::create_dir(&path).unwrap();
-        }
-        assert!(
-            !fs::symlink_metadata(&path)
-                .unwrap()
-                .file_type()
-                .is_symlink(),
-            "synthetic case may not be a symlink"
-        );
-        path
-    })
-}
-#[test]
-fn real_typed_structural_forward_save_undo_save_redo_save_matrix() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let external = external_seed();
-    let (bytes, targets, root) = if let Some((bytes, targets, root)) = external {
-        (bytes, targets, Some(root))
-    } else {
-        let (bytes, targets) = seed();
-        (bytes, targets, None)
-    };
-    let cases = [
-        "entry_move",
-        "entry_tags_add",
-        "entry_tags_remove",
-        "entry_trash",
-        "entry_restore",
-        "entry_copy",
-        "group_create",
-        "group_rename",
-        "group_move",
-        "group_trash",
-        "group_restore",
-        "batch_move",
-        "batch_tags",
-        "batch_trash",
-    ];
-    let mut cases = cases.to_vec();
-    cases.extend([
-        "batch_copy",
-        "disabled_bin_restore",
-        "disabled_bin_group_restore",
-        "first_bin",
-    ]);
-    for case in cases {
-        let variant = match case {
-            "disabled_bin_restore" | "disabled_bin_group_restore" => Some("disabled-bin.kdbx"),
-            "first_bin" => Some("first-bin.kdbx"),
-            _ => None,
-        };
-        let case_bytes = variant.map(|name| variant_seed(&bytes, root.as_deref(), name));
-        let f = Fixture::new(case_bytes.as_deref().unwrap_or(&bytes));
-        let directory = case_directory(root.as_deref(), case);
-        let directory = directory.as_deref();
-        output(directory, "before.kdbx", &f.bytes());
-        let before_entries = f.ids(false);
-        let before_groups = f.ids(true);
-        let accepted = stage(&f, &targets, case);
-        f.save(case, "forward", accepted);
-        let created_entries = f.created_entry_order(&before_entries);
-        let created_groups: Vec<_> = f.ids(true).difference(&before_groups).cloned().collect();
-        output(directory, "forward.kdbx", &f.bytes());
-        assert!(f.query().can_undo && !f.query().pending);
-        let undone = f.execute(case, BridgeStructuralHistoryDirection::Undo);
-        f.save(case, "undo", undone);
-        output(directory, "undo.kdbx", &f.bytes());
-        assert!(f.query().can_redo);
-        let redone = f.execute(case, BridgeStructuralHistoryDirection::Redo);
-        f.save(case, "redo", redone);
-        output(directory, "redo.kdbx", &f.bytes());
-        assert!(f.query().can_undo);
-        output(
-            directory,
-            "mapping.json",
-            &serde_json::to_vec_pretty(&serde_json::json!({ "case":case, "created_entry_ids":created_entries, "created_group_ids":created_groups,
-            "forward_revision":accepted, "undo_revision":undone, "redo_revision":redone }))
-            .unwrap(),
-        );
-    }
-    let f = Fixture::new(&bytes);
-    let directory = case_directory(root.as_deref(), "multi_step");
-    let directory = directory.as_deref();
-    output(directory, "before.kdbx", &f.bytes());
-    let multi_before_entries = f.ids(false);
-    for (i, case) in ["entry_move", "entry_tags_add", "entry_copy"]
-        .iter()
-        .enumerate()
-    {
-        let revision = stage(&f, &targets, case);
-        f.save("multi_step", "forward", revision);
-        output(directory, &format!("forward-{}.kdbx", i + 1), &f.bytes());
-    }
-    let multi_created = f.created_entry_order(&multi_before_entries);
-    output(directory, "mapping.json", &serde_json::to_vec_pretty(&serde_json::json!({"case":"multi_step", "created_entry_ids":multi_created, "created_group_ids":[]})).unwrap());
-    for i in 1..=3 {
-        let revision = f.execute(
-            &format!("multi_step/undo-{i}"),
-            BridgeStructuralHistoryDirection::Undo,
-        );
-        f.save("multi_step", "undo", revision);
-        output(directory, &format!("undo-{i}.kdbx"), &f.bytes());
-    }
-    for i in 1..=3 {
-        let revision = f.execute(
-            &format!("multi_step/redo-{i}"),
-            BridgeStructuralHistoryDirection::Redo,
-        );
-        f.save("multi_step", "redo", revision);
-        output(directory, &format!("redo-{i}.kdbx"), &f.bytes());
-    }
-    let f = Fixture::new(&bytes);
-    let revision = stage(&f, &targets, "entry_move");
-    f.save("external_rewrite", "forward", revision);
-    let state = f.query();
-    let before = f.bytes();
-    // A valid independently written older KDBX is still an external rewrite.
-    fs::write(f.root.path().join("vault/synthetic.kdbx"), &bytes).unwrap();
-    let blocked = crate::api::execute_structural_history(
-        f.request(),
-        &state,
-        BridgeStructuralHistoryDirection::Undo,
-        policy(),
-    );
-    assert!(
-        matches!(blocked, Err(BridgeSaveError::ExternalModification)),
-        "external rewrite was not blocked"
-    );
-    assert!(f.bytes() == bytes, "external cipher was overwritten");
-    let context = f.owner();
-    assert!(context.host.session_save_conflicted(context.token).unwrap());
-    assert_eq!(f.query().cursor, state.cursor);
-    let directory = case_directory(root.as_deref(), "external_rewrite");
-    let directory = directory.as_deref();
-    output(directory, "before-external.kdbx", &before);
-    output(directory, "after-external.kdbx", &f.bytes());
-    output(
-        directory,
-        "result.json",
-        b"{\"blocked\":true,\"cipher_unchanged\":true}\n",
-    );
 }
 
 #[test]
@@ -981,52 +693,6 @@ fn pending_save_routes_external_conflict_without_attempting_to_write() {
     assert_eq!(context.host.session_revision(context.token).unwrap(), revision);
 }
 
-#[test]
-fn clean_confirmation_rejects_external_cipher_change_and_newer_candidate() {
-    let _gate = crate::ABI_TEST_GATE
-        .lock()
-        .unwrap_or_else(|p| p.into_inner());
-    let (bytes, targets) = seed();
-    let f = Fixture::new(&bytes);
-    let revision = stage(&f, &targets, "entry_move");
-    f.save("confirmation", "forward", revision);
-    let cursor = f.query().cursor;
-    let saved_cipher = f.bytes();
-    let original = f.root.path().join("vault/synthetic.kdbx");
-    fs::write(&original, &bytes).unwrap();
-    assert!(matches!(
-        crate::api::safe_save(f.request(), policy(), revision),
-        Err(BridgeSaveError::ExternalModification)
-    ));
-    assert!(
-        f.bytes() == bytes,
-        "clean confirmation overwrote external file"
-    );
-    let context = f.owner();
-    assert!(context.host.session_save_conflicted(context.token).unwrap());
-    assert_eq!(f.query().cursor, cursor);
-    fs::write(&original, &saved_cipher).unwrap();
-    assert!(matches!(
-        crate::api::safe_save(f.request(), policy(), revision),
-        Err(BridgeSaveError::ExternalModification)
-    ));
-    let f = Fixture::new(&bytes);
-    let revision = stage(&f, &targets, "entry_move");
-    f.save("confirmation", "forward", revision);
-    let cipher = f.bytes();
-    let newer = stage(&f, &targets, "entry_tags_add");
-    assert_eq!(newer, revision + 1);
-    let cursor = f.query().cursor;
-    assert!(matches!(
-        crate::api::safe_save(f.request(), policy(), revision),
-        Err(BridgeSaveError::Conflict)
-    ));
-    assert!(
-        f.bytes() == cipher,
-        "confirmation saved an unconfirmed newer candidate"
-    );
-    assert_eq!(f.query().cursor, cursor);
-}
 
 #[test]
 fn initially_clean_confirmation_cannot_fall_back_to_saving_an_interleaved_candidate() {

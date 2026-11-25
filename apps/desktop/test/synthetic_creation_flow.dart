@@ -32,8 +32,6 @@ class SyntheticCreationFlows {
   Future<void> close(BigInt flow, FutureOr<bool> Function(String) close) async {
     final state = states[flow];
     if (state == null) return;
-    final receipt = state.receipt;
-    if (receipt != null) await api.crateApiCancelVaultCreation(hostHandle: receipt.host, request: receipt.request);
     if (!await close(state.ticket)) throw core.BridgeVaultCreationError.commitUncertain;
     states.remove(flow);
   }
@@ -94,8 +92,6 @@ class SyntheticCreationFlows {
       };
     }
     if (error == 'core_10' || !await isCurrent() || state.receipt == null) {
-      final receipt = state.receipt;
-      if (receipt != null) await api.crateApiCancelVaultCreation(hostHandle: receipt.host, request: receipt.request);
       if (await close(state.ticket)) {
         state.receipt = null;
       } else {

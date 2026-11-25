@@ -848,7 +848,7 @@ mod tests {
                         failure: Some("save_grant_unconfirmed".into()),
                     })
                 },
-                |_| panic!("uncertain grant cannot offer another save"),
+                |_| async { panic!("uncertain grant cannot offer another save") },
                 || ready(true),
             ));
             assert!(matches!(result, BridgeConfirmedMutationOutcome::Failed));
@@ -895,7 +895,7 @@ mod tests {
                 || ready(true),
             ))
         };
-        let reject = |revision| {
+        let reject = |revision: u64| {
             assert_eq!(revision, 7);
             ready(Some("save_scope_unavailable".into()))
         };

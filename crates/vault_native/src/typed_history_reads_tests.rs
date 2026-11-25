@@ -1195,7 +1195,7 @@ fn attachment_text_preview_enforces_the_byte_limit_and_rejects_late_lock() {
     let host = f.host.clone();
     let session = f.token.handle;
     AFTER_QUERY.with(|hook| {
-        *hook.borrow_mut() = Some(Box::new(move || host.lock(session).unwrap()));
+        *hook.borrow_mut() = Some(Box::new(move || { host.lock(session).unwrap(); }));
     });
     assert!(matches!(preview("oversized.txt"), Err(BridgeReadError::StaleEpoch)));
 }

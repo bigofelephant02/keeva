@@ -462,8 +462,6 @@ class SyntheticCore {
         if (uncertainCreation)
           throw PlatformException(code: 'core_15', message: '创建未确认');
         return {'created': true};
-      case 'syntheticCancelVaultCreation':
-        return true;
       case 'endCreationScope':
         creationScopeCloses++;
         expectSync(args, {'attempt': creationAttempt});

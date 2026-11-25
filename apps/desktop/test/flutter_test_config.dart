@@ -32,6 +32,9 @@ class SyntheticGroupPage {
   final List<frb.BridgeGroupSummary> groups;
 }
 
+/// Rust reads the idle-lock period from preferences; tests use a fixed one.
+int syntheticIdleLockTimeoutMs = 5 * 60 * 1000;
+
 class SyntheticRustApi implements RustLibApi {
   @override
   Future<List<frb.BridgeRecentVault>> crateApiImportLegacyFileReferences({
@@ -714,7 +717,7 @@ class SyntheticRustApi implements RustLibApi {
 
   @override
   frb.BridgeMutationCoordinator crateApiBridgeMutationCoordinatorNew() =>
-      _SyntheticMutationReceipt();
+      _SyntheticMutationReceipt(this);
   late final _creationFlows = SyntheticCreationFlows(this);
 
   @override
@@ -1814,10 +1817,10 @@ class SyntheticRustApi implements RustLibApi {
   }
 
   @override
-  int crateApiIdleLockRemainingMs({
+  Future<int> crateApiIdleLockRemainingMs({
+    required String directory,
     required int elapsedMs,
-    required int timeoutMs,
-  }) => (timeoutMs - elapsedMs).clamp(0, timeoutMs);
+  }) async => (syntheticIdleLockTimeoutMs - elapsedMs).clamp(0, syntheticIdleLockTimeoutMs);
 
   @override
   frb.BridgeClipboardWindow crateApiPrepareClipboardWindow({
@@ -2022,15 +2025,6 @@ class SyntheticRustApi implements RustLibApi {
     );
   }
 
-  Future<void> crateApiCancelVaultCreation({
-    required BigInt hostHandle,
-    required BigInt request,
-  }) async {
-    await coreChannel.invokeMethod<void>('syntheticCancelVaultCreation', {
-      'host': hostHandle.toInt(),
-      'request': request.toInt(),
-    });
-  }
 
   @override
   Future<frb.BridgeRecoveryDisposition?> crateApiRunScopedRecovery({
@@ -3812,8 +3806,6 @@ class SyntheticRustApi implements RustLibApi {
     final different = actual != null && await isCurrent();
     if (ownsSelection) retired = await release(selection) && retired;
     if (!retired) {
-      window.cancelAuthentication();
-      window.observe();
       throw frb.BridgeReadError.retirementUnconfirmed;
     }
     return different && await isCurrent()
@@ -4666,6 +4658,8 @@ class _SyntheticAttachmentHandoff implements frb.BridgeAttachmentHandoff {
 }
 
 class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
+  _SyntheticMutationReceipt(this.api);
+  final SyntheticRustApi api;
   frb.BridgeHistoryMutationTarget? target;
   BigInt? revision;
   bool blocked = false;
@@ -4896,7 +4890,7 @@ class _SyntheticMutationReceipt implements frb.BridgeMutationCoordinator {
       staged: false,
       execute: () async {
         Future<String?> apply() async {
-          final opened = await api._prepareSessionWriteScope(
+          final opened = await this.api._prepareSessionWriteScope(
             scope: scope, open: open, current: isCurrent,
           );
           if (opened.failure != null) return opened.failure;

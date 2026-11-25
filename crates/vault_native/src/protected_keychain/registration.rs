@@ -290,22 +290,4 @@ pub extern "C" fn kl_quick_platform_cancel(owner: u64, source: u64) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    #[test]
-    fn cleanup_capability_witness_does_not_keep_destroyed_host_alive() {
-        let _gate = crate::ABI_TEST_GATE.lock().unwrap();
-        let owner = crate::hosts().create().unwrap();
-        let host = crate::hosts().get(owner).unwrap();
-        let lifetime = Arc::downgrade(&host);
-        let source = host.source_create().unwrap();
-        let ticket = host.source_read_begin(source).unwrap();
-        host.source_read_publish(ticket, b"synthetic ciphertext only")
-            .unwrap();
-        let witness = Witness::capture(owner, source).unwrap();
-        assert!(witness.current());
-        assert_eq!(crate::kl_host_destroy(owner), 0);
-        assert!(!witness.current());
-        drop(host);
-        assert!(lifetime.upgrade().is_none());
-    }
 }

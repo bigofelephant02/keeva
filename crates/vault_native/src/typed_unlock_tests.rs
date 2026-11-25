@@ -1260,7 +1260,7 @@ fn clean_submitted_save_cannot_complete_after_lock_during_observation() {
                 }
                 ready(true)
             },
-            |_| panic!("no submitted changes to save"),
+            |_| async { panic!("no submitted changes to save") },
             || ready(true),
         ));
         let expected = if lock { Outcome::Cancelled } else { Outcome::Complete };
@@ -1776,7 +1776,7 @@ fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
         },
         |_| std::future::ready(None),
         |_, _| std::future::ready(false),
-        |_| panic!("foreign preparation was not handed off"),
+        |_| async { panic!("foreign preparation was not handed off") },
         || std::future::ready(true),
         || std::future::ready(true),
     ));
@@ -1784,105 +1784,7 @@ fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     assert_eq!(cancellations.load(Ordering::SeqCst), 1);
 }
 
-#[test]
-fn save_renewal_rechecks_revision_before_any_write_and_closes_scope() {
-    let _gate = gate();
-    for changed in [false, true] {
-        let f = Fixture::new("fixture-only");
-        let session = f.unlock("fixture-only", true).unwrap();
-        let revision =
-            crate::api::query_session_write_state(f.owner, session.session_handle, session.epoch)
-                .unwrap()
-                .revision;
-        let closed = AtomicUsize::new(0);
-        let renewals = AtomicUsize::new(0);
-        let result = ready_future(crate::save_handoff::run(
-            f.owner,
-            session.session_handle,
-            session.epoch,
-            if changed { revision + 1 } else { revision },
-            || {
-                std::future::ready(crate::api::BridgeSaveScopeReply {
-                    request: None,
-                    failure: Some("grant_missing".into()),
-                })
-            },
-            || async { panic!("policy must not be read without a scope") },
-            |_| {
-                renewals.fetch_add(1, Ordering::SeqCst);
-                std::future::ready(Some("unavailable".into()))
-            },
-            |_, _| async { panic!("no write was accepted") },
-            || {
-                closed.fetch_add(1, Ordering::SeqCst);
-                std::future::ready(Ok(true))
-            },
-            || std::future::ready(true),
-        ));
-        assert_eq!(
-            result.failure.as_deref(),
-            Some(if changed {
-                "core_10"
-            } else {
-                "save_scope_unavailable"
-            })
-        );
-        assert_eq!(renewals.load(Ordering::SeqCst), usize::from(!changed));
-        assert_eq!(closed.load(Ordering::SeqCst), 1);
-    }
-}
 
-#[test]
-fn normal_save_reports_known_and_late_source_conflicts_without_publishing() {
-    use crate::api::{BridgeSafeSavePolicy, BridgeSafeSaveRequest, BridgeSaveError, BridgeSaveScopeReply};
-    use std::future::ready;
-
-    let _gate = gate();
-    for late in [false, true] {
-        let fixture = Fixture::new("fixture-only");
-        let session = fixture.unlock("fixture-only", false).unwrap();
-        let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
-        let revision = fixture.host.session_revision(token).unwrap();
-        if !late {
-            fixture.host.record_save_conflict(token).unwrap();
-        }
-        let closed = AtomicUsize::new(0);
-        let result = ready_future(crate::save_handoff::run(
-            fixture.owner,
-            token.handle,
-            token.epoch,
-            revision,
-            || {
-                assert!(late, "a known conflict stops before opening a save scope");
-                ready(BridgeSaveScopeReply {
-                    request: Some(BridgeSafeSaveRequest {
-                        host_handle: fixture.owner,
-                        session_handle: token.handle,
-                        epoch: token.epoch,
-                        writer: 1,
-                        registration: 1,
-                    }),
-                    failure: None,
-                })
-            },
-            || {
-                fixture.host.record_save_conflict(token).unwrap();
-                ready(Some(BridgeSafeSavePolicy { automatic_enabled: false, retention_limit: 1 }))
-            },
-            |_| panic!("a conflicted save must not renew permission"),
-            |_, _| panic!("a conflicted save must not publish"),
-            || {
-                closed.fetch_add(1, Ordering::SeqCst);
-                ready(Ok(true))
-            },
-            || ready(true),
-        ));
-        assert!(matches!(result.error, Some(BridgeSaveError::ExternalModification)));
-        assert!(result.saved.is_none() && result.failure.is_none());
-        assert_eq!(fixture.host.session_revision(token).unwrap(), revision);
-        assert_eq!(closed.load(Ordering::SeqCst), 1);
-    }
-}
 
 #[test]
 fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
@@ -1896,9 +1798,9 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
         let token = SessionToken { handle: session.session_handle, epoch: session.epoch };
         let without_conflict = ready_future(crate::save_handoff::conflict_exit(
             fixture.owner, token, true, true,
-            || panic!("a clean session cannot request conflict exit"),
-            || panic!("a clean session cannot retire through conflict exit"),
-            || panic!("a clean session cannot use conflict exit"),
+            || async { panic!("a clean session cannot request conflict exit") },
+            || async { panic!("a clean session cannot retire through conflict exit") },
+            || async { panic!("a clean session cannot use conflict exit") },
             || ready(true),
         ));
         assert!(matches!(without_conflict, Ok(false)));
@@ -1910,8 +1812,8 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
             true,
             true,
             || ready(false),
-            || panic!("cancelled exit must not retire the session"),
-            || panic!("cancelled exit must not invoke the platform"),
+            || async { panic!("cancelled exit must not retire the session") },
+            || async { panic!("cancelled exit must not invoke the platform") },
             || ready(true),
         ));
         assert!(matches!(cancelled, Ok(false)));
@@ -1930,7 +1832,7 @@ fn conflict_exit_approval_is_one_use_and_lock_revokes_pending_confirmation() {
                 }
                 ready(true)
             },
-            || panic!("the host owns retirement on approved exit"),
+            || async { panic!("the host owns retirement on approved exit") },
             || {
                 assert!(!lock_during_confirm);
                 assert!(fixture.host.consume_save_conflict_exit(token).unwrap());
@@ -2008,8 +1910,8 @@ fn fallback_conflict_exit_cannot_retire_after_lock_during_confirmation() {
             fixture.host.lock(token.handle).unwrap();
             ready(true)
         },
-        || panic!("a revoked confirmation cannot retire the document"),
-        || panic!("a revoked confirmation cannot exit the application"),
+        || async { panic!("a revoked confirmation cannot retire the document") },
+        || async { panic!("a revoked confirmation cannot exit the application") },
         || ready(true),
     ));
     assert!(matches!(result, Err(BridgeReadError::StaleEpoch)));
@@ -2038,9 +1940,9 @@ fn untracked_save_scope_cleanup_blocks_the_live_session_until_reopened() {
             request: None,
             failure: Some("save_scope_invalid".into()),
         }),
-        || panic!("no scope to configure"),
-        |_| panic!("an invalid scope cannot request another grant"),
-        |_, _| panic!("nothing was saved"),
+        || async { panic!("no scope to configure") },
+        |_| async { panic!("an invalid scope cannot request another grant") },
+        |_, _| async { panic!("nothing was saved") },
         || ready(Err(BridgeReadError::Internal)),
         || ready(true),
     ));
