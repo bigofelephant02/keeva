@@ -51,7 +51,7 @@ struct MacosWorkspaceStorage: NativeWorkspaceStorageAccess {
 }
 
 class MainFlutterWindow: NSWindow {
-  let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess = NativeQuickPlatformBinding()
+  let biometricCapabilities: any NativeBiometricCapabilityCalls = NativeSystemBiometricCapabilityCalls()
   private var core: CoreBridge?
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
@@ -166,7 +166,8 @@ class MainFlutterWindow: NSWindow {
       clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages,
       workspaceStorage: MacosWorkspaceStorage(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants),
       browserSessions: MacosChromeAutofill(),
-      quickUnlockPlatform: quickUnlockPlatform, revokeInputs: { [weak inputs] in
+      biometricCapabilities: biometricCapabilities, protectedKeychain: MacosProtectedKeychainProvider(),
+      revokeInputs: { [weak inputs] in
       inputs?.revokeAll()
     })
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }

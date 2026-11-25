@@ -1,19 +1,12 @@
 import Foundation
 import KeepluneNative
 
-protocol NativeQuickUnlockPlatformAccess: Sendable {
-    func biometricAuthenticationAvailable() -> Bool
-    func attach(host: UInt64, source: UInt64, identity: Data, workspace: NativeRecoveryWorkspace) throws
+protocol NativeProtectedKeychainProviding: Sendable {
+    func withCallbacks<T>(_ action: (inout KlProtectedKeychainCallbacks) throws -> T) rethrows -> T
 }
 
-// Platform capabilities only, before primary authentication. Rust owns source
-// configuration, credential provenance, enrollment and all lifecycle rules.
-struct NativeQuickPlatformBinding: NativeQuickUnlockPlatformAccess {
-    func biometricAuthenticationAvailable() -> Bool { NativeBiometricCapability.available() }
-
-    func attach(host: UInt64, source: UInt64, identity: Data,
-                       workspace: NativeRecoveryWorkspace) throws {
-        guard identity.count == 32 else { throw FileAccessFailure.invalidGrant }
+struct MacosProtectedKeychainProvider: NativeProtectedKeychainProviding {
+    func withCallbacks<T>(_ action: (inout KlProtectedKeychainCallbacks) throws -> T) rethrows -> T {
         let context = klSwiftBiometricProviderCreate()
         // Register takes its own +1; no OS item operation occurs here.
         defer { klSwiftBiometricProviderRelease(context) }
@@ -25,12 +18,6 @@ struct NativeQuickPlatformBinding: NativeQuickUnlockPlatformAccess {
             operation_release: { klSwiftBiometricOperationRelease($0, $1) },
             add: { klSwiftBiometricAdd($0, $1, $2, $3, $4, $5, $6, $7) }, read: { klSwiftBiometricRead($0, $1, $2, $3, $4, $5, $6, $7) },
             delete_owned: { klSwiftBiometricDelete($0, $1, $2, $3, $4) })
-        try workspace.withQuickUnlockDirectories { journal, configuration in
-            let status = identity.withUnsafeBytes { bytes in
-                kl_quick_source_bind_platform(host, source, bytes.bindMemory(to: UInt8.self).baseAddress,
-                                              journal, configuration, &callbacks)
-            }
-            guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-        }
+        return try action(&callbacks)
     }
 }

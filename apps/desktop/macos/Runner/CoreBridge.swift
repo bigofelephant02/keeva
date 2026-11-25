@@ -66,7 +66,8 @@ class CoreBridge {
     private let filePicker: any NativeFilePicking
     private let directoryGrants: any NativeDirectoryWriteGrantAccess
     private let fileBookmarks: any NativeFileBookmarkAccess
-    private let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess
+    private let biometricCapabilities: any NativeBiometricCapabilityCalls
+    private let protectedKeychain: any NativeProtectedKeychainProviding
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -443,7 +444,8 @@ class CoreBridge {
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          qrImages: QRCodeImageBridge, workspaceStorage: any NativeWorkspaceStorageAccess,
          browserSessions: any NativeBrowserSessionRouting,
-         quickUnlockPlatform: any NativeQuickUnlockPlatformAccess,
+         biometricCapabilities: any NativeBiometricCapabilityCalls,
+         protectedKeychain: any NativeProtectedKeychainProviding,
          revokeInputs: @escaping () -> Void = {}) {
         self.browserSessions = browserSessions
         self.applicationWindow = applicationWindow
@@ -454,7 +456,8 @@ class CoreBridge {
         self.websiteOpener = websiteOpener
         self.qrImages = qrImages
         self.workspaceStorage = workspaceStorage
-        self.quickUnlockPlatform = quickUnlockPlatform
+        self.biometricCapabilities = biometricCapabilities
+        self.protectedKeychain = protectedKeychain
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
@@ -981,6 +984,20 @@ class CoreBridge {
         }
     }
 
+    private func bindQuickUnlockSource(host: UInt64, source: UInt64, identity: Data,
+                                       workspace: NativeRecoveryWorkspace) throws {
+        guard identity.count == 32 else { throw FileAccessFailure.invalidGrant }
+        try protectedKeychain.withCallbacks { callbacks in
+            try workspace.withQuickUnlockDirectories { journal, configuration in
+                let status = identity.withUnsafeBytes { bytes in
+                    kl_quick_source_bind_platform(host, source, bytes.bindMemory(to: UInt8.self).baseAddress,
+                                                  journal, configuration, &callbacks)
+                }
+                guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+            }
+        }
+    }
+
     private final class SelectionAccess {
         let owner: CoreBridge
         let candidate: OpenCandidate
@@ -1042,7 +1059,7 @@ class CoreBridge {
                     publication: { try self.candidate.intent.publish(candidateHost: host, $0) })
             case UInt32(KL_SELECTION_ATTACH_AUTH):
                 guard let source else { throw FileAccessFailure.invalidGrant }
-                try owner.quickUnlockPlatform.attach(host: host, source: source.source, identity: prepared.id, workspace: workspace)
+                try owner.bindQuickUnlockSource(host: host, source: source.source, identity: prepared.id, workspace: workspace)
             case UInt32(KL_SELECTION_RESTORE_WRITER):
                 guard let data = previous?.location.writeDirectoryBookmark else { throw FileAccessFailure.invalidGrant }
                 restoredLocation = try? owner.restoreSelectionWriter(data, for: candidate.url)
@@ -1739,7 +1756,7 @@ class CoreBridge {
                   args["selection"] as? String == selectionID, let selectionID, let source = binding else {
                 result(FlutterError(code: "core_4", message: "密码库已切换，请重新打开", details: nil)); return
             }
-            let available = quickUnlockPlatform.biometricAuthenticationAvailable()
+            let available = NativeBiometricCapability.available(calls: biometricCapabilities)
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
             guard Set(args.keys) == Set(["selection", "blocked", "handle", "epoch", "documentEdited",

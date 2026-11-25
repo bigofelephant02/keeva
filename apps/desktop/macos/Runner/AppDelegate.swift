@@ -144,7 +144,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     if let settingsHost { settingsHost.show(sender); return true }
     guard let vaultWindow, let host = SettingsWindowHost(
       vaultWindow: vaultWindow, backupDirectoryPicker: AppKitBackupDirectoryPicker(),
-      backupLocation: NativeBackupDirectory.self, quickUnlockPlatform: vaultWindow.quickUnlockPlatform
+      backupLocation: NativeBackupDirectory.self, biometricCapabilities: vaultWindow.biometricCapabilities
     ) else { return false }
     settingsHost = host
     host.show(sender)

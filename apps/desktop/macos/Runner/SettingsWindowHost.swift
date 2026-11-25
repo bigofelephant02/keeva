@@ -12,18 +12,18 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
-  private let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess
+  private let biometricCapabilities: any NativeBiometricCapabilityCalls
   private let backupDirectoryPicker: BackupDirectoryPicking
   private let backupLocation: any BackupLocationSettingsAccess.Type
   private var backupLocationTicket: UInt64?
 
   init?(vaultWindow: MainFlutterWindow, backupDirectoryPicker: BackupDirectoryPicking,
         backupLocation: any BackupLocationSettingsAccess.Type,
-        quickUnlockPlatform: any NativeQuickUnlockPlatformAccess) {
+        biometricCapabilities: any NativeBiometricCapabilityCalls) {
     self.vaultWindow = vaultWindow
     self.backupDirectoryPicker = backupDirectoryPicker
     self.backupLocation = backupLocation
-    self.quickUnlockPlatform = quickUnlockPlatform
+    self.biometricCapabilities = biometricCapabilities
     engine = FlutterEngine(name: "KeepluneSettings", project: nil, allowHeadlessExecution: true)
     channel = FlutterMethodChannel(name: "dev.keeplune/settings-window", binaryMessenger: engine.binaryMessenger)
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
@@ -122,7 +122,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func refreshCapabilities() {
-    quickUnlockAvailable = quickUnlockPlatform.biometricAuthenticationAvailable()
+    quickUnlockAvailable = NativeBiometricCapability.available(calls: biometricCapabilities)
     backupLocation.refreshLocationAvailability()
   }
 
