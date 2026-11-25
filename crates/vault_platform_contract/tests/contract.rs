@@ -145,3 +145,49 @@ fn revoked_run_releases_handle_via_rust() {
     p.invoke(effects[0].capability, &effects[0].args);
     assert_eq!(p.open_handles(), 0);
 }
+
+// Q2 (first principle): every listed capability can be invoked on a platform
+// that implements only the list, and reports a structured outcome.
+#[test]
+fn every_listed_capability_reports_a_structured_outcome() {
+    for capability in C::ALL {
+        let mut p = FakePlatform::default();
+        let outcome = p.invoke(capability, &json!({}));
+        assert!(
+            matches!(
+                outcome,
+                Outcome::Ok { .. } | Outcome::Failed { .. } | Outcome::Cancelled
+            ),
+            "{capability:?} must report a fact, a cancel or a structured error"
+        );
+        assert_eq!(p.calls, [capability]);
+    }
+}
+
+// Q2 (first principle): a partial port reports each missing capability
+// explicitly and never substitutes another capability for it.
+#[test]
+fn missing_capabilities_never_substitute() {
+    for capability in C::ALL {
+        let mut p = FakePlatform::without(vec![capability]);
+        assert_eq!(p.invoke(capability, &json!({})), Outcome::Unimplemented);
+        assert_eq!(p.calls, [capability], "no other capability may run instead");
+    }
+}
+
+// Q1 (user data): releases without a matching grant fail and keep no state.
+#[test]
+fn releases_without_a_grant_fail() {
+    let mut p = FakePlatform::default();
+    for release in [C::EndAccess, C::ReleaseReference] {
+        assert!(matches!(
+            p.invoke(release, &json!({ "handle": 99 })),
+            Outcome::Failed { .. }
+        ));
+        assert!(matches!(
+            p.invoke(release, &json!({})),
+            Outcome::Failed { .. }
+        ));
+    }
+    assert_eq!(p.open_handles(), 0);
+}
