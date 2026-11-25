@@ -644,6 +644,45 @@ pub unsafe extern "C" fn kl_backup_settings_finish_change(
     })
 }
 
+/// Reserve and commit a setting that needs no asynchronous system selection.
+/// # Safety
+/// The state, identity buffers and both callback contexts must remain live
+/// throughout the synchronous call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_settings_apply(
+    state: *mut std::ffi::c_void,
+    presentation: *const u8, presentation_len: usize,
+    operation: *const u8, operation_len: usize,
+    readback: Option<unsafe extern "C" fn(*mut std::ffi::c_void, bool) -> u32>,
+    readback_context: *mut std::ffi::c_void,
+    prepare: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    persist: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    effect_context: *mut std::ffi::c_void,
+) -> u32 {
+    if prepare.is_none() || persist.is_none() {
+        return Status::InvalidArgument as u32;
+    }
+    let mut ticket = 0;
+    let admission = unsafe {
+        kl_backup_settings_begin(state, presentation, presentation_len, operation, operation_len,
+                                 readback, readback_context, &mut ticket)
+    };
+    if admission != Status::Ok as u32 {
+        return admission;
+    }
+    let outcome = unsafe {
+        kl_backup_settings_finish_change(
+            state, ticket, presentation, presentation_len, operation, operation_len,
+            prepare, persist, effect_context,
+        )
+    };
+    if outcome != Status::Ok as u32 {
+        // A failed commit may already have retired its exact reservation.
+        unsafe { kl_backup_settings_cancel(state, ticket, presentation, presentation_len) };
+    }
+    outcome
+}
+
 /// # Safety
 /// The state and synchronous callback context must remain live for the call.
 /// Readback must present the exact durable reference before returning success.

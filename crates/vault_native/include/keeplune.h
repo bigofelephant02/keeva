@@ -354,6 +354,13 @@ typedef uint32_t (*KlBackupSelectionReadback)(void *context, bool initial_import
 uint32_t kl_backup_settings_begin(void *state, const uint8_t *presentation, size_t length,
     const uint8_t *operation, size_t operation_len, KlBackupSelectionReadback readback,
     void *context, uint64_t *ticket);
+/* Apply an immediate settings change. Rust releases its reservation on failure.
+ * Both contexts must live for the entire synchronous call. */
+uint32_t kl_backup_settings_apply(void *state,
+    const uint8_t *presentation, size_t presentation_len,
+    const uint8_t *operation, size_t operation_len,
+    KlBackupSelectionReadback readback, void *readback_context,
+    KlBackupSelectionEffect prepare, KlBackupSelectionEffect persist, void *effect_context);
 uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback readback, void *context);
 /* Reconcile uncertainty before admitting a change. On failure ticket is untouched. */
 uint32_t kl_backup_selection_reserve_change(void *state, KlBackupSelectionReadback readback,

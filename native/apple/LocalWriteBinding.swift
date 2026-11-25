@@ -169,7 +169,7 @@ protocol BackupLocationSettingsAccess {
     static func beginLocationChange(presentation: String, operation: String) throws -> UInt64
     static func cancelLocationChange(_ ticket: UInt64, presentation: String)
     static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws
-    static func useDefaultLocation(ticket: UInt64, presentation: String, operation: String) throws
+    static func useDefaultLocation(presentation: String, operation: String) throws
 }
 
 // App-owned directory location and permissions only; Rust selects backup policy.
@@ -191,8 +191,8 @@ enum NativeBackupDirectory: BackupLocationSettingsAccess {
     static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws {
         try selected.choose(url, ticket: ticket, settings: (presentation, operation))
     }
-    static func useDefaultLocation(ticket: UInt64, presentation: String, operation: String) throws {
-        try selected.useDefault(ticket: ticket, settings: (presentation, operation))
+    static func useDefaultLocation(presentation: String, operation: String) throws {
+        try selected.useDefault(settings: (presentation, operation))
     }
     static func refreshLocationAvailability() { selected.refreshAvailability() }
     static func withSelectedDirectory<T>(_ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
@@ -486,7 +486,7 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
     private func change(ticket: UInt64?, settings: SettingsIdentity?, _ prepare: @escaping () throws -> LocationCandidate) throws {
         guard let state else { throw FileAccessFailure.unavailable }
-        let ticket = try ticket ?? beginChange()
+        let ticket = try settings == nil ? ticket ?? beginChange() : ticket
         var candidate: LocationCandidate?
         defer { candidate?.access.shutdown() }
         var issue: Error?
@@ -532,11 +532,19 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         let status = withExtendedLifetime(effects) {
             let context = Unmanaged.passUnretained(effects).toOpaque()
             guard let settings else {
+                guard let ticket else { return UInt32(KL_INTERNAL) }
                 return kl_backup_selection_finish_change(state, ticket, prepareEffect, persistEffect, context)
             }
             return Array(settings.presentation.utf8).withUnsafeBufferPointer { presentation in
                 Array(settings.operation.utf8).withUnsafeBufferPointer { operation in
-                    kl_backup_settings_finish_change(
+                    guard let ticket else {
+                        return kl_backup_settings_apply(
+                            state, presentation.baseAddress, presentation.count,
+                            operation.baseAddress, operation.count,
+                            Self.readback, Unmanaged.passUnretained(self).toOpaque(),
+                            prepareEffect, persistEffect, context)
+                    }
+                    return kl_backup_settings_finish_change(
                         state, ticket, presentation.baseAddress, presentation.count,
                         operation.baseAddress, operation.count, prepareEffect, persistEffect, context)
                 }

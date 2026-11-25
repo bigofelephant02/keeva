@@ -144,6 +144,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       respondSnapshot(result, backupLocation: location)
     } catch FileAccessFailure.revoked {
       result(FlutterError(code: "stale", message: nil, details: nil))
+    } catch FileAccessFailure.conflict {
+      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
       result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
     } catch {
@@ -172,6 +174,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   ) {
     let presentation = quickPresentationID
     defer { publishSnapshot() }
+    if useDefault {
+      writeBackupLocation(result: result,
+        failureMessage: "无法使用默认备份位置，请重试。") {
+        try backupLocation.useDefaultLocation(presentation: presentation, operation: operation)
+      }
+      return
+    }
     let ticket: UInt64
     do { ticket = try backupLocation.beginLocationChange(presentation: presentation, operation: operation) }
     catch FileAccessFailure.conflict {
@@ -182,14 +191,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       return
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: "暂时无法修改备份位置。", details: nil))
-      return
-    }
-    if useDefault {
-      defer { backupLocation.cancelLocationChange(ticket, presentation: presentation) }
-      writeBackupLocation(result: result,
-        failureMessage: "无法使用默认备份位置，请重试。") {
-        try backupLocation.useDefaultLocation(ticket: ticket, presentation: presentation, operation: operation)
-      }
       return
     }
     presentBackupLocationPicker(presentation: presentation, operation: operation, ticket: ticket, result: result)
