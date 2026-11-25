@@ -28,9 +28,15 @@ struct NativeClipboardWriteWindow {
     }
 }
 
+enum NativeClipboardOwnership: Equatable {
+    case unowned
+    case owned(until: Date)
+    case expiredAndCleared
+}
+
 protocol NativeSensitiveClipboard {
     var ownershipTicket: UUID { get }
-    var noticeSeconds: Int? { get }
+    var ownership: NativeClipboardOwnership { get }
     func write(_ text: String, window: NativeClipboardWriteWindow) throws
     func clear() -> Bool
     func clear(ownedBy expected: UUID) -> Bool
@@ -50,12 +56,11 @@ final class NativeProtectedClipboard: NativeSensitiveClipboard {
     private var timer: Timer?
     private var cleared = false
     var ownershipTicket: UUID { ticket }
-    var noticeSeconds: Int? {
+    var ownership: NativeClipboardOwnership {
         if let count, board.changeCount == count, let deadline {
-            let remaining = deadline.timeIntervalSinceNow
-            return remaining > 0 ? Int(exactly: ceil(remaining)) : nil
+            return .owned(until: deadline)
         }
-        return cleared ? 0 : nil
+        return cleared ? .expiredAndCleared : .unowned
     }
     init(
         board: NSPasteboard = .general,

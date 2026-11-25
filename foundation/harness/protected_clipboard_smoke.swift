@@ -64,6 +64,7 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   })
   let retryWindow = window(1)
   try retrying.write("synthetic-retry", window: retryWindow)
+  try check(retrying.ownership == .owned(until: Date(timeIntervalSince1970: Double(retryWindow.notAfterUnixSeconds))))
   try check(!retrying.clear())
   do {
    try retrying.write("synthetic-replacement", window: window(15))
@@ -73,7 +74,7 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   refusedClears = 1
   RunLoop.main.run(until: Date(timeIntervalSince1970: Double(retryWindow.notAfterUnixSeconds) + 0.75))
   try check(attempts >= 4 && retryBoard.string(forType: .string) == nil)
-  try check(retrying.noticeSeconds == 0)
+  try check(retrying.ownership == .expiredAndCleared)
 
   var refuseWithdrawal = true
   let exact = NativeProtectedClipboard(board: retryBoard, clearContents: {
@@ -100,7 +101,7 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   } catch let error as FileAccessFailure {
    try check(error == .revoked)
   }
-  try check(replaced.noticeSeconds == nil && replaced.clear())
+  try check(replaced.ownership == .unowned && replaced.clear())
   try check(retryBoard.string(forType: .string) == "synthetic-other-owner")
 
   let edge = window(60)
@@ -125,7 +126,7 @@ private func check(_ value: Bool, line: Int = #line) throws { if !value { throw 
   }, now: { currentTime })
   do { try lateAfterWrite.write("synthetic-expired-during-write", window: edge); throw Failed.invariant(#line) }
   catch NativeClipboardWindowFailure.expired {}
-  try check(retryBoard.string(forType: .string) == nil && lateAfterWrite.noticeSeconds == nil)
+  try check(retryBoard.string(forType: .string) == nil && lateAfterWrite.ownership == .unowned)
 
   let firstWindow = window(15)
   try clipboard.write("synthetic-first",window:firstWindow)
