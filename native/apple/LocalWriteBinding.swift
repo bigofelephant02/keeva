@@ -161,8 +161,19 @@ private final class SelectedFileLease {
     }
 }
 
+/// Settings operations backed by the shared Rust reservation and commit contract.
+protocol BackupLocationSettingsAccess {
+    static func locationSnapshot() -> NativeBackupLocationSnapshot
+    static var canChangeLocation: Bool { get }
+    static func refreshLocationAvailability()
+    static func beginLocationChange(presentation: String, operation: String) throws -> UInt64
+    static func cancelLocationChange(_ ticket: UInt64, presentation: String)
+    static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws
+    static func useDefaultLocation(ticket: UInt64, presentation: String, operation: String) throws
+}
+
 // App-owned directory location and permissions only; Rust selects backup policy.
-enum NativeBackupDirectory {
+enum NativeBackupDirectory: BackupLocationSettingsAccess {
     private static let selected = NativeBackupLocationSelection(store: RustBackupLocationStore())
     static func defaultLocationURL() -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first

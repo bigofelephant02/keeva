@@ -12,11 +12,15 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private var quickUnlockAvailable = false
   private var quickPresentationID = UUID().uuidString
   private var lastSnapshot: [String: Any]?
-  private let backupDirectoryPicker: BackupDirectoryPicking = AppKitBackupDirectoryPicker()
+  private let backupDirectoryPicker: BackupDirectoryPicking
+  private let backupLocation: any BackupLocationSettingsAccess.Type
   private var backupLocationTicket: UInt64?
 
-  init?(vaultWindow: MainFlutterWindow) {
+  init?(vaultWindow: MainFlutterWindow, backupDirectoryPicker: BackupDirectoryPicking,
+        backupLocation: any BackupLocationSettingsAccess.Type) {
     self.vaultWindow = vaultWindow
+    self.backupDirectoryPicker = backupDirectoryPicker
+    self.backupLocation = backupLocation
     engine = FlutterEngine(name: "KeepluneSettings", project: nil, allowHeadlessExecution: true)
     channel = FlutterMethodChannel(name: "dev.keeplune/settings-window", binaryMessenger: engine.binaryMessenger)
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
@@ -40,7 +44,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       switch call.method {
       case "snapshot":
-        NativeBackupDirectory.refreshLocationAvailability()
+        self.backupLocation.refreshLocationAvailability()
         self.respondSnapshot(result)
       case "savePreferences":
         guard let args = call.arguments as? [String: Any],
@@ -117,7 +121,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   private func refreshCapabilities() {
     quickUnlockAvailable = NativeBiometricCapability.available()
-    NativeBackupDirectory.refreshLocationAvailability()
+    backupLocation.refreshLocationAvailability()
   }
 
   private func settingsOperation(
@@ -137,7 +141,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   ) {
     do {
       try write()
-      let location = NativeBackupDirectory.locationSnapshot()
+      let location = backupLocation.locationSnapshot()
       respondSnapshot(result, backupLocation: location)
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
       result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
@@ -149,7 +153,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func cancelBackupLocationPicker() {
     guard let ticket = backupLocationTicket else { return }
     backupLocationTicket = nil
-    NativeBackupDirectory.cancelLocationChange(ticket, presentation: quickPresentationID)
+    backupLocation.cancelLocationChange(ticket, presentation: quickPresentationID)
     backupDirectoryPicker.cancel()
   }
 
@@ -162,7 +166,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     let presentation = quickPresentationID
     defer { publishSnapshot() }
     let ticket: UInt64
-    do { ticket = try NativeBackupDirectory.beginLocationChange(presentation: presentation, operation: operation) }
+    do { ticket = try backupLocation.beginLocationChange(presentation: presentation, operation: operation) }
     catch FileAccessFailure.conflict {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
       return
@@ -171,10 +175,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       return
     }
     if useDefault {
-      defer { NativeBackupDirectory.cancelLocationChange(ticket, presentation: presentation) }
+      defer { backupLocation.cancelLocationChange(ticket, presentation: presentation) }
       writeBackupLocation(result: result,
         failureMessage: "无法使用默认备份位置，请重试。") {
-        try NativeBackupDirectory.useDefaultLocation(ticket: ticket, presentation: presentation, operation: operation)
+        try backupLocation.useDefaultLocation(ticket: ticket, presentation: presentation, operation: operation)
       }
       return
     }
@@ -186,7 +190,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   ) {
     let presentation = quickPresentationID
     backupLocationTicket = ticket
-    let location = NativeBackupDirectory.locationSnapshot()
+    let location = backupLocation.locationSnapshot()
     let initialURL = location.available
       ? URL(fileURLWithPath: location.path, isDirectory: true) : nil
     backupDirectoryPicker.choose(in: window, initialURL: initialURL) { [weak self] selection in
@@ -198,7 +202,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       self.backupLocationTicket = nil
       defer {
-        NativeBackupDirectory.cancelLocationChange(ticket, presentation: presentation)
+        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         self.publishSnapshot()
       }
       guard self.window.isVisible, self.quickPresentationID == presentation else {
@@ -219,7 +223,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       self.writeBackupLocation(result: result,
           failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
-        try NativeBackupDirectory.chooseLocation(url, ticket: ticket, presentation: presentation, operation: operation)
+        try self.backupLocation.chooseLocation(url, ticket: ticket, presentation: presentation, operation: operation)
       }
     }
   }
@@ -241,9 +245,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   private func snapshot(backupLocation: NativeBackupLocationSnapshot? = nil) -> [String: Any]? {
     guard let main = vaultWindow, let state = main.settingsPresentation else { return nil }
-    let observed = backupLocation ?? NativeBackupDirectory.locationSnapshot()
+    let observed = backupLocation ?? self.backupLocation.locationSnapshot()
     var location = observed.transport
-    location["canChange"] = NativeBackupDirectory.canChangeLocation
+    location["canChange"] = self.backupLocation.canChangeLocation
     return ["presentation": quickPresentationID, "preferences": state.preferences.transport,
       "preferenceWrite": preferenceReceipt() as Any? ?? NSNull(),
       "backupLocationWrite": backupLocationReceipt(location: observed) as Any? ?? NSNull(),

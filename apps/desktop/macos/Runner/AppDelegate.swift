@@ -64,7 +64,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc func showPreferences(_ sender: Any?) { dispatchVaultMenu(#selector(showPreferences(_:))) }
   func presentPreferences(_ sender: Any?) -> Bool {
     if let settingsHost { settingsHost.show(sender); return true }
-    guard let vaultWindow, let host = SettingsWindowHost(vaultWindow: vaultWindow) else { return false }
+    guard let vaultWindow, let host = SettingsWindowHost(
+      vaultWindow: vaultWindow, backupDirectoryPicker: AppKitBackupDirectoryPicker(),
+      backupLocation: NativeBackupDirectory.self
+    ) else { return false }
     settingsHost = host
     host.show(sender)
     return true
