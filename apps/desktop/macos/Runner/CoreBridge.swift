@@ -2156,8 +2156,7 @@ class CoreBridge {
                   let selection = args["selection"] as? String, selectionID == selection,
                   args["host"] as? UInt64 == host, let source = args["source"] as? UInt64,
                   binding?.source == source, activeSession == nil, local == nil,
-                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
-                  let editable = args["editable"] as? Bool else {
+                  let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
                 result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
@@ -2167,28 +2166,26 @@ class CoreBridge {
                       choice.generation == generation else { result(false); return }
                 let response: Any
                 do {
-                    let editing: (scope: NativeRestoreScopeRegistration,
-                                  candidate: NativeLocalWriteBinding,
-                                  writer: UInt64, authority: UInt64)?
-                    if editable, let scope = choice.scope {
-                        guard args["registration"] as? UInt64 == scope.registration,
-                              let writer = args["writer"] as? UInt64,
+                    // Rust supplies a writer receipt only when this handoff needs
+                    // a native write binding. Match it to the exact owned resource.
+                    let candidate: NativeLocalWriteBinding?
+                    if let writer = args["writer"] as? UInt64 {
+                        guard let scope = choice.scope,
+                              args["registration"] as? UInt64 == scope.registration,
                               let authority = args["authority"] as? UInt64,
                               let owned = choice.candidate,
                               owned.writerHandle == writer, owned.boundAuthority == authority,
                               choice.token?.handle == handle, choice.token?.epoch == epoch else {
                             throw FileAccessFailure.revoked
                         }
-                        editing = (scope, owned, writer, authority)
+                        candidate = owned
                     } else {
                         guard choice.candidate == nil, args["registration"] == nil,
                               args["writer"] == nil, args["authority"] == nil else { throw FileAccessFailure.revoked }
-                        editing = nil
+                        candidate = nil
                     }
-                    let publication = UnlockPayload(token: token, local: editing?.candidate)
-                    if let editing {
-                        editing.candidate.claimEditingOwnership()
-                    }
+                    let publication = UnlockPayload(token: token, local: candidate)
+                    candidate?.claimEditingOwnership()
                     try publishUnlocked(publication)
                     response = true
                 } catch {
@@ -2207,7 +2204,7 @@ class CoreBridge {
             choice.canPublish = false
             let restoreScope = choice.scope
             guard args["registration"] as? UInt64 == restoreScope.registration,
-                  restoreScope.host == host, editable,
+                  restoreScope.host == host,
                   let writer = args["writer"] as? UInt64, writer != 0,
                   let authority = args["authority"] as? UInt64, authority != 0 else {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return

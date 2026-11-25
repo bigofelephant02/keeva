@@ -185,7 +185,6 @@ class ChannelVaultUnlockAccess implements VaultUnlockAccess {
         'source': receipt.source.toInt(),
         'handle': receipt.sessionHandle.toInt(),
         'epoch': receipt.epoch.toInt(),
-        'editable': receipt.editable,
         if (scope case OrdinaryUnlockScope(:final unlockAttempt))
           'unlockAttempt': unlockAttempt,
         if (registration != null) 'registration': registration,

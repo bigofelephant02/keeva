@@ -276,6 +276,7 @@ void main() {
               expect(args['unlockAttempt'], 73);
               expect(args['handle'], 1);
               expect(args['epoch'], 1);
+              expect(args.containsKey('editable'), false);
               if (api.editable && scope['existingGrantRegistration'] != null) {
                 expect(args['registration'], 4);
                 expect(args['writer'], 17);
