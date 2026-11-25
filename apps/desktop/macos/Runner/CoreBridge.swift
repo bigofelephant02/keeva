@@ -59,7 +59,7 @@ class CoreBridge {
         didSet { chromeSession.replace(host: host, token: activeSession) }
     }
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
-    private let qrImages = NativeQRCodeImageReader()
+    private let qrImages: any NativeQRCodeImageAccess
     private var channel: FlutterMethodChannel?
     private let systemLockChannel: FlutterEventChannel
     private let systemLockStream = SystemLockStream()
@@ -426,11 +426,13 @@ class CoreBridge {
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
          filePicker: any NativeFilePicking, applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
+         qrImages: any NativeQRCodeImageAccess,
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
         self.clipboard = clipboard
         self.websiteOpener = websiteOpener
+        self.qrImages = qrImages
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -1601,13 +1603,22 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    private func imageResult(_ result: @escaping FlutterResult) -> FlutterResult {
+    private func imageResult(_ result: @escaping FlutterResult) -> (NativeQRCodeImageResult) -> Void {
         let started = generation
         return { [weak self] value in
             guard let self, started == self.generation else {
                 result(FlutterError(code: "core_4", message: nil, details: nil)); return
             }
-            result(value)
+            switch value {
+            case .cancelled: result(nil)
+            case .payload(let text): result(text)
+            case .unreadableSelection:
+                result(FlutterError(code: "qr_image", message: "无法取得所选图片，请重新选择", details: nil))
+            case .emptyClipboard:
+                result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil))
+            case .invalidImage:
+                result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil))
+            }
         }
     }
 

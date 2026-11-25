@@ -7,8 +7,23 @@ import UniformTypeIdentifiers
 
 private enum QRCodeImageFailure: Error { case unsupported }
 
+enum NativeQRCodeImageResult {
+    case cancelled
+    case payload(String)
+    case unreadableSelection
+    case emptyClipboard
+    case invalidImage
+}
+
+protocol NativeQRCodeImageAccess {
+    func selectQRCodeImage(_ receive: @escaping (NativeQRCodeImageResult) -> Void)
+    func pasteQRCodeImage(_ receive: @escaping (NativeQRCodeImageResult) -> Void)
+    func readQRCodeFile(_ url: URL, _ receive: @escaping (NativeQRCodeImageResult) -> Void)
+    func readQRCodeData(_ data: Data, _ receive: @escaping (NativeQRCodeImageResult) -> Void)
+}
+
 // OS image input only. OTP interpretation and validation remain in Rust.
-final class NativeQRCodeImageReader {
+final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
     private let queue = DispatchQueue(label: "dev.keeplune.qr-image", qos: .userInitiated)
     fileprivate static let maxImageBytes = 32 * 1024 * 1024
 
@@ -54,31 +69,27 @@ final class NativeQRCodeImageReader {
         return payloads[selected]
     }
 
-    private func publishQRCode(_ text: String?, _ result: @escaping FlutterResult) {
+    private func publishQRCode(_ text: String?, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         DispatchQueue.main.async {
-            guard let text else {
-                result(FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil))
-                return
-            }
-            result(text)
+            result(text.map(NativeQRCodeImageResult.payload) ?? .invalidImage)
         }
     }
 
-    func selectQRCodeImage(_ result: @escaping FlutterResult) {
+    func selectQRCodeImage(_ result: @escaping (NativeQRCodeImageResult) -> Void) {
         let panel = NSOpenPanel()
         panel.title = "选择验证码二维码图片"
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.image]
-        guard panel.runModal() == .OK else { result(nil); return }
+        guard panel.runModal() == .OK else { result(.cancelled); return }
         guard let url = panel.url else {
-            result(FlutterError(code: "qr_image", message: "无法取得所选图片，请重新选择", details: nil))
+            result(.unreadableSelection)
             return
         }
         readQRCodeFile(url, result)
     }
 
-    fileprivate func readQRCodeFile(_ url: URL, _ result: @escaping FlutterResult) {
+    func readQRCodeFile(_ url: URL, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         let scoped = url.startAccessingSecurityScopedResource()
         queue.async {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -90,17 +101,17 @@ final class NativeQRCodeImageReader {
         }
     }
 
-    func pasteQRCodeImage(_ result: @escaping FlutterResult) {
+    func pasteQRCodeImage(_ result: @escaping (NativeQRCodeImageResult) -> Void) {
         // This method is reached only by an explicit user action, never polling.
         guard let data = NSPasteboard.general.data(forType: .png)
                 ?? NSPasteboard.general.data(forType: .tiff),
               !data.isEmpty, data.count <= Self.maxImageBytes else {
-            result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil)); return
+            result(.emptyClipboard); return
         }
         readQRCodeData(data, result)
     }
 
-    fileprivate func readQRCodeData(_ data: Data, _ result: @escaping FlutterResult) {
+    func readQRCodeData(_ data: Data, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         queue.async {
             let text = try? Self.qrPayload(data)
             self.publishQRCode(text, result)
@@ -111,10 +122,11 @@ final class NativeQRCodeImageReader {
 final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
     private let messenger: FlutterBinaryMessenger
     private let context: () -> String?
-    private let reader = NativeQRCodeImageReader()
+    private let reader: any NativeQRCodeImageAccess
 
-    init(messenger: FlutterBinaryMessenger, context: @escaping () -> String?) {
+    init(messenger: FlutterBinaryMessenger, reader: any NativeQRCodeImageAccess, context: @escaping () -> String?) {
         self.messenger = messenger
+        self.reader = reader
         self.context = context
     }
 
@@ -126,12 +138,12 @@ final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
 
 private final class NativeQRCodeDropView: NSView {
     private let channel: FlutterMethodChannel
-    private let reader: NativeQRCodeImageReader
+    private let reader: any NativeQRCodeImageAccess
     private let context: () -> String?
     private let birth: String?
     private var reading = false
 
-    init(channel: FlutterMethodChannel, reader: NativeQRCodeImageReader, context: @escaping () -> String?) {
+    init(channel: FlutterMethodChannel, reader: any NativeQRCodeImageAccess, context: @escaping () -> String?) {
         self.channel = channel
         self.reader = reader
         self.context = context
@@ -161,14 +173,14 @@ private final class NativeQRCodeDropView: NSView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard recognizes(sender) else { return false }
         let pasteboard = sender.draggingPasteboard
-        let completion: FlutterResult = { [weak self] result in
+        let completion: (NativeQRCodeImageResult) -> Void = { [weak self] result in
             guard let self else { return }
             self.reading = false
             guard self.active else {
                 self.channel.invokeMethod("cancelled", arguments: nil)
                 return
             }
-            if let text = result as? String {
+            if case .payload(let text) = result {
                 self.channel.invokeMethod("image", arguments: text)
             } else {
                 self.channel.invokeMethod("invalidImage", arguments: nil)
@@ -178,7 +190,7 @@ private final class NativeQRCodeDropView: NSView {
             forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
         ) as? [URL], !files.isEmpty {
             guard files.count == 1, let url = files.first else {
-                completion(nil)
+                completion(.invalidImage)
                 return false
             }
             reading = true
@@ -190,7 +202,7 @@ private final class NativeQRCodeDropView: NSView {
             channel.invokeMethod("started", arguments: nil)
             reader.readQRCodeData(data, completion)
         } else {
-            completion(nil)
+            completion(.invalidImage)
             return false
         }
         return true
