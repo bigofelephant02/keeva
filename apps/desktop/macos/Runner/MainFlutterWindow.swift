@@ -3,6 +3,7 @@ import FlutterMacOS
 
 protocol NativeWorkspaceStorageAccess {
   func metadataDirectory() throws -> URL
+  func openRecoveryWorkspace() throws -> NativeRecoveryWorkspace
   func legacyPreferences() throws -> NativeAppPreferences
   func legacyPaneWidths() throws -> [String: Any]?
   func legacyNavigation(source: Data) throws -> [String: Any]?
@@ -11,12 +12,18 @@ protocol NativeWorkspaceStorageAccess {
 }
 
 struct MacosWorkspaceStorage: NativeWorkspaceStorageAccess {
+  let fileBookmarks: any NativeFileBookmarkAccess
+  let directoryGrants: any NativeDirectoryWriteGrantAccess
   private let preferences = NativePreferencesStore()
   private let navigation = NativeNavigationStore()
   private let entryMetadata = NativeEntryMetadataStore()
 
   func metadataDirectory() throws -> URL {
-    try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory
+    try openRecoveryWorkspace().metadataDirectory
+  }
+
+  func openRecoveryWorkspace() throws -> NativeRecoveryWorkspace {
+    try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
   }
 
   func legacyPreferences() throws -> NativeAppPreferences {
@@ -156,7 +163,9 @@ class MainFlutterWindow: NSWindow {
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
       filePicker: AppKitFilePicker(directoryGrants: directoryGrants), directoryGrants: directoryGrants,
       fileBookmarks: fileBookmarks, applicationEvents: AppKitApplicationEvents(),
-      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages, workspaceStorage: MacosWorkspaceStorage(),
+      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages,
+      workspaceStorage: MacosWorkspaceStorage(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants),
+      browserSessions: MacosChromeAutofill(),
       quickUnlockPlatform: quickUnlockPlatform, revokeInputs: { [weak inputs] in
       inputs?.revokeAll()
     })

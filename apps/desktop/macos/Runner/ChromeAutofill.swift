@@ -240,9 +240,28 @@ enum KeeluneChromeNativeHost {
     }
 }
 #else
+protocol NativeBrowserSessionRouting {
+    func publish(host: UInt64, token: KlSessionToken?)
+}
+
+final class MacosChromeAutofill: NativeBrowserSessionRouting {
+    private let session: ChromeAutofillSession
+    private let listener: ChromeAutofillListener?
+
+    init() {
+        let session = ChromeAutofillSession()
+        self.session = session
+        listener = ChromeAutofillListener(session: session)
+    }
+
+    func publish(host: UInt64, token: KlSessionToken?) {
+        session.replace(host: host, token: token)
+    }
+}
+
 // Mirrors only the already published Core routing token. No vault state or
 // secret is stored in the platform adapter.
-final class ChromeAutofillSession: @unchecked Sendable {
+private final class ChromeAutofillSession: @unchecked Sendable {
     struct Snapshot {
         var host: UInt64 = 0
         var token = KlSessionToken()
@@ -271,7 +290,7 @@ final class ChromeAutofillSession: @unchecked Sendable {
     }
 }
 
-final class ChromeAutofillListener {
+private final class ChromeAutofillListener {
     private let source: DispatchSourceRead
 
     init?(session: ChromeAutofillSession) {

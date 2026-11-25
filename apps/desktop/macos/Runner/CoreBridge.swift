@@ -53,10 +53,9 @@ struct NativeQuickUnlockPresentation {
 // Platform transport only. Rust owns source, sessions, epochs and lifecycle state.
 // Main thread owns the channel/capability mapping; crypto and file IO run off it.
 class CoreBridge {
-    private let chromeSession = ChromeAutofillSession()
-    private var chromeListener: ChromeAutofillListener?
+    private let browserSessions: any NativeBrowserSessionRouting
     private var host: UInt64 = 0 {
-        didSet { chromeSession.replace(host: host, token: activeSession) }
+        didSet { browserSessions.publish(host: host, token: activeSession) }
     }
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
     private let qrImages: any NativeQRCodeImageAccess
@@ -158,10 +157,9 @@ class CoreBridge {
     }
     private var unlockFileScope: UnlockFileScope?
     private var activeSession: KlSessionToken? {
-        didSet { chromeSession.replace(host: host, token: activeSession) }
+        didSet { browserSessions.publish(host: host, token: activeSession) }
     }
     private var lastActivityReport: TimeInterval?
-    private var sessionStatusTimer: Timer?
     private var unsubscribeApplicationEvents: (() -> Void)?
     private var local: NativeLocalWriteBinding?
     private var closePending = false
@@ -210,8 +208,7 @@ class CoreBridge {
         let selection = UUID().uuidString
         let url: URL
         let bookmark: Data
-        let fileBookmarks: any NativeFileBookmarkAccess
-        let directoryGrants: any NativeDirectoryWriteGrantAccess
+        let workspaceStorage: any NativeWorkspaceStorageAccess
         let intent: LocationIntent
         let readAccess: NativeFileAccess
         let readCapability: FileCapability
@@ -222,7 +219,7 @@ class CoreBridge {
 
         init(url: URL, bookmark: Data, creation: (choice: CreationSelection, request: UInt64)?,
              intent: LocationIntent, fileBookmarks: any NativeFileBookmarkAccess,
-             directoryGrants: any NativeDirectoryWriteGrantAccess) throws {
+             workspaceStorage: any NativeWorkspaceStorageAccess) throws {
             let access = NativeFileAccess(backend: fileBookmarks)
             do {
                 readCapability = try access.openBookmark(bookmark)
@@ -233,8 +230,7 @@ class CoreBridge {
             }
             self.url = url
             self.bookmark = bookmark
-            self.fileBookmarks = fileBookmarks
-            self.directoryGrants = directoryGrants
+            self.workspaceStorage = workspaceStorage
             self.readAccess = access
             self.creation = creation
             self.intent = intent
@@ -325,7 +321,7 @@ class CoreBridge {
             }
 
             func identify(_ create: Bool, _ output: UnsafeMutablePointer<UInt8>) throws {
-                let store = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: candidate.fileBookmarks, directoryGrants: candidate.directoryGrants)
+                let store = try candidate.workspaceStorage.openRecoveryWorkspace()
                 let id = try store.resolveIdentity(candidate.url, create: create, publication: candidate.intent.publish)
                 guard id.count == 32 else { throw FileAccessFailure.invalidGrant }
                 id.copyBytes(to: output, count: 32)
@@ -436,8 +432,10 @@ class CoreBridge {
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
+         browserSessions: any NativeBrowserSessionRouting,
          quickUnlockPlatform: any NativeQuickUnlockPlatformAccess,
          revokeInputs: @escaping () -> Void = {}) {
+        self.browserSessions = browserSessions
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
         self.directoryGrants = directoryGrants
@@ -449,7 +447,6 @@ class CoreBridge {
         self.quickUnlockPlatform = quickUnlockPlatform
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
-        chromeListener = ChromeAutofillListener(session: chromeSession)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         systemLockChannel.setStreamHandler(systemLockStream)
         unsubscribeApplicationEvents = applicationEvents.subscribe { [weak self] event in
@@ -457,11 +454,10 @@ class CoreBridge {
             switch event {
             case .systemLock: self.systemLock()
             case .termination: self.disposeWindow()
-            case .inputActivity: self.reportWindowActivity()
+            case .inputActivity(let uptime): self.reportWindowActivity(at: uptime)
+            case .sessionStatusTick: self.checkSessionStatus()
             }
         }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkSessionStatus() }
-        RunLoop.main.add(timer, forMode: .common); sessionStatusTimer = timer
         channel?.setMethodCallHandler { [weak self] call, result in
             guard let self else { result(FlutterError(code: "closed", message: "应用已关闭", details: nil)); return }
             self.handle(call, result)
@@ -475,7 +471,6 @@ class CoreBridge {
         channel?.setMethodCallHandler(nil)
         systemLockChannel.setStreamHandler(nil)
         systemLockStream.receipts.cancel()
-        sessionStatusTimer?.invalidate()
         let unsubscribe = unsubscribeApplicationEvents
         unsubscribeApplicationEvents = nil
         unsubscribe?()
@@ -488,9 +483,8 @@ class CoreBridge {
     private func applyAppearance() {
         applicationWindow.applyAppearance(preferences?.appearance.flatMap(NativeApplicationAppearance.init(rawValue:)))
     }
-    private func reportWindowActivity() {
+    private func reportWindowActivity(at now: TimeInterval) {
         guard let token = activeSession, let selectionID else { return }
-        let now = ProcessInfo.processInfo.systemUptime
         if let lastActivityReport, now - lastActivityReport < 0.25 { return }
         lastActivityReport = now
         channel?.invokeMethod("windowActivity", arguments: [
@@ -953,7 +947,7 @@ class CoreBridge {
                                  intent: LocationIntent,
                                  result: @escaping FlutterResult) {
         do {
-            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: nil, intent: intent, fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
+            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: nil, intent: intent, fileBookmarks: fileBookmarks, workspaceStorage: workspaceStorage)
             guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
             openCandidate = candidate
             let finish: FlutterResult = { value in
@@ -1502,7 +1496,7 @@ class CoreBridge {
                     guard current, !choice.transferred, let bookmark else { throw FileAccessFailure.revoked }
                     let intent = try owner.replaceLocationIntent()
                     let opened = try OpenCandidate(url: choice.location.url, bookmark: bookmark,
-                        creation: (choice, request), intent: intent, fileBookmarks: owner.fileBookmarks, directoryGrants: owner.directoryGrants)
+                        creation: (choice, request), intent: intent, fileBookmarks: owner.fileBookmarks, workspaceStorage: owner.workspaceStorage)
                     candidate = opened
                     owner.openCandidate = opened
                     choice.transferred = true
@@ -1902,10 +1896,10 @@ class CoreBridge {
                 result(failure(FileAccessFailure.invalidGrant)); return
             }
             // This effect owns an application-level bookmark, not window resources.
-            DispatchQueue.global(qos: .utility).async { [fileBookmarks, directoryGrants] in
+            DispatchQueue.global(qos: .utility).async { [workspaceStorage] in
                 let reply: Any
                 do {
-                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
+                    let workspace = try workspaceStorage.openRecoveryWorkspace()
                     try workspace.setRecentAccess(sourceID: identity, retained: false)
                     reply = true
                 } catch {
@@ -1914,8 +1908,8 @@ class CoreBridge {
                 DispatchQueue.main.async { result(reply) }
             }
         case "legacyFileReferences":
-            work(result) { [fileBookmarks, directoryGrants] in
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
+            work(result) { [fileBookmarks, workspaceStorage] in
+                let workspace = try workspaceStorage.openRecoveryWorkspace()
                 return try workspace.legacyRecentLocations().map { location -> [String: Any] in
                     var record: [String: Any] = [
                         "reference": location.sourceID.base64EncodedString(),
@@ -1944,8 +1938,8 @@ class CoreBridge {
                 self.prepareLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
                     intent: intent, result: result)
                 return DeferredResult.pending
-            }) { [fileBookmarks, directoryGrants] in
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
+            }) { [workspaceStorage] in
+                let workspace = try workspaceStorage.openRecoveryWorkspace()
                 return try workspace.recentReadSelection(sourceID: identity, publication: intent.publish)
             }
 

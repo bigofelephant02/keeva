@@ -35,7 +35,8 @@ struct AppKitApplicationWindowAccess: NativeApplicationWindowAccess {
 enum NativeApplicationEvent {
   case systemLock
   case termination
-  case inputActivity
+  case inputActivity(uptime: TimeInterval)
+  case sessionStatusTick
 }
 
 protocol NativeApplicationEvents {
@@ -65,10 +66,13 @@ struct AppKitApplicationEvents: NativeApplicationEvents {
       .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
       .mouseMoved, .leftMouseDragged, .rightMouseDragged,
     ]) { event in
-      receive(.inputActivity)
+      receive(.inputActivity(uptime: ProcessInfo.processInfo.systemUptime))
       return event
     }
+    let statusTimer = Timer(timeInterval: 1, repeats: true) { _ in receive(.sessionStatusTick) }
+    RunLoop.main.add(statusTimer, forMode: .common)
     return {
+      statusTimer.invalidate()
       if let monitor { NSEvent.removeMonitor(monitor) }
       for (center, observer) in registrations { center.removeObserver(observer) }
     }
