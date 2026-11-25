@@ -1659,6 +1659,47 @@ fn current_unlock_withdrawal_failure_blocks_reauthentication_until_reopening() {
 }
 
 #[test]
+fn editable_unlock_without_writer_is_retired_before_platform_activation() {
+    use crate::api::{BridgeReadError, BridgeUnlockAuthentication};
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let attempt = register_attempt(&fixture);
+    let mut unlock = crate::api::unlock_vault(
+        fixture.owner, fixture.source, "fixture-only".into(), false, attempt,
+    ).unwrap();
+    let token = result_token(&unlock);
+    unlock.editable = true;
+    let closed = AtomicUsize::new(0);
+    let result = ready_future(crate::unlock_handoff::run(
+        fixture.owner, fixture.source, true, false, Some(attempt), None,
+        || std::future::ready(BridgeUnlockAuthentication {
+            unlock: Some(unlock.clone()),
+            recovery: None,
+        }),
+        |_| -> std::future::Ready<Option<crate::api::BridgeEditingAuthorization>> {
+            panic!("no writer capability was supplied")
+        },
+        |_, _| -> std::future::Ready<bool> {
+            panic!("writerless editable receipt must not reach the platform")
+        },
+        |_| -> std::future::Ready<bool> {
+            panic!("no platform resources were installed")
+        },
+        || {
+            closed.fetch_add(1, Ordering::SeqCst);
+            std::future::ready(crate::api::close_unlock_attempt(
+                fixture.owner, fixture.source, attempt,
+            ).is_ok())
+        },
+        || std::future::ready(true),
+    ));
+    assert!(matches!(result, Err(BridgeReadError::InvalidArgument)));
+    assert_eq!(closed.load(Ordering::SeqCst), 1);
+    assert!(fixture.host.session_revision(SessionToken { handle: token.handle, epoch: token.epoch }).is_err());
+}
+
+#[test]
 fn rust_handoff_rejects_foreign_preparation_and_cancels_its_ticket() {
     let _gate = gate();
     let cancellations = AtomicUsize::new(0);

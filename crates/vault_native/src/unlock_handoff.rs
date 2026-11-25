@@ -454,6 +454,11 @@ where
         } else {
             None
         };
+        // A platform handoff installs resources from receipts. It must never
+        // have to decide whether a session without a writer can be edited.
+        if state.unlock.editable != state.writer.is_some() {
+            return Err(BridgeReadError::InvalidArgument);
+        }
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
