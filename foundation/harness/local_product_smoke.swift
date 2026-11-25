@@ -276,9 +276,9 @@ private func scopedSelection(_ encrypted: Data) throws {
     try check(kl_scoped_selection_revoke(revoked) == KL_OK)
     let lateActivation = kl_scoped_selection_activate(revoked, previous, true, 0, 0, 0, { _, step, _, facts in
         if [UInt32(KL_SELECTION_DROP_GRANTS), UInt32(KL_SELECTION_CLOSE_CREATION), UInt32(KL_SELECTION_RETIRED)].contains(step) { return UInt32(KL_OK) }
-        guard step == UInt32(KL_SELECTION_CURRENT), let facts else { return UInt32(KL_INTERNAL) }
-        facts.pointee.available = true
-        return UInt32(KL_OK)
+        // A revoked ticket reaches only cleanup; Rust never asks for currency.
+        _ = facts
+        return UInt32(KL_INTERNAL)
     }, nil)
     try check(lateActivation == KL_STALE_EPOCH)
     try check(kl_scoped_selection_publish(revoked, cancelledSource, previous, { _, _ in
@@ -300,12 +300,11 @@ private func scopedSelection(_ encrypted: Data) throws {
             return UInt32(KL_INVALID_ARGUMENT)
         }
         switch step {
-        case UInt32(KL_SELECTION_CURRENT):
-            var competingHost: UInt64 = 1
-            let status = kl_scoped_selection_prepare(witness.pointee.ticket, witness.pointee.previous, 0, 0, 0, &competingHost)
-            guard status == KL_CONFLICT && competingHost == 0 else { return UInt32(KL_INTERNAL) }
-            facts.pointee.available = true
         case UInt32(KL_SELECTION_SOURCE):
+            // Currency is decided by Rust; a competing prepare mid-activation is rejected.
+            var competingHost: UInt64 = 1
+            let competing = kl_scoped_selection_prepare(witness.pointee.ticket, witness.pointee.previous, 0, 0, 0, &competingHost)
+            guard competing == KL_CONFLICT && competingHost == 0 else { return UInt32(KL_INTERNAL) }
             witness.pointee.candidate = host
             let duplicate = kl_scoped_selection_activate(witness.pointee.ticket, witness.pointee.previous, true, 0, 0, 0, { _, _, _, _ in
                 fatalError("a duplicate activation must not invoke candidate effects")

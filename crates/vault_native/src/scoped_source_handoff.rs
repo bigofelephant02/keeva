@@ -271,8 +271,8 @@ pub struct AccessFacts {
 // Mirrors the borrowed capability callbacks in keeplune.h.
 #[repr(u32)]
 enum AccessStep {
-    Current = 1,
-    ReleaseCreation,
+    // 1 is KL_SELECTION_CURRENT: reserved, decided by Rust (selection_current).
+    ReleaseCreation = 2,
     Source,
     ReadLocation,
     StoreLocation,
@@ -1002,7 +1002,7 @@ mod tests {
         let observed = steps();
         assert!(!observed.contains(&(AccessStep::Source as u32)));
         assert!(!observed.contains(&(AccessStep::Publish as u32)));
-        assert!(!observed.contains(&(AccessStep::Current as u32)));
+        assert!(!observed.contains(&1), "KL_SELECTION_CURRENT is never sent");
         assert!(
             observed.ends_with(&CLEANUP),
             "cleanup always runs: {observed:?}"
@@ -1057,7 +1057,6 @@ mod tests {
         let facts = unsafe { &mut *facts };
         window.steps.push(step);
         match step {
-            s if s == AccessStep::Current as u32 => facts.available = true,
             s if s == AccessStep::Source as u32 => {
                 let mut source = 0;
                 let status = unsafe { crate::kl_source_create(host, &mut source) };
