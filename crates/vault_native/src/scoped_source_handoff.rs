@@ -226,6 +226,10 @@ pub unsafe extern "C" fn kl_scoped_selection_prepare(
     })
 }
 
+fn selection_current(ticket: u64) -> bool {
+    with_intent(ticket, |intent| Ok(!intent.finished)).unwrap_or(false)
+}
+
 fn prepare_selection(
     ticket: u64,
     previous: u64,
@@ -773,11 +777,9 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
         }
         let writable = std::cell::Cell::new(false);
         let flow = crate::document_source_handoff::replace_source(
-            || {
-                std::future::ready(
-                    call(AccessStep::Current, 0, false).is_ok_and(|fact| fact.available),
-                )
-            },
+            // Rust owns currency: a replaced intent is revoked, a cleared
+            // candidate is finished and a destroyed window rejects adoption.
+            || std::future::ready(selection_current(ticket)),
             || {
                 if !capacity {
                     return Err(Status::ResourceLimit as u32);
@@ -975,19 +977,37 @@ mod tests {
         );
     }
 
+    /// A selection replaced after inspection stops before any platform side
+    /// effect, decided by Rust without asking the platform.
     #[test]
-    fn stale_window_stops_before_any_platform_side_effect() {
+    fn replaced_selection_stops_before_any_platform_side_effect() {
         let ticket = begin();
+        let status = unsafe {
+            kl_scoped_selection_inspect(
+                ticket,
+                std::ptr::null(),
+                Some(header),
+                Some(identify),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, 0);
+        let mut next = 0;
+        let status = unsafe {
+            kl_scoped_replace_selection(ticket, 0, None, std::ptr::null_mut(), &mut next)
+        };
+        assert_eq!(status, 0);
         steps();
-        let status = activate(ticket);
-        assert_ne!(status, 0);
+        assert_ne!(activate(ticket), 0);
         let observed = steps();
-        assert!(!observed.contains(&(AccessStep::Publish as u32)));
         assert!(!observed.contains(&(AccessStep::Source as u32)));
+        assert!(!observed.contains(&(AccessStep::Publish as u32)));
+        assert!(!observed.contains(&(AccessStep::Current as u32)));
         assert!(
             observed.ends_with(&CLEANUP),
             "cleanup always runs: {observed:?}"
         );
+        kl_scoped_selection_revoke(next);
     }
 
     #[test]
@@ -1107,16 +1127,14 @@ mod tests {
         };
         assert_eq!(status, 0, "steps before failure: {:?}", window.steps);
         use AccessStep as S;
+        // Rust decides currency itself; the platform is never asked.
         let expected: Vec<u32> = [
-            S::Current,
             S::ReleaseCreation,
             S::Source,
             S::ReadLocation,
             S::StoreLocation,
             S::AttachAuth,
             S::ProbeDirect,
-            // replace_source re-checks the window right before publication.
-            S::Current,
             S::Publish,
             S::CloseCreation,
             S::DropGrants,
@@ -1127,5 +1145,62 @@ mod tests {
         .collect();
         assert_eq!(window.steps, expected);
         assert_ne!(window.source, 0);
+    }
+
+    /// Destroying the previous window host blocks publication in Rust, so the
+    /// platform does not need its own `host == previousHost` check.
+    #[test]
+    fn destroyed_previous_window_cannot_receive_publication() {
+        let mut previous = 0;
+        assert_eq!(unsafe { crate::kl_host_create(&mut previous) }, 0);
+        let ticket = begin();
+        let status = unsafe {
+            kl_scoped_selection_inspect(
+                ticket,
+                std::ptr::null(),
+                Some(header),
+                Some(identify),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, 0);
+        let mut candidate = 0;
+        assert_eq!(
+            unsafe { kl_scoped_selection_prepare(ticket, previous, 0, 0, 0, &mut candidate) },
+            0
+        );
+        let mut source = 0;
+        assert_eq!(
+            unsafe { crate::kl_source_create(candidate, &mut source) },
+            0
+        );
+        let mut read = crate::KlSourceReadTicket::default();
+        assert_eq!(
+            unsafe { crate::kl_source_read_begin(candidate, source, &mut read) },
+            0
+        );
+        let mut version = 0;
+        assert_eq!(
+            unsafe {
+                crate::kl_source_read_publish(
+                    candidate,
+                    read,
+                    KDBX4_HEADER.as_ptr(),
+                    12,
+                    &mut version,
+                )
+            },
+            0
+        );
+        assert_eq!(
+            crate::kl_host_destroy(previous),
+            0,
+            "window closed mid-selection"
+        );
+        assert_ne!(
+            kl_scoped_selection_commit(ticket, source, previous),
+            0,
+            "publication into a destroyed window must fail in Rust"
+        );
     }
 }

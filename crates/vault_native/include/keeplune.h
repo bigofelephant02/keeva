@@ -209,6 +209,7 @@ uint32_t kl_scoped_selection_prepare(uint64_t ticket, uint64_t previous,
  * PUBLISH compares the current host in kl_scoped_selection_commit before
  * transferring the OS handles; its writable input is decided by Core. */
 typedef struct { uint64_t source; bool available; bool writable; } KlSelectionAccessFacts;
+/* KL_SELECTION_CURRENT is decided by Rust and no longer sent to the platform. */
 enum { KL_SELECTION_CURRENT = 1, KL_SELECTION_RELEASE_CREATION, KL_SELECTION_SOURCE,
     KL_SELECTION_READ_LOCATION, KL_SELECTION_STORE_LOCATION, KL_SELECTION_ATTACH_AUTH,
     KL_SELECTION_RESTORE_WRITER, KL_SELECTION_PROBE_SCOPED, KL_SELECTION_PROBE_DIRECT,

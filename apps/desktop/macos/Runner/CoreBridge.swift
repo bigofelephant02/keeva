@@ -1048,8 +1048,6 @@ class CoreBridge {
             case UInt32(KL_SELECTION_CLOSE_CREATION), UInt32(KL_SELECTION_DROP_GRANTS), UInt32(KL_SELECTION_RETIRED):
                 let status = DispatchQueue.main.sync { CandidateRelease(owner, candidate).perform(step) }
                 guard status == KL_OK else { throw NativeCoreFailure(status: status) }
-            case UInt32(KL_SELECTION_CURRENT):
-                facts.pointee.available = DispatchQueue.main.sync { current }
             case UInt32(KL_SELECTION_RELEASE_CREATION):
                 try DispatchQueue.main.sync {
                     guard current else { throw FileAccessFailure.revoked }
