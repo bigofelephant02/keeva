@@ -358,9 +358,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 selection = RecentReadSelection(url: url, bookmark: try workspace.fileBookmarks.refreshStaleVaultBookmark(at: url))
             case UInt32(KL_REF_REMEMBER):
                 guard let selection else { throw FileAccessFailure.unavailable }
-                try workspace.rememberSelection(.init(sourceID: location.sourceID, filename: location.filename,
-                    readBookmark: selection.bookmark, writeDirectoryBookmark: location.writeDirectoryBookmark,
-                    lastOpened: location.lastOpened), replacing: snapshot.version, publication: publication)
+                try workspace.refreshReadReference(sourceID: location.sourceID, bookmark: selection.bookmark,
+                    replacing: snapshot.version, publication: publication)
             default:
                 throw FileAccessFailure.invalidGrant
             }
@@ -417,10 +416,23 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     func rememberSelection(_ location: VaultLocation, replacing version: Data?,
                            publication: LocationPublication? = nil) throws -> LocationSnapshot {
         guard let saved = try locations(KL_LOCATION_REMEMBER, sourceID: location.sourceID, version: version,
-                                        value: location, publication: publication).first else {
+                                        fields: (location.filename, location.readBookmark, location.writeDirectoryBookmark, location.lastOpened), publication: publication).first else {
             throw FileAccessFailure.conflict
         }
         return saved
+    }
+
+    func refreshReadReference(sourceID: Data, bookmark: Data, replacing version: Data,
+                              publication: LocationPublication?) throws {
+        _ = try locations(KL_LOCATION_REFRESH_READ, sourceID: sourceID, version: version,
+                          fields: (nil, bookmark, nil, nil), publication: publication)
+    }
+
+    func recordOpenedFile(sourceID: Data, filename: String, readBookmark: Data,
+                          selectedDirectoryBookmark: Data?, replacing version: Data?,
+                          publication: LocationPublication?) throws {
+        _ = try locations(KL_LOCATION_OPENED, sourceID: sourceID, version: version,
+                          fields: (filename, readBookmark, selectedDirectoryBookmark, Date()), publication: publication)
     }
 
     var metadataDirectory: URL { applicationRoot }
@@ -446,7 +458,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     }
 
     private func locations(_ operation: Int, sourceID: Data? = nil, version: Data? = nil,
-                           value: VaultLocation? = nil, publication: LocationPublication? = nil) throws -> [LocationSnapshot] {
+                           fields: (filename: String?, read: Data, write: Data?, opened: Date?)? = nil, publication: LocationPublication? = nil) throws -> [LocationSnapshot] {
         guard (sourceID == nil || sourceID?.count == 32) && (version == nil || version?.count == 32) else {
             throw FileAccessFailure.invalidGrant
         }
@@ -504,15 +516,15 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                                 old.isEmpty ? nil : old.bindMemory(to: UInt8.self).baseAddress,
                                 fields, &ports, Unmanaged.passUnretained(store).toOpaque())
                         }
-                        guard let value else { return invoke(nil) }
-                        return Data(value.filename.utf8).withUnsafeBytes { name in
-                            value.readBookmark.withUnsafeBytes { read in
-                                (value.writeDirectoryBookmark ?? Data()).withUnsafeBytes { write in
-                                    var fields = KlLocationFields(filename: name.bindMemory(to: UInt8.self).baseAddress,
+                        guard let fields else { return invoke(nil) }
+                        return Data((fields.filename ?? "").utf8).withUnsafeBytes { name in
+                            fields.read.withUnsafeBytes { read in
+                                (fields.write ?? Data()).withUnsafeBytes { write in
+                                    var input = KlLocationFields(filename: fields.filename == nil ? nil : name.bindMemory(to: UInt8.self).baseAddress,
                                         filename_length: name.count, read_grant: read.bindMemory(to: UInt8.self).baseAddress,
-                                        read_length: read.count, write_grant: value.writeDirectoryBookmark == nil ? nil : write.bindMemory(to: UInt8.self).baseAddress,
-                                        write_length: write.count, opened: value.lastOpened.timeIntervalSinceReferenceDate)
-                                    return invoke(&fields)
+                                        read_length: read.count, write_grant: fields.write == nil ? nil : write.bindMemory(to: UInt8.self).baseAddress,
+                                        write_length: write.count, opened: fields.opened?.timeIntervalSinceReferenceDate ?? 0)
+                                    return invoke(&input)
                                 }
                             }
                         }

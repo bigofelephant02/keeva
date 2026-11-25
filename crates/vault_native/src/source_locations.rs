@@ -86,25 +86,28 @@ impl Location {
         Ok(value)
     }
 
-    unsafe fn encode(fields: &LocationFields, id: &Digest32) -> Result<Vec<u8>, Status> {
+    unsafe fn from_fields(fields: &LocationFields) -> Result<Self, Status> {
         let name = unsafe { bytes(fields.filename, fields.filename_length, 255)? };
         let read = unsafe { bytes(fields.read_grant, fields.read_length, MAX_GRANT)? };
         let write = unsafe { bytes(fields.write_grant, fields.write_length, MAX_GRANT)? };
-        let value = Self {
+        Ok(Self {
             filename: std::str::from_utf8(name)
                 .map_err(|_| Status::InvalidArgument)?
                 .to_owned(),
             read: read.to_vec(),
             write: (!fields.write_grant.is_null()).then(|| write.to_vec()),
             opened: fields.opened,
-        };
-        value.validate()?;
+        })
+    }
+
+    fn encode(self, id: &Digest32) -> Result<Vec<u8>, Status> {
+        self.validate()?;
         let record = Locator {
             source_id: STANDARD.encode(id),
-            filename: value.filename,
-            read_bookmark: STANDARD.encode(value.read),
-            write_directory_bookmark: value.write.map(|w| STANDARD.encode(w)),
-            last_opened: value.opened,
+            filename: self.filename,
+            read_bookmark: STANDARD.encode(self.read),
+            write_directory_bookmark: self.write.map(|w| STANDARD.encode(w)),
+            last_opened: self.opened,
         };
         let body = serde_json::to_vec(&record).map_err(|_| Status::InvalidArgument)?;
         if body.len() > LIMIT - 40 {
@@ -246,7 +249,7 @@ impl Directory<'_> {
         op: u32,
         id: &Digest32,
         expected: Option<&Digest32>,
-        body: &[u8],
+        update: Option<LocationUpdate>,
     ) -> Result<(), Status> {
         let (recent, detached) = names(id);
         let active = self.location(&recent, id)?;
@@ -279,7 +282,7 @@ impl Directory<'_> {
                 }
                 self.sync()
             }
-            5 => {
+            5 | 7 | 8 => {
                 let inactive = self.location(&detached, id)?;
                 if active.is_some() && inactive.is_some() {
                     return Err(Status::Conflict);
@@ -290,9 +293,24 @@ impl Directory<'_> {
                 if version.as_ref() != expected {
                     return Err(Status::Conflict);
                 }
+                let current = || {
+                    let record = old.as_deref().ok_or(Status::NotFound)?;
+                    Location::decode(payload(record, b"KLLOC001")?, id)
+                };
+                let value = match update.ok_or(Status::InvalidArgument)? {
+                    LocationUpdate::Replace(value) => value,
+                    LocationUpdate::Refresh(read) => Location { read, ..current()? },
+                    LocationUpdate::Opened(mut value) => {
+                        if value.write.is_none() && old.is_some() {
+                            value.write = current()?.write;
+                        }
+                        value
+                    }
+                };
+                let body = value.encode(id)?;
                 let mut record = Vec::with_capacity(body.len() + 40);
                 record.extend_from_slice(b"KLLOC001");
-                record.extend_from_slice(body);
+                record.extend_from_slice(&body);
                 record.extend_from_slice(&Sha256::digest(&record));
                 let replace = self.port.replace.ok_or(Status::InvalidArgument)?;
                 let (ptr, len) = old
@@ -319,6 +337,12 @@ impl Directory<'_> {
     }
 }
 
+enum LocationUpdate {
+    Replace(Location),
+    Refresh(Vec<u8>),
+    Opened(Location),
+}
+
 /// # Safety
 /// The caller lends the directory port and its context synchronously. Non-null
 /// identities/versions point to 32 readable bytes. See keeplune.h.
@@ -336,18 +360,35 @@ pub unsafe extern "C" fn kl_source_locations(
             port: unsafe { port.as_ref() }.ok_or(Status::InvalidArgument)?,
             ctx,
         };
-        if operation != 5 && (!version.is_null() || !fields.is_null()) {
-            return Err(Status::InvalidArgument);
-        }
-        if operation == 6 && identity.is_null() {
+        if operation == 6 && identity.is_null() && version.is_null() && fields.is_null() {
             return store.legacy();
         }
         let id = unsafe { identity.as_ref() }.ok_or(Status::InvalidArgument)?;
-        let body = if operation == 5 {
-            unsafe { Location::encode(fields.as_ref().ok_or(Status::InvalidArgument)?, id)? }
-        } else {
-            Vec::new()
+        let update = match operation {
+            5 | 8 => {
+                let fields = unsafe { fields.as_ref() }.ok_or(Status::InvalidArgument)?;
+                let location = unsafe { Location::from_fields(fields)? };
+                Some(if operation == 5 {
+                    LocationUpdate::Replace(location)
+                } else {
+                    LocationUpdate::Opened(location)
+                })
+            }
+            7 if !version.is_null() => {
+                let fields = unsafe { fields.as_ref() }.ok_or(Status::InvalidArgument)?;
+                if !fields.filename.is_null()
+                    || fields.filename_length != 0
+                    || !fields.write_grant.is_null()
+                    || fields.write_length != 0
+                {
+                    return Err(Status::InvalidArgument);
+                }
+                let read = unsafe { bytes(fields.read_grant, fields.read_length, MAX_GRANT)? };
+                Some(LocationUpdate::Refresh(read.to_vec()))
+            }
+            1..=4 if version.is_null() && fields.is_null() => None,
+            _ => return Err(Status::InvalidArgument),
         };
-        store.run(operation, id, unsafe { version.as_ref() }, &body)
+        store.run(operation, id, unsafe { version.as_ref() }, update)
     })
 }

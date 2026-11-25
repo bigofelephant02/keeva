@@ -540,9 +540,7 @@ class CoreBridge {
                 facts.pointee.filename_matches = read.url.standardizedFileURL == url.standardizedFileURL
             case UInt32(KL_REF_REMEMBER):
                 guard let previous, let bookmark else { throw FileAccessFailure.invalidGrant }
-                try workspace.rememberSelection(.init(sourceID: identity, filename: previous.location.filename,
-                    readBookmark: bookmark, writeDirectoryBookmark: previous.location.writeDirectoryBookmark,
-                    lastOpened: previous.location.lastOpened), replacing: previous.version,
+                try workspace.refreshReadReference(sourceID: identity, bookmark: bookmark, replacing: previous.version,
                     publication: { action in try self.writer.publishSavedLocation(revision: self.revision, action: action) })
             default: throw FileAccessFailure.invalidGrant
             }
@@ -1028,9 +1026,9 @@ class CoreBridge {
                 previous = try workspace.location(sourceID: prepared.id)
                 facts.pointee.available = previous?.location.writeDirectoryBookmark != nil
             case UInt32(KL_SELECTION_STORE_LOCATION):
-                try workspace.rememberSelection(.init(sourceID: prepared.id, filename: candidate.url.lastPathComponent,
-                    readBookmark: candidate.bookmark, writeDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData()
-                        ?? previous?.location.writeDirectoryBookmark, lastOpened: Date()), replacing: previous?.version,
+                try workspace.recordOpenedFile(sourceID: prepared.id, filename: candidate.url.lastPathComponent,
+                    readBookmark: candidate.bookmark, selectedDirectoryBookmark: candidate.selectedWrites?.bookmark.storedData(),
+                    replacing: previous?.version,
                     publication: { try self.candidate.intent.publish(candidateHost: host, $0) })
             case UInt32(KL_SELECTION_ATTACH_AUTH):
                 guard let source else { throw FileAccessFailure.invalidGrant }

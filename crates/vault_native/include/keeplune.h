@@ -511,7 +511,8 @@ uint32_t kl_refresh_saved_reference(const uint8_t *expected_identity, KlGrantEff
  * publish within the owner's live fence. Emit borrows verified fields, their 32-byte identity
  * and version. The time is seconds since the 2001 Foundation reference date. A failed call publishes no usable output to the caller. */
 enum { KL_LOCATION_LOOKUP = 1, KL_LOCATION_RECENT, KL_LOCATION_RETAIN,
-       KL_LOCATION_DETACH, KL_LOCATION_REMEMBER, KL_LOCATION_LEGACY };
+       KL_LOCATION_DETACH, KL_LOCATION_REMEMBER, KL_LOCATION_LEGACY,
+       KL_LOCATION_REFRESH_READ, KL_LOCATION_OPENED };
 typedef struct {
     const uint8_t *filename;
     size_t filename_length;
@@ -528,6 +529,9 @@ typedef struct {
     uint32_t (*sync_directory)(void *);
     uint32_t (*emit)(void *, const uint8_t *, const KlLocationFields *, const uint8_t *);
 } KlLocationStore;
+/* REFRESH_READ requires a version and only read_grant/read_length. It preserves
+ * the recorded name, directory grant and opened time. OPENED uses all fields;
+ * an absent directory grant preserves the previous grant at the expected version. */
 uint32_t kl_source_locations(uint32_t operation, const uint8_t *identity, const uint8_t *expected_version,
                              const KlLocationFields *fields, const KlLocationStore *, void *context);
 

@@ -132,7 +132,7 @@ struct RecoveryWorkspaceSmoke {
             try refuses { _ = try store.rememberSelection(location, replacing: nil) }
             let writeBookmark = try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0synthetic-write".utf8))
             for unsafeName in ["", ".", "..", "../vault.kdbx", "nested/vault.kdbx", "vault\0.kdbx"] {
-                try refuses { _ = try writeBookmark.currentReadSelection(filename: unsafeName) }
+                try refuses { _ = try SecurityScopedDirectoryGrants().readSelection(writeBookmark, filename: unsafeName) }
             }
             let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
                 readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())
@@ -206,6 +206,24 @@ struct RecoveryWorkspaceSmoke {
             try check(chmod(copiedLocation.path, 0o600) == 0)
             try refuses { _ = try store.location(sourceID: other) }
             try FileManager.default.removeItem(at: copiedLocation)
+            let newerBookmark = Data("synthetic-read-renewed".utf8)
+            try refuses {
+                try store.refreshReadReference(sourceID: identity, bookmark: newerBookmark,
+                                               replacing: selected.version, publication: nil)
+            }
+            try check(store.location(sourceID: identity)?.version == updated.version)
+            try store.refreshReadReference(sourceID: identity, bookmark: newerBookmark,
+                                           replacing: updated.version, publication: nil)
+            let renewed = try store.location(sourceID: identity)
+            try check(renewed?.location.readBookmark == newerBookmark)
+            try check(renewed?.location.writeDirectoryBookmark == refreshed.writeDirectoryBookmark)
+            try check(renewed?.location.filename == refreshed.filename && renewed?.location.lastOpened == refreshed.lastOpened)
+            try store.recordOpenedFile(sourceID: identity, filename: vault.lastPathComponent,
+                                       readBookmark: legacyRead, selectedDirectoryBookmark: nil,
+                                       replacing: renewed?.version, publication: nil)
+            let newlyOpened = try store.location(sourceID: identity)
+            try check(newlyOpened?.location.readBookmark == legacyRead)
+            try check(newlyOpened?.location.writeDirectoryBookmark == refreshed.writeDirectoryBookmark)
             let children = try (0..<4).map { _ -> (Process, Pipe) in
                 let child = Process(), pipe = Pipe()
                 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
