@@ -24,7 +24,7 @@ struct DirectoryWriteBookmark: Sendable {
 
     // Renew only a direct regular child of an already authorized directory.
     // This never manufactures directory authority from a read-only bookmark.
-    func currentReadSelection(filename: String) throws -> (url: URL, bookmark: Data) {
+    fileprivate func currentReadSelection(filename: String, fileBookmarks: any NativeFileBookmarkAccess) throws -> (url: URL, bookmark: Data) {
         let bytes = Array(filename.utf8)
         guard !bytes.isEmpty, bytes.count <= 255, !bytes.contains(0), !bytes.contains(47),
               filename != ".", filename != ".." else { throw FileAccessFailure.invalidGrant }
@@ -43,8 +43,8 @@ struct DirectoryWriteBookmark: Sendable {
             var atURL = stat()
             guard lstat(url.path, &atURL) == 0, atURL.st_dev == child.st_dev, atURL.st_ino == child.st_ino,
                   atURL.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
-            let bookmark = try SecurityScopedBookmarks.bookmarkForReadSelection(url)
-            let read = try SecurityScopedBookmarks().resolve(bookmark)
+            let bookmark = try fileBookmarks.readBookmark(for: url)
+            let read = try fileBookmarks.resolve(bookmark)
             guard !read.stale, read.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.staleBookmark }
             var after = stat()
             guard fstatat(directory, filename, &after, AT_SYMLINK_NOFOLLOW) == 0,
@@ -72,17 +72,19 @@ protocol NativeDirectoryWriteGrantAccess: Sendable {
     func makeAccess() -> NativeWriteDirectoryAccess
     func restoreBookmark(_ data: Data) throws -> DirectoryWriteBookmark
     func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark
-    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL
+    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data)
 }
 
 struct SecurityScopedDirectoryGrants: NativeDirectoryWriteGrantAccess {
+    var fileBookmarks: any NativeFileBookmarkAccess = SecurityScopedBookmarks()
+
     func makeAccess() -> NativeWriteDirectoryAccess { NativeWriteDirectoryAccess() }
     func restoreBookmark(_ data: Data) throws -> DirectoryWriteBookmark { try DirectoryWriteBookmark.restore(data) }
     func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark {
         try DirectoryWriteBookmark.forSelectedDirectory(url)
     }
-    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL {
-        try bookmark.currentReadSelection(filename: filename).url
+    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data) {
+        try bookmark.currentReadSelection(filename: filename, fileBookmarks: fileBookmarks)
     }
 }
 

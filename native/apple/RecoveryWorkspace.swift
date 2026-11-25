@@ -10,6 +10,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     private let sourceAccess: NativeWriteDirectoryAccess
     private let sources: WriteDirectoryCapability
     private let fileBookmarks: any NativeFileBookmarkAccess
+    private let directoryGrants: any NativeDirectoryWriteGrantAccess
     private let applicationRoot: URL
     private let applicationRootDevice: dev_t
     private let applicationRootInode: ino_t
@@ -17,29 +18,32 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
     private init(recoveryAccess: NativeWriteDirectoryAccess, recovery: WriteDirectoryCapability,
                  sourceAccess: NativeWriteDirectoryAccess, sources: WriteDirectoryCapability,
                  applicationRoot: URL, rootDevice: dev_t, rootInode: ino_t,
-                 fileBookmarks: any NativeFileBookmarkAccess) {
+                 fileBookmarks: any NativeFileBookmarkAccess, directoryGrants: any NativeDirectoryWriteGrantAccess) {
         self.fileBookmarks = fileBookmarks
+        self.directoryGrants = directoryGrants
         self.recoveryAccess = recoveryAccess; self.recovery = recovery
         self.sourceAccess = sourceAccess; self.sources = sources
         self.applicationRoot = applicationRoot; applicationRootDevice = rootDevice; applicationRootInode = rootInode
     }
     deinit { recoveryAccess.shutdown(); sourceAccess.shutdown() }
 
-    static func openForCurrentApplication(fileBookmarks: any NativeFileBookmarkAccess = SecurityScopedBookmarks()) throws -> NativeRecoveryWorkspace {
+    static func openForCurrentApplication(fileBookmarks: any NativeFileBookmarkAccess = SecurityScopedBookmarks(),
+                                          directoryGrants: (any NativeDirectoryWriteGrantAccess)? = nil) throws -> NativeRecoveryWorkspace {
         guard let identifier = Bundle.main.bundleIdentifier else { throw FileAccessFailure.invalidGrant }
         let support: URL
         do {
             support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
         } catch { throw FileAccessFailure.unavailable }
-        return try open(applicationSupport: support, applicationIdentifier: identifier, fileBookmarks: fileBookmarks)
+        return try open(applicationSupport: support, applicationIdentifier: identifier, fileBookmarks: fileBookmarks, directoryGrants: directoryGrants)
     }
 
     // Resolve the OS-provided applicationSupportDirectory in the calling app.
     // An injected base keeps internal verification out of the user's container.
     // Existing directories are validated, never silently chmod'ed or replaced.
     static func open(applicationSupport: URL, applicationIdentifier: String,
-                     fileBookmarks: any NativeFileBookmarkAccess = SecurityScopedBookmarks()) throws -> NativeRecoveryWorkspace {
+                     fileBookmarks: any NativeFileBookmarkAccess = SecurityScopedBookmarks(),
+                                          directoryGrants: (any NativeDirectoryWriteGrantAccess)? = nil) throws -> NativeRecoveryWorkspace {
         let identifier = Array(applicationIdentifier.utf8)
         guard applicationSupport.isFileURL, !identifier.isEmpty, identifier.count <= 128,
               identifier.first != 46, identifier.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 46 }) else {
@@ -69,7 +73,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 try requireSameDirectory(source, access: sourceAccess, capability: sourceCapability)
                 return NativeRecoveryWorkspace(recoveryAccess: draftAccess, recovery: draftCapability,
                                                sourceAccess: sourceAccess, sources: sourceCapability, applicationRoot: root,
-                                               rootDevice: rootInfo.st_dev, rootInode: rootInfo.st_ino, fileBookmarks: fileBookmarks)
+                                               rootDevice: rootInfo.st_dev, rootInode: rootInfo.st_ino, fileBookmarks: fileBookmarks,
+                                               directoryGrants: directoryGrants ?? SecurityScopedDirectoryGrants(fileBookmarks: fileBookmarks))
             } catch { sourceAccess.shutdown(); throw error }
         } catch { draftAccess.shutdown(); throw error }
     }
@@ -337,7 +342,8 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 facts.pointee.filename_matches = read.url.lastPathComponent == location.filename
             case UInt32(KL_REF_RESOLVE_ALTERNATE):
                 guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
-                let read = try DirectoryWriteBookmark.restore(stored).currentReadSelection(filename: location.filename)
+                let bookmark = try workspace.directoryGrants.restoreBookmark(stored)
+                let read = try workspace.directoryGrants.readSelection(bookmark, filename: location.filename)
                 selection = RecentReadSelection(url: read.url, bookmark: read.bookmark)
                 facts.pointee.filename_matches = read.url.lastPathComponent == location.filename
             case UInt32(KL_REF_LOOKUP), UInt32(KL_REF_IDENTIFY):
