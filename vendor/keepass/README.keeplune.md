@@ -3,11 +3,10 @@
 This directory vendors MIT-licensed `keepass` 0.17.0. `UPSTREAM.json` records the
 registry archive checksum and file hashes, verified against the cached registry
 archive when introducing this patch. `keeplune.patch` is the complete diff from
-those files. `scripts/verify_vendor.py` reverses the diff in a temporary directory
-and checks the upstream fingerprints. Do not edit the baseline fingerprints when
-updating a local patch; regenerate the diff and review it.
-It also reapplies the patch to that verified baseline and compares every source
-byte with this directory, so reverse-only patch success is insufficient.
+those files. The former vendor verification script was removed; a replacement
+must reverse the diff against the upstream fingerprints and reapply it byte-for-byte.
+Do not edit the baseline fingerprints when updating a local patch; regenerate the
+diff and review it.
 
 Changes:
 
@@ -37,8 +36,8 @@ Changes:
   newer Rust than this project's locked toolchain. A separate Cargo.lock pins
   standalone patch tests; the workspace lock pins production dependencies.
 
-Run `python3 scripts/verify_foundation.py` for adapter/native checks and the six
-focused patch unit tests. Independent interoperability still needs actual
+Run the six focused patch unit tests with
+`cargo test --manifest-path vendor/keepass/Cargo.toml --target-dir target/vendor-tests --lib --features save_kdbx4 --locked`. Independent interoperability still needs actual
 clients. This patch does not establish write preservation or complete memory
 zeroization. Reassess it when upgrading the codec, and prefer an upstream bounded
 API once one provides equivalent guarantees.
@@ -130,9 +129,7 @@ reversed. All 58 original files matched the unchanged `UPSTREAM.json` SHA-256
 fingerprints before generating a fresh diff against the current reviewed source.
 The new patch was applied and reversed again, checking all original bytes and
 all three explicitly enumerated added files. No codec source or upstream
-fingerprint was changed by this refresh. `verify_vendor.py` rejects unknown or
-missing files both in this directory and after reverse/replay; adding one path
-to the reviewed additions list does not exempt any other path.
+fingerprint was changed by this refresh.
 
 The shared KDBX 4 writer accepts 4.0 and 4.1 and writes the configured minor
 version before calculating the header hashes. For 4.0 it omits the default

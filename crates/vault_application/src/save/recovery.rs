@@ -493,6 +493,7 @@ impl CoreHost {
     }
 
     #[cfg(feature = "local-write")]
+    #[allow(clippy::too_many_arguments)]
     fn unlock_recovery_source_at(
         &self,
         codec: &dyn crate::VaultCodec,

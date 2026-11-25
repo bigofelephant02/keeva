@@ -45,7 +45,6 @@ def main():
         parser.error('Chrome integration requires a Release build')
     if args.hot and args.build_only:
         parser.error('--hot cannot be combined with --build-only')
-    run(['python3', 'scripts/check_first_principle.py'])
     bundle = APP / 'build/macos/Build/Products/Release/Keelune.app'
     # Never overwrite a running checkout build or launch beside another Keelune.
     def running():

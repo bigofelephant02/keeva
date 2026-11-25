@@ -24,8 +24,10 @@ use crate::fd_directory::{
     directory_identity,
 };
 #[cfg(test)]
+use rustix::fs::AtFlags;
+#[cfg(test)]
 use rustix::fs::FileType;
-use rustix::fs::{self as fd_fs, AtFlags, Mode, OFlags};
+use rustix::fs::{self as fd_fs, Mode, OFlags};
 
 #[cfg(test)]
 use vault_application::backup::{BackupPlanError, MAX_INDEX_BYTES};

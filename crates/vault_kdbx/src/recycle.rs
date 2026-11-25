@@ -36,6 +36,7 @@ pub(super) fn require_not_recycled(database: &Database, id: GroupId) -> Result<(
 }
 
 /// Only the explicit trash and restore commands may cross this boundary.
+#[cfg(feature = "local-write")]
 pub(super) fn check_move(
     database: &Database,
     source_group: GroupId,

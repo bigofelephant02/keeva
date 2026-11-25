@@ -1969,8 +1969,8 @@ impl CoreHost {
         }
         let previous = previous.map(CoreHost::state).transpose()?;
         #[cfg(any(test, feature = "dev-fixtures", feature = "local-write"))]
-        if let Some(previous) = &previous {
-            if previous.encoders_in_flight != 0
+        if let Some(previous) = &previous
+            && (previous.encoders_in_flight != 0
                 || previous.sessions.iter().any(|(&handle, session)| {
                     if session.document.is_none() {
                         return false;
@@ -1980,10 +1980,9 @@ impl CoreHost {
                         epoch: session.epoch,
                     });
                     session.revision != session.saved_revision || uncertain || recovery
-                })
-            {
-                return Err(CoreError::Conflict);
-            }
+                }))
+        {
+            return Err(CoreError::Conflict);
         }
         Ok((candidate, previous))
     }

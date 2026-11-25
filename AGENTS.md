@@ -9,7 +9,7 @@
 - 只使用合成数据库和合成凭据验证，不读取真实用户密码库，不记录主密码、字段内容、解密模型或完整投影。
 - 未经 F2 独立客户端互操作与故障恢复验证，不增加真实用户数据库覆盖写入路径。测试低成本 KDF 只能存在于测试/显式开发 fixture 中。
 - ABI 变更同时维护 C header、Swift harness、错误映射和生命周期合同。任何 lock/shutdown 后的在途结果必须服从 epoch/generation 撤销，撤销只由 Rust 判定；平台与 UI 只把 Rust 发出的不透明 token 原样带回，不保存或比较 epoch/generation。
-- 用户要求运行常规验证时：`python3 scripts/verify_foundation.py`。中国网络可使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`；代理由进程环境传入，不提交本机地址/凭据。
+- 用户要求运行常规验证时：`make check` 与 `make test`。中国网络可使用 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`；代理由进程环境传入，不提交本机地址/凭据。
 - Flutter 使用仓库固定版本和 `fvm flutter`。真实扩展、真机运行、独立 KDBX 客户端验证、性能与安全审计分别记录，不能由构建或单元测试代替。
 - Flutter 界面设计、实现或验收时使用项目 skill：`.agents/skills/flutter-cross-platform-uiux/SKILL.md`；按任务只读取相关 reference，并以本文件和实际产品决策为准。
 - 全产品遵守 `.trellis/spec/guides/interaction-simplification.md`：参考 1Password 的简洁任务流程，应用能安全完成的校验、保存、核对、异常接续和收尾不交给用户管理。正常成功直接完成，失败保留输入/可用内容；仅真实冲突、目标位置、内容损失或系统权限等必要决策才要求选择。不得为内部验收保留工程按钮或恢复四选一，未点击保存的表单不得自动提交。
@@ -37,12 +37,12 @@
 
 - 2026-11-02 用户明确移除 V1 旁白功能：不再增加 VoiceOver 专用适配、启动预热或朗读验收，不再将其列为发布阻断。系统原生控件自带语义、密码遮蔽、键盘焦点、文本缩放与对比度保留；不通过强制关闭系统辅助功能来实现。此决定替代此前暂缓旁白验收。
 
-## 验证分层（2026-11-25，用户批准，替代 2026-11-02「停止全部主动验证」）
+## 验证分层（2026-11-25，用户要求重置为最小底线）
 
-- L0（每次提交自动）：`.githooks/pre-commit` 运行第一原则静态检查及其自测，含 Rust 改动时检查 `cargo fmt`。`.githooks/commit-msg` 要求业务/桥接改动的提交说明写明「Rust 决定点：」与「失败场景：」或「撤销场景：」。
-- L1（每个阶段或功能完成时由 AI 主动执行）：`make test`，即原则门禁、Rust 单测、Dart 单测与 FakePlatform 流程测试。L1 通过后再提交推送。
-- L2（仅用户要求时）：`make release`、本地 Release 构建、真机 GUI、KDBX 互操作与专项审计。交付说明写明“已实现，待用户验证”，不把 L0/L1 计为用户验收。
-- 测试按契约命名和组织：Rust 效果状态机单测为主力，覆盖 epoch/generation 撤销；每条产品流程有一个 FakePlatform 流程测试；平台能力只做原子契约测试；真实窗口与系统对话框列为人工验收项，不假装覆盖。
+- 2026-11-25 用户要求删除以往全部自定义门禁、verify 脚本、脚本自测和 Dart 测试，先定测试规则再按规则补回。在新规则落地前，不新增门禁脚本、verify 脚本或 Dart 测试。
+- 提交前（`.githooks/pre-commit` 自动）：含 Rust 改动时检查 `cargo fmt`。
+- 功能完成时（AI 主动执行）：`make check`（fmt + clippy）与 `make test`（`cargo test --workspace`），通过后再提交推送。
+- 本地 Release 构建、真机 GUI、KDBX 互操作与专项审计仅在用户要求时执行；交付说明写明“已实现，待用户验证”。
 - 测试与代码脱节时直接删除或重写过时测试，不保留失效测试。
 - 不自动安装或覆盖正式应用。
 
