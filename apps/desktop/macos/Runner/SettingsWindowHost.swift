@@ -142,6 +142,8 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       try write()
       let location = backupLocation.locationSnapshot()
       respondSnapshot(result, backupLocation: location)
+    } catch FileAccessFailure.revoked {
+      result(FlutterError(code: "stale", message: nil, details: nil))
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
       result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
     } catch {
@@ -168,15 +170,15 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   private func changeBackupLocation(
     operation: String, useDefault: Bool, result: @escaping FlutterResult
   ) {
-    guard backupLocationTicket == nil else {
-      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
-    }
     let presentation = quickPresentationID
     defer { publishSnapshot() }
     let ticket: UInt64
     do { ticket = try backupLocation.beginLocationChange(presentation: presentation, operation: operation) }
     catch FileAccessFailure.conflict {
       result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+      return
+    } catch FileAccessFailure.revoked {
+      result(FlutterError(code: "stale", message: nil, details: nil))
       return
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: "暂时无法修改备份位置。", details: nil))
@@ -190,13 +192,12 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       return
     }
-    presentBackupLocationPicker(operation: operation, ticket: ticket, result: result)
+    presentBackupLocationPicker(presentation: presentation, operation: operation, ticket: ticket, result: result)
   }
 
   private func presentBackupLocationPicker(
-    operation: String, ticket: UInt64, result: @escaping FlutterResult
+    presentation: String, operation: String, ticket: UInt64, result: @escaping FlutterResult
   ) {
-    let presentation = quickPresentationID
     backupLocationTicket = ticket
     let location = backupLocation.locationSnapshot()
     let initialURL = location.available
@@ -212,9 +213,6 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       defer {
         self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         self.publishSnapshot()
-      }
-      guard self.window.isVisible, self.quickPresentationID == presentation else {
-        result(FlutterError(code: "stale", message: nil, details: nil)); return
       }
       let url: URL
       switch selection {
