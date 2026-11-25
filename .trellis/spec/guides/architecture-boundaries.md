@@ -1,6 +1,6 @@
 # 第一原则与架构边界
 
-产品范围见 [V1 产品规范](../product/v1.md)。界面规范见 [UI 标准](../keeplune_ui/frontend/ui-standard.md)。设计如何落实到每次提交，见 [变更门禁](change-gates.md)。
+产品范围见 [V1 产品规范](../product/v1.md)。界面规范见 [UI 标准](../keeplune_ui/frontend/ui-standard.md)。设计如何落实到每次提交，见 [变更门禁](index.md)。
 
 ## 第一原则的目标：UI 可替换，平台可扩展
 

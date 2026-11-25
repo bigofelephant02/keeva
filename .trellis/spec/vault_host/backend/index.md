@@ -1,13 +1,7 @@
-# Rust 主机装配
+# vault_host
 
-适用范围：`crates/vault_host/src`。
+范围：`crates/vault_host/src/lib.rs`。依赖 `vault_application`、`vault_domain`。
 
-## Pre-Development Checklist
-
-- 定位主机生命周期与能力接线，并追踪正式调用者。
-- 从本 crate 公开入口追到 [应用层](../../vault_application/backend/index.md) 与 [原生桥接](../../vault_native/backend/index.md)。
-
-## Quality Check
-
-- 检查同一应用流程如何复用主机，平台资源释放与业务状态通过类型化回执连接。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：C ABI 与 FRB 两条桥共用的主机注册表，持有会话实例的生命周期。
+- 禁止：写业务规则或平台调用；为某一条桥单独复制会话逻辑。
+- 入口：`lib.rs`。

@@ -1,13 +1,8 @@
-# Flutter 桌面界面
+# desktop（Flutter 应用）
 
-适用范围：`apps/desktop/lib`。
+范围：`apps/desktop/lib`。使用 `fvm flutter`。
 
-## Pre-Development Checklist
-
-- 从页面或导航入口追踪用户意图与 Rust 回执，界面持有焦点、未提交输入、加载和选择等交互状态。
-- 查看 `entry_workspace.dart`、`application/` 和 `bridge/`。改 UI 前阅读 [项目 Skill](../../../../.agents/skills/flutter-cross-platform-uiux/SKILL.md)、[UI 标准](../../keeplune_ui/frontend/ui-standard.md) 与 [统一 H5](../../../../docs/design/reference/keelune-review.html)。
-
-## Quality Check
-
-- 检查保存、取消和错误状态如何呈现，业务步骤、授权、重试和失败收尾由 Rust 决定。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：页面、导航、焦点、未提交草稿等交互状态；收集用户意图交给 Rust，呈现 Rust 回执。
+- 目录：`application/` 页面级流程接线；`bridge/` FRB 调用的类型化包装；`platform/` 平台能力的薄代理（`contracts.dart`、`capabilities.dart`、`composition.dart` 装配）；`src/rust` 为生成代码。
+- 禁止：在 Dart 里决定业务步骤、授权、重试或失败收尾；`platform/` 中出现分支、重试、流程顺序或业务命名；新增 Dart 测试；直接使用原始 Material 交互控件（用 `keeplune_ui`）。
+- 入口：`main.dart`、`entry_workspace.dart`。界面以 [UI 标准](../../keeplune_ui/frontend/ui-standard.md) 为准。

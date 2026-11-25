@@ -1,14 +1,8 @@
-# Rust 原生与 Flutter 桥接
+# vault_native
 
-适用范围：`crates/vault_native/src`。
+范围：`crates/vault_native/src`、`include/keeplune.h`。
 
-## Pre-Development Checklist
-
-- 定位 API、FRB 或 C ABI 的正式入口，核对数据类型转换与生命周期。
-- 沿实际调用链审查桥接，确保业务流程留在共享 Rust，平台接线只提供系统原子能力。
-- 产品行为依据 [产品规范](../../product/index.md)，会话及撤销边界结合当前 Rust 调用链审查。
-
-## Quality Check
-
-- 业务授权、撤销及失败收尾可追到共享 Rust；平台接线只装配系统能力。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：把共享 Rust 暴露给宿主——FRB（`api.rs`、`frb_handler.rs`，`frb_generated.rs` 为生成文件）与同步 C ABI（契约见 `include/keeplune.h`）；以效果指令（`effect.rs`）驱动平台原子能力；`panic_boundary.rs` 隔离 panic。
+- 禁止：在桥接层新增业务判断；让平台保存或比较 epoch/generation。
+- ABI 变更同时更新 C header、Swift harness、错误映射与生命周期契约。FFI 入口统一放行 `too_many_arguments`。
+- 入口：`lib.rs`、`api.rs`、`effect.rs`。

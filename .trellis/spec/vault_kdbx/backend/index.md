@@ -1,13 +1,7 @@
-# KDBX 格式适配
+# vault_kdbx
 
-适用范围：`crates/vault_kdbx/src`。
+范围：`crates/vault_kdbx/src`。依赖 `vault_domain`、`vault_application` 与 vendored `keepass`。
 
-## Pre-Development Checklist
-
-- 确认格式与会话数据映射归属，产品兼容行为以 V1 产品规范为准，当前实现以源码为准。
-- 从 `lib.rs` 和 `session_codec.rs` 追踪格式接线。产品兼容承诺见 [V1 产品规范](../../product/v1.md)。
-
-## Quality Check
-
-- 按用户授权开展验证；使用的验证材料不得包含真实凭据或用户密码库。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：KDBX 格式编解码，带头部、KDF 与载荷的上限保护（`*_budget.rs`）；写入安全检查（`write_safety.rs`、`write_keys.rs`）；会话数据映射（`session_codec.rs`）。
+- 禁止：业务流程决定；读真实密码库；低成本 KDF 出现在 fixture 以外（`interop_fixture.rs`、`synthetic_edit.rs` 仅供测试）。
+- 入口：`lib.rs`、`session_codec.rs`。产品兼容承诺见 [V1 规格](../../product/v1.md)。

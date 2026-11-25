@@ -13,7 +13,7 @@ Read [AGENTS.md](../../../AGENTS.md) for execution permissions. Establish the cu
 
 - [Architecture](../../../.trellis/spec/guides/architecture-boundaries.md) for Flutter UI, Rust business state, and platform capabilities.
 - [UI standard](../../../.trellis/spec/keeplune_ui/frontend/ui-standard.md) for product design decisions and shared components.
-- [Change gates](../../../.trellis/spec/guides/change-gates.md) for implementation, review, and evidence requirements.
+- [Change gates](../../../.trellis/spec/guides/index.md) for implementation, review, and evidence requirements.
 - [Unified HTML](../../../docs/design/reference/keelune-review.html) for the approved affected page and states. Continue page and component reviews in this file. The standalone Flutter design gallery was retired by the user on 2026-11-14; do not build or extend it as a design source.
 
 The user's current instructions take precedence. Historical Dashboard HTML, screenshots, and ADRs explain earlier decisions; they do not override the current standard. If guidance conflicts with an explicit user decision, update the affected current rule and record the change. Task/progress documents have been removed at the user’s request. Do not recreate them; report implementation and verification in commit and delivery notes.

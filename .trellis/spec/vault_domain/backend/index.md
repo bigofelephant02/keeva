@@ -1,13 +1,7 @@
-# Rust 领域类型
+# vault_domain
 
-适用范围：`crates/vault_domain/src`。
+范围：`crates/vault_domain/src`。依赖只有 serde、zeroize 与哈希库。
 
-## Pre-Development Checklist
-
-- 先找现有领域类型与不变量，再确认接收方如何映射边界错误。
-- 对照 [应用层](../../vault_application/backend/index.md) 与 [架构边界](../../guides/architecture-boundaries.md)。
-
-## Quality Check
-
-- 确保领域类型可被不同 UI 和平台复用。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：与传输无关的错误类型、受限 UI 投影，以及纯领域规则（`group_edit.rs`、`input_policy.rs`、`structural_undo.rs`、`totp.rs`）。
+- 禁止：依赖其他 vault_* crate、FRB、C ABI、KDBX 库或任何 OS/IO；投影中携带密码、字段明文或完整模型。
+- 入口：`lib.rs`。新增类型要能被不同 UI 和平台原样复用。

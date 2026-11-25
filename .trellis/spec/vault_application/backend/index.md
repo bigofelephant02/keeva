@@ -1,15 +1,7 @@
-# Rust 业务流程
+# vault_application
 
-适用范围：`crates/vault_application/src`。
+范围：`crates/vault_application/src`。只依赖 `vault_domain`。
 
-## Pre-Development Checklist
-
-- 先按 [产品规范](../../product/index.md) 确认功能范围与用户可见承诺。
-- 从共享应用入口定位业务状态、权限、重试和失败收尾的决定点。
-- 会话与自动填充可从 `lib.rs` 和 `autofill.rs` 追踪；跨层改动对照 [第一原则](../../guides/architecture-boundaries.md)。
-- 改动具体 Rust 实现时以当前源码和本次调用链为依据，并遵循共享架构原则。
-
-## Quality Check
-
-- 核对锁库、切库和目标变化后的在途结果，以及 UI 或平台替换是否需要重写业务。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：会话所有权与全部业务流程——保存（`save/`）、新建（`creation.rs`）、备份（`backup/`）、快速解锁（`quick_unlock/`）、回收站恢复、附件、自动填充匹配（`autofill.rs`）、密码生成、TOTP。业务的授权判定、重试、撤销与失败收尾在这里决定。
+- 禁止：依赖 Flutter、FRB、C ABI、KDBX 编解码或操作系统 API（见 `lib.rs` 模块注释）；把决定推给 UI 或平台。
+- 入口：`lib.rs`（会话与 epoch/generation 撤销）、`events.rs`、`storage.rs`（存储端口）。

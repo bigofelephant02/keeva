@@ -1,13 +1,7 @@
-# Chrome 扩展
+# chrome（浏览器扩展）
 
-适用范围：`apps/chrome`。
+范围：`apps/chrome`（Manifest V3，权限 `activeTab`、`scripting`、`nativeMessaging`）。
 
-## Pre-Development Checklist
-
-- 从 `choose.js` 和 `worker.js` 分别追踪账号呈现与主文档观测。
-- 打开 [V1 规格 §4.6](../../product/v1.md) 和 [Rust 自动填充入口](../../../../crates/vault_native/src/chrome_autofill.rs)。
-
-## Quality Check
-
-- 账号匹配与填充行为以 [V1 产品规范 §4.6](../../product/v1.md) 为准；实现以当前扩展和 Rust 调用链为准。
-- 参照 [共享指南](../../guides/index.md) 组织改动与审查证据。
+- 职责：`worker.js` 观测主文档并通过 native messaging 与应用通信；`choose.html`/`choose.js` 呈现账号选择。
+- 禁止：在扩展里实现账号匹配或填充规则（由 `crates/vault_native/src/chrome_autofill.rs` 与 `vault_application/src/autofill.rs` 决定）。
+- 行为以 [V1 规格 §4.6](../../product/v1.md) 为准。
