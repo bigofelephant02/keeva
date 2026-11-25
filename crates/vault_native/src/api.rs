@@ -9586,3 +9586,18 @@ pub async fn change_windows_backup_location(
     let _ = (directory, use_default, choose);
     Err(BridgeReadError::StorageUnavailable)
 }
+
+/// Effect runtime entry: submit a UI intent (JSON) and get the next Step (JSON).
+/// Rust alone decodes tokens and decides revocation; Dart only forwards.
+pub fn effect_submit_intent(intent_json: String) -> Result<String, String> {
+    super::effect::submit_json(intent_json.as_bytes())
+        .map(|bytes| String::from_utf8(bytes).unwrap_or_default())
+        .map_err(|error| format!("{error:?}"))
+}
+
+/// Effect runtime entry: return one capability result with its original token.
+pub fn effect_complete(result_json: String) -> Result<String, String> {
+    super::effect::complete_json(result_json.as_bytes())
+        .map(|bytes| String::from_utf8(bytes).unwrap_or_default())
+        .map_err(|error| format!("{error:?}"))
+}
