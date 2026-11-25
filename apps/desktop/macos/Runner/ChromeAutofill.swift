@@ -265,15 +265,13 @@ private final class ChromeAutofillSession: @unchecked Sendable {
     struct Snapshot {
         var host: UInt64 = 0
         var token = KlSessionToken()
-        var generation: UInt64 = 0
     }
     private let lock = NSLock()
     private var value = Snapshot()
 
     func replace(host: UInt64, token: KlSessionToken?) {
         lock.lock()
-        value = Snapshot(host: host, token: token ?? KlSessionToken(),
-                         generation: value.generation &+ 1)
+        value = Snapshot(host: host, token: token ?? KlSessionToken())
         lock.unlock()
     }
 
@@ -283,10 +281,12 @@ private final class ChromeAutofillSession: @unchecked Sendable {
         return value
     }
 
-    func whileCurrent(_ generation: UInt64, _ operation: () -> Bool) -> Bool {
+    /// Rust decides whether the token captured for this request is still the
+    /// session the window presents; the platform keeps no generation.
+    func whileCurrent(_ captured: Snapshot, _ operation: () -> Bool) -> Bool {
         guard lock.try() else { return false }
         defer { lock.unlock() }
-        return value.generation == generation && operation()
+        return kl_window_session_is(captured.host, captured.token) == KL_OK && operation()
     }
 }
 
@@ -347,7 +347,7 @@ private final class ChromeAutofillListener {
     private struct ReplyContext {
         let fd: Int32
         let session: ChromeAutofillSession
-        let generation: UInt64
+        let captured: ChromeAutofillSession.Snapshot
     }
 
     private static func serve(_ fd: Int32, session: ChromeAutofillSession) {
@@ -355,14 +355,14 @@ private final class ChromeAutofillListener {
         defer { kl_chrome_fill_close(connection) }
         while let request = ChromeWire.readFrame(fd, limit: ChromeWire.maxRequest) {
             let now = session.snapshot()
-            var context = ReplyContext(fd: fd, session: session, generation: now.generation)
+            var context = ReplyContext(fd: fd, session: session, captured: now)
             let result = withUnsafeMutablePointer(to: &context) { pointer in
                 request.withUnsafeBufferPointer { bytes in
                     kl_chrome_fill_request(connection, now.host, now.token, bytes.baseAddress,
                         bytes.count, { raw, data, count in
                             guard let raw, let data else { return false }
                             let context = raw.assumingMemoryBound(to: ReplyContext.self).pointee
-                            return context.session.whileCurrent(context.generation) {
+                            return context.session.whileCurrent(context.captured) {
                                 ChromeWire.sendReply(context.fd, data, count)
                             }
                         }, UnsafeMutableRawPointer(pointer))
