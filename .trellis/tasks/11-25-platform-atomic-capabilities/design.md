@@ -112,3 +112,9 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
   - requestClose：平台上报关闭请求，Flutter 决定，离开由 Rust reset 撤销；closePending/terminationPending 只防重复处理同一系统事件，不参与是否允许关闭。
   - 条目/回收站菜单：可用性来自 Flutter 快照，有效性由 Rust 判定，平台只上报菜单项与 Flutter 给的 stamp。
   - 剩余命名违规：MainMenu.xib 中 newVault:/openVault:/lockVault:/showVaultSettings:/findVault:/newEntry:/editSelectedEntry:/recycleSelection: 等 selector 含产品词，以及 AppDelegate 中按 selector 记录的 global 路由标志。正确改法是 xib 统一用通用 menuCommand: + 菜单项 identifier，global 由 Flutter 下发；需改 Interface Builder 文件且只能真机验证菜单，作为独立一步。
+- 阶段 4.2–4.7 与 5 复核（第 12、16–17 轮）：
+  - 4.2 解锁、4.3 新建库：有效性已由 Rust 判定（4.1 成果），Swift 只做请求路由与句柄持有，Dart 通道为薄代理。recoveryPermission 是如实报告“写授权不可用”，requireWrite 由用户选择的解锁方式决定。
+  - 4.4 编辑授权与保存（d41a44cc）：safe_write_access 删除与 Rust safe_save 重复的 epoch 比对；LocalWriteBinding token 字段比对改 kl_session_token_same。剩余 editing_authorization_access 回复匹配：不匹配时 source 置 0 让 Rust 撤回登记，迁移需在 BridgeSelectedEditingScope 增加 host/handle/epoch 由 Rust 判定（跨 FRB 结构），**作为已知小遗留**。
+  - 4.5 附件、4.6 恢复与清理、4.7 快速解锁：平台侧有效性判定已在阶段 2 与 4.1 改为 Rust（sessionIsCurrent→kl_session_revision、isCurrentWork、presents）；Dart 通道仅形态校验。
+  - 5 ChromeAutofill（f2d069f7）：删除平台 generation，回复前由 kl_window_session_is 判定；平台只保留 socket、签名校验、帧读写、openURL。
+  - 平台层剩余比较全部分类：系统句柄自校验 17（允许）、参数形态 4、Dart 本地监听/轮询计数 2（非 Rust 代际）、editing_authorization_access 1（上述遗留）。
