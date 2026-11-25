@@ -2056,12 +2056,10 @@ class CoreBridge {
             let started = generation
             do {
                 try NativeWebsiteLaunchBinding.consume(host: host, token: token, launchToken: launchToken,
-                    isCurrent: { revision in
-                        guard started == self.generation, self.activeSession?.handle == handle,
-                              self.activeSession?.epoch == epoch,
-                              self.attachmentSessionIsCurrent(handle, epoch) else { return false }
-                        var current: UInt64 = 0
-                        return kl_session_revision(self.host, token, &current) == KL_OK && current == revision
+                    // TODO(阶段 4.1): window generation moves into Rust with selection.
+                    isCurrent: { _ in
+                        started == self.generation && self.activeSession?.handle == handle
+                            && self.activeSession?.epoch == epoch
                     }, launch: websiteOpener.open)
                 result(true)
             } catch { result(failure(error)) }
