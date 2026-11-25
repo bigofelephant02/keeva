@@ -91,6 +91,7 @@ Widget preferencesFixtureApp() {
           revokeVaultSessions: host.revokeVaultSessions,
           secureInput: host.secureInput,
           workspaceWindow: host.workspaceWindow,
+          settingsWindowRequests: host.settingsWindowRequests,
         ),
       ),
     ],

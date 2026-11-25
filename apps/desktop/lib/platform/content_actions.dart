@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
 abstract interface class SensitiveClipboard {
@@ -73,18 +72,13 @@ class ChannelWebsiteLauncher implements EntryWebsiteLauncher {
   }
 }
 
-typedef TotpQrDropTarget = Widget Function(
-  ValueChanged<Future<String?> Function()> onImage,
-);
-
 /// Obtain a QR image through an explicit system interaction.
 typedef TotpQrImages = ({
   Future<String?> Function() select,
   Future<String?> Function() paste,
-  TotpQrDropTarget? dropTarget,
 });
 
-TotpQrImages channelTotpQrImages(MethodChannel channel, {TotpQrDropTarget? dropTarget}) {
+TotpQrImages channelTotpQrImages(MethodChannel channel) {
   Future<String?> read(String method, {required bool cancellable}) async {
     final Object? payload;
     try {
@@ -101,6 +95,5 @@ TotpQrImages channelTotpQrImages(MethodChannel channel, {TotpQrDropTarget? dropT
   return (
     select: () => read('selectTotpQrImage', cancellable: true),
     paste: () => read('pasteTotpQrImage', cancellable: false),
-    dropTarget: dropTarget,
   );
 }

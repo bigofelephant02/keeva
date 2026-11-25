@@ -10,6 +10,7 @@ import 'safe_write_access.dart';
 import 'content_actions.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,6 +23,7 @@ import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
 import 'secure_input_access.dart';
 import 'session_lock_events.dart';
+import 'settings_window_access.dart';
 import 'vault_unlock_access.dart';
 import 'editing_authorization_access.dart';
 import 'recovery_directory_access.dart';
@@ -94,6 +96,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
           readMacosQuickUnlockContext(channel, selection),
       useMetaForShortcuts: true,
       workspaceWindow: window,
+      settingsWindowRequests: window,
       applicationExit: () => requestMacosApplicationExit(channel),
       revokeVaultSessions: () => revokeMacosVaultSessions(channel),
       paneWidthStorage: RustPaneWidths(
@@ -104,7 +107,8 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       secureInput: MacosSecureInputAccess(clipboard),
-      totpQrImages: channelTotpQrImages(channel, dropTarget: MacosQrDropTarget.new),
+      totpQrImages: channelTotpQrImages(channel),
+      totpQrDropTarget: MacosQrDropTarget.new,
       safeWriteAccess: () => MacosSafeWriteAccess(channel),
       vaultCreationAccess: ChannelVaultCreationAccess(
         channel,
@@ -137,3 +141,13 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
   // TODO(Windows, Linux, Android): Implement and assemble the platform ports.
   return PlatformServices(secureInput: UnsupportedSecureInput(platform.name));
 }
+
+
+// The settings engine is launched by the native window host.
+({SettingsWindowAccess access, Future<void> Function() initializeRuntime})
+createSettingsWindowServices() => (
+  access: const ChannelSettingsWindowAccess(),
+  initializeRuntime: () => initializeRustRuntime(
+    ExternalLibrary.process(iKnowHowToUseIt: true),
+  ),
+);

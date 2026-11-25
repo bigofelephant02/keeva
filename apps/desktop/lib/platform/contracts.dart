@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show Widget, ValueChanged;
+
 import '../application/action_registry.dart' show AppCommand;
 import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
@@ -13,7 +15,12 @@ import 'content_actions.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
 
-export 'content_actions.dart' show TotpQrDropTarget, TotpQrImages;
+export 'content_actions.dart' show TotpQrImages;
+
+/// UI integration for the host drag surface.
+typedef TotpQrDropTarget = Widget Function(
+  ValueChanged<Future<String?> Function()> onImage,
+);
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
@@ -156,6 +163,12 @@ abstract interface class WorkspacePaneWidthStorage {
   Future<void> writePaneWidths(WorkspacePaneWidths widths);
 }
 
+typedef WindowPreferenceSave = ({
+  Map<String, dynamic> preferences,
+  String presentation,
+  String operation,
+});
+
 typedef WindowActivity = ({String selection, int handle, int epoch});
 
 enum WindowTextAction { copy, cut, selectAll }
@@ -192,9 +205,14 @@ abstract interface class WorkspaceWindow {
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
-    Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
-    bool Function(bool enabled, String presentation)? onQuickUnlockChange,
-    void Function()? onQuickUnlockRefresh,
+  });
+}
+
+abstract interface class SettingsWindowRequests {
+  void Function() handleRequests({
+    required Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
+    required bool Function(bool enabled, String presentation) changeQuickUnlock,
+    required void Function() refreshQuickUnlock,
   });
 }
 
@@ -220,9 +238,11 @@ class PlatformServices {
     this.clipboard,
     this.websiteLauncher,
     this.totpQrImages,
+    this.totpQrDropTarget,
     this.secureInput,
     this.preferences,
     this.backupLocationAccess,
+    this.settingsWindowRequests,
     this.settingsPresentation = const SettingsPresentation.inline(),
     this.safeWriteAccess,
     this.documentRecoverySaveAccess,
@@ -250,10 +270,12 @@ class PlatformServices {
   final GuardedSensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
   final TotpQrImages? totpQrImages;
+  final TotpQrDropTarget? totpQrDropTarget;
   final SecureInputAccess? secureInput;
   final PreferenceReader? preferences;
   final BackupLocationAccess? backupLocationAccess;
   final SettingsPresentation settingsPresentation;
+  final SettingsWindowRequests? settingsWindowRequests;
   final SessionSaveAccessFactory? safeWriteAccess;
   final DocumentSaveAccessFactory? documentRecoverySaveAccess;
   final DocumentSaveAccessFactory? documentEditingSaveAccess;

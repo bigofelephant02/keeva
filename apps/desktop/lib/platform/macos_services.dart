@@ -243,12 +243,39 @@ Future<void> requestMacosApplicationExit(MethodChannel channel) async {
 /// Adapts the AppKit title bar, menus and pointer state to the Flutter window.
 typedef MacosWorkspaceWindow = ChannelWorkspaceWindow;
 
-class ChannelWorkspaceWindow implements WorkspaceWindow {
+class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests {
   ChannelWorkspaceWindow(this.channel);
 
   final MethodChannel channel;
   final _inputActivity = StreamController<WindowActivity>.broadcast(sync: true);
   Object? _eventRegistration;
+  ({
+    Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
+    bool Function(bool, String) changeQuickUnlock,
+    void Function() refreshQuickUnlock,
+  })? _settingsRequests;
+  Object? _settingsRegistration;
+
+  @override
+  void Function() handleRequests({
+    required Future<Map<String, dynamic>> Function(WindowPreferenceSave) savePreferences,
+    required bool Function(bool enabled, String presentation) changeQuickUnlock,
+    required void Function() refreshQuickUnlock,
+  }) {
+    final registration = Object();
+    _settingsRegistration = registration;
+    _settingsRequests = (
+      savePreferences: savePreferences,
+      changeQuickUnlock: changeQuickUnlock,
+      refreshQuickUnlock: refreshQuickUnlock,
+    );
+    return () {
+      if (!identical(_settingsRegistration, registration)) return;
+      _settingsRegistration = null;
+      _settingsRequests = null;
+    };
+  }
+
 
   @override
   Stream<WindowActivity> get inputActivity => _inputActivity.stream;
@@ -337,9 +364,6 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
     Future<void> Function(AppCommand, WindowCommandContext?)? onCommand,
     void Function(String selection, bool preserveTransfer)? onSourceInvalidated,
     Future<bool> Function(bool conflictExit, WindowCommandContext context)? onCloseRequested,
-    Future<Map<String, dynamic>> Function(Object?)? onSavePreferences,
-    bool Function(bool enabled, String presentation)? onQuickUnlockChange,
-    void Function()? onQuickUnlockRefresh,
   }) {
     final registration = Object();
     _eventRegistration = registration;
@@ -370,13 +394,28 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
         return onCloseRequested(conflictExit, context);
       }
       if (call.method == 'saveApplicationPreferences') {
+        final onSavePreferences = _settingsRequests?.savePreferences;
         if (onSavePreferences == null) {
           // TODO: Supply the common preference handler when composing this window.
           throw UnimplementedError(
             'Application preferences handler is not registered',
           );
         }
-        return onSavePreferences(call.arguments);
+        final raw = call.arguments;
+        final preferences = raw is Map ? raw['preferences'] : null;
+        final presentation = raw is Map ? raw['presentation'] : null;
+        final operation = raw is Map ? raw['operation'] : null;
+        if (preferences is! Map ||
+            preferences.keys.any((key) => key is! String) ||
+            presentation is! String ||
+            operation is! String) {
+          throw PlatformException(code: 'preferences');
+        }
+        return onSavePreferences((
+          preferences: Map<String, dynamic>.from(preferences),
+          presentation: presentation,
+          operation: operation,
+        ));
       }
       if (call.method == 'windowActivity') {
         final raw = call.arguments;
@@ -399,7 +438,7 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
         return null;
       }
       if (call.method == 'quickUnlockRefreshRequested') {
-        onQuickUnlockRefresh?.call();
+        _settingsRequests?.refreshQuickUnlock();
         return null;
       }
       if (call.method == 'quickUnlockRequested') {
@@ -415,7 +454,7 @@ class ChannelWorkspaceWindow implements WorkspaceWindow {
             !validPresentation ||
             (action != 'enable' && action != 'disable'))
           return false;
-        return onQuickUnlockChange?.call(action == 'enable', presentation) ??
+        return _settingsRequests?.changeQuickUnlock(action == 'enable', presentation) ??
             false;
       }
       final command = _commands[call.method];

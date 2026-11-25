@@ -20,8 +20,6 @@ import 'application/vault_workspace_layout.dart';
 import 'application/vault_workspace_access.dart';
 import 'platform/composition.dart';
 import 'platform/contracts.dart';
-import 'platform/core_runtime.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show ExternalLibrary;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
 
@@ -58,7 +56,6 @@ import 'application/entry_supplemental_flow.dart';
 import 'application/history_mutation.dart';
 import 'credentials_dialog.dart';
 import 'preferences_dialog.dart';
-import 'platform/settings_window_access.dart';
 import 'settings_window.dart';
 import 'bridge/vault_settings.dart' as vault_settings show planVaultSettingsChange;
 import 'vault_settings_dialog.dart';
@@ -113,11 +110,10 @@ void main() {
 @pragma('vm:entry-point')
 void settingsMain() {
   WidgetsFlutterBinding.ensureInitialized();
+  final settings = createSettingsWindowServices();
   runApp(SettingsWindowApp(
-    access: const ChannelSettingsWindowAccess(),
-    initializeRuntime: () => initializeRustRuntime(
-      ExternalLibrary.process(iKnowHowToUseIt: true),
-    ),
+    access: settings.access,
+    initializeRuntime: settings.initializeRuntime,
   ));
 }
 
@@ -1219,6 +1215,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   late final WorkspaceWindow? workspaceWindow =
       ref.read(platformServicesProvider).windowForPresentation;
   void Function()? _detachWindowEvents;
+  void Function()? _detachSettingsRequests;
 
   Future<void> initializePublishedWorkspace(
     RustVaultWorkspaceAccess access, {
@@ -1324,6 +1321,30 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           context,
         ).showSnackBar(const KToast(content: Text('未能复制内容。若使用了剪切，可撤销后重试。')));
     };
+    _detachSettingsRequests = ref.read(platformServicesProvider)
+        .settingsWindowRequests?.handleRequests(
+      changeQuickUnlock: (enabled, presentation) {
+        if (!mounted || quickWorking) return false;
+        unawaited(changeQuickUnlock(enabled, presentation: presentation));
+        return quickWorking;
+      },
+      refreshQuickUnlock: () {
+        if (mounted) unawaited(refreshQuickUnlock());
+      },
+      savePreferences: (snapshot) async {
+        if (!mounted) throw PlatformException(code: 'preferences');
+        final next = AppPreferences.parseSnapshot(snapshot.preferences);
+        if (next == null) throw PlatformException(code: 'preferences');
+        final saved = await ref.read(appPreferencesProvider.notifier).save(
+          next,
+          settings: BridgePreferenceWriteIdentity(
+            presentation: snapshot.presentation,
+            operation: snapshot.operation,
+          ),
+        );
+        return saved.toMap();
+      },
+    );
     _detachWindowEvents = workspaceWindow?.handleEvents(
       onTextAction: (action, context) {
         if (!mounted || clipboardContext?.accepts(context) != true) return;
@@ -1345,12 +1366,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         clipboardContext?.invalidate();
         if (mounted) setState(() => reportedInterfaceState = null);
         unawaited(clipboardContext?.refresh());
-    }, onQuickUnlockChange: (enabled, presentation) {
-      if (!mounted || quickWorking) return false;
-      unawaited(changeQuickUnlock(enabled, presentation: presentation));
-      return quickWorking;
-    }, onQuickUnlockRefresh: () {
-      if (mounted) unawaited(refreshQuickUnlock());
     }, onCommand: (requested, context) async {
       if (!mounted) return;
       final command = nativeCommands.resolve(
@@ -1370,18 +1385,6 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
         revokeCapabilities: invalidateClipboardPresentation,
       );
       if (retired) clearAuthenticationForm();
-    }, onSavePreferences: (snapshot) async {
-      if (!mounted || snapshot is! Map) throw PlatformException(code: 'preferences');
-      final next = AppPreferences.parseSnapshot(snapshot['preferences']);
-      final presentation = snapshot['presentation'], operation = snapshot['operation'];
-      if (next == null || presentation is! String || operation is! String) {
-        throw PlatformException(code: 'preferences');
-      }
-      final saved = await ref.read(appPreferencesProvider.notifier).save(
-        next,
-        settings: BridgePreferenceWriteIdentity(presentation: presentation, operation: operation),
-      );
-      return saved.toMap();
     }, onCloseRequested: requestWindowClose);
     final preferences = ref.read(appPreferencesProvider.notifier);
     unawaited(openingFlow.restore(
@@ -1439,6 +1442,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     entrySelection.clear();
     inspector.reset();
     _detachWindowEvents?.call();
+    _detachSettingsRequests?.call();
     clipboardContext?.invalidate();
     clipboardContext?.onFailure = null;
     for (final field in workspaceFields) {
@@ -2510,7 +2514,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
       dialogs: draftDialogs,
       fields: fields,
       requireImages: services.requireTotpQrImages,
-      dropTarget: services.totpQrImages?.dropTarget,
+      dropTarget: services.totpQrDropTarget,
       isCurrent: () => mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
