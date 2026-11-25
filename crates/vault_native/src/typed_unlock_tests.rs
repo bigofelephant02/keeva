@@ -652,7 +652,17 @@ fn rust_handoff_owns_claim_scope_close_and_exact_session_rollback() {
                 })
             },
             |_| std::future::ready(None),
-            |_, _| std::future::ready(adopt),
+            |accepted, _| {
+                let token = SessionToken {
+                    handle: accepted.unlock.session_handle,
+                    epoch: accepted.unlock.epoch,
+                };
+                assert!(matches!(
+                    attempts::claim(f.owner, f.source, attempt, token),
+                    Err(CoreError::StaleEpoch)
+                ));
+                std::future::ready(adopt)
+            },
             |receipt| {
                 withdrawals.fetch_add(1, Ordering::SeqCst);
                 let token = token.lock().unwrap().unwrap();

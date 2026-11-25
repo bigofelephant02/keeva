@@ -510,6 +510,21 @@ where
         if !current().await {
             return Err(BridgeReadError::StaleEpoch);
         }
+        let ordinary_proof = if authentication.recovery.is_none() {
+            let attempt = unlock_attempt.ok_or(BridgeReadError::InvalidArgument)?;
+            let token = SessionToken {
+                handle: state.unlock.session_handle,
+                epoch: state.unlock.epoch,
+            };
+            let fence = crate::typed_unlock::attempts::claim(host, source, attempt, token)?;
+            let writer = writer
+                .as_ref()
+                .map(|value| ordinary_writer_witness(&fence, token, value))
+                .transpose()?;
+            Some(UnlockProof::Ordinary(fence, writer))
+        } else {
+            None
+        };
         // Even a failed channel reply may follow a native activation.
         handoff_attempted = true;
         if !handoff(state.result(), authentication.recovery.clone()).await || !current().await {
@@ -518,14 +533,7 @@ where
         if let Some(recovery) = authentication.recovery {
             return claim_recovery(&recovery).map(UnlockProof::Recovery);
         }
-        let attempt = unlock_attempt.ok_or(BridgeReadError::InvalidArgument)?;
-        let token = SessionToken {
-            handle: state.unlock.session_handle,
-            epoch: state.unlock.epoch,
-        };
-        let fence = crate::typed_unlock::attempts::claim(host, source, attempt, token)?;
-        let writer = writer.as_ref().map(|value| ordinary_writer_witness(&fence, token, value)).transpose()?;
-        Ok(UnlockProof::Ordinary(fence, writer))
+        ordinary_proof.ok_or(BridgeReadError::Internal)
     }
     .await;
     // Always close the exact platform lease. A failed close cannot publish a session.
