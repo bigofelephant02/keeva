@@ -106,7 +106,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     // character emitted by keyDown). XML 1.0 cannot encode that control value.
     func configureDeleteKeys(_ menu: NSMenu?) {
       for item in menu?.items ?? [] {
-        if item.action == #selector(recycleSelection(_:)) {
+        if item.identifier?.rawValue == Self.recycleCommand {
           item.keyEquivalent = "\u{8}"
           item.keyEquivalentModifierMask = [.command]
         }
@@ -115,31 +115,33 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     }
     configureDeleteKeys(NSApp.mainMenu)
   }
-  private static let menuCommands: [Selector: (name: String, global: Bool)] = [
-    #selector(showPreferences(_:)): ("settingsRequested", true),
-    #selector(findVault(_:)): ("findRequested", false),
-    #selector(toggleSidebar(_:)): ("toggleSidebarRequested", false),
-    #selector(newVault(_:)): ("newRequested", true),
-    #selector(newEntry(_:)): ("newEntryRequested", false),
-    #selector(openVault(_:)): ("openRequested", true),
-    #selector(showVaultSettings(_:)): ("vaultSettingsRequested", false),
-    #selector(lockVault(_:)): ("lockRequested", false),
-  ]
+  // Menu items carry the Flutter command name as their identifier; the
+  // platform forwards it without knowing what the command means.
+  private static let editCommand = "entryEditRequested"
+  private static let recycleCommand = "recycleSelectionRequested"
+  /// Commands Flutter accepts without a focused editing window.
+  private static let windowlessCommands: Set<String> = ["settingsRequested", "newRequested", "openRequested"]
 
-  private func menuTarget(_ selector: Selector) -> (window: MainFlutterWindow, name: String)? {
-    guard let command = Self.menuCommands[selector],
-          NSApp.modalWindow == nil, let window = vaultWindow,
-          command.global || (editingWindow === window && window.attachedSheet == nil)
+  private func command(_ item: Any?) -> String? {
+    (item as? NSMenuItem)?.identifier?.rawValue
+  }
+
+  private func menuTarget(_ name: String) -> MainFlutterWindow? {
+    guard NSApp.modalWindow == nil, let window = vaultWindow,
+          Self.windowlessCommands.contains(name) || (editingWindow === window && window.attachedSheet == nil)
     else { return nil }
-    return (window, command.name)
+    return window
   }
 
-  private func dispatchMenuCommand(_ selector: Selector) {
-    guard let target = menuTarget(selector) else { return }
-    target.window.requestAction(target.name)
+  @objc func menuCommand(_ sender: Any?) {
+    guard let name = command(sender) else { return }
+    if name == Self.editCommand || name == Self.recycleCommand {
+      focusedCommandWindow()?.requestEntryCommand(recycle: name == Self.recycleCommand)
+      return
+    }
+    menuTarget(name)?.requestAction(name)
   }
 
-  @objc func showPreferences(_ sender: Any?) { dispatchMenuCommand(#selector(showPreferences(_:))) }
   func presentPreferences(_ sender: Any?) -> Bool {
     if let settingsHost { settingsHost.show(sender); return true }
     guard let vaultWindow, let host = SettingsWindowHost(
@@ -150,8 +152,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     host.show(sender)
     return true
   }
-  @objc private func findVault(_ sender: Any?) { dispatchMenuCommand(#selector(findVault(_:))) }
-  @objc private func toggleSidebar(_ sender: Any?) { dispatchMenuCommand(#selector(toggleSidebar(_:))) }
   private func focusedCommandWindow() -> MainFlutterWindow? {
     guard let window = NSApp.keyWindow as? MainFlutterWindow,
           NSApp.modalWindow == nil, window.attachedSheet == nil,
@@ -159,13 +159,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
           !(window.firstResponder is NSTextView) else { return nil }
     return window
   }
-  @objc private func editSelectedEntry(_ sender: Any?) { focusedCommandWindow()?.requestEntryCommand(recycle: false) }
-  @objc private func recycleSelection(_ sender: Any?) { focusedCommandWindow()?.requestEntryCommand(recycle: true) }
-  @objc private func newVault(_ sender: Any?) { dispatchMenuCommand(#selector(newVault(_:))) }
-  @objc private func newEntry(_ sender: Any?) { dispatchMenuCommand(#selector(newEntry(_:))) }
-  @objc private func openVault(_ sender: Any?) { dispatchMenuCommand(#selector(openVault(_:))) }
-  @objc private func showVaultSettings(_ sender: Any?) { dispatchMenuCommand(#selector(showVaultSettings(_:))) }
-  @objc private func lockVault(_ sender: Any?) { dispatchMenuCommand(#selector(lockVault(_:))) }
   @objc private func closeWindow(_ sender: Any?) { editingWindow?.performClose(sender) }
   private func editingSelector(_ action: Selector?) -> Selector? {
     if action == #selector(copySelection(_:)) { return NSSelectorFromString("copy:") }
@@ -204,8 +197,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   @objc private func undoEditing(_ sender: Any?) { routeHistory(redo: false, sender: sender) }
   @objc private func redoEditing(_ sender: Any?) { routeHistory(redo: true, sender: sender) }
   func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    if menuItem.action == #selector(editSelectedEntry(_:)) || menuItem.action == #selector(recycleSelection(_:)) {
-      return focusedCommandWindow()?.entryMenuEnabled(recycle: menuItem.action == #selector(recycleSelection(_:))) == true
+    if menuItem.action == #selector(menuCommand(_:)), let name = command(menuItem),
+       name == Self.editCommand || name == Self.recycleCommand {
+      return focusedCommandWindow()?.entryMenuEnabled(recycle: name == Self.recycleCommand) == true
     }
     if menuItem.action == #selector(undoEditing(_:)) || menuItem.action == #selector(redoEditing(_:)) {
       let redo = menuItem.action == #selector(redoEditing(_:))
@@ -237,8 +231,9 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
       let original = NSMenuItem(title: menuItem.title, action: selector, keyEquivalent: menuItem.keyEquivalent)
       return (target as? NSMenuItemValidation)?.validateMenuItem(original) ?? true
     }
-    guard let selector = menuItem.action, let target = menuTarget(selector) else { return false }
-    return target.window.commandIsEnabled(target.name)
+    guard menuItem.action == #selector(menuCommand(_:)), let name = command(menuItem),
+          let window = menuTarget(name) else { return false }
+    return window.commandIsEnabled(name)
   }
 
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
