@@ -1001,4 +1001,131 @@ mod tests {
             "a duplicate must not run cleanup for the first activation"
         );
     }
+
+    // KDBX4.1 magic: signature 1, signature 2, minor 1, major 4.
+    const KDBX4_HEADER: [u8; 12] = [
+        0x03, 0xd9, 0xa2, 0x9a, 0x67, 0xfb, 0x4b, 0xb5, 0x01, 0x00, 0x04, 0x00,
+    ];
+
+    unsafe extern "C" fn header(_: *mut c_void, out: *mut u8, len: *mut usize) -> bool {
+        unsafe {
+            std::ptr::copy_nonoverlapping(KDBX4_HEADER.as_ptr(), out, 12);
+            len.write(12);
+        }
+        true
+    }
+
+    unsafe extern "C" fn identify(_: *mut c_void, _: bool, out: *mut u8) -> bool {
+        unsafe { std::ptr::write_bytes(out, 7, 32) };
+        true
+    }
+
+    struct Window {
+        ticket: u64,
+        steps: Vec<u32>,
+        source: u64,
+    }
+
+    /// Mirrors what the macOS adapter does per step, with no real file access.
+    unsafe extern "C" fn platform(
+        context: *mut c_void,
+        step: u32,
+        host: u64,
+        facts: *mut AccessFacts,
+    ) -> u32 {
+        let window = unsafe { &mut *context.cast::<Window>() };
+        let facts = unsafe { &mut *facts };
+        window.steps.push(step);
+        match step {
+            s if s == AccessStep::Current as u32 => facts.available = true,
+            s if s == AccessStep::Source as u32 => {
+                let mut source = 0;
+                let status = unsafe { crate::kl_source_create(host, &mut source) };
+                if status != 0 {
+                    return status;
+                }
+                // Same as the adapter's initial snapshot: header bytes only,
+                // no decryption happens before unlock.
+                let mut read = crate::KlSourceReadTicket::default();
+                let status = unsafe { crate::kl_source_read_begin(host, source, &mut read) };
+                if status != 0 {
+                    return status;
+                }
+                let mut version = 0;
+                let status = unsafe {
+                    crate::kl_source_read_publish(
+                        host,
+                        read,
+                        KDBX4_HEADER.as_ptr(),
+                        12,
+                        &mut version,
+                    )
+                };
+                if status != 0 {
+                    return status;
+                }
+                window.source = source;
+                facts.source = source;
+            }
+            s if s == AccessStep::Publish as u32 => {
+                return kl_scoped_selection_commit(window.ticket, window.source, 0);
+            }
+            _ => {}
+        }
+        0
+    }
+
+    #[test]
+    fn first_open_runs_capability_steps_in_order_and_adopts_source() {
+        let ticket = begin();
+        let status = unsafe {
+            kl_scoped_selection_inspect(
+                ticket,
+                std::ptr::null(),
+                Some(header),
+                Some(identify),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, 0, "a KDBX4 header must be accepted");
+        let mut window = Window {
+            ticket,
+            steps: Vec::new(),
+            source: 0,
+        };
+        let status = unsafe {
+            kl_scoped_selection_activate(
+                ticket,
+                0,
+                true,
+                0,
+                0,
+                0,
+                Some(platform),
+                (&raw mut window).cast(),
+            )
+        };
+        assert_eq!(status, 0, "steps before failure: {:?}", window.steps);
+        use AccessStep as S;
+        let expected: Vec<u32> = [
+            S::Current,
+            S::ReleaseCreation,
+            S::Source,
+            S::ReadLocation,
+            S::StoreLocation,
+            S::AttachAuth,
+            S::ProbeDirect,
+            // replace_source re-checks the window right before publication.
+            S::Current,
+            S::Publish,
+            S::CloseCreation,
+            S::DropGrants,
+            S::Retired,
+        ]
+        .into_iter()
+        .map(|s| s as u32)
+        .collect();
+        assert_eq!(window.steps, expected);
+        assert_ne!(window.source, 0);
+    }
 }
