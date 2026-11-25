@@ -14,39 +14,74 @@ enum NativeQRCodeImageResult {
     case invalidImage
 }
 
-protocol NativeQRCodeImageAccess {
-    func selectQRCodeImage(_ receive: @escaping (NativeQRCodeImageResult) -> Void)
-    func pasteQRCodeImage(_ receive: @escaping (NativeQRCodeImageResult) -> Void)
-    func readQRCodeFile(_ url: URL, _ receive: @escaping (NativeQRCodeImageResult) -> Void)
-    func readQRCodeData(_ data: Data, _ receive: @escaping (NativeQRCodeImageResult) -> Void)
+private enum NativeImageLimits {
+    static let maxBytes = 32 * 1024 * 1024
 }
 
-// Reports the payloads detected by Vision for each image.
-final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
-    private let queue = DispatchQueue(label: "dev.keeplune.qr-image", qos: .userInitiated)
-    fileprivate static let maxImageBytes = 32 * 1024 * 1024
+protocol NativeImageInput {
+    func chooseImage(title: String) throws -> URL?
+    func readClipboardImage() -> Data?
+    func readImageFile(_ url: URL, _ receive: @escaping (Data?) -> Void)
+}
+
+struct AppKitImageInput: NativeImageInput {
+    private let queue = DispatchQueue(label: "dev.keeplune.image-input", qos: .userInitiated)
+
+    func chooseImage(title: String) throws -> URL? {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.image]
+        guard panel.runModal() == .OK else { return nil }
+        guard let url = panel.url else { throw QRCodeImageFailure.unsupported }
+        return url
+    }
+
+    func readClipboardImage() -> Data? {
+        let board = NSPasteboard.general
+        guard let data = board.data(forType: .png) ?? board.data(forType: .tiff),
+              !data.isEmpty, data.count <= NativeImageLimits.maxBytes else { return nil }
+        return data
+    }
+
+    func readImageFile(_ url: URL, _ receive: @escaping (Data?) -> Void) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        queue.async {
+            let data = try? Self.readImageData(url)
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            receive(data)
+        }
+    }
 
     private static func readImageData(_ url: URL) throws -> Data {
         let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
         guard values.isRegularFile == true, let bytes = values.fileSize,
-              bytes > 0, bytes <= maxImageBytes else { throw QRCodeImageFailure.unsupported }
+              bytes > 0, bytes <= NativeImageLimits.maxBytes else { throw QRCodeImageFailure.unsupported }
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         var data = Data()
         // Read one extra byte to distinguish an exact-budget image from a file
         // which grew after selection. Never allocate based on a raced file size.
-        while data.count <= maxImageBytes {
-            let remaining = maxImageBytes + 1 - data.count
+        while data.count <= NativeImageLimits.maxBytes {
+            let remaining = NativeImageLimits.maxBytes + 1 - data.count
             guard let chunk = try file.read(upToCount: min(64 * 1024, remaining)),
                   !chunk.isEmpty else { break }
             data.append(chunk)
         }
-        guard !data.isEmpty, data.count <= maxImageBytes else { throw QRCodeImageFailure.unsupported }
+        guard !data.isEmpty, data.count <= NativeImageLimits.maxBytes else { throw QRCodeImageFailure.unsupported }
         return data
     }
 
-    private static func detectQRCodes(_ data: Data) throws -> [String] {
-        guard !data.isEmpty, data.count <= Self.maxImageBytes,
+}
+
+protocol NativeQRCodeDetecting {
+    func detectQRCodes(_ data: Data) throws -> [String]
+}
+
+struct VisionQRCodeDetector: NativeQRCodeDetecting {
+    func detectQRCodes(_ data: Data) throws -> [String] {
+        guard !data.isEmpty, data.count <= NativeImageLimits.maxBytes,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
@@ -61,49 +96,49 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
         return (request.results ?? []).compactMap { $0.payloadStringValue }
     }
 
-    private func publishDetections(_ payloads: [String]?, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
-        DispatchQueue.main.async {
-            result(payloads.map(NativeQRCodeImageResult.detections) ?? .invalidImage)
-        }
+}
+
+final class QRCodeImageBridge {
+    private let input: any NativeImageInput
+    private let detector: any NativeQRCodeDetecting
+    private let queue = DispatchQueue(label: "dev.keeplune.qr-image", qos: .userInitiated)
+
+    init(input: any NativeImageInput, detector: any NativeQRCodeDetecting) {
+        self.input = input
+        self.detector = detector
     }
 
     func selectQRCodeImage(_ result: @escaping (NativeQRCodeImageResult) -> Void) {
-        let panel = NSOpenPanel()
-        panel.title = "选择验证码二维码图片"
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.image]
-        guard panel.runModal() == .OK else { result(.cancelled); return }
-        guard let url = panel.url else {
-            result(.unreadableSelection)
-            return
-        }
-        readQRCodeFile(url, result)
+        do {
+            guard let url = try input.chooseImage(title: "选择验证码二维码图片") else {
+                result(.cancelled)
+                return
+            }
+            readQRCodeFile(url, result)
+        } catch { result(.unreadableSelection) }
     }
 
     func readQRCodeFile(_ url: URL, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        queue.async {
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let payloads = try? Self.detectQRCodes(Self.readImageData(url))
-            self.publishDetections(payloads, result)
+        input.readImageFile(url) { [self] data in
+            guard let data else {
+                DispatchQueue.main.async { result(.invalidImage) }
+                return
+            }
+            readQRCodeData(data, result)
         }
     }
 
     func pasteQRCodeImage(_ result: @escaping (NativeQRCodeImageResult) -> Void) {
-        // This method is reached only by an explicit user action, never polling.
-        guard let data = NSPasteboard.general.data(forType: .png)
-                ?? NSPasteboard.general.data(forType: .tiff),
-              !data.isEmpty, data.count <= Self.maxImageBytes else {
-            result(.emptyClipboard); return
-        }
+        guard let data = input.readClipboardImage() else { result(.emptyClipboard); return }
         readQRCodeData(data, result)
     }
 
     func readQRCodeData(_ data: Data, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
-        queue.async {
-            let payloads = try? Self.detectQRCodes(data)
-            self.publishDetections(payloads, result)
+        queue.async { [self] in
+            let payloads = try? detector.detectQRCodes(data)
+            DispatchQueue.main.async {
+                result(payloads.map(NativeQRCodeImageResult.detections) ?? .invalidImage)
+            }
         }
     }
 }
@@ -111,9 +146,9 @@ final class NativeQRCodeImageReader: NativeQRCodeImageAccess {
 final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
     private let messenger: FlutterBinaryMessenger
     private let context: () -> String?
-    private let reader: any NativeQRCodeImageAccess
+    private let reader: QRCodeImageBridge
 
-    init(messenger: FlutterBinaryMessenger, reader: any NativeQRCodeImageAccess, context: @escaping () -> String?) {
+    init(messenger: FlutterBinaryMessenger, reader: QRCodeImageBridge, context: @escaping () -> String?) {
         self.messenger = messenger
         self.reader = reader
         self.context = context
@@ -127,12 +162,12 @@ final class NativeQRCodeDropFactory: NSObject, FlutterPlatformViewFactory {
 
 private final class NativeQRCodeDropView: NSView {
     private let channel: FlutterMethodChannel
-    private let reader: any NativeQRCodeImageAccess
+    private let reader: QRCodeImageBridge
     private let context: () -> String?
     private let birth: String?
     private var reading = false
 
-    init(channel: FlutterMethodChannel, reader: any NativeQRCodeImageAccess, context: @escaping () -> String?) {
+    init(channel: FlutterMethodChannel, reader: QRCodeImageBridge, context: @escaping () -> String?) {
         self.channel = channel
         self.reader = reader
         self.context = context
@@ -186,7 +221,7 @@ private final class NativeQRCodeDropView: NSView {
             channel.invokeMethod("started", arguments: nil)
             reader.readQRCodeFile(url, completion)
         } else if let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
-                  data.count <= NativeQRCodeImageReader.maxImageBytes {
+                  data.count <= NativeImageLimits.maxBytes {
             reading = true
             channel.invokeMethod("started", arguments: nil)
             reader.readQRCodeData(data, completion)

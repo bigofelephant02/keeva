@@ -58,7 +58,7 @@ class CoreBridge {
         didSet { browserSessions.publish(host: host, token: activeSession) }
     }
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
-    private let qrImages: any NativeQRCodeImageAccess
+    private let qrImages: QRCodeImageBridge
     private var channel: FlutterMethodChannel?
     private let systemLockChannel: FlutterEventChannel
     private let systemLockStream = SystemLockStream()
@@ -441,7 +441,7 @@ class CoreBridge {
          fileBookmarks: any NativeFileBookmarkAccess,
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
-         qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
+         qrImages: QRCodeImageBridge, workspaceStorage: any NativeWorkspaceStorageAccess,
          browserSessions: any NativeBrowserSessionRouting,
          quickUnlockPlatform: any NativeQuickUnlockPlatformAccess,
          revokeInputs: @escaping () -> Void = {}) {
