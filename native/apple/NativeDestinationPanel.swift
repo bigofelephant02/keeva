@@ -78,17 +78,18 @@ struct NativeDestinationSelection {
 }
 
 
-@MainActor protocol BackupDirectoryPicking {
+protocol BackupDirectoryPicking {
     func choose(in window: NSWindow, initialURL: URL?,
                 completion: @escaping (Result<URL?, FileAccessFailure>) -> Void)
     func cancel()
 }
 
-@MainActor final class AppKitBackupDirectoryPicker: BackupDirectoryPicking {
+final class AppKitBackupDirectoryPicker: BackupDirectoryPicking {
     private var panel: NSOpenPanel?
 
     func choose(in window: NSWindow, initialURL: URL?,
                 completion: @escaping (Result<URL?, FileAccessFailure>) -> Void) {
+        guard Thread.isMainThread else { completion(.failure(.revoked)); return }
         guard panel == nil else { completion(.failure(.conflict)); return }
         let picker = NSOpenPanel()
         panel = picker
