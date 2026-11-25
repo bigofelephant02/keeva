@@ -915,7 +915,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         let owner: LocalHandle
         if let previous {
             guard previous.owner.host == host, previous.owner.context == context,
-                  previous.owner.token.handle == token.handle, previous.owner.token.epoch == token.epoch else {
+                  kl_session_token_same(previous.owner.token, token) == KL_OK else {
                 throw FileAccessFailure.invalidGrant
             }
             owner = previous.owner
@@ -932,7 +932,7 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         recoveryAccess.removeRevocationObserver(recoveryObserver)
     }
     func acceptsSession(handle: UInt64, epoch: UInt64) -> Bool {
-        owner.token.handle == handle && owner.token.epoch == epoch
+        kl_session_token_same(owner.token, KlSessionToken(handle: handle, epoch: epoch)) == KL_OK
     }
     // Platform transfer only. Rust owns staged bytes, limits and token lifetime.
     func stageAttachment(name: String, data: Data, identity: NativeSaveScopeIdentity) throws -> String {

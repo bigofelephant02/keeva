@@ -35,12 +35,10 @@ class SafeWriteScope {
   static bool _positive(BigInt value) =>
       value > BigInt.zero && value <= _maximum;
 
+  /// Shape check only. Whether the request still names the current session
+  /// is decided by Rust when the save runs (safe_save validates the token).
   void requireSession(BridgeUnlockState session) {
-    if (request.hostHandle != BigInt.from(session.host) ||
-        request.sessionHandle != BigInt.from(session.handle) ||
-        request.epoch != BigInt.from(session.epoch) ||
-        !_positive(request.writer) ||
-        !_positive(request.registration)) {
+    if (!_positive(request.writer) || !_positive(request.registration)) {
       throw invalidSafeWriteScope();
     }
   }
