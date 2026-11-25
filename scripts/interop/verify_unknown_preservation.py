@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Authenticated synthetic unknown XML/header data and duplicate dictionary keys must not silently disappear on save."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import hashlib
 import json
 import os
@@ -22,7 +23,7 @@ def bounded_reader(args, secret=None):
 
 
 def main():
-    subprocess.run(["python3", "scripts/verify_keepass_engine.py"], cwd=ROOT, capture_output=True, check=True)
+    subprocess.run(["python3", "scripts/interop/verify_keepass_engine.py"], cwd=ROOT, capture_output=True, check=True)
     subprocess.run(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")), "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures", "--examples", "--release"], cwd=ROOT, check=True)
     cases = []
     with tempfile.TemporaryDirectory(prefix="keeplune-unknown-fixture-") as temporary:

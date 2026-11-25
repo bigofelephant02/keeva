@@ -70,7 +70,7 @@ def main() -> None:
     if platform.system() != "Darwin":
         print("Swift harness not executed: requires macOS. Rust checks passed.")
         return
-    run("python3", "scripts/verify_acceptance_probe.py", "--skip-tests")
+    run("python3", "scripts/macos_system/verify_acceptance_probe.py", "--skip-tests")
     bridge_manifest = "foundation/fixture_bridge/Cargo.toml"
     bridge_target = str(ROOT / "target/fixture-bridge")
     run("cargo", "fmt", "--manifest-path", bridge_manifest, "--", "--check")

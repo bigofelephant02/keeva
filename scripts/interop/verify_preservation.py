@@ -4,6 +4,7 @@
 Only temporary synthetic fixtures. Diagnostics contain structural paths, never values.
 This probe does not replace the separate KeePass engine/client gate.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 import base64
 import copy

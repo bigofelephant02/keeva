@@ -5,6 +5,7 @@ The select phase shows a real NSOpenPanel. Choose only the generated synthetic.k
 The restore phase is a separate app launch and uses only its saved read-only bookmark.
 No Developer ID identity, Keychain secrets or real user databases are used.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 import hashlib
 import json
@@ -15,7 +16,7 @@ import shlex
 import subprocess
 import uuid
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "target/mac-file-grant"
 BUNDLE_ID = "dev.keeplune.foundation.filegrant"
 APP = WORK / "Keelune File Grant Harness.app"

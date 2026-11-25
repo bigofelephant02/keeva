@@ -5,6 +5,7 @@ Plaintext XML remains in memory except the temporary synthetic import fixture.
 Diagnostics never print field contents or full projections. This adapter probe is
 not a Native/user overwrite admission or a replacement for the complete F2 gate.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 import base64
 import copy

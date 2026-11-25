@@ -8,8 +8,8 @@ Run on Apple Silicon macOS:
 
 ```sh
 python3 scripts/prepare_keepass_interop.py
-python3 scripts/verify_keepass_engine.py
-KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/verify_keepass_preservation.py
+python3 scripts/interop/verify_keepass_engine.py
+KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml --offline' python3 scripts/interop/verify_keepass_preservation.py
 ```
 
 Provenance: [official source checksum](https://keepass.info/integrity.html),

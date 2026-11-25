@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check that internal stage-probe and legacy write ABIs stay out of the product."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 import json
 import os
@@ -8,7 +9,7 @@ import platform
 import shlex
 import subprocess
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SYMBOLS = {'kl_acceptance_probe_abi_version', 'kl_acceptance_probe_arm', 'kl_acceptance_probe_disarm'}
 LEGACY_WRITE_SYMBOLS = {
     'kl_local_mutate', 'kl_local_save', 'kl_local_change_credentials',

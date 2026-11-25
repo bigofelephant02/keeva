@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """XC-resaved KDBX 4.1 across SDK KDF/cipher profiles, then product edit."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import json, os, tempfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
+
 
 from verify_local_product import ROOT, checked
 from verify_keepassxc import checked as xc_checked

@@ -12,6 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from verify_local_product import ROOT, checked
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent / 'interop',) if str(x) not in _s.path]  # l2-path-bootstrap
 from verify_keepass_preservation import SDK, DLL, XC, authentication, xc_export, xc_attachments
 
 def sha256_file(path):
@@ -127,7 +128,7 @@ def main():
         parser.error('--native-archive-sha256 is only valid with --reuse-native-build')
     selected_profiles = list(dict.fromkeys(args.profile or profiles))
     selected_modes = list(dict.fromkeys(args.credentials or modes))
-    engine = json.loads(checked(['python3', 'scripts/verify_keepass_engine.py']).stdout)
+    engine = json.loads(checked(['python3', 'scripts/interop/verify_keepass_engine.py']).stdout)
     target = ROOT/LEGACY_WRITE_TARGET
     archive = target/'release/libvault_native.a'
     if not args.reuse_native_build:

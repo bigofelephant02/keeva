@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """KeePassXC-imported KDBX 4.1 credential matrix -> product staged edit -> reopen."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import json, os, struct, tempfile
 from pathlib import Path
 import xml.etree.ElementTree as ET
+
 
 from verify_local_product import ROOT, checked
 from verify_keepassxc import checked as xc_checked

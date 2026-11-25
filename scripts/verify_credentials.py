@@ -4,6 +4,7 @@ from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, L
 import argparse,hashlib,json,os,re,shlex,subprocess,tempfile
 from pathlib import Path
 from verify_local_product import ROOT,checked
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent / 'interop',) if str(x) not in _s.path]  # l2-path-bootstrap
 from verify_keepass_preservation import SDK,DLL,XC,authentication,xc_export,xc_attachments
 from verify_recycle import native_build_record
 
@@ -42,7 +43,7 @@ def planned_cases(args):
 
 def main():
     args = options()
-    engine=json.loads(checked(['python3','scripts/verify_keepass_engine.py']).stdout)
+    engine=json.loads(checked(['python3','scripts/interop/verify_keepass_engine.py']).stdout)
     target=ROOT/LEGACY_WRITE_TARGET
     if not args.reuse_native_build:
         checked(['cargo','build',*shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS','')),'--locked','-p','vault_native','--features',LEGACY_WRITE_FEATURE,'--release','--target-dir',str(target)])

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run macOS integration in an isolated generated app, never the user's app instance."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 from pathlib import Path
 import os
 import argparse
@@ -9,7 +10,7 @@ import shlex
 import shutil
 import subprocess
 from macos_build_environment import macos_build_environment, verify_macos_deployment
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'apps/desktop'
 WORK = ROOT / 'target/desktop-integration-source'
 

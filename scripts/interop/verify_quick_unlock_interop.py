@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Independent password-only KDBX 4.1 quick-factor compatibility; synthetic only."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ from verify_preservation import check_algorithm_header, normalize, changed_paths
 
 
 def main():
-    bootstrap = subprocess.run(["python3", "scripts/verify_keepass_engine.py"], cwd=ROOT,
+    bootstrap = subprocess.run(["python3", "scripts/interop/verify_keepass_engine.py"], cwd=ROOT,
                                capture_output=True, check=True)
     engine = json.loads(bootstrap.stdout)
     subprocess.run(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")),

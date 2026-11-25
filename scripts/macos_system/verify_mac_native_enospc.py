@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Internal formal Native save on a bounded APFS image with real Sandbox grants."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse
 import errno
@@ -15,7 +16,7 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'target/mac-native-enospc'
 APP = WORK / 'Keelune Sandbox Disk Full Harness.app'
 BUNDLE_ID = 'dev.keeplune.acceptance.enospc'

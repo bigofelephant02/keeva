@@ -2,6 +2,7 @@
 """Internal synthetic Core edit/FD save -> independent KeePass/KeePassXC checks.
 Never reads user vaults or emits decrypted fields, models, XML or credentials.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 from legacy_swift_sources import LEGACY_WRITE_TARGET
 import base64
@@ -90,7 +91,7 @@ def main():
     version = b'\x00\x00\x04\x00' if args.four_zero else b'\x01\x00\x04\x00'
     fixture_command = ('create-four-zero' if args.four_zero
                        else 'create-fields' if args.staged_fields else 'create')
-    engine = json.loads(checked(['python3', 'scripts/verify_keepass_engine.py'], stage='verify independent source/engine').stdout)
+    engine = json.loads(checked(['python3', 'scripts/interop/verify_keepass_engine.py'], stage='verify independent source/engine').stdout)
     cargo = shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', ''))
     features = 'vault_storage/dev-fixtures,vault_kdbx/dev-fixtures' + (',vault_storage/local-write' if args.session_key else '')
     if args.authorized_directory: features += ',vault_storage/authorized-storage'

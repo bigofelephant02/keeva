@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 scripts = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('save_stage_verifier', scripts/'verify_mac_save_stage.py')
+spec = importlib.util.spec_from_file_location('save_stage_verifier', scripts/'macos_system'/'verify_mac_save_stage.py')
 verifier = importlib.util.module_from_spec(spec)
 with patch.object(sys, 'path', [str(scripts), *sys.path]):
     spec.loader.exec_module(verifier)

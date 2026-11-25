@@ -4,6 +4,7 @@
 Select the exact generated folder once; independent cold launches then test read-only
 and read-write bookmark restoration. No real databases or user app windows are used.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 import hashlib
 import json
@@ -12,7 +13,7 @@ import plistlib
 import subprocess
 import uuid
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'target/mac-write-grant'
 BUNDLE_ID = 'dev.keeplune.foundation.writegrant'
 APP = WORK / 'Keelune Write Grant Harness.app'

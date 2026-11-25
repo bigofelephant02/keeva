@@ -3,6 +3,7 @@
 
 No user database/password is used. This is not the F2 write-preservation gate.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 from pathlib import Path
 import argparse
 import base64
@@ -17,7 +18,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def checked(args, *, secret=None, success=True, stage="command"):

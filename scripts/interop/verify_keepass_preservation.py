@@ -4,6 +4,7 @@
 24 synthetic cases: three KDFs, two ciphers, four credential modes. No user vaults.
 Decrypted XML remains in process memory; output is case labels and encrypted hashes.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import hashlib
 import json
 import os
@@ -88,7 +89,7 @@ def core_check(database, mode, work):
 
 
 def main():
-    bootstrap = subprocess.run(["python3", "scripts/verify_keepass_engine.py"], cwd=ROOT, capture_output=True, check=True)
+    bootstrap = subprocess.run(["python3", "scripts/interop/verify_keepass_engine.py"], cwd=ROOT, capture_output=True, check=True)
     engine = json.loads(bootstrap.stdout)
     subprocess.run(["cargo", "build", *shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", "")), "--locked", "-p", "vault_kdbx", "--features", "dev-fixtures", "--examples", "--release"], cwd=ROOT, check=True)
     cases = []

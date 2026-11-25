@@ -6,6 +6,7 @@ product-like staged-field codec and checks that independently imported TOTP,
 tags, protected fields, attachments, history and deleted-object metadata are
 not silently lost. Diagnostics contain structural paths, never values.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import base64
 import argparse
 import hashlib

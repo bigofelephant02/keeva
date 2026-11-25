@@ -10,13 +10,14 @@ import shlex
 import subprocess
 import tempfile
 from verify_local_product import ROOT, checked
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent / 'interop',) if str(x) not in _s.path]  # l2-path-bootstrap
 from verify_keepass_preservation import SDK, DLL, XC, authentication
 from verify_attachments import probe
 from macos_build_environment import macos_build_environment
 
 
 def main():
-    checked(['python3', 'scripts/verify_keepass_engine.py'])
+    checked(['python3', 'scripts/interop/verify_keepass_engine.py'])
     target = ROOT / LEGACY_WRITE_TARGET
     subprocess.run(['cargo', 'build', *shlex.split(os.environ.get('KEEPLUNE_CARGO_ARGS', '')),
                     '--locked', '-p', 'vault_native', '--features', LEGACY_WRITE_FEATURE, '--release',

@@ -2,7 +2,7 @@
 
 This tool consumes snapshots from actual synthetic GUI operations. It does not
 automate a GUI or constitute GUI evidence on its own, and never enters Keelune.
-Run `python3 scripts/verify_keepass_engine.py` first to verify unchanged pinned
+Run `python3 scripts/interop/verify_keepass_engine.py` first to verify unchanged pinned
 KeePass sources and build `EngineProbe.dll`. The .NET runtime is a development
 verification dependency only.
 

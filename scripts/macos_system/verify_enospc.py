@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Real APFS disk-full save: source stays intact and the save reports ENOSPC."""
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import hashlib, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "KeepluneENOSPC"
 
 def run(args, **kwargs):

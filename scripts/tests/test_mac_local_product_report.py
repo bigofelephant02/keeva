@@ -7,7 +7,7 @@ import json
 import tempfile
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location('local_verifier', Path(__file__).resolve().parents[1] / 'verify_mac_local_product.py')
+spec = importlib.util.spec_from_file_location('local_verifier', Path(__file__).resolve().parents[1] / 'macos_system' / 'verify_mac_local_product.py')
 verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
 

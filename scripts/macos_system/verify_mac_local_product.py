@@ -4,6 +4,7 @@
 This helper is never bundled with Keelune. The generated directory is the only
 selection permitted. Two independent launches verify selection and cold restore.
 """
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 from legacy_swift_sources import LEGACY_LOCAL_SWIFT_ARGS, LEGACY_WRITE_TARGET, LEGACY_WRITE_FEATURE
 import argparse
 import hashlib
@@ -17,7 +18,7 @@ import subprocess
 import uuid
 import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / 'target/mac-local-product'
 BUNDLE_ID = 'dev.keeplune.acceptance.localproduct'
 APP = WORK / 'Keelune Local Product Harness.app'

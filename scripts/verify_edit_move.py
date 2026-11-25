@@ -16,6 +16,8 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent / 'interop',) if str(x) not in _s.path]  # l2-path-bootstrap
+
 from verify_keepassxc import ROOT, checked
 from verify_keepass_preservation import SDK, DLL, XC, authentication, xc_export, xc_attachments
 

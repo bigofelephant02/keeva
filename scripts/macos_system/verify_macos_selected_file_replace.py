@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise single-file replacement in a signed macOS sandbox using only synthetic KDBX files."""
 
+import sys as _s, pathlib as _p; _s.path[:0] = [str(x) for x in (_p.Path(__file__).resolve().parent, _p.Path(__file__).resolve().parents[1]) if str(x) not in _s.path]  # l2-path-bootstrap
 import argparse
 from legacy_swift_sources import LEGACY_WRITE_HEADER_ARGS, LEGACY_WRITE_TARGET
 import json
@@ -14,7 +15,7 @@ import tempfile
 import time
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SECRET = b"selected-file-fixture-only\n"
 EXECUTABLE = "KeeluneSelectedFileProbe"
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"

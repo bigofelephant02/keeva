@@ -8,7 +8,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location('native_enospc', Path(__file__).resolve().parents[1] / 'verify_mac_native_enospc.py')
+spec = importlib.util.spec_from_file_location('native_enospc', Path(__file__).resolve().parents[1] / 'macos_system' / 'verify_mac_native_enospc.py')
 verifier = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verifier)
 
