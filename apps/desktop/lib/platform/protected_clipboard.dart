@@ -1,4 +1,12 @@
-import '../src/rust/api.dart' show clipboardAcceptsTextBytes, prepareClipboardWindow;
+import '../src/rust/api.dart'
+    show
+        clipboardAcceptsTextBytes,
+        clipboardCleared,
+        clipboardForget,
+        clipboardDue,
+        clipboardRemaining,
+        clipboardWritten,
+        prepareClipboardWindow;
 import 'content_actions.dart';
 import 'secure_input_access.dart' show InputPrivacyContext;
 
@@ -31,9 +39,12 @@ class _ClipboardTransport {
   _ClipboardTransport(this.channel);
   final MethodChannel channel;
 
-  Future<int?> noticeSeconds() async => decodeClipboardNoticeSeconds(
-    await channel.invokeMethod<Object>('clipboardNoticeSeconds'),
-  );
+  /// Clears only the claim named by this opaque token (platform capability).
+  Future<({bool done, bool wasOwned})> clearIfToken(String token) async {
+    final reply = await channel.invokeMethod<Object>('clearClipboardIfToken', {'token': token});
+    if (reply is! Map) return (done: false, wasOwned: false);
+    return (done: reply['done'] == true, wasOwned: reply['wasOwned'] == true);
+  }
 
   Future<Object?> context() =>
       channel.invokeMethod<Object>('clipboardContext');
@@ -44,13 +55,16 @@ class _ClipboardTransport {
     );
   }
 
-  Future<bool> copy(String context, String text, _ClipboardWriteWindow window) async =>
-      await channel.invokeMethod<Object>('copyText', {
-        'context': context,
-        'text': text,
-        if (window.notBefore != null) 'notBeforeUnixSeconds': window.notBefore,
-        if (window.notAfter != null) 'notAfterUnixSeconds': window.notAfter,
-      }) == true;
+  /// Returns the platform's opaque ownership token, or null if not written.
+  Future<String?> copy(String context, String text, _ClipboardWriteWindow window) async {
+    final token = await channel.invokeMethod<Object>('copyText', {
+      'context': context,
+      'text': text,
+      if (window.notBefore != null) 'notBeforeUnixSeconds': window.notBefore,
+      if (window.notAfter != null) 'notAfterUnixSeconds': window.notAfter,
+    });
+    return token is String && token.isNotEmpty ? token : null;
+  }
 }
 
 // Captures a Native platform generation at each synchronous copy gesture. No
@@ -70,28 +84,36 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
     _notice.value = null;
   }
 
+  static BigInt _now() => BigInt.from(clock.now().millisecondsSinceEpoch ~/ 1000);
+
+  /// Rust owns the deadline. The UI only wakes up, asks Rust what is due,
+  /// and asks the platform to clear that exact token.
   void _refreshNotice(ClipboardCopySource? source) {
     final generation = ++_noticeGeneration;
     _noticeTimer?.cancel();
-    Future<void> poll() async {
-      int? seconds;
-      try {
-        seconds = await _transport.noticeSeconds();
-      } on Exception {
-        // The notice can only display a confirmed platform state.
-      } on UnimplementedError {
-        // Clipboard status is optional for transports outside the product.
+    Future<void> tick() async {
+      if (generation != _noticeGeneration) return;
+      final due = clipboardDue(now: _now());
+      if (due != null) {
+        try {
+          final outcome = await _transport.clearIfToken(due);
+          if (outcome.done) {
+            clipboardCleared(token: due, ownedByUs: outcome.wasOwned, now: _now());
+          }
+        } on MissingPluginException {
+          // TODO: Register clearClipboardIfToken when bringing up a new host.
+          throw UnimplementedError('Protected clipboard clearing is not registered for this host');
+        } on Exception {
+          // Still due in Rust; the next tick retries the exact token.
+        }
       }
       if (generation != _noticeGeneration) return;
-      _notice.value = seconds == null
-          ? null
-          : (seconds: seconds, source: source);
+      final seconds = clipboardRemaining(now: _now())?.toInt();
+      _notice.value = seconds == null ? null : (seconds: seconds, source: source);
       if (seconds == null) return;
-      _noticeTimer = seconds == 0
-          ? Timer(const Duration(seconds: 2), _stopNotice)
-          : Timer(const Duration(milliseconds: 250), () => unawaited(poll()));
+      _noticeTimer = Timer(const Duration(milliseconds: 250), () => unawaited(tick()));
     }
-    unawaited(poll());
+    unawaited(tick());
   }
 
   String? _context;
@@ -183,6 +205,7 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
   Future<void> clearOwned() async {
     _stopNotice();
     invalidate();
+    clipboardForget();
     try {
       await _transport.clearOwned();
     } on MissingPluginException {
@@ -212,10 +235,11 @@ class ClipboardRelay implements GuardedSensitiveClipboard, ClipboardContext, Inp
           notBefore: notBeforeUnixSeconds == null ? null : BigInt.from(notBeforeUnixSeconds),
           notAfter: notAfterUnixSeconds == null ? null : BigInt.from(notAfterUnixSeconds),
         );
-        copied = await _transport.copy(context, text, (
+        final token = await _transport.copy(context, text, (
           notBefore: window.notBefore.toInt(),
           notAfter: window.notAfter.toInt(),
         ));
+        copied = token != null && clipboardWritten(token: token, notAfter: window.notAfter);
         if (revision != _revision) copied = false;
       }
     } on MissingPluginException {

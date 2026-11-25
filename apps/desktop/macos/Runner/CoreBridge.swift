@@ -442,16 +442,6 @@ class CoreBridge {
     }
     private var clipboardWithdrawals: [ClipboardWithdrawalKind: (receipt: ClipboardWithdrawalReceipt, ticket: UUID)] = [:]
     private var clipboardContext = UUID().uuidString
-    private var clipboardNoticeSeconds: Int? {
-        switch clipboard.ownership {
-        case .unowned: return nil
-        case .expiredAndCleared: return 0
-        case .owned(let deadline):
-            let remaining = deadline.timeIntervalSinceNow
-            return remaining > 0 ? Int(exactly: ceil(remaining)) : nil
-        }
-    }
-
     @discardableResult
     private func clearClipboard() -> Bool { clipboard.clear() }
     private func revokePrivacyContext() {
@@ -864,7 +854,7 @@ class CoreBridge {
             let effects = Unmanaged<ClipboardWithdrawalEffects>.fromOpaque(raw).takeUnretainedValue()
             let owner = effects.owner.takeUnretainedValue()
             if step == UInt32(KL_LOCK_CLIPBOARD) {
-                if owner.clipboard.clear(ownedBy: effects.clipboardTicket) {
+                if owner.clipboard.clear(ownedBy: effects.clipboardTicket).done {
                     owner.clipboardWithdrawals[effects.receipt.kind] = nil
                     return UInt32(KL_OK)
                 }
@@ -1835,7 +1825,11 @@ class CoreBridge {
             }
             result(true)
         case "clipboardContext": result(clipboardContext)
-        case "clipboardNoticeSeconds": result(clipboardNoticeSeconds)
+        case "clearClipboardIfToken":
+            // Rust decided the deadline passed; the platform only clears its own claim.
+            guard let raw = args["token"] as? String, let token = UUID(uuidString: raw) else { result(nil); return }
+            let outcome = clipboard.clear(ownedBy: token)
+            result(["done": outcome.done, "wasOwned": outcome.wasOwned])
         case "copyText":
             guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }
             if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {
@@ -1843,8 +1837,7 @@ class CoreBridge {
             }
             do {
                 let window = try NativeClipboardWriteWindow.parse(args)
-                try clipboard.write(text, window: window)
-                result(true)
+                result(try clipboard.write(text, window: window).uuidString)
             }
             catch { result(false) }
         case "navigationLocation":

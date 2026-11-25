@@ -28,40 +28,28 @@ struct NativeClipboardWriteWindow {
     }
 }
 
-enum NativeClipboardOwnership: Equatable {
-    case unowned
-    case owned(until: Date)
-    case expiredAndCleared
-}
-
 protocol NativeSensitiveClipboard {
+    /// Opaque token of the current pasteboard claim, for withdrawal effects.
     var ownershipTicket: UUID { get }
-    var ownership: NativeClipboardOwnership { get }
-    func write(_ text: String, window: NativeClipboardWriteWindow) throws
+    /// Writes concealed text and returns the claim's opaque token.
+    func write(_ text: String, window: NativeClipboardWriteWindow) throws -> UUID
     func clear() -> Bool
-    func clear(ownedBy expected: UUID) -> Bool
+    /// Clears only if this token still owns the pasteboard. Reports whether
+    /// the call finished and whether the content was still ours.
+    func clear(ownedBy expected: UUID) -> (done: Bool, wasOwned: Bool)
 }
 
-// Platform-owned pasteboard ticket, never a vault/session or business state.
+// Platform-owned pasteboard claim, never a vault/session or business state.
+// Rust owns the deadline and asks for clearClipboardIfToken when it is due.
 // A supplied private pasteboard keeps internal verification off the user's board.
 final class NativeProtectedClipboard: NativeSensitiveClipboard {
-    private static let clearRetryInterval: TimeInterval = 0.25
     private let board: NSPasteboard
     private let clearContents: (NSPasteboard) -> Void
     private let writeItem: (NSPasteboard, NSPasteboardItem) -> Bool
     private let now: () -> Date
     private var count: Int?
     private var ticket = UUID()
-    private var deadline: Date?
-    private var timer: Timer?
-    private var cleared = false
     var ownershipTicket: UUID { ticket }
-    var ownership: NativeClipboardOwnership {
-        if let count, board.changeCount == count, let deadline {
-            return .owned(until: deadline)
-        }
-        return cleared ? .expiredAndCleared : .unowned
-    }
     init(
         board: NSPasteboard = .general,
         clearContents: @escaping (NSPasteboard) -> Void = { _ = $0.clearContents() },
@@ -73,42 +61,24 @@ final class NativeProtectedClipboard: NativeSensitiveClipboard {
         self.writeItem = writeItem
         self.now = now
     }
-    deinit {
-        timer?.invalidate()
-        clear()
-    }
+    deinit { clear() }
     @discardableResult
     func clear() -> Bool {
-        cleared = false
         if let count, board.changeCount == count {
             clearContents(board)
             guard board.changeCount != count else { return false }
         }
         count = nil
-        deadline = nil
         ticket = UUID()
-        timer?.invalidate()
-        timer = nil
         return true
     }
-    func clear(ownedBy expected: UUID) -> Bool {
+    func clear(ownedBy expected: UUID) -> (done: Bool, wasOwned: Bool) {
         // A different ticket proves this particular pasteboard claim is gone.
-        expected != ticket || clear()
+        guard expected == ticket else { return (true, false) }
+        let owned = count == board.changeCount
+        return (clear(), owned)
     }
-    fileprivate func expire(_ current: UUID) {
-        guard current == ticket else { return }
-        let previousCount = board.changeCount
-        let owned = count == previousCount
-        guard clear() else {
-            // AppKit did not release our ownership. Keep tracking the exact
-            // ticket and retry the OS effect without extending its deadline.
-            scheduleExpiry(after: Self.clearRetryInterval)
-            return
-        }
-        cleared = owned && board.changeCount != previousCount &&
-            (board.pasteboardItems?.isEmpty ?? true)
-    }
-    func write(_ text: String, window: NativeClipboardWriteWindow) throws {
+    func write(_ text: String, window: NativeClipboardWriteWindow) throws -> UUID {
         guard text.utf8.count <= 1024 * 1024 else { throw FileAccessFailure.resourceLimit }
         guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         let item = NSPasteboardItem()
@@ -120,44 +90,17 @@ final class NativeProtectedClipboard: NativeSensitiveClipboard {
         guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         let prepared = board.prepareForNewContents(with: .currentHostOnly)
         guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
-        guard window.contains(now().timeIntervalSince1970) else { throw NativeClipboardWindowFailure.expired }
         guard writeItem(board, item) else {
-            if board.changeCount == prepared {
-                count = prepared
-                if !clear() { scheduleExpiry(after: Self.clearRetryInterval) }
-            }
+            if board.changeCount == prepared { count = prepared; _ = clear() }
             throw FileAccessFailure.unavailable
         }
         // A later count may already belong to another application.
         guard board.changeCount == prepared else { throw FileAccessFailure.revoked }
         count = prepared
-        let completed = now()
-        guard window.contains(completed.timeIntervalSince1970) else {
-            if !clear() { scheduleExpiry(after: Self.clearRetryInterval) }
+        guard window.contains(now().timeIntervalSince1970) else {
+            _ = clear()
             throw NativeClipboardWindowFailure.expired
         }
-        let deadline = Date(timeIntervalSince1970: Double(window.notAfterUnixSeconds))
-        self.deadline = deadline
-        scheduleExpiry(after: deadline.timeIntervalSince(completed))
+        return ticket
     }
-
-    private func scheduleExpiry(after lifetime: TimeInterval) {
-        // A main-queue block cannot run recursively inside a modal loop that
-        // was entered from that queue. Common-mode timers must still expire.
-        timer?.invalidate()
-        let target = ClipboardExpiry(owner: self, ticket: ticket)
-        let expiry = Timer(timeInterval: lifetime, target: target,
-                           selector: #selector(ClipboardExpiry.fire(_:)), userInfo: nil, repeats: false)
-        timer = expiry
-        RunLoop.main.add(expiry, forMode: .common)
-    }
-}
-
-// Timer retains its target, so this proxy weakly references the clipboard owner.
-// A selector avoids transferring main-run-loop state into a Sendable closure.
-private final class ClipboardExpiry: NSObject {
-    private weak var owner: NativeProtectedClipboard?
-    private let ticket: UUID
-    init(owner: NativeProtectedClipboard, ticket: UUID) { self.owner = owner; self.ticket = ticket }
-    @objc func fire(_ timer: Timer) { owner?.expire(ticket) }
 }

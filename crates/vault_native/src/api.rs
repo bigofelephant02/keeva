@@ -3140,6 +3140,36 @@ pub fn history_field_requires_reveal(name: String, protected: bool) -> bool {
     super::interaction_policy::history_field_requires_reveal(&name, protected)
 }
 
+/// Record a protected clipboard write; Rust owns its deadline.
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_written(token: String, not_after: u64) -> bool {
+    super::clipboard_expiry::written(token, not_after)
+}
+
+/// Ownership token whose deadline has passed; the UI asks the platform to clear it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_due(now: u64) -> Option<String> {
+    super::clipboard_expiry::due(now)
+}
+
+/// Seconds until clearing, 0 while the cleared notice shows, None when idle.
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_remaining(now: u64) -> Option<u64> {
+    super::clipboard_expiry::remaining(now)
+}
+
+/// The user cleared the clipboard explicitly: end the deadline without a notice.
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_forget() {
+    super::clipboard_expiry::forget()
+}
+
+/// Platform result of clearing this token (owned_by_us: it was still ours).
+#[flutter_rust_bridge::frb(sync)]
+pub fn clipboard_cleared(token: String, owned_by_us: bool, now: u64) {
+    super::clipboard_expiry::cleared(&token, owned_by_us, now)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn clipboard_accepts_text_bytes(bytes: u32) -> bool {
     bytes as usize <= vault_domain::MAX_INTERACTIVE_FIELD_BYTES

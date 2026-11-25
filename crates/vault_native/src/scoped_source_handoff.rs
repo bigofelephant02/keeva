@@ -438,7 +438,7 @@ pub unsafe extern "C" fn kl_scoped_session_withdraw(
         };
         let mut failure = 0;
         remaining.retain(|step| {
-            let status = unsafe { effect(context, *step as u32) };
+            let status = unsafe { step.dispatch(effect, context) };
             if failure == 0 {
                 failure = status;
             }
@@ -480,7 +480,7 @@ fn collect_effects(
     };
     let mut failure = 0;
     perform(&mut |step| {
-        let status = unsafe { effect(context, step as u32) };
+        let status = unsafe { step.dispatch(effect, context) };
         if failure == 0 {
             failure = status;
         }

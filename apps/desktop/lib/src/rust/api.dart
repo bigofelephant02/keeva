@@ -646,6 +646,35 @@ bool historyFieldRequiresReveal({
   protected: protected,
 );
 
+/// Record a protected clipboard write; Rust owns its deadline.
+bool clipboardWritten({required String token, required BigInt notAfter}) =>
+    RustLib.instance.api.crateApiClipboardWritten(
+      token: token,
+      notAfter: notAfter,
+    );
+
+/// Ownership token whose deadline has passed; the UI asks the platform to clear it.
+String? clipboardDue({required BigInt now}) =>
+    RustLib.instance.api.crateApiClipboardDue(now: now);
+
+/// Seconds until clearing, 0 while the cleared notice shows, None when idle.
+BigInt? clipboardRemaining({required BigInt now}) =>
+    RustLib.instance.api.crateApiClipboardRemaining(now: now);
+
+/// The user cleared the clipboard explicitly: end the deadline without a notice.
+void clipboardForget() => RustLib.instance.api.crateApiClipboardForget();
+
+/// Platform result of clearing this token (owned_by_us: it was still ours).
+void clipboardCleared({
+  required String token,
+  required bool ownedByUs,
+  required BigInt now,
+}) => RustLib.instance.api.crateApiClipboardCleared(
+  token: token,
+  ownedByUs: ownedByUs,
+  now: now,
+);
+
 bool clipboardAcceptsTextBytes({required int bytes}) =>
     RustLib.instance.api.crateApiClipboardAcceptsTextBytes(bytes: bytes);
 

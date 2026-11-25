@@ -23,6 +23,20 @@ pub(crate) enum LockEffect {
 
 pub(crate) type LockCallback = unsafe extern "C" fn(*mut c_void, u32) -> u32;
 
+impl LockEffect {
+    /// The only place a lock effect reaches the platform. Clearing the
+    /// clipboard also ends Rust's deadline record so nothing stays due.
+    ///
+    /// # Safety
+    /// Same synchronous owner-thread contract as kl_scoped_window_lock.
+    pub(crate) unsafe fn dispatch(self, effect: LockCallback, context: *mut c_void) -> u32 {
+        if matches!(self, LockEffect::ClearClipboard) {
+            crate::clipboard_expiry::forget();
+        }
+        unsafe { effect(context, self as u32) }
+    }
+}
+
 pub(crate) fn session_grants(run: &mut impl FnMut(LockEffect)) {
     for effect in [
         LockEffect::RecoveryCleanup,
@@ -207,7 +221,7 @@ pub unsafe extern "C" fn kl_scoped_window_destroy(
             return Status::InvalidArgument as u32;
         };
         let withdrawal = retire_source(host, None, false, true, |step| unsafe {
-            effect(context, step as u32)
+            step.dispatch(effect, context)
         })
         .unwrap_or_else(|error| error as u32);
         let destroyed = if host == 0 {
@@ -252,7 +266,7 @@ pub unsafe extern "C" fn kl_scoped_source_departure(
             return Status::InvalidArgument as u32;
         }
         let result = retire_source(host, selection, mode == 3, true, |step| unsafe {
-            effect(context, step as u32)
+            step.dispatch(effect, context)
         })
         .unwrap_or_else(|e| e as u32);
         unsafe { notify.write(has_selection && (mode == 1 || (mode == 2 && result != 0))) };

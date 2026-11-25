@@ -19,8 +19,6 @@ abstract interface class GuardedSensitiveClipboard implements SensitiveClipboard
   );
 }
 
-int? decodeClipboardNoticeSeconds(Object? value) =>
-    value is int && value >= 0 ? value : null;
 
 void requireClipboardWithdrawal(Object? reply) {
   if (reply != true) {
