@@ -138,3 +138,9 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 2. 剪贴板到期计时归属（待用户决定）。
 3. Touch ID 提示原因迁移（待用户决定）。
 4. 业务流程尚未改写为 submit_intent/complete_effect（4.1 复核认为只换调用约定、不迁移决定，按改动克制未做；如需统一由用户决定）。
+
+## 用户决定（2026-11-25）
+
+1. 阶段 6“FakePlatform 跑通 4.1–4.7 与 5”：做满，按效果指令（submit_intent/complete_effect）改写各流程。
+2. 剪贴板到期计时：改为 Rust 计时，平台只执行 clipboardWrite / clipboardClearIfToken。
+3. Touch ID：authenticateUser 本身是平台原子能力，不迁移；系统认证对话框里的提示语“使用 Touch ID 验证密码库”作为该能力的平台资源登记为例外（与菜单默认标题、设置窗口标题同类）。
