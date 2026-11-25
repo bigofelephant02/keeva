@@ -86,26 +86,114 @@ pub unsafe extern "C" fn kl_backup_reference_decode(
         let emit = emit.ok_or(Status::InvalidArgument)?;
         let input = unsafe { crate::bytes(data, len, MAX_REFERENCE)? };
         let record = plist::Value::from_reader(std::io::Cursor::new(input)).ok();
-        let dictionary = record.as_ref().and_then(plist::Value::as_dictionary);
-        let path = dictionary
-            .and_then(|record| record.get("path"))
-            .and_then(plist::Value::as_string)
-            .filter(|path| valid_display_path(path))
-            .unwrap_or_default();
-        let bookmark = dictionary
-            .filter(|record| {
-                !path.is_empty()
-                    && record
-                        .get("version")
-                        .and_then(plist::Value::as_unsigned_integer)
-                        == Some(1)
-            })
-            .and_then(|record| record.get("bookmark"))
-            .and_then(plist::Value::as_data)
-            .filter(|bookmark| (1..=MAX_BOOKMARK).contains(&bookmark.len()));
+        let (path, bookmark) = reference_fields(record.as_ref());
         let (grant, count) =
             bookmark.map_or((std::ptr::null(), 0), |bytes| (bytes.as_ptr(), bytes.len()));
         unsafe { emit(context, path.as_ptr(), path.len(), grant, count) };
+        Ok(())
+    })
+}
+
+fn reference_fields(record: Option<&plist::Value>) -> (&str, Option<&[u8]>) {
+    let dictionary = record.and_then(plist::Value::as_dictionary);
+    let path = dictionary
+        .and_then(|record| record.get("path"))
+        .and_then(plist::Value::as_string)
+        .filter(|path| valid_display_path(path))
+        .unwrap_or_default();
+    let bookmark = dictionary
+        .filter(|record| {
+            !path.is_empty()
+                && record
+                    .get("version")
+                    .and_then(plist::Value::as_unsigned_integer)
+                    == Some(1)
+        })
+        .and_then(|record| record.get("bookmark"))
+        .and_then(plist::Value::as_data)
+        .filter(|bookmark| (1..=MAX_BOOKMARK).contains(&bookmark.len()));
+    (path, bookmark)
+}
+
+enum ReferencePresentation {
+    Default,
+    External(String),
+    Invalid(String),
+}
+
+/// # Safety
+/// State must remain live. The input reference is borrowed for the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_observe_reference(
+    state: *mut std::ffi::c_void,
+    input: *const u8,
+    len: usize,
+) -> u32 {
+    crate::guard(|| {
+        let state =
+            unsafe { state.cast::<SelectionState>().as_ref() }.ok_or(Status::InvalidArgument)?;
+        let input = unsafe { crate::bytes(input, len, MAX_REFERENCE)? };
+        let reference = if input.is_empty() {
+            ReferencePresentation::Default
+        } else {
+            let parsed = plist::Value::from_reader(std::io::Cursor::new(input)).ok();
+            let (path, bookmark) = reference_fields(parsed.as_ref());
+            if bookmark.is_some() {
+                ReferencePresentation::External(path.to_owned())
+            } else {
+                ReferencePresentation::Invalid(path.to_owned())
+            }
+        };
+        let mut state = state.0.lock().map_err(|_| Status::Internal)?;
+        if state.finalizing {
+            if matches!(reference, ReferencePresentation::Invalid(_)) {
+                return Err(Status::InvalidArgument);
+            }
+            state.pending_reference = Some(reference);
+        } else if state.active != 0 || state.presentation.is_none() && state.generation == 1 {
+            state.presentation = Some(reference);
+        } else {
+            return Err(Status::StaleEpoch);
+        }
+        Ok(())
+    })
+}
+
+type BackupSelectionPresentation =
+    unsafe extern "C" fn(*mut std::ffi::c_void, bool, *const u8, usize, bool, u64);
+
+/// # Safety
+/// State must remain live. The callback borrows the path synchronously.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_backup_selection_presentation(
+    state: *mut std::ffi::c_void,
+    emit: Option<BackupSelectionPresentation>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    crate::guard(|| {
+        let state =
+            unsafe { state.cast::<SelectionState>().as_ref() }.ok_or(Status::InvalidArgument)?;
+        let emit = emit.ok_or(Status::InvalidArgument)?;
+        let (is_default, path, available, generation) = {
+            let state = state.0.lock().map_err(|_| Status::Internal)?;
+            let (is_default, path, valid) = match &state.presentation {
+                Some(ReferencePresentation::Default) => (true, String::new(), true),
+                Some(ReferencePresentation::External(path)) => (false, path.clone(), true),
+                Some(ReferencePresentation::Invalid(path)) => (false, path.clone(), false),
+                None => (false, String::new(), false),
+            };
+            (is_default, path, valid && state.available, state.generation)
+        };
+        unsafe {
+            emit(
+                context,
+                is_default,
+                path.as_ptr(),
+                path.len(),
+                available,
+                generation,
+            )
+        };
         Ok(())
     })
 }
@@ -268,6 +356,8 @@ struct Selection {
     uncertain: Option<PendingReadback>,
     available: bool,
     reference_observed: bool,
+    presentation: Option<ReferencePresentation>,
+    pending_reference: Option<ReferencePresentation>,
 }
 
 impl SelectionState {
@@ -299,7 +389,7 @@ impl SelectionState {
         let outcome = perform();
         let live = self.transition(6, generation, 0);
         let observation = match outcome {
-            1 if live.is_ok() => 2, // Scope remained available.
+            1 if live.is_ok() => 2,                    // Scope remained available.
             3 if live.is_ok() && !only_when_idle => 2, // An action failed without losing the scope.
             _ => 1,
         };
@@ -321,6 +411,8 @@ impl SelectionState {
             uncertain: None,
             available: false,
             reference_observed: false,
+            presentation: None,
+            pending_reference: None,
         }))
     }
 
@@ -449,7 +541,11 @@ impl SelectionState {
                 if state.changing != Some(expected) || state.finalizing != (action != 3) {
                     return Err(Status::StaleEpoch);
                 }
+                let reference = state.pending_reference.take();
                 if action == 2 || action == 11 {
+                    if let Some(reference) = reference {
+                        state.presentation = Some(reference);
+                    }
                     state.generation = expected;
                     state.available = action == 2;
                     state.uncertain = None;

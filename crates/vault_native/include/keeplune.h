@@ -366,6 +366,12 @@ uint32_t kl_backup_settings_apply(void *state,
     const uint8_t *operation, size_t operation_len,
     KlBackupSelectionReadback readback, void *readback_context,
     KlBackupSelectionEffect prepare, KlBackupSelectionEffect persist, void *effect_context);
+/* Supply reference bytes read or written synchronously. During finalization
+ * Rust stages the reference and publishes it with the successful generation.
+ * Empty bytes represent the private default. A failed read reports no value. */
+uint32_t kl_backup_selection_observe_reference(void *state, const uint8_t *reference, size_t len);
+typedef void (*KlBackupSelectionPresentation)(void *, bool, const uint8_t *, size_t, bool, uint64_t);
+uint32_t kl_backup_selection_presentation(void *state, KlBackupSelectionPresentation emit, void *context);
 uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback readback, void *context);
 /* Reconcile uncertainty before admitting a change. On failure ticket is untouched. */
 uint32_t kl_backup_selection_reserve_change(void *state, KlBackupSelectionReadback readback,

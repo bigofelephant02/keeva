@@ -425,6 +425,7 @@ struct BackupLocationSmoke {
         phase("return-default-begin")
         phase("changing-selection-probe-begin")
         let choosingEntered = DispatchSemaphore(value: 0), choosingResume = DispatchSemaphore(value: 0), choosingDone = DispatchSemaphore(value: 0)
+        let previousSelection = manager.snapshot()
         let choosingOutcome = Outcome(); backend.pause(choosingEntered, choosingResume)
         DispatchQueue.global().async {
             do { try manager.choose(alternate); choosingOutcome.success() } catch {}
@@ -434,7 +435,10 @@ struct BackupLocationSmoke {
         let beforeChangingProbe = backend.counts
         manager.refreshAvailability()
         try check(backend.counts == beforeChangingProbe && manager.snapshot().available && manager.snapshot().path == external.path)
+        try check(manager.snapshot().generation == previousSelection.generation)
         choosingResume.signal(); try check(choosingDone.wait(timeout: .now() + 5) == .success && choosingOutcome.ok)
+        let committedSelection = manager.snapshot()
+        try check(committedSelection.path == alternate.path && committedSelection.generation != previousSelection.generation)
         phase("changing-selection-probe-end")
         try manager.useDefault(); try check(manager.snapshot().isDefault && manager.snapshot().available)
         let afterDefault = try store.load(); try check(afterDefault == nil)
