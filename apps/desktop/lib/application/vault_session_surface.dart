@@ -45,7 +45,7 @@ class VaultSessionSurface extends StatefulWidget {
   final bool workspaceBusy;
   final PreferredSizeWidget? appBar;
 
-  final Stream<Object?>? systemLockEvents;
+  final Stream<BridgeWindowLockEvent>? systemLockEvents;
   final Stream<WindowActivity>? inputActivity;
   final WindowActivity? activitySession;
   final Future<int> Function(int elapsedMs)? readIdleRemainingMs;
@@ -60,7 +60,7 @@ class VaultSessionSurface extends StatefulWidget {
 
 class VaultSessionSurfaceState extends State<VaultSessionSurface>
     with WidgetsBindingObserver {
-  StreamSubscription<Object?>? _systemLocks;
+  StreamSubscription<BridgeWindowLockEvent>? _systemLocks;
   StreamSubscription<WindowActivity>? _inputActivity;
   int _systemLockSubscription = 0;
   Timer? _idleTimer;
@@ -185,15 +185,11 @@ class VaultSessionSurfaceState extends State<VaultSessionSurface>
     }
 
     _systemLocks = widget.systemLockEvents?.listen(
-      (_) {
-        if (current()) widget.onWindowEvent?.call(BridgeWindowLockEvent.systemLock);
+      (event) {
+        if (current()) widget.onWindowEvent?.call(event);
       },
       onError: (Object error, StackTrace stack) {
         if (!current()) return;
-        if (error is PlatformException && error.code == 'vault_revocation_unconfirmed') {
-          widget.onWindowEvent?.call(BridgeWindowLockEvent.lockUnconfirmed);
-          return;
-        }
         try {
           lostLockEvents();
         } finally {

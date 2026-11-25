@@ -5,7 +5,7 @@ import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
 import 'vault_navigation_store.dart';
 import '../bridge/local_entry_metadata.dart';
-import '../src/rust/api.dart' show BridgeRecentSource;
+import '../src/rust/api.dart' show BridgeRecentSource, BridgeWindowLockEvent;
 import 'vault_creation_access.dart';
 import 'attachment_export_access.dart';
 import 'safe_write_access.dart';
@@ -283,7 +283,7 @@ class PlatformServices {
   final VaultCreationAccess? vaultCreationAccess;
   final EntryMetadataStore? entryMetadataStore;
   final VaultNavigationStore? vaultNavigationStore;
-  final Stream<Object?>? systemLockEvents;
+  final Stream<BridgeWindowLockEvent>? systemLockEvents;
   final WorkspaceWindow? workspaceWindow;
   final Future<void> Function()? applicationExit;
   final Future<void> Function()? revokeVaultSessions;

@@ -1203,7 +1203,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     RustLib.dispose();
     RustLib.initMock(api: _WorkspaceSaveCore(authorized: true));
-    final locks = StreamController<Object?>();
+    final locks = StreamController<BridgeWindowLockEvent>();
     addTearDown(locks.close);
     final services = PlatformServices(
       runtime: _Runtime(),
@@ -1260,7 +1260,7 @@ void main() {
       VaultNavigationLocation.forGroup('synthetic-group'),
       showContent: false,
     );
-    locks.add(null);
+    locks.add(BridgeWindowLockEvent.systemLock);
     await tester.pumpAndSettle();
     expect(workspace, findsOneWidget);
     expect(find.byType(VaultWorkspaceBody), findsNothing);
@@ -1415,7 +1415,7 @@ void main() {
       RustLib.dispose();
       RustLib.initMock(api: core);
       final files = _EditingFiles();
-      final locks = StreamController<Object?>();
+      final locks = StreamController<BridgeWindowLockEvent>();
       addTearDown(locks.close);
       const channel = MethodChannel('test/production-document-writer');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -1515,7 +1515,7 @@ void main() {
       await tester.pumpAndSettle();
       final title = find.byKey(const Key('workspace-Title'));
       await tester.enterText(title, 'Unsubmitted synthetic entry');
-      locks.add(null);
+      locks.add(BridgeWindowLockEvent.systemLock);
       await tester.pumpAndSettle();
       expect(find.byType(VaultWindow), findsOneWidget);
       expect(find.byType(VaultWorkspaceBody), findsNothing);

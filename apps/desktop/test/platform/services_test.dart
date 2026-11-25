@@ -50,6 +50,27 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('macOS unconfirmed revocation is a typed lock receipt', () async {
+    const lockChannel = MethodChannel('dev.keeplune/session-lock');
+    messenger.setMockMethodCallHandler(lockChannel, (call) async {
+      if (call.method == 'listen') {
+        await messenger.handlePlatformMessage(
+          lockChannel.name,
+          const StandardMethodCodec().encodeErrorEnvelope(
+            code: 'vault_revocation_unconfirmed',
+          ),
+          (_) {},
+        );
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(lockChannel, null));
+    await expectLater(
+      createPlatformServices(TargetPlatform.macOS).systemLockEvents!.first,
+      completion(core.BridgeWindowLockEvent.lockUnconfirmed),
+    );
+  });
+
   test('macOS system lock failure reaches the stream listener', () async {
     const lockChannel = MethodChannel('dev.keeplune/session-lock');
     messenger.setMockMethodCallHandler(lockChannel, (call) async {

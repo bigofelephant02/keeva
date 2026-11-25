@@ -14,6 +14,7 @@ import 'package:keeplune/vault_creation_fields.dart'
 import 'package:keeplune/application/window_session.dart';
 import 'package:keeplune/bridge/vault_unlock.dart' show invalidVaultPassword;
 import 'package:keeplune/platform/contracts.dart';
+import 'package:keeplune/src/rust/api.dart' show BridgeWindowLockEvent;
 import 'package:keeplune/platform/composition.dart';
 import '../synthetic_linux_save_access.dart';
 
@@ -261,7 +262,7 @@ void main() {
   testWidgets(
     'system lock revokes file work while picker backgrounding does not',
     (tester) async {
-      final locks = StreamController<Object?>();
+      final locks = StreamController<BridgeWindowLockEvent>();
       addTearDown(locks.close);
       final entry = Entry()..busy = true;
       await tester.pumpWidget(
@@ -279,7 +280,7 @@ void main() {
       expect(entry.locks, 0);
       expect(entry.busy, isTrue);
 
-      locks.add(null);
+      locks.add(BridgeWindowLockEvent.systemLock);
       await tester.pump();
       expect(entry.locks, 1);
       expect(entry.busy, isFalse);
@@ -290,7 +291,7 @@ void main() {
   testWidgets('losing the system lock stream revokes the active document', (
     tester,
   ) async {
-    final locks = StreamController<Object?>();
+    final locks = StreamController<BridgeWindowLockEvent>();
     addTearDown(locks.close);
     final entry = Entry()..busy = true;
     await tester.pumpWidget(
@@ -313,7 +314,7 @@ void main() {
   testWidgets('system lock closes an unfinished creation dialog', (
     tester,
   ) async {
-    final locks = StreamController<Object?>();
+    final locks = StreamController<BridgeWindowLockEvent>();
     addTearDown(locks.close);
     final entry = Entry();
     await tester.pumpWidget(
@@ -332,7 +333,7 @@ void main() {
       find.byKey(const Key('vault-password')),
       'synthetic-only',
     );
-    locks.add(null);
+    locks.add(BridgeWindowLockEvent.systemLock);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vault-password')), findsNothing);
     expect(entry.creates, 0);

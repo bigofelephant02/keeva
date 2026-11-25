@@ -2,13 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../src/rust/api.dart' show BridgeWindowLockEvent;
+
 /// Receives the host lock stream and exposes subscription failures to callers.
-Stream<Object?> receiveSessionLockEvents(MethodChannel channel) {
-  late StreamController<Object?> events;
+Stream<BridgeWindowLockEvent> receiveSessionLockEvents(MethodChannel channel) {
+  late StreamController<BridgeWindowLockEvent> events;
   var generation = 0;
   var pending = Future<void>.value();
+  void deliverFailure(Object error, StackTrace stack) {
+    if (error is PlatformException && error.code == 'vault_revocation_unconfirmed') {
+      events.add(BridgeWindowLockEvent.lockUnconfirmed);
+    } else {
+      events.addError(error, stack);
+    }
+  }
 
-  events = StreamController<Object?>.broadcast(
+  events = StreamController<BridgeWindowLockEvent>.broadcast(
     onListen: () {
       final started = ++generation;
       bool current() => started == generation && !events.isClosed;
@@ -24,9 +33,9 @@ Stream<Object?> receiveSessionLockEvents(MethodChannel channel) {
               if (payload != null) {
                 throw PlatformException(code: 'invalid_system_lock_event');
               }
-              events.add(null);
+              events.add(BridgeWindowLockEvent.systemLock);
             } catch (error, stack) {
-              events.addError(error, stack);
+              deliverFailure(error, stack);
             }
           }
           return null;
@@ -42,7 +51,7 @@ Stream<Object?> receiveSessionLockEvents(MethodChannel channel) {
             events.addError(UnimplementedError('System lock event source is not registered'), stack);
           }
         } catch (error, stack) {
-          if (current()) events.addError(error, stack);
+          if (current()) deliverFailure(error, stack);
         }
       });
     },
