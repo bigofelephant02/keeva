@@ -262,7 +262,7 @@ private final class Delegate: NSObject, NSApplicationDelegate {
                 let access = NativeWriteDirectoryAccess(); defer { access.shutdown() }
                 let capability = try access.openBookmark(write)
                 let file = expected.appendingPathComponent("vault.kdbx")
-                let read = try access.withDirectory(capability) { _ in try SecurityScopedBookmarks.bookmarkForReadSelection(file) }
+                let read = try access.withDirectory(capability) { _ in try SecurityScopedBookmarks().issueBookmark(for: file, permission: .readOnly) }
                 let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
                 let identity = try workspace.sourceIdentity(forVaultAt: file)
                 try check(workspace.location(sourceID: identity) == nil)

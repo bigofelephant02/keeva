@@ -63,7 +63,7 @@ final class FileGrantDelegate: NSObject, NSApplicationDelegate {
                 NSApplication.shared.activate(ignoringOtherApps: true)
                 guard panel.runModal() == .OK, let selected = panel.url,
                       selected.standardizedFileURL == expected else { throw FileAccessFailure.invalidGrant }
-                saved = try SecurityScopedBookmarks.bookmarkForReadSelection(selected)
+                saved = try SecurityScopedBookmarks().issueBookmark(for: selected, permission: .readOnly)
                 try saved.write(to: bookmarkURL, options: [.atomic])
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: bookmarkURL.path)
             } else {

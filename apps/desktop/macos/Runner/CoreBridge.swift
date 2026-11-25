@@ -895,7 +895,7 @@ class CoreBridge {
             guard let url = try filePicker.choose(.file, title: "打开密码库", message: "选择 KDBX 密码库。",
                                                   initialDirectory: nil) else { result(nil); return }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
-            let bookmark = try fileBookmarks.vaultBookmark(for: url)
+            let bookmark = try NativeRecoveryWorkspace.issueFileReference(fileBookmarks, for: url, writableEligible: true)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
     }
@@ -1504,7 +1504,7 @@ class CoreBridge {
             case UInt32(KL_CREATED_BOOKMARK):
                 bookmark = try choice.location.access.withDirectory(choice.location.capability) { lease in
                     try lease.withDescriptor { _ in
-                        try owner.fileBookmarks.readBookmark(for: choice.location.url)
+                        try owner.fileBookmarks.issueBookmark(for: choice.location.url, permission: .readOnly)
                     }
                 }
             case UInt32(KL_CREATED_BIND):
@@ -1591,7 +1591,7 @@ class CoreBridge {
             guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
             let identity = try local.existingSaveScopeIdentity(registration: registration)
             let reads = NativeFileAccess(backend: fileBookmarks)
-            let grant = try reads.openBookmark(fileBookmarks.readBookmark(for: url))
+            let grant = try reads.openBookmark(fileBookmarks.issueBookmark(for: url, permission: .readOnly))
             attachmentRead = reads
             let completion: FlutterResult = { payload in
                 if self.attachmentRead === reads { self.attachmentRead = nil }

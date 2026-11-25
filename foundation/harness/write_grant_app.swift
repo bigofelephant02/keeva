@@ -87,7 +87,7 @@ private final class WriteGrantDelegate: NSObject, NSApplicationDelegate {
                 NSApplication.shared.activate(ignoringOtherApps: true)
                 guard panel.runModal() == .OK, let selected = panel.url, selected.standardizedFileURL == expected else { throw FileAccessFailure.invalidGrant }
                 let write = try DirectoryWriteBookmark.forSelectedDirectory(selected)
-                let read = try SecurityScopedBookmarks.bookmarkForReadSelection(selected)
+                let read = try SecurityScopedBookmarks().issueBookmark(for: selected, permission: .readOnly)
                 try write.storedData().write(to: writeFile, options: [.atomic]); try read.write(to: readFile, options: [.atomic])
                 for file in [writeFile, readFile] { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
             }

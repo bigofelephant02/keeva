@@ -43,7 +43,7 @@ struct DirectoryWriteBookmark: Sendable {
             var atURL = stat()
             guard lstat(url.path, &atURL) == 0, atURL.st_dev == child.st_dev, atURL.st_ino == child.st_ino,
                   atURL.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
-            let bookmark = try fileBookmarks.readBookmark(for: url)
+            let bookmark = try fileBookmarks.issueBookmark(for: url, permission: .readOnly)
             let read = try fileBookmarks.resolve(bookmark)
             guard !read.stale, read.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.staleBookmark }
             var after = stat()

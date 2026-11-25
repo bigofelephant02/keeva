@@ -59,14 +59,14 @@ enum NativeVaultWriteAccess: Sendable {
         case let .directory(access, capability):
             return try access.withDirectory(capability) { lease in
                 try lease.withDescriptor { _ in () }
-                return try SecurityScopedBookmarks.bookmarkForReadSelection(URL(fileURLWithPath: url.path))
+                return try SecurityScopedBookmarks().issueBookmark(for: URL(fileURLWithPath: url.path), permission: .readOnly)
             }
         case let .selectedFile(access, capability, _):
             return try access.withScopedURL(capability) { selected in
                 guard selected.standardizedFileURL == url.standardizedFileURL else {
                     throw FileAccessFailure.conflict
                 }
-                return try SecurityScopedBookmarks.bookmarkForVaultSelection(selected)
+                return try NativeRecoveryWorkspace.issueFileReference(SecurityScopedBookmarks(), for: selected, writableEligible: true)
             }
         }
     }

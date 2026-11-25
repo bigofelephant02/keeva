@@ -511,6 +511,10 @@ typedef struct {
     bool filename_matches;
     uint8_t identity[32];
 } KlGrantFacts;
+/* Request one system bookmark at a time. If writable access is eligible,
+ * Rust attempts it first and falls back to read-only if issuance fails. */
+typedef uint32_t (*KlIssueFileReference)(void *context, bool writable);
+uint32_t kl_issue_file_reference(bool writable_eligible, KlIssueFileReference issue, void *context);
 typedef uint32_t (*KlGrantEffect)(void *, uint32_t step, KlGrantFacts *facts);
 uint32_t kl_reopen_saved_reference(const uint8_t *expected_identity, bool alternate,
     KlGrantEffect effect, void *context);

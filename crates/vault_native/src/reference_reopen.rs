@@ -63,6 +63,26 @@ fn reopen(
     Ok(())
 }
 
+type IssueBookmark = unsafe extern "C" fn(*mut c_void, bool) -> u32;
+
+/// # Safety
+/// The callback and its context are borrowed synchronously. It must not unwind.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_issue_file_reference(
+    writable_observed: bool,
+    issue: Option<IssueBookmark>,
+    context: *mut c_void,
+) -> u32 {
+    std::panic::catch_unwind(|| {
+        let Some(issue) = issue else { return INVALID };
+        if writable_observed && unsafe { issue(context, true) } == OK {
+            return OK;
+        }
+        unsafe { issue(context, false) }
+    })
+    .unwrap_or(OTHER)
+}
+
 type Effect = unsafe extern "C" fn(*mut c_void, u32, *mut GrantFacts) -> u32;
 
 /// # Safety

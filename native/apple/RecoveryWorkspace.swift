@@ -317,6 +317,40 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
         _ = try locations(retained ? KL_LOCATION_RETAIN : KL_LOCATION_DETACH, sourceID: sourceID, publication: publication)
     }
 
+    private final class BookmarkIssuance {
+        let backend: any NativeFileBookmarkAccess
+        let url: URL
+        var result: Result<Data, Error>?
+
+        init(_ backend: any NativeFileBookmarkAccess, _ url: URL) {
+            self.backend = backend
+            self.url = url
+        }
+    }
+
+    static func issueFileReference(_ backend: any NativeFileBookmarkAccess, for url: URL,
+                                   writableEligible: Bool) throws -> Data {
+        let issuance = BookmarkIssuance(backend, url)
+        let status = withExtendedLifetime(issuance) {
+            kl_issue_file_reference(writableEligible, { context, writable in
+                guard let context else { return UInt32(KL_REF_INVALID) }
+                let call = Unmanaged<BookmarkIssuance>.fromOpaque(context).takeUnretainedValue()
+                do {
+                    call.result = .success(try call.backend.issueBookmark(for: call.url,
+                        permission: writable ? .readWrite : .readOnly))
+                    return UInt32(KL_REF_OK)
+                } catch {
+                    call.result = .failure(error)
+                    return UInt32(KL_REF_UNAVAILABLE)
+                }
+            }, Unmanaged.passUnretained(issuance).toOpaque())
+        }
+        guard let result = issuance.result else { throw FileAccessFailure.unavailable }
+        let bookmark = try result.get()
+        guard status == KL_REF_OK else { throw FileAccessFailure.unavailable }
+        return bookmark
+    }
+
     // Only OS grants and their URLs cross this adapter. Rust decides whether
     // to retry through a directory grant, compare identity or persist a refresh.
     private final class ReferenceRead {
@@ -355,7 +389,17 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
                 }
             case UInt32(KL_REF_REFRESH):
                 guard let url = selection?.url else { throw FileAccessFailure.unavailable }
-                selection = RecentReadSelection(url: url, bookmark: try workspace.fileBookmarks.refreshStaleVaultBookmark(at: url))
+                let bookmarks = workspace.fileBookmarks
+                guard bookmarks.start(url) else { throw FileAccessFailure.staleBookmark }
+                defer { bookmarks.stop(url) }
+                let observation = try NativeFileAccess.readBounded(url).observation
+                let writable = NativeFileAccess.canOpenForWriting(url, matching: observation)
+                let bookmark = try NativeRecoveryWorkspace.issueFileReference(bookmarks, for: url, writableEligible: writable)
+                let refreshed = try bookmarks.resolve(bookmark)
+                guard !refreshed.stale, refreshed.url.standardizedFileURL == url.standardizedFileURL else {
+                    throw FileAccessFailure.staleBookmark
+                }
+                selection = RecentReadSelection(url: url, bookmark: bookmark)
             case UInt32(KL_REF_REMEMBER):
                 guard let selection else { throw FileAccessFailure.unavailable }
                 try workspace.refreshReadReference(sourceID: location.sourceID, bookmark: selection.bookmark,

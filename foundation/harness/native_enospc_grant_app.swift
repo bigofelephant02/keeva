@@ -56,7 +56,7 @@ private func exercise(_ root: URL, pinned: String, evidence: inout Evidence) thr
     let bookmark = try DirectoryWriteBookmark.forSelectedDirectory(root)
     let grant = try access.openBookmark(bookmark)
     let file = root.appendingPathComponent("vault.kdbx")
-    let readBookmark = try access.withDirectory(grant) { _ in try SecurityScopedBookmarks.bookmarkForReadSelection(file) }
+    let readBookmark = try access.withDirectory(grant) { _ in try SecurityScopedBookmarks().issueBookmark(for: file, permission: .readOnly) }
     let read = try reads.openBookmark(readBookmark)
     let before = try reads.read(read).bytes
     try check(digest(before) == pinned && before.count > 15 * 1024 * 1024)

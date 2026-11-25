@@ -16,6 +16,18 @@ private func workspace(_ root: URL) throws -> NativeRecoveryWorkspace {
 private func records(_ root: URL) throws -> [URL] {
     try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent(appID + "/Sources"), includingPropertiesForKeys: nil).filter { $0.pathExtension == "source" }
 }
+private final class ReadOnlyBookmarks: NativeFileBookmarkAccess, @unchecked Sendable {
+    private(set) var requests: [FileBookmarkPermission] = []
+    func issueBookmark(for url: URL, permission: FileBookmarkPermission) throws -> Data {
+        requests.append(permission)
+        guard permission == .readOnly else { throw FileAccessFailure.permissionDenied }
+        return Data("synthetic-read-bookmark".utf8)
+    }
+    func resolve(_ bookmark: Data) throws -> (url: URL, stale: Bool) { throw FileAccessFailure.invalidGrant }
+    func start(_ url: URL) -> Bool { false }
+    func stop(_ url: URL) {}
+}
+
 @main
 struct RecoveryWorkspaceSmoke {
     static func main() {
@@ -36,6 +48,12 @@ struct RecoveryWorkspaceSmoke {
             defer { try? FileManager.default.removeItem(at: root) }
             try Data("synthetic-only\n".utf8).write(to: root.appendingPathComponent(".synthetic-workspace"))
             let vault = root.appendingPathComponent("合成 密码🌙.kdbx")
+            let readOnly = ReadOnlyBookmarks()
+            let bookmark = try NativeRecoveryWorkspace.issueFileReference(readOnly, for: vault, writableEligible: true)
+            try check(bookmark == Data("synthetic-read-bookmark".utf8) && readOnly.requests == [.readWrite, .readOnly])
+            let noWrite = ReadOnlyBookmarks()
+            _ = try NativeRecoveryWorkspace.issueFileReference(noWrite, for: vault, writableEligible: false)
+            try check(noWrite.requests == [.readOnly])
             let store = try workspace(root), identity = try store.sourceIdentity(forVaultAt: vault)
             try check(identity.count == 32)
             // Independently reproduce the original Swift record and locator
@@ -224,6 +242,7 @@ struct RecoveryWorkspaceSmoke {
             let newlyOpened = try store.location(sourceID: identity)
             try check(newlyOpened?.location.readBookmark == legacyRead)
             try check(newlyOpened?.location.writeDirectoryBookmark == refreshed.writeDirectoryBookmark)
+            _ = try store.rememberSelection(refreshed, replacing: newlyOpened?.version)
             let children = try (0..<4).map { _ -> (Process, Pipe) in
                 let child = Process(), pipe = Pipe()
                 child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])

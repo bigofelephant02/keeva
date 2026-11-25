@@ -74,7 +74,7 @@ final class SelectedFileReplaceProbe: NSObject, NSApplicationDelegate {
     private func saveBookmark(for url: URL) throws {
         let (workspace, _) = try workspace()
         let identity = try workspace.sourceIdentity(forVaultAt: url)
-        let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
+        let bookmark = try NativeRecoveryWorkspace.issueFileReference(SecurityScopedBookmarks(), for: url, writableEligible: true)
         try workspace.rememberSelection(.init(sourceID: identity, filename: url.lastPathComponent,
             readBookmark: bookmark, writeDirectoryBookmark: nil, lastOpened: Date()), replacing: nil)
         try workspace.setRecentAccess(sourceID: identity, retained: true)
