@@ -477,6 +477,17 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
         try check(stage(scope.registration) == KL_OK)
         try check(outSize == 3 && outToken[64] == 0 && lseek(descriptor, 0, SEEK_CUR) == 1)
         try binding!.discardStagedAttachment(String(decoding: outToken.prefix(64), as: UTF8.self))
+        let reads = NativeFileAccess(backend: ReadScope(url: input))
+        defer { reads.shutdown() }
+        let grant = try reads.openBookmark(Data([1]))
+        var borrowed: Int32 = -1
+        let staged = try reads.withReadableDescriptor(grant) { descriptor in
+            borrowed = descriptor
+            return try binding!.stageAttachment(name: input.lastPathComponent, descriptor: descriptor, identity: scope)
+        }
+        try check(staged.size == 3 && staged.token.utf8.count == 64)
+        try check(fcntl(borrowed, F_GETFD) == -1 && errno == EBADF)
+        try binding!.discardStagedAttachment(staged.token)
         try check(stage(scope.registration + 1) == KL_STALE_EPOCH)
         try check(outSize == 0 && outToken[0] == 0)
         try check(ftruncate(descriptor, off_t(NativeFileAccess.maxSnapshotBytes + 1)) == 0)

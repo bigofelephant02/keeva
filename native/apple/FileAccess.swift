@@ -258,7 +258,22 @@ final class NativeFileAccess: @unchecked Sendable {
         return expected.matchesWritableObservation(observation)
     }
 
+    func withReadableDescriptor<T>(_ capability: FileCapability, _ action: (Int32) throws -> T) throws -> T {
+        do {
+            return try withCoordinatedRead(capability) { url in
+                try Self.withFileDescriptor(url, writable: false, action)
+            }
+        } catch FileAccessFailure.permissionDenied {
+            revoke(capability)
+            throw FileAccessFailure.permissionDenied
+        }
+    }
+
     private func readAuthorized(_ capability: FileCapability) throws -> EncryptedFileRead {
+        try withCoordinatedRead(capability) { try Self.readBounded($0) }
+    }
+
+    private func withCoordinatedRead<T>(_ capability: FileCapability, _ action: (URL) throws -> T) throws -> T {
         let coordinator = NSFileCoordinator(filePresenter: nil)
         let operation = UUID()
         mutex.lock()
@@ -280,11 +295,11 @@ final class NativeFileAccess: @unchecked Sendable {
         // cannot block NSFileCoordinator before our nonblocking open runs.
         try Self.requireRegularFile(grant.url)
         var coordinatedError: NSError?
-        var result: Result<EncryptedFileRead, FileAccessFailure> = .failure(.unavailable)
-        coordinator.coordinate(readingItemAt: grant.url, options: [], error: &coordinatedError) { url in
-            do { result = .success(try Self.readBounded(url)) }
-            catch let error as FileAccessFailure { result = .failure(error) }
-            catch { result = .failure(.unavailable) }
+        var result: Result<T, Error>?
+        withoutActuallyEscaping(action) { action in
+            coordinator.coordinate(readingItemAt: grant.url, options: [], error: &coordinatedError) { url in
+                result = Result { try self.checkCurrent(capability); return try action(url) }
+            }
         }
         afterRead()
         // The URL may remain scoped until this operation exits. It does not grant
@@ -294,6 +309,7 @@ final class NativeFileAccess: @unchecked Sendable {
         mutex.unlock()
         guard valid else { throw FileAccessFailure.revoked }
         if let coordinatedError { throw FileAccessFailure.coordination(coordinatedError) }
+        guard let result else { throw FileAccessFailure.unavailable }
         return try result.get()
     }
 
@@ -322,7 +338,7 @@ final class NativeFileAccess: @unchecked Sendable {
         guard attributes.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }
     }
 
-    static func readBounded(_ url: URL, writable: Bool = false) throws -> EncryptedFileRead {
+    private static func withFileDescriptor<T>(_ url: URL, writable: Bool, _ action: (Int32) throws -> T) throws -> T {
         guard url.isFileURL else { throw FileAccessFailure.invalidGrant }
         let flags = (writable ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK
         let descriptor = url.withUnsafeFileSystemRepresentation { path in
@@ -331,6 +347,14 @@ final class NativeFileAccess: @unchecked Sendable {
         }
         guard descriptor >= 0 else { throw failure(errno) }
         defer { Darwin.close(descriptor) }
+        return try action(descriptor)
+    }
+
+    static func readBounded(_ url: URL, writable: Bool = false) throws -> EncryptedFileRead {
+        try withFileDescriptor(url, writable: writable) { try readSnapshot($0, at: url) }
+    }
+
+    private static func readSnapshot(_ descriptor: Int32, at url: URL) throws -> EncryptedFileRead {
         var before = stat()
         guard fstat(descriptor, &before) == 0 else { throw failure(errno) }
         guard before.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }

@@ -951,11 +951,30 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
             }
         }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        return try Self.attachmentToken(token)
+    }
+
+    private static func attachmentToken(_ token: [UInt8]) throws -> String {
         guard token[64] == 0, token.prefix(64).allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
             throw NativeCoreFailure(status: UInt32(KL_INTERNAL))
         }
         return String(decoding: token.prefix(64), as: UTF8.self)
     }
+    func stageAttachment(name: String, descriptor: Int32, identity: NativeSaveScopeIdentity) throws -> (token: String, size: Int) {
+        let name = Array(name.utf8)
+        var token = [UInt8](repeating: 0, count: 65)
+        var size = 0
+        let status = name.withUnsafeBufferPointer { name in
+            token.withUnsafeMutableBufferPointer { output in
+                kl_local_stage_attachment_fd(identity.host, identity.writer, identity.handle,
+                    identity.epoch, identity.registration, name.baseAddress, name.count,
+                    descriptor, output.baseAddress, output.count, &size)
+            }
+        }
+        guard status == KL_OK else { throw NativeCoreFailure(status: status) }
+        return (try Self.attachmentToken(token), size)
+    }
+
     func savedFileBookmark(for url: URL) throws -> Data { try original.bookmark(for: url) }
 
     func checkSavedLocation(revision: UInt64) throws {

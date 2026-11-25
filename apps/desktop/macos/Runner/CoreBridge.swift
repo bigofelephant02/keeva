@@ -1626,10 +1626,11 @@ class CoreBridge {
             }
             work(completion) {
                 defer { reads.shutdown() }
-                var data = try reads.read(grant).bytes
-                defer { data.resetBytes(in: 0..<data.count) }
-                let token = try local.stageAttachment(name: url.lastPathComponent, data: data, identity: identity)
-                return ["token": token, "name": url.lastPathComponent, "bytes": data.count]
+                let name = url.lastPathComponent
+                let staged = try reads.withReadableDescriptor(grant) { descriptor in
+                    try local.stageAttachment(name: name, descriptor: descriptor, identity: identity)
+                }
+                return ["token": staged.token, "name": name, "bytes": staged.size]
             }
         } catch { result(failure(error)) }
     }
