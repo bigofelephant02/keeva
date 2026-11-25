@@ -493,7 +493,7 @@ class CoreBridge {
             }
         }
         channel?.setMethodCallHandler { [weak self] call, result in
-            guard let self else { result(FlutterError(code: "closed", message: "应用已关闭", details: nil)); return }
+            guard let self else { result(FlutterError(code: "closed", message: nil, details: nil)); return }
             self.handle(call, result)
         }
     }
@@ -646,11 +646,11 @@ class CoreBridge {
               let ticket = args["attempt"] as? String, !ticket.isEmpty, ticket.utf8.count <= 128,
               let requireWrite = args["requireWrite"] as? Bool,
               activeSession == nil, local == nil else {
-            result(FlutterError(code: "stale", message: "密码库已切换，请重新打开", details: nil))
+            result(FlutterError(code: "stale_vault_switched", message: nil, details: nil))
             return
         }
         guard let recovery = workspace, let id = sourceID, let url = vaultURL else {
-            result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
+            result(FlutterError(code: "recovery_unavailable", message: nil, details: nil))
             return
         }
         let register: (() throws -> NativeRestoreScopeRegistration)?
@@ -671,7 +671,7 @@ class CoreBridge {
             fields["ticket"] = ticket
             result(fields)
         } catch FlutterUnlockScopeError.recoveryPermission {
-            result(FlutterError(code: "stale", message: "请重新打开密码库并确认恢复权限", details: nil))
+            result(FlutterError(code: "stale_recovery_permission", message: nil, details: nil))
         } catch {
             result(failure(error))
         }
@@ -685,46 +685,23 @@ class CoreBridge {
         }
     }
 
+    /// Structured facts only; Flutter maps code + reason to user text.
     private func failure(_ error: Error) -> FlutterError {
         if let error = error as? NativeWebsiteFailure {
-            let message: String
-            switch error {
-            case .invalidAddress: message = "请先填写完整有效的 http:// 或 https:// 网址"
-            case .stale: message = "密码库已锁定或条目已改变，请重新打开条目"
-            case .launchFailed: message = "无法打开网址，请检查默认浏览器设置后重试"
-            }
-            return FlutterError(code: "website", message: message, details: nil)
+            return FlutterError(code: "website", message: nil, details: ["reason": String(describing: error)])
         }
         if let e = error as? NativeCoreFailure {
-            let messages: [UInt32: String] = [1: "参数无效", 2: "数据库已关闭，请重新打开", 3: "数据库已锁定",
-                4: "操作已失效，请重试", 5: "无法用该主密码解锁。请确认主密码和密码库文件；当前版本不支持密钥文件或复合凭据。", 6: "数据库损坏或格式无效",
-                7: "暂不支持此数据库格式", 9: "数据库超过当前资源限制", 10: "文件状态已改变，请重新打开",
-                11: "未找到数据库", 12: "密钥文件无效",
-                13: "无法写入文件，请检查存储空间与权限", 14: "发现未完成的文件操作，请重新打开并恢复",
-                15: "文件可能已更新，请重新授权并检查保存结果",
-                16: "无法创建安全备份，操作未继续。请检查备份位置与磁盘空间后重试"]
-            return FlutterError(code: "core_\(e.status)", message: messages[e.status] ?? "无法完成操作", details: nil)
+            return FlutterError(code: "core_\(e.status)", message: nil, details: nil)
         }
         if let e = error as? FileAccessFailure {
-            let message: String
-            switch e {
-            case .permissionDenied: message = "无法访问文件，请重新选择"
-            case .staleBookmark: message = "文件访问已失效，请重新选择密码库"
-            case .resourceLimit: message = "文件超过当前资源限制"
-            case .conflict: message = "文件读取期间发生变化，请重新打开"
-            case .revoked: message = "打开密码库的操作已取消，请重试"
-            case .invalidGrant: message = "文件访问已失效，请重新选择密码库"
-            case .notFound: message = "找不到密码库文件，请重新选择"
-            case .unavailable: message = "无法读取所选密码库，请重新选择"
-            }
             if e == .revoked {
-                return FlutterError(code: "cancelled", message: message, details: nil)
+                return FlutterError(code: "cancelled", message: nil, details: ["reason": "revoked"])
             }
-            return FlutterError(code: "file_access", message: message,
+            return FlutterError(code: "file_access", message: nil,
                 details: ["canReselect": e != .resourceLimit && e != .conflict,
                           "fileReason": String(describing: e)])
         }
-        return FlutterError(code: "unavailable", message: "无法完成操作", details: nil)
+        return FlutterError(code: "unavailable", message: nil, details: nil)
     }
 
     private func replaceLocationIntent() throws -> LocationIntent {
@@ -898,7 +875,7 @@ class CoreBridge {
 
     private enum DeferredResult { case pending }
     private func work(_ result: @escaping FlutterResult, publish: ((Any) throws -> Any)? = nil, _ action: @escaping () throws -> Any) {
-        guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
+        guard pending < 4 else { result(FlutterError(code: "busy", message: nil, details: nil)); return }
         pending += 1
         let started = generation
         queue.async {
@@ -907,7 +884,7 @@ class CoreBridge {
             DispatchQueue.main.async {
                 self.pending -= 1
                 guard self.isCurrentWork(started) else {
-                    result(FlutterError(code: "cancelled", message: "操作已取消", details: nil)); return
+                    result(FlutterError(code: "cancelled", message: nil, details: nil)); return
                 }
                 switch value {
                 case .success(let payload):
@@ -940,7 +917,7 @@ class CoreBridge {
         guard Set(args.keys) == Set(["selection", "prompt"]),
               args["selection"] is NSNull || args["selection"] is String,
               args["selection"] as? String == selectionID else {
-            result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return
+            result(FlutterError(code: "stale", message: nil, details: nil)); return
         }
         let prompt = Self.prompt(args)
         do {
@@ -1177,7 +1154,7 @@ class CoreBridge {
                 if status == KL_OK {
                     result(self.selectionID == selection)
                 } else if !capacity && status == KL_RESOURCE_LIMIT {
-                    result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+                    result(FlutterError(code: "busy", message: nil, details: nil))
                 } else if status == KL_STALE_EPOCH {
                     result(self.failure(FileAccessFailure.revoked))
                 } else {
@@ -1298,7 +1275,7 @@ class CoreBridge {
               editingAuthorizationSelection == nil,
               let url = vaultURL, let workspace, let sourceID, let writes = writeAccess,
               let source = binding else {
-            result(FlutterError(code: "stale", message: "密码库已切换，请重新打开后重试", details: nil)); return
+            result(FlutterError(code: "stale_vault_switched_retry", message: nil, details: nil)); return
         }
         let token: KlSessionToken?
         let keys = Set(args.keys)
@@ -1307,12 +1284,12 @@ class CoreBridge {
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
-                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+                result(FlutterError(code: "stale_unlock", message: nil, details: nil)); return
             }
             token = KlSessionToken(handle: handle, epoch: epoch)
         } else {
             guard keys == Set(["selection"]), activeSession == nil, local == nil else {
-                result(FlutterError(code: "stale", message: "请重新检查密码库状态", details: nil)); return
+                result(FlutterError(code: "stale_recheck", message: nil, details: nil)); return
             }
             token = nil
         }
@@ -1320,7 +1297,7 @@ class CoreBridge {
         if let previous {
             let identity = previous.transportIdentity
             guard let token, identity.host == host, sameSession(identity.handle, identity.epoch, token) else {
-                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+                result(FlutterError(code: "stale_unlock", message: nil, details: nil)); return
             }
         }
         // Reuse only a persisted explicit directory grant, never derive parent
@@ -1328,7 +1305,7 @@ class CoreBridge {
         // fresh capability so cancellation cannot revoke the current writer.
         do {
             guard pending < 4 else {
-                result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return
+                result(FlutterError(code: "busy", message: nil, details: nil)); return
             }
             guard let stored = try workspace.location(sourceID: sourceID)?.location.writeDirectoryBookmark else {
                 throw FileAccessFailure.unavailable
@@ -1443,7 +1420,7 @@ class CoreBridge {
               args["selection"] as? String == selectionID,
               let filename = args["filename"] as? String, !filename.isEmpty, filename.utf8.count <= 512,
               let attempt = args["attempt"] as? String, !attempt.isEmpty, attempt.utf8.count <= 128 else {
-            result(FlutterError(code: "stale", message: "当前窗口已改变，请重试", details: nil)); return
+            result(FlutterError(code: "stale_window", message: nil, details: nil)); return
         }
         let started = generation, selection = selectionID
         do {
@@ -1478,7 +1455,7 @@ class CoreBridge {
               args["attempt"] as? String == choice.attempt,
               let request = args["request"] as? UInt64, request != 0,
               choice.selection == selectionID, isCurrentWork(choice.generation) else {
-            result(FlutterError(code: "stale", message: "创建操作已失效，请重试", details: nil)); return
+            result(FlutterError(code: "stale_creation", message: nil, details: nil)); return
         }
         do {
             func open(_ bookmark: DirectoryWriteBookmark) throws -> NewLocation {
@@ -1646,7 +1623,7 @@ class CoreBridge {
               registration != 0,
               local.acceptsSession(handle: handle, epoch: epoch),
               attachmentSessionIsCurrent(handle, epoch) else {
-            result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
+            result(FlutterError(code: "authorization", message: nil, details: nil)); return
         }
         let started = generation
         do {
@@ -1654,7 +1631,7 @@ class CoreBridge {
             guard let url = try filePicker.choose(.file, title: prompt.title,
                 message: prompt.message,
                 initialDirectory: nil) else { result(nil); return }
-            guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
+            guard pending < 4 else { result(FlutterError(code: "busy", message: nil, details: nil)); return }
             guard isCurrentWork(started), attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
             let identity = try local.existingSaveScopeIdentity(registration: registration)
             let reads = NativeFileAccess(backend: fileBookmarks)
@@ -1679,7 +1656,7 @@ class CoreBridge {
               let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
               let suggestedName = args["suggestedName"] as? String,
               attachmentSessionIsCurrent(handle, epoch), attachmentExportScope == nil else {
-            result(FlutterError(code: "stale", message: "操作已失效，请重新打开附件列表", details: nil)); return
+            result(FlutterError(code: "stale_attachment_list", message: nil, details: nil)); return
         }
         let started = generation
         do {
@@ -1725,9 +1702,9 @@ class CoreBridge {
                 if let text = Self.totpImagePayload(payloads) { result(text) }
                 else { result(Self.invalidQRCodeImage) }
             case .unreadableSelection:
-                result(FlutterError(code: "qr_image", message: "无法取得所选图片，请重新选择", details: nil))
+                result(FlutterError(code: "qr_image_unreadable", message: nil, details: nil))
             case .emptyClipboard:
-                result(FlutterError(code: "qr_clipboard", message: "剪贴板中没有可读取的二维码图片", details: nil))
+                result(FlutterError(code: "qr_clipboard", message: nil, details: nil))
             case .invalidImage:
                 result(Self.invalidQRCodeImage)
             }
@@ -1735,12 +1712,12 @@ class CoreBridge {
     }
 
     private static var invalidQRCodeImage: FlutterError {
-        FlutterError(code: "qr_image", message: "无法读取唯一二维码，请使用清晰且只包含一个二维码的图片", details: nil)
+        FlutterError(code: "qr_image", message: nil, details: nil)
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
         guard kl_abi_version() == 32 else {
-            result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
+            result(FlutterError(code: "unavailable_startup", message: nil, details: nil))
             return
         }
         if host == 0 {
@@ -1763,7 +1740,7 @@ class CoreBridge {
         // Read-only migration from the previous host store.
         if call.method == "preferences" {
             guard let legacy = try? workspaceStorage.legacyPreferences() else {
-                result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil))
+                result(FlutterError(code: "preferences", message: nil, details: nil))
                 return
             }
             result(legacy.transport)
@@ -1784,18 +1761,18 @@ class CoreBridge {
             result(true)
             return
         }
-        guard host != 0, kl_abi_version() == 32 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 32 else { result(FlutterError(code: "unavailable_startup", message: nil, details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(title: Self.prompt(args).title, imageResult(result))
         case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
             do { result(try workspaceStorage.legacyPaneWidths()) }
-            catch { result(FlutterError(code: "window_preferences", message: "无法读取窗口布局", details: nil)) }
+            catch { result(FlutterError(code: "window_preferences", message: nil, details: nil)) }
         case "quickUnlockContext":
             guard Set(args.keys) == Set(["selection"]),
                   args["selection"] as? String == selectionID, let selectionID, let source = binding else {
-                result(FlutterError(code: "core_4", message: "密码库已切换，请重新打开", details: nil)); return
+                result(FlutterError(code: "stale_vault_switched", message: nil, details: nil)); return
             }
             let available = NativeBiometricCapability.available(calls: biometricCapabilities)
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
@@ -1871,10 +1848,10 @@ class CoreBridge {
                   let epoch = args["epoch"] as? UInt64,
                   presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
-                result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
+                result(FlutterError(code: "stale_relock", message: nil, details: nil)); return
             }
             do { result(try workspaceStorage.legacyNavigation(source: sourceID)) }
-            catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取旧浏览位置", details: nil)) }
+            catch { result(FlutterError(code: "navigation_unavailable", message: nil, details: nil)) }
         case "showSettingsWindow":
             result(applicationWindow.showSettings())
         case "open": select(args, result)
@@ -1893,12 +1870,12 @@ class CoreBridge {
             guard admitSessionGrants(result) else { return }
             guard args["selection"] as? String == selectionID, let selectionID,
                   activeSession == nil, local == nil, let source = binding else {
-                result(FlutterError(code: "stale", message: "操作已失效，请重新打开密码库", details: nil)); return
+                result(FlutterError(code: "stale_reopen", message: nil, details: nil)); return
             }
             let withdrawn = withdraw(&recoveryReadScope) { $0.close() }
             guard withdrawn == KL_OK else { respondScopeWithdrawal(withdrawn, result); return }
             guard let workspace, let sourceID else {
-                result(FlutterError(code: "recovery_unavailable", message: "无法检查此前保留的修改，请重新打开密码库", details: nil))
+                result(FlutterError(code: "recovery_unavailable", message: nil, details: nil))
                 return
             }
             // Registration stores callbacks. File access happens only when Rust invokes them.
@@ -1919,7 +1896,7 @@ class CoreBridge {
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   let sourceID, presents(handle, epoch),
                   attachmentSessionIsCurrent(handle, epoch) else {
-                result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil)); return
+                result(FlutterError(code: "metadata_stale", message: nil, details: nil)); return
             }
             let selection = selectionID
             let isCurrent = {
@@ -1930,9 +1907,9 @@ class CoreBridge {
             do {
                 result(try workspaceStorage.legacyEntryMetadata(source: sourceID, isCurrent: isCurrent))
             } catch NativeEntryMetadataFailure.revoked {
-                result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil))
+                result(FlutterError(code: "metadata_stale", message: nil, details: nil))
             } catch {
-                result(FlutterError(code: "metadata_invalid", message: "无法读取旧收藏记录，请重试", details: nil))
+                result(FlutterError(code: "metadata_invalid", message: nil, details: nil))
             }
         case "adoptSelection":
             guard Set(args.keys) == Set(["selection"]),
@@ -1941,7 +1918,7 @@ class CoreBridge {
         case "closeSelection":
             guard Set(args.keys) == Set(["selection"]),
                   let selection = args["selection"] as? String, !selection.isEmpty else {
-                result(FlutterError(code: "invalid", message: "文件选择无效", details: nil)); return
+                result(FlutterError(code: "invalid", message: nil, details: nil)); return
             }
             if let candidate = openCandidate, candidate.selection == selection {
                 let status = invalidateLocationIntent()
@@ -2009,7 +1986,7 @@ class CoreBridge {
                     try workspace.setRecentAccess(sourceID: identity, retained: false)
                     reply = true
                 } catch {
-                    reply = FlutterError(code: "recent_history", message: "暂时无法释放文件授权。", details: nil)
+                    reply = FlutterError(code: "recent_history", message: nil, details: nil)
                 }
                 DispatchQueue.main.async { result(reply) }
             }
@@ -2099,7 +2076,7 @@ class CoreBridge {
             guard let local, let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64,
                   presents(handle, epoch),
                   local.acceptsSession(handle: handle, epoch: epoch) else {
-                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+                result(FlutterError(code: "stale_unlock", message: nil, details: nil)); return
             }
             work(result) {
                 let identity = try local.prepareSaveScopePort().scopeIdentity
@@ -2115,7 +2092,7 @@ class CoreBridge {
                   let revision = args["revision"] as? UInt64,
                   presents(handle, epoch),
                   local.acceptsSession(handle: handle, epoch: epoch) else {
-                result(FlutterError(code: "stale", message: "操作已失效，请重新解锁密码库", details: nil)); return
+                result(FlutterError(code: "stale_unlock", message: nil, details: nil)); return
             }
             let workspace = self.workspace, identity = sourceID, url = vaultURL
             let host = self.host
@@ -2141,7 +2118,7 @@ class CoreBridge {
                   activeSession == nil, local == nil,
                   let workspace, let sourceID, let url = vaultURL, let source = binding,
                   let original = originalFileAccess(sourceID: sourceID, requireWritable: false) else {
-                result(FlutterError(code: "stale", message: "请重新打开密码库后重试", details: nil)); return
+                result(FlutterError(code: "stale_reopen_retry", message: nil, details: nil)); return
             }
             let withdrawn = withdraw(&recoveryCleanupCapability) { $0.scope.close() }
             guard withdrawn == KL_OK else { respondScopeWithdrawal(withdrawn, result); return }
@@ -2237,7 +2214,7 @@ class CoreBridge {
                   args["host"] as? UInt64 == host, let source = args["source"] as? UInt64,
                   binding?.source == source, activeSession == nil, local == nil,
                   let handle = args["handle"] as? UInt64, let epoch = args["epoch"] as? UInt64 else {
-                result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
+                result(FlutterError(code: "stale_unlock_attempt", message: nil, details: nil)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
             guard let choice = unlockFileScope, choice.ticket == ticket, choice.selection == selection,

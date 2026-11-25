@@ -148,9 +148,9 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     } catch FileAccessFailure.revoked {
       result(FlutterError(code: "stale", message: nil, details: nil))
     } catch FileAccessFailure.conflict {
-      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+      result(FlutterError(code: "busy", message: nil, details: nil))
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
-      result(FlutterError(code: "backup_location_unconfirmed", message: "正在核对备份位置，请稍候重试。", details: nil))
+      result(FlutterError(code: "backup_location_unconfirmed", message: nil, details: nil))
     } catch {
       result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
     }
@@ -188,13 +188,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     let ticket: UInt64
     do { ticket = try backupLocation.beginLocationChange(presentation: presentation, operation: operation) }
     catch FileAccessFailure.conflict {
-      result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil))
+      result(FlutterError(code: "busy", message: nil, details: nil))
       return
     } catch FileAccessFailure.revoked {
       result(FlutterError(code: "stale", message: nil, details: nil))
       return
     } catch {
-      result(FlutterError(code: "backup_location_unavailable", message: "暂时无法修改备份位置。", details: nil))
+      result(FlutterError(code: "backup_location_unavailable", message: nil, details: nil))
       return
     }
     presentBackupLocationPicker(presentation: presentation, operation: operation, ticket: ticket, result: result)
