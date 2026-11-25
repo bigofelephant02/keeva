@@ -370,10 +370,13 @@ uint32_t kl_backup_selection_recover(void *state, KlBackupSelectionReadback read
 /* Reconcile uncertainty before admitting a change. On failure ticket is untouched. */
 uint32_t kl_backup_selection_reserve_change(void *state, KlBackupSelectionReadback readback,
     void *context, uint64_t *ticket);
-/* Acquire a lease only after the committed selection was read. A failed
- * observation retires the provisional lease and leaves it unavailable. */
-uint32_t kl_backup_selection_acquire_checked(void *state, uint64_t expected, bool only_when_idle,
-    KlBackupSelectionEffect read_committed, void *context, uint64_t *generation);
+/* Borrow the committed selection for exactly one synchronous action.
+ * A failed read retires the provisional lease. The action reports scope facts;
+ * Rust retires the lease and updates availability before returning. */
+enum { KL_BACKUP_SCOPE_AVAILABLE = 1, KL_BACKUP_SCOPE_UNAVAILABLE,
+       KL_BACKUP_SCOPE_ACTION_FAILED_WITH_GRANT };
+uint32_t kl_backup_selection_with_lease(void *state, uint64_t expected, bool only_when_idle,
+    KlBackupSelectionEffect read_committed, KlBackupSelectionEffect perform, void *context);
 uint32_t kl_backup_selection_transition(void *state, uint32_t action,
     uint64_t expected, uint32_t observation, uint64_t *generation, uint32_t *available);
 

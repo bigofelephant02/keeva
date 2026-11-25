@@ -711,31 +711,28 @@ pub unsafe extern "C" fn kl_backup_selection_reserve_change(
 }
 
 /// # Safety
-/// State, the synchronous callback context and writable generation must stay live.
+/// State and both callback borrows must stay live throughout the call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn kl_backup_selection_acquire_checked(
+pub unsafe extern "C" fn kl_backup_selection_with_lease(
     state: *mut std::ffi::c_void,
     expected: u64,
     only_when_idle: bool,
     read_committed: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
+    perform: Option<unsafe extern "C" fn(*mut std::ffi::c_void) -> u32>,
     context: *mut std::ffi::c_void,
-    generation: *mut u64,
 ) -> u32 {
     guard(|| {
         let state = unsafe { state.cast::<backup_location::SelectionState>().as_ref() }
             .ok_or(Status::InvalidArgument)?;
         let read_committed = read_committed.ok_or(Status::InvalidArgument)?;
-        if generation.is_null() { return Err(Status::InvalidArgument); }
-        unsafe { generation.write(0) };
-        let (started, ()) = state.admit_lease(expected, only_when_idle, || {
+        let perform = perform.ok_or(Status::InvalidArgument)?;
+        state.with_lease(expected, only_when_idle, || {
             if unsafe { read_committed(context) } == Status::Ok as u32 {
                 Ok(())
             } else {
                 Err(Status::StorageUnavailable)
             }
-        })?;
-        unsafe { generation.write(started) };
-        Ok(())
+        }, || unsafe { perform(context) })
     })
 }
 

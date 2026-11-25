@@ -329,11 +329,12 @@ struct BackupLocationSmoke {
         // Business errors do not classify a valid directory as offline.
         do { try manager.withSelectedDirectory { _, _ in throw ProbeError.business } }
         catch ProbeError.business {} catch { throw ProbeError.failed }
-        try check(manager.snapshot().available)
+        try check(manager.snapshot().available && manager.canChange)
         try refuses(.revoked) { try manager.withSelectedDirectory { access, capability in
             access.revoke(capability)
         } }
         try check(!manager.snapshot().available && !manager.snapshot().isDefault && manager.snapshot().path == external.path)
+        try check(manager.canChange)
         manager.refreshAvailability(); try check(manager.snapshot().available)
         try manager.withSelectedDirectory { _, _ in
             let beforeProbe = backend.counts

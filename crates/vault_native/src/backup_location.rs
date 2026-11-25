@@ -288,6 +288,29 @@ impl SelectionState {
         selected
     }
 
+    pub(crate) fn with_lease(
+        &self,
+        expected: u64,
+        only_when_idle: bool,
+        read_committed: impl FnOnce() -> Result<(), Status>,
+        perform: impl FnOnce() -> u32,
+    ) -> Result<(), Status> {
+        let (generation, ()) = self.admit_lease(expected, only_when_idle, read_committed)?;
+        let outcome = perform();
+        let live = self.transition(6, generation, 0);
+        let observation = match outcome {
+            1 if live.is_ok() => 2, // Scope remained available.
+            3 if live.is_ok() && !only_when_idle => 2, // An action failed without losing the scope.
+            _ => 1,
+        };
+        self.transition(7, generation, observation)?;
+        live?;
+        match outcome {
+            1..=3 => Ok(()),
+            _ => Err(Status::InvalidArgument),
+        }
+    }
+
     pub(crate) fn new() -> Self {
         Self(std::sync::Mutex::new(Selection {
             generation: 1,

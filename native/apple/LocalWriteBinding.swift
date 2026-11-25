@@ -446,9 +446,6 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     var currentGeneration: UInt64 {
         (try? transition(UInt32(KL_BACKUP_SELECTION_SNAPSHOT)).generation) ?? 0
     }
-    private func checkGeneration(_ expected: UInt64) throws {
-        _ = try transition(UInt32(KL_BACKUP_SELECTION_CHECK), expected: expected)
-    }
     private static let readback: KlBackupSelectionReadback = { raw, initial in
         guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
         let current = Unmanaged<NativeBackupLocationSelection>.fromOpaque(raw).takeUnretainedValue()
@@ -616,10 +613,6 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
             return (.appDefault, nil, access, capability)
         }
     }
-    private func finishLease(_ started: UInt64, availability: Bool?) {
-        let observation: UInt32 = availability.map { $0 ? 2 : 1 } ?? 0
-        _ = try? transition(UInt32(KL_BACKUP_SELECTION_RELEASE), expected: started, observation: observation)
-    }
     private static func provesUnavailable(_ error: Error) -> Bool {
         guard let failure = error as? FileAccessFailure else { return false }
         switch failure {
@@ -631,10 +624,14 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
 
     private final class CommittedReference {
         let store: any NativeBackupLocationStore
+        let perform: (Selection) -> UInt32
         var selection: Selection?
         var failure: Error?
 
-        init(_ store: any NativeBackupLocationStore) { self.store = store }
+        init(_ store: any NativeBackupLocationStore, perform: @escaping (Selection) -> UInt32) {
+            self.store = store
+            self.perform = perform
+        }
 
         func read() -> UInt32 {
             do {
@@ -655,49 +652,52 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
     }
     private func withSelectedDirectory<T>(onlyWhenIdle: Bool, expectedGeneration: UInt64?, _ action: (NativeWriteDirectoryAccess, WriteDirectoryCapability) throws -> T) throws -> T {
         try recoverCommittedLocation()
-        let reference = CommittedReference(store)
-        var started: UInt64 = 0
-        let status = withExtendedLifetime(reference) {
-            kl_backup_selection_acquire_checked(state, expectedGeneration ?? 0, onlyWhenIdle, { raw in
-                guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
-                return Unmanaged<CommittedReference>.fromOpaque(raw).takeUnretainedValue().read()
-            }, Unmanaged.passUnretained(reference).toOpaque(), &started)
-        }
-        if let failure = reference.failure { throw failure }
-        do {
-            try checkStatus(status)
-        } catch FileAccessFailure.conflict where onlyWhenIdle {
-            throw AvailabilityProbeSkipped.busy
-        }
-        let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
-        do {
-            guard let selected = reference.selection else { throw FileAccessFailure.unavailable }
-            try checkGeneration(started)
-            mutex.lock()
-            selection = selected
-            mutex.unlock()
-            switch selected {
-            case .appDefault: pair = try backend.openDefault()
-            case let .external(bookmark, _):
-                pair = try backend.openExternal(bookmark)
-            case .invalidExternal: throw FileAccessFailure.invalidGrant
+        return try withoutActuallyEscaping(action) { action in
+            var outcome: Result<T, Error>?
+            let reference = CommittedReference(store) { [self] selected in
+                mutex.lock()
+                selection = selected
+                mutex.unlock()
+                let pair: (NativeWriteDirectoryAccess, WriteDirectoryCapability)
+                do {
+                    switch selected {
+                    case .appDefault: pair = try backend.openDefault()
+                    case let .external(bookmark, _): pair = try backend.openExternal(bookmark)
+                    case .invalidExternal: throw FileAccessFailure.invalidGrant
+                    }
+                } catch {
+                    outcome = .failure(error)
+                    return UInt32(KL_BACKUP_SCOPE_UNAVAILABLE)
+                }
+                defer { pair.0.shutdown() }
+                do {
+                    let value = try action(pair.0, pair.1)
+                    guard pair.0.isCurrent(pair.1) else { throw FileAccessFailure.revoked }
+                    outcome = .success(value)
+                    return UInt32(KL_BACKUP_SCOPE_AVAILABLE)
+                } catch {
+                    outcome = .failure(error)
+                    return pair.0.isCurrent(pair.1) && !Self.provesUnavailable(error)
+                        ? UInt32(KL_BACKUP_SCOPE_ACTION_FAILED_WITH_GRANT)
+                        : UInt32(KL_BACKUP_SCOPE_UNAVAILABLE)
+                }
             }
-        } catch { finishLease(started, availability: false); throw error }
-        var outcomeAvailable: Bool? = nil
-        defer { pair.0.shutdown(); finishLease(started, availability: outcomeAvailable) }
-        do {
-            try checkGeneration(started)
-            let result = try action(pair.0, pair.1)
-            try checkGeneration(started)
-            guard pair.0.isCurrent(pair.1) else { throw FileAccessFailure.revoked }
-            outcomeAvailable = true
-            return result
-        } catch {
-            // A Rust business/authentication error is not evidence that the
-            // selected directory went offline. Only platform failures/revocation
-            // change its cached availability; they never change its selection.
-            outcomeAvailable = !onlyWhenIdle && pair.0.isCurrent(pair.1) && !Self.provesUnavailable(error)
-            throw error
+            let status = withExtendedLifetime(reference) {
+                kl_backup_selection_with_lease(state, expectedGeneration ?? 0, onlyWhenIdle, { raw in
+                    guard let raw else { return UInt32(KL_INVALID_ARGUMENT) }
+                    return Unmanaged<CommittedReference>.fromOpaque(raw).takeUnretainedValue().read()
+                }, { raw in
+                    guard let raw else { return 0 }
+                    let reference = Unmanaged<CommittedReference>.fromOpaque(raw).takeUnretainedValue()
+                    guard let selection = reference.selection else { return 0 }
+                    return reference.perform(selection)
+                }, Unmanaged.passUnretained(reference).toOpaque())
+            }
+            if let failure = reference.failure { throw failure }
+            do { try checkStatus(status) }
+            catch FileAccessFailure.conflict where onlyWhenIdle { throw AvailabilityProbeSkipped.busy }
+            guard let outcome else { throw FileAccessFailure.unavailable }
+            return try outcome.get()
         }
     }
 
