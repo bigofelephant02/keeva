@@ -64,6 +64,7 @@ class CoreBridge {
     private let systemLockChannel: FlutterEventChannel
     private let systemLockStream = SystemLockStream()
     private let applicationWindow: any NativeApplicationWindowAccess
+    private let filePicker: any NativeFilePicking
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -426,8 +427,9 @@ class CoreBridge {
     }
 
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
-         revokeInputs: @escaping () -> Void = {}) {
+         filePicker: any NativeFilePicking, revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
+        self.filePicker = filePicker
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -881,12 +883,8 @@ class CoreBridge {
             try finishPendingSelectionRevocation()
             let intent = try replaceLocationIntent()
             let started = generation
-            let panel = NSOpenPanel()
-            panel.title = "打开密码库"
-            panel.message = "选择 KDBX 密码库。"
-            panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-            guard panel.runModal() == .OK else { result(nil); return }
-            guard let url = panel.url else { throw FileAccessFailure.unavailable }
+            guard let url = try filePicker.choose(.file, title: "打开密码库", message: "选择 KDBX 密码库。",
+                                                  initialDirectory: nil) else { result(nil); return }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
@@ -1364,7 +1362,7 @@ class CoreBridge {
         do {
             try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
-            guard let selected = try NativeDestinationPanel.choose(suggestedFilename: filename,
+            guard let selected = try filePicker.chooseDestination(suggestedFilename: filename,
                 title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。",
                 isCurrent: { self.generation == started && self.selectionID == selection }) else { result(nil); return }
             let location = NewLocation(url: selected.url, access: selected.access, capability: selected.capability, bookmark: selected.bookmark)
@@ -1422,12 +1420,9 @@ class CoreBridge {
                 }
             case .selectedDirectory:
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
-                let panel = NSOpenPanel(); panel.title = "允许保存密码库"
-                panel.message = "重新选择密码库所在文件夹，以便继续保存。"
-                panel.canChooseFiles = false; panel.canChooseDirectories = true; panel.allowsMultipleSelection = false
-                panel.directoryURL = choice.location.url.deletingLastPathComponent()
-                guard panel.runModal() == .OK else { result(nil); return }
-                guard let directory = panel.url else { throw FileAccessFailure.unavailable }
+                guard let directory = try filePicker.choose(.directory, title: "允许保存密码库",
+                    message: "重新选择密码库所在文件夹，以便继续保存。",
+                    initialDirectory: choice.location.url.deletingLastPathComponent()) else { result(nil); return }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                 location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
             }
@@ -1561,15 +1556,11 @@ class CoreBridge {
             result(FlutterError(code: "authorization", message: "请先授权编辑此密码库", details: nil)); return
         }
         let started = generation
-        let panel = NSOpenPanel()
-        panel.title = "添加附件"
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.message = "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。"
-        guard panel.runModal() == .OK else { result(nil); return }
-        guard let url = panel.url else { result(failure(FileAccessFailure.unavailable)); return }
-        guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
         do {
+            guard let url = try filePicker.choose(.file, title: "添加附件",
+                message: "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。",
+                initialDirectory: nil) else { result(nil); return }
+            guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
             guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
             let identity = try local.existingSaveScopeIdentity(registration: registration)
             let reads = NativeFileAccess()
@@ -1597,7 +1588,7 @@ class CoreBridge {
         }
         let started = generation
         do {
-            guard let selected = try NativeDestinationPanel.choose(
+            guard let selected = try filePicker.chooseDestination(
                 suggestedFilename: suggestedName,
                 title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。",
                 isCurrent: { self.generation == started && self.attachmentSessionIsCurrent(handle, epoch) }) else { result(nil); return }

@@ -1,6 +1,41 @@
 import AppKit
 import Foundation
 
+enum NativeSelectionTarget {
+    case file
+    case directory
+}
+
+protocol NativeFilePicking {
+    func choose(_ target: NativeSelectionTarget, title: String, message: String,
+                initialDirectory: URL?) throws -> URL?
+    func chooseDestination(suggestedFilename: String, title: String, message: String,
+                           isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection?
+}
+
+struct AppKitFilePicker: NativeFilePicking {
+    func choose(_ target: NativeSelectionTarget, title: String, message: String,
+                initialDirectory: URL?) throws -> URL? {
+        guard Thread.isMainThread else { throw FileAccessFailure.revoked }
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.message = message
+        panel.canChooseFiles = target == .file
+        panel.canChooseDirectories = target == .directory
+        panel.allowsMultipleSelection = false
+        if let initialDirectory { panel.directoryURL = initialDirectory }
+        guard panel.runModal() == .OK else { return nil }
+        guard let url = panel.url else { throw FileAccessFailure.unavailable }
+        return url
+    }
+
+    func chooseDestination(suggestedFilename: String, title: String, message: String,
+                           isCurrent: @escaping @MainActor () -> Bool) throws -> NativeDestinationSelection? {
+        try NativeDestinationPanel.choose(suggestedFilename: suggestedFilename, title: title,
+                                          message: message, isCurrent: isCurrent)
+    }
+}
+
 // One system directory selection plus its native filename accessory. The
 // resulting authority is explicitly directory-scoped; never upgraded from a
 // file bookmark. Rust still owns filename/business validation and publication.
