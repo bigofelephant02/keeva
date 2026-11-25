@@ -107,3 +107,8 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 - 平台文案迁移（第 12–14 轮，379f4154、3b5ac421、30dd3c18、f881aacb、71ad024e、724891d0）：选择器、保存面板、备份位置选择器、错误提示（failure() 三张表 + 43 处 FlutterError message）全部改为 Flutter 提供（picker_prompts.dart、platform_error_text.dart），平台只报告错误码与 reason。平台层剩余中文 3 处：
   - 系统菜单默认标题（AppDelegate，与 MainMenu.xib 一致）、设置窗口标题：属于窗口/菜单自身资源，保留。
   - Touch ID 提示原因（BiometricKeyStoreBridge `kl_swift_biometric_read`）：由 Rust 经受保护钥匙串 read 回调触发，迁出需改 KlProtectedKeychainCallbacks（version 1）或注册结构以携带 UI 文案，属跨层 ABI 变更且只能真机验证 Touch ID；**待用户决定**是否做。
+- 阶段 3 菜单与关闭（第 15 轮，e70bdc47 及其后）：
+  - CommandAvailability 只保存 Flutter 快照；“仅可锁定”例外改由 Flutter 下发 revocationOnly，平台不再推导。
+  - requestClose：平台上报关闭请求，Flutter 决定，离开由 Rust reset 撤销；closePending/terminationPending 只防重复处理同一系统事件，不参与是否允许关闭。
+  - 条目/回收站菜单：可用性来自 Flutter 快照，有效性由 Rust 判定，平台只上报菜单项与 Flutter 给的 stamp。
+  - 剩余命名违规：MainMenu.xib 中 newVault:/openVault:/lockVault:/showVaultSettings:/findVault:/newEntry:/editSelectedEntry:/recycleSelection: 等 selector 含产品词，以及 AppDelegate 中按 selector 记录的 global 路由标志。正确改法是 xib 统一用通用 menuCommand: + 菜单项 identifier，global 由 Flutter 下发；需改 Interface Builder 文件且只能真机验证菜单，作为独立一步。
