@@ -121,12 +121,13 @@ pub(crate) fn begin_backup_location_write(
     ticket
 }
 
-pub(crate) fn commit_backup_location_write(
+pub(crate) fn finish_backup_location_write(
     presentation: &str,
     operation: &str,
     generation: u64,
     selection: usize,
-    commit: impl FnOnce() -> Result<(), crate::Status>,
+    publish_receipt: bool,
+    finish: impl FnOnce() -> Result<(), crate::Status>,
 ) -> Result<(), crate::Status> {
     use crate::Status;
     let mut window = PREFERENCE_WINDOW.lock().map_err(|_| Status::Internal)?;
@@ -140,10 +141,12 @@ pub(crate) fn commit_backup_location_write(
     if write.ticket != Some(generation) {
         return Err(Status::StaleEpoch);
     }
-    let result = commit();
+    let result = finish();
     write.ticket = None;
     result?;
-    write.committed_generation = Some(generation);
+    if publish_receipt {
+        write.committed_generation = Some(generation);
+    }
     Ok(())
 }
 

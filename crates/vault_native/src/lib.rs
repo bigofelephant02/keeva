@@ -631,14 +631,20 @@ pub unsafe extern "C" fn kl_backup_settings_finish_change(
         if state.is_null() { return Err(Status::InvalidArgument); }
         let presentation = unsafe { settings_identity(presentation, presentation_len)? };
         let operation = unsafe { settings_identity(operation, operation_len)? };
-        settings_flow::commit_backup_location_write(presentation, operation, ticket, state as usize, || {
+        if prepare.is_none() != persist.is_none() {
+            return Err(Status::InvalidArgument);
+        }
+        settings_flow::finish_backup_location_write(presentation, operation, ticket, state as usize, prepare.is_some(), || {
+            let selection = unsafe { &*state.cast::<backup_location::SelectionState>() };
+            if prepare.is_none() {
+                return selection.transition(3, ticket, 0).map(|_| ());
+            }
             let result = unsafe {
                 kl_backup_selection_finish_change(state, ticket, prepare, persist, context)
             };
             if result != Status::Ok as u32 {
                 // The settings identity has already been matched. Finish may
                 // have retired the ticket itself, so an absent ticket is safe.
-                let selection = unsafe { &*state.cast::<backup_location::SelectionState>() };
                 match selection.transition(3, ticket, 0) {
                     Ok(_) | Err(Status::StaleEpoch) => {}
                     Err(_) => return Err(Status::CommitUncertain),

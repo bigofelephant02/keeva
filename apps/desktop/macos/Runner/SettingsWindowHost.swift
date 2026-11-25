@@ -136,10 +136,10 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
 
   private func writeBackupLocation(
     result: FlutterResult, failureMessage: String,
-    write: () throws -> Void
+    write: () throws -> Bool
   ) {
     do {
-      try write()
+      guard try write() else { result(nil); return }
       let location = backupLocation.locationSnapshot()
       respondSnapshot(result, backupLocation: location)
     } catch FileAccessFailure.revoked {
@@ -178,6 +178,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       writeBackupLocation(result: result,
         failureMessage: "无法使用默认备份位置，请重试。") {
         try backupLocation.useDefaultLocation(presentation: presentation, operation: operation)
+        return true
       }
       return
     }
@@ -212,25 +213,13 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
       }
       self.backupLocationTicket = nil
       defer { self.publishSnapshot() }
-      let url: URL
-      switch selection {
-      case .success(nil):
-        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
-        result(nil)
-        return
-      case .success(let selected?):
-        url = selected
-      case .failure:
-        self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
-        result(FlutterError(code: "backup_location_unavailable", message: "无法取得所选文件夹。", details: nil)); return
-      }
       guard self.vaultWindow?.settingsPresentation != nil else {
         self.backupLocation.cancelLocationChange(ticket, presentation: presentation)
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
       self.writeBackupLocation(result: result,
           failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
-        try self.backupLocation.chooseLocation(url, ticket: ticket, presentation: presentation, operation: operation)
+        try self.backupLocation.finishDirectorySelection(selection, ticket: ticket, presentation: presentation, operation: operation)
       }
     }
   }

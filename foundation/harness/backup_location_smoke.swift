@@ -229,7 +229,12 @@ struct BackupLocationSmoke {
                     return length
                 }
                 let cancelled = try selection.beginChange(settings: (presentation, "cancelled-change"))
-                selection.cancelChange(cancelled, presentation: presentation)
+                try refuses(.revoked) {
+                    try selection.finishCancelledSelection(ticket: cancelled, settings: (presentation, "wrong-change"))
+                }
+                try check(!selection.canChange)
+                try selection.finishCancelledSelection(ticket: cancelled, settings: (presentation, "cancelled-change"))
+                try check((try? receiptLength(cancelled)) == 0)
                 let ticket = try selection.beginChange(settings: (presentation, operation))
                 try check((try? receiptLength(ticket)) == 0)
                 selection.cancelChange(cancelled, presentation: presentation)

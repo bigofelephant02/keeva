@@ -168,7 +168,7 @@ protocol BackupLocationSettingsAccess {
     static func refreshLocationAvailability()
     static func beginLocationChange(presentation: String, operation: String) throws -> UInt64
     static func cancelLocationChange(_ ticket: UInt64, presentation: String)
-    static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws
+    static func finishDirectorySelection(_ selection: Result<URL?, FileAccessFailure>, ticket: UInt64, presentation: String, operation: String) throws -> Bool
     static func useDefaultLocation(presentation: String, operation: String) throws
 }
 
@@ -188,8 +188,15 @@ enum NativeBackupDirectory: BackupLocationSettingsAccess {
     static func cancelLocationChange(_ ticket: UInt64, presentation: String) {
         selected.cancelChange(ticket, presentation: presentation)
     }
-    static func chooseLocation(_ url: URL, ticket: UInt64, presentation: String, operation: String) throws {
-        try selected.choose(url, ticket: ticket, settings: (presentation, operation))
+    static func finishDirectorySelection(_ selection: Result<URL?, FileAccessFailure>, ticket: UInt64, presentation: String, operation: String) throws -> Bool {
+        let settings = (presentation: presentation, operation: operation)
+        if case .success(let url?) = selection {
+            try selected.choose(url, ticket: ticket, settings: settings)
+            return true
+        }
+        try selected.finishCancelledSelection(ticket: ticket, settings: settings)
+        _ = try selection.get()
+        return false
     }
     static func useDefaultLocation(presentation: String, operation: String) throws {
         try selected.useDefault(settings: (presentation, operation))
@@ -449,6 +456,18 @@ final class NativeBackupLocationSelection: @unchecked Sendable {
         }
         try checkStatus(status)
         return ticket
+    }
+
+    func finishCancelledSelection(ticket: UInt64, settings: SettingsIdentity) throws {
+        guard let state else { throw FileAccessFailure.unavailable }
+        let status = Array(settings.presentation.utf8).withUnsafeBufferPointer { presentation in
+            Array(settings.operation.utf8).withUnsafeBufferPointer { operation in
+                kl_backup_settings_finish_change(
+                    state, ticket, presentation.baseAddress, presentation.count,
+                    operation.baseAddress, operation.count, nil, nil, nil)
+            }
+        }
+        try checkStatus(status)
     }
 
     private func recoverCommittedLocation() throws {

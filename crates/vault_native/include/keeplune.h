@@ -341,7 +341,9 @@ uint32_t kl_backup_settings_receipt(const uint8_t *presentation, size_t length, 
 /* Cancels the exact reservation and releases preference-write admission. */
 uint32_t kl_backup_settings_cancel(void *state, uint64_t ticket,
     const uint8_t *presentation, size_t presentation_len);
-/* After matching the exact settings identity, Rust retires the ticket on success or failure. */
+/* Match the exact settings identity before retiring the ticket. Supply both
+ * callbacks to submit a directory, or neither to finish a cancelled selection.
+ * A cancelled selection does not publish a settings receipt. */
 uint32_t kl_backup_settings_finish_change(void *state, uint64_t ticket,
     const uint8_t *presentation, size_t presentation_len,
     const uint8_t *operation, size_t operation_len,
