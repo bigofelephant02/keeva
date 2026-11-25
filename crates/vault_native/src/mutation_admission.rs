@@ -7,9 +7,7 @@ use vault_application::{
 };
 use vault_domain::CoreError;
 
-#[cfg(windows)]
-use crate::document_entry::windows_save_scope::with_mutation_session;
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 use crate::local::with_mutation_session;
 
 pub(crate) enum Admission<'a> {

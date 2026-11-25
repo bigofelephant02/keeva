@@ -55,13 +55,7 @@ impl Drop for RememberIntent {
 }
 
 fn same_reference(left: &str, right: &str) -> bool {
-    if left == right {
-        return true;
-    }
-    #[cfg(windows)]
-    return crate::document_entry::same_recent_file_reference(left, right);
-    #[cfg(not(windows))]
-    false
+    left == right
 }
 
 #[derive(Clone)]
@@ -120,12 +114,6 @@ pub(crate) fn private_options() -> OpenOptions {
             .mode(0o600)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x00200000;
-        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
-    }
     options
 }
 
@@ -133,14 +121,6 @@ pub(crate) fn require_private_file(file: &File) -> Result<(), Error> {
     let metadata = file.metadata().map_err(|_| Error::Internal)?;
     if !metadata.is_file() {
         return Err(Error::InvalidDatabase);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(Error::InvalidDatabase);
-        }
     }
     #[cfg(unix)]
     {
@@ -170,14 +150,6 @@ fn open_lock(directory: &Path, lock_name: &str) -> Result<File, Error> {
         .map_err(|_| Error::InvalidArgument)?;
     if !metadata.is_dir() {
         return Err(Error::InvalidArgument);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(Error::InvalidArgument);
-        }
     }
     let file = private_options()
         .write(true)
@@ -704,26 +676,6 @@ mod tests {
         assert!(legacy_references(ContentUris, r#"[{"uri":"content://synthetic/a"},{}]"#).is_err());
     }
 
-    #[cfg(windows)]
-    #[test]
-    fn private_index_rejects_a_file_symlink() {
-        let root = tempfile::tempdir().unwrap();
-        let target = root.path().join("synthetic.json");
-        std::fs::write(&target, b"[]").unwrap();
-        assert!(require_private_file(&private_options().open(&target).unwrap()).is_ok());
-
-        let index = root.path().join(INDEX);
-        match std::os::windows::fs::symlink_file(&target, index) {
-            Ok(()) => {}
-            Err(error) if error.raw_os_error() == Some(1314) => {
-                eprintln!("skipped symlink assertion: Windows denied symlink creation");
-                return;
-            }
-            Err(error) => panic!("could not create synthetic file symlink: {error}"),
-        }
-        assert!(matches!(load(root.path()), Err(Error::InvalidDatabase)));
-    }
-
     fn entry(reference: &str, filename: &str) -> Entry {
         Entry {
             reference: reference.into(),
@@ -870,30 +822,6 @@ mod tests {
         let index = load(directory).unwrap().unwrap();
         assert_eq!(index.entries[0].reference, "usable");
         assert!(index.retired.is_empty());
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn reopening_a_windows_vault_merges_legacy_spelling_and_keeps_the_title() {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join("synthetic.kdbx");
-        std::fs::write(&path, b"synthetic recent file").unwrap();
-        let case_alias = root.path().join("SYNTHETIC.KDBX");
-        let alias = if case_alias.exists() {
-            &case_alias
-        } else {
-            &path
-        };
-        let old_reference = alias.to_str().unwrap().replace('\\', "/");
-        assert_ne!(old_reference, path.to_str().unwrap());
-        let mut previous = entry(&old_reference, "SYNTHETIC.KDBX");
-        previous.title = Some("Synthetic title".into());
-        read(root.path(), Some(vec![previous])).unwrap();
-        remember(root.path(), entry(path.to_str().unwrap(), "synthetic.kdbx")).unwrap();
-        let entries = read(root.path(), None).unwrap().unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].reference, path.to_str().unwrap());
-        assert_eq!(entries[0].title.as_deref(), Some("Synthetic title"));
     }
 
     #[test]
@@ -1123,29 +1051,4 @@ mod tests {
         );
     }
 
-    #[cfg(windows)]
-    #[test]
-    fn an_index_reader_without_delete_sharing_does_not_lose_recent_vaults() {
-        use std::os::windows::fs::OpenOptionsExt;
-
-        const FILE_SHARE_READ: u32 = 1;
-        let directory = tempfile::tempdir().unwrap();
-        let root = directory.path();
-        remember(root, entry("original", "Original.kdbx")).unwrap();
-        let path = root.join(INDEX);
-        let before = std::fs::read(&path).unwrap();
-        let reader = OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .open(&path)
-            .unwrap();
-
-        assert!(remember(root, entry("new", "New.kdbx")).is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), before);
-        drop(reader);
-        remember(root, entry("new", "New.kdbx")).unwrap();
-        let entries = read(root, None).unwrap().unwrap();
-        assert_eq!(entries[0].reference, "new");
-        assert_eq!(entries[1].reference, "original");
-    }
 }

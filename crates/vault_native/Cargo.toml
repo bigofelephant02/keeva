@@ -9,8 +9,6 @@ publish.workspace = true
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [features]
-windows-local-write = ["vault_storage/windows-transaction"]
-windows-write-acceptance = ["windows-local-write"]
 # Internal acceptance artifact only; absent from local-product.
 acceptance-storage-probe = ["local-product", "vault_storage/acceptance-probe"]
 # Compatibility ABI for independent synthetic harnesses only.
@@ -45,13 +43,3 @@ workspace = true
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }
-
-[target.'cfg(windows)'.dependencies]
-image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png"] }
-quircs = "0.10.3"
-vault_application = { workspace = true, features = ["local-write"] }
-vault_storage = { path = "../vault_storage", features = ["windows-create"] }
-vault_kdbx = { workspace = true, features = ["local-write"] }
-
-[target.'cfg(windows)'.dev-dependencies]
-vault_storage = { path = "../vault_storage", features = ["windows-transaction-probe"] }

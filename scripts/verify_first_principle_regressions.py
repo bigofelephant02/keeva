@@ -60,14 +60,6 @@ def validate(matrix, root):
             if not isinstance(case, str) or not case.startswith(("R:", "F:")):
                 yield f"{group}.shared: expected a shared Rust or Flutter case"
             phases[f"shared[{index}]"] = case
-        windows = row.get("windows", [])
-        if not isinstance(windows, list):
-            yield f"{group}.windows: expected a list of regressions"
-            windows = []
-        for index, case in enumerate(windows):
-            if not isinstance(case, str) or not case.startswith("W:"):
-                yield f"{group}.windows: expected a Windows Rust case"
-            phases[f"windows[{index}]"] = case
         macos = row.get("macos", [])
         if not isinstance(macos, list):
             yield f"{group}.macos: expected a list of regressions"
@@ -76,8 +68,6 @@ def validate(matrix, root):
             if not isinstance(case, str) or not case.startswith("M:"):
                 yield f"{group}.macos: expected a macOS Rust case"
             phases[f"macos[{index}]"] = case
-        if group in ("open_recent", "save_reopen") and not windows:
-            yield f"{group}: Windows fault regressions are required"
         if group == "quick_unlock" and not macos:
             yield f"{group}: macOS quick unlock backend regressions are required"
         for phase, case in phases.items():
@@ -87,8 +77,8 @@ def validate(matrix, root):
             if phase == "retirement_retry" and case.startswith("-") and case[1:].strip():
                 continue
             kind, _, selector = case.partition(":")
-            if phase in PHASES and kind in ("W", "M"):
-                yield f"{group}.{phase}: place host-only cases in the windows or macos list"
+            if phase in PHASES and kind == "M":
+                yield f"{group}.{phase}: place host-only cases in the macos list"
                 continue
             if kind == "U" and (group, phase) not in UNIX_BASELINE_PHASES:
                 yield f"{group}.{phase}: this baseline phase requires a shared regression"
@@ -102,7 +92,7 @@ def validate(matrix, root):
                     or not source.is_file() or label not in source.read_text(encoding="utf-8")
                 ):
                     yield f"{group}.{phase}: unknown Flutter regression {selector}"
-            elif kind in ("R", "U", "W", "M"):
+            elif kind in ("R", "U", "M"):
                 if selector.rsplit("::", 1)[-1] not in rust_tests:
                     yield f"{group}.{phase}: unknown Rust regression {selector}"
             else:
@@ -112,12 +102,10 @@ def validate(matrix, root):
 def collect(matrix):
     runnable = set()
     for row in matrix.values():
-        for case in [*(row[phase] for phase in PHASES), *row.get("windows", []), *row.get("macos", []), *row.get("shared", [])]:
+        for case in [*(row[phase] for phase in PHASES), *row.get("macos", []), *row.get("shared", [])]:
             if case.startswith(("R:", "F:")):
                 runnable.add(case)
-            elif case.startswith("U:") and os.name == "posix":
-                runnable.add(case)
-            elif case.startswith("W:") and os.name == "nt":
+            elif case.startswith("U:") and sys.platform == "darwin":
                 runnable.add(case)
             elif case.startswith("M:") and sys.platform == "darwin":
                 runnable.add(case)
@@ -165,8 +153,6 @@ def run_cases(cases):
         env = os.environ.copy()
         extra = shlex.split(env.get("KEEPLUNE_CARGO_ARGS", ""))
         features = "vault_native/local-product,vault_application/autofill"
-        if os.name == "nt":
-            features += ",vault_native/windows-local-write"
         result = subprocess.run([
             "cargo", "test", *extra, "--workspace", "--lib", "--locked",
             "--features", features, "--", "--test-threads=1", "--exact",
@@ -202,7 +188,6 @@ def run_cases(cases):
 def report(matrix, runnable, passed):
     for group, row in matrix.items():
         cases = {phase: row[phase] for phase in PHASES}
-        cases.update({f"windows[{i}]": case for i, case in enumerate(row.get("windows", ()))})
         cases.update({f"macos[{i}]": case for i, case in enumerate(row.get("macos", ()))})
         cases.update({f"shared[{i}]": case for i, case in enumerate(row.get("shared", ()))})
         print(f"{group} {row['label']}")

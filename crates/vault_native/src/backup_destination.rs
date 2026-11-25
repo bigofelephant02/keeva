@@ -11,12 +11,12 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 use vault_application::storage::StorageError;
-#[cfg(any(test, feature = "windows-local-write"))]
+#[cfg(test)]
 use vault_application::{
     backup::{BackupKind, workflow::BackupPort},
     save::RecoveryId,
 };
-#[cfg(any(test, feature = "windows-local-write"))]
+#[cfg(test)]
 pub(crate) type BackupAction<'a> = Box<dyn FnOnce() -> Result<(), StorageError> + 'a>;
 /// UI-independent business result; each transport maps this into its own DTO.
 pub(crate) struct Location {
@@ -32,11 +32,11 @@ pub(crate) trait DestinationBackend: Sync {
     fn create_default(&self, path: &Path) -> Result<(), Status>;
     fn pin(&self, path: &Path) -> Result<Self::Directory, StorageError>;
     fn available(&self, path: &Path) -> bool;
-    #[cfg(any(test, feature = "windows-local-write"))]
+    #[cfg(test)]
     fn check(&self, directory: &Self::Directory) -> Result<(), StorageError>;
-    #[cfg(any(test, feature = "windows-local-write"))]
+    #[cfg(test)]
     fn now(&self) -> Result<u64, StorageError>;
-    #[cfg(any(test, feature = "windows-local-write"))]
+    #[cfg(test)]
     fn borrow<'a>(
         &self,
         directory: &'a Self::Directory,
@@ -146,7 +146,7 @@ where
     snapshot(backend, app).map(Some)
 }
 
-#[cfg(any(test, feature = "windows-local-write"))]
+#[cfg(test)]
 pub(crate) fn ensure(
     backend: &impl DestinationBackend,
     app: &Path,

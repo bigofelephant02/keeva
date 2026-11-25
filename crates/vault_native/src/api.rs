@@ -770,9 +770,6 @@ pub fn unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeUnlockError> {
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    let request_editable = request_editable
-        && super::document_entry::windows_source_can_write(host_handle, source_handle);
     let password = zeroize::Zeroizing::new(password);
     super::typed_unlock::attempts::unlock(
         host_handle,
@@ -1443,10 +1440,7 @@ pub fn commit_entry_workspace(
     workspace: BridgeEntryWorkspace,
 ) -> Result<BridgeEntryWorkspaceResult, BridgeSaveError> {
     let workspace = zeroize::Zeroizing::new(workspace);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         let mut entry_id = None;
         let state = run_save_state(request.epoch, || {
@@ -1460,10 +1454,7 @@ pub fn commit_entry_workspace(
             entry_id: entry_id.ok_or(BridgeSaveError::Internal)?,
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, workspace);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1473,35 +1464,20 @@ pub fn discard_staged_attachments(
     request: BridgeSafeSaveRequest,
     tokens: Vec<String>,
 ) -> Result<(), BridgeSaveError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         let code =
             super::guard(|| super::local::discard_staged_attachments_typed(&request, &tokens));
         attachment_discard_receipt(code)
     }
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    {
-        let status = super::guard(|| {
-            super::attachment_stage_store::discard(&request, &tokens, || {
-                super::document_entry::windows_save_scope::validate_attachment_request(&request)
-            })
-        });
-        attachment_discard_receipt(status)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, tokens);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, feature = "windows-local-write")
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 fn attachment_discard_receipt(code: u32) -> Result<(), BridgeSaveError> {
     match code {
         0 => Ok(()),
@@ -1734,22 +1710,13 @@ impl BridgeAttachmentHandoff {
 pub(crate) fn query_save_state(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::local::query_save_state_typed(&request)
         })
     }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        run_save_state(request.epoch, || {
-            super::document_entry::windows_save_scope::query_save_state(&request)
-        })
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1872,10 +1839,7 @@ pub fn change_master_password(
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
     let new_password = zeroize::Zeroizing::new(new_password);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::mutation_admission::change_master_password(
@@ -1886,10 +1850,7 @@ pub fn change_master_password(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, new_password, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -1903,10 +1864,7 @@ pub fn safe_save(
     policy: BridgeSafeSavePolicy,
     expected_revision: u64,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             let owner = crate::hosts().get(request.host_handle)?;
@@ -1915,32 +1873,22 @@ pub fn safe_save(
                 epoch: request.epoch,
             };
             crate::safe_save_flow::require_no_source_conflict(&owner, token)?;
-            #[cfg(unix)]
+            #[cfg(target_os = "macos")]
             let result = super::local::safe_save_typed(&request, &policy, expected_revision);
-            #[cfg(windows)]
-            let result = super::document_entry::windows_save_scope::save_from_request(
-                &request, &policy, expected_revision,
-            );
             if matches!(result, Err(super::Status::ExternalModification)) {
                 let _ = owner.record_save_conflict(token);
             }
             result
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, policy, expected_revision);
         Err(BridgeSaveError::UnsupportedFormat)
     }
 }
 
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn run_save_state(
     epoch: u64,
     action: impl FnOnce() -> Result<vault_application::save::SaveStatus, super::Status>,
@@ -2051,10 +1999,7 @@ pub fn recycle_notice_can_undo(
         && matches!(history.undo_kind, Some(BridgeStructuralActionKind::EntryTrash))
 }
 
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 fn structural_history_blocked(
     state: &vault_application::save::StructuralHistoryState,
 ) -> BridgeStructuralHistoryBlocked {
@@ -2073,18 +2018,12 @@ fn structural_history_blocked(
 pub(crate) fn query_structural_history(
     request: BridgeSafeSaveRequest,
 ) -> Result<BridgeStructuralHistory, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         let mut output = None;
         let code = super::guard(|| {
-            #[cfg(unix)]
+            #[cfg(target_os = "macos")]
             let state = super::local::query_structural_history_typed(&request)?;
-            #[cfg(windows)]
-            let state =
-                super::document_entry::windows_save_scope::query_structural_history(&request)?;
             use vault_domain::structural_undo::StructuralActionKind as Kind;
             let project = |kind| match kind {
                 Kind::EntryMove => BridgeStructuralActionKind::EntryMove,
@@ -2123,10 +2062,7 @@ pub(crate) fn query_structural_history(
             Err(save_error_from_code(code))
         }
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = request;
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2150,10 +2086,7 @@ pub(crate) fn execute_structural_history(
     {
         return Err(BridgeSaveError::StaleEpoch);
     }
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::mutation_admission::execute_structural_history(
@@ -2166,10 +2099,7 @@ pub(crate) fn execute_structural_history(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected, direction, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2305,10 +2235,7 @@ pub fn mutate_entries(
     operations: Vec<BridgeEntryMutation>,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_entries_typed(
@@ -2319,10 +2246,7 @@ pub fn mutate_entries(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, operations, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2471,10 +2395,7 @@ pub fn mutate_group(
     mutation: BridgeGroupMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_group_typed(
@@ -2485,10 +2406,7 @@ pub fn mutate_group(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2501,10 +2419,7 @@ pub(crate) fn mutate_metadata(
     mutation: BridgeVaultMetadataMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_metadata_typed(
@@ -2515,10 +2430,7 @@ pub(crate) fn mutate_metadata(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2531,10 +2443,7 @@ pub fn mutate_entry_content(
     mutation: BridgeEntryContentMutation,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::mutate_entry_content_typed(
@@ -2545,10 +2454,7 @@ pub fn mutate_entry_content(
             )
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, mutation, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -2560,19 +2466,13 @@ pub(crate) fn empty_recycle_bin(
     expected_revision: u64,
     policy: BridgeSafeSavePolicy,
 ) -> Result<BridgeSaveState, BridgeSaveError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         run_save_state(request.epoch, || {
             super::typed_mutations::empty_recycle_bin_typed(&request, expected_revision, &policy)
         })
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, expected_revision, policy);
         Err(BridgeSaveError::UnsupportedFormat)
@@ -5396,10 +5296,7 @@ pub enum BridgeRecoveryUnlockError {
     CommitUncertain,
     Internal,
 }
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn recovery_unlock_error(s: super::Status) -> BridgeRecoveryUnlockError {
     use super::Status;
     match s {
@@ -5438,24 +5335,11 @@ pub fn restore_vault(
     password: String,
 ) -> Result<BridgeRecoveryUnlock, BridgeRecoveryUnlockError> {
     let password = zeroize::Zeroizing::new(password);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::restore_vault_typed(host_handle, source_handle, registration, &password)
     }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        super::document_entry::windows_save_scope::restore_from_request(
-            host_handle,
-            source_handle,
-            registration,
-            &password,
-        )
-        .map_err(recovery_unlock_error)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, registration, password);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -5468,24 +5352,11 @@ pub(crate) fn abandon_recovery_unlock(
     epoch: u64,
     writer: u64,
 ) -> Result<(), BridgeRecoveryUnlockError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::abandon_recovery_unlock_typed(host_handle, session_handle, epoch, writer)
     }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        super::document_entry::windows_save_scope::abandon_restore(
-            host_handle,
-            session_handle,
-            epoch,
-            writer,
-        )
-        .map_err(recovery_unlock_error)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, session_handle, epoch, writer);
         Err(BridgeRecoveryUnlockError::UnsupportedFormat)
@@ -5519,15 +5390,11 @@ pub(crate) fn cleanup_saved_recovery(
     source_handle: u64,
     registration: u64,
 ) -> Result<BridgeRecoveryCleanupResult, BridgeRecoveryCleanupError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::cleanup_saved_recovery_typed(host_handle, source_handle, registration)
     }
-    #[cfg(windows)]
-    {
-        super::windows_recovery::cleanup(host_handle, source_handle, registration)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, registration);
         Err(BridgeRecoveryCleanupError::InvalidHandle)
@@ -5579,19 +5446,7 @@ pub(crate) fn export_entry_attachment(
     attachment_name: String,
     expected_revision: u64,
 ) -> Result<BridgeAttachmentExportResult, BridgeAttachmentExportError> {
-    #[cfg(windows)]
-    {
-        super::windows_attachment::export(
-            host_handle,
-            session_handle,
-            epoch,
-            registration,
-            &entry_id,
-            &attachment_name,
-            expected_revision,
-        )
-    }
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::export_entry_attachment_typed(
             host_handle,
@@ -5603,7 +5458,7 @@ pub(crate) fn export_entry_attachment(
             expected_revision,
         )
     }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (
             host_handle,
@@ -5648,10 +5503,7 @@ pub struct BridgeEditingAuthorization {
     pub source_epoch: u64,
     pub reused_writer: bool,
 }
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, feature = "windows-local-write")
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn editing_authorization_error(e: super::Status) -> BridgeEditingAuthorizationError {
     use super::Status;
     match e {
@@ -5683,7 +5535,7 @@ pub(crate) fn authorize_vault_editing(
     previous_writer: Option<u64>,
     previous_authority: Option<u64>,
 ) -> Result<BridgeEditingAuthorization, BridgeEditingAuthorizationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::authorize_vault_editing_typed(
             host_handle,
@@ -5696,33 +5548,7 @@ pub(crate) fn authorize_vault_editing(
             previous_authority,
         )
     }
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    {
-        if !cfg!(feature = "windows-write-acceptance") {
-            return Err(BridgeEditingAuthorizationError::StorageUnavailable);
-        }
-        let previous = match (previous_writer, previous_authority) {
-            (Some(writer), Some(authority)) => Some((writer, authority)),
-            (None, None) => None,
-            _ => return Err(BridgeEditingAuthorizationError::InvalidArgument),
-        };
-        super::document_entry::windows_save_scope::authorize_editing(
-            host_handle,
-            source_handle,
-            registration,
-            vault_application::SessionToken {
-                handle: session_handle,
-                epoch,
-            },
-            expected_revision,
-            previous,
-        )
-        .map_err(editing_authorization_error)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (
             host_handle,
@@ -5734,9 +5560,6 @@ pub(crate) fn authorize_vault_editing(
             previous_writer,
             previous_authority,
         );
-        #[cfg(windows)]
-        return Err(BridgeEditingAuthorizationError::StorageUnavailable);
-        #[cfg(not(windows))]
         Err(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
@@ -5749,7 +5572,7 @@ pub(crate) fn confirm_editing_authorization(
     writer: u64,
     authority: u64,
 ) -> Result<(), BridgeEditingAuthorizationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::confirm_editing_authorization_typed(
             host_handle,
@@ -5761,27 +5584,7 @@ pub(crate) fn confirm_editing_authorization(
             authority,
         )
     }
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    {
-        super::document_entry::windows_save_scope::confirm_editing(
-            host_handle,
-            source_handle,
-            registration,
-            vault_application::SessionToken {
-                handle: session_handle,
-                epoch,
-            },
-            writer,
-            authority,
-            false,
-        )
-        .map(|_| ())
-        .map_err(editing_authorization_error)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (
             host_handle,
@@ -5803,7 +5606,7 @@ pub(crate) fn abandon_editing_authorization(
     authority: u64,
     reused_writer: bool,
 ) -> Result<(), BridgeEditingAuthorizationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::abandon_editing_authorization_typed(
             host_handle,
@@ -5814,24 +5617,7 @@ pub(crate) fn abandon_editing_authorization(
             reused_writer,
         )
     }
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    {
-        super::document_entry::windows_save_scope::abandon_editing(
-            host_handle,
-            vault_application::SessionToken {
-                handle: session_handle,
-                epoch,
-            },
-            writer,
-            authority,
-            reused_writer,
-        )
-        .map_err(editing_authorization_error)
-    }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (
             host_handle,
@@ -6160,15 +5946,11 @@ pub(crate) fn query_recovery_state(
     source_handle: u64,
     registration: u64,
 ) -> Result<BridgeRecoveryState, BridgeRecoveryStateError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::query_recovery_state_typed(host_handle, source_handle, registration)
     }
-    #[cfg(windows)]
-    {
-        super::windows_recovery::query(host_handle, source_handle, registration)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, registration);
         Err(BridgeRecoveryStateError::InvalidHandle)
@@ -6208,15 +5990,11 @@ pub fn prepare_vault_creation(
     password: String,
 ) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
     let password = zeroize::Zeroizing::new(password);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::vault_creation::prepare(host_handle, registration, &title, &password)
     }
-    #[cfg(windows)]
-    {
-        super::windows_creation::prepare(host_handle, registration, &title, &password)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, registration, title, password);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -6226,15 +6004,11 @@ pub(crate) fn query_vault_creation(
     host_handle: u64,
     registration: u64,
 ) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::vault_creation::query(host_handle, registration)
     }
-    #[cfg(windows)]
-    {
-        super::windows_creation::query(host_handle, registration)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, registration);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -6246,15 +6020,11 @@ pub fn run_vault_creation(
     registration: u64,
     reconcile: bool,
 ) -> Result<BridgeVaultCreationReceipt, BridgeVaultCreationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::vault_creation::run(host_handle, request, registration, reconcile)
     }
-    #[cfg(windows)]
-    {
-        super::windows_creation::run(host_handle, request, registration, reconcile)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, request, registration, reconcile);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -6264,15 +6034,11 @@ pub(crate) fn cancel_vault_creation(
     host_handle: u64,
     request: u64,
 ) -> Result<(), BridgeVaultCreationError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::local::vault_creation::cancel(host_handle, request)
     }
-    #[cfg(windows)]
-    {
-        super::windows_creation::cancel(host_handle, request)
-    }
-    #[cfg(not(any(windows, all(unix, feature = "local-product"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, request);
         Err(BridgeVaultCreationError::InvalidHandle)
@@ -6311,17 +6077,11 @@ pub fn query_vault_quick_unlock(
     session_handle: Option<u64>,
     epoch: Option<u64>,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::typed_quick::query(host_handle, source_handle, session_handle, epoch)
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, session_handle, epoch);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -6338,10 +6098,7 @@ pub fn configure_vault_quick_unlock(
     authenticator_available: bool,
     presentation: Option<String>,
 ) -> Result<BridgeQuickUnlockState, BridgeQuickUnlockError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         use BridgeQuickUnlockError as Error;
         let query = || {
@@ -6387,10 +6144,7 @@ pub fn configure_vault_quick_unlock(
             _ => Err(failure),
         }
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (
             host_handle,
@@ -6412,17 +6166,11 @@ pub fn cancel_vault_quick_unlock(
     source_handle: u64,
     operation: u64,
 ) -> Result<(), BridgeQuickUnlockError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::typed_quick::cancel(host_handle, source_handle, operation)
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, operation);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -6434,10 +6182,7 @@ pub fn quick_unlock_vault(
     request_editable: bool,
     unlock_attempt: u64,
 ) -> Result<BridgeVaultUnlock, BridgeQuickUnlockError> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         super::typed_quick::authenticate(
             host_handle,
@@ -6446,10 +6191,7 @@ pub fn quick_unlock_vault(
             unlock_attempt,
         )
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (host_handle, source_handle, request_editable, unlock_attempt);
         Err(BridgeQuickUnlockError::Unavailable)
@@ -6963,10 +6705,7 @@ pub async fn read_structural_history_scoped(
     }
     let history = result?;
     cleanup?;
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         // Scope release may outlive a save or a change to the undo cursor.
         let refreshed = super::hosts()
@@ -9171,67 +8910,22 @@ pub async fn complete_created_source_handoff(
     super::creation_flow::complete_handoff(&selection, adopt, close, unlock, retained, selected).await
 }
 
-/// Presentation metadata only; the selected reference and active leases remain
-/// in Rust. Calling an unassembled platform capability fails explicitly.
+/// Compatibility entry for the generated bridge.
 pub fn read_windows_backup_location(
     directory: String,
 ) -> Result<BridgeBackupLocation, BridgeReadError> {
-    #[cfg(windows)]
-    {
-        super::windows_backup_port::snapshot(std::path::Path::new(&directory))
-            .map(Into::into)
-            .map_err(backup_location_error)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = directory;
-        Err(BridgeReadError::StorageUnavailable)
-    }
+    // TODO(Windows): Assemble a backup-directory access port.
+    let _ = directory;
+    Err(BridgeReadError::StorageUnavailable)
 }
-/// Rust holds the change reservation across the OS picker and confirms the
-/// durable reference before publishing the new generation. Cancellation drops
-/// only this request's reservation; no save is submitted by this operation.
+
+/// Compatibility entry for the generated bridge.
 pub async fn change_windows_backup_location(
     directory: String,
     use_default: bool,
     choose: impl Fn() -> DartFnFuture<Option<String>>,
 ) -> Result<Option<BridgeBackupLocation>, BridgeReadError> {
-    #[cfg(windows)]
-    {
-        super::windows_backup_port::select(std::path::Path::new(&directory), use_default, choose)
-            .await
-            .map(|value| value.map(Into::into))
-            .map_err(backup_location_error)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (directory, use_default, choose);
-        Err(BridgeReadError::StorageUnavailable)
-    }
-}
-#[cfg(windows)]
-fn backup_location_error(error: super::Status) -> BridgeReadError {
-    use super::Status;
-    match error {
-        Status::InvalidArgument => BridgeReadError::InvalidArgument,
-        Status::Conflict => BridgeReadError::Conflict,
-        Status::StaleEpoch => BridgeReadError::StaleEpoch,
-        Status::NotFound => BridgeReadError::NotFound,
-        Status::ResourceLimit => BridgeReadError::ResourceLimit,
-        Status::CommitUncertain => BridgeReadError::CommitUncertain,
-        Status::StorageUnavailable => BridgeReadError::StorageUnavailable,
-        _ => BridgeReadError::Internal,
-    }
-}
-
-#[cfg(windows)]
-impl From<super::backup_destination::Location> for BridgeBackupLocation {
-    fn from(value: super::backup_destination::Location) -> Self {
-        Self {
-            is_default: value.is_default,
-            path: value.path,
-            available: value.available,
-            can_change: value.can_change,
-        }
-    }
+    // TODO(Windows): Supply the OS selection and directory reference to the shared flow.
+    let _ = (directory, use_default, choose);
+    Err(BridgeReadError::StorageUnavailable)
 }

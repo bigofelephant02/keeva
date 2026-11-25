@@ -65,7 +65,7 @@ struct Departure {
 static PENDING_RETIREMENTS: Mutex<BTreeMap<u64, Departure>> = Mutex::new(BTreeMap::new());
 
 pub(crate) fn forget_host(host: u64) {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::scoped_source_handoff::confirm_session_withdrawal(host);
     PENDING_RETIREMENTS
         .lock()
@@ -172,7 +172,7 @@ fn retire_source(
         *entry = attempt;
     }
     drop(pending);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     if failure == 0 && native {
         crate::scoped_source_handoff::confirm_session_withdrawal(host);
     }
@@ -260,12 +260,6 @@ pub unsafe extern "C" fn kl_close_startup_window(
 ) -> u32 {
     if conflict_exit || workspace_presented || has_source_or_candidate {
         return Status::InvalidArgument as u32;
-    }
-    #[cfg(windows)]
-    match crate::hosts().handles() {
-        Ok(handles) if handles.is_empty() => {}
-        Ok(_) => return Status::InvalidArgument as u32,
-        Err(error) => return Status::from(error) as u32,
     }
     let mut notify = false;
     unsafe {

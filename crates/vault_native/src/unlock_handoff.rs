@@ -193,9 +193,9 @@ where
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 type WriterWitness = vault_application::editing_authorization::EditingAuthorizationWitness;
-#[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+#[cfg(not(all(target_os = "macos", feature = "local-product")))]
 type WriterWitness = ();
 
 enum UnlockProof {
@@ -220,11 +220,11 @@ impl UnlockProof {
     }
 }
 
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 fn check_writer_witness(host: &CoreHost, witness: WriterWitness) -> Result<(), BridgeReadError> {
     host.check_editing_authorization_live(witness).map_err(|_| BridgeReadError::StaleEpoch)
 }
-#[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+#[cfg(not(all(target_os = "macos", feature = "local-product")))]
 fn check_writer_witness(_: &CoreHost, _: WriterWitness) -> Result<(), BridgeReadError> {
     Err(BridgeReadError::UnsupportedFormat)
 }
@@ -232,12 +232,10 @@ fn check_writer_witness(_: &CoreHost, _: WriterWitness) -> Result<(), BridgeRead
 fn ordinary_writer_witness(
     fence: &SourceFence, token: SessionToken, value: &BridgeEditingAuthorization,
 ) -> Result<WriterWitness, BridgeReadError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     let binding = crate::local::binding_for_writer(fence.owner, value.writer)
         .map_err(|_| BridgeReadError::StaleEpoch)?;
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    let binding = value.writer;
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         if value.source_epoch != fence.epoch {
             return Err(BridgeReadError::StaleEpoch);
@@ -249,7 +247,7 @@ fn ordinary_writer_witness(
         check_writer_witness(&fence.host, witness)?;
         Ok(witness)
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (fence, token, value);
         Err(BridgeReadError::UnsupportedFormat)
@@ -525,7 +523,7 @@ where
         } else {
             None
         };
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         if let Some(recovery) = authentication.recovery.as_ref() {
             crate::local::check_recovery_typed(recovery).map_err(|_| BridgeReadError::StaleEpoch)?;
         }
@@ -871,16 +869,11 @@ where
 }
 
 pub(crate) fn claim_recovery(value: &BridgeRecoveryUnlock) -> Result<WriterWitness, BridgeReadError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         crate::local::claim_recovery_typed(value).map_err(|_| BridgeReadError::StaleEpoch)
     }
-    #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-    {
-        crate::document_entry::windows_save_scope::claim_restore(value)
-            .map_err(|_| BridgeReadError::StaleEpoch)
-    }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write")))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = value;
         Err(BridgeReadError::UnsupportedFormat)
@@ -893,26 +886,10 @@ fn claim_editing(
     impl FnOnce(&vault_application::CoreHost) -> Result<(), BridgeEditingAuthorizationError>,
     BridgeEditingAuthorizationError,
 > {
-    use BridgeEditingAuthorizationError as Error;
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     let witness = crate::local::claim_editing_authorization_typed(value)
         .map_err(editing_authorization_error)?;
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    let witness = crate::document_entry::windows_save_scope::confirm_editing(
-        value.host,
-        value.source,
-        value.registration,
-        vault_application::SessionToken {
-            handle: value.session_handle,
-            epoch: value.epoch,
-        },
-        value.writer,
-        value.authority,
-        true,
-    )
-    .map_err(editing_authorization_error)?
-    .ok_or(Error::StaleEpoch)?;
-    #[cfg(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write")))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         Ok(move |host: &vault_application::CoreHost| {
             host.check_editing_authorization_live(witness)
@@ -920,11 +897,11 @@ fn claim_editing(
                 .map_err(editing_authorization_error)
         })
     }
-    #[cfg(not(any(all(unix, feature = "local-product"), all(windows, feature = "windows-local-write"))))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = value;
-        type Check = fn(&vault_application::CoreHost) -> Result<(), Error>;
-        Err::<Check, _>(Error::UnsupportedFormat)
+        type Check = fn(&vault_application::CoreHost) -> Result<(), BridgeEditingAuthorizationError>;
+        Err::<Check, _>(BridgeEditingAuthorizationError::UnsupportedFormat)
     }
 }
 

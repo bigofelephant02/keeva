@@ -17,8 +17,6 @@ pub struct NamespaceMutation<'a> {
 enum MutationKind<'a> {
     Rename(&'a str, &'a str),
     Link(&'a str, &'a str),
-    #[cfg(target_os = "android")]
-    RenameNew(&'a str, &'a str),
     Remove(&'a str),
     #[cfg(feature = "quick-unlock-store")]
     Enrollment {
@@ -59,7 +57,7 @@ fn enrollment_rename_new(
     to: &str,
     create_only: bool,
 ) -> io::Result<()> {
-    #[cfg(any(target_os = "linux", target_os = "android", target_os = "redox"))]
+    #[cfg(any(target_os = "linux", target_os = "redox"))]
     {
         fs::renameat_with(
             directory,
@@ -74,7 +72,7 @@ fn enrollment_rename_new(
         )
         .map_err(Into::into)
     }
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "redox")))]
+    #[cfg(not(any(target_os = "linux", target_os = "redox")))]
     {
         let _ = (directory, from, to, create_only);
         Err(io::Error::from(io::ErrorKind::Unsupported))
@@ -89,14 +87,6 @@ impl NamespaceMutation<'_> {
             MutationKind::Link(from, to) => {
                 fs::linkat(self.directory, from, self.directory, to, AtFlags::empty())
             }
-            #[cfg(target_os = "android")]
-            MutationKind::RenameNew(from, to) => fs::renameat_with(
-                self.directory,
-                from,
-                self.directory,
-                to,
-                fs::RenameFlags::NOREPLACE,
-            ),
             MutationKind::Remove(name) => fs::unlinkat(self.directory, name, AtFlags::empty()),
             #[cfg(feature = "quick-unlock-store")]
             MutationKind::Enrollment {
@@ -156,9 +146,6 @@ pub(crate) fn backup_publish_new<'a>(
 ) -> NamespaceMutation<'a> {
     NamespaceMutation {
         directory,
-        #[cfg(target_os = "android")]
-        operation: MutationKind::RenameNew(from, to),
-        #[cfg(not(target_os = "android"))]
         operation: MutationKind::Link(from, to),
     }
 }

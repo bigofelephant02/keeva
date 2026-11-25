@@ -12,18 +12,7 @@ pub mod authorized;
 pub mod backup;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod creation;
-#[cfg(all(windows, feature = "windows-create"))]
-pub mod windows_attachment;
-#[cfg(all(windows, feature = "windows-create"))]
-pub mod windows_creation;
-#[cfg(all(windows, feature = "windows-create"))]
-mod windows_file;
-#[cfg(all(windows, feature = "windows-create"))]
-pub use windows_file::is_windows_file_component;
-#[cfg(any(
-    all(unix, feature = "quick-unlock-store"),
-    all(windows, feature = "windows-transaction")
-))]
+#[cfg(all(unix, feature = "quick-unlock-store"))]
 pub mod enrollment_proofs;
 #[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod fd_directory;
@@ -31,23 +20,11 @@ mod fd_directory;
 pub mod quick_unlock;
 #[cfg(all(unix, feature = "recovery-store"))]
 pub mod recovery;
-#[cfg(any(
-    all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")),
-    all(windows, feature = "windows-transaction")
-))]
+#[cfg(all(unix, any(feature = "dev-fixtures", feature = "authorized-storage")))]
 mod transaction;
-
-#[cfg(all(windows, feature = "windows-transaction"))]
-pub mod windows_transaction;
 
 #[cfg(all(unix, feature = "dev-fixtures"))]
 pub mod fd_fixture;
 
 #[cfg(all(unix, feature = "acceptance-probe"))]
 pub mod acceptance_probe;
-
-#[cfg(all(windows, feature = "windows-create"))]
-pub mod windows_backup;
-
-#[cfg(all(windows, feature = "windows-create"))]
-pub mod windows_recovery;

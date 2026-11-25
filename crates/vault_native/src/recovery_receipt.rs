@@ -86,7 +86,7 @@ impl<P> Pending<P> {
         })
     }
 
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     pub(crate) fn check(
         &self,
         host: &CoreHost,
@@ -153,7 +153,7 @@ impl<P> Editing<P> {
         })))
     }
 
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     pub(crate) fn prepare(&self, platform: P, check: impl FnOnce() -> Result<(), Status>) -> Result<(), Status> {
         let mut slot = self.0.lock().map_err(|_| Status::Internal)?;
         check()?;

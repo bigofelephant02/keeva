@@ -94,10 +94,7 @@ fn real_password_and_explicit_empty_password_share_host_and_readonly_boundary() 
             assert_eq!(
                 result.editable,
                 editable
-                    && cfg!(any(
-                        all(unix, feature = "local-product"),
-                        all(windows, feature = "windows-local-write")
-                    ))
+                    && cfg!(all(target_os = "macos", feature = "local-product"))
             );
             assert!(
                 f.host
@@ -342,10 +339,7 @@ fn unlock_attempt_success_lost_reply_and_readonly_no_grant_are_owned_until_claim
         assert_eq!(
             value.editable,
             editable
-                && cfg!(any(
-                    all(unix, feature = "local-product"),
-                    all(windows, feature = "windows-local-write")
-                ))
+                && cfg!(all(target_os = "macos", feature = "local-product"))
         );
         assert_eq!(f.host.host_snapshot().unwrap().sessions.len(), 1);
         assert_eq!(

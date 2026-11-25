@@ -1,4 +1,4 @@
-# V1 functional baseline. R = shared Rust, U = Unix Rust, M = macOS Rust, W = Windows Rust, F = Flutter.
+# V1 functional baseline. R = shared Rust, U = macOS local-product Rust, M = macOS Rust, F = Flutter.
 # Use an explicit reason for an inapplicable cleanup branch.
 
 [open_recent]
@@ -32,11 +32,6 @@ shared = [
     "R:document_source_handoff::tests::cancelled_adoption_withdraws_its_host_before_or_during_presentation",
     "R:api::tests::revoked_reload_does_not_publish_adoption_or_retire_its_transferred_reference",
     "F:platform/vault_open_flow_test.dart#a failed reload after revocation does not report an obsolete error",
-]
-windows = [
-    "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
-    "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
-    "W:document_entry::windows_publication_never_overwrites_a_file_created_in_the_rename_gap",
 ]
 
 [create]
@@ -278,11 +273,6 @@ shared = [
     "F:editing_test.dart#save conflict requests exit without another write or discard",
     "F:editing_test.dart#locking a conflict dialog cannot later reload or copy",
 ]
-windows = [
-    "W:document_entry::windows_shared_transaction_detects_replacement_and_publishes",
-    "W:document_entry::windows_transaction_preserves_an_external_write_after_the_final_read",
-    "W:document_entry::windows_publication_never_overwrites_a_file_created_in_the_rename_gap",
-]
 
 [backup_recovery]
 label = "备份、备份位置和保存接续"
@@ -316,10 +306,6 @@ macos = [
     "M:backup_location::tests::a_failed_reselection_cannot_confirm_preexisting_bytes_without_sync",
     "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_document_recovery_reopens_after_save_acknowledgement_is_lost",
     "M:local::platform_save_port::structural_history_export_tests::restore_unlock_tests::typed_recovery_claim_is_exact_one_shot_and_late_scope_close_keeps_transferred_session",
-]
-windows = [
-    "W:windows_backup_port::tests::selected_destination_is_shared_by_settings_and_active_save_leases",
-    "W:windows_backup_port::tests::cancelled_or_failed_selection_keeps_the_exact_previous_reference",
 ]
 
 [generator_totp]

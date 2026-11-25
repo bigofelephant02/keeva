@@ -381,7 +381,7 @@ mod tests {
         close_document_host(previous).unwrap();
     }
 
-    #[cfg(any(unix, windows))]
+    #[cfg(target_os = "macos")]
     #[test]
     fn cancelled_adoption_withdraws_its_host_before_or_during_presentation() {
         let directory = tempfile::tempdir().unwrap();
@@ -460,7 +460,6 @@ impl SelectionIntents {
             && self.recent_removals == 0
     }
 }
-
 
 /// Owns the lock receipt until every requested withdrawal has returned.
 /// A new selection or a newer lock fences all earlier replies.

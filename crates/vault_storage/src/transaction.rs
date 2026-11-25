@@ -40,21 +40,9 @@ pub(crate) struct Stamp {
     pub(crate) hash: Hash,
     pub(crate) dev: u64,
     pub(crate) inode: u64,
-    #[cfg(windows)]
-    pub(crate) file_id: [u8; 16],
     pub(crate) len: u64,
     pub(crate) modified: (i64, i64),
     pub(crate) changed: (i64, i64),
-}
-
-#[cfg(all(windows, feature = "windows-transaction"))]
-impl Stamp {
-    fn file_identity(&self) -> [u8; 24] {
-        let mut bytes = [0; 24];
-        bytes[..8].copy_from_slice(&self.dev.to_le_bytes());
-        bytes[8..].copy_from_slice(&self.file_id);
-        bytes
-    }
 }
 
 pub(crate) struct Loaded {
@@ -132,11 +120,6 @@ impl Intent {
     }
 }
 
-#[cfg(all(windows, feature = "windows-transaction"))]
-pub(crate) fn windows_intent_matches(bytes: &[u8], scope: Option<Hash>) -> bool {
-    Intent::decode(bytes).is_ok_and(|intent| intent.scope == scope)
-}
-
 pub(crate) type ObservationBook = Mutex<BTreeMap<String, (StorageVersion, Stamp)>>;
 
 pub(crate) trait Directory: Send + Sync {
@@ -163,15 +146,6 @@ pub(crate) trait Directory: Send + Sync {
     /// Publish without replacement. May consume the staged source; cleanup is idempotent.
     fn publish_new(&self, from: &Self::Location, to: &Self::Location) -> io::Result<()> {
         self.link(from, to)
-    }
-    #[cfg(all(windows, feature = "windows-transaction"))]
-    fn restore_observed(
-        &self,
-        _from: &Self::Location,
-        _to: &Self::Location,
-        _observed: &Stamp,
-    ) -> Result<(), StorageError> {
-        Err(StorageError::Unavailable)
     }
     fn remove(&self, path: &Self::Location) -> Result<(), StorageError>;
     fn sync(&self) -> Result<(), StorageError>;
@@ -259,13 +233,7 @@ impl<D: Directory> Transaction<D> {
     }
 
     /// Hook is fixture-only: tests inject errors or terminate the child at exact stages.
-    #[cfg(any(
-        all(
-            unix,
-            any(test, feature = "dev-fixtures", feature = "acceptance-probe")
-        ),
-        all(windows, feature = "windows-transaction-probe")
-    ))]
+    #[cfg(all(unix, any(test, feature = "dev-fixtures", feature = "acceptance-probe")))]
     pub fn commit_with_hook(
         &self,
         name: &str,
@@ -375,9 +343,6 @@ impl<D: Directory> Transaction<D> {
             scope: paths.scope,
             old: current.as_ref().map(|file| file.stamp.hash),
             new: Sha256::digest(bytes).into(),
-            #[cfg(all(windows, feature = "windows-transaction"))]
-            old_file_identity: expected_stamp.as_ref().map(Stamp::file_identity),
-            #[cfg(not(all(windows, feature = "windows-transaction")))]
             old_file_identity: None,
         };
         self.directory
@@ -473,10 +438,7 @@ impl<D: Directory> Transaction<D> {
 
     /// Reconcile scratch files for an authenticated, still-present original.
     /// The storage observation also fences replacements with identical bytes.
-    #[cfg(any(
-        all(unix, feature = "authorized-storage"),
-        all(windows, feature = "windows-transaction")
-    ))]
+    #[cfg(all(unix, feature = "authorized-storage"))]
     pub(crate) fn settle_observed(
         &self,
         name: &str,
@@ -510,59 +472,6 @@ impl<D: Directory> Transaction<D> {
         self.cleanup(&paths)
     }
 
-    /// Repair just the name displaced by an interrupted Win32 publication.
-    /// Keep the intent for the ordinary authenticated recovery to reconcile.
-    #[cfg(all(windows, feature = "windows-transaction"))]
-    pub(crate) fn restore_displaced_name(&self, name: &str) -> Result<(), StorageError> {
-        let paths = self.directory.paths(name)?;
-        if !self.directory.exists(&paths.intent)? {
-            return Err(StorageError::NotFound);
-        }
-        let _lock = self.directory.lock(&paths.lock)?;
-        if self.directory.exists(&paths.target)? {
-            return Ok(());
-        }
-        let journal = self
-            .directory
-            .load(&paths.intent, JOURNAL_BYTES)?
-            .ok_or(StorageError::RecoveryRequired)?;
-        let intent = Intent::decode(&journal.bytes)?;
-        if intent.scope != paths.scope {
-            return Err(StorageError::Conflict);
-        }
-        let old = intent.old.ok_or(StorageError::NotFound)?;
-        let identity = intent
-            .old_file_identity
-            .ok_or(StorageError::RecoveryRequired)?;
-        let candidate = self
-            .directory
-            .load(&paths.new, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp)
-            .ok_or(StorageError::RecoveryRequired)?;
-        if candidate.hash != intent.new {
-            return Err(StorageError::Conflict);
-        }
-        let displaced = self
-            .directory
-            .load(&paths.restore, MAX_SNAPSHOT_BYTES)?
-            .map(|file| file.stamp)
-            .ok_or(StorageError::RecoveryRequired)?;
-        // The intent is durable before the first rename. Only the exact old
-        // file at the displacement name proves that publication passed it.
-        if displaced.file_identity() != identity || displaced.hash != old {
-            return Err(StorageError::Conflict);
-        }
-        let backup = self
-            .directory
-            .load(&paths.backup, MAX_SNAPSHOT_BYTES)?
-            .ok_or(StorageError::RecoveryRequired)?;
-        if backup.stamp.hash != old {
-            return Err(StorageError::Conflict);
-        }
-        self.directory
-            .restore_observed(&paths.restore, &paths.target, &displaced)?;
-        self.directory.sync().map_err(uncertain)
-    }
     /// Reconcile only this create-only candidate. Validate before cleanup or
     /// namespace recovery; a foreign replace transaction must remain untouched.
     #[cfg(all(unix, feature = "authorized-storage"))]
@@ -800,24 +709,6 @@ impl Paths<String> {
             lock: format!(".{name}.lock"),
         })
     }
-    #[cfg(all(windows, feature = "windows-transaction"))]
-    pub(crate) fn windows(name: &str) -> Result<Self, StorageError> {
-        let mut paths = Self::authorized(name)?;
-        let key: String = paths
-            .scope
-            .unwrap()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        let prefix = format!(".keeplune-transaction-{key}");
-        paths.new = format!("{prefix}.new");
-        paths.backup_new = format!("{prefix}.backup-new");
-        paths.intent = format!("{prefix}.intent");
-        paths.intent_new = format!("{prefix}.intent-new");
-        paths.restore = format!("{prefix}.restore");
-        // Keep the same directory lock for legacy/raw file aliases.
-        Ok(paths)
-    }
     #[cfg(feature = "authorized-storage")]
     pub(crate) fn authorized(name: &str) -> Result<Self, StorageError> {
         if name.is_empty()
@@ -844,10 +735,7 @@ impl Paths<String> {
         })
     }
 }
-#[cfg(any(
-    feature = "dev-fixtures",
-    all(windows, feature = "windows-transaction")
-))]
+#[cfg(feature = "dev-fixtures")]
 impl<P> Paths<P> {
     pub(crate) fn map<Q>(self, mut convert: impl FnMut(P) -> Q) -> Paths<Q> {
         Paths {

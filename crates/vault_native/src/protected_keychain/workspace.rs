@@ -1,10 +1,8 @@
 //! Binds private enrollment metadata ports to a Core source and its lifecycle.
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod unix;
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub use unix::{kl_quick_source_attach, kl_quick_source_bind_platform};
-#[cfg(all(windows, feature = "windows-local-write"))]
-pub(crate) mod windows;
 
 use std::{
     collections::BTreeMap,
@@ -24,7 +22,7 @@ use vault_domain::CoreError;
 
 const MAX_WORKSPACES: usize = 64;
 
-/// Stable OS directory identity. Windows can supply all 128 bits of its file ID.
+/// Stable OS directory identity.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct DirectoryIdentity(u64, [u8; 16]);
 

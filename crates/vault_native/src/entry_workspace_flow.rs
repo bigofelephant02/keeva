@@ -90,12 +90,8 @@ pub(crate) fn commit(
     if !crate::attachment_handoff::workspace_attachment_count_allowed(input.attachment_tokens.len()) {
         return Err(Status::ResourceLimit);
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     let lease = crate::local::borrow_attachments(request, &input.attachment_tokens)?;
-    #[cfg(windows)]
-    let lease = crate::attachment_stage_store::borrow(request, &input.attachment_tokens, || {
-        crate::document_entry::windows_save_scope::validate_attachment_request(request)
-    })?;
     let additions: Vec<_> = lease
         .items
         .iter()

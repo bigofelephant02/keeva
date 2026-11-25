@@ -38,28 +38,17 @@ def main() -> None:
     run("python3", "scripts/verify_first_principle.py")
     run("python3", "scripts/verify_vendor.py")
     extra = shlex.split(os.environ.get("KEEPLUNE_CARGO_ARGS", ""))
-    windows = platform.system() == "Windows"
-    product_features = ["--features", "windows-local-write"] if windows else []
     with TIMELINE.stage("production dependency graph", "rust_graph") if TIMELINE else nullcontext():
         graph = subprocess.check_output([
             "cargo", "tree", *extra, "--locked", "-p", "vault_native",
-            *product_features,
             "--edges", "normal", "--format", "{p} [{f}]",
         ], cwd=ROOT, encoding="utf-8")
         storage = [line for line in graph.splitlines() if "vault_storage v" in line]
-        if windows:
-            if not storage or not any("windows-transaction" in line for line in storage):
-                raise SystemExit("Windows Release must include the local write transaction adapter")
-            if "windows-write-acceptance" in graph or "windows-transaction-probe" in graph:
-                raise SystemExit("Windows Release must exclude write acceptance and transaction probes")
-        elif storage:
+        if storage:
             raise SystemExit("Development local writer must not enter the production Native dependency graph")
     print("PASS: Native production graph excludes development features", flush=True)
     run("cargo", "fmt", "--all", "--", "--check")
     run("cargo", "test", "--workspace", "--locked")
-    if windows:
-        run("cargo", "test", "-p", "vault_native", "--features", "windows-local-write", "--locked")
-        run("cargo", "test", "-p", "vault_storage", "--features", "windows-transaction-probe", "--locked")
     if platform.system() in ("Darwin", "Linux"):
         run("cargo", "test", "-p", "vault_storage", "--features", "dev-fixtures", "--locked")
         run("cargo", "test", "-p", "vault_storage", "--features", "authorized-storage", "--locked")
@@ -69,6 +58,7 @@ def main() -> None:
         run("cargo", "clippy", "-p", "vault_storage", "--features", "authorized-storage", "--all-targets", "--locked", "--", "-D", "warnings")
         run("cargo", "test", "-p", "vault_kdbx", "--features", "dev-fixtures", "--locked")
         run("cargo", "test", "-p", "vault_kdbx", "--features", "local-write", "--locked")
+    if platform.system() == "Darwin":
         run("cargo", "test", "-p", "vault_native", "--features", "local-product", "--locked")
         run("cargo", "test", "-p", "vault_native", "--features", "acceptance-storage-probe", "--locked")
     run("cargo", "test", "--manifest-path", "vendor/keepass/Cargo.toml",

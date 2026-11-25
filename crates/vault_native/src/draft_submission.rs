@@ -21,17 +21,11 @@ pub(crate) fn staged_attachment_names(
     request: &crate::api::BridgeSafeSaveRequest,
     tokens: &[String],
 ) -> Result<Vec<String>, Status> {
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         crate::attachment_stage_store::available_names(request, tokens)
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         let _ = (request, tokens);
         Err(Status::UnsupportedFormat)

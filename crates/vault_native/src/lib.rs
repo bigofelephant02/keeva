@@ -1,93 +1,67 @@
 //! Narrow synchronous C ABI for the Foundation native harness.
 //! All non-null pointers must satisfy the contract in include/keeplune.h.
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 use std::collections::BTreeMap;
-#[cfg(any(test, all(unix, feature = "local-product")))]
+#[cfg(any(test, all(target_os = "macos", feature = "local-product")))]
 use std::sync::Mutex;
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, OnceLock},
 };
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 use vault_application::allocate_handle;
 use vault_application::{CoreHost, SessionToken, UnlockCredentials};
 use vault_domain::{CoreError, HostCursor};
 use vault_kdbx::{KdbxCodec, MAX_DATABASE_BYTES, MAX_KEYFILE_BYTES, MAX_PASSWORD_BYTES};
-#[cfg(all(unix, feature = "acceptance-storage-probe"))]
+#[cfg(all(target_os = "macos", feature = "acceptance-storage-probe"))]
 mod acceptance_probe;
 mod api;
 mod app_preferences;
-#[cfg(windows)]
-mod backup_destination;
 mod backup_location;
 #[cfg(target_os = "macos")]
 mod chrome_autofill;
 mod clipboard_policy;
-#[cfg(any(windows, all(unix, feature = "local-product")))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod creation_receipt;
 mod document_entry;
-#[cfg(any(windows, all(unix, feature = "local-product")))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_cleanup_flow;
 mod recovery_directory;
-#[cfg(any(windows, all(unix, feature = "local-product")))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_inspection;
-#[cfg(any(all(unix, feature = "local-product"), all(windows, any(test, feature = "windows-local-write"))))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_receipt;
-#[cfg(windows)]
-mod windows_attachment;
-#[cfg(windows)]
-mod windows_backup_port;
-#[cfg(windows)]
-mod windows_creation;
-#[cfg(windows)]
-mod windows_recovery;
-#[cfg(windows)]
-mod windows_save_bridge;
-#[cfg(all(windows, feature = "windows-write-acceptance", not(debug_assertions)))]
-compile_error!("Windows write acceptance must not be included in Release builds");
 mod frb_generated;
 mod frb_handler;
 mod interaction_policy;
 mod pane_widths;
 
 mod attachment_handoff;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod attachment_stage_store;
 mod attachments;
 mod document_source_handoff;
 mod draft_submission;
 mod vault_settings;
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub mod enrollment_namespace;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod entry_workspace_flow;
 mod group_projection;
 mod history;
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod local;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod mutation_admission;
 mod panic_boundary;
 mod password;
 pub mod protected_keychain;
 mod recent_vaults;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod safe_save_flow;
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod scoped_source_handoff;
-#[cfg(any(all(unix, feature = "local-product"), windows))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod source_departure;
 mod reference_reopen;
 mod source_identity;
@@ -95,15 +69,9 @@ mod source_locations;
 mod source_snapshot;
 mod typed_generator;
 mod typed_history_reads;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod typed_mutations;
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, feature = "windows-local-write")
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 mod typed_quick;
 mod typed_totp;
 mod typed_unlock;
@@ -115,7 +83,7 @@ mod workspace_metadata;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_local_abi_version() -> u32 {
-    2 * u32::from(cfg!(all(unix, feature = "local-product")))
+    2 * u32::from(cfg!(all(target_os = "macos", feature = "local-product")))
 }
 
 #[cfg(test)]
@@ -145,10 +113,7 @@ enum Status {
     StorageUnavailable = 13,
     RecoveryRequired = 14,
     CommitUncertain = 15,
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, any(test, feature = "windows-local-write"))
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     BackupFailed = 16,
     ExternalModification = 17,
     Internal = 255,
@@ -835,37 +800,19 @@ pub unsafe extern "C" fn kl_host_create(out_host: *mut u64) -> u32 {
     })
 }
 
-#[cfg(windows)]
-fn retire_windows_grants(handle: u64) {
-    creation_flow::clear(Some(handle));
-    windows_creation::clear(handle);
-    windows_recovery::clear(handle);
-    windows_attachment::clear(handle);
-}
-
 fn retire_host_capabilities(handle: u64) {
     recent_vaults::forget_title_source(handle);
-    #[cfg(any(all(unix, feature = "local-product"), windows))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     source_departure::forget_host(handle);
     attachment_handoff::revoke(handle, None);
-    #[cfg(windows)]
-    document_entry::clear_paths(handle);
-    #[cfg(windows)]
-    retire_windows_grants(handle);
     protected_keychain::registration::clear(Some(handle), None, true);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     typed_quick::clear(Some(handle), None);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     protected_keychain::workspace::clear(Some(handle), None);
     typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         local::attachment_lifecycle(|| local::clear_staged_host(Some(handle)));
         local::remove_host(handle);
@@ -903,7 +850,7 @@ pub extern "C" fn kl_host_destroy(handle: u64) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
     guard(|| {
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         let result = local::attachment_lifecycle(|| {
             let result = host(handle)?.lock_all().map_err(Status::from);
             attachment_handoff::revoke(handle, None);
@@ -911,27 +858,16 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
             local::clear_source_registrations(Some(handle));
             result
         });
-        #[cfg(not(all(unix, feature = "local-product")))]
+        #[cfg(not(all(target_os = "macos", feature = "local-product")))]
         let result = {
             let result = host(handle).and_then(|host| host.lock_all().map_err(Status::from));
             attachment_handoff::revoke(handle, None);
-            #[cfg(windows)]
-            {
-                document_entry::clear_paths(handle);
-                retire_windows_grants(handle);
-            }
             result
         };
         protected_keychain::registration::clear(Some(handle), None, true);
-        #[cfg(any(
-            all(unix, feature = "local-product"),
-            all(windows, feature = "windows-local-write")
-        ))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         typed_quick::clear(Some(handle), None);
-        #[cfg(any(
-            all(unix, feature = "local-product"),
-            all(windows, feature = "windows-local-write")
-        ))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         protected_keychain::workspace::clear(Some(handle), None);
         typed_website::clear_host(Some(handle));
         typed_unlock::attempts::clear(Some(handle));
@@ -941,7 +877,7 @@ pub extern "C" fn kl_host_lock_all(handle: u64) -> u32 {
 
 /// Revoke session capabilities while retaining the selected ciphertext source.
 fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     let result = local::attachment_lifecycle(|| {
         let result = hosts().get(handle)?.lock_sessions();
         attachment_handoff::revoke(handle, None);
@@ -949,23 +885,14 @@ fn lock_host_sessions(handle: u64) -> Result<(), CoreError> {
         local::clear_source_registrations(Some(handle));
         result
     });
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     let result = {
         let result = hosts().get(handle).and_then(|host| host.lock_sessions());
         attachment_handoff::revoke(handle, None);
-        #[cfg(windows)]
-        {
-            #[cfg(any(test, feature = "windows-local-write"))]
-            document_entry::clear_save_registrations(handle);
-            retire_windows_grants(handle);
-        }
         result
     };
     protected_keychain::registration::clear(Some(handle), None, false);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     typed_quick::clear(Some(handle), None);
     typed_website::clear_host(Some(handle));
     typed_unlock::attempts::clear(Some(handle));
@@ -1068,10 +995,7 @@ pub unsafe extern "C" fn kl_source_read_begin(
             .source_read_begin(source)
             .map_err(Status::from)?;
         protected_keychain::registration::clear(Some(host_handle), Some(source), false);
-        #[cfg(any(
-            all(unix, feature = "local-product"),
-            all(windows, feature = "windows-local-write")
-        ))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         typed_quick::clear(Some(host_handle), Some(source));
         typed_unlock::attempts::clear_source(host_handle, source);
         unsafe {
@@ -1133,19 +1057,13 @@ pub unsafe extern "C" fn kl_source_read_publish(
 pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
     guard(|| {
         protected_keychain::registration::clear(Some(host_handle), Some(source), true);
-        #[cfg(any(
-            all(unix, feature = "local-product"),
-            all(windows, feature = "windows-local-write")
-        ))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         typed_quick::clear(Some(host_handle), Some(source));
-        #[cfg(any(
-            all(unix, feature = "local-product"),
-            all(windows, feature = "windows-local-write")
-        ))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         protected_keychain::workspace::clear(Some(host_handle), Some(source));
         typed_website::clear_host(Some(host_handle));
         typed_unlock::attempts::clear_source(host_handle, source);
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?
@@ -1158,16 +1076,11 @@ pub extern "C" fn kl_source_revoke(host_handle: u64, source: u64) -> u32 {
                 result
             })
         }
-        #[cfg(not(all(unix, feature = "local-product")))]
+        #[cfg(not(all(target_os = "macos", feature = "local-product")))]
         {
             let result = host(host_handle)?
                 .source_revoke(source)
                 .map_err(Status::from);
-            #[cfg(windows)]
-            {
-                document_entry::clear_source_path(host_handle, source);
-                windows_recovery::clear_source(host_handle, source);
-            }
             typed_website::clear_host(Some(host_handle));
             typed_unlock::attempts::clear_source(host_handle, source);
             result
@@ -1438,14 +1351,14 @@ pub unsafe extern "C" fn kl_session_lock(
             out_status.write(KlSessionStatus::default());
         }
         typed_website::clear_session(host_handle, session);
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         let status = local::attachment_lifecycle(|| {
             let result = host(host_handle)?.lock(session).map_err(Status::from);
             local::clear_staged_session(host_handle, session);
             local::clear_source_registrations(Some(host_handle));
             result
         })?;
-        #[cfg(not(all(unix, feature = "local-product")))]
+        #[cfg(not(all(target_os = "macos", feature = "local-product")))]
         let status = host(host_handle)?.lock(session).map_err(Status::from)?;
         attachment_handoff::revoke(host_handle, Some((session, None)));
         typed_website::clear_session(host_handle, session);
@@ -1464,7 +1377,7 @@ pub unsafe extern "C" fn kl_session_lock(
 pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
     guard(|| {
         typed_website::clear_session(host_handle, session);
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         {
             local::attachment_lifecycle(|| {
                 let result = host(host_handle)?.close(session).map_err(Status::from);
@@ -1475,7 +1388,7 @@ pub extern "C" fn kl_session_close(host_handle: u64, session: u64) -> u32 {
                 result
             })
         }
-        #[cfg(not(all(unix, feature = "local-product")))]
+        #[cfg(not(all(target_os = "macos", feature = "local-product")))]
         {
             let result = host(host_handle)?.close(session).map_err(Status::from);
             attachment_handoff::revoke(host_handle, Some((session, None)));
@@ -1500,18 +1413,16 @@ fn close_session_token_in(
     let close = || {
         host.close_token(token)?;
         attachment_handoff::revoke(host_handle, Some((token.handle, Some(token.epoch))));
-        #[cfg(all(windows, any(test, feature = "windows-local-write")))]
-        document_entry::windows_save_scope::clear_session(host_handle, token);
         typed_website::clear_session(host_handle, token.handle);
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         local::clear_staged_session(host_handle, token.handle);
         Ok(())
     };
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     {
         local::attachment_lifecycle(close)
     }
-    #[cfg(not(all(unix, feature = "local-product")))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     {
         close()
     }
@@ -2087,7 +1998,7 @@ mod tests {
         let _gate = ABI_TEST_GATE.lock().unwrap_or_else(|p| p.into_inner());
         assert_eq!(
             kl_local_abi_version(),
-            2 * u32::from(cfg!(all(unix, feature = "local-product")))
+            2 * u32::from(cfg!(all(target_os = "macos", feature = "local-product")))
         );
         unsafe {
             assert_eq!(
@@ -2262,6 +2173,3 @@ mod save_handoff;
 mod mutation_flow;
 
 mod settings_flow;
-
-#[cfg(windows)]
-mod windows_qr_image;

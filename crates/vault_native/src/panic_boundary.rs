@@ -41,19 +41,13 @@ impl Drop for Boundary {
 pub(super) fn invalidate_hosts() {
     let drained = crate::hosts().drain();
     crate::protected_keychain::registration::clear(None, None, true);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::typed_quick::clear(None, None);
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::protected_keychain::workspace::clear(None, None);
     crate::typed_unlock::attempts::clear(None);
     crate::typed_website::clear_host(None);
-    #[cfg(all(unix, feature = "local-product"))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     crate::local::drain();
     for host in drained {
         host.shutdown();

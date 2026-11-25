@@ -108,12 +108,6 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_totp(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, uint64_t unix_seconds, uint8_t *buffer, size_t capacity,
     size_t *out_len);
-#ifdef _WIN32
-/* Decode a selected or pasted image into UTF-8 QR text without a NUL terminator.
- * The caller owns the buffers and clears them after use. */
-uint32_t kl_windows_decode_qr_image(const uint8_t *input, size_t input_len,
-    uint8_t *output, size_t capacity, size_t *written);
-#endif
 /* Select an unambiguous QR detection from a bounded JSON string array. */
 uint32_t kl_totp_image_payload_index(const uint8_t *candidates, size_t len, size_t *index);
 /* Validate a pasted otpauth://totp/ URI without a session or code generation.
@@ -867,50 +861,6 @@ typedef struct {
 uint32_t kl_recovery_read_scope_register(uint64_t host, uint64_t source,
  const uint8_t *source_id32, KlRecoveryReadScopePort port, uint64_t *out_registration);
 uint32_t kl_recovery_read_scope_unregister(uint64_t host, uint64_t registration);
-#ifdef _WIN32
-/* One-shot create-only attachment output for an active Windows session. */
-uint32_t kl_windows_attachment_register(uint64_t host, uint64_t session, uint64_t epoch,
-    const uint8_t *path, size_t path_len, uint64_t *registration);
-uint32_t kl_windows_attachment_release(uint64_t host, uint64_t registration);
-/* Non-mutating capability hint. This call does not grant write access. */
-uint32_t kl_windows_document_write_available(const uint8_t *selection, size_t selection_len,
-    uint8_t *available);
-/* Exact live session and selected file. Writer and authority are both zero
- * before the first writer grant. This call makes no write grant. */
-typedef struct { uint64_t source; uint64_t writer; uint64_t authority; } KlWindowsEditingIdentity;
-uint32_t kl_windows_document_editing_identity(uint64_t host, uint64_t session, uint64_t epoch,
-    const uint8_t *selection, size_t selection_len, KlWindowsEditingIdentity *identity);
-/* Product runner: grant one adopted document and the native app-data folder.
- * The write-acceptance build exports only the isolated fixture variant. */
-uint32_t kl_windows_prepare_restore(uint64_t host, uint64_t source,
-    const uint8_t *selection, size_t selection_len, const uint8_t *app_data,
-    size_t app_data_len, uint64_t *registration);
-uint32_t kl_windows_acceptance_prepare_restore(uint64_t host, uint64_t source,
-    const uint8_t *selection, size_t selection_len, uint64_t *registration);
-uint32_t kl_windows_close_restore(uint64_t host, uint64_t registration);
-/* Stage an attachment selected by the runner into the exact writer scope. */
-uint32_t kl_windows_stage_attachment(uint64_t host, uint64_t writer,
-    uint64_t session, uint64_t epoch, uint64_t registration,
-    const uint8_t *path, size_t path_len, uint8_t *token, size_t token_capacity,
-    size_t *staged_bytes);
-/* Resolve an existing writer registration. These calls never grant write authority. */
-uint32_t kl_windows_save_scope_identity(uint64_t host, uint64_t session,
-    uint64_t epoch, uint64_t *writer, uint64_t *registration);
-uint32_t kl_windows_refresh_saved_location(uint64_t host, uint64_t writer,
-    uint64_t session, uint64_t epoch, uint64_t revision);
-uint32_t kl_windows_creation_register(uint64_t host, const uint8_t *path,
-    size_t path_len, uint64_t *registration);
-uint32_t kl_windows_creation_release(uint64_t host, uint64_t registration);
-uint32_t kl_windows_creation_verify(uint64_t host, uint64_t request,
-    uint64_t registration, uint8_t *verified);
-/* UTF-8 absolute paths, read-only recovery registration. */
-uint32_t kl_windows_recovery_read_scope_register(uint64_t host, uint64_t source,
-    const uint8_t *directory, size_t directory_len,
-    const uint8_t *selected, size_t selected_len, uint64_t *registration);
-uint32_t kl_windows_recovery_cleanup_scope_register(uint64_t host, uint64_t source,
-    const uint8_t *directory, size_t directory_len,
-    const uint8_t *selected, size_t selected_len, uint64_t *registration);
-#endif
 /* Owned synchronous scoped recovery provider. ABI version 1; reserved zero.
  * retain/release thread-safe. with_scopes calls action exactly once synchronously
  * on its calling thread while both leases remain valid, propagates its status,
@@ -1130,12 +1080,6 @@ uint32_t kl_quick_source_attach(uint64_t host, uint64_t source, const uint8_t *s
  * only the callback registration created by this operation. */
 uint32_t kl_quick_source_bind_platform(uint64_t host, uint64_t source, const uint8_t *stable,
     int32_t journal_fd, int32_t configuration_fd, const KlProtectedKeychainCallbacks *callbacks);
-#ifdef _WIN32
-/* Windows selected document and private metadata root are borrowed UTF-8 paths. */
-uint32_t kl_windows_quick_source_attach(uint64_t host, uint64_t source,
-    const uint8_t *selection, size_t selection_len, const uint8_t *directory,
-    size_t directory_len, const KlProtectedKeychainCallbacks *callbacks);
-#endif
 uint32_t kl_quick_platform_register(uint64_t host, uint64_t source, const KlProtectedKeychainCallbacks *callbacks);
 /* Cancel/unregister are idempotent exact-scope cleanup, including stale owners. */
 uint32_t kl_quick_platform_unregister(uint64_t host, uint64_t source);

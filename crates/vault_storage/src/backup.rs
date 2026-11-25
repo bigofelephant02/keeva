@@ -455,7 +455,6 @@ impl BackupWorkspace<'_> {
             let _ = self.root.remove(&temporary);
             return Err(storage_error(error));
         }
-        #[cfg(not(target_os = "android"))]
         if !replace {
             self.root
                 .remove(&temporary)

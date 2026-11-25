@@ -223,13 +223,13 @@ pub(crate) unsafe fn consume(
         9 => Err(crate::Status::ResourceLimit),
         10 => Err(crate::Status::Conflict),
         11 => Err(crate::Status::NotFound),
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         13 => Err(crate::Status::StorageUnavailable),
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         14 => Err(crate::Status::RecoveryRequired),
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         15 => Err(crate::Status::CommitUncertain),
-        #[cfg(all(unix, feature = "local-product"))]
+        #[cfg(all(target_os = "macos", feature = "local-product"))]
         16 => Err(crate::Status::BackupFailed),
         _ => Err(crate::Status::Internal),
     }

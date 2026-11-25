@@ -1,5 +1,5 @@
 #![cfg_attr(
-    not(any(target_os = "linux", target_os = "android", target_os = "redox")),
+    not(any(target_os = "linux", target_os = "redox")),
     allow(dead_code, unused_imports)
 )]
 use super::*;
@@ -60,7 +60,7 @@ fn persist(j: &FileEnrollmentJournal<'_>, r: Record) -> Result<(), CoreError> {
 
 #[test]
 fn unsupported_platform_rejects_without_touching_namespace() {
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "redox")))]
+    #[cfg(not(any(target_os = "linux", target_os = "redox")))]
     {
         let (dir, file, fence) = fixture();
         assert!(matches!(
@@ -71,7 +71,7 @@ fn unsupported_platform_rejects_without_touching_namespace() {
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "redox"))]
+#[cfg(any(target_os = "linux", target_os = "redox"))]
 mod supported {
     use super::*;
     #[test]

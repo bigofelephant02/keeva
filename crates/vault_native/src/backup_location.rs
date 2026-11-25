@@ -5,7 +5,7 @@ use crate::{
     Status,
     recent_vaults::{lock, private_options, require_private_file},
 };
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 use std::fs::File;
 use std::{
     io::{ErrorKind, Read, Write},
@@ -13,10 +13,7 @@ use std::{
 };
 
 const INDEX: &str = "backup-location-v1";
-#[cfg(any(
-    all(windows, any(test, feature = "windows-local-write")),
-    all(unix, feature = "local-product")
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn save_backup_error(error: vault_application::storage::StorageError) -> Status {
     use vault_application::storage::StorageError;
     match error {
@@ -37,7 +34,7 @@ pub(crate) fn load(directory: &Path) -> Result<Vec<u8>, Status> {
 
 /// Preserve the distinction between a new store and loss of an observed
 /// selection. Order the observation with other readers of this store.
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(crate) fn load_for_selection(
     directory: &Path,
     selection: &SelectionState,
@@ -120,7 +117,7 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
     if migrate_only && path.symlink_metadata().is_ok() {
         return Ok(());
     }
-    #[cfg(all(test, any(unix, windows)))]
+    #[cfg(all(test, target_os = "macos"))]
     if FAIL_BACKUP_LOCATION_WRITE.with(|fail| fail.replace(false)) {
         return Err(Status::StorageUnavailable);
     }
@@ -144,21 +141,17 @@ fn save_locked(directory: &Path, reference: &[u8], migrate_only: bool) -> Result
 }
 
 fn sync_directory(directory: &Path) -> Result<(), Status> {
-    #[cfg(all(test, any(unix, windows)))]
+    #[cfg(all(test, target_os = "macos"))]
     if FAIL_DIRECTORY_SYNC.with(|fail| fail.replace(false)) {
         return Err(Status::CommitUncertain);
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     File::open(directory)
         .and_then(|file| file.sync_all())
         .map_err(|_| Status::CommitUncertain)?;
-    #[cfg(windows)]
-    vault_storage::windows_backup::lease_directory(directory)
-        .and_then(|lease| lease.sync())
-        .map_err(|_| Status::CommitUncertain)?;
-    #[cfg(any(unix, windows))]
+    #[cfg(target_os = "macos")]
     return Ok(());
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(target_os = "macos"))]
     {
         // TODO: Supply a durable directory flush on this platform.
         let _ = directory;
@@ -166,7 +159,7 @@ fn sync_directory(directory: &Path) -> Result<(), Status> {
     }
 }
 
-#[cfg(all(test, any(unix, windows)))]
+#[cfg(all(test, target_os = "macos"))]
 thread_local! {
     static FAIL_DIRECTORY_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FAIL_BACKUP_LOCATION_WRITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -438,7 +431,7 @@ fn select_locked(directory: &Path, reference: &[u8]) -> Result<(), Status> {
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_visible_backup_location_stays_unconfirmed_until_directory_sync_succeeds() {
         let root = tempfile::tempdir().unwrap();
@@ -465,7 +458,7 @@ mod tests {
         assert_eq!(load_committed(directory).unwrap(), b"next-reference");
     }
 
-    #[cfg(any(unix, windows))]
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_failed_reselection_cannot_confirm_preexisting_bytes_without_sync() {
         let root = tempfile::tempdir().unwrap();
@@ -535,7 +528,7 @@ mod tests {
         assert!(current > ticket && !available);
     }
 
-    #[cfg(any(unix, windows))]
+    #[cfg(target_os = "macos")]
     #[test]
     fn uncertain_default_initialization_recovers_before_any_change() {
         let root = tempfile::tempdir().unwrap();
@@ -666,13 +659,13 @@ mod tests {
 
 /// Shared change and lease guards. Dropping an unfinished request retires only
 /// its own generation, including cancellation after a platform picker returns.
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(crate) struct SelectionChange {
     state: std::sync::Arc<SelectionState>,
     generation: u64,
     finished: bool,
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 impl SelectionState {
     #[cfg(test)]
     pub(crate) fn begin_change(self: &std::sync::Arc<Self>) -> Result<SelectionChange, Status> {
@@ -701,7 +694,7 @@ impl SelectionState {
         }, reference))
     }
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 impl SelectionChange {
     pub(crate) fn commit(
         mut self,
@@ -713,7 +706,7 @@ impl SelectionChange {
         Ok(())
     }
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 impl Drop for SelectionChange {
     fn drop(&mut self) {
         if !self.finished {
@@ -721,13 +714,13 @@ impl Drop for SelectionChange {
         }
     }
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 pub(crate) struct SelectionLease {
     state: std::sync::Arc<SelectionState>,
     generation: u64,
     observation: std::cell::Cell<u32>,
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 impl SelectionLease {
     pub(crate) fn check(&self) -> Result<(), Status> {
         self.state.transition(6, self.generation, 0).map(|_| ())
@@ -736,7 +729,7 @@ impl SelectionLease {
         self.observation.set(if available { 2 } else { 1 });
     }
 }
-#[cfg(any(windows, test))]
+#[cfg(test)]
 impl Drop for SelectionLease {
     fn drop(&mut self) {
         let _ = self
@@ -744,10 +737,7 @@ impl Drop for SelectionLease {
             .transition(7, self.generation, self.observation.get());
     }
 }
-#[cfg(any(
-    all(unix, feature = "local-product"),
-    all(windows, any(test, feature = "windows-local-write"))
-))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn vault_id(id: vault_application::save::RecoveryId) -> String {
     id.bytes()[..8]
         .iter()

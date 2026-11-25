@@ -5,7 +5,7 @@ use BridgeRecoveryDirectoryError as Error;
 use BridgeRecoveryDirectoryTask as Task;
 use std::future::Future;
 
-#[cfg(any(windows, all(unix, feature = "local-product")))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) struct ScopedSourceIdentity {
     pub owner: u64,
     pub source: u64,

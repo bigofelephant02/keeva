@@ -811,7 +811,6 @@ fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     let published = f.bytes();
     assert_ne!(published, original);
     assert!(f.backup_ciphers().contains(&original));
-    #[cfg(target_os = "linux")]
     if let Some(destination) = std::env::var_os("KEELUNE_DOCUMENT_RECOVERY_CRASH_FIXTURE") {
         std::fs::rename(f.root.path(), destination).unwrap();
         // Kill only this fixture process before any Rust destructors run.
@@ -840,7 +839,6 @@ fn typed_document_recovery_reopens_after_save_acknowledgement_is_lost() {
     );
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn typed_document_recovery_cold_reopen_after_process_exit() {
     use std::os::unix::process::ExitStatusExt;

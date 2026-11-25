@@ -123,26 +123,6 @@ pub(crate) fn query(
         .map(|t| binding(&host, source, t))
         .transpose()
         .map_err(error)?;
-    #[cfg(windows)]
-    if matches!(workspace::get(owner, source), Err(CoreError::NotFound)) {
-        if !host
-            .host_snapshot()
-            .map_err(error)?
-            .sources
-            .iter()
-            .any(|entry| entry.handle == source)
-        {
-            return Err(Error::StaleEpoch);
-        }
-        return Ok(View {
-            host: owner,
-            source,
-            enabled: false,
-            can_enable: false,
-            can_disable: false,
-            can_authenticate: false,
-        });
-    }
     let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let config = workspace.configuration();
     config.refresh().map_err(error)?;
@@ -629,8 +609,6 @@ pub(crate) fn authenticate(
     editable: bool,
     attempt: u64,
 ) -> Result<BridgeVaultUnlock, Error> {
-    #[cfg(all(windows, feature = "windows-local-write"))]
-    let editable = editable && crate::document_entry::windows_source_can_write(owner, source);
     let workspace = workspace::ensure_cold_ready(owner, source).map_err(error)?;
     let port = registration::operation(owner, source).map_err(error)?;
     let cancel = port.clone();
@@ -666,10 +644,7 @@ pub(crate) fn authenticate(
     result.map_err(|e| failure.unwrap_or_else(|| unlock_error(e)))
 }
 
-#[cfg(all(
-    test,
-    any(target_os = "macos", all(windows, feature = "windows-local-write"))
-))]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use crate::protected_keychain::callbacks::{KlProtectedKeychainCallbacks, Visitor};
@@ -859,21 +834,6 @@ mod tests {
                 .copy_from_slice(&vault_application::allocate_handle().unwrap().to_le_bytes());
             #[cfg(target_os = "macos")]
             let (journal, config) = unix_metadata(owner, source, &stable);
-            #[cfg(windows)]
-            let (journal, config) = {
-                let journal = tempfile::tempdir().unwrap();
-                let config = tempfile::tempdir().unwrap();
-                workspace::windows::attach(
-                    owner,
-                    source,
-                    host.clone(),
-                    EnrollmentSourceIdentity::new(stable).unwrap(),
-                    journal.path(),
-                    config.path(),
-                )
-                .unwrap();
-                (journal, config)
-            };
             let fake = Arc::new(Fake::default());
             let callbacks = KlProtectedKeychainCallbacks {
                 version: 1,

@@ -185,12 +185,12 @@ impl<'a> FileEnrollmentJournal<'a> {
         directory: BorrowedFd<'a>,
         authority: &'a dyn NamespaceFence,
     ) -> Result<Self, CoreError> {
-        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "redox")))]
+        #[cfg(not(any(target_os = "linux", target_os = "redox")))]
         {
             let _ = (directory, authority);
             Err(CoreError::UnsupportedFormat)
         }
-        #[cfg(any(target_os = "linux", target_os = "android", target_os = "redox"))]
+        #[cfg(any(target_os = "linux", target_os = "redox"))]
         {
             authority.check().map_err(|_| CoreError::StaleEpoch)?;
             let identity = Self::private_directory(directory)?;

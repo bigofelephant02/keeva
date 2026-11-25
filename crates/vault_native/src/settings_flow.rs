@@ -61,17 +61,11 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
             window.take()
         }
     };
-    #[cfg(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    ))]
+    #[cfg(all(target_os = "macos", feature = "local-product"))]
     if let Some(window) = retired {
         crate::typed_quick::cancel_window_prompt(&window.presentation);
     }
-    #[cfg(not(any(
-        all(unix, feature = "local-product"),
-        all(windows, feature = "windows-local-write")
-    )))]
+    #[cfg(not(all(target_os = "macos", feature = "local-product")))]
     drop(retired);
     Ok(())
 }

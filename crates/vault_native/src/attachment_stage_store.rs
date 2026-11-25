@@ -24,7 +24,7 @@ pub(crate) fn clear_registration(writer: u64, registration: u64) {
         .unwrap_or_else(|p| p.into_inner())
         .retain(|_, s| s.writer != writer || s.registration != registration);
 }
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn clear_host(host: Option<u64>) {
     STAGED
         .lock()
@@ -247,7 +247,7 @@ pub(crate) fn stage(
     Ok(token)
 }
 
-#[cfg(all(unix, feature = "local-product"))]
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn discard_all(
     request: &BridgeSafeSaveRequest,
     validate: impl FnOnce() -> Result<(), Status>,
@@ -262,7 +262,7 @@ pub(crate) fn discard_all(
     Ok(())
 }
 
-#[cfg(all(test, unix, feature = "local-product"))]
+#[cfg(all(test, target_os = "macos", feature = "local-product"))]
 pub(crate) fn contains_for_test(token: &str) -> bool {
     STAGED
         .lock()
