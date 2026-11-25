@@ -345,6 +345,9 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
       'handle': state.session?.handle,
       'epoch': state.session?.epoch,
       'blocked': state.blocked,
+      // UI rule: while blocked before the session reaches Flutter, only the
+      // lock command may stay available so revocation remains reachable.
+      'revocationOnly': state.blocked && state.session == null,
       'documentEdited': state.documentEdited,
       'vaultName': state.vaultName,
       'commandAvailability': {
