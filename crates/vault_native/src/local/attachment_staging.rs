@@ -92,6 +92,53 @@ pub unsafe extern "C" fn kl_local_stage_attachment_fd(
     capacity: usize,
     out_size: *mut usize,
 ) -> u32 {
+    unsafe {
+        stage_attachment_fd(host, writer, session, epoch, registration, name, name_len,
+            descriptor, output, capacity, out_size, || true)
+    }
+}
+
+type ConfirmAttachmentFile = unsafe extern "C" fn(*mut std::ffi::c_void) -> bool;
+
+/// # Safety
+/// The descriptor, buffers and callback context are live for the entire call.
+/// Confirmation is synchronous and cannot retain the descriptor or reenter Core.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_local_stage_attachment_verified_fd(
+    host: u64,
+    writer: u64,
+    session: u64,
+    epoch: u64,
+    registration: u64,
+    name: *const u8,
+    name_len: usize,
+    descriptor: i32,
+    output: *mut u8,
+    capacity: usize,
+    out_size: *mut usize,
+    confirm: Option<ConfirmAttachmentFile>,
+    context: *mut std::ffi::c_void,
+) -> u32 {
+    unsafe {
+        stage_attachment_fd(host, writer, session, epoch, registration, name, name_len,
+            descriptor, output, capacity, out_size, || confirm.is_some_and(|effect| effect(context)))
+    }
+}
+
+unsafe fn stage_attachment_fd(
+    host: u64,
+    writer: u64,
+    session: u64,
+    epoch: u64,
+    registration: u64,
+    name: *const u8,
+    name_len: usize,
+    descriptor: i32,
+    output: *mut u8,
+    capacity: usize,
+    out_size: *mut usize,
+    confirm: impl FnOnce() -> bool,
+) -> u32 {
     guard(|| {
         if output.is_null() || capacity < 65 || out_size.is_null() {
             return Err(Status::InvalidArgument);
@@ -131,6 +178,9 @@ pub unsafe extern "C" fn kl_local_stage_attachment_fd(
                 ErrorKind::UnexpectedEof => Status::Conflict,
                 _ => Status::StorageUnavailable,
             })?;
+        if !confirm() {
+            return Err(Status::Conflict);
+        }
         let after = file.metadata().map_err(|_| Status::StorageUnavailable)?;
         if !crate::document_entry::same_document(&before, &after) {
             return Err(Status::Conflict);

@@ -258,10 +258,14 @@ final class NativeFileAccess: @unchecked Sendable {
         return expected.matchesWritableObservation(observation)
     }
 
-    func withReadableDescriptor<T>(_ capability: FileCapability, _ action: (Int32) throws -> T) throws -> T {
+    func withReadableDescriptor<T>(_ capability: FileCapability, _ action: (Int32, () -> Bool) throws -> T) throws -> T {
         do {
             return try withCoordinatedRead(capability) { url in
-                try Self.withFileDescriptor(url, writable: false, action)
+                try Self.withFileDescriptor(url, writable: false) { descriptor in
+                    try action(descriptor) {
+                        (try? self.checkCurrent(capability)) != nil && Self.matchesNamedFile(descriptor, at: url)
+                    }
+                }
             }
         } catch FileAccessFailure.permissionDenied {
             revoke(capability)
@@ -336,6 +340,17 @@ final class NativeFileAccess: @unchecked Sendable {
         }
         guard status == 0 else { throw failure(errno) }
         guard attributes.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.invalidGrant }
+    }
+
+    private static func matchesNamedFile(_ descriptor: Int32, at url: URL) -> Bool {
+        var opened = stat(), named = stat()
+        guard fstat(descriptor, &opened) == 0, opened.st_mode & S_IFMT == S_IFREG else { return false }
+        let status = url.withUnsafeFileSystemRepresentation { path in
+            path.map { lstat($0, &named) } ?? -1
+        }
+        guard status == 0, named.st_mode & S_IFMT == S_IFREG else { return false }
+        let noDigest = Data()
+        return stamp(opened, digest: noDigest) == stamp(named, digest: noDigest)
     }
 
     private static func withFileDescriptor<T>(_ url: URL, writable: Bool, _ action: (Int32) throws -> T) throws -> T {

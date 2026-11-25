@@ -960,15 +960,29 @@ final class NativeLocalWriteBinding: @unchecked Sendable {
         }
         return String(decoding: token.prefix(64), as: UTF8.self)
     }
-    func stageAttachment(name: String, descriptor: Int32, identity: NativeSaveScopeIdentity) throws -> (token: String, size: Int) {
+    private final class AttachmentWitness {
+        let confirm: () -> Bool
+        init(_ confirm: @escaping () -> Bool) { self.confirm = confirm }
+    }
+
+    func stageAttachment(name: String, descriptor: Int32, identity: NativeSaveScopeIdentity,
+                         confirm: () -> Bool) throws -> (token: String, size: Int) {
         let name = Array(name.utf8)
         var token = [UInt8](repeating: 0, count: 65)
         var size = 0
-        let status = name.withUnsafeBufferPointer { name in
-            token.withUnsafeMutableBufferPointer { output in
-                kl_local_stage_attachment_fd(identity.host, identity.writer, identity.handle,
-                    identity.epoch, identity.registration, name.baseAddress, name.count,
-                    descriptor, output.baseAddress, output.count, &size)
+        let status = withoutActuallyEscaping(confirm) { confirm in
+            let witness = AttachmentWitness(confirm)
+            return withExtendedLifetime(witness) {
+                name.withUnsafeBufferPointer { name in
+                    token.withUnsafeMutableBufferPointer { output in
+                        kl_local_stage_attachment_verified_fd(identity.host, identity.writer, identity.handle,
+                            identity.epoch, identity.registration, name.baseAddress, name.count,
+                            descriptor, output.baseAddress, output.count, &size, { raw in
+                                guard let raw else { return false }
+                                return Unmanaged<AttachmentWitness>.fromOpaque(raw).takeUnretainedValue().confirm()
+                            }, Unmanaged.passUnretained(witness).toOpaque())
+                    }
+                }
             }
         }
         guard status == KL_OK else { throw NativeCoreFailure(status: status) }

@@ -740,6 +740,14 @@ uint32_t kl_local_stage_attachment(uint64_t host,uint64_t writer,uint64_t sessio
 uint32_t kl_local_stage_attachment_fd(uint64_t host,uint64_t writer,uint64_t session,
     uint64_t epoch,uint64_t registration,const uint8_t *name,size_t name_len,
     int32_t descriptor,uint8_t *out_token,size_t out_token_capacity,size_t *out_size);
+/* After reading the descriptor, confirm its platform identity before staging.
+ * Confirmation is synchronous and must not retain the descriptor or reenter Core.
+ * A failed confirmation returns KL_CONFLICT and publishes no token. */
+typedef bool (*KlConfirmAttachmentFile)(void *context);
+uint32_t kl_local_stage_attachment_verified_fd(uint64_t host,uint64_t writer,uint64_t session,
+    uint64_t epoch,uint64_t registration,const uint8_t *name,size_t name_len,
+    int32_t descriptor,uint8_t *out_token,size_t out_token_capacity,size_t *out_size,
+    KlConfirmAttachmentFile confirm,void *context);
 uint32_t kl_local_discard_staged_attachment(uint64_t host,uint64_t writer,uint64_t session,
     uint64_t epoch,uint64_t registration,const uint8_t *token,size_t token_len);
 uint32_t kl_local_discard_all_staged_attachments(uint64_t host,uint64_t writer,

@@ -481,13 +481,22 @@ private func roundtrip(_ original: Data, _ mode: Int) throws {
         defer { reads.shutdown() }
         let grant = try reads.openBookmark(Data([1]))
         var borrowed: Int32 = -1
-        let staged = try reads.withReadableDescriptor(grant) { descriptor in
+        let staged = try reads.withReadableDescriptor(grant) { descriptor, confirm in
             borrowed = descriptor
-            return try binding!.stageAttachment(name: input.lastPathComponent, descriptor: descriptor, identity: scope)
+            return try binding!.stageAttachment(name: input.lastPathComponent, descriptor: descriptor, identity: scope, confirm: confirm)
         }
         try check(staged.size == 3 && staged.token.utf8.count == 64)
         try check(fcntl(borrowed, F_GETFD) == -1 && errno == EBADF)
         try binding!.discardStagedAttachment(staged.token)
+        do {
+            _ = try reads.withReadableDescriptor(grant) { descriptor, _ in
+                try binding!.stageAttachment(name: input.lastPathComponent, descriptor: descriptor,
+                    identity: scope, confirm: { false })
+            }
+            throw Failed.invariant(#line)
+        } catch let error as NativeCoreFailure {
+            try check(error.status == KL_CONFLICT)
+        }
         try check(stage(scope.registration + 1) == KL_STALE_EPOCH)
         try check(outSize == 0 && outToken[0] == 0)
         try check(ftruncate(descriptor, off_t(NativeFileAccess.maxSnapshotBytes + 1)) == 0)

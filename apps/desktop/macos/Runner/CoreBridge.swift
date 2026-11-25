@@ -1627,8 +1627,8 @@ class CoreBridge {
             work(completion) {
                 defer { reads.shutdown() }
                 let name = url.lastPathComponent
-                let staged = try reads.withReadableDescriptor(grant) { descriptor in
-                    try local.stageAttachment(name: name, descriptor: descriptor, identity: identity)
+                let staged = try reads.withReadableDescriptor(grant) { descriptor, confirm in
+                    try local.stageAttachment(name: name, descriptor: descriptor, identity: identity, confirm: confirm)
                 }
                 return ["token": staged.token, "name": name, "bytes": staged.size]
             }
