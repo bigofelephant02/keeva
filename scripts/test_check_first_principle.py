@@ -329,3 +329,34 @@ class ArchitectureBoundariesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlatformAtomicityTest(unittest.TestCase):
+    def scan(self, files, exemptions=None):
+        from check_first_principle import check_platform_atomicity
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, text in files.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            return list(check_platform_atomicity(root, exemptions or {}))
+
+    def test_capability_names_pass(self):
+        self.assertEqual(self.scan({"apps/desktop/macos/Runner/A.swift":
+            'func pickDirectory() {}\ncase "openURL":\nfunc copySelection() {}\n'}), [])
+
+    def test_product_name_fails(self):
+        out = self.scan({"apps/desktop/macos/Runner/A.swift": "func borrowUnlockFileScope() {}\n"})
+        self.assertTrue(any("borrowUnlockFileScope" in line for line in out))
+
+    def test_scoped_call_and_compare_fail(self):
+        out = self.scan({"native/apple/B.swift": "kl_scoped_begin(x)\nif generation == started {}\n"})
+        self.assertTrue(any("kl_scoped" in line for line in out))
+        self.assertTrue(any("epoch/generation" in line for line in out))
+
+    def test_exemption_allows_frozen_but_not_growth(self):
+        file = "native/apple/B.swift"
+        frozen = {"files": {file: {"names": [], "kl_scoped": 1, "token_compare": 0}}}
+        self.assertEqual(self.scan({file: "kl_scoped_a()\n"}, frozen), [])
+        self.assertTrue(self.scan({file: "kl_scoped_a()\nkl_scoped_b()\n"}, frozen))

@@ -324,6 +324,76 @@ def check_platform_ports(root: Path, manifest):
                 yield f"{receiver.relative_to(root).as_posix()}: missing consumer for macOS event {event}"
 
 
+# Platform atomicity (architecture-boundaries.md "平台原子能力"). Existing violations are
+# frozen in config/first-principle-platform-exemptions.toml and may only shrink.
+ATOMIC_ROOTS = ("apps/desktop/macos/Runner", "native/apple", "apps/desktop/lib/platform")
+ATOMIC_SUFFIXES = {".swift", ".dart", ".h", ".c", ".cpp", ".cc", ".hpp", ".kt"}
+ATOMIC_EXEMPTIONS = "config/first-principle-platform-exemptions.toml"
+FORBIDDEN_TERM = re.compile(
+    r"vault|unlock|entry|recycle|attachment|creation|recovery|cleanup|backup|preference"
+    r"|quickUnlock|editing|epoch|generation|selection|session", re.IGNORECASE)
+ATOMIC_NAME = re.compile(
+    r"\b(?:func|var|let|case|class|struct|enum|protocol|typealias)\s+(\w+)"
+    r"|['\"]([a-zA-Z]\w*)['\"]")
+# System text-edit commands are OS vocabulary, not product concepts.
+SYSTEM_EDIT_NAMES = re.compile(r"(?:copy|cut|paste|delete|select(?:All)?)Selection|selectAll", re.IGNORECASE)
+SCOPED_CALL = re.compile(r"\bkl_scoped_\w+")
+TOKEN_COMPARE = re.compile(
+    r"\w*(?:epoch|generation)\w*\s*(?:==|!=)|(?:==|!=)\s*\w*(?:epoch|generation)", re.IGNORECASE)
+
+
+def platform_atomicity(root: Path):
+    """Return {file: {"names": [...], "kl_scoped": n, "token_compare": n}}."""
+    found = {}
+    for directory in ATOMIC_ROOTS:
+        base = root / directory
+        if not base.is_dir():
+            continue
+        for file in sorted(base.rglob("*")):
+            if file.suffix not in ATOMIC_SUFFIXES or not file.is_file():
+                continue
+            source = file.read_text(encoding="utf-8", errors="ignore")
+            names = sorted({
+                name for match in ATOMIC_NAME.finditer(source)
+                if (name := match.group(1) or match.group(2))
+                and FORBIDDEN_TERM.search(SYSTEM_EDIT_NAMES.sub("", name))
+            })
+            scoped = len(SCOPED_CALL.findall(source))
+            compare = len(TOKEN_COMPARE.findall(source))
+            if names or scoped or compare:
+                found[file.relative_to(root).as_posix()] = {
+                    "names": names, "kl_scoped": scoped, "token_compare": compare}
+    return found
+
+
+def check_platform_atomicity(root: Path, exemptions):
+    frozen = exemptions.get("files", {})
+    for file, current in platform_atomicity(root).items():
+        allowed = frozen.get(file, {})
+        for name in current["names"]:
+            if name not in allowed.get("names", []):
+                yield f"{file}: platform name {name} uses a product concept; name it by OS capability"
+        for key, label in (("kl_scoped", "calls Rust flow primitive kl_scoped_*"),
+                           ("token_compare", "compares epoch/generation; Rust decides validity")):
+            if current[key] > allowed.get(key, 0):
+                yield f"{file}: {label} ({current[key]} > exempt {allowed.get(key, 0)})"
+
+
+def format_exemptions(found):
+    lines = [
+        "# Frozen platform-atomicity violations; see the task design.md for the phase that removes each.",
+        "# Only shrink this file. Regenerate: python3 scripts/check_first_principle.py --freeze-platform",
+        "",
+    ]
+    for file, item in found.items():
+        lines.append(f'[files."{file}"]')
+        lines.append("names = [" + ", ".join(f'"{n}"' for n in item["names"]) + "]")
+        lines.append(f'kl_scoped = {item["kl_scoped"]}')
+        lines.append(f'token_compare = {item["token_compare"]}')
+        lines.append("")
+    return "\n".join(lines)
+
+
 def rust_inventory(root: Path):
     native = root / "crates/vault_native/src"
     for file in sorted(native.rglob("*.rs")):
@@ -342,7 +412,20 @@ def main():
                         help="list native channel entry candidates to check in an architecture review")
     parser.add_argument("--rust-inventory", action="store_true",
                         help="list Rust bridge and native ABI entry candidates")
+    parser.add_argument("--freeze-platform", action="store_true",
+                        help="rewrite the platform-atomicity exemption baseline from current source")
+    parser.add_argument("--platform-report", action="store_true",
+                        help="print platform-atomicity violation totals")
     args = parser.parse_args()
+    if args.freeze_platform:
+        (ROOT / ATOMIC_EXEMPTIONS).write_text(format_exemptions(platform_atomicity(ROOT)), encoding="utf-8")
+        return
+    if args.platform_report:
+        found = platform_atomicity(ROOT)
+        print(f"files={len(found)} names={sum(len(v['names']) for v in found.values())} "
+              f"kl_scoped={sum(v['kl_scoped'] for v in found.values())} "
+              f"token_compare={sum(v['token_compare'] for v in found.values())}")
+        return
     if args.inventory or args.rust_inventory:
         if args.inventory:
             print("\n".join(inventory(ROOT)))
@@ -351,7 +434,10 @@ def main():
         return
     ports = ROOT / "config/first-principle-platform-ports.toml"
     manifest = tomllib.loads(ports.read_text(encoding="utf-8"))
-    failures = [*check(ROOT), *check_platform_ports(ROOT, manifest)]
+    exemption_file = ROOT / ATOMIC_EXEMPTIONS
+    exemptions = tomllib.loads(exemption_file.read_text(encoding="utf-8")) if exemption_file.is_file() else {}
+    failures = [*check(ROOT), *check_platform_ports(ROOT, manifest),
+                *check_platform_atomicity(ROOT, exemptions)]
     if failures:
         raise SystemExit("\n".join(failures))
     print("First-principle dependency boundaries passed")
