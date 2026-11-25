@@ -6,6 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../application/action_registry.dart' show AppCommand;
 import 'contracts.dart';
 import '../src/rust/api.dart' as core;
+import '../application/picker_prompts.dart';
 import 'core_runtime.dart';
 
 /// Compatibility adapter around the existing macOS capability bridge. Business
@@ -48,7 +49,10 @@ class MacosVaultLocations
 
   @override
   Future<VaultLocation?> choose({String? currentSelection}) async {
-    final raw = await _call<Object>('open', {'selection': currentSelection});
+    final raw = await _call<Object>('open', {
+      'selection': currentSelection,
+      'prompt': PickerPrompts.openVault,
+    });
     return raw == null ? null : _decodeCandidate(raw);
   }
 

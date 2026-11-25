@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../bridge/editing_state.dart';
+import '../application/picker_prompts.dart';
 import 'filename_suggestion.dart';
 
 typedef AttachmentExportScope = ({
@@ -40,6 +41,7 @@ class ChannelAttachmentExportAccess implements AttachmentExportAccess {
           'epoch': session.epoch,
           'selection': session.selection,
           'suggestedName': _outputSuggestion(suggestedName),
+          'prompt': PickerPrompts.exportAttachment,
         },
       );
     } on MissingPluginException {

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../application/picker_prompts.dart';
 import '../src/rust/api.dart' as rust;
 
 /// The platform picks and reads the file. Dart receives only opaque metadata.
@@ -27,7 +28,10 @@ class ChannelAttachmentStagingAccess implements AttachmentStagingAccess {
   @override
   Future<Map<Object?, Object?>?> select() async {
     try {
-      final reply = await channel.invokeMethod<Object>('stageAttachment', _identity);
+      final reply = await channel.invokeMethod<Object>('stageAttachment', {
+        ..._identity,
+        'prompt': PickerPrompts.addAttachment,
+      });
       return _decodeAttachmentSelection(reply);
     } on MissingPluginException {
       // TODO: Register attachment selection on hosts with native attachment input.

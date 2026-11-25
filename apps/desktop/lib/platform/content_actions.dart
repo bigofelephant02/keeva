@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import '../application/picker_prompts.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
 abstract interface class SensitiveClipboard {
@@ -82,7 +83,9 @@ TotpQrImages channelTotpQrImages(MethodChannel channel) {
   Future<String?> read(String method, {required bool cancellable}) async {
     final Object? payload;
     try {
-      payload = await channel.invokeMethod<Object>(method);
+      payload = await channel.invokeMethod<Object>(method, {
+        'prompt': PickerPrompts.totpQrImage,
+      });
     } on MissingPluginException {
       // TODO: Register QR image input when bringing up a new host.
       throw UnimplementedError('QR image input method $method is not registered');

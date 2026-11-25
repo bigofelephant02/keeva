@@ -108,9 +108,9 @@ final class QRCodeImageBridge {
         self.detector = detector
     }
 
-    func selectQRCodeImage(_ result: @escaping (NativeQRCodeImageResult) -> Void) {
+    func selectQRCodeImage(title: String, _ result: @escaping (NativeQRCodeImageResult) -> Void) {
         do {
-            guard let url = try input.chooseImage(title: "选择验证码二维码图片") else {
+            guard let url = try input.chooseImage(title: title) else {
                 result(.cancelled)
                 return
             }

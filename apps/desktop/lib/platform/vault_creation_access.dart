@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../src/rust/api.dart' show BridgeCreationGrantSource;
 export '../src/rust/api.dart' show BridgeCreationGrantSource;
 
+import '../application/picker_prompts.dart';
 import 'contracts.dart' show VaultLocation;
 
 typedef VaultCreationScope = ({
@@ -101,6 +102,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
       'filename': filename,
       if (host != null) 'host': host,
       'attempt': attempt,
+      'prompt': PickerPrompts.createVault,
     }),
   );
 
@@ -116,6 +118,7 @@ class ChannelVaultCreationAccess implements VaultCreationAccess {
       'host': host,
       'request': request,
       'attempt': attempt,
+      'prompt': PickerPrompts.allowVaultFolder,
     }),
   );
 

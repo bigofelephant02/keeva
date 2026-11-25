@@ -930,17 +930,24 @@ class CoreBridge {
         lastActivityReport = nil
     }
 
+    /// Picker text is UI copy sent by Flutter; absent text shows the system default.
+    private static func prompt(_ args: [String: Any]) -> (title: String, message: String) {
+        let prompt = args["prompt"] as? [String: Any]
+        return (prompt?["title"] as? String ?? "", prompt?["message"] as? String ?? "")
+    }
+
     private func select(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["selection"]),
+        guard Set(args.keys) == Set(["selection", "prompt"]),
               args["selection"] is NSNull || args["selection"] is String,
               args["selection"] as? String == selectionID else {
             result(FlutterError(code: "stale", message: "操作已失效，请重试", details: nil)); return
         }
+        let prompt = Self.prompt(args)
         do {
             try finishPendingSelectionRevocation()
             let intent = try replaceLocationIntent()
             let started = generation
-            guard let url = try filePicker.choose(.file, title: "打开密码库", message: "选择 KDBX 密码库。",
+            guard let url = try filePicker.choose(.file, title: prompt.title, message: prompt.message,
                                                   initialDirectory: nil) else { result(nil); return }
             guard isCurrentWork(started), locationIntent === intent else { throw FileAccessFailure.revoked }
             let bookmark = try NativeRecoveryWorkspace.issueFileReference(fileBookmarks, for: url, writableEligible: true)
@@ -1430,7 +1437,7 @@ class CoreBridge {
     }
 
     private func prepareCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["host", "selection", "filename", "attempt"]),
+        guard Set(args.keys) == Set(["host", "selection", "filename", "attempt", "prompt"]),
               let targetHost = args["host"] as? UInt64, targetHost != 0, targetHost != host,
               args["selection"] is NSNull || args["selection"] is String,
               args["selection"] as? String == selectionID,
@@ -1443,8 +1450,9 @@ class CoreBridge {
             try finishPendingSelectionRevocation()
             guard creationSelection == nil else { throw FileAccessFailure.revoked }
             func isCurrent() -> Bool { isCurrentWork(started) && selectionID == selection && creationSelection == nil }
+            let prompt = Self.prompt(args)
             let selected = try filePicker.chooseDestination(suggestedFilename: filename,
-                title: "新建密码库", message: "选择保存位置并填写文件名。现有文件不会被覆盖。")
+                title: prompt.title, message: prompt.message)
             guard isCurrent() else { throw FileAccessFailure.revoked }
             guard let selected else { result(nil); return }
             let location = try borrowDestination(selected, isCurrent: isCurrent)
@@ -1463,7 +1471,7 @@ class CoreBridge {
     }
 
     private func renewCreationScope(_ args: [String: Any], _ result: @escaping FlutterResult) {
-        guard Set(args.keys) == Set(["host", "request", "attempt", "source"]),
+        guard Set(args.keys) == Set(["host", "request", "attempt", "source", "prompt"]),
               let rawSource = args["source"] as? String,
               let source = CreationGrantSource(rawValue: rawSource),
               let choice = creationSelection, args["host"] as? UInt64 == choice.scope.host,
@@ -1502,8 +1510,9 @@ class CoreBridge {
                 }
             case .selectedDirectory:
                 guard creationSelection === choice, isCurrentWork(choice.generation), choice.selection == selectionID else { throw FileAccessFailure.revoked }
-                guard let directory = try filePicker.choose(.directory, title: "允许保存密码库",
-                    message: "重新选择密码库所在文件夹，以便继续保存。",
+                let prompt = Self.prompt(args)
+                guard let directory = try filePicker.choose(.directory, title: prompt.title,
+                    message: prompt.message,
                     initialDirectory: choice.location.url.deletingLastPathComponent()) else { result(nil); return }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                 location = try open(directoryGrants.selectedDirectoryBookmark(directory))
@@ -1641,8 +1650,9 @@ class CoreBridge {
         }
         let started = generation
         do {
-            guard let url = try filePicker.choose(.file, title: "添加附件",
-                message: "选择要随本次编辑保存的文件。大附件会增加密码库体积和保存时间。",
+            let prompt = Self.prompt(args)
+            guard let url = try filePicker.choose(.file, title: prompt.title,
+                message: prompt.message,
                 initialDirectory: nil) else { result(nil); return }
             guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
             guard isCurrentWork(started), attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
@@ -1678,7 +1688,7 @@ class CoreBridge {
             }
             let selected = try filePicker.chooseDestination(
                 suggestedFilename: suggestedName,
-                title: "导出附件", message: "选择保存位置并填写文件名。导出的附件不再受密码库加密保护。现有文件不会被覆盖。")
+                title: Self.prompt(args).title, message: Self.prompt(args).message)
             guard isCurrent() else { throw FileAccessFailure.revoked }
             guard let selected else { result(nil); return }
             let location = try borrowDestination(selected, isCurrent: isCurrent)
@@ -1777,7 +1787,7 @@ class CoreBridge {
         guard host != 0, kl_abi_version() == 32 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
-        case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
+        case "selectTotpQrImage": qrImages.selectQRCodeImage(title: Self.prompt(args).title, imageResult(result))
         case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
             do { result(try workspaceStorage.legacyPaneWidths()) }
