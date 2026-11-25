@@ -125,6 +125,11 @@ def main() -> None:
             "-o", str(work / "chrome-autofill-abi"))
         run(str(work / "chrome-autofill-abi"), str(chrome_fixture), chrome_origin, timeout=60)
         run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
+            str(ROOT / "foundation/harness/effect_abi_smoke.swift"),
+            "-I", include, str(ROOT / "target/release/libvault_native.a"),
+            "-o", str(work / "effect-abi"))
+        run(str(work / "effect-abi"), timeout=8)
+        run("swiftc", "-swift-version", "6", "-warnings-as-errors", "-parse-as-library",
             str(ROOT / "native/apple/AppPreferences.swift"), str(ROOT / "foundation/harness/preferences_smoke.swift"),
             "-I", include, str(ROOT / "target/release/libvault_native.a"),
             "-o", str(work / "preferences"))

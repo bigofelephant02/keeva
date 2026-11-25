@@ -1713,7 +1713,7 @@ class CoreBridge {
     }
 
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
-        guard kl_abi_version() == 31 else {
+        guard kl_abi_version() == 32 else {
             result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil))
             return
         }
@@ -1758,7 +1758,7 @@ class CoreBridge {
             result(true)
             return
         }
-        guard host != 0, kl_abi_version() == 31 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
+        guard host != 0, kl_abi_version() == 32 else { result(FlutterError(code: "unavailable", message: "无法启动，请重新打开应用", details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))

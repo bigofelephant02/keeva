@@ -148,7 +148,7 @@ func checkQrCandidates() throws {
 func run() throws {
     try checkQrCandidates()
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
-    try require(kl_abi_version() == 31, "ABI version mismatch")
+    try require(kl_abi_version() == 32, "ABI version mismatch")
     let metadataDirectory = FileManager.default.temporaryDirectory
         .appendingPathComponent("keelune-native-metadata-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: metadataDirectory, withIntermediateDirectories: false)

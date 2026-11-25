@@ -1021,7 +1021,7 @@ private func interop(_ work: URL, _ mode: Int) throws {
 struct LocalProductSmoke {
     static func main() {
         do {
-            try check(kl_abi_version() == 31 && kl_local_abi_version() == 2)
+            try check(kl_abi_version() == 32 && kl_local_abi_version() == 2)
             if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "interop" {
                 let modes = ["password":0,"combo":1,"keyfile":2,"empty-combo":3]
                 guard let mode = modes[CommandLine.arguments[3]] else { throw Failed.invariant(#line) }

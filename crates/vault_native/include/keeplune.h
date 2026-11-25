@@ -166,6 +166,15 @@ uint32_t kl_entries_search(uint64_t host, KlSessionToken token, const uint8_t *q
     size_t query_len, uint64_t offset, uint32_t limit,
     uint8_t *buffer, size_t capacity, size_t *out_len);
 uint32_t kl_abi_version(void);
+/* V32 effect instructions (design.md phase 1). input is UTF-8 JSON (Intent or
+ * EffectResult, <= 256 KiB). capacity must be >= KL_EFFECT_STEP_MAX or the call
+ * fails with BufferTooSmall before any state change; never retry a successful
+ * call. Output is one JSON Step. Tokens are opaque: return them unchanged. */
+#define KL_EFFECT_STEP_MAX ((size_t)1048576)
+uint32_t kl_submit_intent(const uint8_t *input, size_t input_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
+uint32_t kl_complete_effect(const uint8_t *input, size_t input_len,
+    uint8_t *buffer, size_t capacity, size_t *out_len);
 /* V30: adopt a complete candidate source and retire the exact old host.
  * previous=0 means the first selection. Failure preserves the previous host.
  * Success consumes previous and revokes all its sessions and capabilities. */

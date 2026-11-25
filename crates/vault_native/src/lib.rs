@@ -24,6 +24,7 @@ mod clipboard_policy;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod creation_receipt;
 mod document_entry;
+mod effect;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod recovery_cleanup_flow;
 mod recovery_directory;
@@ -223,7 +224,56 @@ pub struct KlSessionStatus {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn kl_abi_version() -> u32 {
-    31
+    32
+}
+
+/// V32 effect instructions: submit a UI intent, get the next Step as JSON.
+/// # Safety
+/// input must be readable for input_len; buffer must be writable for
+/// capacity >= KL_EFFECT_STEP_MAX (checked before any state change); out_len
+/// must be writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_submit_intent(
+    input: *const u8,
+    input_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe { effect_call(input, input_len, buffer, capacity, out_len, effect::submit_json) })
+}
+
+/// V32: return one effect result with its original token; get the next Step.
+/// # Safety
+/// Same contract as kl_submit_intent.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kl_complete_effect(
+    input: *const u8,
+    input_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+) -> u32 {
+    guard(|| unsafe { effect_call(input, input_len, buffer, capacity, out_len, effect::complete_json) })
+}
+
+unsafe fn effect_call(
+    input: *const u8,
+    input_len: usize,
+    buffer: *mut u8,
+    capacity: usize,
+    out_len: *mut usize,
+    run: fn(&[u8]) -> Result<Vec<u8>, CoreError>,
+) -> Result<(), Status> {
+    if out_len.is_null() || buffer.is_null() {
+        return Err(Status::InvalidArgument);
+    }
+    unsafe { out_len.write(0) };
+    if capacity < effect::STEP_MAX {
+        return Err(Status::BufferTooSmall);
+    }
+    let input = unsafe { bytes(input, input_len, effect::INPUT_MAX)? };
+    unsafe { json_output_limited(buffer, capacity, out_len, effect::STEP_MAX, || run(input).map_err(Status::from)) }
 }
 
 /// Update the global navigation preference from the native settings host.
@@ -2019,7 +2069,7 @@ mod tests {
                 Status::InvalidArgument as u32
             );
             assert_eq!(token.handle, 0);
-            assert_eq!(kl_abi_version(), 31);
+            assert_eq!(kl_abi_version(), 32);
             let mut lifecycle_len = 99;
             assert_eq!(
                 kl_session_write_status(handle, token, std::ptr::null_mut(), 1, &mut lifecycle_len),
