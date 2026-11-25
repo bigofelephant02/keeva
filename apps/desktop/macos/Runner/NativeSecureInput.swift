@@ -27,7 +27,8 @@ final class NativeSecureInputFactory: NSObject, FlutterPlatformViewFactory {
     func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
         let data = args as? [String: Any] ?? [:]
         let birth = data["context"] as? String ?? ""
-        let label = data["label"] as? String ?? "密码"
+        // Accessibility label is UI copy from Flutter.
+        let label = data["label"] as? String ?? ""
         let view = NativeSecureInputView(id: viewId, label: String(label.prefix(4096)),
             context: birth, currentContext: context, focusOwner: focusOwner, messenger: messenger)
         views.removeAll { $0.value == nil }

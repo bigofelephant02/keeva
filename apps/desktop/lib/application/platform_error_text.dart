@@ -8,6 +8,8 @@ abstract final class PlatformErrorText {
     'authorization': '请先授权编辑此密码库',
     'backup_location_unavailable': '暂时无法修改备份位置。',
     'backup_location_unconfirmed': '正在核对备份位置，请稍候重试。',
+    'backup_default_unavailable': '无法使用默认备份位置，请重试。',
+    'backup_folder_unavailable': '无法使用此备份位置，请重新选择文件夹。',
     'busy': '请等待当前操作完成',
     'cancelled': '操作已取消',
     'closed': '应用已关闭',

@@ -138,7 +138,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
   }
 
   private func writeBackupLocation(
-    result: FlutterResult, failureMessage: String,
+    result: FlutterResult, failureCode: String,
     write: () throws -> Bool
   ) {
     do {
@@ -152,7 +152,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     } catch let issue as NativeCoreFailure where issue.status == KL_COMMIT_UNCERTAIN {
       result(FlutterError(code: "backup_location_unconfirmed", message: nil, details: nil))
     } catch {
-      result(FlutterError(code: "backup_location_unavailable", message: failureMessage, details: nil))
+      result(FlutterError(code: failureCode, message: nil, details: nil))
     }
   }
 
@@ -179,7 +179,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
     defer { publishSnapshot() }
     if useDefault {
       writeBackupLocation(result: result,
-        failureMessage: "无法使用默认备份位置，请重试。") {
+        failureCode: "backup_default_unavailable") {
         try backupLocation.useDefaultLocation(presentation: presentation, operation: operation)
         return true
       }
@@ -221,7 +221,7 @@ final class SettingsWindowHost: NSObject, NSWindowDelegate {
         result(FlutterError(code: "disconnected", message: nil, details: nil)); return
       }
       self.writeBackupLocation(result: result,
-          failureMessage: "无法使用此备份位置，请重新选择文件夹。") {
+          failureCode: "backup_folder_unavailable") {
         try self.backupLocation.finishDirectorySelection(selection, ticket: ticket, presentation: presentation, operation: operation)
       }
     }
