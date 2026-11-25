@@ -897,3 +897,108 @@ pub unsafe extern "C" fn kl_scoped_selection_effect(
         })
     })
 }
+
+/// Characterization of the current selection state machine (design.md 4.1):
+/// pins the cleanup and revocation contract before steps move to effects.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static STEPS: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "C" fn record(_: *mut c_void, step: u32, _: u64, _: *mut AccessFacts) -> u32 {
+        STEPS.with(|s| s.borrow_mut().push(step));
+        // Current reports unavailable: the window moved on.
+        0
+    }
+
+    unsafe extern "C" fn record_release(_: *mut c_void, step: u32) -> u32 {
+        STEPS.with(|s| s.borrow_mut().push(step));
+        0
+    }
+
+    fn steps() -> Vec<u32> {
+        STEPS.with(|s| std::mem::take(&mut *s.borrow_mut()))
+    }
+
+    fn begin() -> u64 {
+        let mut ticket = 0;
+        assert_eq!(unsafe { kl_scoped_selection_begin(&mut ticket) }, 0);
+        ticket
+    }
+
+    fn activate(ticket: u64) -> u32 {
+        unsafe {
+            kl_scoped_selection_activate(
+                ticket,
+                0,
+                true,
+                0,
+                0,
+                0,
+                Some(record),
+                std::ptr::null_mut(),
+            )
+        }
+    }
+
+    const CLEANUP: [u32; 3] = [
+        AccessStep::CloseCreation as u32,
+        AccessStep::DropGrants as u32,
+        AccessStep::Retired as u32,
+    ];
+
+    #[test]
+    fn finish_releases_creation_then_grants_then_retires() {
+        let ticket = begin();
+        steps();
+        let status = unsafe {
+            kl_scoped_selection_finish(ticket, 0, Some(record_release), std::ptr::null_mut())
+        };
+        assert_eq!(status, 0);
+        assert_eq!(steps(), CLEANUP);
+    }
+
+    #[test]
+    fn revoked_selection_only_runs_cleanup_and_never_publishes() {
+        let ticket = begin();
+        assert_eq!(kl_scoped_selection_revoke(ticket), 0);
+        steps();
+        assert_eq!(activate(ticket), Status::StaleEpoch as u32);
+        assert_eq!(
+            steps(),
+            CLEANUP,
+            "revoked activation must not reach Current or Publish"
+        );
+    }
+
+    #[test]
+    fn stale_window_stops_before_any_platform_side_effect() {
+        let ticket = begin();
+        steps();
+        let status = activate(ticket);
+        assert_ne!(status, 0);
+        let observed = steps();
+        assert!(!observed.contains(&(AccessStep::Publish as u32)));
+        assert!(!observed.contains(&(AccessStep::Source as u32)));
+        assert!(
+            observed.ends_with(&CLEANUP),
+            "cleanup always runs: {observed:?}"
+        );
+    }
+
+    #[test]
+    fn duplicate_activation_is_rejected_without_second_cleanup() {
+        let ticket = begin();
+        activate(ticket);
+        steps();
+        assert_ne!(activate(ticket), 0);
+        assert!(
+            steps().is_empty(),
+            "a duplicate must not run cleanup for the first activation"
+        );
+    }
+}
