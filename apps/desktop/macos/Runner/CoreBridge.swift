@@ -103,31 +103,20 @@ class CoreBridge {
     }
     private var editingAuthorizationSelection: EditingAuthorizationSelection?
     private var recoveryCleanupCapability: RecoveryCleanupCapability?
-    private final class RestoreUnlockSelection {
-        let ticket: String
-        let selection: String
-        let scope: NativeRestoreScopeRegistration
-        var canPublish = true
-
-        init(ticket: String, selection: String, scope: NativeRestoreScopeRegistration) {
-            self.ticket = ticket
-            self.selection = selection
-            self.scope = scope
-        }
-    }
-    private var restoreUnlockSelection: RestoreUnlockSelection?
-    private final class UnlockEditingSelection: @unchecked Sendable {
+    private final class UnlockFileScope: @unchecked Sendable {
         let ticket: String
         let selection: String
         let source: UInt64
         let generation: UInt64
         let scope: NativeRestoreScopeRegistration?
+        let requiresWrite: Bool
+        var canPublish = true
         var candidate: NativeLocalWriteBinding?
         var token: KlSessionToken?
         init(ticket: String, selection: String, source: UInt64, generation: UInt64,
-             scope: NativeRestoreScopeRegistration?) {
+             scope: NativeRestoreScopeRegistration?, requiresWrite: Bool) {
             self.ticket = ticket; self.selection = selection; self.source = source
-            self.generation = generation; self.scope = scope
+            self.generation = generation; self.scope = scope; self.requiresWrite = requiresWrite
         }
         @discardableResult
         func close() -> UInt32 {
@@ -135,7 +124,7 @@ class CoreBridge {
         }
         deinit { close() }
     }
-    private var unlockEditingSelection: UnlockEditingSelection?
+    private var unlockFileScope: UnlockFileScope?
     private var activeSession: KlSessionToken? {
         didSet { chromeSession.replace(host: host, token: activeSession) }
     }
@@ -550,11 +539,6 @@ class CoreBridge {
 
     private enum FlutterUnlockScopeError: Error { case recoveryPermission }
 
-    private func retireUnlockScopes() throws {
-        let restore = closeRestoreUnlockScope()
-        let ordinary = closeOrdinaryUnlockScope()
-        try requireWithdrawal(kl_scoped_withdrawal_outcome(restore, ordinary, UInt32(KL_OK)))
-    }
 
     private func originalFileAccess(sourceID: Data, requireWritable: Bool) -> NativeVaultWriteAccess? {
         if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
@@ -735,13 +719,9 @@ class CoreBridge {
     }
 
     @discardableResult
-    private func closeRestoreUnlockScope() -> UInt32 {
-        withdraw(&restoreUnlockSelection) { $0.scope.close() }
-    }
-
-    @discardableResult
-    private func closeOrdinaryUnlockScope() -> UInt32 {
-        withdraw(&unlockEditingSelection) { $0.close() }
+    private func closeUnlockFileScope(requiresWrite: Bool? = nil) -> UInt32 {
+        if let requiresWrite, unlockFileScope?.requiresWrite != requiresWrite { return UInt32(KL_OK) }
+        return withdraw(&unlockFileScope) { $0.close() }
     }
 
     @discardableResult
@@ -783,13 +763,13 @@ class CoreBridge {
         switch step {
         case UInt32(KL_LOCK_SELECTION): return owner.invalidateLocationIntent()
         case UInt32(KL_LOCK_RECOVERY_CLEANUP): return owner.withdraw(&owner.recoveryCleanupCapability) { $0.scope.close() }
-        case UInt32(KL_LOCK_ORDINARY_UNLOCK): return owner.closeOrdinaryUnlockScope()
+        case UInt32(KL_LOCK_ORDINARY_UNLOCK): return owner.closeUnlockFileScope(requiresWrite: false)
         case UInt32(KL_LOCK_RECOVERY_READ): return owner.withdraw(&owner.recoveryReadScope) { $0.close() }
         case UInt32(KL_LOCK_EDITING_AUTHORIZATION): return owner.withdraw(&owner.editingAuthorizationSelection) { $0.close() }
         case UInt32(KL_LOCK_ATTACHMENT_READ): owner.attachmentRead?.shutdown(); owner.attachmentRead = nil
         case UInt32(KL_LOCK_ATTACHMENT_OUTPUT): return owner.withdraw(&owner.attachmentExportScope) { $0.close() }
         case UInt32(KL_LOCK_INVALIDATE_WORK): owner.generation += 1
-        case UInt32(KL_LOCK_RESTORE_SCOPE): return owner.closeRestoreUnlockScope()
+        case UInt32(KL_LOCK_RESTORE_SCOPE): return owner.closeUnlockFileScope(requiresWrite: true)
         case UInt32(KL_LOCK_CREATION_SCOPE): return owner.closeCreationScope()
         case UInt32(KL_LOCK_HIDE_SESSION): owner.clearSessionPresentation(); owner.local = nil
         case UInt32(KL_LOCK_CLIPBOARD): return owner.clearClipboard() ? UInt32(KL_OK) : UInt32(KL_COMMIT_UNCERTAIN)
@@ -2077,19 +2057,15 @@ class CoreBridge {
         case "borrowUnlockFileScope":
             withUnlockFileScope(args, result) { selection, source, ticket, requireWrite, register in
                 if requireWrite && register == nil { throw FlutterUnlockScopeError.recoveryPermission }
-                try self.retireUnlockScopes()
+                try self.requireWithdrawal(self.closeUnlockFileScope())
                 let scope = try register?()
-                if requireWrite, let scope {
-                    self.restoreUnlockSelection = RestoreUnlockSelection(ticket: ticket, selection: selection, scope: scope)
-                } else {
-                    self.unlockEditingSelection = UnlockEditingSelection(ticket: ticket, selection: selection,
-                        source: source, generation: self.generation, scope: scope)
-                }
+                self.unlockFileScope = UnlockFileScope(ticket: ticket, selection: selection,
+                    source: source, generation: self.generation, scope: scope, requiresWrite: requireWrite)
                 return scope.map { ["registration": $0.registration] } ?? [:]
             }
         case "adoptUnlockEditing":
             guard Set(args.keys) == Set(["ticket", "selection", "host", "source", "registration", "handle", "epoch", "writer", "authority", "reusedWriter"]),
-                  let choice = unlockEditingSelection, let scope = choice.scope,
+                  let choice = unlockFileScope, !choice.requiresWrite, let scope = choice.scope,
                   args["ticket"] as? String == choice.ticket, args["selection"] as? String == choice.selection,
                   args["host"] as? UInt64 == host, args["source"] as? UInt64 == choice.source,
                   args["registration"] as? UInt64 == scope.registration, args["reusedWriter"] as? Bool == false,
@@ -2101,7 +2077,7 @@ class CoreBridge {
                   choice.candidate == nil else { result(false); return }
             let token = KlSessionToken(handle: handle, epoch: epoch)
             work(result, publish: { payload in
-                guard self.unlockEditingSelection === choice, let candidate = payload as? NativeLocalWriteBinding,
+                guard self.unlockFileScope === choice, let candidate = payload as? NativeLocalWriteBinding,
                       choice.generation == self.generation, choice.selection == self.selectionID,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
                 try scope.checkEditing(token: token, writer: writer, authority: authority)
@@ -2116,14 +2092,7 @@ class CoreBridge {
                   let selection = args["selection"] as? String, let ticket = args["ticket"] as? String else {
                 result(false); return
             }
-            if let choice = restoreUnlockSelection, choice.selection == selection, choice.ticket == ticket {
-                guard args["registration"] == nil || args["registration"] as? UInt64 == choice.scope.registration else {
-                    result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
-                }
-                respondScopeWithdrawal(closeRestoreUnlockScope(), result)
-                return
-            }
-            guard let choice = unlockEditingSelection, choice.selection == selection, choice.ticket == ticket else {
+            guard let choice = unlockFileScope, choice.selection == selection, choice.ticket == ticket else {
                 result(false); return
             }
             guard args["registration"] == nil ||
@@ -2131,7 +2100,7 @@ class CoreBridge {
                     (args["registration"] as? UInt64).map({ $0 == choice.scope?.registration }) == true else {
                 result(failure(NativeCoreFailure(status: UInt32(KL_INVALID_ARGUMENT)))); return
             }
-            respondScopeWithdrawal(closeOrdinaryUnlockScope(), result)
+            respondScopeWithdrawal(closeUnlockFileScope(), result)
         case "activateUnlocked":
             guard let ticket = args["ticket"] as? String,
                   let selection = args["selection"] as? String, selectionID == selection,
@@ -2141,9 +2110,9 @@ class CoreBridge {
                 result(FlutterError(code: "stale", message: "解锁操作已失效，请重试", details: nil)); return
             }
             let token = KlSessionToken(handle: handle, epoch: epoch)
-            if let choice = unlockEditingSelection {
-                guard choice.ticket == ticket, choice.selection == selection, choice.source == source,
-                      choice.generation == generation else { result(false); return }
+            guard let choice = unlockFileScope, choice.ticket == ticket, choice.selection == selection,
+                  choice.source == source, choice.generation == generation else { result(false); return }
+            if !choice.requiresWrite {
                 let response: Any
                 do {
                     // Rust supplies a writer receipt only when this handoff needs
@@ -2176,13 +2145,10 @@ class CoreBridge {
             }
             // Install platform observers. Rust owns receipt acceptance and
             // closes this scope after the shared handoff completes.
-            guard let choice = restoreUnlockSelection, choice.canPublish,
-                  choice.ticket == ticket, choice.selection == selection,
-                  choice.scope.source == source else {
+            guard choice.canPublish, let restoreScope = choice.scope else {
                 result(FlutterError(code: "stale", message: "恢复操作已失效，请重试", details: nil)); return
             }
             choice.canPublish = false
-            let restoreScope = choice.scope
             guard args["registration"] as? UInt64 == restoreScope.registration,
                   restoreScope.host == host,
                   let writer = args["writer"] as? UInt64, writer != 0,
@@ -2191,7 +2157,7 @@ class CoreBridge {
             }
             work(result, publish: { payload in
                 guard let owned = payload as? UnlockPayload,
-                      self.restoreUnlockSelection === choice,
+                      self.unlockFileScope === choice,
                       self.selectionID == selection,
                       self.binding?.source == source,
                       self.activeSession == nil, self.local == nil else { throw FileAccessFailure.revoked }
