@@ -160,7 +160,7 @@ class CoreBridge {
     }
     private var lastActivityReport: TimeInterval?
     private var sessionStatusTimer: Timer?
-    private var activityMonitor: Any?
+    private var unsubscribeApplicationEvents: (() -> Void)?
     private var local: NativeLocalWriteBinding?
     private var closePending = false
     private var workspacePresented = false
@@ -395,10 +395,6 @@ class CoreBridge {
     // A new file request can supersede a candidate before the session changes.
     private var locationIntent = LocationIntent()
     private var displayVaultName: String?
-    private var screenLockObserver: NSObjectProtocol?
-    private var sleepObserver: NSObjectProtocol?
-    private var terminationObserver: NSObjectProtocol?
-    private var inactiveObserver: NSObjectProtocol?
     private var disposalStarted = false
     private var attachmentRead: NativeFileAccess?
     private var attachmentExportScope: NativeOutputScopeRegistration?
@@ -427,7 +423,8 @@ class CoreBridge {
     }
 
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
-         filePicker: any NativeFilePicking, revokeInputs: @escaping () -> Void = {}) {
+         filePicker: any NativeFilePicking, applicationEvents: any NativeApplicationEvents,
+         revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
         self.revokeInputs = revokeInputs
@@ -435,16 +432,16 @@ class CoreBridge {
         chromeListener = ChromeAutofillListener(session: chromeSession)
         channel = FlutterMethodChannel(name: "dev.keeplune/core", binaryMessenger: messenger)
         systemLockChannel.setStreamHandler(systemLockStream)
-        screenLockObserver = NativeSystemLockEvents.observe(center: DistributedNotificationCenter.default(), name: NSNotification.Name("com.apple.screenIsLocked")) { [weak self] in self?.systemLock() }
-        terminationObserver = NativeSystemLockEvents.observe(center: NotificationCenter.default, name: NSApplication.willTerminateNotification) { [weak self] in self?.disposeWindow() }
-        inactiveObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.systemLock() }
-        sleepObserver = NativeSystemLockEvents.observe(center: NSWorkspace.shared.notificationCenter, name: NSWorkspace.willSleepNotification) { [weak self] in self?.systemLock() }
+        unsubscribeApplicationEvents = applicationEvents.subscribe { [weak self] event in
+            guard let self, !self.disposalStarted else { return }
+            switch event {
+            case .systemLock: self.systemLock()
+            case .termination: self.disposeWindow()
+            case .inputActivity: self.reportWindowActivity()
+            }
+        }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.checkSessionStatus() }
         RunLoop.main.add(timer, forMode: .common); sessionStatusTimer = timer
-        activityMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved, .leftMouseDragged, .rightMouseDragged]) { [weak self] event in
-            self?.reportWindowActivity()
-            return event
-        }
         channel?.setMethodCallHandler { [weak self] call, result in
             guard let self else { result(FlutterError(code: "closed", message: "应用已关闭", details: nil)); return }
             self.handle(call, result)
@@ -459,11 +456,9 @@ class CoreBridge {
         systemLockChannel.setStreamHandler(nil)
         systemLockStream.receipts.cancel()
         sessionStatusTimer?.invalidate()
-        if let activityMonitor { NSEvent.removeMonitor(activityMonitor) }
-        if let screenLockObserver { DistributedNotificationCenter.default().removeObserver(screenLockObserver) }
-        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
-        if let terminationObserver { NotificationCenter.default.removeObserver(terminationObserver) }
-        if let inactiveObserver { NSWorkspace.shared.notificationCenter.removeObserver(inactiveObserver) }
+        let unsubscribe = unsubscribeApplicationEvents
+        unsubscribeApplicationEvents = nil
+        unsubscribe?()
         let effects = ClipboardWithdrawalEffects(self, .source(host: host))
         _ = withExtendedLifetime(effects) {
             kl_scoped_window_destroy(host, ClipboardWithdrawalEffects.perform, Unmanaged.passUnretained(effects).toOpaque())

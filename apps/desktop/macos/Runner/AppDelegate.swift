@@ -32,6 +32,49 @@ struct AppKitApplicationWindowAccess: NativeApplicationWindowAccess {
   }
 }
 
+enum NativeApplicationEvent {
+  case systemLock
+  case termination
+  case inputActivity
+}
+
+protocol NativeApplicationEvents {
+  func subscribe(_ receive: @escaping @Sendable (NativeApplicationEvent) -> Void) -> () -> Void
+}
+
+struct AppKitApplicationEvents: NativeApplicationEvents {
+  func subscribe(_ receive: @escaping @Sendable (NativeApplicationEvent) -> Void) -> () -> Void {
+    let distributed = DistributedNotificationCenter.default()
+    let workspace = NSWorkspace.shared.notificationCenter
+    let application = NotificationCenter.default
+    let registrations: [(NotificationCenter, NSObjectProtocol)] = [
+      (distributed, NativeSystemLockEvents.observe(
+        center: distributed, name: NSNotification.Name("com.apple.screenIsLocked")
+      ) { receive(.systemLock) }),
+      (workspace, NativeSystemLockEvents.observe(
+        center: workspace, name: NSWorkspace.sessionDidResignActiveNotification
+      ) { receive(.systemLock) }),
+      (workspace, NativeSystemLockEvents.observe(
+        center: workspace, name: NSWorkspace.willSleepNotification
+      ) { receive(.systemLock) }),
+      (application, NativeSystemLockEvents.observe(
+        center: application, name: NSApplication.willTerminateNotification
+      ) { receive(.termination) }),
+    ]
+    let monitor = NSEvent.addLocalMonitorForEvents(matching: [
+      .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
+      .mouseMoved, .leftMouseDragged, .rightMouseDragged,
+    ]) { event in
+      receive(.inputActivity)
+      return event
+    }
+    return {
+      if let monitor { NSEvent.removeMonitor(monitor) }
+      for (center, observer) in registrations { center.removeObserver(observer) }
+    }
+  }
+}
+
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }

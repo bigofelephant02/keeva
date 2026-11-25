@@ -108,7 +108,7 @@ class MainFlutterWindow: NSWindow {
     let qrDrop = NativeQRCodeDropFactory(messenger: messenger) { [weak self] in self?.core?.inputPrivacyContext }
     flutterViewController.registrar(forPlugin: "KeepluneQrDrop").register(qrDrop, withId: "dev.keeplune/qr-drop")
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
-      filePicker: AppKitFilePicker(), revokeInputs: { [weak inputs] in
+      filePicker: AppKitFilePicker(), applicationEvents: AppKitApplicationEvents(), revokeInputs: { [weak inputs] in
       inputs?.revokeAll()
     })
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }
