@@ -1,10 +1,17 @@
 import Foundation
 import KeepluneNative
 
+protocol NativeQuickUnlockPlatformAccess: Sendable {
+    func biometricAuthenticationAvailable() -> Bool
+    func attach(host: UInt64, source: UInt64, identity: Data, workspace: NativeRecoveryWorkspace) throws
+}
+
 // Platform capabilities only, before primary authentication. Rust owns source
 // configuration, credential provenance, enrollment and all lifecycle rules.
-enum NativeQuickPlatformBinding {
-    static func attach(host: UInt64, source: UInt64, identity: Data,
+struct NativeQuickPlatformBinding: NativeQuickUnlockPlatformAccess {
+    func biometricAuthenticationAvailable() -> Bool { NativeBiometricCapability.available() }
+
+    func attach(host: UInt64, source: UInt64, identity: Data,
                        workspace: NativeRecoveryWorkspace) throws {
         guard identity.count == 32 else { throw FileAccessFailure.invalidGrant }
         do {

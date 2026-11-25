@@ -44,6 +44,7 @@ struct MacosWorkspaceStorage: NativeWorkspaceStorageAccess {
 }
 
 class MainFlutterWindow: NSWindow {
+  let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess = NativeQuickPlatformBinding()
   private var core: CoreBridge?
   private var secureInputs: NativeSecureInputFactory?
   var secureInputEditor: NSTextView? { secureInputs?.editor(in: self) }
@@ -152,7 +153,8 @@ class MainFlutterWindow: NSWindow {
     flutterViewController.registrar(forPlugin: "KeepluneQrDrop").register(qrDrop, withId: "dev.keeplune/qr-drop")
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
       filePicker: AppKitFilePicker(), fileBookmarks: SecurityScopedBookmarks(), applicationEvents: AppKitApplicationEvents(),
-      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages, workspaceStorage: MacosWorkspaceStorage(), revokeInputs: { [weak inputs] in
+      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages, workspaceStorage: MacosWorkspaceStorage(),
+      quickUnlockPlatform: quickUnlockPlatform, revokeInputs: { [weak inputs] in
       inputs?.revokeAll()
     })
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }

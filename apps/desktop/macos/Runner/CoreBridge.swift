@@ -66,6 +66,7 @@ class CoreBridge {
     private let applicationWindow: any NativeApplicationWindowAccess
     private let filePicker: any NativeFilePicking
     private let fileBookmarks: any NativeFileBookmarkAccess
+    private let quickUnlockPlatform: any NativeQuickUnlockPlatformAccess
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -430,6 +431,7 @@ class CoreBridge {
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
+         quickUnlockPlatform: any NativeQuickUnlockPlatformAccess,
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
@@ -438,6 +440,7 @@ class CoreBridge {
         self.websiteOpener = websiteOpener
         self.qrImages = qrImages
         self.workspaceStorage = workspaceStorage
+        self.quickUnlockPlatform = quickUnlockPlatform
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -1031,7 +1034,7 @@ class CoreBridge {
                     publication: { try self.candidate.intent.publish(candidateHost: host, $0) })
             case UInt32(KL_SELECTION_ATTACH_AUTH):
                 guard let source else { throw FileAccessFailure.invalidGrant }
-                try NativeQuickPlatformBinding.attach(host: host, source: source.source, identity: prepared.id, workspace: workspace)
+                try owner.quickUnlockPlatform.attach(host: host, source: source.source, identity: prepared.id, workspace: workspace)
             case UInt32(KL_SELECTION_RESTORE_WRITER):
                 guard let data = previous?.location.writeDirectoryBookmark else { throw FileAccessFailure.invalidGrant }
                 restoredLocation = try? CoreBridge.restoreSelectionWriter(data, for: candidate.url)
@@ -1688,7 +1691,7 @@ class CoreBridge {
                   args["selection"] as? String == selectionID, let selectionID, let source = binding else {
                 result(FlutterError(code: "core_4", message: "密码库已切换，请重新打开", details: nil)); return
             }
-            let available = NativeBiometricCapability.available()
+            let available = quickUnlockPlatform.biometricAuthenticationAvailable()
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
             guard Set(args.keys) == Set(["selection", "blocked", "handle", "epoch", "documentEdited",
