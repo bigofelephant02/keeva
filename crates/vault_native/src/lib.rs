@@ -26,7 +26,7 @@ mod clipboard_policy;
 #[cfg(all(target_os = "macos", feature = "local-product"))]
 mod creation_receipt;
 mod document_entry;
-mod effect;
+pub mod effect;
 mod frb_generated;
 mod frb_handler;
 mod interaction_policy;

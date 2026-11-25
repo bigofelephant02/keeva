@@ -1568,6 +1568,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vault_platform_contract"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "vault_native",
+]
+
+[[package]]
 name = "vault_storage"
 version = "0.1.0"
 dependencies = [

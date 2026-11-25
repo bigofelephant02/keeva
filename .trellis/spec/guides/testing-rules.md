@@ -59,7 +59,7 @@
 ## 6. 已定事项（2026-11-25）
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
-- 原子能力合约测试与假平台：全部放在 Rust，开始补测试时新建 `crates/vault_platform_contract`，现在不建。
+- 原子能力合约测试与假平台：全部放在 Rust，放在 `crates/vault_platform_contract`（仅测试，不进产品构建）：`Platform` trait、通用执行器 `drive` 与只实现能力清单的 `FakePlatform`。
 - Dart 测试：不保留。流程测试全部由 Rust 假平台承担，Dart 只做 UI 呈现。
 - clippy：存量警告已清理，`make check` 恢复 `-D warnings`。`vault_native` 对 FFI 入口统一放行 `too_many_arguments`；未接线的 effect 运行时以 `allow(dead_code)` 加 TODO 标注。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。

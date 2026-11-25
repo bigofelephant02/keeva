@@ -7,6 +7,7 @@ members = [
   "crates/vault_kdbx",
   "crates/vault_native",
   "crates/vault_storage",
+  "crates/vault_platform_contract",
 ]
 exclude = ["vendor/keepass"]
 
