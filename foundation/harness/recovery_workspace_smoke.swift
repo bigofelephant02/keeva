@@ -150,7 +150,9 @@ struct RecoveryWorkspaceSmoke {
             try refuses { _ = try store.rememberSelection(location, replacing: nil) }
             let writeBookmark = try DirectoryWriteBookmark.restore(Data("keeplune-directory-write-v1\0synthetic-write".utf8))
             for unsafeName in ["", ".", "..", "../vault.kdbx", "nested/vault.kdbx", "vault\0.kdbx"] {
-                try refuses { _ = try SecurityScopedDirectoryGrants().readSelection(writeBookmark, filename: unsafeName) }
+                let grants = SecurityScopedDirectoryGrants()
+                try refuses { _ = try grants.regularChildURL(writeBookmark, filename: unsafeName) }
+                try refuses { _ = try grants.issueChildReadBookmark(writeBookmark, filename: unsafeName) }
             }
             let refreshed = NativeRecoveryWorkspace.VaultLocation(sourceID: identity, filename: vault.lastPathComponent,
                 readBookmark: Data("synthetic-read-updated".utf8), writeDirectoryBookmark: writeBookmark.storedData(), lastOpened: Date())

@@ -51,7 +51,7 @@ private func exercise(root: URL, phase: String, pinnedDigest: String, credential
     if phase == "restore", saveStage != nil {
         let directory = try DirectoryWriteBookmark.restore(directoryBookmark)
         for unsafeName in ["../vault.kdbx", "synthetic-link.kdbx"] {
-            do { _ = try directory.currentReadSelection(filename: unsafeName); throw Failed.invariant(#line) }
+            do { _ = try SecurityScopedDirectoryGrants().issueChildReadBookmark(directory, filename: unsafeName); throw Failed.invariant(#line) }
             catch FileAccessFailure.invalidGrant {}
         }
         if (saveStage ?? 0) >= 5 {

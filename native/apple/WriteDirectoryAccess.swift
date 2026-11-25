@@ -22,9 +22,9 @@ struct DirectoryWriteBookmark: Sendable {
     }
     func storedData() -> Data { Self.prefix + systemData }
 
-    // Renew only a direct regular child of an already authorized directory.
-    // This never manufactures directory authority from a read-only bookmark.
-    fileprivate func currentReadSelection(filename: String, fileBookmarks: any NativeFileBookmarkAccess) throws -> (url: URL, bookmark: Data) {
+    // Borrow a direct regular child of an already authorized directory,
+    // checking that its identity is stable across the operation.
+    fileprivate func withRegularChild<T>(filename: String, _ action: (URL) throws -> T) throws -> T {
         let bytes = Array(filename.utf8)
         guard !bytes.isEmpty, bytes.count <= 255, !bytes.contains(0), !bytes.contains(47),
               filename != ".", filename != ".." else { throw FileAccessFailure.invalidGrant }
@@ -43,14 +43,12 @@ struct DirectoryWriteBookmark: Sendable {
             var atURL = stat()
             guard lstat(url.path, &atURL) == 0, atURL.st_dev == child.st_dev, atURL.st_ino == child.st_ino,
                   atURL.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
-            let bookmark = try fileBookmarks.issueBookmark(for: url, permission: .readOnly)
-            let read = try fileBookmarks.resolve(bookmark)
-            guard !read.stale, read.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.staleBookmark }
+            let value = try action(url)
             var after = stat()
             guard fstatat(directory, filename, &after, AT_SYMLINK_NOFOLLOW) == 0,
                   after.st_dev == child.st_dev, after.st_ino == child.st_ino,
                   after.st_mode & S_IFMT == S_IFREG else { throw FileAccessFailure.conflict }
-            return (url, bookmark)
+            return value
         } }
     }
 
@@ -72,7 +70,8 @@ protocol NativeDirectoryWriteGrantAccess: Sendable {
     func makeAccess() -> NativeWriteDirectoryAccess
     func restoreBookmark(_ data: Data) throws -> DirectoryWriteBookmark
     func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark
-    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data)
+    func regularChildURL(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL
+    func issueChildReadBookmark(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data)
 }
 
 struct SecurityScopedDirectoryGrants: NativeDirectoryWriteGrantAccess {
@@ -83,8 +82,18 @@ struct SecurityScopedDirectoryGrants: NativeDirectoryWriteGrantAccess {
     func selectedDirectoryBookmark(_ url: URL) throws -> DirectoryWriteBookmark {
         try DirectoryWriteBookmark.forSelectedDirectory(url)
     }
-    func readSelection(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data) {
-        try bookmark.currentReadSelection(filename: filename, fileBookmarks: fileBookmarks)
+    func regularChildURL(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> URL {
+        try bookmark.withRegularChild(filename: filename) { $0 }
+    }
+    func issueChildReadBookmark(_ bookmark: DirectoryWriteBookmark, filename: String) throws -> (url: URL, bookmark: Data) {
+        try bookmark.withRegularChild(filename: filename) { url in
+            let readBookmark = try fileBookmarks.issueBookmark(for: url, permission: .readOnly)
+            let resolved = try fileBookmarks.resolve(readBookmark)
+            guard !resolved.stale, resolved.url.standardizedFileURL == url.standardizedFileURL else {
+                throw FileAccessFailure.staleBookmark
+            }
+            return (url, readBookmark)
+        }
     }
 }
 

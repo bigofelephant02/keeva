@@ -377,7 +377,7 @@ final class NativeRecoveryWorkspace: @unchecked Sendable {
             case UInt32(KL_REF_RESOLVE_ALTERNATE):
                 guard let stored = location.writeDirectoryBookmark else { throw FileAccessFailure.staleBookmark }
                 let bookmark = try workspace.directoryGrants.restoreBookmark(stored)
-                let read = try workspace.directoryGrants.readSelection(bookmark, filename: location.filename)
+                let read = try workspace.directoryGrants.issueChildReadBookmark(bookmark, filename: location.filename)
                 selection = RecentReadSelection(url: read.url, bookmark: read.bookmark)
                 facts.pointee.filename_matches = read.url.lastPathComponent == location.filename
             case UInt32(KL_REF_LOOKUP), UInt32(KL_REF_IDENTIFY):

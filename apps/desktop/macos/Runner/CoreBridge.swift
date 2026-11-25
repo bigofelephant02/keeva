@@ -276,8 +276,8 @@ class CoreBridge {
 
     private func restoreSelectionWriter(_ stored: Data, for url: URL) throws -> NewLocation {
         let bookmark = try directoryGrants.restoreBookmark(stored)
-        let selected = try directoryGrants.readSelection(bookmark, filename: url.lastPathComponent)
-        guard selected.url.standardizedFileURL == url.standardizedFileURL else {
+        let selected = try directoryGrants.regularChildURL(bookmark, filename: url.lastPathComponent)
+        guard selected.standardizedFileURL == url.standardizedFileURL else {
             throw FileAccessFailure.invalidGrant
         }
         let writes = directoryGrants.makeAccess()
@@ -1299,8 +1299,8 @@ class CoreBridge {
                 throw FileAccessFailure.unavailable
             }
             let bookmark = try directoryGrants.restoreBookmark(stored)
-            let selected = try directoryGrants.readSelection(bookmark, filename: url.lastPathComponent)
-            guard selected.url.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
+            let selected = try directoryGrants.regularChildURL(bookmark, filename: url.lastPathComponent)
+            guard selected.standardizedFileURL == url.standardizedFileURL else { throw FileAccessFailure.conflict }
             let capability = try writes.openBookmark(bookmark)
             guard started == generation else { writes.revoke(capability); throw FileAccessFailure.revoked }
             work(result, publish: { payload in
@@ -1449,8 +1449,8 @@ class CoreBridge {
                 let writes = directoryGrants.makeAccess()
                 do {
                     let capability = try writes.openBookmark(bookmark)
-                    let selected = try directoryGrants.readSelection(bookmark, filename: choice.location.url.lastPathComponent)
-                    guard selected.url.standardizedFileURL == choice.location.url.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
+                    let selected = try directoryGrants.regularChildURL(bookmark, filename: choice.location.url.lastPathComponent)
+                    guard selected.standardizedFileURL == choice.location.url.standardizedFileURL else { throw FileAccessFailure.invalidGrant }
                     return NewLocation(url: choice.location.url, access: writes, capability: capability, bookmark: bookmark)
                 } catch { writes.shutdown(); throw error }
             }
@@ -1460,7 +1460,7 @@ class CoreBridge {
                 result(choice.location.access.isCurrent(choice.location.capability) ? creationTransport(choice) : nil)
                 return
             case .saved:
-                do { location = try open(DirectoryWriteBookmark.restore(choice.location.bookmark.storedData())) }
+                do { location = try open(directoryGrants.restoreBookmark(choice.location.bookmark.storedData())) }
                 catch let error as FileAccessFailure {
                     let code: String
                     switch error {
@@ -1478,7 +1478,7 @@ class CoreBridge {
                     message: "重新选择密码库所在文件夹，以便继续保存。",
                     initialDirectory: choice.location.url.deletingLastPathComponent()) else { result(nil); return }
                 guard directory.standardizedFileURL == choice.location.url.deletingLastPathComponent().standardizedFileURL else { throw FileAccessFailure.invalidGrant }
-                location = try open(DirectoryWriteBookmark.forSelectedDirectory(directory))
+                location = try open(directoryGrants.selectedDirectoryBookmark(directory))
             }
             do {
                 guard creationSelection === choice, choice.generation == generation, choice.selection == selectionID else { throw FileAccessFailure.revoked }
