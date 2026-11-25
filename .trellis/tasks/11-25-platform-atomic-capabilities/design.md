@@ -87,3 +87,14 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
 - **ABI 面大改**：每阶段同时增加新入口、删除旧入口，不保留双路径。
 - **macOS 安全作用域的线程和生命周期约束**：beginAccess/endAccess 必须成对，执行器按 Rust 下发的释放指令执行。shutdown 时由 Rust 统一下发释放。
 - **一步一往返的延迟**：允许一次 Step 携带多条互不依赖的 Effect。
+
+## 进度（2026-11-25）
+
+- 阶段 1：完成（74896569、cdebad32）。
+- 阶段 2：会话有效性改由 `kl_session_revision` 判定（9e02ae4b）。CoreBridge 其余 `activeSession?.epoch == epoch` 是“请求是否针对本窗口当前会话”的身份比对，不是有效性判定，随 4.1 把 `activeSession`、`generation` 移入 Rust 时一并删除。
+- 阶段 3：
+  - 撤销/重做文案：完成（62078a7c）。
+  - openPreparedWebsite：revision 复核移入 Rust（cd33efde）；窗口 generation 判定随 4.1。
+  - 应用数据（paneWidths、navigation、recent、metadataDirectory）：迁移逻辑已在 Rust（pane_widths.rs、recent_vaults.rs、workspace_metadata），平台只读旧文件原始字节，无需改动；旧版本数据全部迁完后再删读取入口。
+  - commandIsEnabled、requestClose、requestEntryCommand、设置/备份流程编排：依赖效果运行时接入真实流程，并入阶段 4。
+  - 剪贴板计时：**待用户决定**。Swift 用 common-mode Timer 是为了模态对话框期间仍能到期清除；改由 Rust 计时并经效果指令清除，在模态期间可能延迟清除敏感内容。
