@@ -104,3 +104,6 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
   - CoreBridge 的 epoch/generation 比较由 35 降为 0（剩 3 处为参数存在性检查 `!= nil`、`!= 0`）；选择有效性、窗口工作代际、窗口当前会话、会话 token 配对全部由 Rust 判定（window_work.rs，7 项测试；scoped_source_handoff.rs，7 项测试）。
   - 剩余 26 处 `kl_scoped_*` 分类复核：状态码换算 6 处（release_status/withdrawal_outcome/authority_release_status/session_admission，纯函数）；生命周期事件入口 5 处（window_lock/destroy/source_departure/session_withdraw/reconcile，平台上报一次、Rust 驱动全部步骤）；选择流程 12 处为事件驱动——每次调用由用户操作或系统异步完成触发，Rust 在每次调用校验状态并决定下一步。三类均为“平台上报、Rust 决定”，未在平台编排业务顺序。改写为 submit_intent/complete_effect 只是换调用约定，不迁移任何决定，按“改动克制”不做。
   - 结论：审查清单中 4.1 范围违规清零。`openCandidate`、`selectionID` 仅作为持有系统句柄的容器与请求路由键保留，不参与有效性判定。
+- 平台文案迁移（第 12–14 轮，379f4154、3b5ac421、30dd3c18、f881aacb、71ad024e、724891d0）：选择器、保存面板、备份位置选择器、错误提示（failure() 三张表 + 43 处 FlutterError message）全部改为 Flutter 提供（picker_prompts.dart、platform_error_text.dart），平台只报告错误码与 reason。平台层剩余中文 3 处：
+  - 系统菜单默认标题（AppDelegate，与 MainMenu.xib 一致）、设置窗口标题：属于窗口/菜单自身资源，保留。
+  - Touch ID 提示原因（BiometricKeyStoreBridge `kl_swift_biometric_read`）：由 Rust 经受保护钥匙串 read 回调触发，迁出需改 KlProtectedKeychainCallbacks（version 1）或注册结构以携带 UI 文案，属跨层 ABI 变更且只能真机验证 Touch ID；**待用户决定**是否做。
