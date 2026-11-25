@@ -186,6 +186,8 @@ class CoreBridge {
     private var commandAvailability = NativeCommandAvailability()
     // Window presentation only. Rust owns the history, its cursor and commands.
     // Titles are UI text sent by Flutter; nil until it sends them.
+    /// Commands Flutter accepts without a focused window; sent with interfaceState.
+    private(set) var windowlessCommands: Set<String> = []
     private var historyUndoTitle: String?
     private var historyRedoTitle: String?
     private var entryActionStamp: UInt64?
@@ -1777,7 +1779,7 @@ class CoreBridge {
             result(["host": host, "source": source.source, "selection": selectionID, "available": available])
         case "interfaceState":
             guard Set(args.keys) == Set(["selection", "blocked", "revocationOnly", "handle", "epoch", "documentEdited",
-                                        "commandAvailability", "quickUnlock", "vaultName", "undoTitle",
+                                        "commandAvailability", "windowlessCommands", "quickUnlock", "vaultName", "undoTitle",
                                         "redoTitle", "entryActionStamp"]),
                   args["selection"] is NSNull || args["selection"] is String,
                   args["selection"] as? String == selectionID,
@@ -1810,6 +1812,9 @@ class CoreBridge {
             }
             workspacePresented = true
             interfaceBlocked = blocked
+            if let names = args["windowlessCommands"] as? [String] {
+                windowlessCommands = Set(names).intersection(NativeCommandAvailability.names)
+            }
             clearHistoryPresentation()
             commandAvailability = nextCommands
 

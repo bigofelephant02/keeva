@@ -109,6 +109,7 @@ class MainFlutterWindow: NSWindow {
   func requestHistoryCommand(redo: Bool) { core?.requestHistoryCommand(redo: redo) }
   func entryMenuEnabled(recycle: Bool) -> Bool { core?.entryMenuEnabled(recycle: recycle) ?? false }
   func requestEntryCommand(recycle: Bool) { core?.requestEntryCommand(recycle: recycle) }
+  var windowlessCommands: Set<String> { core?.windowlessCommands ?? [] }
   func requestAction(_ name: String) { core?.requestAction(name) }
   func commandIsEnabled(_ name: String) -> Bool { core?.commandIsEnabled(name) ?? false }
   override func performKeyEquivalent(with event: NSEvent) -> Bool {

@@ -119,8 +119,6 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   // platform forwards it without knowing what the command means.
   private static let editCommand = "entryEditRequested"
   private static let recycleCommand = "recycleSelectionRequested"
-  /// Commands Flutter accepts without a focused editing window.
-  private static let windowlessCommands: Set<String> = ["settingsRequested", "newRequested", "openRequested"]
 
   private func command(_ item: Any?) -> String? {
     (item as? NSMenuItem)?.identifier?.rawValue
@@ -128,7 +126,7 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
 
   private func menuTarget(_ name: String) -> MainFlutterWindow? {
     guard NSApp.modalWindow == nil, let window = vaultWindow,
-          Self.windowlessCommands.contains(name) || (editingWindow === window && window.attachedSheet == nil)
+          window.windowlessCommands.contains(name) || (editingWindow === window && window.attachedSheet == nil)
     else { return nil }
     return window
   }

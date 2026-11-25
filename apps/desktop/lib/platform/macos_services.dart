@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-import '../application/action_registry.dart' show AppCommand;
+import '../application/action_registry.dart' show AppCommand, windowlessCommands;
 import 'contracts.dart';
 import '../src/rust/api.dart' as core;
 import '../application/picker_prompts.dart';
@@ -354,6 +354,10 @@ class ChannelWorkspaceWindow implements WorkspaceWindow, SettingsWindowRequests 
         for (final entry in _commands.entries)
           entry.key: state.commandAvailability.contains(entry.value),
       },
+      'windowlessCommands': [
+        for (final entry in _commands.entries)
+          if (windowlessCommands.contains(entry.value)) entry.key,
+      ],
       'quickUnlock': state.quickUnlock.toMap(),
       'entryActionStamp': state.entryActionStamp,
       'undoTitle': state.undoTitle,
