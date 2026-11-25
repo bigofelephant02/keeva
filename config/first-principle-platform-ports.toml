@@ -27,7 +27,7 @@ system_authentication = ["quickUnlockContext", "quickUnlockAction"]
 window_presentation = [
   "windowActivity", "lock", "requestClose", "requestQuit", "retireWindowSource",
   "showSettingsWindow", "snapshot", "interfaceState", "stateChanged", "flush",
-  "f", "l", "light", "dark", "saveApplicationPreferences", "savePreferences",
+  "f", "l", "saveApplicationPreferences", "savePreferences",
   "applyPreferencesPresentation",
 ]
 clipboard = [

@@ -63,6 +63,7 @@ class CoreBridge {
     private var channel: FlutterMethodChannel?
     private let systemLockChannel: FlutterEventChannel
     private let systemLockStream = SystemLockStream()
+    private let applicationWindow: any NativeApplicationWindowAccess
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -424,7 +425,9 @@ class CoreBridge {
         channel?.invokeMethod("clipboardContextChanged", arguments: nil)
     }
 
-    init(messenger: FlutterBinaryMessenger, revokeInputs: @escaping () -> Void = {}) {
+    init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
+         revokeInputs: @escaping () -> Void = {}) {
+        self.applicationWindow = applicationWindow
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -466,11 +469,7 @@ class CoreBridge {
         host = 0
     }
     private func applyAppearance() {
-        switch preferences?.appearance {
-        case "light": NSApp?.appearance = NSAppearance(named: .aqua)
-        case "dark": NSApp?.appearance = NSAppearance(named: .darkAqua)
-        default: NSApp?.appearance = nil
-        }
+        applicationWindow.applyAppearance(preferences?.appearance.flatMap(NativeApplicationAppearance.init(rawValue:)))
     }
     private func reportWindowActivity() {
         guard let token = activeSession, let selectionID else { return }
@@ -1766,7 +1765,7 @@ class CoreBridge {
             do { result(try navigationStore.load(source: sourceID)) }
             catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取旧浏览位置", details: nil)) }
         case "showSettingsWindow":
-            result((NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true)
+            result(applicationWindow.showSettings())
         case "open": select(args, result)
         case "refreshRecoverySource":
             guard args["selection"] as? String == selectionID, let source = binding,
@@ -2053,10 +2052,9 @@ class CoreBridge {
             }
             respondScopeWithdrawal(withdraw(&recoveryCleanupCapability) { $0.scope.close() }, result)
         case "requestQuit":
-            guard let delegate = NSApp.delegate as? AppDelegate else {
-                result(FlutterMethodNotImplemented); return
+            if !applicationWindow.requestTermination({ allowed in result(allowed) }) {
+                result(FlutterMethodNotImplemented)
             }
-            delegate.requestApplicationTermination(result)
         case "lock":
             let status = sessionLock()
             if status == KL_OK { result(true) }

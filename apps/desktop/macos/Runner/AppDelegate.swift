@@ -1,14 +1,45 @@
 import Cocoa
 import FlutterMacOS
 
+enum NativeApplicationAppearance: String {
+  case light, dark
+}
+
+protocol NativeApplicationWindowAccess {
+  func showSettings() -> Bool
+  func applyAppearance(_ appearance: NativeApplicationAppearance?)
+  // False means the host cannot receive termination requests.
+  func requestTermination(_ completion: @escaping (Bool) -> Void) -> Bool
+}
+
+struct AppKitApplicationWindowAccess: NativeApplicationWindowAccess {
+  func showSettings() -> Bool {
+    (NSApp.delegate as? AppDelegate)?.presentPreferences(nil) == true
+  }
+
+  func applyAppearance(_ appearance: NativeApplicationAppearance?) {
+    switch appearance {
+    case .light: NSApp?.appearance = NSAppearance(named: .aqua)
+    case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
+    case nil: NSApp?.appearance = nil
+    }
+  }
+
+  func requestTermination(_ completion: @escaping (Bool) -> Void) -> Bool {
+    guard let delegate = NSApp.delegate as? AppDelegate else { return false }
+    delegate.requestApplicationTermination(completion)
+    return true
+  }
+}
+
 @main
 class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
   private var vaultWindow: MainFlutterWindow? { NSApp.windows.compactMap { $0 as? MainFlutterWindow }.first }
   private var settingsHost: SettingsWindowHost?
   private var terminationPending = false
-  private var requestedExit: FlutterResult?
+  private var requestedExit: ((Bool) -> Void)?
 
-  func requestApplicationTermination(_ result: @escaping FlutterResult) {
+  func requestApplicationTermination(_ result: @escaping (Bool) -> Void) {
     guard requestedExit == nil, !terminationPending else { result(false); return }
     requestedExit = result
     DispatchQueue.main.async { [weak self] in
