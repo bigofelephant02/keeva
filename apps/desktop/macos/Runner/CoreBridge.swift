@@ -592,13 +592,27 @@ class CoreBridge {
 
 
     private func originalFileAccess(sourceID: Data, requireWritable: Bool) -> NativeVaultWriteAccess? {
-        if let writes = writeAccess, let write = writeCapability, writes.isCurrent(write) {
-            return .directory(writes, write)
+        let directory: (NativeWriteDirectoryAccess, WriteDirectoryCapability)?
+        if let writes = writeAccess, let grant = writeCapability, writes.isCurrent(grant) {
+            directory = (writes, grant)
+        } else {
+            directory = nil
         }
-        if (!requireWritable || selectedFileWritable), let access, let readCapability {
-            return .selectedFile(access, readCapability, sourceID: sourceID)
+        let file: (NativeFileAccess, FileCapability)?
+        if let access, let readCapability, (try? access.checkCurrent(readCapability)) != nil {
+            file = (access, readCapability)
+        } else {
+            file = nil
         }
-        return nil
+        let chosen = kl_scoped_choose_original_file(directory != nil, file != nil, selectedFileWritable, requireWritable)
+        switch chosen {
+        case UInt32(KL_ORIGINAL_FILE_DIRECTORY):
+            return directory.map { .directory($0.0, $0.1) }
+        case UInt32(KL_ORIGINAL_FILE_SELECTED):
+            return file.map { .selectedFile($0.0, $0.1, sourceID: sourceID) }
+        default:
+            return nil
+        }
     }
 
     private func withUnlockFileScope(

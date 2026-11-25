@@ -87,6 +87,11 @@ private func observeLock(_ raw: UnsafeMutableRawPointer?, _ step: UInt32) -> UIn
 }
 
 private func revokeBeforeNativeCleanup(_ encrypted: Data) throws {
+    try check(kl_scoped_choose_original_file(true, true, true, true) == KL_ORIGINAL_FILE_DIRECTORY)
+    try check(kl_scoped_choose_original_file(false, true, false, true) == KL_ORIGINAL_FILE_UNAVAILABLE)
+    try check(kl_scoped_choose_original_file(false, true, false, false) == KL_ORIGINAL_FILE_SELECTED)
+    try check(kl_scoped_choose_original_file(false, true, true, true) == KL_ORIGINAL_FILE_SELECTED)
+    try check(kl_scoped_choose_original_file(false, false, true, false) == KL_ORIGINAL_FILE_UNAVAILABLE)
     let owner = try host()
     defer { _ = kl_host_destroy(owner) }
     let selected = try source(owner, encrypted)

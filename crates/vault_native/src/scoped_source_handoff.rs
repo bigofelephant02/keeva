@@ -532,6 +532,25 @@ pub unsafe extern "C" fn kl_scoped_window_lock(
     .unwrap_or(Status::Internal as u32)
 }
 
+/// Pick an original-file scope from the facts supplied by the host. An
+/// authorized directory is preferred. A selected file may serve read-only
+/// recovery cleanup even if the OS did not grant write access to it.
+#[unsafe(no_mangle)]
+pub extern "C" fn kl_scoped_choose_original_file(
+    directory_available: bool,
+    file_available: bool,
+    file_writable: bool,
+    require_write: bool,
+) -> u32 {
+    if directory_available {
+        return 1;
+    }
+    if file_available && (!require_write || file_writable) {
+        return 2;
+    }
+    0
+}
+
 /// Reconcile the session rendered by a window with the authoritative session.
 ///
 /// # Safety

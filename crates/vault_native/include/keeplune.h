@@ -222,6 +222,10 @@ uint32_t kl_scoped_authority_release_status(uint32_t status);
 uint32_t kl_scoped_selection_publish(uint64_t ticket, uint64_t source, uint64_t current,
     KlWindowLockEffect effect, void *context);
 uint32_t kl_scoped_window_lock(uint64_t host, bool full, KlWindowLockEffect effect, void *context);
+/* Select from observed OS grants; this choice does not itself grant access. */
+enum { KL_ORIGINAL_FILE_UNAVAILABLE, KL_ORIGINAL_FILE_DIRECTORY, KL_ORIGINAL_FILE_SELECTED };
+uint32_t kl_scoped_choose_original_file(bool directory_available, bool file_available,
+    bool file_writable, bool require_write);
 /* Report whether retirement was attempted for a stale rendered token.
  * Effects and context follow the same synchronous contract as window lock. */
 uint32_t kl_scoped_reconcile_window_session(uint64_t host, KlSessionToken rendered,
