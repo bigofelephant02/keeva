@@ -100,3 +100,7 @@ UI ──意图──▶ Rust 流程状态机 ──效果指令{capability, arg
   - 剪贴板计时：**待用户决定**。Swift 用 common-mode Timer 是为了模态对话框期间仍能到期清除；改由 Rust 计时并经效果指令清除，在模态期间可能延迟清除敏感内容。
 - 违规复核（2026-11-25 第 6 轮）：`kl_scoped_*` 调用 26 处（CoreBridge 23，三个 *ScopeBinding 各 1）；epoch/generation 比较 61 处（基线 65）。其中 FileAccess.swift 8 处、WriteDirectoryAccess.swift 9 处是平台对**自身系统句柄**（grant.generation）的校验，属于“只持有系统句柄”的允许范围，不计违规。实际违规集中在 CoreBridge（23 调用、35 比较），即阶段 4 的范围。
 - 4.1 回调步骤分析：ReadLocation/StoreLocation/AttachAuth 背后的业务数据已经交给 Rust（kl_source_locations、kl_resolve_source_identity、kl_quick_source_bind_platform），平台只提供 fd 目录读写。迁移的实质是把回调方向反转为效果指令，并把 openCandidate/selectionID/generation/activeSession 移入 Rust；特征测试见 scoped_source_handoff::tests（5 项）。
+- 4.1 完成（2026-11-25 第 11 轮，9b63bd63、4721f54c、7879b6a1、66319401、d8c0adac、7f371fd0）：
+  - CoreBridge 的 epoch/generation 比较由 35 降为 0（剩 3 处为参数存在性检查 `!= nil`、`!= 0`）；选择有效性、窗口工作代际、窗口当前会话、会话 token 配对全部由 Rust 判定（window_work.rs，7 项测试；scoped_source_handoff.rs，7 项测试）。
+  - 剩余 26 处 `kl_scoped_*` 分类复核：状态码换算 6 处（release_status/withdrawal_outcome/authority_release_status/session_admission，纯函数）；生命周期事件入口 5 处（window_lock/destroy/source_departure/session_withdraw/reconcile，平台上报一次、Rust 驱动全部步骤）；选择流程 12 处为事件驱动——每次调用由用户操作或系统异步完成触发，Rust 在每次调用校验状态并决定下一步。三类均为“平台上报、Rust 决定”，未在平台编排业务顺序。改写为 submit_intent/complete_effect 只是换调用约定，不迁移任何决定，按“改动克制”不做。
+  - 结论：审查清单中 4.1 范围违规清零。`openCandidate`、`selectionID` 仅作为持有系统句柄的容器与请求路由键保留，不参与有效性判定。
