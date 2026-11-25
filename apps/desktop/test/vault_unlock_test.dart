@@ -100,7 +100,7 @@ void main() {
               .setMockMethodCallHandler(channel, null),
         );
         final future = unlockVaultWithPassword(
-          access: ChannelVaultUnlockAccess(channel),
+          access: ChannelVaultUnlockAccess(channel).ports,
           selection: 'synthetic',
           password: mode == 'empty-password' ? '' : 'synthetic-only',
           isCurrent: () => current,

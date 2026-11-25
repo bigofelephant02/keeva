@@ -325,7 +325,7 @@ void main() {
     RustLib.initMock(api: SyntheticRustApi());
   });
   Future<VaultUnlockReceipt> unlock() => unlockVaultWithPassword(
-    access: ChannelVaultUnlockAccess(channel),
+    access: ChannelVaultUnlockAccess(channel).ports,
     selection: 'synthetic',
     password: 'synthetic-only',
     isCurrent: () => current,
@@ -352,7 +352,7 @@ void main() {
         if (mode == 'cancelled')
           api.unlockError = frb.BridgeQuickUnlockError.cancelled;
         final work = unlockVaultWithBiometrics(
-          access: ChannelVaultUnlockAccess(channel),
+          access: ChannelVaultUnlockAccess(channel).ports,
           selection: 'synthetic',
           isCurrent: () => current,
         );

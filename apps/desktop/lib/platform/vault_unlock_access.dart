@@ -37,18 +37,13 @@ final class RecoveryUnlockScope extends VaultUnlockScope {
   bool get requestEditable => true;
 }
 
-/// Transports the native file scope and the Rust receipts for an unlock.
-abstract interface class VaultUnlockAccess {
+/// Borrows and releases native file resources for a Rust unlock attempt.
+abstract interface class UnlockFileAccess {
   Future<OrdinaryUnlockScope> prepareOrdinary(String selection, String attempt);
   Future<RecoveryUnlockScope> prepareRecovery(String selection, String attempt);
   Future<bool> adoptWriter(
     BridgeEditingAuthorization receipt, {
     required OrdinaryUnlockScope scope,
-  });
-  Future<bool> activate(
-    BridgeVaultUnlock receipt, {
-    required VaultUnlockScope scope,
-    ({int writer, int authority})? writeGrant,
   });
   Future<void> cancelOrdinaryPreparation({
     required String selection,
@@ -59,11 +54,27 @@ abstract interface class VaultUnlockAccess {
     required String ticket,
   });
   Future<void> endScope(VaultUnlockScope scope);
+}
+
+/// Installs or removes window resources for the exact Rust session receipt.
+abstract interface class UnlockPresentationAccess {
+  Future<bool> activate(
+    BridgeVaultUnlock receipt, {
+    required VaultUnlockScope scope,
+    ({int writer, int authority})? writeGrant,
+  });
   Future<void> revoke(BridgeUnlockState session);
 }
 
-class ChannelVaultUnlockAccess implements VaultUnlockAccess {
+typedef VaultUnlockAccess = ({
+  UnlockFileAccess files,
+  UnlockPresentationAccess presentation,
+});
+
+class ChannelVaultUnlockAccess implements UnlockFileAccess, UnlockPresentationAccess {
   const ChannelVaultUnlockAccess(this.channel);
+
+  VaultUnlockAccess get ports => (files: this, presentation: this);
 
   final MethodChannel channel;
 

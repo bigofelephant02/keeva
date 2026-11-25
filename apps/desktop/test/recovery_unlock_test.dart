@@ -121,7 +121,7 @@ void main() {
               .setMockMethodCallHandler(channel, null),
         );
         final result = unlockVaultForRecovery(
-          access: ChannelVaultUnlockAccess(channel),
+          access: ChannelVaultUnlockAccess(channel).ports,
           selection: 'synthetic',
           password: 'synthetic-only',
           isCurrent: () => current,
@@ -205,7 +205,7 @@ void main() {
 
     await expectLater(
       unlockVaultForRecovery(
-        access: ChannelVaultUnlockAccess(channel),
+        access: ChannelVaultUnlockAccess(channel).ports,
         selection: 'synthetic',
         password: 'synthetic-only',
         isCurrent: () => true,
@@ -263,7 +263,7 @@ void main() {
             .setMockMethodCallHandler(channel, null),
       );
       final result = await unlockVaultForRecovery(
-        access: ChannelVaultUnlockAccess(channel),
+        access: ChannelVaultUnlockAccess(channel).ports,
         selection: 'synthetic',
         password: 'synthetic-only',
         isCurrent: () => true,

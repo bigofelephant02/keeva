@@ -84,7 +84,7 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
         releaseFileReference: files.releaseFileReference,
       ),
       runtime: const MacosCoreRuntime(channel),
-      vaultUnlockAccess: const ChannelVaultUnlockAccess(channel),
+      vaultUnlockAccess: const ChannelVaultUnlockAccess(channel).ports,
       editingAuthorizationAccess: const ChannelEditingAuthorizationAccess(
         channel,
       ),

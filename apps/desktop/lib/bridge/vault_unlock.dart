@@ -280,8 +280,8 @@ Future<VaultUnlockReceipt> unlockVaultWithPassword({
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.prepareOrdinary,
-  cancelPreparation: access.cancelOrdinaryPreparation,
+  prepare: access.files.prepareOrdinary,
+  cancelPreparation: access.files.cancelOrdinaryPreparation,
   authenticate: (scope, host, source) async => (
     unlock: await _unlockWithPassword(
       host,
@@ -302,8 +302,8 @@ Future<VaultUnlockReceipt> unlockVaultWithBiometrics({
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.prepareOrdinary,
-  cancelPreparation: access.cancelOrdinaryPreparation,
+  prepare: access.files.prepareOrdinary,
+  cancelPreparation: access.files.cancelOrdinaryPreparation,
   authenticate: (scope, host, source) async => (
     unlock: await frb.quickUnlockVault(
       hostHandle: host,
@@ -324,8 +324,8 @@ Future<VaultUnlockReceipt> unlockVaultForRecovery({
   access: access,
   selection: selection,
   isCurrent: isCurrent,
-  prepare: access.prepareRecovery,
-  cancelPreparation: access.cancelRecoveryPreparation,
+  prepare: access.files.prepareRecovery,
+  cancelPreparation: access.files.cancelRecoveryPreparation,
   authenticate: (scope, host, source) => _recoverWithPassword(
     host,
     source,
@@ -386,7 +386,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
     authorizeWriter: (session) {
       final ordinary = scope as OrdinaryUnlockScope;
       return authorizeUnlockVaultEditing(
-        adopt: (receipt) => access.adoptWriter(receipt, scope: ordinary),
+        adopt: (receipt) => access.files.adoptWriter(receipt, scope: ordinary),
         session: session,
         source: ordinary.source,
         registration: ordinary.existingGrantRegistration!,
@@ -396,7 +396,7 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
     },
     handoff: (receipt, authentication) {
       final grant = authentication.writer;
-      return access.activate(
+      return access.presentation.activate(
         receipt,
         scope: scope,
         writeGrant: grant == null
@@ -407,8 +407,8 @@ Future<VaultUnlockReceipt> _unlockScopedVault<S extends VaultUnlockScope>({
               ),
       );
     },
-    close: () => access.endScope(scope),
-    presentation: (access: access, selection: selection),
+    close: () => access.files.endScope(scope),
+    presentation: (access: access.presentation, selection: selection),
   );
 }
 
@@ -429,7 +429,7 @@ Future<VaultUnlockReceipt> _completeVaultUnlock({
   )
   handoff,
   required Future<void> Function() close,
-  ({VaultUnlockAccess access, String selection})? presentation,
+  ({UnlockPresentationAccess access, String selection})? presentation,
 }) async {
   Object? callbackFailure;
   Future<T> transport<T>(Future<T> Function() action, T failed) async {
@@ -570,7 +570,7 @@ Future<void> abandonVaultUnlockReceipt(
 }
 
 Future<void> revokePlatformVaultUnlock(
-  VaultUnlockAccess access,
+  UnlockPresentationAccess access,
   VaultUnlockReceipt result,
 ) async {
   try {
