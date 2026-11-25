@@ -48,47 +48,4 @@ private_storage_and_legacy_reads = [
   "clearLegacyNavigation",
 ]
 
-[windows]
-file_reference = ["chooseVault"]
-destination = ["chooseBackupDirectory", "prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
-scoped_file_access = [
-  "documentEditingIdentity", "documentWriteAvailable", "saveScopeIdentity", "refreshSavedLocation",
-  "prepareDocumentRecoveryReadScope", "prepareDocumentRecoveryCleanupScope",
-  "closeDocumentRecoveryReadScope", "prepareDocumentRestoreScope", "closeDocumentRestoreScope",
-  "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
-]
-window_presentation = ["applyAppearance", "interfaceState", "requestApplicationExit", "requestClose"]
-debug_only = [
-  "inspectSyntheticWindow", "postSyntheticSystemLock", "postSyntheticSessionDisconnect",
-  "postSyntheticRemoteDisconnect", "postSyntheticSuspend", "postSyntheticSessionEnd",
-]
-system_lock = ["listen", "cancel"]
-clipboard = ["clipboardContext", "copyText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
-os_content = ["openPreparedWebsite", "pasteTotpQrImage", "selectTotpQrImage"]
-private_storage_and_legacy_reads = ["entryMetadataDirectory", "readPreferences"]
-
-[linux]
-file_reference = ["choose"]
-destination = ["prepareCreationScope", "renewCreationScope", "activateCreatedVault", "endCreationScope"]
-scoped_file_access = [
-  "prepareDocumentSaveScope", "closeDocumentSaveScope", "prepareDocumentRestoreScope",
-  "closeDocumentRestoreScope", "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
-  "stageAttachment", "prepareAttachmentExportScope", "closeAttachmentExportScope",
-]
-clipboard = ["clipboardContext", "copyText", "clearSensitiveClipboard", "clipboardNoticeSeconds"]
-os_content = ["openPreparedWebsite"]
-private_storage_and_legacy_reads = ["entryMetadataDirectory", "readLastOpened", "readPreferences", "readPaneWidths"]
-
-[android]
-system_lock = ["Java_dev_keeplune_keeplune_SystemLockEvents_retireSessions"]
-file_reference = [
-  "choose", "identifyFileReference", "retainFileReference", "releaseFileReference",
-  "reopenFileReference", "describeFileReference", "refresh", "release",
-]
-scoped_file_access = [
-  "prepareDocumentRecoveryReadScope", "closeDocumentRecoveryReadScope",
-  "Java_dev_keeplune_keeplune_VaultDocuments_registerRecoveryRead",
-  "Java_dev_keeplune_keeplune_VaultDocuments_unregisterRecoveryRead",
-]
-os_content = ["openPreparedWebsite", "Java_dev_keeplune_keeplune_ContentActions_consumeWebsite"]
-private_storage_and_legacy_reads = ["entryMetadataDirectory", "vaultMetadataDirectory", "readPreferences", "readLegacyFileReferences"]
+# TODO: Register Windows, Linux and Android entries when their hosts are implemented.
