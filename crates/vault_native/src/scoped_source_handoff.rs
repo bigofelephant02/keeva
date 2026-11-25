@@ -788,6 +788,9 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                     .map_err(|status| status as u32)
             },
             |host| {
+                if !selection_current(ticket) {
+                    return Err(Status::StaleEpoch as u32);
+                }
                 call(AccessStep::ReleaseCreation, host, false)?;
                 let source = call(AccessStep::Source, host, false)?.source;
                 let saved_writer = call(AccessStep::ReadLocation, host, false)?.available;
@@ -812,6 +815,9 @@ pub unsafe extern "C" fn kl_scoped_selection_activate(
                     // Keep this exact intent alive across the owner-thread callback.
                     // A successful native reply alone cannot establish Core adoption.
                     let intent = intent_handle(ticket).map_err(|error| error as u32)?;
+                    if !selection_current(ticket) {
+                        return Err(Status::StaleEpoch as u32);
+                    }
                     call(AccessStep::Publish, host, writable.get())?;
                     let state = intent.lock().map_err(|_| Status::Internal as u32)?;
                     if state.committed != Some((host, source)) {
@@ -1044,6 +1050,7 @@ mod tests {
         ticket: u64,
         steps: Vec<u32>,
         source: u64,
+        replace_at_probe: bool,
     }
 
     /// Mirrors what the macOS adapter does per step, with no real file access.
@@ -1086,6 +1093,20 @@ mod tests {
                 window.source = source;
                 facts.source = source;
             }
+            s if s == AccessStep::ProbeDirect as u32 && window.replace_at_probe => {
+                // The user picks another file while this one is being prepared.
+                let mut next = 0;
+                unsafe {
+                    kl_scoped_replace_selection(
+                        window.ticket,
+                        0,
+                        None,
+                        std::ptr::null_mut(),
+                        &mut next,
+                    )
+                };
+                kl_scoped_selection_revoke(next);
+            }
             s if s == AccessStep::Publish as u32 => {
                 return kl_scoped_selection_commit(window.ticket, window.source, 0);
             }
@@ -1111,6 +1132,7 @@ mod tests {
             ticket,
             steps: Vec::new(),
             source: 0,
+            replace_at_probe: false,
         };
         let status = unsafe {
             kl_scoped_selection_activate(
@@ -1200,6 +1222,46 @@ mod tests {
             kl_scoped_selection_commit(ticket, source, previous),
             0,
             "publication into a destroyed window must fail in Rust"
+        );
+    }
+
+    /// Replaced mid-activation: Rust stops before the platform publishes.
+    #[test]
+    fn selection_replaced_during_activation_never_publishes() {
+        let ticket = begin();
+        let status = unsafe {
+            kl_scoped_selection_inspect(
+                ticket,
+                std::ptr::null(),
+                Some(header),
+                Some(identify),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, 0);
+        let mut window = Window {
+            ticket,
+            steps: Vec::new(),
+            source: 0,
+            replace_at_probe: true,
+        };
+        let status = unsafe {
+            kl_scoped_selection_activate(
+                ticket,
+                0,
+                true,
+                0,
+                0,
+                0,
+                Some(platform),
+                (&raw mut window).cast(),
+            )
+        };
+        assert_ne!(status, 0);
+        assert!(
+            !window.steps.contains(&(AccessStep::Publish as u32)),
+            "{:?}",
+            window.steps
         );
     }
 }

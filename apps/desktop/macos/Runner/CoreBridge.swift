@@ -1033,11 +1033,6 @@ class CoreBridge {
             previousSelection = owner.selectionID
         }
 
-        private var current: Bool {
-            owner.openCandidate === candidate && owner.locationIntent === candidate.intent &&
-                owner.host == previousHost
-        }
-
         private func probe() -> Bool {
             candidate.readAccess.canOpenForWriting(candidate.readCapability, matching: prepared.snapshot.observation)
         }
@@ -1050,7 +1045,7 @@ class CoreBridge {
                 guard status == KL_OK else { throw NativeCoreFailure(status: status) }
             case UInt32(KL_SELECTION_RELEASE_CREATION):
                 try DispatchQueue.main.sync {
-                    guard current else { throw FileAccessFailure.revoked }
+                    // Rust checked the selection is still current before this step.
                     if let choice = candidate.creation?.choice, owner.creationSelection !== choice {
                         throw FileAccessFailure.revoked
                     }
@@ -1088,7 +1083,7 @@ class CoreBridge {
             case UInt32(KL_SELECTION_PUBLISH):
                 let writable = facts.pointee.writable
                 try DispatchQueue.main.sync {
-                    guard current, let source else { throw FileAccessFailure.revoked }
+                    guard let source else { throw FileAccessFailure.revoked }
                     try candidate.intent.commit(source: source.source, replacing: owner)
                     owner.clearPlatformSelection()
                     owner.host = host
