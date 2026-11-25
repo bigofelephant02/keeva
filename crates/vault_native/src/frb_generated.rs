@@ -11620,12 +11620,18 @@ impl SseDecode for crate::api::BridgeEditingScope {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_source = <u64>::sse_decode(deserializer);
         let mut var_registration = <u64>::sse_decode(deserializer);
+        let mut var_replyHost = <u64>::sse_decode(deserializer);
+        let mut var_replyHandle = <u64>::sse_decode(deserializer);
+        let mut var_replyEpoch = <u64>::sse_decode(deserializer);
         let mut var_ticket = <String>::sse_decode(deserializer);
         let mut var_previousWriter = <Option<u64>>::sse_decode(deserializer);
         let mut var_previousAuthority = <Option<u64>>::sse_decode(deserializer);
         return crate::api::BridgeEditingScope {
             source: var_source,
             registration: var_registration,
+            reply_host: var_replyHost,
+            reply_handle: var_replyHandle,
+            reply_epoch: var_replyEpoch,
             ticket: var_ticket,
             previous_writer: var_previousWriter,
             previous_authority: var_previousAuthority,
@@ -16685,6 +16691,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::BridgeEditingScope {
         [
             self.source.into_into_dart().into_dart(),
             self.registration.into_into_dart().into_dart(),
+            self.reply_host.into_into_dart().into_dart(),
+            self.reply_handle.into_into_dart().into_dart(),
+            self.reply_epoch.into_into_dart().into_dart(),
             self.ticket.into_into_dart().into_dart(),
             self.previous_writer.into_into_dart().into_dart(),
             self.previous_authority.into_into_dart().into_dart(),
@@ -20986,6 +20995,9 @@ impl SseEncode for crate::api::BridgeEditingScope {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u64>::sse_encode(self.source, serializer);
         <u64>::sse_encode(self.registration, serializer);
+        <u64>::sse_encode(self.reply_host, serializer);
+        <u64>::sse_encode(self.reply_handle, serializer);
+        <u64>::sse_encode(self.reply_epoch, serializer);
         <String>::sse_encode(self.ticket, serializer);
         <Option<u64>>::sse_encode(self.previous_writer, serializer);
         <Option<u64>>::sse_encode(self.previous_authority, serializer);

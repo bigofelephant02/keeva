@@ -1153,6 +1153,9 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
                     session: Some(BridgeEditingScope {
                         source: fixture.source,
                         registration: 61,
+                        reply_host: identity.host,
+                        reply_handle: identity.session,
+                        reply_epoch: identity.epoch,
                         ticket: "synthetic-ticket".into(),
                         previous_writer: None,
                         previous_authority: None,
@@ -1186,6 +1189,69 @@ fn editing_authorization_stops_before_selecting_or_releases_the_late_scope() {
             document,
             Err(BridgeEditingAuthorizationError::ExternalModification)
         ));
+    }
+}
+
+/// Q1: a platform reply naming another session is rejected by Rust, which
+/// withdraws the registration without adopting a writer.
+#[test]
+fn editing_reply_for_another_session_is_withdrawn_by_rust() {
+    use crate::api::{
+        BridgeEditingAuthorizationError, BridgeEditingScope, BridgeEditingSessionIdentity,
+        BridgeSelectedEditingScope, run_selected_editing_authorization,
+    };
+    use std::future::ready;
+
+    let _gate = gate();
+    let fixture = Fixture::new("fixture-only");
+    let session = fixture.unlock("fixture-only", false).unwrap();
+    let identity = BridgeEditingSessionIdentity {
+        host: fixture.owner,
+        session: session.session_handle,
+        epoch: session.epoch,
+    };
+    for (host, handle, epoch) in [
+        (identity.host, identity.session, identity.epoch + 1),
+        (identity.host, identity.session + 1, identity.epoch),
+        (identity.host + 1, identity.session, identity.epoch),
+    ] {
+        let closes = AtomicUsize::new(0);
+        let result = ready_future(run_selected_editing_authorization(
+            Some("synthetic-selection".into()),
+            Some(identity.clone()),
+            None,
+            |_| {
+                Box::pin(ready(Some(BridgeSelectedEditingScope {
+                    session: Some(BridgeEditingScope {
+                        source: fixture.source,
+                        registration: 62,
+                        reply_host: host,
+                        reply_handle: handle,
+                        reply_epoch: epoch,
+                        ticket: "synthetic-ticket".into(),
+                        previous_writer: None,
+                        previous_authority: None,
+                    }),
+                })))
+            },
+            |_, _| panic!("a reply for another session must not be adopted"),
+            |registration, complete| {
+                assert_eq!(registration, 62);
+                assert!(!complete);
+                closes.fetch_add(1, Ordering::SeqCst);
+                Box::pin(ready(true))
+            },
+            || Box::pin(ready(true)),
+        ));
+        assert!(matches!(
+            result,
+            Err(BridgeEditingAuthorizationError::StaleEpoch)
+        ));
+        assert_eq!(
+            closes.load(Ordering::SeqCst),
+            1,
+            "registration must be withdrawn"
+        );
     }
 }
 

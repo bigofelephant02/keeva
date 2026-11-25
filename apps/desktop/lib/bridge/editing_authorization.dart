@@ -27,6 +27,9 @@ frb.BridgeSelectedEditingScope? editingScopeReceipt(EditingAuthorizationSelectio
                 session: frb.BridgeEditingScope(
                   source: BigInt.from(scope.source),
                   registration: BigInt.from(scope.registration),
+                  replyHost: BigInt.from(scope.replyHost),
+                  replyHandle: BigInt.from(scope.replyHandle),
+                  replyEpoch: BigInt.from(scope.replyEpoch),
                   ticket: scope.ticket,
                   previousWriter: scope.previousWriter == null
                       ? null

@@ -16,11 +16,14 @@ final class EditingSessionScope extends EditingAuthorizationSelection {
     required this.source,
     required this.registration,
     required this.ticket,
+    required this.replyHost,
+    required this.replyHandle,
+    required this.replyEpoch,
     this.previousWriter,
     this.previousAuthority,
   });
 
-  final int source, registration;
+  final int source, registration, replyHost, replyHandle, replyEpoch;
   final String ticket;
   final int? previousWriter, previousAuthority;
 }
@@ -77,16 +80,17 @@ class ChannelEditingAuthorizationAccess implements EditingAuthorizationAccess {
     }
     final registration = raw['registration'];
     if (!_positive(registration)) throw _invalidScope();
-    final matchesRequest = raw['selection'] == selection &&
-        raw['host'] == session.host &&
-        raw['handle'] == session.handle &&
-        raw['epoch'] == session.epoch;
+    // Rust decides whether the reply names this session (reply_* below).
+    final matchesSelection = raw['selection'] == selection;
     final ticket = raw['ticket'];
     final previousWriter = raw['previousWriter'];
     final previousAuthority = raw['previousAuthority'];
     // Preserve the registration so Rust can withdraw a malformed reply.
     return EditingSessionScope(
-      source: matchesRequest ? _wireIdentifier(raw['source']) : 0,
+      source: matchesSelection ? _wireIdentifier(raw['source']) : 0,
+      replyHost: _wireIdentifier(raw['host']),
+      replyHandle: _wireIdentifier(raw['handle']),
+      replyEpoch: _wireIdentifier(raw['epoch']),
       registration: registration as int,
       ticket: ticket is String ? ticket : '',
       previousWriter: previousWriter == null ? null : _wireIdentifier(previousWriter),

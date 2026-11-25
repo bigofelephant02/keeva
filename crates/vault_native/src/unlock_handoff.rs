@@ -739,6 +739,8 @@ where
     let result = match session {
         Some(session)
             if scope.source != 0
+                && (scope.reply_host, scope.reply_handle, scope.reply_epoch)
+                    == (session.host, session.session, session.epoch)
                 && !scope.ticket.is_empty()
                 && matches!(
                     (scope.previous_writer, scope.previous_authority),

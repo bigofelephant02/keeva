@@ -2815,6 +2815,11 @@ enum BridgeEditingAuthorizationError {
 class BridgeEditingScope {
   final BigInt source;
   final BigInt registration;
+
+  /// Session the platform reply names; Rust compares it with the request.
+  final BigInt replyHost;
+  final BigInt replyHandle;
+  final BigInt replyEpoch;
   final String ticket;
   final BigInt? previousWriter;
   final BigInt? previousAuthority;
@@ -2822,6 +2827,9 @@ class BridgeEditingScope {
   const BridgeEditingScope({
     required this.source,
     required this.registration,
+    required this.replyHost,
+    required this.replyHandle,
+    required this.replyEpoch,
     required this.ticket,
     this.previousWriter,
     this.previousAuthority,
@@ -2831,6 +2839,9 @@ class BridgeEditingScope {
   int get hashCode =>
       source.hashCode ^
       registration.hashCode ^
+      replyHost.hashCode ^
+      replyHandle.hashCode ^
+      replyEpoch.hashCode ^
       ticket.hashCode ^
       previousWriter.hashCode ^
       previousAuthority.hashCode;
@@ -2842,6 +2853,9 @@ class BridgeEditingScope {
           runtimeType == other.runtimeType &&
           source == other.source &&
           registration == other.registration &&
+          replyHost == other.replyHost &&
+          replyHandle == other.replyHandle &&
+          replyEpoch == other.replyEpoch &&
           ticket == other.ticket &&
           previousWriter == other.previousWriter &&
           previousAuthority == other.previousAuthority;

@@ -6888,6 +6888,10 @@ pub struct BridgeSelectedEditingScope {
 pub struct BridgeEditingScope {
     pub source: u64,
     pub registration: u64,
+    /// Session the platform reply names; Rust compares it with the request.
+    pub reply_host: u64,
+    pub reply_handle: u64,
+    pub reply_epoch: u64,
     pub ticket: String,
     pub previous_writer: Option<u64>,
     pub previous_authority: Option<u64>,

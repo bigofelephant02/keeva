@@ -14733,14 +14733,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeEditingScope dco_decode_bridge_editing_scope(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return BridgeEditingScope(
       source: dco_decode_u_64(arr[0]),
       registration: dco_decode_u_64(arr[1]),
-      ticket: dco_decode_String(arr[2]),
-      previousWriter: dco_decode_opt_box_autoadd_u_64(arr[3]),
-      previousAuthority: dco_decode_opt_box_autoadd_u_64(arr[4]),
+      replyHost: dco_decode_u_64(arr[2]),
+      replyHandle: dco_decode_u_64(arr[3]),
+      replyEpoch: dco_decode_u_64(arr[4]),
+      ticket: dco_decode_String(arr[5]),
+      previousWriter: dco_decode_opt_box_autoadd_u_64(arr[6]),
+      previousAuthority: dco_decode_opt_box_autoadd_u_64(arr[7]),
     );
   }
 
@@ -18726,12 +18729,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_source = sse_decode_u_64(deserializer);
     var var_registration = sse_decode_u_64(deserializer);
+    var var_replyHost = sse_decode_u_64(deserializer);
+    var var_replyHandle = sse_decode_u_64(deserializer);
+    var var_replyEpoch = sse_decode_u_64(deserializer);
     var var_ticket = sse_decode_String(deserializer);
     var var_previousWriter = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_previousAuthority = sse_decode_opt_box_autoadd_u_64(deserializer);
     return BridgeEditingScope(
       source: var_source,
       registration: var_registration,
+      replyHost: var_replyHost,
+      replyHandle: var_replyHandle,
+      replyEpoch: var_replyEpoch,
       ticket: var_ticket,
       previousWriter: var_previousWriter,
       previousAuthority: var_previousAuthority,
@@ -24269,6 +24278,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_64(self.source, serializer);
     sse_encode_u_64(self.registration, serializer);
+    sse_encode_u_64(self.replyHost, serializer);
+    sse_encode_u_64(self.replyHandle, serializer);
+    sse_encode_u_64(self.replyEpoch, serializer);
     sse_encode_String(self.ticket, serializer);
     sse_encode_opt_box_autoadd_u_64(self.previousWriter, serializer);
     sse_encode_opt_box_autoadd_u_64(self.previousAuthority, serializer);
