@@ -63,7 +63,16 @@ protocol BookmarkScopeBackend: Sendable {
     func stop(_ url: URL)
 }
 
-struct SecurityScopedBookmarks: BookmarkScopeBackend {
+protocol NativeFileBookmarkAccess: BookmarkScopeBackend {
+    func vaultBookmark(for url: URL) throws -> Data
+    func readBookmark(for url: URL) throws -> Data
+    func refreshStaleVaultBookmark(at url: URL) throws -> Data
+}
+
+struct SecurityScopedBookmarks: NativeFileBookmarkAccess {
+    func vaultBookmark(for url: URL) throws -> Data { try Self.bookmarkForVaultSelection(url) }
+    func readBookmark(for url: URL) throws -> Data { try Self.bookmarkForReadSelection(url) }
+
     /// Only call with a URL directly returned by the system vault picker.
     static func bookmarkForVaultSelection(_ url: URL) throws -> Data {
         guard url.isFileURL else { throw FileAccessFailure.invalidGrant }

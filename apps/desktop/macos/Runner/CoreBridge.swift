@@ -65,6 +65,7 @@ class CoreBridge {
     private let systemLockStream = SystemLockStream()
     private let applicationWindow: any NativeApplicationWindowAccess
     private let filePicker: any NativeFilePicking
+    private let fileBookmarks: any NativeFileBookmarkAccess
     private let revokeInputs: () -> Void
     var inputPrivacyContext: String { clipboardContext }
     private var access: NativeFileAccess?
@@ -207,6 +208,7 @@ class CoreBridge {
         let selection = UUID().uuidString
         let url: URL
         let bookmark: Data
+        let fileBookmarks: any NativeFileBookmarkAccess
         let intent: LocationIntent
         let readAccess: NativeFileAccess
         let readCapability: FileCapability
@@ -216,8 +218,8 @@ class CoreBridge {
         private var ownsGrants = true
 
         init(url: URL, bookmark: Data, creation: (choice: CreationSelection, request: UInt64)?,
-             intent: LocationIntent) throws {
-            let access = NativeFileAccess(backend: SecurityScopedBookmarks())
+             intent: LocationIntent, fileBookmarks: any NativeFileBookmarkAccess) throws {
+            let access = NativeFileAccess(backend: fileBookmarks)
             do {
                 readCapability = try access.openBookmark(bookmark)
             } catch {
@@ -227,6 +229,7 @@ class CoreBridge {
             }
             self.url = url
             self.bookmark = bookmark
+            self.fileBookmarks = fileBookmarks
             self.readAccess = access
             self.creation = creation
             self.intent = intent
@@ -317,7 +320,7 @@ class CoreBridge {
             }
 
             func identify(_ create: Bool, _ output: UnsafeMutablePointer<UInt8>) throws {
-                let store = try NativeRecoveryWorkspace.openForCurrentApplication()
+                let store = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: candidate.fileBookmarks)
                 let id = try store.resolveIdentity(candidate.url, create: create, publication: candidate.intent.publish)
                 guard id.count == 32 else { throw FileAccessFailure.invalidGrant }
                 id.copyBytes(to: output, count: 32)
@@ -423,12 +426,14 @@ class CoreBridge {
     }
 
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
-         filePicker: any NativeFilePicking, applicationEvents: any NativeApplicationEvents,
+         filePicker: any NativeFilePicking, fileBookmarks: any NativeFileBookmarkAccess,
+         applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
          qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
+        self.fileBookmarks = fileBookmarks
         self.clipboard = clipboard
         self.websiteOpener = websiteOpener
         self.qrImages = qrImages
@@ -505,12 +510,14 @@ class CoreBridge {
         let workspace: NativeRecoveryWorkspace
         let identity: Data
         let url: URL
+        let fileBookmarks: any NativeFileBookmarkAccess
         var previous: NativeRecoveryWorkspace.LocationSnapshot?
         var bookmark: Data?
         var failure: Error?
 
-        init(_ writer: NativeLocalWriteBinding, revision: UInt64, workspace: NativeRecoveryWorkspace, identity: Data, url: URL) {
+        init(_ writer: NativeLocalWriteBinding, revision: UInt64, workspace: NativeRecoveryWorkspace, identity: Data, url: URL, fileBookmarks: any NativeFileBookmarkAccess) {
             self.writer = writer; self.revision = revision; self.workspace = workspace; self.identity = identity; self.url = url
+            self.fileBookmarks = fileBookmarks
         }
 
         func perform(_ step: UInt32, _ facts: UnsafeMutablePointer<KlGrantFacts>) throws {
@@ -525,7 +532,7 @@ class CoreBridge {
                 bookmark = try writer.savedFileBookmark(for: url)
             case UInt32(KL_REF_RESOLVE):
                 guard let bookmark else { throw FileAccessFailure.invalidGrant }
-                let read = try SecurityScopedBookmarks().resolve(bookmark)
+                let read = try fileBookmarks.resolve(bookmark)
                 facts.pointee.stale = read.stale
                 facts.pointee.filename_matches = read.url.standardizedFileURL == url.standardizedFileURL
             case UInt32(KL_REF_REMEMBER):
@@ -887,7 +894,7 @@ class CoreBridge {
             guard let url = try filePicker.choose(.file, title: "打开密码库", message: "选择 KDBX 密码库。",
                                                   initialDirectory: nil) else { result(nil); return }
             guard started == generation, locationIntent === intent else { throw FileAccessFailure.revoked }
-            let bookmark = try SecurityScopedBookmarks.bookmarkForVaultSelection(url)
+            let bookmark = try fileBookmarks.vaultBookmark(for: url)
             prepareLocation(url: url, bookmark: bookmark, intent: intent, result: result)
         } catch { result(failure(error)) }
     }
@@ -937,7 +944,7 @@ class CoreBridge {
                                  intent: LocationIntent,
                                  result: @escaping FlutterResult) {
         do {
-            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: nil, intent: intent)
+            let candidate = try OpenCandidate(url: url, bookmark: bookmark, creation: nil, intent: intent, fileBookmarks: fileBookmarks)
             guard locationIntent === intent, openCandidate == nil else { throw FileAccessFailure.revoked }
             openCandidate = candidate
             let finish: FlutterResult = { value in
@@ -1478,7 +1485,7 @@ class CoreBridge {
             case UInt32(KL_CREATED_BOOKMARK):
                 bookmark = try choice.location.access.withDirectory(choice.location.capability) { lease in
                     try lease.withDescriptor { _ in
-                        try SecurityScopedBookmarks.bookmarkForReadSelection(choice.location.url)
+                        try owner.fileBookmarks.readBookmark(for: choice.location.url)
                     }
                 }
             case UInt32(KL_CREATED_BIND):
@@ -1486,7 +1493,7 @@ class CoreBridge {
                     guard current, !choice.transferred, let bookmark else { throw FileAccessFailure.revoked }
                     let intent = try owner.replaceLocationIntent()
                     let opened = try OpenCandidate(url: choice.location.url, bookmark: bookmark,
-                        creation: (choice, request), intent: intent)
+                        creation: (choice, request), intent: intent, fileBookmarks: owner.fileBookmarks)
                     candidate = opened
                     owner.openCandidate = opened
                     choice.transferred = true
@@ -1564,8 +1571,8 @@ class CoreBridge {
             guard pending < 4 else { result(FlutterError(code: "busy", message: "请等待当前操作完成", details: nil)); return }
             guard started == generation, attachmentSessionIsCurrent(handle, epoch), attachmentRead == nil else { throw FileAccessFailure.revoked }
             let identity = try local.existingSaveScopeIdentity(registration: registration)
-            let reads = NativeFileAccess()
-            let grant = try reads.openBookmark(SecurityScopedBookmarks.bookmarkForReadSelection(url))
+            let reads = NativeFileAccess(backend: fileBookmarks)
+            let grant = try reads.openBookmark(fileBookmarks.readBookmark(for: url))
             attachmentRead = reads
             let completion: FlutterResult = { payload in
                 if self.attachmentRead === reads { self.attachmentRead = nil }
@@ -1886,10 +1893,10 @@ class CoreBridge {
                 result(failure(FileAccessFailure.invalidGrant)); return
             }
             // This effect owns an application-level bookmark, not window resources.
-            DispatchQueue.global(qos: .utility).async {
+            DispatchQueue.global(qos: .utility).async { [fileBookmarks] in
                 let reply: Any
                 do {
-                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+                    let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks)
                     try workspace.setRecentAccess(sourceID: identity, retained: false)
                     reply = true
                 } catch {
@@ -1898,14 +1905,14 @@ class CoreBridge {
                 DispatchQueue.main.async { result(reply) }
             }
         case "legacyFileReferences":
-            work(result) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+            work(result) { [fileBookmarks] in
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks)
                 return try workspace.legacyRecentLocations().map { location -> [String: Any] in
                     var record: [String: Any] = [
                         "reference": location.sourceID.base64EncodedString(),
                         "filename": location.filename,
                     ]
-                    if let file = try? SecurityScopedBookmarks().resolve(location.readBookmark) {
+                    if let file = try? fileBookmarks.resolve(location.readBookmark) {
                         record["directory"] = file.url.deletingLastPathComponent().path
                     }
                     return record
@@ -1928,8 +1935,8 @@ class CoreBridge {
                 self.prepareLocation(url: read.url, bookmark: read.bookmark, expectedSource: identity,
                     intent: intent, result: result)
                 return DeferredResult.pending
-            }) {
-                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication()
+            }) { [fileBookmarks] in
+                let workspace = try NativeRecoveryWorkspace.openForCurrentApplication(fileBookmarks: fileBookmarks)
                 return try workspace.recentReadSelection(sourceID: identity, publication: intent.publish)
             }
 
@@ -2018,7 +2025,7 @@ class CoreBridge {
             }) {
                 try checkCurrent()
                 guard let workspace, let identity, let url else { throw FileAccessFailure.unavailable }
-                let bookmark = try SavedReference(local, revision: revision, workspace: workspace, identity: identity, url: url).refresh()
+                let bookmark = try SavedReference(local, revision: revision, workspace: workspace, identity: identity, url: url, fileBookmarks: self.fileBookmarks).refresh()
                 try checkCurrent()
                 return bookmark
             }
