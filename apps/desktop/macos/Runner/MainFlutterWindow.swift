@@ -1,6 +1,48 @@
 import Cocoa
 import FlutterMacOS
 
+protocol NativeWorkspaceStorageAccess {
+  func metadataDirectory() throws -> URL
+  func legacyPreferences() throws -> NativeAppPreferences
+  func legacyPaneWidths() throws -> [String: Any]?
+  func legacyNavigation(source: Data) throws -> [String: Any]?
+  func clearLegacyNavigation()
+  func legacyEntryMetadata(source: Data, isCurrent: () -> Bool) throws -> [String: Any]
+}
+
+struct MacosWorkspaceStorage: NativeWorkspaceStorageAccess {
+  private let preferences = NativePreferencesStore()
+  private let navigation = NativeNavigationStore()
+  private let entryMetadata = NativeEntryMetadataStore()
+
+  func metadataDirectory() throws -> URL {
+    try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory
+  }
+
+  func legacyPreferences() throws -> NativeAppPreferences {
+    try preferences.load()
+  }
+
+  func legacyPaneWidths() throws -> [String: Any]? {
+    let key = "KeepluneWindowPaneWidths"
+    guard let stored = UserDefaults.standard.object(forKey: key) else { return nil }
+    guard let widths = stored as? [String: Any] else { throw PreferencesFailure.invalid }
+    return widths
+  }
+
+  func legacyNavigation(source: Data) throws -> [String: Any]? {
+    try navigation.load(source: source)
+  }
+
+  func clearLegacyNavigation() {
+    navigation.clearLegacy()
+  }
+
+  func legacyEntryMetadata(source: Data, isCurrent: () -> Bool) throws -> [String: Any] {
+    try entryMetadata.read(source: source, isCurrent: isCurrent)
+  }
+}
+
 class MainFlutterWindow: NSWindow {
   private var core: CoreBridge?
   private var secureInputs: NativeSecureInputFactory?
@@ -110,7 +152,7 @@ class MainFlutterWindow: NSWindow {
     flutterViewController.registrar(forPlugin: "KeepluneQrDrop").register(qrDrop, withId: "dev.keeplune/qr-drop")
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
       filePicker: AppKitFilePicker(), applicationEvents: AppKitApplicationEvents(),
-      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages, revokeInputs: { [weak inputs] in
+      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages, workspaceStorage: MacosWorkspaceStorage(), revokeInputs: { [weak inputs] in
       inputs?.revokeAll()
     })
     let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updateDocumentPresentation() }

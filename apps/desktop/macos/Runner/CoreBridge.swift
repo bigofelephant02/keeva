@@ -79,8 +79,7 @@ class CoreBridge {
     private var writeAccess: NativeWriteDirectoryAccess?
     private var writeCapability: WriteDirectoryCapability?
     private var selectedFileWritable = false
-    private let preferencesStore = NativePreferencesStore()
-    private let navigationStore = NativeNavigationStore()
+    private let workspaceStorage: any NativeWorkspaceStorageAccess
     private var preferences: NativeAppPreferences?
     var currentPreferences: NativeAppPreferences? { preferences }
     func requestPreferencesSave(_ value: NativeAppPreferences, presentation: String, operation: String,
@@ -426,13 +425,14 @@ class CoreBridge {
     init(messenger: FlutterBinaryMessenger, applicationWindow: any NativeApplicationWindowAccess,
          filePicker: any NativeFilePicking, applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
-         qrImages: any NativeQRCodeImageAccess,
+         qrImages: any NativeQRCodeImageAccess, workspaceStorage: any NativeWorkspaceStorageAccess,
          revokeInputs: @escaping () -> Void = {}) {
         self.applicationWindow = applicationWindow
         self.filePicker = filePicker
         self.clipboard = clipboard
         self.websiteOpener = websiteOpener
         self.qrImages = qrImages
+        self.workspaceStorage = workspaceStorage
         self.revokeInputs = revokeInputs
         systemLockChannel = FlutterEventChannel(name: "dev.keeplune/session-lock", binaryMessenger: messenger)
         chromeListener = ChromeAutofillListener(session: chromeSession)
@@ -1646,7 +1646,7 @@ class CoreBridge {
         }
         // Read-only migration from the previous host store.
         if call.method == "preferences" {
-            guard let legacy = try? preferencesStore.load() else {
+            guard let legacy = try? workspaceStorage.legacyPreferences() else {
                 result(FlutterError(code: "preferences", message: "无法读取应用设置，请重新打开应用。", details: nil))
                 return
             }
@@ -1654,7 +1654,7 @@ class CoreBridge {
             return
         }
         if call.method == "clearLegacyNavigation" {
-            navigationStore.clearLegacy()
+            workspaceStorage.clearLegacyNavigation()
             result(true)
             return
         }
@@ -1674,14 +1674,8 @@ class CoreBridge {
         case "selectTotpQrImage": qrImages.selectQRCodeImage(imageResult(result))
         case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
-            let key = "KeepluneWindowPaneWidths"
-            if let widths = UserDefaults.standard.dictionary(forKey: key) {
-                result(widths)
-            } else if UserDefaults.standard.object(forKey: key) != nil {
-                result(FlutterError(code: "window_preferences", message: "无法读取窗口布局", details: nil))
-            } else {
-                result(nil)
-            }
+            do { result(try workspaceStorage.legacyPaneWidths()) }
+            catch { result(FlutterError(code: "window_preferences", message: "无法读取窗口布局", details: nil)) }
         case "quickUnlockContext":
             guard Set(args.keys) == Set(["selection"]),
                   args["selection"] as? String == selectionID, let selectionID, let source = binding else {
@@ -1763,7 +1757,7 @@ class CoreBridge {
                   attachmentSessionIsCurrent(handle, epoch) else {
                 result(FlutterError(code: "stale", message: "请重新解锁密码库", details: nil)); return
             }
-            do { result(try navigationStore.load(source: sourceID)) }
+            do { result(try workspaceStorage.legacyNavigation(source: sourceID)) }
             catch { result(FlutterError(code: "navigation_unavailable", message: "无法读取旧浏览位置", details: nil)) }
         case "showSettingsWindow":
             result(applicationWindow.showSettings())
@@ -1818,7 +1812,7 @@ class CoreBridge {
                 self.attachmentSessionIsCurrent(handle, epoch)
             }
             do {
-                result(try NativeEntryMetadataStore().read(source: sourceID, isCurrent: isCurrent))
+                result(try workspaceStorage.legacyEntryMetadata(source: sourceID, isCurrent: isCurrent))
             } catch NativeEntryMetadataFailure.revoked {
                 result(FlutterError(code: "metadata_stale", message: "操作已失效，请重新选择密码库", details: nil))
             } catch {
@@ -1851,7 +1845,7 @@ class CoreBridge {
             if status == KL_OK { result(true) }
             else { result(failure(NativeCoreFailure(status: status))) }
         case "vaultMetadataDirectory":
-            work(result) { try NativeRecoveryWorkspace.openForCurrentApplication().metadataDirectory.path }
+            work(result) { [workspaceStorage] in try workspaceStorage.metadataDirectory().path }
         case "identifyFileReference", "retainFileReference":
             let identifying = call.method == "identifyFileReference"
             let keys = identifying ? Set(["selection"]) : Set(["selection", "reference"])
