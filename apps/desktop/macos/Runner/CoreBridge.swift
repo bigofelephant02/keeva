@@ -1784,11 +1784,6 @@ class CoreBridge {
             }
             result(true)
         case "clipboardContext": result(clipboardContext)
-        case "clearClipboardIfToken":
-            // Rust decided the deadline passed; the platform only clears its own claim.
-            guard let raw = args["token"] as? String, let token = UUID(uuidString: raw) else { result(nil); return }
-            let outcome = clipboard.clear(ownedBy: token)
-            result(["done": outcome.done, "wasOwned": outcome.wasOwned])
         case "copyText":
             guard args["context"] as? String == clipboardContext, let text = args["text"] as? String else { result(false); return }
             if let token = activeSession, !attachmentSessionIsCurrent(token.handle, token.epoch) {

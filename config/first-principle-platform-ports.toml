@@ -31,9 +31,10 @@ window_presentation = [
   "applyPreferencesPresentation",
 ]
 clipboard = [
-  "clipboardContext", "clipboardContextChanged", "clipboardNoticeSeconds",
-  "copyText", "clearSensitiveClipboard",
+  "clipboardContext", "clipboardContextChanged",
+  "copyText", "clearSensitiveClipboard", "clipboardClearIfToken",
 ]
+external_open = ["openUrl"]
 secure_input = [
   "editingCommand", "blur", "focus", "dispose", "replace", "settings", "changed",
   "revoked", "submitted", "traverse", "escape", "insertNewline:", "insertTab:",
