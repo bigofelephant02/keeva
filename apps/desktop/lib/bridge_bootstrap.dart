@@ -1,5 +1,5 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps all vault UI unmounted until the required service has initialized.
 class BridgeBootstrap extends StatefulWidget {

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 /// A local, stable identity mark. No network requests or persisted UI state.

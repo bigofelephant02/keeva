@@ -8,6 +8,7 @@ dependencies:
   material_color_utilities: 0.13.0
   flutter:
     sdk: flutter
+  material_ui: 1.11.1
 flutter:
   assets:
     - assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt

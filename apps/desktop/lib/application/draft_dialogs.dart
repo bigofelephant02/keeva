@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Owns modal routes for one workflow, including prompts opened inside it.
 class DraftDialogs {

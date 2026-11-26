@@ -28,7 +28,7 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
-	<!-- Flutter 3.47 supports this macOS fallback; see renderer-stability.md. -->
+	<!-- Skia fallback for an Impeller SIGSEGV on window transitions (commit 6a84d89c). The Flutter 3.50.1 macOS engine still reads this key; re-evaluate when upgrading the SDK. -->
 	<key>FLTEnableImpeller</key>
 	<false/>
 	<key>NSPrincipalClass</key>

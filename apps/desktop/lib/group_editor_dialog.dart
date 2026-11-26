@@ -11,7 +11,7 @@ import 'src/rust/api.dart'
         classifyMutationFailure;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Form presentation only. The host owns controllers and save/session lifetime.
 class GroupEditorDialog extends StatelessWidget {

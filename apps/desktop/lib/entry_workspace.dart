@@ -1,6 +1,6 @@
 import 'src/rust/api.dart' as core;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 import 'application/draft_history.dart';

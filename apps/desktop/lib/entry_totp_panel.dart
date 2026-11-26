@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:keeplune_ui/keeplune_ui.dart';
 
 /// Shared presentation for a Rust-generated, time-limited entry code.

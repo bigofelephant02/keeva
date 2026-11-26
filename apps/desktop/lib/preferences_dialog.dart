@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'src/rust/api.dart' as core;
 
 import 'package:keeplune_ui/keeplune_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'platform/backup_location_access.dart';
