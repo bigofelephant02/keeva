@@ -51,5 +51,9 @@ build-macos: build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
 
 # 真实窗口验收（会弹出窗口并抢焦点）。
+SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx
+
 test-ui: build-rust
-	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos
+	mkdir -p $(dir $(SYNTHETIC_VAULT))
+	cargo run $(CARGO_ARGS) --locked -q -p keelune_platform --example synthetic_vault -- $(SYNTHETIC_VAULT)
+	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos --dart-define=SYNTHETIC_VAULT_B64=$$(base64 -i $(SYNTHETIC_VAULT) | tr -d "\n")

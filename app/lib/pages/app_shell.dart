@@ -10,6 +10,18 @@ import '../platform/platform_channel.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
 
+/// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
+void showToast(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          width: 360,
+        ),
+      );
+
 String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.wrongPassword => '密码错误，或文件已损坏。',
   OpenErrorView.notKdbx => '这不是 KDBX 文件。',
@@ -52,9 +64,7 @@ class _AppShellState extends State<AppShell> {
     _sub = widget.host.events.listen(_onEvent);
   }
 
-  void _toast(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  void _toast(String text) => showToast(context, text);
 
   void _onEvent(EventView e) {
     if (!mounted) return;
@@ -379,8 +389,7 @@ class _EntryDetailState extends State<EntryDetail> {
         try {
           _revealed[key] = revealField(id: widget.id, key: key);
         } on OpenErrorView catch (e) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(errorText(e))));
+          showToast(context, errorText(e));
         }
       }
     });
@@ -390,13 +399,10 @@ class _EntryDetailState extends State<EntryDetail> {
     try {
       await widget.host.run(copyField(id: widget.id, key: key));
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('已复制 $key。')));
+      showToast(context, '已复制 $key。');
     } on OpenErrorView catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(errorText(e))));
+      showToast(context, errorText(e));
     }
   }
 
