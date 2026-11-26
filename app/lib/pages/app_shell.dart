@@ -175,11 +175,28 @@ class _AppShellState extends State<AppShell> {
             ),
             const SizedBox(height: 24),
             if (current != null) ...[
-              Text(
-                current.displayName ?? current.fileName,
-                key: const Key('selected-vault'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      current.displayName ?? current.fileName,
+                      key: const Key('selected-vault'),
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (current.unavailable) ...[
+                    const SizedBox(width: 8),
+                    // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
+                    TextButton(
+                      key: const Key('reselect'),
+                      onPressed: _busy ? null : _open,
+                      child: const Text('重新选择…'),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 12),
               TextField(
