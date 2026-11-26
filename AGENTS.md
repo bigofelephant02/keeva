@@ -72,6 +72,20 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 - 一个可验证的改动一个提交；说明写清行为变化、实际执行的检查、剩余缺口。不另建任务表、进度日志或交接文档。
 - 远程仓库保持私有；完成的提交可直接推送到 origin。
 
+## Agent skills
+
+### Issue tracker
+
+Issue 和规格放在 GitHub Issues（`iamdennisme/keelune`），用 `gh` 操作。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用 5 个默认 triage 标签：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+单上下文：根目录一个 `GLOSSARY.md`，ADR 放在 `docs/adr/`。见 `docs/agents/domain.md`。
+
 ## 文档（按需读）
 
 | 文档 | 什么时候读 |
