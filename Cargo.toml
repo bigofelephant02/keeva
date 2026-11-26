@@ -23,8 +23,12 @@ zeroize = "1"
 keepass = { path = "vendor/keepass" }
 
 [workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 unsafe_op_in_unsafe_fn = "deny"
 
 [profile.release]
 panic = "unwind"
 lto = "thin"
+# 锁定工具链 strip Mach-O 时会使 proc-macro 的 LINKEDIT 错位，dyld 拒绝加载
+# （rust-lang/rust#157750）。产物不 strip，最终符号由 Xcode 处理。
+strip = "none"
