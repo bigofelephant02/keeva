@@ -108,9 +108,9 @@ def main():
         (stage / 'Applications').symlink_to('/Applications')
         (stage / '.background').mkdir()
         run('rsvg-convert', '--output', stage / '.background/background.png',
-            ROOT / 'assets/macos-installer.svg')
+            ROOT.parent / 'assets/macos-installer.svg')
         run('rsvg-convert', '--width', '1280', '--height', '840', '--output',
-            stage / '.background/background@2x.png', ROOT / 'assets/macos-installer.svg')
+            stage / '.background/background@2x.png', ROOT.parent / 'assets/macos-installer.svg')
         run('tiffutil', '-cathidpicheck', stage / '.background/background.png',
             stage / '.background/background@2x.png', '-out', stage / '.background/background.tiff')
         (stage / '.background/background.png').unlink()

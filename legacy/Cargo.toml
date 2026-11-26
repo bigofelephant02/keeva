@@ -9,7 +9,7 @@ members = [
   "crates/vault_storage",
   "crates/vault_platform_contract",
 ]
-exclude = ["vendor/keepass"]
+exclude = []
 
 [workspace.package]
 version = "0.1.0"
@@ -30,7 +30,7 @@ keepass = { version = "=0.17.0", default-features = false }
 quick-xml = "=0.42.0"
 
 [patch.crates-io]
-keepass = { path = "vendor/keepass" }
+keepass = { path = "../vendor/keepass" }
 
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

@@ -22,4 +22,4 @@ vault_kdbx = { path = "../../crates/vault_kdbx", features = ["dev-fixtures"] }
 unsafe_op_in_unsafe_fn = "deny"
 
 [patch.crates-io]
-keepass = { path = "../../vendor/keepass" }
+keepass = { path = "../../../vendor/keepass" }
