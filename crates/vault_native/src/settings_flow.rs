@@ -76,6 +76,7 @@ pub(crate) fn preference_window(presentation: &str, visible: bool) -> Result<(),
     Ok(())
 }
 
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn with_live_window<T>(
     presentation: Option<&str>,
     action: impl FnOnce() -> Result<T, crate::api::BridgeQuickUnlockError>,

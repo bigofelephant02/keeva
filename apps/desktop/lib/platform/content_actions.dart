@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import '../application/picker_prompts.dart';
 import 'capabilities.dart';
 
 /// System-owned transient content transport; no vault/session business rules.
@@ -66,32 +65,4 @@ class EffectWebsiteLauncher implements EntryWebsiteLauncher {
     final failure = value is Map ? value['failure'] : null;
     return failure is String ? failure : 'launchFailed';
   }
-}
-
-/// Obtain a QR image through an explicit system interaction.
-typedef TotpQrImages = ({
-  Future<String?> Function() select,
-  Future<String?> Function() paste,
-});
-
-TotpQrImages channelTotpQrImages(MethodChannel channel) {
-  Future<String?> read(String method, {required bool cancellable}) async {
-    final Object? payload;
-    try {
-      payload = await channel.invokeMethod<Object>(method, {
-        'prompt': PickerPrompts.totpQrImage,
-      });
-    } on MissingPluginException {
-      // TODO: Register QR image input when bringing up a new host.
-      throw UnimplementedError('QR image input method $method is not registered');
-    }
-    if (payload == null && cancellable) return null;
-    if (payload is! String || payload.isEmpty) throw PlatformException(code: 'qr_image');
-    return payload;
-  }
-
-  return (
-    select: () => read('selectTotpQrImage', cancellable: true),
-    paste: () => read('pasteTotpQrImage', cancellable: false),
-  );
 }

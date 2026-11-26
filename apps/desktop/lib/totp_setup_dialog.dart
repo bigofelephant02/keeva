@@ -1,39 +1,18 @@
 import 'package:keeplune_ui/keeplune_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import 'bridge/totp.dart' show TotpSetupInfo, inspectTotpUri, prepareTotpSetup;
-import 'platform/contracts.dart' show TotpQrDropTarget, TotpQrImages;
+import 'bridge/totp.dart' show prepareTotpSetup;
 import 'secure_input.dart';
 
 class TotpSetupDialog extends StatefulWidget {
   const TotpSetupDialog({
     super.key,
-    required this.inspect,
     this.prepare = prepareTotpSetup,
-    required this.readQrImage,
-    required this.pasteQrImage,
-    this.dropTarget,
     this.replacing = false,
   });
-  factory TotpSetupDialog.forEditor(
-    TotpQrImages Function() requireImages, {
-    TotpQrDropTarget? dropTarget,
-    bool replacing = false,
-  }) => TotpSetupDialog(
-    replacing: replacing,
-    inspect: inspectTotpUri,
-    readQrImage: () async => requireImages().select(),
-    pasteQrImage: () async => requireImages().paste(),
-    dropTarget: dropTarget,
-  );
 
   final bool replacing;
-  final Future<TotpSetupInfo?> Function(String) inspect;
   final Future<String?> Function(String) prepare;
-  final Future<String?> Function() readQrImage;
-  final Future<String?> Function() pasteQrImage;
-  final TotpQrDropTarget? dropTarget;
 
   @override
   State<TotpSetupDialog> createState() => _TotpSetupDialogState();
@@ -44,7 +23,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
   final inputFocus = FocusNode();
   bool checking = false, visible = false;
   String? error;
-  TotpSetupInfo? setup;
 
   @override
   void dispose() {
@@ -61,61 +39,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !checking) inputFocus.requestFocus();
       });
-  }
-
-  Future<void> readImage(Future<String?> Function() read) async {
-    if (checking) return;
-    setState(() {
-      checking = true;
-      error = null;
-    });
-    try {
-      final text = await read();
-      if (!mounted || text == null) return;
-      final details = await widget.inspect(text);
-      if (details == null) {
-        if (mounted) setState(() => error = '二维码中的验证码设置无效。');
-        return;
-      }
-      if (mounted)
-        setState(() {
-          input.text = text;
-          setup = details;
-        });
-    } on UnimplementedError {
-      rethrow;
-    } on PlatformException catch (failure) {
-      if (mounted && failure.code != 'core_4') {
-        setState(
-          () => error = failure.message ?? '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。',
-        );
-      }
-    } catch (_) {
-      if (mounted) setState(() => error = '无法读取验证码二维码，请选择清晰且只含一个二维码的图片。');
-    } finally {
-      if (mounted) setState(() => checking = false);
-    }
-  }
-
-  Widget qrDrop(TotpQrDropTarget target) {
-    final design = KDesign.of(context);
-    return SizedBox(
-      width: double.infinity,
-      height: 40,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: design.separator),
-              borderRadius: BorderRadius.circular(KRadius.control),
-            ),
-            child: Center(child: Text('拖入二维码图片', style: design.typography.control)),
-          ),
-          target(readImage),
-        ],
-      ),
-    );
   }
 
   Future<void> add() async {
@@ -175,10 +98,7 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
                   errorMaxLines: 3,
                   suffixIcon: const SizedBox(width: 48),
                 ),
-                onChanged: (_) => setState(() {
-                  error = null;
-                  setup = null;
-                }),
+                onChanged: (_) => setState(() => error = null),
                 onSubmitted: (_) => add(),
               ),
               semanticLabel: '设置密钥或地址',
@@ -192,24 +112,6 @@ class _TotpSetupDialogState extends State<TotpSetupDialog> {
                 ),
               ),
             ),
-            if (setup case final details?)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  '${details.digits} 位验证码 · 每 ${details.period} 秒更新 · ${details.algorithm}',
-                ),
-              ),
-            KTextAction.icon(
-              onPressed: checking ? null : () => readImage(widget.readQrImage),
-              icon: const Icon(Icons.qr_code),
-              label: const Text('从二维码图片读取…'),
-            ),
-            KTextAction.icon(
-              onPressed: checking ? null : () => readImage(widget.pasteQrImage),
-              icon: const Icon(Icons.content_paste),
-              label: const Text('粘贴二维码图片'),
-            ),
-            if (widget.dropTarget case final target?) qrDrop(target),
             const SizedBox(height: 12),
             const Text('密码与验证码保存在同一密码库，会降低两者的存储独立性。'),
             if (checking) const LinearProgressIndicator(),

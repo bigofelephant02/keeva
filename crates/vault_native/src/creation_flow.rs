@@ -729,6 +729,7 @@ pub(crate) fn seed_fixture(id: u64, receipt: BridgeVaultCreationReceipt) {
     get(id).unwrap().accept(receipt).unwrap();
 }
 
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn clear(owner: Option<u64>) {
     let flows = FLOWS.lock().unwrap_or_else(|e| e.into_inner());
     for flow in flows.values() {

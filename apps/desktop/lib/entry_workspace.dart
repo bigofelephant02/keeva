@@ -10,7 +10,6 @@ import 'entry_templates.dart';
 import 'entry_presentation.dart';
 import 'password_generator.dart';
 import 'secure_input.dart';
-import 'platform/contracts.dart' show TotpQrDropTarget, TotpQrImages;
 import 'totp_setup_dialog.dart';
 import 'vault_detail_field.dart'
     show entryFieldKind, entryFieldLabel, orderedEntryFields;
@@ -19,8 +18,6 @@ Future<void> configureDraftTotp({
   required BuildContext context,
   required DraftDialogs dialogs,
   required List<EntryDraftField> fields,
-  required TotpQrImages Function() requireImages,
-  TotpQrDropTarget? dropTarget,
   required bool Function() isCurrent,
   required void Function(VoidCallback) update,
   required VoidCallback onChanged,
@@ -30,11 +27,7 @@ Future<void> configureDraftTotp({
   if (!isCurrent()) return;
   final uri = await dialogs.show<String>(
     context,
-    (_) => TotpSetupDialog.forEditor(
-      requireImages,
-      dropTarget: dropTarget,
-      replacing: wasRemoved == false,
-    ),
+    (_) => TotpSetupDialog(replacing: wasRemoved == false),
     barrierDismissible: true,
   );
   if (uri == null ||

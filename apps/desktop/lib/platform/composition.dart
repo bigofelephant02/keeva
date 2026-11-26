@@ -19,7 +19,6 @@ import 'core_runtime.dart';
 import 'rust_recent_vaults.dart';
 import 'rust_workspace_metadata.dart';
 import 'macos_services.dart';
-import 'macos_qr_drop.dart';
 import 'macos_secure_input.dart';
 import 'secure_input_access.dart';
 import 'session_lock_events.dart';
@@ -110,8 +109,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
       systemLockEvents: receiveSessionLockEvents(_sessionLockChannel),
       secureInput: MacosSecureInputAccess(clipboard),
-      totpQrImages: channelTotpQrImages(channel),
-      totpQrDropTarget: MacosQrDropTarget.new,
       safeWriteAccess: () => MacosSafeWriteAccess(channel),
       vaultCreationAccess: ChannelVaultCreationAccess(
         channel,

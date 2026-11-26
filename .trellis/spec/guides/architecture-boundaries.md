@@ -51,8 +51,7 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 | 文件读写 | openFd(mode)、atomicReplace、fileIdentity |
 | 安全存储 | keychainPut、keychainGet、keychainDelete（可附带生物识别访问策略） |
 | 身份验证 | authenticateUser（系统生物识别或设备密码） |
-| 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken、clipboardReadImage |
-| 图片 | decodeQRCode |
+| 剪贴板 | clipboardWrite（返回 token）、clipboardClearIfToken |
 | 安全输入 | secureField：focus、blur、replace、上报 changed/submitted/key 事件 |
 | 窗口与菜单 | 上报菜单项 ID、快捷键、窗口关闭请求；按 Rust/UI 下发的状态刷新菜单项标题和可用性；quit |
 | 系统事件 | 上报锁屏、睡眠、唤醒、应用激活/失活 |

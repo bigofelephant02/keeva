@@ -37,8 +37,6 @@ pub enum Capability {
     AuthenticateUser,
     ClipboardWrite,
     ClipboardClearIfToken,
-    ClipboardReadImage,
-    DecodeQrCode,
     SecureFieldFocus,
     SecureFieldBlur,
     SecureFieldReplace,
@@ -52,7 +50,7 @@ pub enum Capability {
 impl Capability {
     // TODO: effect runtime not yet wired to the bridge; remove allow when connected.
     #[allow(dead_code)]
-    pub const ALL: [Capability; 27] = [
+    pub const ALL: [Capability; 25] = [
         Self::PickOpenFile,
         Self::PickSaveFile,
         Self::PickDirectory,
@@ -70,8 +68,6 @@ impl Capability {
         Self::AuthenticateUser,
         Self::ClipboardWrite,
         Self::ClipboardClearIfToken,
-        Self::ClipboardReadImage,
-        Self::DecodeQrCode,
         Self::SecureFieldFocus,
         Self::SecureFieldBlur,
         Self::SecureFieldReplace,
@@ -298,7 +294,7 @@ impl EffectRuntime {
                 .get(&pending.run)
                 .is_some_and(|run| run.generation == fields.generation);
         if !live {
-            return Ok(self.release_stale(pending.capability, &result.outcome));
+            return Ok(self.release_stale(&pending, &result.outcome));
         }
         let run = self.runs.get_mut(&pending.run).expect("live run");
         run.outstanding -= 1;
@@ -306,8 +302,9 @@ impl EffectRuntime {
         Ok(self.apply(pending.run, reply))
     }
 
-    fn release_stale(&mut self, capability: Capability, outcome: &Outcome) -> Step {
-        let (Some(release), Outcome::Ok { value }) = (capability.release(), outcome) else {
+    fn release_stale(&mut self, pending: &Pending, outcome: &Outcome) -> Step {
+        // A handle the stale result hands over.
+        let (Some(release), Outcome::Ok { value }) = (pending.capability.release(), outcome) else {
             return Step::Idle;
         };
         let Some(handle) = value.get("handle").cloned() else {

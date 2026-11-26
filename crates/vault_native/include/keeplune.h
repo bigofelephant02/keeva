@@ -94,8 +94,6 @@ uint32_t kl_entry_field(uint64_t host, KlSessionToken token, const uint8_t *id,
 uint32_t kl_entry_totp(uint64_t host, KlSessionToken token, const uint8_t *id,
     size_t id_len, uint64_t unix_seconds, uint8_t *buffer, size_t capacity,
     size_t *out_len);
-/* Select an unambiguous QR detection from a bounded JSON string array. */
-uint32_t kl_totp_image_payload_index(const uint8_t *candidates, size_t len, size_t *index);
 /* Validate a pasted otpauth://totp/ URI without a session or code generation.
  * JSON <=1024: {valid:false} or {valid:true,algorithm,digits,period}. The URI,
  * secret and label never occur in the response. Malformed/unrecognized values

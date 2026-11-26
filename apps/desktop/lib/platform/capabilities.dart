@@ -23,8 +23,6 @@ enum Capability {
   authenticateUser,
   clipboardWrite,
   clipboardClearIfToken,
-  clipboardReadImage,
-  decodeQrCode,
   secureFieldFocus,
   secureFieldBlur,
   secureFieldReplace,

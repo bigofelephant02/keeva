@@ -39,10 +39,6 @@ secure_input = [
   "revoked", "submitted", "traverse", "escape", "insertNewline:", "insertTab:",
   "insertBacktab:", "cancelOperation:",
 ]
-os_content = [
-  "pasteTotpQrImage", "selectTotpQrImage",
-  "started", "cancelled", "image", "invalidImage",
-]
 private_storage_and_legacy_reads = [
   "vaultMetadataDirectory", "preferences", "windowPaneWidths", "navigationLocation", "entryMetadata",
   "clearLegacyNavigation",

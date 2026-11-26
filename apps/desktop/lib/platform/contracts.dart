@@ -1,5 +1,3 @@
-import 'package:flutter/widgets.dart' show Widget, ValueChanged;
-
 import '../application/action_registry.dart' show AppCommand;
 import 'secure_input_access.dart';
 import 'editing_authorization_access.dart';
@@ -15,13 +13,6 @@ import 'content_actions.dart';
 import 'quick_unlock_presentation.dart';
 import 'vault_unlock_access.dart';
 import 'recovery_directory_access.dart';
-
-export 'content_actions.dart' show TotpQrImages;
-
-/// UI integration for the host drag surface.
-typedef TotpQrDropTarget = Widget Function(
-  ValueChanged<Future<String?> Function()> onImage,
-);
 
 /// Platform-independent contracts. Never expose bookmarks, URIs, passwords or
 /// native handles to widgets. Selection identifiers are opaque, not file paths.
@@ -238,8 +229,6 @@ class PlatformServices {
     this.readQuickUnlockContext,
     this.clipboard,
     this.websiteLauncher,
-    this.totpQrImages,
-    this.totpQrDropTarget,
     this.secureInput,
     this.preferences,
     this.backupLocationAccess,
@@ -270,8 +259,6 @@ class PlatformServices {
   final ReadQuickUnlockContext? readQuickUnlockContext;
   final GuardedSensitiveClipboard? clipboard;
   final EntryWebsiteLauncher? websiteLauncher;
-  final TotpQrImages? totpQrImages;
-  final TotpQrDropTarget? totpQrDropTarget;
   final SecureInputAccess? secureInput;
   final PreferenceReader? preferences;
   final BackupLocationAccess? backupLocationAccess;
@@ -321,13 +308,6 @@ class PlatformServices {
     if (read != null) return read;
     // TODO: Supply biometric context when bringing up quick unlock on each host.
     throw UnimplementedError('Quick unlock context is not configured for this host');
-  }
-
-  TotpQrImages requireTotpQrImages() {
-    final images = totpQrImages;
-    if (images != null) return images;
-    // TODO: Provide QR image selection and clipboard access on remaining hosts.
-    throw UnimplementedError('TOTP QR image access is not configured for this host');
   }
 
   VaultUnlockAccess requireVaultUnlockAccess() {

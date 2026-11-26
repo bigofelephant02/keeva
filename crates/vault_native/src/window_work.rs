@@ -28,6 +28,7 @@ fn current(host: u64) -> u64 {
 }
 
 /// Retire every token issued for this host so far, and the presented session.
+#[cfg(any(test, all(target_os = "macos", feature = "local-product")))]
 pub(crate) fn invalidate(host: u64) {
     if let Ok(mut active) = ACTIVE.lock() {
         active.remove(&host);

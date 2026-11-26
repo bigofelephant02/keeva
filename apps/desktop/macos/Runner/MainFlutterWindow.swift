@@ -156,15 +156,12 @@ class MainFlutterWindow: NSWindow {
     let inputs = NativeSecureInputFactory(messenger: messenger) { [weak self] in self?.core?.inputPrivacyContext }
     secureInputs = inputs
     flutterViewController.registrar(forPlugin: "KeepluneSecureInput").register(inputs, withId: "dev.keeplune/secure-input")
-    let qrImages = QRCodeImageBridge(input: AppKitImageInput(), detector: VisionQRCodeDetector())
-    let qrDrop = NativeQRCodeDropFactory(messenger: messenger, reader: qrImages) { [weak self] in self?.core?.inputPrivacyContext }
-    flutterViewController.registrar(forPlugin: "KeepluneQrDrop").register(qrDrop, withId: "dev.keeplune/qr-drop")
     let fileBookmarks = SecurityScopedBookmarks()
     let directoryGrants = SecurityScopedDirectoryGrants(fileBookmarks: fileBookmarks)
     core = CoreBridge(messenger: messenger, applicationWindow: AppKitApplicationWindowAccess(),
       filePicker: AppKitFilePicker(), directoryGrants: directoryGrants,
       fileBookmarks: fileBookmarks, applicationEvents: AppKitApplicationEvents(),
-      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(), qrImages: qrImages,
+      clipboard: NativeProtectedClipboard(), websiteOpener: AppKitWebsiteOpener(),
       workspaceStorage: MacosWorkspaceStorage(fileBookmarks: fileBookmarks, directoryGrants: directoryGrants),
       browserSessions: MacosChromeAutofill(),
       biometricCapabilities: biometricCapabilities, protectedKeychain: MacosProtectedKeychainProvider(),

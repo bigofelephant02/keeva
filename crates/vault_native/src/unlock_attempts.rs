@@ -245,7 +245,7 @@ pub(crate) fn unlock(
 }
 
 /// Authenticate and claim without an application transport in fixtures.
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos", feature = "local-product"))]
 pub(crate) fn unlock_and_claim(
     owner: u64,
     source: u64,
@@ -288,6 +288,7 @@ pub(crate) fn unlock_and_claim(
     Ok(unlocked)
 }
 
+#[cfg(all(target_os = "macos", feature = "local-product"))]
 pub(crate) fn execute_cancellable(
     owner: u64,
     source: u64,

@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show ChangeNotifier, Listenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,7 +18,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
   int revision = 0;
   late final Future<Object?> _loadFailure;
   bool _startupConfirmed = true;
-  final _policyChanges = ChangeNotifier();
+  final _policyChanges = _PolicyChanges();
   Listenable get policyChanges => _policyChanges;
 
   @override
@@ -112,7 +111,7 @@ class AppPreferencesController extends Notifier<AppPreferences> {
       value.toMap(),
       settings: settings,
       onCommitted: () {
-        if (!disposed) _policyChanges.notifyListeners();
+        if (!disposed) _policyChanges.notify();
       },
     );
     final saved = AppPreferences.decodeStored(receipt);
@@ -157,4 +156,8 @@ Future<void> runAppPreferences({
   } finally {
     onOpenChanged(false);
   }
+}
+
+class _PolicyChanges extends ChangeNotifier {
+  void notify() => notifyListeners();
 }

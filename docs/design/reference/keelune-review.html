@@ -447,7 +447,6 @@ small { color:var(--secondary); font-size:13px; line-height:18px; }
 .editor-dialog .tag-empty { color:var(--secondary); font-size:13px; padding:8px; }
 .editor-dialog .template-mark { width:32px; height:32px; border-radius:var(--entry-icon-radius-small); }
 .editor-dialog .editor-error { margin-top:8px; }
-.otp-qr-drop { display:grid; place-items:center; min-height:40px; border:1px solid var(--line); border-radius:10px; font-size:13px; margin-top:8px; }
 .workspace.editing .detail { padding-bottom:0; }
 @container editor (max-width:420px) {
   .editor-row { grid-template-columns:minmax(0,1fr); }
@@ -2149,7 +2148,7 @@ function editSelectedEntry(template) {
   function otpPanel() {
     editorPanel(current.otp ? '更换验证码' : '设置验证码',
       '<label for="editor-otp-key">密钥或配置链接</label><input id="editor-otp-key" type="password" placeholder="粘贴密钥或 otpauth 链接">' +
-      '<div class="otp-qr-drop">拖入二维码图片</div><p class="editor-error" role="alert" hidden></p>', {
+      '<p class="editor-error" role="alert" hidden></p>', {
         action:current.otp ? '更换' : '添加', focus:'#editor-otp-key',
         onApply() {
           const value = $('#editor-otp-key').value.trim();

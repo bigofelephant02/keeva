@@ -30,5 +30,4 @@ abstract final class PickerPrompts {
     'message': '自动备份将保存在所选文件夹。现有备份会保留在原位置。',
     'button': '使用此文件夹',
   };
-  static const totpQrImage = {'title': '选择验证码二维码图片', 'message': ''};
 }

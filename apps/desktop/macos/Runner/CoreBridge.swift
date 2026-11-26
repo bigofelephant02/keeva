@@ -58,7 +58,6 @@ class CoreBridge {
         didSet { browserSessions.publish(host: host, token: activeSession) }
     }
     private let queue = DispatchQueue(label: "dev.keeplune.core", qos: .userInitiated)
-    private let qrImages: QRCodeImageBridge
     private var channel: FlutterMethodChannel?
     private let systemLockChannel: FlutterEventChannel
     private let systemLockStream = SystemLockStream()
@@ -456,7 +455,7 @@ class CoreBridge {
          fileBookmarks: any NativeFileBookmarkAccess,
          applicationEvents: any NativeApplicationEvents,
          clipboard: any NativeSensitiveClipboard, websiteOpener: any NativeWebsiteOpening,
-         qrImages: QRCodeImageBridge, workspaceStorage: any NativeWorkspaceStorageAccess,
+         workspaceStorage: any NativeWorkspaceStorageAccess,
          browserSessions: any NativeBrowserSessionRouting,
          biometricCapabilities: any NativeBiometricCapabilityCalls,
          protectedKeychain: any NativeProtectedKeychainProviding,
@@ -468,7 +467,6 @@ class CoreBridge {
         self.fileBookmarks = fileBookmarks
         self.clipboard = clipboard
         self.websiteOpener = websiteOpener
-        self.qrImages = qrImages
         self.workspaceStorage = workspaceStorage
         self.biometricCapabilities = biometricCapabilities
         self.protectedKeychain = protectedKeychain
@@ -1669,42 +1667,6 @@ class CoreBridge {
         } catch { result(failure(error)) }
     }
 
-    static func totpImagePayload(_ candidates: [String]) -> String? {
-        guard var encoded = try? JSONEncoder().encode(candidates) else { return nil }
-        defer { encoded.resetBytes(in: 0..<encoded.count) }
-        var selected = 0
-        let status = encoded.withUnsafeBytes { raw in
-            kl_totp_image_payload_index(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, &selected)
-        }
-        guard status == KL_OK, candidates.indices.contains(selected) else { return nil }
-        return candidates[selected]
-    }
-
-    private func imageResult(_ result: @escaping FlutterResult) -> (NativeQRCodeImageResult) -> Void {
-        let started = generation
-        return { [weak self] value in
-            guard let self, self.isCurrentWork(started) else {
-                result(FlutterError(code: "core_4", message: nil, details: nil)); return
-            }
-            switch value {
-            case .cancelled: result(nil)
-            case .detections(let payloads):
-                if let text = Self.totpImagePayload(payloads) { result(text) }
-                else { result(Self.invalidQRCodeImage) }
-            case .unreadableSelection:
-                result(FlutterError(code: "qr_image_unreadable", message: nil, details: nil))
-            case .emptyClipboard:
-                result(FlutterError(code: "qr_clipboard", message: nil, details: nil))
-            case .invalidImage:
-                result(Self.invalidQRCodeImage)
-            }
-        }
-    }
-
-    private static var invalidQRCodeImage: FlutterError {
-        FlutterError(code: "qr_image", message: nil, details: nil)
-    }
-
     private func initializeVaultHost(_ result: @escaping FlutterResult) {
         guard kl_abi_version() == 32 else {
             result(FlutterError(code: "unavailable_startup", message: nil, details: nil))
@@ -1754,8 +1716,6 @@ class CoreBridge {
         guard host != 0, kl_abi_version() == 32 else { result(FlutterError(code: "unavailable_startup", message: nil, details: nil)); return }
         let args = call.arguments as? [String: Any] ?? [:]
         switch call.method {
-        case "selectTotpQrImage": qrImages.selectQRCodeImage(title: Self.prompt(args).title, imageResult(result))
-        case "pasteTotpQrImage": qrImages.pasteQRCodeImage(imageResult(result))
         case "windowPaneWidths":
             do { result(try workspaceStorage.legacyPaneWidths()) }
             catch { result(FlutterError(code: "window_preferences", message: nil, details: nil)) }

@@ -126,27 +126,7 @@ func checkGeneratedPasswords(_ host: UInt64, _ token: KlSessionToken) throws {
     try require(length > small.count && small.allSatisfy { $0 == 0xA5 }, "generator never emits partial secret")
 }
 
-func checkQrCandidates() throws {
-    let secret = "otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP"
-    let cases: [([String], Int)] = [
-        ([secret, secret], KL_OK),
-        ([secret, "different synthetic payload"], KL_INVALID_ARGUMENT),
-        ([], KL_NOT_FOUND),
-        ([String(repeating: "a", count: 4097)], KL_RESOURCE_LIMIT),
-    ]
-    for (candidates, status) in cases {
-        let encoded = try JSONEncoder().encode(candidates)
-        var index = 17
-        let result = encoded.withUnsafeBytes { raw in
-            kl_totp_image_payload_index(raw.bindMemory(to: UInt8.self).baseAddress, raw.count, &index)
-        }
-        try expect(result, status, "QR candidate selection")
-        try require(index == (status == KL_OK ? 0 : 17), "QR selection index must reflect status")
-    }
-}
-
 func run() throws {
-    try checkQrCandidates()
     try require(CommandLine.arguments.count == 4, "expected three synthetic fixture paths")
     try require(kl_abi_version() == 32, "ABI version mismatch")
     let metadataDirectory = FileManager.default.temporaryDirectory

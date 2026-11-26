@@ -32,7 +32,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bridge/editing_authorization.dart' as editing_authorization;
 import 'bridge/recovery_state.dart';
-import 'bridge/session_write_state.dart' show readCleanSessionWriteState;
 import 'bridge/quick_unlock.dart' as quick_bridge;
 import 'application/action_registry.dart';
 import 'application/app_preferences.dart';
@@ -1785,6 +1784,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
           setState(() => failure(issue));
         }
       }
+      return null;
     } finally {
       if (mounted && started == operation)
         setState(() => busy = false);
@@ -2508,13 +2508,10 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
   Future<void> addWorkspaceTotp() {
     final started = operation, instance = workspaceInstance;
     final fields = workspaceFields;
-    final services = ref.read(platformServicesProvider);
     return configureDraftTotp(
       context: context,
       dialogs: draftDialogs,
       fields: fields,
-      requireImages: services.requireTotpQrImages,
-      dropTarget: services.totpQrDropTarget,
       isCurrent: () => mounted &&
           started == operation &&
           draftLifecycleController.accepts(instance) &&
@@ -4518,7 +4515,7 @@ class _VaultWindowState extends ConsumerState<_VaultWindowBody> {
     final inRecycleBin = atRecycleRoot || group?.recycled == true;
     final hasGroupContents = group != null &&
         (group.entries > BigInt.zero || group.hasChildren);
-    final emptyRequest = atRecycleRoot && hasGroupContents && group != null
+    final emptyRequest = atRecycleRoot && hasGroupContents
         ? GroupOperationRequest(
             group.id, GroupOperation.emptyRecycleBin, revision: groupList.revision,
           )
