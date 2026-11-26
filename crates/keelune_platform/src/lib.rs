@@ -1,2 +1,142 @@
-//! 平台原子能力清单（docs/dev/architecture.md「能力清单」）。
-//! 只用系统名词；实现只持有系统句柄并如实返回结果。合约测试与假平台在后续步骤加入。
+//! 平台原子能力清单（docs/dev/architecture.md「能力清单」）、`Platform` trait、
+//! 通用执行器 [`drive`] 与只实现清单的 [`FakePlatform`]。
+//! 只用系统名词；实现只持有系统句柄并如实返回结果。仅供测试与新平台对照。
+
+use std::collections::{BTreeSet, HashMap};
+
+use keelune_core::{Core, Effect, Event, FileError, Outcome, Reply};
+
+/// 阶段 1 已接入的原子操作，与 Swift 通道方法名一致。
+pub const CAPABILITIES: &[&str] = &[
+    "pickOpenFile",
+    "resolveReference",
+    "releaseReference",
+    "readFile",
+    "clipboardWrite",
+    "clipboardClearIfOwner",
+];
+
+/// 选中文件：不透明引用与显示路径。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Picked {
+    pub reference: String,
+    pub path: String,
+}
+
+/// 平台原子能力。每个方法一次系统操作，如实返回。
+pub trait Platform {
+    fn pick_open_file(&mut self, allowed_extensions: &[&str]) -> Option<Picked>;
+    /// 返回当前路径与是否过期。
+    fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError>;
+    fn release_reference(&mut self, reference: &str);
+    fn read_file(&mut self, reference: &str) -> Result<Vec<u8>, FileError>;
+    /// 返回系统剪贴板所有权标识；失败为 None。
+    fn clipboard_write(&mut self, text: &str) -> Option<String>;
+    fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool;
+}
+
+/// 通用宿主执行器：执行效果，把结果与原 token 交回 Core，直到没有新效果。
+/// 返回途中全部事件，以及最后一次请求的唤醒时刻。不比较 token、不决定业务。
+pub fn drive(
+    core: &Core,
+    platform: &mut impl Platform,
+    reply: Reply,
+    now_ms: u64,
+) -> (Vec<Event>, Option<u64>) {
+    let mut events = vec![];
+    let mut wake = None;
+    let mut queue = vec![reply];
+    while let Some(reply) = queue.pop() {
+        events.extend(reply.events);
+        for effect in reply.effects {
+            match effect {
+                Effect::ReadFile { reference, token } => {
+                    let result = platform.read_file(&reference);
+                    queue.push(core.report(Outcome::FileRead { token, result }, now_ms));
+                }
+                Effect::ClipboardWrite { text, token } => {
+                    let owner = platform.clipboard_write(text.as_str());
+                    queue.push(core.report(Outcome::ClipboardWritten { token, owner }, now_ms));
+                }
+                Effect::ClipboardClearIfOwner { owner } => {
+                    platform.clipboard_clear_if_owner(&owner);
+                }
+                Effect::ReleaseReference { reference } => platform.release_reference(&reference),
+                Effect::WakeAt { at_ms } => wake = Some(at_ms),
+            }
+        }
+    }
+    (events, wake)
+}
+
+/// 只实现能力清单的内存平台。
+#[derive(Default)]
+pub struct FakePlatform {
+    /// 路径 → 文件字节。
+    pub files: HashMap<String, Vec<u8>>,
+    /// 下一次 pick_open_file 返回的路径。
+    pub next_pick: Option<String>,
+    /// 未释放的引用 → 路径。
+    pub references: HashMap<String, String>,
+    pub released: BTreeSet<String>,
+    pub clipboard: Option<(String, String)>,
+    next_id: u64,
+}
+
+impl FakePlatform {
+    pub fn clipboard_text(&self) -> Option<&str> {
+        self.clipboard.as_ref().map(|(_, t)| t.as_str())
+    }
+
+    fn id(&mut self, prefix: &str) -> String {
+        self.next_id += 1;
+        format!("{prefix}-{}", self.next_id)
+    }
+}
+
+impl Platform for FakePlatform {
+    fn pick_open_file(&mut self, allowed_extensions: &[&str]) -> Option<Picked> {
+        let path = self.next_pick.take()?;
+        if !allowed_extensions
+            .iter()
+            .any(|e| path.ends_with(&format!(".{e}")))
+        {
+            return None;
+        }
+        let reference = self.id("ref");
+        self.references.insert(reference.clone(), path.clone());
+        Some(Picked { reference, path })
+    }
+
+    fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError> {
+        let path = self.references.get(reference).ok_or(FileError::NotFound)?;
+        Ok((path.clone(), false))
+    }
+
+    fn release_reference(&mut self, reference: &str) {
+        self.references.remove(reference);
+        self.released.insert(reference.to_owned());
+    }
+
+    fn read_file(&mut self, reference: &str) -> Result<Vec<u8>, FileError> {
+        let path = self
+            .references
+            .get(reference)
+            .ok_or(FileError::PermissionDenied)?;
+        self.files.get(path).cloned().ok_or(FileError::NotFound)
+    }
+
+    fn clipboard_write(&mut self, text: &str) -> Option<String> {
+        let owner = self.id("clip");
+        self.clipboard = Some((owner.clone(), text.to_owned()));
+        Some(owner)
+    }
+
+    fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool {
+        if self.clipboard.as_ref().is_some_and(|(o, _)| o == owner) {
+            self.clipboard = None;
+            return true;
+        }
+        false
+    }
+}

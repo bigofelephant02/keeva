@@ -730,6 +730,10 @@ dependencies = [
 [[package]]
 name = "keelune_platform"
 version = "0.1.0"
+dependencies = [
+ "keelune_core",
+ "keepass",
+]
 
 [[package]]
 name = "keepass"
