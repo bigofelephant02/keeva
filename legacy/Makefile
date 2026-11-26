@@ -10,15 +10,10 @@ CHANGED = $(shell { git diff --name-only HEAD; git ls-files --others --exclude-s
 CHANGED_CRATES = $(sort $(foreach f,$(CHANGED),$(if $(filter crates/%,$(f)),$(word 2,$(subst /, ,$(f))))))
 CHANGED_DART = $(filter $(DESKTOP)/%.dart,$(CHANGED))
 
-.PHONY: setup quick check check-rust check-desktop test build-macos test-ui
-
-# 新克隆：启用仓库 hook。
-setup:
-	git config --local core.hooksPath .githooks
+.PHONY: quick check check-rust check-desktop test build-macos test-ui
 
 # 迭代：只检查改动的 crate 与 Dart。
 quick:
-	@[ "$$(git config --get core.hooksPath)" = .githooks ] || echo "warning: 提交 hook 未启用，先运行 make setup" >&2
 	cargo fmt --all -- --check
 	@for c in $(CHANGED_CRATES); do \
 	  echo "== $$c"; \

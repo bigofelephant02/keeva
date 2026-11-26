@@ -4,7 +4,7 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 
 ## 命令
 
-每次提交、迭代、功能完成、构建和 GUI 验收各跑什么，见 [测试规则「4. 门禁」](docs/dev/testing.md#4-门禁)。新克隆先运行 `make setup`。
+每次提交、迭代、功能完成、构建和 GUI 验收各跑什么，见 [测试规则「4. 门禁」](docs/dev/testing.md#4-门禁)。
 
 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
