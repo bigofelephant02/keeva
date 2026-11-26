@@ -1,0 +1,55 @@
+# 门禁入口（新代码）。旧代码在 legacy/，不参与这里的检查。
+# 提交前手动运行 make quick；功能完成运行 make check && make test。
+CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
+FLUTTER ?= fenv exec flutter
+DART ?= fenv exec dart
+DESKTOP := apps/desktop
+MACOS_TARGET ?= 12.0
+
+.PHONY: quick check check-rust check-desktop check-tokens test test-rust test-desktop build-rust build-macos test-ui tokens frb
+
+# 迭代：与 check 相同，范围很小，全量检查即可。
+quick: check
+
+check: check-tokens check-rust check-desktop
+
+check-tokens:
+	fenv exec python3 tools/gen_tokens.py --check
+
+check-rust:
+	cargo fmt --all -- --check
+	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
+
+check-desktop:
+	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test integration_test
+	cd $(DESKTOP) && $(FLUTTER) analyze --fatal-infos
+
+test: test-rust test-desktop
+
+test-rust:
+	cargo test $(CARGO_ARGS) --workspace --locked
+
+test-desktop:
+	cd $(DESKTOP) && $(FLUTTER) test
+
+# 由设计稿重新生成 Flutter 颜色 token。
+tokens:
+	fenv exec python3 tools/gen_tokens.py
+
+# 改了 facade 的 api 后重新生成 FRB 绑定，并按 rustfmt / dart format 规范化。
+frb:
+	fenv exec flutter_rust_bridge_codegen generate
+	cargo fmt --all
+	cd $(DESKTOP) && $(DART) format lib/src/rust >/dev/null
+
+# 应用链接的 Rust 静态库。strip 关闭见 Cargo.toml（rust-lang/rust#157750）。
+build-rust:
+	MACOSX_DEPLOYMENT_TARGET=$(MACOS_TARGET) cargo build $(CARGO_ARGS) --locked -p keelune_facade --release
+
+# 改了 Swift/Xcode 工程或要交付构建时运行。
+build-macos: build-rust
+	cd $(DESKTOP) && $(FLUTTER) build macos --debug
+
+# 真实窗口验收（会弹出窗口并抢焦点）。
+test-ui: build-rust
+	cd $(DESKTOP) && $(FLUTTER) test integration_test -d macos
