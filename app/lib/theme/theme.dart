@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.g.dart';
@@ -74,6 +77,26 @@ KColors keeluneColors({
   (Brightness.light, true) => KColors.highContrastLight,
   (Brightness.dark, true) => KColors.highContrastDark,
 };
+
+/// 非 Apple 平台随包的 HarmonyOS Sans SC 3500 字版（400/500/700）。
+/// 600 由 Flutter 匹配到最近的真实字重 700。
+const kHarmonyFontFamily = 'HarmonyOSSansSC3500';
+
+/// Apple 平台用系统字体（返回 null），其他平台用鸿蒙字体。
+String? platformFontFamily(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.macOS || TargetPlatform.iOS => null,
+  _ => kHarmonyFontFamily,
+};
+
+/// 登记鸿蒙字体许可，供关于/许可页显示。启动时调用一次。
+void registerFontLicenses() => LicenseRegistry.addLicense(() async* {
+  final text = await rootBundle.loadString(
+    'assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt',
+  );
+  yield LicenseEntryWithLineBreaks(const [
+    'HarmonyOS Sans Fonts',
+  ], text.replaceAll(String.fromCharCode(0), ''));
+});
 
 ThemeData keeluneTheme({
   required Brightness brightness,

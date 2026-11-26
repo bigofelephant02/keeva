@@ -65,13 +65,20 @@ Future<void> _loadFonts() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  const dir = 'assets/fonts/harmonyos_sans_sc_3500';
+  await (FontLoader(kHarmonyFontFamily)
+        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Regular.ttf'))
+        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Medium.ttf'))
+        ..addFont(rootBundle.load('$dir/HarmonyOS_SansSC_Bold.ttf')))
+      .load();
 }
 
-ThemeData _theme(Brightness b, bool hc) => keeluneTheme(
+/// apple：系统字体（SF + PingFang）；harmony：非 Apple 平台的鸿蒙字体。
+ThemeData _theme(Brightness b, bool hc, {bool harmony = false}) => keeluneTheme(
   brightness: b,
   highContrast: hc,
-  fontFamily: 'ShotLatin',
-  fontFamilyFallback: const ['ShotHan'],
+  fontFamily: harmony ? kHarmonyFontFamily : 'ShotLatin',
+  fontFamilyFallback: harmony ? null : const ['ShotHan'],
 );
 
 const _vault = RecentVaultView(
@@ -107,10 +114,11 @@ void main() {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    for (final (variant, b, hc) in const [
-      ('light', Brightness.light, false),
-      ('dark', Brightness.dark, false),
-      ('hc-light', Brightness.light, true),
+    for (final (variant, b, hc, harmony) in const [
+      ('light', Brightness.light, false, false),
+      ('dark', Brightness.dark, false, false),
+      ('hc-light', Brightness.light, true, false),
+      ('harmony-light', Brightness.light, false, true),
     ]) {
       api.recent = recent;
       final key = GlobalKey();
@@ -120,7 +128,7 @@ void main() {
           key: key,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: _theme(b, hc),
+            theme: _theme(b, hc, harmony: harmony),
             home: AppShell(host: EffectHost(platform), platform: platform),
           ),
         ),

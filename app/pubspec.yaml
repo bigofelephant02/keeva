@@ -61,6 +61,19 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 非 Apple 平台字体；来源与校验值见 SOURCE.json，许可见 LICENSE.txt。
+  assets:
+    - assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt
+  fonts:
+    - family: HarmonyOSSansSC3500
+      fonts:
+        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Regular.ttf
+          weight: 400
+        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Medium.ttf
+          weight: 500
+        - asset: assets/fonts/harmonyos_sans_sc_3500/HarmonyOS_SansSC_Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

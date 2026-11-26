@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show ExternalLibrary;
@@ -18,6 +20,7 @@ String appDataDir() =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
   await RustLib.init(
     externalLibrary: ExternalLibrary.process(iKnowHowToUseIt: true),
   );
@@ -47,15 +50,18 @@ class KeeluneApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highContrast = MediaQuery.highContrastOf(context);
+    final fontFamily = platformFontFamily(defaultTargetPlatform);
     return MaterialApp(
       title: 'Keelune',
       theme: keeluneTheme(
         brightness: Brightness.light,
         highContrast: highContrast,
+        fontFamily: fontFamily,
       ),
       darkTheme: keeluneTheme(
         brightness: Brightness.dark,
         highContrast: highContrast,
+        fontFamily: fontFamily,
       ),
       home: AppShell(
         host: host,

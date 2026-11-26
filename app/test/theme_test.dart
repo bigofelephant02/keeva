@@ -9,6 +9,17 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  test('Apple 平台用系统字体，其他平台用鸿蒙字体', () {
+    for (final p in TargetPlatform.values) {
+      final apple = p == TargetPlatform.macOS || p == TargetPlatform.iOS;
+      expect(
+        platformFontFamily(p),
+        apple ? isNull : kHarmonyFontFamily,
+        reason: p.name,
+      );
+    }
+  });
+
   test('字体族用到全部文字样式，含按钮', () {
     final theme = keeluneTheme(
       brightness: Brightness.light,
