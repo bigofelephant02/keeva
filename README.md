@@ -23,7 +23,7 @@ python3 scripts/run_macos.py
 
 | 路径 | 职责 |
 | --- | --- |
-| `apps/desktop` | Flutter 应用（`lib/theme` 为由设计稿生成的主题）与 macOS 宿主 |
+| `app` | Flutter 应用（`lib/theme` 为由设计稿生成的主题）与 macOS 宿主 |
 | `crates/keelune_core` | 业务规则、会话与 epoch/generation 撤销，直接读写 keepass-rs 模型 |
 | `crates/keelune_facade` | UI 唯一入口：命令与视图类型，FRB 绑定 |
 | `crates/keelune_platform` | 平台原子能力清单 |

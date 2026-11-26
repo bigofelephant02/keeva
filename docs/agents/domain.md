@@ -20,7 +20,7 @@
 │   ├── 0001-<decision>.md
 │   └── 0002-<decision>.md
 ├── crates/
-├── apps/desktop/
+├── app/
 └── legacy/        # 旧实现，只读
 ```
 

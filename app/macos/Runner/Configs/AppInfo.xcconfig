@@ -14,7 +14,7 @@ PRODUCT_BUNDLE_IDENTIFIER = dev.keeplune.desktop.next
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.keeplune. All rights reserved.
 
 // Rust facade static library (built by `make build-macos`).
-OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(SRCROOT)/../../../target/release/libkeelune_facade.a"
+OTHER_LDFLAGS = $(inherited) -Wl,-force_load,"$(SRCROOT)/../../target/release/libkeelune_facade.a"
 ARCHS = arm64
 EXCLUDED_ARCHS = x86_64
 CODE_SIGN_IDENTITY = -

@@ -1,6 +1,6 @@
 # desktop（Flutter 应用）
 
-范围：`apps/desktop/lib`。使用 `fenv exec flutter`，UI 基于 `material_ui`。
+范围：`app/lib`。使用 `fenv exec flutter`，UI 基于 `material_ui`。
 
 - 职责：页面、导航、焦点、未提交草稿等交互状态；收集用户意图交给 Rust，呈现 Rust 回执。
 - 目录：`theme/` 主题（`tokens.g.dart` 由 `make tokens` 从 H5 设计稿生成，不手改）；`src/rust` 为 FRB 生成代码（`make frb`）。页面迁入时再增加目录，并在此登记。

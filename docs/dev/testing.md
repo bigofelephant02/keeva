@@ -60,7 +60,7 @@
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
 - 原子能力合约测试、假平台与平台清单一致性：放在 Rust 的 `crates/keelune_platform`。TODO：随第一个平台能力迁入；旧版在 `legacy/crates/vault_platform_contract`。旧说明：包含 `Platform` trait、通用执行器 `drive`、只实现能力清单的 `FakePlatform`；清单一致性测试（2026-11-26）比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出，`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
-- Dart 测试（2026-11-26 修订）：业务流程测试不放在 Dart，全部由 Rust 假平台承担。允许 Dart 单元测试覆盖主题与 token 映射（`apps/desktop/test/theme_test.dart`，含 AA 对比度）。集成测试 `apps/desktop/integration_test/` 登记为人工验收项，当前只有 `core_bridge_test.dart` 验证 UI 经 facade 调到 Rust；旧版 `app_smoke_test.dart` 在 legacy，记录的验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `make test-ui` 执行，不进 `make test`。
+- Dart 测试（2026-11-26 修订）：业务流程测试不放在 Dart，全部由 Rust 假平台承担。允许 Dart 单元测试覆盖主题与 token 映射（`app/test/theme_test.dart`，含 AA 对比度）。集成测试 `app/integration_test/` 登记为人工验收项，当前只有 `core_bridge_test.dart` 验证 UI 经 facade 调到 Rust；旧版 `app_smoke_test.dart` 在 legacy，记录的验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `make test-ui` 执行，不进 `make test`。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
 - CI（2026-11-26）：暂不使用 GitHub Actions，门禁只在本机跑（`make quick`、`make check`、`make test`，提交前手动运行）。需要时再恢复。
 - 测试并行（2026-11-26）：去掉 `RUST_TEST_THREADS=1`。并行全量连续两次 794/794 通过，耗时 79s→41s；确需串行的测试在测试内部加锁，不再全局串行。
@@ -71,7 +71,7 @@
 - 不自动安装或覆盖正式应用，只在用户要求时更新。默认不启动应用、不抢焦点；需要替换正在运行的应用时先正常退出并保护未保存内容，不强退。用户测试期间保留本地构建，测试结束后再退出、注销和清理。
 - 构建目录按固定用途复用，不保留每次修复的构建副本；验证结束清理旧隔离工作区的 `build`、`.dart_tool`、`ephemeral` 和废弃二进制。普通迭代保留增量缓存，不全量 `cargo clean`。Cargo、FRB 生成与 Release 构建串行执行，避免争锁。
 - 真实扩展、真机运行、独立 KDBX 客户端互操作、性能与安全审计分别记录，不由构建或单元测试代替。
-- macOS 应用链接 `target/release/libkeelune_facade.a`（见 `apps/desktop/macos/Runner/Configs/AppInfo.xcconfig`），`fenv exec flutter build macos` 不会重建它。Release profile 关闭 strip（rust-lang/rust#157750）。改了 Rust 后用 `make build-macos`（先重编该库再构建），否则链接的是旧库。
+- macOS 应用链接 `target/release/libkeelune_facade.a`（见 `app/macos/Runner/Configs/AppInfo.xcconfig`），`fenv exec flutter build macos` 不会重建它。Release profile 关闭 strip（rust-lang/rust#157750）。改了 Rust 后用 `make build-macos`（先重编该库再构建），否则链接的是旧库。
 
 ## 8. 这些检查通过不代表什么
 

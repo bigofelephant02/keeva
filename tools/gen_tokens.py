@@ -5,7 +5,7 @@ import re, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'docs/design/reference/keelune-review.html'
-OUT = ROOT / 'apps/desktop/lib/theme/tokens.g.dart'
+OUT = ROOT / 'app/lib/theme/tokens.g.dart'
 COLOR = re.compile(r'--k-([a-z-]+):\s*(#[0-9a-fA-F]{3,8})\s*;')
 
 def block(css, head):
