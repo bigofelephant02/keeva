@@ -1,6 +1,6 @@
 # Apple 平台能力
 
-本目录实现依赖 Apple 操作系统的原子能力，业务职责遵循 [第一原则](../../.trellis/spec/guides/architecture-boundaries.md)。Flutter 承载产品内容与交互，Rust 决定业务规则、状态与保存结果。Swift 适配器持有系统句柄、访问凭据和资源生命周期，通过类型化能力与回执交接。
+本目录实现依赖 Apple 操作系统的原子能力，业务职责遵循 [第一原则](../../docs/dev/architecture.md)。Flutter 承载产品内容与交互，Rust 决定业务规则、状态与保存结果。Swift 适配器持有系统句柄、访问凭据和资源生命周期，通过类型化能力与回执交接。
 
 ## 模块定位
 
@@ -25,7 +25,7 @@
 - 不把系统文件授权问题扩展为反复要求用户选目录的流程；缺失能力明确失败，不伪造成功或绕过授权。
 - 日志不记录密码、字段值、明文模型、书签原文或访问令牌。
 
-平台实现按 Rust 应用层定义的能力接口提供系统原子操作。具体接口以当前源码为准，用户可见行为见 [V1 产品规范](../../.trellis/spec/product/v1.md)，跨层职责见 [第一原则](../../.trellis/spec/guides/architecture-boundaries.md)。
+平台实现按 Rust 应用层定义的能力接口提供系统原子操作。具体接口以当前源码为准，用户可见行为见 [V1 产品规范](../../docs/dev/product-v1.md)，跨层职责见 [第一原则](../../docs/dev/architecture.md)。
 
 ## 验证范围
 

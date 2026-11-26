@@ -1,6 +1,6 @@
 # Keelune 文档入口
 
-开发规则从根目录 [AGENTS.md](../AGENTS.md) 开始，全部规范见 [规范索引](../.trellis/spec/guides/index.md)。
+开发规则从根目录 [AGENTS.md](../AGENTS.md) 开始，全部规范见 [规范索引](dev/index.md)。
 
 | 文档 | 内容 |
 | --- | --- |

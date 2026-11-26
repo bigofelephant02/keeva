@@ -3,7 +3,7 @@
 ## 第一原则
 
 - Flutter 只负责共享 UI、导航与交互状态；Rust 负责跨平台业务规则、状态与持久化；平台适配器只提供操作系统原子能力。
-- 换 UI 不重写业务，加平台不复制流程。审查沿完整调用链回答这两个问题，"用了 Rust API" 不算证据。细则见 [架构边界](.trellis/spec/guides/architecture-boundaries.md)。
+- 换 UI 不重写业务，加平台不复制流程。审查沿完整调用链回答这两个问题，"用了 Rust API" 不算证据。细则见 [架构边界](docs/dev/architecture.md)。
 - 用户删除或暂不做的功能，连同入口、专用代码、绑定和测试一起移除，不只藏按钮。
 - 缺失的平台能力在接入点标 TODO 并明确报错，不切换实现、不伪造成功。
 
@@ -18,7 +18,7 @@
 
 - 功能完成时执行 `make check`（fmt + clippy `-D warnings`）与 `make test`（`cargo test --workspace --all-features`），通过后再提交。
 - 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。Flutter 用 `fvm flutter`。
-- 测试类型、准入条件与 Release 交付见 [测试规则](.trellis/spec/guides/testing-rules.md)。
+- 测试类型、准入条件与 Release 交付见 [测试规则](docs/dev/testing.md)。
 
 ## Git 约定
 
@@ -30,12 +30,12 @@
 
 | 规范 | 内容 |
 | --- | --- |
-| [规范索引](.trellis/spec/guides/index.md) | 全部规范与按改动范围的审查要点 |
-| [V1 规格](.trellis/spec/product/v1.md) | 功能范围、产品验收、交付约束 |
-| [架构边界](.trellis/spec/guides/architecture-boundaries.md) | 职责分层、平台原子能力、禁用词 |
-| [交互简化](.trellis/spec/guides/interaction-simplification.md) | 全产品任务流程原则 |
-| [UI 标准](.trellis/spec/keeplune_ui/frontend/ui-standard.md) | 视觉、组件、布局；设计稿 [统一 H5](docs/design/reference/keelune-review.html) |
-| [测试规则](.trellis/spec/guides/testing-rules.md) | 测试、门禁、本地 Release |
+| [规范索引](docs/dev/index.md) | 全部规范与按改动范围的审查要点 |
+| [V1 规格](docs/dev/product-v1.md) | 功能范围、产品验收、交付约束 |
+| [架构边界](docs/dev/architecture.md) | 职责分层、平台原子能力、禁用词 |
+| [交互简化](docs/dev/interaction.md) | 全产品任务流程原则 |
+| [UI 标准](docs/dev/ui.md) | 视觉、组件、布局；设计稿 [统一 H5](docs/design/reference/keelune-review.html) |
+| [测试规则](docs/dev/testing.md) | 测试、门禁、本地 Release |
 
 Flutter 界面工作使用项目 skill `flutter-cross-platform-uiux`。
 

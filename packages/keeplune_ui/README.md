@@ -1,6 +1,6 @@
 # Keelune 共享 UI
 
-正式 Flutter 应用通过本包使用共享 Token、语义组件和布局。视觉规则见 [UI 标准](../../.trellis/spec/keeplune_ui/frontend/ui-standard.md)，页面评审使用 [统一 H5](../../docs/design/reference/keelune-review.html)。旧 Flutter 设计工作台已废弃，本包继续服务正式产品。
+正式 Flutter 应用通过本包使用共享 Token、语义组件和布局。视觉规则见 [UI 标准](../../docs/dev/ui.md)，页面评审使用 [统一 H5](../../docs/design/reference/keelune-review.html)。旧 Flutter 设计工作台已废弃，本包继续服务正式产品。
 
 组件集中处理外形、排版、命中区域及悬停、按下、焦点、禁用反馈。页面只组合控件，不另造样式和反馈体系。本包不拥有业务校验、密码库状态或应用数据持久化，也不提供平台授权。
 
@@ -16,4 +16,4 @@ Material仅作为Flutter实现原语，组件外观由本包显式样式决定�
 
 字体：Apple宿主使用系统字体；非Apple宿主使用随包提供的HarmonyOS Sans SC 3500字版（Regular/Medium）。TTF和原许可位于`assets/fonts/harmonyos_sans_sc_3500`，来源版本与校验值见`SOURCE.json`。使用应用启动时调用`registerKeepluneFontLicenses()`，关于/许可页保留字体使用声明。超出子集的字符交由系统回退。
 
-修改组件时核对受影响的调用处和相邻交互状态，按 [变更门禁](../../.trellis/spec/guides/index.md) 陈述实际核对结果。
+修改组件时核对受影响的调用处和相邻交互状态，按 [变更门禁](../../docs/dev/index.md) 陈述实际核对结果。
