@@ -168,6 +168,12 @@ pub fn inspect_file(reference: String, path: String, writable: bool) -> ReplyVie
     core().inspect_file_with(&reference, &path, writable).into()
 }
 
+/// 该库是否已配置快速解锁（§2.5）。未接入 Keychain 前始终为 false。
+#[flutter_rust_bridge::frb(sync)]
+pub fn quick_unlock_configured(reference: String) -> bool {
+    core().quick_unlock_configured(&reference)
+}
+
 /// 重试最近列表中的条目（§2.3）。结果经 report_effect 交回后发出 Inspected 或
 /// InspectFailed；失败时记录保留并标为不可用。
 #[flutter_rust_bridge::frb(sync)]

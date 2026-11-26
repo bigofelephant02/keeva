@@ -19,6 +19,10 @@ class _FakeApi implements RustLibApi {
   final List<String> unlocked = [];
   final List<String> forgotten = [];
   final List<String> retried = [];
+  bool quick = false;
+
+  @override
+  bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
   @override
   ReplyView crateApiVaultRetryRecent({required String reference}) {
@@ -278,6 +282,22 @@ void main() {
     expect(find.byKey(const Key('open')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('快速解锁：未配置不显示按钮', (tester) async {
+    await pump(tester, [_v('a')]);
+    expect(find.byKey(const Key('quick-unlock')), findsNothing);
+  });
+
+  testWidgets('快速解锁：已配置显示按钮，主密码入口保留，未接入不解锁', (tester) async {
+    api.quick = true;
+    await pump(tester, [_v('a')]);
+    expect(find.byKey(const Key('quick-unlock')), findsOneWidget);
+    expect(find.byKey(const Key('password')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('quick-unlock')));
+    await tester.pumpAndSettle();
+    expect(api.unlocked, isEmpty);
+    api.quick = false;
   });
 
   testWidgets('当前库失效：可重试，提交重试意图', (tester) async {

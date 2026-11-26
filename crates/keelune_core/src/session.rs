@@ -306,6 +306,12 @@ impl Core {
         self.inspect_file_with(reference, path, true)
     }
 
+    /// 该库是否已配置快速解锁（§2.5）。UI 只在为 true 时显示快速解锁按钮。
+    /// TODO(§2.5)：新代码尚无 Keychain/Touch ID 平台能力，也没有写入路径，始终为 false。
+    pub fn quick_unlock_configured(&self, _reference: &str) -> bool {
+        false
+    }
+
     /// 重试最近列表中的条目（§2.3「允许重试」）：用记录的路径与只读事实重新检查。
     /// 记录不存在时不做任何事。
     pub fn retry_recent(&self, reference: &str) -> Reply {
@@ -789,6 +795,24 @@ pub(crate) mod tests {
 
     fn cheap_kdf() -> KdfConfig {
         KdfConfig::Aes { rounds: 10 }
+    }
+
+    #[test]
+    fn quick_unlock_is_not_configured_without_keychain_capability() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        let token = read_token(&core.inspect_file("a", "/s/A.kdbx"));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        assert!(!core.quick_unlock_configured("a"));
+        assert!(!core.quick_unlock_configured("missing"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

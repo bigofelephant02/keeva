@@ -354,6 +354,19 @@ class _AppShellState extends State<AppShell> {
                 onPressed: _busy || current.unavailable ? null : _unlock,
                 child: Text(_busy ? '正在解锁…' : '解锁'),
               ),
+              // §2.5：已配置时显示，主密码入口始终保留。
+              if (quickUnlockConfigured(reference: current.reference)) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('quick-unlock'),
+                  // TODO(§2.5)：Keychain/Touch ID 平台能力未接入，明确告知，不伪造成功。
+                  onPressed: _busy || current.unavailable
+                      ? null
+                      : () => _toast('快速解锁未接入。请用主密码解锁。'),
+                  icon: const Icon(Icons.fingerprint, size: 18),
+                  label: const Text('快速解锁（未接入）'),
+                ),
+              ],
             ],
           ],
         ),
