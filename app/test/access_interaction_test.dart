@@ -621,6 +621,27 @@ void main() {
     );
   });
 
+  testWidgets("减少动态效果：加载转圈静止（H5 prefers-reduced-motion）", (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    api
+      ..recent = [_v("a")]
+      ..startup = "a";
+    const platform = PlatformChannel();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: keeluneTheme(brightness: Brightness.light),
+        home: AppShell(host: EffectHost(platform), platform: platform),
+      ),
+    );
+    final spinner = tester.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(spinner.value, isNotNull, reason: "静止，不无限旋转");
+    await tester.pumpAndSettle();
+  });
+
   testWidgets("最近列表状态为色块，失效库名置灰（H5 row-status）", (tester) async {
     await pump(tester, [
       _v("a"),

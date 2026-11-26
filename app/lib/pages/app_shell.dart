@@ -436,10 +436,7 @@ class _AppShellState extends State<AppShell> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                _spinner(context),
                 const SizedBox(width: 8),
                 Text(
                   '正在打开上次使用的密码库…',
@@ -579,15 +576,12 @@ class _AppShellState extends State<AppShell> {
                 onPressed: _busy || current.unavailable ? null : _unlock,
                 // H5 busy：按钮内转圈加「正在解锁」。
                 child: _busy
-                    ? const Row(
+                    ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox.square(
-                            dimension: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          SizedBox(width: 8),
-                          Text('正在解锁'),
+                          _spinner(context),
+                          const SizedBox(width: 8),
+                          const Text('正在解锁'),
                         ],
                       )
                     : const Text('解锁'),
@@ -611,6 +605,16 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+
+  // H5 .spinner：14px 转圈；prefers-reduced-motion 时 animation:none，
+  // 静止为 3/4 圆环（border-right 透明）。
+  Widget _spinner(BuildContext context) => SizedBox.square(
+    dimension: 14,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      value: MediaQuery.disableAnimationsOf(context) ? 0.75 : null,
+    ),
+  );
 
   // H5 .row-status span：只读 apricot、不可用 rose 色块，2×4 内边距、6 圆角。
   Widget _statusChip(BuildContext context, RecentVaultView v) {
