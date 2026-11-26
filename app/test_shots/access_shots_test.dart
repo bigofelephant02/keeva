@@ -27,6 +27,10 @@ const _han = String.fromEnvironment('FONT_HAN');
 class _FakeApi implements RustLibApi {
   List<RecentVaultView> recent = const [];
   OpenErrorView? unlockError;
+  bool quick = false;
+
+  @override
+  bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
   @override
   List<RecentVaultView> crateApiVaultRecentVaults() => recent;
@@ -109,7 +113,9 @@ void main() {
     String name, {
     required List<RecentVaultView> recent,
     Future<void> Function(WidgetTester)? act,
+    bool quick = false,
   }) async {
+    api.quick = quick;
     await tester.runAsync(_loadFonts);
     // 无原生端：系统事件通道给一个不发事件的流。
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
@@ -152,6 +158,35 @@ void main() {
   }
 
   testWidgets('welcome-empty', (t) => shot(t, 'welcome-empty', recent: []));
+
+  testWidgets(
+    'unlock-quick',
+    (t) => shot(t, 'unlock-quick', recent: [_vault], quick: true),
+  );
+
+  testWidgets(
+    'unlock-menu-read-only',
+    (t) => shot(
+      t,
+      'unlock-menu-read-only',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-r',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '/Volumes/Backup',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
 
   testWidgets(
     'create',
