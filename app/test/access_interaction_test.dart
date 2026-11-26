@@ -595,6 +595,32 @@ void main() {
     );
   });
 
+  testWidgets("窄屏 ≤560：控件与最近行为 44 触控高度（H5 @media 560）", (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, [_v("a"), _v("b")]);
+    double h(String key) => tester.getSize(find.byKey(Key(key))).height;
+    expect(h("unlock"), greaterThanOrEqualTo(44));
+    expect(h("password"), greaterThanOrEqualTo(44));
+    expect(h("vault-trigger"), greaterThanOrEqualTo(44));
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    expect(h("recent-b"), greaterThanOrEqualTo(44));
+    expect(h("info-b"), greaterThanOrEqualTo(44));
+  });
+
+  testWidgets("宽屏：密码框为 H5 桌面高度 42", (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, [_v("a"), _v("b")]);
+    expect(
+      tester.getSize(find.byKey(const Key("password"))).height,
+      greaterThanOrEqualTo(42),
+    );
+  });
+
   testWidgets("最近列表状态为色块，失效库名置灰（H5 row-status）", (tester) async {
     await pump(tester, [
       _v("a"),

@@ -553,7 +553,15 @@ class _AppShellState extends State<AppShell> {
                     });
                   }
                 },
-                decoration: InputDecoration(errorText: _passwordError),
+                // H5 .field input：桌面 42，≤560 触控 44。
+                decoration: InputDecoration(
+                  errorText: _passwordError,
+                  constraints: BoxConstraints(
+                    minHeight: MediaQuery.sizeOf(context).width <= 560
+                        ? KControl.touch
+                        : 42,
+                  ),
+                ),
               ),
               if (_keyFileHint) ...[
                 const SizedBox(height: 4),

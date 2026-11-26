@@ -135,6 +135,8 @@ void main() {
     Future<void> Function(WidgetTester)? act,
     bool quick = false,
     bool settle = true,
+    // 逻辑尺寸 ×2 为物理像素；窄屏对照 H5 @media(max-width:560px)。
+    Size size = const Size(800, 500),
   }) async {
     api.quick = quick;
     // 模拟系统打开面板：返回一个合成文件。
@@ -154,7 +156,7 @@ void main() {
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
-    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     for (final (variant, b, hc, harmony) in const [
@@ -292,6 +294,37 @@ void main() {
           readOnly: false,
         ),
       ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  // H5 @media(max-width:560px)：密码框 44、最近行与 ⓘ/× 触控 44。
+  testWidgets(
+    'unlock-narrow',
+    (t) =>
+        shot(t, 'unlock-narrow', recent: [_vault], size: const Size(390, 844)),
+  );
+
+  testWidgets(
+    'unlock-menu-narrow',
+    (t) => shot(
+      t,
+      'unlock-menu-narrow',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+          readOnly: false,
+        ),
+      ],
+      size: const Size(390, 844),
       act: (t) async {
         await t.tap(find.byKey(const Key('vault-trigger')));
         await t.pumpAndSettle();
