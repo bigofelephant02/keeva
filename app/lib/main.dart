@@ -57,7 +57,11 @@ class KeeluneApp extends StatelessWidget {
         brightness: Brightness.dark,
         highContrast: highContrast,
       ),
-      home: AppShell(host: host, platform: platform),
+      home: AppShell(
+        host: host,
+        platform: platform,
+        recentCorrupted: recentCorrupted,
+      ),
     );
   }
 }

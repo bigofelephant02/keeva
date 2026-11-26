@@ -39,10 +39,18 @@ String errorText(OpenErrorView? e) => switch (e) {
 };
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.host, required this.platform});
+  const AppShell({
+    super.key,
+    required this.host,
+    required this.platform,
+    this.recentCorrupted = false,
+  });
 
   final EffectHost host;
   final PlatformChannel platform;
+
+  /// 启动时最近列表文件损坏、已按空列表处理（由 Rust init 判定）。
+  final bool recentCorrupted;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -62,6 +70,11 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _selected = _recent.isEmpty ? null : _recent.first.reference;
     _sub = widget.host.events.listen(_onEvent);
+    if (widget.recentCorrupted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _toast('最近列表已损坏，已重置为空。');
+      });
+    }
   }
 
   void _toast(String text) => showToast(context, text);
