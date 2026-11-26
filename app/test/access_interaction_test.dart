@@ -23,6 +23,7 @@ class _FakeApi implements RustLibApi {
 
   /// 为 true 时解锁不交回结果，界面停在忙碌状态。
   bool hang = false;
+  OpenErrorView unlockError = OpenErrorView.wrongPassword;
 
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
@@ -73,14 +74,9 @@ class _FakeApi implements RustLibApi {
   }) {
     unlocked.add(reference);
     if (hang) return _empty;
-    return const ReplyView(
+    return ReplyView(
       effects: [],
-      events: [
-        EventView(
-          kind: EventKind.unlockFailed,
-          error: OpenErrorView.wrongPassword,
-        ),
-      ],
+      events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
     );
   }
 
@@ -312,6 +308,23 @@ void main() {
       isNull,
     );
     api.hang = false;
+  });
+
+  testWidgets('解锁时文件失效：浮动提示，不报成密码错误', (tester) async {
+    api.unlockError = OpenErrorView.notFound;
+    await pump(tester, [_v('a')]);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('password')))
+          .decoration
+          ?.errorText,
+      isNull,
+    );
+    api.unlockError = OpenErrorView.wrongPassword;
   });
 
   testWidgets('最近列表头部显示个数', (tester) async {

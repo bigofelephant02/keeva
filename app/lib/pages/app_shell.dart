@@ -103,7 +103,13 @@ class _AppShellState extends State<AppShell> {
           _password.clear();
         case EventKind.unlockFailed:
           _busy = false;
-          _passwordError = errorText(e.error);
+          // H5 lost：文件访问失效走浮动提示，Rust 已标不可用；其余错误原位提示。
+          if (e.error == OpenErrorView.notFound ||
+              e.error == OpenErrorView.permissionDenied) {
+            _toast(errorText(e.error));
+          } else {
+            _passwordError = errorText(e.error);
+          }
         case EventKind.locked:
           _unlocked = false;
         case EventKind.clipboardCleared:
