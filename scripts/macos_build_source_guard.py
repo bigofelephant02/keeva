@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 SOURCE_PATHS = (
-    'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.fvmrc', '.gitignore',
+    'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.flutter-version', '.gitignore',
     'flutter_rust_bridge.yaml', '.cargo', 'config', 'crates', 'vendor', 'native/apple',
     'apps/desktop/lib', 'apps/desktop/macos', 'apps/desktop/branding',
     'apps/desktop/assets', 'apps/desktop/pubspec.yaml', 'apps/desktop/pubspec.lock',

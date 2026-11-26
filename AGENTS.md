@@ -1,6 +1,6 @@
 # Keelune 开发约定
 
-Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust workspace（`crates/`，Rust 1.92）承载业务；Flutter 桌面端（`apps/desktop`，`fvm flutter`）只做 UI；Swift（`apps/desktop/macos/Runner`、`native/apple`）只提供 macOS 原子能力。部署目标 macOS 12.0。
+Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust workspace（`crates/`，Rust 1.92）承载业务；Flutter 桌面端（`apps/desktop`，`fenv exec flutter`）只做 UI；Swift（`apps/desktop/macos/Runner`、`native/apple`）只提供 macOS 原子能力。部署目标 macOS 12.0。
 
 ## 命令
 

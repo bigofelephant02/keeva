@@ -1,7 +1,7 @@
 # 门禁入口。新增检查须先符合 docs/dev/testing.md，再加到这里。
 CARGO_ARGS ?= $(KEEPLUNE_CARGO_ARGS)
-FLUTTER ?= fvm flutter
-DART ?= fvm dart
+FLUTTER ?= fenv exec flutter
+DART ?= fenv exec dart
 DESKTOP := apps/desktop
 MACOS_TARGET ?= 12.0
 

@@ -61,10 +61,10 @@ def main():
         if not archive.exists():
             raise SystemExit('请先运行一次普通构建以生成Rust库，再使用--hot。')
         print('复用已有Rust库；Rust/FFI变化后需重新普通构建。按r热重载，R热重启，q退出。', flush=True)
-        run(['fvm', 'flutter', 'run', '-d', 'macos', '--debug'], APP)
+        run(['fenv', 'exec', 'flutter', 'run', '-d', 'macos', '--debug'], APP)
         return
     with MacosBuildSourceGuard(ROOT) as guard:
-        dependencies = ['fvm', 'flutter', '--no-version-check', 'pub', 'get']
+        dependencies = ['fenv', 'exec', 'flutter', '--no-version-check', 'pub', 'get']
         if args.chrome_identity:
             dependencies.append('--enforce-lockfile')
         run(dependencies, APP)
@@ -73,7 +73,7 @@ def main():
         run(['cargo', 'build', *cargo, '--locked', '-p', 'vault_native', '--features', 'local-product', '--release', '--target-dir', 'target/local-product'])
         verify_macos_deployment(ROOT / 'target/local-product/release/libvault_native.a')
         # Resolve once, then compile only while the captured inputs stay frozen.
-        run(['fvm', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
+        run(['fenv', 'exec', 'flutter', '--no-version-check', 'build', 'macos', '--release', '--no-pub'], APP)
         guard.verify()
         verify_macos_deployment(bundle / 'Contents/MacOS/Keelune')
         if args.chrome_identity:

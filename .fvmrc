@@ -1,7 +1,0 @@
-{
-  "flutter": "3.47.8",
-  "useGitCache": false,
-  "flutterUrl": "https://github.com/flutter/flutter.git",
-  "runPubGetOnSdkChanges": false,
-  "updateVscodeSettings": false
-}

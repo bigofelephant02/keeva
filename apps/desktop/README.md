@@ -14,7 +14,7 @@ Flutter 保留导航、选择、焦点、忙碌状态和未提交输入；业务
 
 ## 开发与界面
 
-使用仓库固定 Flutter 版本和 `fvm flutter`，构建与启动见 [仓库说明](../../README.md)。测试、构建、启动和应用安装遵循 [AGENTS.md](../../AGENTS.md) 与用户当前要求。
+使用仓库固定 Flutter 版本和 `fenv exec flutter`，构建与启动见 [仓库说明](../../README.md)。测试、构建、启动和应用安装遵循 [AGENTS.md](../../AGENTS.md) 与用户当前要求。
 
 页面以 [统一 H5](../../docs/design/reference/keelune-review.html) 和 [UI 标准](../../docs/dev/ui.md) 为依据，通过共享语义组件实现。核对方式见 [规范索引](../../docs/dev/index.md)。
 

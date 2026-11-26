@@ -8,10 +8,10 @@ Keelune 是一款以本地 KeePass KDBX 文件为核心的密码管理器，优�
 
 ## 在 macOS 本地运行
 
-Apple 芯片 Mac 上准备 Xcode、FVM、Python 3 和 Rust。Flutter 与 Rust 版本由仓库中的 `.fvmrc` 和 `rust-toolchain.toml` 固定。在仓库根目录执行：
+Apple 芯片 Mac 上准备 Xcode、[fenv](https://github.com/gavinliu/fenv)、Python 3 和 Rust。Flutter 与 Rust 版本由仓库中的 `.flutter-version` 和 `rust-toolchain.toml` 固定。在仓库根目录执行：
 
 ```sh
-fvm install
+fenv install
 python3 scripts/run_macos.py
 ```
 

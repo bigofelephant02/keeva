@@ -8,7 +8,6 @@ build/
 /target/
 /vendor/keepass/target/
 __pycache__/
-.fvm/
 .env
 .env.*
 !.env.example

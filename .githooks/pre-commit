@@ -23,6 +23,6 @@ fi
 dart_files=$(echo "$staged" | grep '^apps/desktop/.*\.dart$' | sed 's#^apps/desktop/##' || true)
 if [ -n "$dart_files" ]; then
     # shellcheck disable=SC2086
-    (cd apps/desktop && fvm dart format --output=none --set-exit-if-changed $dart_files >/dev/null) \
+    (cd apps/desktop && fenv exec dart format --output=none --set-exit-if-changed $dart_files >/dev/null) \
         || fail "dart format"
 fi
