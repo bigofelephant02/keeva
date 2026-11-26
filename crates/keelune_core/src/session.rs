@@ -147,6 +147,8 @@ struct PendingInspect {
     reference: String,
     path: String,
     writable: bool,
+    /// 重试最近列表里已有的条目：失败时保留记录并标为不可用（§2.3）。
+    retry: bool,
 }
 
 /// 新建：写盘后读回校验，两步都成功才进入最近列表（§2.1）。
@@ -304,6 +306,26 @@ impl Core {
         self.inspect_file_with(reference, path, true)
     }
 
+    /// 重试最近列表中的条目（§2.3「允许重试」）：用记录的路径与只读事实重新检查。
+    /// 记录不存在时不做任何事。
+    pub fn retry_recent(&self, reference: &str) -> Reply {
+        let Some(v) = self
+            .recent_vaults()
+            .into_iter()
+            .find(|v| v.reference == reference)
+        else {
+            return Reply::default();
+        };
+        let path = Path::new(&v.directory).join(&v.file_name);
+        let reply = self.inspect_file_with(reference, &path.to_string_lossy(), !v.read_only);
+        self.with(|s| {
+            if let Some(p) = s.inspect.as_mut() {
+                p.retry = true;
+            }
+        });
+        reply
+    }
+
     /// `writable` 是平台选文件时报告的事实；不可写的库标为只读，仍可解锁。
     pub fn inspect_file_with(&self, reference: &str, path: &str, writable: bool) -> Reply {
         let mut reply = Reply::default();
@@ -314,6 +336,7 @@ impl Core {
                 reference: reference.to_owned(),
                 path: path.to_owned(),
                 writable,
+                retry: false,
             });
             reply.effects.push(Effect::ReadFile {
                 reference: reference.to_owned(),
@@ -484,7 +507,9 @@ impl Core {
             }
             Err(e) => {
                 reply.events.push(Event::InspectFailed(e));
-                if !self.is_recent(&p.reference) {
+                if p.retry {
+                    self.mark_recent(&p.reference, true, &mut reply);
+                } else if !self.is_recent(&p.reference) {
                     self.release_unused(vec![p.reference], &mut reply);
                 }
             }
@@ -764,6 +789,53 @@ pub(crate) mod tests {
 
     fn cheap_kdf() -> KdfConfig {
         KdfConfig::Aes { rounds: 10 }
+    }
+
+    #[test]
+    fn retry_recent_rechecks_and_updates_unavailable() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        let token = read_token(&core.inspect_file_with("ro", "/s/Ro.kdbx", false));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        // 文件丢失：保留记录，标为不可用。
+        let token = read_token(&core.retry_recent("ro"));
+        let reply = core.report(
+            Outcome::FileRead {
+                token,
+                result: Err(FileError::NotFound),
+            },
+            0,
+        );
+        assert!(
+            reply
+                .events
+                .contains(&Event::InspectFailed(OpenError::NotFound))
+        );
+        let recent = core.recent_vaults();
+        assert_eq!(recent.len(), 1);
+        assert!(recent[0].unavailable);
+        // 再试成功：清除不可用，保留只读与位置。
+        let token = read_token(&core.retry_recent("ro"));
+        core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(fixture()),
+            },
+            0,
+        );
+        let recent = core.recent_vaults();
+        assert!(!recent[0].unavailable);
+        assert!(recent[0].read_only);
+        assert_eq!(recent[0].file_name, "Ro.kdbx");
+        assert!(core.retry_recent("missing").effects.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

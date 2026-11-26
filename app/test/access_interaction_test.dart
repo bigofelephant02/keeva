@@ -18,6 +18,14 @@ class _FakeApi implements RustLibApi {
   String? startup;
   final List<String> unlocked = [];
   final List<String> forgotten = [];
+  final List<String> retried = [];
+
+  @override
+  ReplyView crateApiVaultRetryRecent({required String reference}) {
+    retried.add(reference);
+    return _empty;
+  }
+
   final List<(String, String, String, String)> created = [];
 
   @override
@@ -270,6 +278,13 @@ void main() {
     expect(find.byKey(const Key('open')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('当前库失效：可重试，提交重试意图', (tester) async {
+    await pump(tester, [_v('a', unavailable: true)]);
+    await tester.tap(find.byKey(const Key('retry')));
+    await tester.pumpAndSettle();
+    expect(api.retried, ['a']);
   });
 
   testWidgets('当前库失效：给出重新选择，解锁不可用', (tester) async {

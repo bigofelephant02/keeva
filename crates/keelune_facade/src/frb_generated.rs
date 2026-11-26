@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1840566834;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1613490823;
 
 // Section: executor
 
@@ -607,6 +607,36 @@ fn wire__crate__api__vault__restore_last_impl(
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::vault::restore_last())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__vault__retry_recent_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "retry_recent",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_reference = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::vault::retry_recent(api_reference))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1365,12 +1395,13 @@ fn pde_ffi_dispatcher_sync_impl(
         15 => wire__crate__api__session__report_activity_impl(ptr, rust_vec_len, data_len),
         17 => wire__crate__api__session__report_system_event_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__vault__restore_last_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__vault__reveal_field_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__vault__retry_recent_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__vault__reveal_field_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__session__session_status_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__session__set_lock_on_system_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__vault__set_restore_last_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__vault__startup_selection_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__session__unlock_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

@@ -168,6 +168,13 @@ pub fn inspect_file(reference: String, path: String, writable: bool) -> ReplyVie
     core().inspect_file_with(&reference, &path, writable).into()
 }
 
+/// 重试最近列表中的条目（§2.3）。结果经 report_effect 交回后发出 Inspected 或
+/// InspectFailed；失败时记录保留并标为不可用。
+#[flutter_rust_bridge::frb(sync)]
+pub fn retry_recent(reference: String) -> ReplyView {
+    core().retry_recent(&reference).into()
+}
+
 /// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
 #[flutter_rust_bridge::frb(sync)]
 pub fn startup_selection() -> Option<String> {

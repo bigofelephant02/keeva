@@ -50,6 +50,11 @@ ReplyView inspectFile({
   writable: writable,
 );
 
+/// 重试最近列表中的条目（§2.3）。结果经 report_effect 交回后发出 Inspected 或
+/// InspectFailed；失败时记录保留并标为不可用。
+ReplyView retryRecent({required String reference}) =>
+    RustLib.instance.api.crateApiVaultRetryRecent(reference: reference);
+
 /// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
 String? startupSelection() =>
     RustLib.instance.api.crateApiVaultStartupSelection();

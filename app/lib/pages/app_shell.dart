@@ -92,8 +92,10 @@ class _AppShellState extends State<AppShell> {
       _recent = recentVaults();
       switch (e.kind) {
         case EventKind.inspected:
+          _busy = false;
           _selected = _recent.isEmpty ? _selected : _recent.first.reference;
         case EventKind.inspectFailed:
+          _busy = false;
           _toast(errorText(e.error));
         case EventKind.unlocked:
           _busy = false;
@@ -151,6 +153,13 @@ class _AppShellState extends State<AppShell> {
         _passwordError = errorText(e);
       });
     }
+  }
+
+  /// 重试失效的最近库（§2.3）：Rust 用记录的路径重新检查，结果经事件交回。
+  Future<void> _retry(String reference) async {
+    setState(() => _busy = true);
+    await widget.host.run(retryRecent(reference: reference));
+    if (mounted) setState(() => _recent = recentVaults());
   }
 
   Future<void> _forget(String reference) async {
@@ -304,6 +313,11 @@ class _AppShellState extends State<AppShell> {
                   Expanded(child: _vaultMenu(context, current, name)),
                   if (current.unavailable) ...[
                     const SizedBox(width: 4),
+                    TextButton(
+                      key: const Key('retry'),
+                      onPressed: _busy ? null : () => _retry(_selected!),
+                      child: const Text('重试'),
+                    ),
                     // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
                     TextButton(
                       key: const Key('reselect'),

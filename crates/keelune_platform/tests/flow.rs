@@ -357,3 +357,21 @@ fn read_only_file_is_marked_in_recent_and_still_unlocks() {
     assert!(recent[0].read_only);
     assert!(core.unlock(&picked.reference, PASSWORD).is_ok());
 }
+
+#[test]
+fn unavailable_recent_can_be_retried_after_file_returns() {
+    let (core, mut p) = setup();
+    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
+    let bytes = p.files.remove("/syn/a.kdbx").unwrap();
+    let (events, _) = drive(&core, &mut p, core.retry_recent(&reference), 0);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::InspectFailed(OpenError::NotFound)))
+    );
+    assert!(core.recent_vaults()[0].unavailable);
+    p.files.insert("/syn/a.kdbx".into(), bytes);
+    drive(&core, &mut p, core.retry_recent(&reference), 0);
+    assert!(!core.recent_vaults()[0].unavailable);
+    assert!(core.unlock(&reference, PASSWORD).is_ok());
+}
