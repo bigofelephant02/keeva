@@ -4,6 +4,3 @@ analyzer:
   exclude:
     - build/**
     - macos/**
-    - android/**
-    - linux/**
-    - windows/**

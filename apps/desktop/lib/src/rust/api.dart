@@ -1537,24 +1537,6 @@ Future<bool> completeCreatedSourceHandoff({
   selected: selected,
 );
 
-/// Compatibility entry for the generated bridge.
-Future<BridgeBackupLocation> readWindowsBackupLocation({
-  required String directory,
-}) => RustLib.instance.api.crateApiReadWindowsBackupLocation(
-  directory: directory,
-);
-
-/// Compatibility entry for the generated bridge.
-Future<BridgeBackupLocation?> changeWindowsBackupLocation({
-  required String directory,
-  required bool useDefault,
-  required FutureOr<String?> Function() choose,
-}) => RustLib.instance.api.crateApiChangeWindowsBackupLocation(
-  directory: directory,
-  useDefault: useDefault,
-  choose: choose,
-);
-
 /// Effect runtime entry: submit a UI intent (JSON) and get the next Step (JSON).
 /// Rust alone decodes tokens and decides revocation; Dart only forwards.
 Future<String> effectSubmitIntent({required String intentJson}) =>

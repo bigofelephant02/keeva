@@ -9581,26 +9581,6 @@ pub async fn complete_created_source_handoff(
         .await
 }
 
-/// Compatibility entry for the generated bridge.
-pub fn read_windows_backup_location(
-    directory: String,
-) -> Result<BridgeBackupLocation, BridgeReadError> {
-    // TODO(Windows): Assemble a backup-directory access port.
-    let _ = directory;
-    Err(BridgeReadError::StorageUnavailable)
-}
-
-/// Compatibility entry for the generated bridge.
-pub async fn change_windows_backup_location(
-    directory: String,
-    use_default: bool,
-    choose: impl Fn() -> DartFnFuture<Option<String>>,
-) -> Result<Option<BridgeBackupLocation>, BridgeReadError> {
-    // TODO(Windows): Supply the OS selection and directory reference to the shared flow.
-    let _ = (directory, use_default, choose);
-    Err(BridgeReadError::StorageUnavailable)
-}
-
 /// Effect runtime entry: submit a UI intent (JSON) and get the next Step (JSON).
 /// Rust alone decodes tokens and decides revocation; Dart only forwards.
 pub fn effect_submit_intent(intent_json: String) -> Result<String, String> {

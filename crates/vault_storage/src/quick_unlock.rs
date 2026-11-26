@@ -40,16 +40,7 @@ pub struct FileEnrollmentJournal<'a> {
     directory: BorrowedFd<'a>,
     authority: &'a dyn NamespaceFence,
     identity: (u64, u64),
-    namespace: Option<&'a dyn EnrollmentAtomicNamespace>,
-    #[cfg(test)]
-    fault: Option<Fault>,
-}
-#[cfg(test)]
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Fault {
-    StageSynced,
-    NamespacePublished,
-    DirectorySynced,
+    namespace: &'a dyn EnrollmentAtomicNamespace,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -181,29 +172,6 @@ fn validate_stage(bytes: &[u8], hint: Record) -> Result<(), CoreError> {
 }
 
 impl<'a> FileEnrollmentJournal<'a> {
-    pub fn new(
-        directory: BorrowedFd<'a>,
-        authority: &'a dyn NamespaceFence,
-    ) -> Result<Self, CoreError> {
-        #[cfg(not(any(target_os = "linux", target_os = "redox")))]
-        {
-            let _ = (directory, authority);
-            Err(CoreError::UnsupportedFormat)
-        }
-        #[cfg(any(target_os = "linux", target_os = "redox"))]
-        {
-            authority.check().map_err(|_| CoreError::StaleEpoch)?;
-            let identity = Self::private_directory(directory)?;
-            Ok(Self {
-                directory,
-                authority,
-                identity,
-                namespace: None,
-                #[cfg(test)]
-                fault: None,
-            })
-        }
-    }
     pub fn with_namespace(
         directory: BorrowedFd<'a>,
         authority: &'a dyn NamespaceFence,
@@ -215,9 +183,7 @@ impl<'a> FileEnrollmentJournal<'a> {
             directory,
             authority,
             identity,
-            namespace: Some(namespace),
-            #[cfg(test)]
-            fault: None,
+            namespace,
         })
     }
     #[allow(clippy::unnecessary_cast)] // Unix stat field widths differ.
@@ -511,10 +477,6 @@ impl<'a> FileEnrollmentJournal<'a> {
                 return Err(CoreError::ResourceLimit);
             }
             let candidate = self.stage(record, stage)?;
-            #[cfg(test)]
-            if self.fault == Some(Fault::StageSynced) {
-                return Err(CoreError::Internal);
-            }
             // Full target/staging recheck remains outside the Core fence.
             let current = self.scan()?;
             let current = current.get(&id).ok_or(CoreError::Conflict)?;
@@ -538,18 +500,10 @@ impl<'a> FileEnrollmentJournal<'a> {
                 Ok(())
             };
             publish(&mut action)?;
-            #[cfg(test)]
-            if self.fault == Some(Fault::NamespacePublished) {
-                return Err(CoreError::Internal);
-            }
             if let Some(error) = tail {
                 return Err(self.io(error));
             }
             self.sync()?;
-            #[cfg(test)]
-            if self.fault == Some(Fault::DirectorySynced) {
-                return Err(CoreError::Internal);
-            }
             self.check()?;
             let saved = self.read_file(&name)?;
             if saved.bytes != record.encode() {
@@ -597,6 +551,3 @@ impl EnrollmentJournal for FileEnrollmentJournal<'_> {
         self.locked(|| Self::rows(self.scan()?))
     }
 }
-
-#[cfg(test)]
-mod tests;

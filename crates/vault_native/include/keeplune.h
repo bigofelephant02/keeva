@@ -567,7 +567,7 @@ typedef uint32_t (*KlReadSourceRecord)(void *, const char *, uint8_t *, size_t);
 typedef uint32_t (*KlCreateSourceRecord)(void *, const char *, const uint8_t *, size_t);
 uint32_t kl_resolve_source_identity(const uint8_t *locator, size_t length, KlReadSourceRecord read,
     KlCreateSourceRecord create, void *context, uint8_t *out_identity);
-/* Published Linux/Android recovery key. The adapter provides the exact
+/* Published document recovery key. The adapter provides the exact
  * canonical path or UTF-8 URI bytes used by the existing format. The locator
  * must be nonempty and at most 1 MiB. The disjoint 32-byte output is zeroed
  * when validation fails. Borrowed for this call only. */

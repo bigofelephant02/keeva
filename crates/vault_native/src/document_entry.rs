@@ -76,7 +76,6 @@ pub fn open(owner: u64, path: &str) -> Result<u64, Error> {
 
 #[cfg(not(target_os = "macos"))]
 pub fn open(_owner: u64, _path: &str) -> Result<u64, Error> {
-    // TODO(Windows, Linux, Android): Supply stable identity and access through the platform port.
     Err(Error::StorageUnavailable)
 }
 

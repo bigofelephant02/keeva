@@ -45,4 +45,3 @@ private_storage_and_legacy_reads = [
   "clearLegacyNavigation",
 ]
 
-# TODO: Register Windows, Linux and Android entries when their hosts are implemented.

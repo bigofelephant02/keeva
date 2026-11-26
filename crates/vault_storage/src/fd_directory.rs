@@ -21,7 +21,7 @@ enum MutationKind<'a> {
     #[cfg(feature = "quick-unlock-store")]
     Enrollment {
         operation: EnrollmentNamespace<'a>,
-        namespace: Option<&'a dyn crate::quick_unlock::EnrollmentAtomicNamespace>,
+        namespace: &'a dyn crate::quick_unlock::EnrollmentAtomicNamespace,
         success: &'a std::sync::atomic::AtomicBool,
     },
 }
@@ -38,7 +38,7 @@ pub(crate) enum EnrollmentNamespace<'a> {
 pub(crate) fn enrollment_namespace<'a>(
     directory: BorrowedFd<'a>,
     operation: EnrollmentNamespace<'a>,
-    namespace: Option<&'a dyn crate::quick_unlock::EnrollmentAtomicNamespace>,
+    namespace: &'a dyn crate::quick_unlock::EnrollmentAtomicNamespace,
     success: &'a std::sync::atomic::AtomicBool,
 ) -> NamespaceMutation<'a> {
     NamespaceMutation {
@@ -48,34 +48,6 @@ pub(crate) fn enrollment_namespace<'a>(
             namespace,
             success,
         },
-    }
-}
-#[cfg(feature = "quick-unlock-store")]
-fn enrollment_rename_new(
-    directory: BorrowedFd<'_>,
-    from: &str,
-    to: &str,
-    create_only: bool,
-) -> io::Result<()> {
-    #[cfg(any(target_os = "linux", target_os = "redox"))]
-    {
-        fs::renameat_with(
-            directory,
-            from,
-            directory,
-            to,
-            if create_only {
-                fs::RenameFlags::NOREPLACE
-            } else {
-                fs::RenameFlags::EXCHANGE
-            },
-        )
-        .map_err(Into::into)
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "redox")))]
-    {
-        let _ = (directory, from, to, create_only);
-        Err(io::Error::from(io::ErrorKind::Unsupported))
     }
 }
 impl NamespaceMutation<'_> {
@@ -99,10 +71,7 @@ impl NamespaceMutation<'_> {
                         from,
                         to,
                         create_only,
-                    } => match namespace {
-                        Some(namespace) => namespace.rename(self.directory, from, to, create_only),
-                        None => enrollment_rename_new(self.directory, from, to, create_only),
-                    },
+                    } => namespace.rename(self.directory, from, to, create_only),
                     EnrollmentNamespace::Remove(name) => {
                         fs::unlinkat(self.directory, name, AtFlags::empty()).map_err(Into::into)
                     }
@@ -362,8 +331,6 @@ impl Directory for FdDirectory<'_> {
     }
     fn lock(&self, name: &String) -> Result<File, StorageError> {
         let file = self.open(name, OFlags::RDWR | OFlags::CREATE)?;
-        // std::fs::File::try_lock is unsupported on Android in the pinned Rust
-        // toolchain. Use the same nonblocking OS flock through the FD adapter.
         fs::flock(&file, fs::FlockOperation::NonBlockingLockExclusive).map_err(|error| {
             if error == rustix::io::Errno::WOULDBLOCK {
                 StorageError::Conflict
@@ -380,12 +347,6 @@ impl Directory for FdDirectory<'_> {
         self.mutate(MutationKind::Link(from, to))
     }
 
-    #[cfg(target_os = "android")]
-    fn publish_new(&self, from: &String, to: &String) -> io::Result<()> {
-        // Android app storage disallows hard links; renameat2 NOREPLACE provides
-        // the same no-overwrite publication while consuming only the staged file.
-        self.mutate(MutationKind::RenameNew(from, to))
-    }
     fn remove(&self, name: &String) -> Result<(), StorageError> {
         if self.exists(name)? {
             self.mutate(MutationKind::Remove(name))

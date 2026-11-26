@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-enum KProfile { desktop, ios, android, compact }
+enum KProfile { desktop, ios, compact }
 
 extension KProfileMetrics on KProfile {
   bool get touch => this != KProfile.desktop;
   double get target => switch (this) {
     KProfile.desktop => 36,
     KProfile.ios => 44,
-    KProfile.android || KProfile.compact => 48,
+    KProfile.compact => 48,
   };
   double get fieldHeight => touch ? 48 : 40;
   double get bodySize => this == KProfile.ios
@@ -21,7 +21,6 @@ extension KProfileMetrics on KProfile {
   String get label => switch (this) {
     KProfile.desktop => '桌面',
     KProfile.ios => 'iOS',
-    KProfile.android => 'Android',
     KProfile.compact => '窄屏',
   };
 }

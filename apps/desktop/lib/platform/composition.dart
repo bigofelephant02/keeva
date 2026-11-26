@@ -146,7 +146,6 @@ PlatformServices createPlatformServices(TargetPlatform platform) {
       ),
     );
   }
-  // TODO(Windows, Linux, Android): Implement and assemble the platform ports.
   return PlatformServices(secureInput: UnsupportedSecureInput(platform.name));
 }
 

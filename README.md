@@ -19,8 +19,6 @@ python3 scripts/run_macos.py
 
 需要仓库提供的 Cargo 镜像配置时，可设置 `KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。开发与合成验证约定见 [AGENTS.md](AGENTS.md)。
 
-Windows、Linux 和 Android 的平台能力待接入。
-
 ## 仓库结构
 
 | 路径 | 职责 |
