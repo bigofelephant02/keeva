@@ -210,6 +210,54 @@ fn recent_list_caps_at_five_and_releases_evicted_and_forgotten() {
 }
 
 #[test]
+fn screen_lock_and_sleep_lock_by_setting_and_clear_clipboard() {
+    use keelune_core::SystemEvent;
+    let (core, mut p) = setup();
+    let (reference, _) = open(&core, &mut p, "/syn/a.kdbx");
+    let unlock = |core: &Core, p: &mut FakePlatform| {
+        drive(core, p, core.unlock(&reference, PASSWORD).unwrap(), 0);
+    };
+    unlock(&core, &mut p);
+    let id = core.list_entries(None).unwrap()[0].id.clone();
+    drive(
+        &core,
+        &mut p,
+        core.copy_field(&id, fields::TITLE).unwrap(),
+        0,
+    );
+    let (events, _) = drive(
+        &core,
+        &mut p,
+        core.system_event(SystemEvent::AppDeactivated),
+        0,
+    );
+    assert!(events.is_empty());
+    let (events, _) = drive(
+        &core,
+        &mut p,
+        core.system_event(SystemEvent::ScreenLocked),
+        0,
+    );
+    assert_eq!(events, vec![Event::Locked]);
+    assert_eq!(p.clipboard_text(), None);
+
+    unlock(&core, &mut p);
+    let (events, _) = drive(&core, &mut p, core.system_event(SystemEvent::WillSleep), 0);
+    assert_eq!(events, vec![Event::Locked]);
+
+    core.set_lock_on_system(false);
+    unlock(&core, &mut p);
+    let (events, _) = drive(
+        &core,
+        &mut p,
+        core.system_event(SystemEvent::ScreenLocked),
+        0,
+    );
+    assert!(events.is_empty());
+    assert!(core.list_groups().is_ok());
+}
+
+#[test]
 fn reopening_same_file_replaces_record_and_releases_old_reference() {
     let (core, mut p) = setup();
     let (first, _) = open(&core, &mut p, "/syn/a.kdbx");

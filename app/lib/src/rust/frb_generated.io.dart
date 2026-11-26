@@ -155,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SessionStatusView dco_decode_session_status_view(dynamic raw);
 
   @protected
+  SystemEventView dco_decode_system_event_view(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
@@ -321,6 +324,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SessionStatusView sse_decode_session_status_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  SystemEventView sse_decode_system_event_view(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -529,6 +535,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_session_status_view(
     SessionStatusView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_system_event_view(
+    SystemEventView self,
     SseSerializer serializer,
   );
 

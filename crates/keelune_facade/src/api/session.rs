@@ -262,3 +262,32 @@ pub fn session_status() -> Option<SessionStatusView> {
         lock_at_ms: s.lock_at_ms,
     })
 }
+
+/// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemEventView {
+    ScreenLocked,
+    WillSleep,
+    AppActivated,
+    AppDeactivated,
+}
+
+/// 宿主原样转交系统事件；是否锁定由 Rust 判定。
+#[flutter_rust_bridge::frb(sync)]
+pub fn report_system_event(event: SystemEventView) -> ReplyView {
+    use keelune_core::SystemEvent as E;
+    core()
+        .system_event(match event {
+            SystemEventView::ScreenLocked => E::ScreenLocked,
+            SystemEventView::WillSleep => E::WillSleep,
+            SystemEventView::AppActivated => E::AppActivated,
+            SystemEventView::AppDeactivated => E::AppDeactivated,
+        })
+        .into()
+}
+
+/// 设置锁屏、睡眠时是否锁定。
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_lock_on_system(enabled: bool) {
+    core().set_lock_on_system(enabled);
+}

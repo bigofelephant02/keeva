@@ -10,7 +10,7 @@ pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header
 pub use recent::{MAX_RECENT_VAULTS, RecentVault, RecentVaults};
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, OpenError, Outcome,
-    Reply, SessionStatus, Token,
+    Reply, SessionStatus, SystemEvent, Token,
 };
 pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
 pub use zeroize::Zeroizing;

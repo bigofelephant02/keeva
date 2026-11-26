@@ -59,6 +59,15 @@ pub enum Outcome {
     Woke,
 }
 
+/// 平台上报的系统事件。是否锁定由 Rust 按设置判定。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemEvent {
+    ScreenLocked,
+    WillSleep,
+    AppActivated,
+    AppDeactivated,
+}
+
 /// 平台读文件的结构化失败。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileError {
@@ -146,6 +155,8 @@ struct State {
     clip: Option<Clip>,
     idle_ms: u64,
     clipboard_ms: u64,
+    /// 锁屏或睡眠时锁定（应用设置，默认开启）。
+    lock_on_system: bool,
 }
 
 impl State {
@@ -200,6 +211,7 @@ impl Core {
             state: Mutex::new(State {
                 idle_ms: DEFAULT_IDLE_MS,
                 clipboard_ms: DEFAULT_CLIPBOARD_MS,
+                lock_on_system: true,
                 ..State::default()
             }),
             recent: OnceLock::new(),
@@ -335,6 +347,23 @@ impl Core {
     }
 
     /// 设置自动锁定与剪贴板清除时长。
+    /// 设置锁屏、睡眠时是否锁定。
+    pub fn set_lock_on_system(&self, enabled: bool) {
+        self.with(|s| s.lock_on_system = enabled);
+    }
+
+    /// 平台上报系统事件。锁屏、睡眠按设置锁定；激活与失活不改变会话。
+    pub fn system_event(&self, event: SystemEvent) -> Reply {
+        self.with(|s| {
+            let mut reply = Reply::default();
+            let locks = matches!(event, SystemEvent::ScreenLocked | SystemEvent::WillSleep);
+            if locks && s.lock_on_system {
+                s.lock(&mut reply);
+            }
+            reply
+        })
+    }
+
     pub fn configure(&self, idle_ms: u64, clipboard_ms: u64) {
         self.with(|s| {
             s.idle_ms = idle_ms.max(1);

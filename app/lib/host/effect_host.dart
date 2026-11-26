@@ -12,11 +12,26 @@ import '../src/rust/api/session.dart';
 BigInt _now() => BigInt.from(DateTime.now().millisecondsSinceEpoch);
 
 class EffectHost {
-  EffectHost(this._platform);
+  EffectHost(this._platform) {
+    _system = _platform.systemEvents().listen(_onSystemEvent);
+  }
 
   final PlatformChannel _platform;
   final _events = StreamController<EventView>.broadcast();
   Timer? _wake;
+  late final StreamSubscription<String> _system;
+
+  /// 系统事件按名称原样转交 Rust；是否锁定由 Rust 判定。
+  void _onSystemEvent(String name) {
+    final event = switch (name) {
+      'screenLocked' => SystemEventView.screenLocked,
+      'willSleep' => SystemEventView.willSleep,
+      'appActivated' => SystemEventView.appActivated,
+      'appDeactivated' => SystemEventView.appDeactivated,
+      _ => null,
+    };
+    if (event != null) run(reportSystemEvent(event: event));
+  }
 
   /// Rust 发出的事件，按到达顺序。
   Stream<EventView> get events => _events.stream;
@@ -114,6 +129,7 @@ class EffectHost {
   };
 
   void dispose() {
+    _system.cancel();
     _wake?.cancel();
     _events.close();
   }

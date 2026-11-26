@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// 设置自动锁定与剪贴板清除时长（毫秒）。
 void configure({required BigInt idleMs, required BigInt clipboardMs}) => RustLib
@@ -38,6 +38,14 @@ ReplyView reportActivity({required BigInt nowMs}) =>
 
 SessionStatusView? sessionStatus() =>
     RustLib.instance.api.crateApiSessionSessionStatus();
+
+/// 宿主原样转交系统事件；是否锁定由 Rust 判定。
+ReplyView reportSystemEvent({required SystemEventView event}) =>
+    RustLib.instance.api.crateApiSessionReportSystemEvent(event: event);
+
+/// 设置锁屏、睡眠时是否锁定。
+void setLockOnSystem({required bool enabled}) =>
+    RustLib.instance.api.crateApiSessionSetLockOnSystem(enabled: enabled);
 
 /// 宿主要执行的单项平台操作。token 原样带回，不比较。
 enum EffectKind {
@@ -240,3 +248,6 @@ class SessionStatusView {
           unlocking == other.unlocking &&
           lockAtMs == other.lockAtMs;
 }
+
+/// 平台上报的系统事件，与 platform_channel.dart 的事件名对应。
+enum SystemEventView { screenLocked, willSleep, appActivated, appDeactivated }
