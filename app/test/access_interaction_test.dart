@@ -620,6 +620,20 @@ void main() {
     expect(340 - r.right, greaterThanOrEqualTo(16));
   });
 
+  testWidgets("矮窗口：内容可滚动，不溢出", (tester) async {
+    tester.view.physicalSize = const Size(390, 320);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, [_v("a")]);
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key("unlock")),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key("unlock")).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("宽屏：密码框为 H5 桌面高度 42", (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;

@@ -452,8 +452,8 @@ class _AppShellState extends State<AppShell> {
     }
     final narrow = MediaQuery.sizeOf(context).width <= 560;
     return Center(
-      // H5 .window padding：桌面 48px 24px，≤560 为 32px 16px。
-      child: Padding(
+      // H5 .window padding：桌面 48px 24px，≤560 为 32px 16px；窗口较矮时可滚动。
+      child: SingleChildScrollView(
         padding: narrow
             ? const EdgeInsets.symmetric(vertical: 32, horizontal: 16)
             : const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
