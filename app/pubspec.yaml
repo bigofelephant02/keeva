@@ -63,6 +63,7 @@ flutter:
 
   # 非 Apple 平台字体；来源与校验值见 SOURCE.json，许可见 LICENSE.txt。
   assets:
+    - assets/branding/keelune-mark.png
     - assets/fonts/harmonyos_sans_sc_3500/LICENSE.txt
   fonts:
     - family: HarmonyOSSansSC3500

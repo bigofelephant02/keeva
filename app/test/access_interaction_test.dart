@@ -1,0 +1,149 @@
+// Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
+// 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
+
+import 'package:flutter/services.dart' show EventChannel;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _empty = ReplyView(effects: [], events: []);
+
+class _FakeApi implements RustLibApi {
+  List<RecentVaultView> recent = const [];
+  final List<String> unlocked = [];
+  final List<String> forgotten = [];
+
+  @override
+  List<RecentVaultView> crateApiVaultRecentVaults() => recent;
+
+  @override
+  ReplyView crateApiSessionUnlock({
+    required String reference,
+    required String secret,
+  }) {
+    unlocked.add(reference);
+    return const ReplyView(
+      effects: [],
+      events: [
+        EventView(
+          kind: EventKind.unlockFailed,
+          error: OpenErrorView.wrongPassword,
+        ),
+      ],
+    );
+  }
+
+  @override
+  ReplyView crateApiVaultForgetRecent({required String reference}) {
+    forgotten.add(reference);
+    recent = [
+      for (final v in recent)
+        if (v.reference != reference) v,
+    ];
+    return _empty;
+  }
+
+  @override
+  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) => _empty;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('fake api: ${invocation.memberName}');
+}
+
+RecentVaultView _v(String ref, {bool unavailable = false}) => RecentVaultView(
+  reference: ref,
+  displayName: 'Vault $ref',
+  fileName: '$ref.kdbx',
+  directory: '~/Documents',
+  kdbxMinor: 1,
+  unavailable: unavailable,
+);
+
+void main() {
+  final api = _FakeApi();
+  RustLib.initMock(api: api);
+
+  Future<void> pump(WidgetTester tester, List<RecentVaultView> recent) async {
+    api
+      ..recent = recent
+      ..unlocked.clear()
+      ..forgotten.clear();
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    const platform = PlatformChannel();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(host: EffectHost(platform), platform: platform),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  bool focused(WidgetTester tester, Key key) {
+    final field = tester.widget<EditableText>(
+      find.descendant(of: find.byKey(key), matching: find.byType(EditableText)),
+    );
+    return field.focusNode.hasFocus;
+  }
+
+  testWidgets('最近列表收在菜单里，打开菜单才给出各库', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    expect(find.byKey(const Key('recent-b')), findsNothing);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-b')), findsOneWidget);
+  });
+
+  testWidgets('从菜单选库后，解锁提交所选库，焦点回到密码框', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('recent-b')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-b')), findsNothing, reason: '选完关闭菜单');
+    expect(focused(tester, const Key('password')), isTrue);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(api.unlocked, ['b']);
+  });
+
+  testWidgets('菜单里移除库，提交移除意图且不改变当前库', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('forget-b')));
+    await tester.pumpAndSettle();
+    expect(api.forgotten, ['b']);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(api.unlocked, ['a']);
+  });
+
+  testWidgets('首次打开没有库：只给打开入口，不给解锁和选库', (tester) async {
+    await pump(tester, const []);
+    expect(find.byKey(const Key('open')), findsOneWidget);
+    expect(find.byKey(const Key('unlock')), findsNothing);
+    expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('当前库失效：给出重新选择，解锁不可用', (tester) async {
+    await pump(tester, [_v('a', unavailable: true)]);
+    expect(find.byKey(const Key('reselect')), findsOneWidget);
+    final unlock = tester.widget<ButtonStyleButton>(
+      find.byKey(const Key('unlock')),
+    );
+    expect(unlock.onPressed, isNull);
+  });
+}

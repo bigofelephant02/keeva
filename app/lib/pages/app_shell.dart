@@ -156,39 +156,76 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  final _passwordFocus = FocusNode();
+
+  void _choose(String reference) {
+    setState(() {
+      _selected = reference;
+      _passwordError = null;
+      _password.clear();
+    });
+    // 菜单关闭时会把焦点还给触发按钮，下一帧再交给密码框。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _passwordFocus.requestFocus();
+    });
+  }
+
   Widget _access(BuildContext context) {
+    final theme = Theme.of(context);
     RecentVaultView? current;
     for (final v in _recent) {
       if (v.reference == _selected) current = v;
     }
+    String name(RecentVaultView v) => v.displayName ?? v.fileName;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
+        constraints: const BoxConstraints(maxWidth: 360),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Keelune',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  'assets/branding/keelune-mark.png',
+                  width: 58,
+                  height: 58,
+                ),
+              ),
             ),
-            const SizedBox(height: 24),
-            if (current != null) ...[
+            const SizedBox(height: 20),
+            Text(
+              current == null ? 'Keelune' : '解锁密码库',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (current == null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '管理本地密码库',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 24),
+              // 阶段 1 不做新建，只给打开入口（2026-11-26 用户确认）。
+              FilledButton(
+                key: const Key('open'),
+                onPressed: _open,
+                child: const Text('打开密码库'),
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Flexible(
-                    child: Text(
-                      current.displayName ?? current.fileName,
-                      key: const Key('selected-vault'),
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
+                  Flexible(child: _vaultMenu(context, current, name)),
                   if (current.unavailable) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 4),
                     // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
                     TextButton(
                       key: const Key('reselect'),
@@ -198,61 +235,102 @@ class _AppShellState extends State<AppShell> {
                   ],
                 ],
               ),
-              const SizedBox(height: 12),
+              if (current.unavailable)
+                Text(
+                  '当前文件无法访问，可从列表切换。',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Text('主密码', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 6),
               TextField(
                 key: const Key('password'),
                 controller: _password,
+                focusNode: _passwordFocus,
                 obscureText: true,
                 autofocus: true,
                 enabled: !_busy && !current.unavailable,
                 onSubmitted: (_) => _unlock(),
-                decoration: InputDecoration(
-                  labelText: '主密码',
-                  errorText: current.unavailable
-                      ? '无法访问此文件。请重新选择。'
-                      : _passwordError,
-                ),
+                decoration: InputDecoration(errorText: _passwordError),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               FilledButton(
                 key: const Key('unlock'),
                 onPressed: _busy || current.unavailable ? null : _unlock,
                 child: Text(_busy ? '正在解锁…' : '解锁'),
               ),
-              const SizedBox(height: 24),
             ],
-            if (_recent.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final v in _recent)
-                      ListTile(
-                        key: Key('recent-${v.fileName}'),
-                        selected: v.reference == _selected,
-                        title: Text(v.displayName ?? v.fileName),
-                        subtitle: Text(v.directory),
-                        onTap: () => setState(() {
-                          _selected = v.reference;
-                          _passwordError = null;
-                        }),
-                        trailing: IconButton(
-                          tooltip: '从最近列表移除',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => _forget(v.reference),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              key: const Key('open'),
-              onPressed: _open,
-              child: const Text('打开密码库…'),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vaultMenu(
+    BuildContext context,
+    RecentVaultView current,
+    String Function(RecentVaultView) name,
+  ) {
+    final theme = Theme.of(context);
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 4),
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Text('最近打开', style: theme.textTheme.labelMedium),
+        ),
+        for (final v in _recent)
+          SizedBox(
+            width: 320,
+            child: Row(
+              children: [
+                Expanded(
+                  child: MenuItemButton(
+                    key: Key('recent-${v.reference}'),
+                    onPressed: _busy ? null : () => _choose(v.reference),
+                    trailingIcon: v.reference == _selected
+                        ? const Icon(Icons.check, size: 18)
+                        : v.unavailable
+                        ? Text('不可用', style: theme.textTheme.labelSmall)
+                        : null,
+                    child: Tooltip(
+                      message: '${v.directory}/${v.fileName}',
+                      child: Text(name(v), overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: Key('forget-${v.reference}'),
+                  tooltip: '从最近打开中移除',
+                  iconSize: 18,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => _forget(v.reference),
+                ),
+              ],
+            ),
+          ),
+        const Divider(height: 1),
+        MenuItemButton(
+          key: const Key('open'),
+          leadingIcon: const Icon(Icons.folder_open_outlined),
+          onPressed: _busy ? null : _open,
+          child: const Text('打开其他密码库…'),
+        ),
+      ],
+      builder: (context, controller, _) => TextButton.icon(
+        key: const Key('vault-trigger'),
+        onPressed: _busy
+            ? null
+            : () => controller.isOpen ? controller.close() : controller.open(),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(Icons.expand_more),
+        label: Text(
+          name(current),
+          key: const Key('selected-vault'),
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );
@@ -262,6 +340,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _sub.cancel();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 }
