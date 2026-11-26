@@ -7,10 +7,10 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 | 什么时候 | 运行 |
 | --- | --- |
 | 每次提交 | 自动：`.githooks/pre-commit`（新克隆先 `git config --local core.hooksPath .githooks`） |
-| 功能完成、提交前 | `make check`（Rust fmt + clippy `-D warnings`；dart format、`flutter analyze --fatal-infos`、macOS Debug 构建）与 `make test`（`cargo test --workspace --all-features`，含平台清单一致性测试） |
-| 只测一个 crate | `cargo test -p <crate> --all-features --locked` |
-| 改了 Rust 且要构建 macOS 应用 | 先按 [测试规则 §7](docs/dev/testing.md) 重编 `target/local-product` 下的 `libvault_native.a` |
-| 用户要求 GUI 验收 | `cd apps/desktop && fvm flutter test integration_test -d macos` |
+| 每次改完（迭代） | `make quick`：只查改动的 crate 与 Dart |
+| 功能完成、提交前 | `make check`（Rust fmt + clippy `-D warnings`、dart format、`flutter analyze --fatal-infos`）与 `make test`（全 workspace，含平台清单一致性测试） |
+| 改了 Swift/Xcode 工程或要构建应用 | `make build-macos`（先重编 Rust 静态库） |
+| 用户要求 GUI 验收 | `make test-ui` |
 
 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 
@@ -46,7 +46,7 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 | --- | --- |
 | `make test` | 真实 macOS 平台实现、系统对话框、沙箱授权、Keychain、Touch ID 正确 |
 | 平台清单一致性测试 | 能力实现里没有业务判断；字符串拼接分发的方法都已登记 |
-| macOS Debug 构建 | Swift 与当前 Rust 导出一致（它链接预编译库，不重建 Rust）；Release、签名可用 |
+| `make build-macos` | Release、签名可用；真实窗口交互正确 |
 | `flutter analyze` | UI 符合统一 H5；交互可用 |
 
 要声称右列成立，必须做人工验收或本地 Release，并把实际执行写进交付说明。

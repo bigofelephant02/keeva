@@ -36,19 +36,21 @@
 1. 说得出它防的是第 1 节哪个问题，以及具体哪种失败。
 2. 属于第 2 节四类之一。
 3. 只用合成数据库和合成凭据；低成本 KDF 只出现在测试 fixture 里。
-4. 能放进 `make test` 稳定运行，或明确登记为人工验收项。不新增需要单独记住的脚本入口。
+4. 能放进第 4 节的某个 Makefile target 稳定运行，或明确登记为人工验收项。
 5. 失败时能看出是哪条规则坏了，而不是只报“结果不一致”。
 
 ## 4. 门禁
 
 | 时机 | 入口 | 内容 |
 | --- | --- | --- |
-| 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust：`cargo fmt --check` + 改动 crate 的 clippy；改了 Dart：`dart format` 检查；失败时提示运行 `make check` |
-| 功能完成（AI 主动） | `make check`、`make test` | `check-rust`：fmt + clippy；`check-desktop`：dart format、`flutter analyze --fatal-infos`、macOS Debug 构建；`make test` 含平台清单一致性测试（`vault_platform_contract/tests/inventory.rs`） |
-| 用户要求时 | 交付说明 | Release 构建、真机 GUI、KDBX 互操作、专项审计 |
+| 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust：`cargo fmt --check` + 改动 crate 的 clippy；改了 Dart：`dart format` 检查 |
+| 迭代（AI 每次改完） | `make quick` | fmt；改动 crate 的 clippy 与 `cargo test -p`；改了 Dart 时 format + analyze |
+| 功能完成 | `make check`、`make test` | Rust fmt + clippy、dart format、`flutter analyze --fatal-infos`；`cargo test --workspace`（并行，含平台清单一致性测试） |
+| 改了 Swift/Xcode 工程或要交付构建 | `make build-macos` | 先重编 `libvault_native.a` 再 macOS Debug 构建 |
+| 用户要求时 | `make test-ui`、交付说明 | 真实窗口验收、Release 构建、KDBX 互操作、专项审计 |
 
 - clippy 以 `-D warnings` 拦截，新增警告必须当场修掉或带理由局部放行。
-- 新门禁只能加进 `make check` 或 `make test`，不另起脚本。
+- 新入口只能是 Makefile target，并登记在本节；不另起需要单独记住的脚本。
 
 ## 5. 维护
 
@@ -82,7 +84,9 @@
 | --- | --- |
 | `make test`（Rust 单测、假平台流程） | 真实 macOS 平台实现正确；系统对话框、沙箱授权、Keychain、Touch ID 行为正确 |
 | 平台清单一致性测试 | 能力实现没有业务判断；Dart 侧没有越界；经字符串拼接分发的方法都已登记 |
-| `check-desktop` 的 macOS Debug 构建 | Swift 与当前 Rust 导出一致——它链接 `target/local-product` 下预编译的 `libvault_native.a`，不重建 Rust；Release 构建、签名可用 |
+| `make build-macos` | Release 构建、签名可用；真实窗口交互正确 |
 | `flutter analyze` 无问题 | UI 符合统一 H5；交互流程可用 |
 
 要声称上表右列成立，必须走第 2 节“人工验收项”或第 7 节本地 Release，并把实际执行写进交付说明。
+
+- 测试并行（2026-11-26）：去掉 `RUST_TEST_THREADS=1`。并行全量连续两次 794/794 通过，耗时 79s→41s；确需串行的测试在测试内部加锁，不再全局串行。
