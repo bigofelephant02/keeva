@@ -456,7 +456,7 @@ void main() {
       e.visitChildren(visit);
     }
 
-    visit(el as Element);
+    visit(el);
     return found;
   }
 
