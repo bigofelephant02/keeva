@@ -43,8 +43,9 @@
 
 | 时机 | 入口 | 内容 |
 | --- | --- | --- |
-| 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust 时跑 `cargo fmt --check` |
-| 功能完成（AI 主动） | `make check`、`make test` | fmt + clippy；`cargo test --workspace --all-features` |
+| 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust：`cargo fmt --check` + 改动 crate 的 clippy；改了 Dart：`dart format` 检查；失败时提示运行 `make check` |
+| 功能完成（AI 主动） | `make check`、`make test` | `check-rust`：fmt + clippy；`check-desktop`：dart format、`flutter analyze --fatal-infos`、macOS Debug 构建；`make test` 含平台清单一致性测试（`vault_platform_contract/tests/inventory.rs`） |
+| 推送 main（自动） | `.github/workflows/check.yml` | macOS runner 上 `make check && make test` |
 | 用户要求时 | 交付说明 | Release 构建、真机 GUI、KDBX 互操作、专项审计 |
 
 - clippy 以 `-D warnings` 拦截，新增警告必须当场修掉或带理由局部放行。
@@ -60,7 +61,8 @@
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
 - 原子能力合约测试与假平台：全部放在 Rust，放在 `crates/vault_platform_contract`（仅测试，不进产品构建）：`Platform` trait、通用执行器 `drive` 与只实现能力清单的 `FakePlatform`。
-- Dart 测试：不保留。流程测试全部由 Rust 假平台承担，Dart 只做 UI 呈现。
+- Dart 测试：不新增。流程测试全部由 Rust 假平台承担，Dart 只做 UI 呈现。唯一保留的 `apps/desktop/integration_test/app_smoke_test.dart` 登记为人工验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `fvm flutter test integration_test -d macos` 执行，不进 `make test`。
+- 平台清单一致性（2026-11-26）：不重建完整的第一原则静态检查，只在 `vault_platform_contract` 用 Rust 测试比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出；`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
 - clippy：存量警告已清理，`make check` 恢复 `-D warnings`。`vault_native` 对 FFI 入口统一放行 `too_many_arguments`；未接线的 effect 运行时以 `allow(dead_code)` 加 TODO 标注。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
 
@@ -71,3 +73,17 @@
 - 构建目录按固定用途复用，不保留每次修复的构建副本；验证结束清理旧隔离工作区的 `build`、`.dart_tool`、`ephemeral` 和废弃二进制。普通迭代保留增量缓存，不全量 `cargo clean`。Cargo、FRB 生成与 Release 构建串行执行，避免争锁。
 - 真实扩展、真机运行、独立 KDBX 客户端互操作、性能与安全审计分别记录，不由构建或单元测试代替。
 - macOS 应用链接 `target/local-product/release/libvault_native.a`（见 `apps/desktop/macos/Runner/Configs/AppInfo.xcconfig`），`fvm flutter build macos` 不会重建它。改了 Rust 后先执行：`MACOSX_DEPLOYMENT_TARGET=<项目部署目标> CARGO_PROFILE_RELEASE_STRIP=none cargo build --locked -p vault_native --features local-product --release --target-dir target/local-product`，否则构建链接的是旧库。
+
+## 8. 这些检查通过不代表什么
+
+汇报“检查通过”时只陈述实际跑过的项，不外推到下表右列。
+
+| 通过了 | 不能据此判定 |
+| --- | --- |
+| `make test`（Rust 单测、假平台流程） | 真实 macOS 平台实现正确；系统对话框、沙箱授权、Keychain、Touch ID 行为正确 |
+| 平台清单一致性测试 | 能力实现没有业务判断；Dart 侧没有越界；经字符串拼接分发的方法都已登记 |
+| `check-desktop` 的 macOS Debug 构建 | Swift 与当前 Rust 导出一致——它链接 `target/local-product` 下预编译的 `libvault_native.a`，不重建 Rust；Release 构建、签名可用 |
+| `flutter analyze` 无问题 | UI 符合统一 H5；交互流程可用 |
+| CI 通过 | 本机未提交改动正确；真机 GUI、KDBX 独立客户端互操作已验证 |
+
+要声称上表右列成立，必须走第 2 节“人工验收项”或第 7 节本地 Release，并把实际执行写进交付说明。

@@ -10,7 +10,7 @@
 | [UI 标准](../keeplune_ui/frontend/ui-standard.md) | 视觉、组件、布局与交互状态；设计稿为 [统一 H5](../../../docs/design/reference/keelune-review.html) |
 | [测试规则](testing-rules.md) | 允许的测试类型、准入条件、门禁 |
 
-包级约束：[desktop](../desktop/frontend/index.md)、[keeplune_ui](../keeplune_ui/frontend/index.md)、[chrome](../chrome/frontend/index.md)、[vault_domain](../vault_domain/backend/index.md)、[vault_application](../vault_application/backend/index.md)、[vault_host](../vault_host/backend/index.md)、[vault_kdbx](../vault_kdbx/backend/index.md)、[vault_native](../vault_native/backend/index.md)、[vault_storage](../vault_storage/backend/index.md)。
+包级约束：[desktop](../desktop/frontend/index.md)、[keeplune_ui](../keeplune_ui/frontend/index.md)、[chrome](../chrome/frontend/index.md)、[vault_domain](../vault_domain/backend/index.md)、[vault_application](../vault_application/backend/index.md)、[vault_host](../vault_host/backend/index.md)、[vault_kdbx](../vault_kdbx/backend/index.md)、[vault_native](../vault_native/backend/index.md)、[vault_storage](../vault_storage/backend/index.md)、[vault_platform_contract](../vault_platform_contract/backend/index.md)（仅测试）。
 
 ## 按改动范围审查
 

@@ -177,4 +177,6 @@ packages:
     path: crates/vault_native
   vault_storage:
     path: crates/vault_storage
+  vault_platform_contract:
+    path: crates/vault_platform_contract
 default_package: desktop

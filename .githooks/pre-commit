@@ -1,7 +1,28 @@
 #!/bin/sh
-# 最小底线：Rust 格式检查。完整检查见 Makefile。
+# 提交前快速底线：改了 Rust 跑 fmt 与改动 crate 的 clippy，改了 Dart 跑 dart format 检查。
+# 完整门禁见 Makefile（make check、make test）。
 set -e
 cd "$(git rev-parse --show-toplevel)"
-if git diff --cached --name-only | grep -q '\.rs$'; then
-    cargo fmt --all -- --check
+
+fail() {
+    echo "pre-commit: $1 未通过。修复后再提交；完整检查运行 make check && make test。" >&2
+    exit 1
+}
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if echo "$staged" | grep -q '\.rs$'; then
+    cargo fmt --all -- --check || fail "cargo fmt"
+    crates=$(echo "$staged" | sed -n 's#^crates/\([^/]*\)/.*\.rs$#\1#p' | sort -u)
+    for crate in $crates; do
+        cargo clippy $KEEPLUNE_CARGO_ARGS -p "$crate" --all-targets --all-features --locked -q -- -D warnings \
+            || fail "clippy ($crate)"
+    done
+fi
+
+dart_files=$(echo "$staged" | grep '^apps/desktop/.*\.dart$' | sed 's#^apps/desktop/##' || true)
+if [ -n "$dart_files" ]; then
+    # shellcheck disable=SC2086
+    (cd apps/desktop && fvm dart format --output=none --set-exit-if-changed $dart_files >/dev/null) \
+        || fail "dart format"
 fi
