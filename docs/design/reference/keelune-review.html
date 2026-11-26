@@ -70,7 +70,8 @@ dialog{max-width:calc(100% - 28px);width:390px;padding:16px;border:1px solid var
 .recent-list .identity small{margin-top:1px}.recent-list .row-status span{background:var(--canvas);padding:2px 4px;border-radius:6px}
 
 
-.current-vault{display:flex;justify-content:center}
+.current-vault{display:flex;justify-content:center;align-items:center;gap:4px}
+.current-vault .reselect{width:auto;min-height:32px;padding:4px 10px;font-size:13px;white-space:nowrap}
 .current-vault .chooser-trigger{display:inline-flex;justify-content:center;gap:8px;width:auto;max-width:min(100%,280px);min-width:0;min-height:36px;padding:4px 8px;border:0;border-radius:10px;background:transparent;color:var(--secondary)}
 .current-vault .chooser-trigger strong{font-weight:500}
 .current-vault .chooser-trigger:hover{background:var(--navigation)}
@@ -883,7 +884,7 @@ const vaultInfo = (() => {
     <span class="review-title">Keelune · 打开与解锁</span>
     <div class="review-controls">
       <select id="scenario" aria-label="预览状态">
-        <option value="many">解锁 · 20 个密码库</option>
+        <option value="many">解锁 · 5 个密码库</option>
         <option value="recent">解锁 · 同名历史库</option>
         <option value="first">首次打开</option>
         <option value="historyOnly">无当前库 · 有历史</option>
@@ -909,6 +910,7 @@ const vaultInfo = (() => {
       <div class="chooser" id="chooser">
         <div class="current-vault">
           <button class="chooser-trigger" id="trigger" aria-expanded="false" aria-controls="history-menu"></button>
+          <button class="secondary reselect" type="button" id="reselect" data-action="reselect" hidden>重新选择…</button>
         </div>
         <div class="popover" id="history-menu" aria-label="最近打开的密码库" hidden></div>
 
@@ -1106,6 +1108,7 @@ function render() {
     : unlocked && current?.readonly ? '只读' : '';
   const disabled = phase === 'busy' || currentUnavailable;
   $('password').disabled = $('unlock').disabled = disabled;
+  $('reselect').hidden = !(currentUnavailable && phase === 'lock');
   $('unlock').innerHTML = phase === 'busy' ? '<span class="spinner" aria-hidden="true"></span>正在解锁' : '解锁';
   $('trigger').disabled = phase === 'busy';
   $('trigger').replaceChildren();
@@ -1162,10 +1165,8 @@ function reset(scenario) {
   currentUnavailable = scenario === 'lost';
   recent = scenario === 'first' ? [] : clone(base);
   if (scenario === 'many') {
-    const more = [
-      '日常登录','家庭','开发环境','项目协作','财务','测试环境','基础设施','旅行备份',
-      '设备与网络','资料归档','合作项目','个人项目','学习与订阅','旧设备归档','年度归档','工作备份',
-    ];
+    // 产品清单 §2.3：最近列表最多 5 条。
+    const more = ['日常登录'];
     recent.splice(2,0,...more.map((name,index) => ({
       id:'recent-'+index, name, file:'Vault-'+(index+1)+'.kdbx',
       path:index === 11 ? '/Users/demo/Documents/项目' : '/Users/demo/Documents/密码库',
@@ -1219,7 +1220,7 @@ document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]');
   if (action) {
     closeMenu();
-    if (action.dataset.action === 'open') { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
+    if (['open','reselect'].includes(action.dataset.action)) { pickerTrigger = action; $('picker').returnValue = ''; $('picker').showModal(); }
     if (action.dataset.action === 'create') notice('新建密码库沿用现有流程。');
     if (action.dataset.action === 'lock') {phase = 'lock'; render(); $('password').focus();}
     return;
