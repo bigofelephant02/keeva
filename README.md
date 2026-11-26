@@ -30,7 +30,7 @@ Windows、Linux 和 Android 的平台能力待接入。
 | `native/apple` | macOS 文件授权、系统事件及安全能力适配 |
 | `packages/keeplune_ui` | 共享设计 Token 和语义组件 |
 | `docs/design/reference/keelune-review.html` | 唯一现行 H5 设计稿 |
-| `tools/design_gallery` | 已废弃的 Flutter 设计工作台，保留历史素材 |
+| `tools/chrome_autofill_probe` | Chrome 自动填充的内部验证脚本 |
 
 产品范围见 [V1 产品规范](docs/dev/product-v1.md)，分层和桥接约定见 [架构边界](docs/dev/architecture.md)。
 

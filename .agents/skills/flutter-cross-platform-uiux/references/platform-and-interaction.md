@@ -1,8 +1,8 @@
 # Platform and interaction
 
-## 8. Native Window & Platform Experience
+## Native Window & Platform Experience
 
-### 8.1 General Desktop Rules
+### General Desktop Rules
 
 For macOS, Windows, and Linux:
 
@@ -20,7 +20,7 @@ For macOS, Windows, and Linux:
 
 Do not implement custom window chrome simply to make all platforms look identical.
 
-### 8.2 macOS
+### macOS
 
 Follow macOS conventions:
 
@@ -36,7 +36,7 @@ Follow macOS conventions:
 
 Custom titlebar integration must not compromise native controls.
 
-### 8.3 Windows
+### Windows
 
 Follow Windows conventions:
 
@@ -49,7 +49,7 @@ Follow Windows conventions:
 - Support conventional Control-based shortcuts where appropriate.
 - Respect system scaling, high contrast, and focus behavior.
 
-### 8.4 Linux
+### Linux
 
 Treat Linux as a family of desktop environments, not a single visual system.
 
@@ -72,7 +72,7 @@ Do not assume a particular global menu system or panel layout exists.
 
 Validate behavior on the actual supported desktop environments.
 
-### 8.5 Android & iOS
+### Android & iOS
 
 Mobile platforms use their own system window and application lifecycle conventions.
 
@@ -92,7 +92,7 @@ Support:
 
 Do not assume that mobile apps always occupy the entire physical display.
 
-### 8.6 Platform Capability Abstraction
+### Platform Capability Abstraction
 
 Expose platform-specific behavior through narrowly scoped capabilities or adapters.
 
@@ -108,7 +108,7 @@ Examples:
 
 Do not replicate these capabilities separately in every business screen.
 
-### 8.7 Window Lifecycle
+### Window Lifecycle
 
 Explicitly distinguish:
 
@@ -128,9 +128,7 @@ For applications handling sensitive information, assess privacy and lock behavio
 
 ---
 
----
-
-## 9. Interaction Design
+## Interaction Design
 
 ### Desktop Interaction
 
@@ -172,9 +170,7 @@ Evaluate:
 
 ---
 
----
-
-## 10. Accessibility Requirements
+## Accessibility Requirements
 
 Treat accessibility as a baseline requirement, not an optional enhancement.
 

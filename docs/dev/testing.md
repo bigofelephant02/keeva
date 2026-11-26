@@ -18,7 +18,7 @@
 | 类型 | 放在哪 | 测什么 | 怎么跑 |
 | --- | --- | --- | --- |
 | Rust 单测 | 各 crate 内 `#[cfg(test)]` | 业务规则、效果状态机、epoch/generation 撤销、KDBX 编解码保真 | `make test` |
-| 原子能力合约测试 | 与平台无关的一份合约，各平台实现共用 | 单项原子能力的输入、输出和失败行为 | `make test`（平台实现接入后再定入口） |
+| 原子能力合约测试 | 与平台无关的一份合约，各平台实现共用 | 单项原子能力的输入、输出和失败行为 | `make test` |
 | 假平台流程测试 | 只实现能力清单的假平台 | 每条产品流程从意图到完成/失败收尾走通 | `make test` |
 | 人工验收项 | 交付说明中列出 | 真实窗口、系统对话框、沙箱授权、独立 KDBX 客户端互操作 | 用户要求时执行，结果写进交付说明 |
 
@@ -60,9 +60,8 @@
 ## 6. 已定事项
 
 - 第一原则静态检查：暂不重建，由代码审查把关。增加第二个平台或实际发现越界时再评估。
-- 原子能力合约测试与假平台：全部放在 Rust，放在 `crates/vault_platform_contract`（仅测试，不进产品构建）：`Platform` trait、通用执行器 `drive` 与只实现能力清单的 `FakePlatform`。
-- Dart 测试：不新增。流程测试全部由 Rust 假平台承担，Dart 只做 UI 呈现。唯一保留的 `apps/desktop/integration_test/app_smoke_test.dart` 登记为人工验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `fvm flutter test integration_test -d macos` 执行，不进 `make test`。
-- 平台清单一致性（2026-11-26）：不重建完整的第一原则静态检查，只在 `vault_platform_contract` 用 Rust 测试比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出；`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
+- 原子能力合约测试、假平台与平台清单一致性：全部放在 Rust 的 `crates/vault_platform_contract`（仅测试，不进产品构建）。包含 `Platform` trait、通用执行器 `drive`、只实现能力清单的 `FakePlatform`；清单一致性测试（2026-11-26）比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出，`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
+- Dart 测试：不新增。流程测试全部由 Rust 假平台承担，Dart 只做 UI 呈现。唯一保留的 `apps/desktop/integration_test/app_smoke_test.dart` 登记为人工验收项（真实窗口打开合成库、错误密码、解锁、锁定、二次打开），用户要求时用 `make test-ui` 执行，不进 `make test`。
 - clippy：存量警告已清理，`make check` 恢复 `-D warnings`。`vault_native` 对 FFI 入口统一放行 `too_many_arguments`；未接线的 effect 运行时以 `allow(dead_code)` 加 TODO 标注。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
 - CI（2026-11-26）：暂不使用 GitHub Actions，门禁只在本机跑（pre-commit、`make check`、`make test`）。需要时再恢复。

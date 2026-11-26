@@ -10,4 +10,4 @@
 - [dashboard-navigation-review.html](dashboard-navigation-review.html)：早期导航和条目编辑评审。
 - [vault-access-review.html](vault-access-review.html)：合并前的打开与解锁评审。
 
-独立 Flutter 工作台已废弃。H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和运行表现仍需另行核对。
+H5 的浏览器效果用于设计评审，正式 Flutter 的窗口、输入和运行表现仍需另行核对。

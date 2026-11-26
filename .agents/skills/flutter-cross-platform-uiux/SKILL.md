@@ -7,6 +7,8 @@ description: Design, implement, or review Flutter application UI across macOS, W
 
 Use this skill for the requested UI change. Keep the scope tied to the user task.
 
+Keelune currently ships only the macOS host. Guidance for Windows, Linux, Android, and iOS applies only when those hosts are added.
+
 ## Repository sources
 
 Read [AGENTS.md](../../../AGENTS.md) for execution permissions. Establish the current user request and relevant Git changes, then use:

@@ -14,6 +14,9 @@
 | [ProtectedClipboard.swift](ProtectedClipboard.swift) | 系统剪贴板读写、所有权检查与清理执行 |
 | [SystemLockEvents.swift](SystemLockEvents.swift)、[SecureInputLifecycle.swift](SecureInputLifecycle.swift) | 系统事件及安全输入资源生命周期 |
 | [BiometricKeyStore.swift](BiometricKeyStore.swift)、[BiometricKeyStoreBridge.swift](BiometricKeyStoreBridge.swift) | 系统生物识别与安全凭据存取 |
+| [NativeQuickPlatformBinding.swift](NativeQuickPlatformBinding.swift) | 受保护钥匙串存取 |
+| [AppPreferences.swift](AppPreferences.swift)、[EntryMetadataStore.swift](EntryMetadataStore.swift) | 向原生层传递外观等偏好，读取待迁入 Rust 的旧偏好 |
+| [WebsiteLink.swift](WebsiteLink.swift) | 用系统浏览器打开网址 |
 
 产品实际装配还涉及 [macOS Runner](../../apps/desktop/macos/Runner) 和 [Flutter 平台装配](../../apps/desktop/lib/platform/composition.dart)。文件存在不代表已经进入产品调用链；旧实现也不能成为新功能复制业务规则的依据。
 

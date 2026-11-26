@@ -2,23 +2,23 @@
 
 For Keelune, apply the [spec index](../../../../docs/dev/index.md) within the execution permissions in [AGENTS.md](../../../../AGENTS.md) and the user’s current request. The stages below describe available methods; they do not independently authorize tests, builds, application launches, or full acceptance campaigns.
 
-## Keelune UI 对照
+## Keelune UI checklist
 
-按变更范围选取相关状态，至少检查本次触发问题的状态与相邻状态。无需每次完整重验全产品。
+Choose states by the scope of the change. At minimum, check the state that triggered the issue and its neighboring states. A full product re-verification is not required each time.
 
-| 维度 | 对照内容 |
+| Dimension | What to compare |
 | --- | --- |
-| 静态结构 | 信息顺序、阅读轴、对齐、字号、密度、颜色角色、图标轮廓与视觉中心；阅读与编辑切换的共同位置。 |
-| 操作反馈 | 默认、悬停、按下、鼠标移开、键盘焦点、选中、禁用、忙碌。指针点击不遗留键盘焦点装饰；Tab 焦点仍清楚。 |
-| 状态变化 | 空态、长内容、错误、只读、取消、未修改/已修改；候选文本、按钮文案和选项展开不造成无意的面板跳动。 |
-| 空间约束 | 受影响的宽/窄/矮窗口、文字缩放与滚动。浮窗贴合触发器，必要动作可达；固定底栏与正文不重叠。 |
-| 真实接线 | 页面从正式入口可达，使用共享组件、真实数据投影与命令；HTML 演示行为不成为 Flutter 中的业务规则。 |
+| Static structure | Information order, reading axis, alignment, type size, density, color roles, icon outline and visual center; the shared position when switching between reading and editing. |
+| Action feedback | Default, hover, pressed, pointer leave, keyboard focus, selected, disabled, busy. Pointer clicks leave no keyboard focus decoration; Tab focus stays clear. |
+| State changes | Empty, long content, error, read-only, cancel, unmodified/modified. Candidate text, button labels and expanding options do not cause unintended panel jumps. |
+| Space constraints | Affected wide, narrow and short windows, text scaling and scrolling. Popovers stay attached to their triggers, required actions stay reachable, and fixed bottom bars do not overlap content. |
+| Real wiring | The page is reachable from its production entry and uses shared components, real data projections and commands. HTML demo behavior does not become business rules in Flutter. |
 
-用户要求运行验证时，启动本轮实际构建，用合成数据复现上述相关状态，截图与同条件 HTML 比较，修正差异后复核。记录应用路径、对应源码版本、窗口尺寸、操作与证据位置。截图只能证明被观察的状态；自动测试、构建、实际运行和用户验收分别记录。只构建成功不能宣称视觉对齐。
+When the user asks for run verification, launch this round's actual build, reproduce the relevant states with synthetic data, compare screenshots with the HTML under the same conditions, fix differences and recheck. Record the app path, source revision, window size, actions and evidence location. A screenshot proves only the observed state; record automated tests, builds, actual runs and user acceptance separately. A successful build alone does not establish visual alignment.
 
-用户要求自行验证时，完成源码与设计对照，按要求交付本地 Release，运行状态写“未运行，待用户验证”。已有授权范围内完成必要验证；缺少证据的部分保持开放，不推断通过。
+When the user will verify personally, complete the source-to-design comparison, deliver the local Release as requested, and record the run status as "not run, pending user verification". Complete necessary verification within existing authorization; leave parts without evidence open and do not infer a pass.
 
-## 11. UI Design & Implementation Workflow
+## UI Design & Implementation Workflow
 
 Always follow the stages relevant to the task.
 
@@ -77,7 +77,7 @@ Verify functionality, visual appearance, and platform behavior.
 
 When authorized, select the checks that establish the affected behavior. Static checks, widget tests, integration tests, Golden tests, and live UI validation provide different evidence; an isolated fix does not require all of them.
 
-Capture screenshots from a running application when supported by the environment.
+Capture screenshots from a running application only after the user authorizes running it, as required by AGENTS.md.
 
 Do not claim real-device validation if only Widget Tests have run.
 
@@ -98,11 +98,9 @@ Provide a concise implementation and acceptance report with evidence.
 
 ---
 
----
+## UI/UX Acceptance Criteria
 
-## 12. UI/UX Acceptance Criteria
-
-### 12.1 Visual Quality
+### Visual Quality
 
 Verify:
 
@@ -118,7 +116,7 @@ Verify:
 - Correct hover, focus, selected, and disabled states
 - No avoidable layout shift
 
-### 12.2 Responsive Quality
+### Responsive Quality
 
 Test at representative logical viewport sizes, including:
 
@@ -145,7 +143,7 @@ Verify:
 - Soft keyboard interaction
 - System display scaling
 
-### 12.3 Native Experience
+### Native Experience
 
 When relevant, verify:
 
@@ -166,7 +164,7 @@ When relevant, verify:
 
 A successful Flutter build is not evidence that native window behavior is correct.
 
-### 12.4 Interaction Quality
+### Interaction Quality
 
 Verify:
 
@@ -179,13 +177,13 @@ Verify:
 - Loading and failure states are handled
 - User input is not unintentionally lost
 
-### 12.5 Accessibility
+### Accessibility
 
 Verify applicable accessibility criteria with automated tests and manual review.
 
 Critical keyboard, reading, contrast, or interaction barriers must be treated as release-blocking defects where they prevent essential use.
 
-### 12.6 Performance
+### Performance
 
 When relevant:
 
@@ -201,9 +199,7 @@ Do not declare performance acceptable solely because the application compiles.
 
 ---
 
----
-
-## 13. Testing & Evidence
+## Testing & Evidence
 
 Use the project's established Flutter tooling.
 
@@ -260,9 +256,7 @@ Do not convert BLOCKED or NOT TESTED into PASS.
 
 ---
 
----
-
-## 14. Quality Gates
+## Quality Gates
 
 A UI task is complete only when:
 
@@ -281,9 +275,7 @@ For meaningful visual redesigns, provide evidence for human review rather than a
 
 ---
 
----
-
-## 15. Output Format
+## Output Format
 
 After a substantial UI implementation or review, report:
 

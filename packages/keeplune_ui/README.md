@@ -1,6 +1,6 @@
 # Keelune 共享 UI
 
-正式 Flutter 应用通过本包使用共享 Token、语义组件和布局。视觉规则见 [UI 标准](../../docs/dev/ui.md)，页面评审使用 [统一 H5](../../docs/design/reference/keelune-review.html)。旧 Flutter 设计工作台已废弃，本包继续服务正式产品。
+正式 Flutter 应用通过本包使用共享 Token、语义组件和布局。视觉规则见 [UI 标准](../../docs/dev/ui.md)，页面评审使用 [统一 H5](../../docs/design/reference/keelune-review.html)。
 
 组件集中处理外形、排版、命中区域及悬停、按下、焦点、禁用反馈。页面只组合控件，不另造样式和反馈体系。本包不拥有业务校验、密码库状态或应用数据持久化，也不提供平台授权。
 
@@ -9,7 +9,7 @@
 - `KTypography`：页面、详情、区块、正文、控件、辅助、等宽角色。
 - `KMetrics`：命中区、内边距和图标槽位。
 - `KSpace/KRadius/KStroke/KLayout/KMotion/KDepth`：间距、形状、边界、布局、动效与层次。
-- `KProfile.desktop/ios/android`：同一风格下的命中区域、字号、控件与行尺寸；不表示对应平台已经验收。
+- `KProfile.desktop/ios/android/compact`：同一风格下的命中区域、字号、控件与行尺寸；`compact` 按窗口宽度选择，不对应平台。各项不表示对应平台已经验收。
 - `KButton/KIconAction/KField/KNotice/KListRow/KContentState/KConfirmDialog`：固定标签、原位错误、紧凑按钮、平整列表、必要确认。
 
 Material仅作为Flutter实现原语，组件外观由本包显式样式决定。系统窗口、真实安全输入、文件面板、生物识别等能力不属于本包。

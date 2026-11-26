@@ -2,7 +2,7 @@
 
 Keelune already maintains [architecture principles](../../../../docs/dev/architecture.md), [UI standards](../../../../docs/dev/ui.md), and [spec index](../../../../docs/dev/index.md). Update those sources rather than creating parallel rulebooks.
 
-## 16. Project Documentation
+## Project Documentation
 
 Keelune keeps design decisions in `docs/dev/ui.md`, `docs/dev/interaction.md` and the unified H5 (`docs/design/reference/keelune-review.html`). Do not create separate `DESIGN_SYSTEM.md`, `ADAPTIVE_UI.md`, `WINDOWING.md` or `UI_ACCEPTANCE.md` files.
 
@@ -16,9 +16,7 @@ When approved design decisions change, update the relevant documentation and aff
 
 ---
 
----
-
-## 17. Anti-Patterns
+## Anti-Patterns
 
 Never:
 
@@ -40,9 +38,7 @@ Never:
 
 ---
 
----
-
-## 18. Decision Priorities
+## Decision Priorities
 
 When making UI/UX decisions, use the following priority order:
 

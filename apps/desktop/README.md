@@ -1,6 +1,6 @@
 # Keelune Flutter 应用
 
-此目录包含共享 Flutter 内容界面，以及 macOS、Linux、Android 宿主。界面通过类型化 FRB 接口访问 Rust 业务能力；系统窗口、文件访问、安全输入和剪贴板等通过平台接口接入。
+此目录包含共享 Flutter 内容界面，以及 macOS 宿主。界面通过类型化 FRB 接口访问 Rust 业务能力；系统窗口、文件访问、安全输入和剪贴板等通过平台接口接入。
 
 ## 代码入口
 
@@ -16,6 +16,6 @@ Flutter 保留导航、选择、焦点、忙碌状态和未提交输入；业务
 
 使用仓库固定 Flutter 版本和 `fvm flutter`，构建与启动见 [仓库说明](../../README.md)。测试、构建、启动和应用安装遵循 [AGENTS.md](../../AGENTS.md) 与用户当前要求。
 
-页面以 [统一 H5](../../docs/design/reference/keelune-review.html) 和 [UI 标准](../../docs/dev/ui.md) 为依据，通过共享语义组件实现。设计工作台已废弃。核对方式见 [规范索引](../../docs/dev/index.md)。
+页面以 [统一 H5](../../docs/design/reference/keelune-review.html) 和 [UI 标准](../../docs/dev/ui.md) 为依据，通过共享语义组件实现。核对方式见 [规范索引](../../docs/dev/index.md)。
 
 产品范围见 [V1 规格](../../docs/dev/product-v1.md)，包括主密码解锁与 KDBX 4.0/4.1 支持；不在模块说明中另立功能完成清单。开发验证只使用合成数据，产品不提供示例库或调试入口，日志不记录秘密字段、主密码或完整投影。

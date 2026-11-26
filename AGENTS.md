@@ -4,13 +4,7 @@ Keelune 是 macOS 优先的 KeePass（KDBX 4.0/4.1）密码库客户端。Rust w
 
 ## 命令
 
-| 什么时候 | 运行 |
-| --- | --- |
-| 每次提交 | 自动：`.githooks/pre-commit`（新克隆先 `make setup`） |
-| 每次改完（迭代） | `make quick`：只查改动的 crate 与 Dart |
-| 功能完成、提交前 | `make check`（Rust fmt + clippy `-D warnings`、dart format、`flutter analyze --fatal-infos`）与 `make test`（全 workspace，含平台清单一致性测试） |
-| 改了 Swift/Xcode 工程或要构建应用 | `make build-macos`（先重编 Rust 静态库） |
-| 用户要求 GUI 验收 | `make test-ui` |
+每次提交、迭代、功能完成、构建和 GUI 验收各跑什么，见 [测试规则「4. 门禁」](docs/dev/testing.md#4-门禁)。新克隆先运行 `make setup`。
 
 中国网络：`KEEPLUNE_CARGO_ARGS='--config config/cargo-china.toml'`。
 

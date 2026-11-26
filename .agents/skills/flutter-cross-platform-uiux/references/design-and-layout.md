@@ -1,6 +1,6 @@
 # Design and layout
 
-## 3. Design Authority & References
+## Design Authority & References
 
 Use official design systems as references, not as mandatory component libraries.
 
@@ -55,11 +55,9 @@ https://docs.flutter.dev/ui/accessibility
 
 ---
 
----
+## Design Philosophy
 
-## 4. Design Philosophy
-
-### 4.1 Unified Product Identity
+### Unified Product Identity
 
 All platforms share:
 
@@ -77,7 +75,7 @@ Platform-specific differences belong in capability adapters, layout strategies, 
 
 Do not create separate business feature definitions for different operating systems.
 
-### 4.2 Responsive vs Adaptive
+### Responsive vs Adaptive
 
 **Responsive Design** determines how content fits the available space.
 
@@ -98,7 +96,7 @@ Do not assume:
 - Linux always uses the same window decorations.
 - A touchscreen is unavailable on desktop.
 
-### 4.3 Native Window First
+### Native Window First
 
 Prefer host-platform window behavior over Flutter-drawn window controls.
 
@@ -108,7 +106,7 @@ Preserve native drag, resize, maximize, restore, fullscreen, close, focus, and w
 
 Custom titlebar integration requires a documented product need, compatibility review, and explicit design approval.
 
-### 4.4 Progressive Disclosure
+### Progressive Disclosure
 
 Show the most important information and actions first.
 
@@ -118,7 +116,7 @@ Use contextual actions, overflow menus, tooltips, and detail views where appropr
 
 Prioritize clarity over decorative complexity.
 
-### 4.5 Avoid Unnecessary Redesign
+### Avoid Unnecessary Redesign
 
 Inspect existing components and design conventions before introducing new patterns.
 
@@ -126,9 +124,7 @@ Prefer extending an established Design System over adding another component libr
 
 ---
 
----
-
-## 5. UI Architecture
+## UI Architecture
 
 Separate the interface into three conceptual layers.
 
@@ -188,13 +184,11 @@ Business functionality should remain independent from platform-specific window c
 
 ---
 
----
-
-## 6. Design System Requirements
+## Design System Requirements
 
 Before implementing substantial UI work, inspect or establish a project-level Design System.
 
-### 6.1 Semantic Tokens
+### Semantic Tokens
 
 Provide reusable tokens for:
 
@@ -212,7 +206,7 @@ Use semantic names rather than visual descriptions.
 
 For example, prefer `colorScheme.surface` or a project semantic token instead of embedding literal hex colors in screens.
 
-### 6.2 Themes
+### Themes
 
 Support:
 
@@ -225,7 +219,7 @@ Support:
 
 Respect high-contrast and accessibility settings where supported.
 
-### 6.3 Component States
+### Component States
 
 Interactive components must consider:
 
@@ -241,7 +235,7 @@ Interactive components must consider:
 
 Do not design only the default state.
 
-### 6.4 Shared Component Library
+### Shared Component Library
 
 Use shared components for recurring patterns such as:
 
@@ -260,7 +254,7 @@ Use shared components for recurring patterns such as:
 
 Do not introduce a new custom component if an existing component already satisfies the requirements.
 
-### 6.5 Flutter Implementation
+### Flutter Implementation
 
 Prefer Flutter's established layout, theming, semantics, and interaction APIs.
 
@@ -272,11 +266,9 @@ Keep layout, theme, platform capabilities, and business state appropriately sepa
 
 ---
 
----
+## Responsive Layout Specification
 
-## 7. Responsive Layout Specification
-
-### 7.1 Layout Strategy
+### Layout Strategy
 
 Base layout decisions on available constraints, not operating-system identity.
 
@@ -286,7 +278,7 @@ Use `MediaQuery.sizeOf` and relevant media information when window-level dimensi
 
 Use flexible constraints instead of fixed dimensions wherever practical.
 
-### 7.2 Layout Classes
+### Layout Classes
 
 Use these as initial design categories, not universal fixed breakpoints:
 
@@ -303,7 +295,7 @@ Breakpoints must be centralized and documented.
 
 Do not use arbitrary breakpoints throughout individual screens.
 
-### 7.3 Layout Rules
+### Layout Rules
 
 1. Preserve access to core functionality at all supported sizes.
 2. Avoid unnecessary horizontal scrolling.
@@ -316,7 +308,7 @@ Do not use arbitrary breakpoints throughout individual screens.
 9. Avoid unnecessary information duplication across panes.
 10. Consider window resize transitions, not just static screen sizes.
 
-### 7.4 Adaptive Navigation
+### Adaptive Navigation
 
 Choose navigation based on information architecture and available width.
 
