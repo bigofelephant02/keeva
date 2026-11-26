@@ -159,7 +159,13 @@ class _AppShellState extends State<AppShell> {
   Future<void> _retry(String reference) async {
     setState(() => _busy = true);
     await widget.host.run(retryRecent(reference: reference));
-    if (mounted) setState(() => _recent = recentVaults());
+    // host.run 返回时检查已结束；记录不存在时 Rust 不发事件，这里同样要结束忙碌。
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _recent = recentVaults();
+      });
+    }
   }
 
   Future<void> _forget(String reference) async {
@@ -352,7 +358,20 @@ class _AppShellState extends State<AppShell> {
               FilledButton(
                 key: const Key('unlock'),
                 onPressed: _busy || current.unavailable ? null : _unlock,
-                child: Text(_busy ? '正在解锁…' : '解锁'),
+                // H5 busy：按钮内转圈加「正在解锁」。
+                child: _busy
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox.square(
+                            dimension: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          SizedBox(width: 8),
+                          Text('正在解锁'),
+                        ],
+                      )
+                    : const Text('解锁'),
               ),
               // §2.5：已配置时显示，主密码入口始终保留。
               if (quickUnlockConfigured(reference: current.reference)) ...[
@@ -389,7 +408,23 @@ class _AppShellState extends State<AppShell> {
       menuChildren: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Text('最近打开', style: theme.textTheme.labelMedium),
+          // H5 .history-heading：标题右侧显示个数。
+          child: SizedBox(
+            width: 320,
+            child: Row(
+              children: [
+                Text('最近打开', style: theme.textTheme.labelMedium),
+                const Spacer(),
+                Text(
+                  '${_recent.length} 个',
+                  key: const Key('recent-count'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         for (final v in _recent)
           SizedBox(

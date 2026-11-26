@@ -21,6 +21,9 @@ class _FakeApi implements RustLibApi {
   final List<String> retried = [];
   bool quick = false;
 
+  /// 为 true 时解锁不交回结果，界面停在忙碌状态。
+  bool hang = false;
+
   @override
   bool crateApiVaultQuickUnlockConfigured({required String reference}) => quick;
 
@@ -69,6 +72,7 @@ class _FakeApi implements RustLibApi {
     required String secret,
   }) {
     unlocked.add(reference);
+    if (hang) return _empty;
     return const ReplyView(
       effects: [],
       events: [
@@ -282,6 +286,39 @@ void main() {
     expect(find.byKey(const Key('open')), findsOneWidget);
     expect(find.byKey(const Key('unlock')), findsNothing);
     expect(find.byKey(const Key('vault-trigger')), findsNothing);
+  });
+
+  testWidgets('解锁中：显示进度，禁用密码框和库切换', (tester) async {
+    api.hang = true;
+    await pump(tester, [_v('a')]);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('unlock')),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('password'))).enabled,
+      isFalse,
+    );
+    expect(
+      tester
+          .widget<ButtonStyleButton>(find.byKey(const Key('vault-trigger')))
+          .onPressed,
+      isNull,
+    );
+    api.hang = false;
+  });
+
+  testWidgets('最近列表头部显示个数', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('recent-count')), findsOneWidget);
   });
 
   testWidgets('快速解锁：未配置不显示按钮', (tester) async {

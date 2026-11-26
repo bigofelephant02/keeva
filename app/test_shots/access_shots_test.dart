@@ -27,6 +27,8 @@ const _han = String.fromEnvironment('FONT_HAN');
 class _FakeApi implements RustLibApi {
   List<RecentVaultView> recent = const [];
   OpenErrorView? unlockError;
+  bool hang = false;
+  bool noStartup = false;
   bool quick = false;
 
   @override
@@ -37,16 +39,18 @@ class _FakeApi implements RustLibApi {
 
   @override
   String? crateApiVaultStartupSelection() =>
-      recent.isEmpty ? null : recent.first.reference;
+      noStartup || recent.isEmpty ? null : recent.first.reference;
 
   @override
   ReplyView crateApiSessionUnlock({
     required String reference,
     required String secret,
-  }) => ReplyView(
-    effects: const [],
-    events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
-  );
+  }) => hang
+      ? const ReplyView(effects: [], events: [])
+      : ReplyView(
+          effects: const [],
+          events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
+        );
 
   @override
   ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
@@ -158,6 +162,51 @@ void main() {
   }
 
   testWidgets('welcome-empty', (t) => shot(t, 'welcome-empty', recent: []));
+
+  testWidgets('unlock-busy', (t) async {
+    api.hang = true;
+    await shot(
+      t,
+      'unlock-busy',
+      recent: [_vault],
+      act: (t) async {
+        await t.enterText(find.byKey(const Key('password')), 'x');
+        await t.tap(find.byKey(const Key('unlock')));
+        await t.pump();
+      },
+    );
+    api.hang = false;
+  });
+
+  testWidgets('welcome-history-only', (t) async {
+    api.noStartup = true;
+    await shot(t, 'welcome-history-only', recent: [_vault]);
+    api.noStartup = false;
+  });
+
+  testWidgets(
+    'unlock-menu-long-path',
+    (t) => shot(
+      t,
+      'unlock-menu-long-path',
+      recent: [
+        _vault,
+        const RecentVaultView(
+          reference: 'ref-l',
+          displayName: '个人密码库',
+          fileName: 'Personal.kdbx',
+          directory: '外置磁盘 / 跨设备同步资料 / 一个用于检查文件路径截断和完整提示的长目录',
+          kdbxMinor: 1,
+          unavailable: false,
+          readOnly: false,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
 
   testWidgets(
     'unlock-quick',
