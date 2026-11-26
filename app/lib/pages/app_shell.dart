@@ -223,7 +223,7 @@ class _AppShellState extends State<AppShell> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Flexible(child: _vaultMenu(context, current, name)),
+                  Expanded(child: _vaultMenu(context, current, name)),
                   if (current.unavailable) ...[
                     const SizedBox(width: 4),
                     // 重新选择走普通打开流程；同一文件由 Rust 去重并释放旧引用。
@@ -284,7 +284,7 @@ class _AppShellState extends State<AppShell> {
         ),
         for (final v in _recent)
           SizedBox(
-            width: 320,
+            width: 344,
             child: Row(
               children: [
                 Expanded(
@@ -320,17 +320,21 @@ class _AppShellState extends State<AppShell> {
           child: const Text('打开其他密码库…'),
         ),
       ],
-      builder: (context, controller, _) => TextButton.icon(
-        key: const Key('vault-trigger'),
-        onPressed: _busy
-            ? null
-            : () => controller.isOpen ? controller.close() : controller.open(),
-        iconAlignment: IconAlignment.end,
-        icon: const Icon(Icons.expand_more),
-        label: Text(
-          name(current),
-          key: const Key('selected-vault'),
-          overflow: TextOverflow.ellipsis,
+      // 锚点占满表单宽度，菜单与 H5 一样从左缘展开、与表单同宽。
+      builder: (context, controller, _) => Center(
+        child: TextButton.icon(
+          key: const Key('vault-trigger'),
+          onPressed: _busy
+              ? null
+              : () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.expand_more),
+          label: Text(
+            name(current),
+            key: const Key('selected-vault'),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

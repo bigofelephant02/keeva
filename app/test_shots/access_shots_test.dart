@@ -166,6 +166,37 @@ void main() {
   );
 
   testWidgets(
+    'unlock-menu',
+    (t) => shot(
+      t,
+      'unlock-menu',
+      // 产品清单 §2.3：最近列表最多 5 条。
+      recent: [
+        _vault,
+        for (final (i, n) in const ['Team', 'Family', 'Work'].indexed)
+          RecentVaultView(
+            reference: 'ref-$i',
+            displayName: n,
+            fileName: '${n.toLowerCase()}.kdbx',
+            directory: '~/Documents',
+            unavailable: false,
+          ),
+        const RecentVaultView(
+          reference: 'ref-lost',
+          displayName: 'Travel',
+          fileName: 'travel.kdbx',
+          directory: '/Volumes/Backup',
+          unavailable: true,
+        ),
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
     'unlock-wrong-password',
     (t) => shot(
       t,

@@ -212,6 +212,25 @@ ThemeData keeluneTheme({
         borderRadius: BorderRadius.circular(KRadius.large),
       ),
     ),
+    // 对应 H5 .popover：1px 描边、大圆角、浅阴影，不用 Material 的深色投影。
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(
+          const Color(0xFF243653)
+              .withValues(alpha: brightness == Brightness.dark ? 0.5 : 0.16),
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: c.outline)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KRadius.large),
+          ),
+        ),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(KSpace.sm)),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.inverse,
       contentTextStyle: t(KType.secondary, KType.regular, c.onInverse),
