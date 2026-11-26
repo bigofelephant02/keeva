@@ -45,6 +45,16 @@ ReplyView inspectFile({required String reference, required String path}) =>
       path: path,
     );
 
+/// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
+String? startupSelection() =>
+    RustLib.instance.api.crateApiVaultStartupSelection();
+
+bool restoreLast() => RustLib.instance.api.crateApiVaultRestoreLast();
+
+/// 设置启动时是否恢复最近一个库。
+ReplyView setRestoreLast({required bool on_}) =>
+    RustLib.instance.api.crateApiVaultSetRestoreLast(on_: on_);
+
 /// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 ReplyView forgetRecent({required String reference}) =>
     RustLib.instance.api.crateApiVaultForgetRecent(reference: reference);

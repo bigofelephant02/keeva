@@ -236,6 +236,26 @@ impl Core {
             .unwrap_or_default()
     }
 
+    /// 启动时预选的库引用；关闭恢复或列表为空时为 None。
+    pub fn startup_selection(&self) -> Option<String> {
+        self.recent.get().and_then(RecentVaults::startup_selection)
+    }
+
+    pub fn restore_last(&self) -> bool {
+        self.recent.get().is_none_or(RecentVaults::restore_last)
+    }
+
+    /// 设置启动恢复。写盘失败时发出 RecentSaveFailed。
+    pub fn set_restore_last(&self, on: bool) -> Reply {
+        let mut reply = Reply::default();
+        if let Some(recent) = self.recent.get()
+            && recent.set_restore_last(on).is_err()
+        {
+            reply.events.push(Event::RecentSaveFailed);
+        }
+        reply
+    }
+
     /// 从最近列表删除，并释放其文件引用（当前会话使用中的除外）。
     pub fn forget_recent(&self, reference: &str) -> Reply {
         let mut reply = Reply::default();

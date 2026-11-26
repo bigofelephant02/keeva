@@ -165,6 +165,23 @@ pub fn inspect_file(reference: String, path: String) -> ReplyView {
     core().inspect_file(&reference, &path).into()
 }
 
+/// 启动时预选的库（§2.3）。关闭恢复或列表为空时为 null。不跳过主密码。
+#[flutter_rust_bridge::frb(sync)]
+pub fn startup_selection() -> Option<String> {
+    core().startup_selection()
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn restore_last() -> bool {
+    core().restore_last()
+}
+
+/// 设置启动时是否恢复最近一个库。
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_restore_last(on: bool) -> ReplyView {
+    core().set_restore_last(on).into()
+}
+
 /// 从最近列表删除。返回需要宿主执行的 ReleaseReference 效果。
 #[flutter_rust_bridge::frb(sync)]
 pub fn forget_recent(reference: String) -> ReplyView {

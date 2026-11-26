@@ -33,48 +33,87 @@ pub struct RecentVault {
 #[derive(Serialize, Deserialize)]
 struct Stored {
     vaults: Vec<RecentVault>,
+    /// 启动时恢复最近一个库（§2.3）。旧文件没有该字段，按开启读取。
+    #[serde(default = "on")]
+    restore_last: bool,
+}
+
+fn on() -> bool {
+    true
+}
+
+struct State {
+    vaults: Vec<RecentVault>,
+    restore_last: bool,
 }
 
 /// 线程安全的最近列表，持久化到 `dir/recent.json`。
 pub struct RecentVaults {
     dir: PathBuf,
-    vaults: Mutex<Vec<RecentVault>>,
+    state: Mutex<State>,
 }
 
 impl RecentVaults {
     /// 读取 `dir/recent.json`。文件不存在时返回空列表；
     /// 文件损坏时返回空列表，并让第二个值为 true。
     pub fn load(dir: PathBuf) -> (Self, bool) {
-        let (vaults, corrupted) = match fs::read(dir.join(FILE_NAME)) {
+        let (vaults, restore_last, corrupted) = match fs::read(dir.join(FILE_NAME)) {
             Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
                 Ok(stored) => {
                     let mut vaults = stored.vaults;
                     let mut seen = HashSet::new();
                     vaults.retain(|v| seen.insert(v.reference.clone()));
                     vaults.truncate(MAX_RECENT_VAULTS);
-                    (vaults, false)
+                    (vaults, stored.restore_last, false)
                 }
-                Err(_) => (Vec::new(), true),
+                Err(_) => (Vec::new(), true, true),
             },
-            Err(e) if e.kind() == io::ErrorKind::NotFound => (Vec::new(), false),
-            Err(_) => (Vec::new(), true),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (Vec::new(), true, false),
+            Err(_) => (Vec::new(), true, true),
         };
         let recent = Self {
             dir,
-            vaults: Mutex::new(vaults),
+            state: Mutex::new(State {
+                vaults,
+                restore_last,
+            }),
         };
         (recent, corrupted)
     }
 
     /// 当前列表，最新在前。
     pub fn list(&self) -> Vec<RecentVault> {
-        self.lock().clone()
+        self.lock().vaults.clone()
+    }
+
+    /// 启动时是否恢复最近一个库。
+    pub fn restore_last(&self) -> bool {
+        self.lock().restore_last
+    }
+
+    pub fn set_restore_last(&self, on: bool) -> io::Result<()> {
+        let mut state = self.lock();
+        if state.restore_last == on {
+            return Ok(());
+        }
+        state.restore_last = on;
+        self.save(&state)
+    }
+
+    /// 启动时预选的库：开启恢复时为最近一个，否则不预选。不跳过主密码。
+    pub fn startup_selection(&self) -> Option<String> {
+        let state = self.lock();
+        state
+            .restore_last
+            .then(|| state.vaults.first().map(|v| v.reference.clone()))
+            .flatten()
     }
 
     /// 把条目放到最前。返回被挤出的 reference，调用方须释放这些文件引用。
     /// 写盘失败时内存列表仍已更新，下次写盘会补上。
     pub fn record(&self, entry: RecentVault) -> io::Result<Vec<String>> {
-        let mut vaults = self.lock();
+        let mut state = self.lock();
+        let vaults = &mut state.vaults;
         // 按文件来源去重：同一引用，或同一目录下的同名文件（每次选择都会签发新引用）。
         // 被替换记录的旧引用与被挤出的一起返回，由调用方释放。
         let mut evicted: Vec<String> = vec![];
@@ -89,25 +128,27 @@ impl RecentVaults {
         vaults.insert(0, entry);
         let cut = MAX_RECENT_VAULTS.min(vaults.len());
         evicted.extend(vaults.drain(cut..).map(|v| v.reference));
-        self.save(&vaults)?;
+        self.save(&state)?;
         Ok(evicted)
     }
 
     /// 删除一条记录。记录存在时返回 true。
     pub fn forget(&self, reference: &str) -> io::Result<bool> {
-        let mut vaults = self.lock();
+        let mut state = self.lock();
+        let vaults = &mut state.vaults;
         let before = vaults.len();
         vaults.retain(|v| v.reference != reference);
         if vaults.len() == before {
             return Ok(false);
         }
-        self.save(&vaults)?;
+        self.save(&state)?;
         Ok(true)
     }
 
     /// 设置不可用标记。记录不存在时不做任何事。
     pub fn mark_unavailable(&self, reference: &str, unavailable: bool) -> io::Result<()> {
-        let mut vaults = self.lock();
+        let mut state = self.lock();
+        let vaults = &mut state.vaults;
         let Some(vault) = vaults.iter_mut().find(|v| v.reference == reference) else {
             return Ok(());
         };
@@ -115,19 +156,20 @@ impl RecentVaults {
             return Ok(());
         }
         vault.unavailable = unavailable;
-        self.save(&vaults)
+        self.save(&state)
     }
 
-    fn lock(&self) -> MutexGuard<'_, Vec<RecentVault>> {
+    fn lock(&self) -> MutexGuard<'_, State> {
         // 每次修改后列表都完整，中毒后继续使用是安全的。
-        self.vaults.lock().unwrap_or_else(|e| e.into_inner())
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// 先写临时文件并 sync，再 rename 覆盖。
-    fn save(&self, vaults: &[RecentVault]) -> io::Result<()> {
+    fn save(&self, state: &State) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
         let stored = Stored {
-            vaults: vaults.to_vec(),
+            vaults: state.vaults.clone(),
+            restore_last: state.restore_last,
         };
         let bytes = serde_json::to_vec_pretty(&stored).map_err(io::Error::other)?;
         let temp = self.dir.join(TEMP_NAME);
@@ -174,6 +216,27 @@ pub(crate) mod tests {
 
     fn references(recent: &RecentVaults) -> Vec<String> {
         recent.list().into_iter().map(|v| v.reference).collect()
+    }
+
+    #[test]
+    fn restore_last_defaults_on_persists_and_reads_old_files() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        assert!(recent.restore_last());
+        assert_eq!(recent.startup_selection(), None);
+        recent.record(vault("a")).unwrap();
+        assert_eq!(recent.startup_selection().as_deref(), Some("a"));
+        recent.set_restore_last(false).unwrap();
+        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
+        assert!(!corrupted);
+        assert!(!reloaded.restore_last());
+        assert_eq!(reloaded.startup_selection(), None);
+        // 旧格式没有该字段，按默认开启读取。
+        fs::write(dir.join(FILE_NAME), br#"{"vaults":[]}"#).unwrap();
+        let (old, corrupted) = RecentVaults::load(dir.clone());
+        assert!(!corrupted);
+        assert!(old.restore_last());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

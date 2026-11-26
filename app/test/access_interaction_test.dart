@@ -15,8 +15,12 @@ const _empty = ReplyView(effects: [], events: []);
 
 class _FakeApi implements RustLibApi {
   List<RecentVaultView> recent = const [];
+  String? startup;
   final List<String> unlocked = [];
   final List<String> forgotten = [];
+
+  @override
+  String? crateApiVaultStartupSelection() => startup;
 
   @override
   List<RecentVaultView> crateApiVaultRecentVaults() => recent;
@@ -72,12 +76,31 @@ void main() {
   Future<void> pump(WidgetTester tester, List<RecentVaultView> recent) async {
     api
       ..recent = recent
+      ..startup = recent.isEmpty ? null : recent.first.reference
       ..unlocked.clear()
       ..forgotten.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
     );
+    const platform = PlatformChannel();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppShell(host: EffectHost(platform), platform: platform),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpWith(
+    WidgetTester tester,
+    List<RecentVaultView> recent, {
+    required String? startup,
+  }) async {
+    await pump(tester, recent);
+    api.startup = startup;
+    // 重新挂载，让 initState 读取新的启动预选。
+    await tester.pumpWidget(const SizedBox());
     const platform = PlatformChannel();
     await tester.pumpWidget(
       MaterialApp(
@@ -137,6 +160,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('info-a')), findsOneWidget);
     expect(find.byKey(const Key('info-b')), findsOneWidget);
+  });
+
+  testWidgets('启动预选来自 Rust：关闭恢复时不预选、不给解锁', (tester) async {
+    api.startup = null;
+    await pumpWith(tester, [_v('a'), _v('b')], startup: null);
+    expect(find.byKey(const Key('unlock')), findsNothing);
+    expect(find.byKey(const Key('vault-trigger')), findsOneWidget);
+  });
+
+  testWidgets('启动预选来自 Rust：预选第二个库', (tester) async {
+    await pumpWith(tester, [_v('a'), _v('b')], startup: 'b');
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(api.unlocked, ['b']);
   });
 
   testWidgets('首次打开没有库：只给打开入口，不给解锁和选库', (tester) async {

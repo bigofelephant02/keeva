@@ -68,7 +68,8 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    _selected = _recent.isEmpty ? null : _recent.first.reference;
+    // 启动预选由 Rust 按「启动时恢复最近库」设置决定（§2.3），不跳过主密码。
+    _selected = startupSelection();
     _sub = widget.host.events.listen(_onEvent);
     if (widget.recentCorrupted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -215,6 +216,11 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               const SizedBox(height: 24),
+              // H5 historyOnly：无当前库但有历史时，给库切换菜单。
+              if (_recent.isNotEmpty) ...[
+                _vaultMenu(context, null, name),
+                const SizedBox(height: 12),
+              ],
               // 阶段 1 不做新建，只给打开入口（2026-11-26 用户确认）。
               FilledButton(
                 key: const Key('open'),
@@ -274,7 +280,7 @@ class _AppShellState extends State<AppShell> {
 
   Widget _vaultMenu(
     BuildContext context,
-    RecentVaultView current,
+    RecentVaultView? current,
     String Function(RecentVaultView) name,
   ) {
     final theme = Theme.of(context);
@@ -360,7 +366,7 @@ class _AppShellState extends State<AppShell> {
           iconAlignment: IconAlignment.end,
           icon: const Icon(Icons.expand_more),
           label: Text(
-            name(current),
+            current == null ? '选择密码库' : name(current),
             key: const Key('selected-vault'),
             overflow: TextOverflow.ellipsis,
           ),

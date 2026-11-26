@@ -32,6 +32,10 @@ class _FakeApi implements RustLibApi {
   List<RecentVaultView> crateApiVaultRecentVaults() => recent;
 
   @override
+  String? crateApiVaultStartupSelection() =>
+      recent.isEmpty ? null : recent.first.reference;
+
+  @override
   ReplyView crateApiSessionUnlock({
     required String reference,
     required String secret,
