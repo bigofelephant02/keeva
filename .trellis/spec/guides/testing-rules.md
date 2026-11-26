@@ -45,7 +45,6 @@
 | --- | --- | --- |
 | 每次提交（自动） | `.githooks/pre-commit` | 改了 Rust：`cargo fmt --check` + 改动 crate 的 clippy；改了 Dart：`dart format` 检查；失败时提示运行 `make check` |
 | 功能完成（AI 主动） | `make check`、`make test` | `check-rust`：fmt + clippy；`check-desktop`：dart format、`flutter analyze --fatal-infos`、macOS Debug 构建；`make test` 含平台清单一致性测试（`vault_platform_contract/tests/inventory.rs`） |
-| 推送 main（自动） | `.github/workflows/check.yml` | macOS runner 上 `make check && make test` |
 | 用户要求时 | 交付说明 | Release 构建、真机 GUI、KDBX 互操作、专项审计 |
 
 - clippy 以 `-D warnings` 拦截，新增警告必须当场修掉或带理由局部放行。
@@ -65,6 +64,7 @@
 - 平台清单一致性（2026-11-26）：不重建完整的第一原则静态检查，只在 `vault_platform_contract` 用 Rust 测试比对 Swift 通道方法 ↔ `config/first-principle-platform-ports.toml`、`keeplune.h` ↔ C 导出；`kl_acceptance_probe_*` 仅测试 feature 导出，按前缀豁免。
 - clippy：存量警告已清理，`make check` 恢复 `-D warnings`。`vault_native` 对 FFI 入口统一放行 `too_many_arguments`；未接线的 effect 运行时以 `allow(dead_code)` 加 TODO 标注。
 - 提交说明：不强制“Rust 决定点 / 失败场景”格式，写清行为变化和实际跑过的检查即可。
+- CI（2026-11-26）：暂不使用 GitHub Actions，门禁只在本机跑（pre-commit、`make check`、`make test`）。需要时再恢复。
 
 ## 7. 本地 Release 与用户测试
 
@@ -84,6 +84,5 @@
 | 平台清单一致性测试 | 能力实现没有业务判断；Dart 侧没有越界；经字符串拼接分发的方法都已登记 |
 | `check-desktop` 的 macOS Debug 构建 | Swift 与当前 Rust 导出一致——它链接 `target/local-product` 下预编译的 `libvault_native.a`，不重建 Rust；Release 构建、签名可用 |
 | `flutter analyze` 无问题 | UI 符合统一 H5；交互流程可用 |
-| CI 通过 | 本机未提交改动正确；真机 GUI、KDBX 独立客户端互操作已验证 |
 
 要声称上表右列成立，必须走第 2 节“人工验收项”或第 7 节本地 Release，并把实际执行写进交付说明。
