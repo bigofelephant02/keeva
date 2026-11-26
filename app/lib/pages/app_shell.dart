@@ -158,6 +158,9 @@ class _AppShellState extends State<AppShell> {
 
   final _passwordFocus = FocusNode();
 
+  /// 菜单最大高度：打开时按触发按钮下方剩余空间计算（H5 sizeMenu）。
+  double _menuMax = 350;
+
   void _choose(String reference) {
     setState(() {
       _selected = reference;
@@ -278,8 +281,8 @@ class _AppShellState extends State<AppShell> {
     return MenuAnchor(
       alignmentOffset: const Offset(0, 4),
       // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
-      style: const MenuStyle(
-        maximumSize: WidgetStatePropertyAll(Size(double.infinity, 350)),
+      style: MenuStyle(
+        maximumSize: WidgetStatePropertyAll(Size(double.infinity, _menuMax)),
       ),
       menuChildren: [
         Padding(
@@ -344,8 +347,16 @@ class _AppShellState extends State<AppShell> {
           key: const Key('vault-trigger'),
           onPressed: _busy
               ? null
-              : () =>
-                    controller.isOpen ? controller.close() : controller.open(),
+              : () {
+                  if (controller.isOpen) return controller.close();
+                  final box = context.findRenderObject()! as RenderBox;
+                  final bottom = box
+                      .localToGlobal(Offset(0, box.size.height))
+                      .dy;
+                  final space = MediaQuery.sizeOf(context).height - bottom - 16;
+                  setState(() => _menuMax = space.clamp(120.0, 350.0));
+                  controller.open();
+                },
           iconAlignment: IconAlignment.end,
           icon: const Icon(Icons.expand_more),
           label: Text(
