@@ -658,13 +658,26 @@ class _AppShellState extends State<AppShell> {
                           key: Key('recent-${v.reference}'),
                           focusNode: _itemNode('recent-${v.reference}'),
                           onPressed: _busy ? null : () => _choose(v.reference),
-                          trailingIcon: v.reference == _selected
-                              ? const Icon(Icons.check, size: 18)
-                              : v.unavailable
-                              ? Text('不可用', style: theme.textTheme.labelSmall)
-                              // H5 access-view：可编辑不额外标状态，只读才显示。
-                              : v.readOnly
-                              ? Text('只读', style: theme.textTheme.labelSmall)
+                          // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
+                          trailingIcon:
+                              (v.unavailable ||
+                                  v.readOnly ||
+                                  v.reference == _selected)
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (v.unavailable || v.readOnly)
+                                      Text(
+                                        v.unavailable ? '不可用' : '只读',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                    if ((v.unavailable || v.readOnly) &&
+                                        v.reference == _selected)
+                                      const SizedBox(width: 6),
+                                    if (v.reference == _selected)
+                                      const Icon(Icons.check, size: 18),
+                                  ],
+                                )
                               : null,
                           child: Tooltip(
                             message: '${v.directory}/${v.fileName}',

@@ -563,4 +563,31 @@ void main() {
       reason: "可编辑不额外标状态",
     );
   });
+
+  testWidgets("当前库只读：状态与勾选同时显示（H5 row-status）", (tester) async {
+    await pump(tester, [_v("a", readOnly: true)]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const Key("recent-a"));
+    expect(find.descendant(of: row, matching: find.text("只读")), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets("当前库失效：最近列表同时标「不可用」与勾选", (tester) async {
+    await pump(tester, [_v("a", unavailable: true)]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const Key("recent-a"));
+    expect(
+      find.descendant(of: row, matching: find.text("不可用")),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
+  });
 }
