@@ -663,113 +663,122 @@ class _AppShellState extends State<AppShell> {
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: _menuKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                // H5 .history-heading：标题右侧显示个数。
-                child: SizedBox(
-                  key: _menuHeading,
-                  width: 320,
-                  child: Row(
-                    children: [
-                      Text('最近打开', style: theme.textTheme.labelMedium),
-                      const Spacer(),
-                      Text(
-                        '${_recent.length} 个',
-                        key: const Key('recent-count'),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+          // H5 #history-menu aria-label。
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: '最近打开的密码库',
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  // H5 .history-heading：标题右侧显示个数。
+                  child: SizedBox(
+                    key: _menuHeading,
+                    width: 320,
+                    child: Row(
+                      children: [
+                        Text('最近打开', style: theme.textTheme.labelMedium),
+                        const Spacer(),
+                        Text(
+                          '${_recent.length} 个',
+                          key: const Key('recent-count'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              for (final v in _recent)
-                SizedBox(
-                  width: 344,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: MenuItemButton(
-                          key: Key('recent-${v.reference}'),
-                          focusNode: _itemNode('recent-${v.reference}'),
-                          onPressed: _busy ? null : () => _choose(v.reference),
-                          // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
-                          trailingIcon:
-                              (v.unavailable ||
-                                  v.readOnly ||
-                                  v.reference == _selected)
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (v.unavailable || v.readOnly)
-                                      _statusChip(context, v),
-                                    if ((v.unavailable || v.readOnly) &&
-                                        v.reference == _selected)
-                                      const SizedBox(width: 6),
-                                    if (v.reference == _selected)
-                                      const Icon(Icons.check, size: 18),
-                                  ],
-                                )
-                              : null,
-                          child: Tooltip(
-                            message: '${v.directory}/${v.fileName}',
-                            child: Text(
-                              name(v),
-                              key: const Key('recent-name'),
-                              overflow: TextOverflow.ellipsis,
-                              // H5 .is-unavailable .identity strong：失效库名用 muted。
-                              style: v.unavailable
-                                  ? TextStyle(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    )
-                                  : null,
+                for (final v in _recent)
+                  SizedBox(
+                    width: 344,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: MenuItemButton(
+                            key: Key('recent-${v.reference}'),
+                            focusNode: _itemNode('recent-${v.reference}'),
+                            onPressed: _busy
+                                ? null
+                                : () => _choose(v.reference),
+                            // H5 row-status：先状态（不可用/只读，可编辑不标），当前库再追加勾选。
+                            trailingIcon:
+                                (v.unavailable ||
+                                    v.readOnly ||
+                                    v.reference == _selected)
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (v.unavailable || v.readOnly)
+                                        _statusChip(context, v),
+                                      if ((v.unavailable || v.readOnly) &&
+                                          v.reference == _selected)
+                                        const SizedBox(width: 6),
+                                      if (v.reference == _selected)
+                                        const Icon(Icons.check, size: 18),
+                                    ],
+                                  )
+                                : null,
+                            child: Tooltip(
+                              message: '${v.directory}/${v.fileName}',
+                              child: Text(
+                                name(v),
+                                key: const Key('recent-name'),
+                                overflow: TextOverflow.ellipsis,
+                                // H5 .is-unavailable .identity strong：失效库名用 muted。
+                                style: v.unavailable
+                                    ? TextStyle(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      )
+                                    : null,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
-                      Builder(
-                        builder: (anchor) => IconButton(
-                          key: Key('info-${v.reference}'),
-                          focusNode: _infoNode(v.reference),
-                          tooltip: '${name(v)}的密码库信息',
-                          iconSize: 18,
-                          isSelected: _infoRef == v.reference,
-                          icon: const Icon(Icons.info_outline),
-                          onPressed: () => _toggleInfo(anchor, v),
+                        // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本（H5 vaultInfo）。
+                        Builder(
+                          builder: (anchor) => IconButton(
+                            key: Key('info-${v.reference}'),
+                            focusNode: _infoNode(v.reference),
+                            tooltip: '${name(v)}的密码库信息',
+                            iconSize: 18,
+                            isSelected: _infoRef == v.reference,
+                            icon: const Icon(Icons.info_outline),
+                            onPressed: () => _toggleInfo(anchor, v),
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        key: Key('forget-${v.reference}'),
-                        tooltip: '从最近打开中移除',
-                        iconSize: 18,
-                        icon: const Icon(Icons.close),
-                        onPressed: () => _forget(v.reference),
-                      ),
-                    ],
+                        IconButton(
+                          key: Key('forget-${v.reference}'),
+                          tooltip: '从最近打开中移除',
+                          iconSize: 18,
+                          icon: const Icon(Icons.close),
+                          onPressed: () => _forget(v.reference),
+                        ),
+                      ],
+                    ),
                   ),
+                const Divider(height: 1),
+                MenuItemButton(
+                  key: const Key('open'),
+                  focusNode: _itemNode('open'),
+                  leadingIcon: const Icon(Icons.folder_open_outlined),
+                  onPressed: _busy ? null : _open,
+                  child: const Text('打开其他密码库…'),
                 ),
-              const Divider(height: 1),
-              MenuItemButton(
-                key: const Key('open'),
-                focusNode: _itemNode('open'),
-                leadingIcon: const Icon(Icons.folder_open_outlined),
-                onPressed: _busy ? null : _open,
-                child: const Text('打开其他密码库…'),
-              ),
-              MenuItemButton(
-                key: const Key('create-menu'),
-                focusNode: _itemNode('create-menu'),
-                leadingIcon: const Icon(Icons.add),
-                onPressed: _busy ? null : _startCreate,
-                child: const Text('新建密码库'),
-              ),
-            ],
+                MenuItemButton(
+                  key: const Key('create-menu'),
+                  focusNode: _itemNode('create-menu'),
+                  leadingIcon: const Icon(Icons.add),
+                  onPressed: _busy ? null : _startCreate,
+                  child: const Text('新建密码库'),
+                ),
+              ],
+            ),
           ),
         ),
       ],

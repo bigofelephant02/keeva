@@ -620,6 +620,15 @@ void main() {
     expect(340 - r.right, greaterThanOrEqualTo(16));
   });
 
+  testWidgets("最近菜单有无障碍标签「最近打开的密码库」（H5 aria-label）", (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, [_v("a"), _v("b")]);
+    await tester.tap(find.byKey(const Key("vault-trigger")));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel("最近打开的密码库"), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets("矮窗口：内容可滚动，不溢出", (tester) async {
     tester.view.physicalSize = const Size(390, 320);
     tester.view.devicePixelRatio = 1;
