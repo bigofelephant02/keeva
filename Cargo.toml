@@ -1,0 +1,30 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/keelune_core",
+  "crates/keelune_facade",
+  "crates/keelune_platform",
+]
+exclude = ["legacy", "vendor/keepass"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[workspace.dependencies]
+keelune_core = { path = "crates/keelune_core" }
+keelune_platform = { path = "crates/keelune_platform" }
+keepass = { version = "=0.17.0", default-features = false }
+zeroize = "1"
+
+[patch.crates-io]
+keepass = { path = "vendor/keepass" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+panic = "unwind"
+lto = "thin"

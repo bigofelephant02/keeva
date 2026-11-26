@@ -1,0 +1,15 @@
+//! Keelune 业务核心：规则、会话、epoch/generation 撤销。
+//! 直接读写 keepass-rs 模型，未知字段原样保留；不依赖 UI 或平台类型。
+
+/// 核心 crate 版本，用于打通 UI → facade → core 调用链。
+pub fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn version_is_package_version() {
+        assert_eq!(super::version(), "0.1.0");
+    }
+}
