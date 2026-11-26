@@ -87,7 +87,7 @@ Issue 和规格放在 GitHub Issues（`iamdennisme/keelune`），用 `gh` 操作
 | --- | --- |
 | [架构边界](docs/dev/architecture.md) | 改桥接、平台层、能力清单 |
 | [测试规则](docs/dev/testing.md) | 新增测试或门禁、本地 Release |
-| [V1 规格](docs/dev/product-v1.md) | 改产品行为或范围 |
+| [产品清单](docs/dev/product.md) | 改产品行为、范围或功能状态 |
 | [交互简化](docs/dev/interaction.md) | 设计任务流程、保存与恢复 |
 | [UI 标准](docs/dev/ui.md) + [统一 H5](docs/design/reference/keelune-review.html) | 改界面；同时用项目 skill `flutter-cross-platform-uiux` |
 | [规范索引](docs/dev/index.md) | 各包职责（`docs/dev/pkg-*.md`）与按改动范围的审查要点 |

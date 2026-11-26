@@ -4,7 +4,7 @@
 
 | 规范 | 内容 |
 | --- | --- |
-| [V1 规格](product-v1.md) | 功能范围与产品验收 |
+| [产品清单](product.md) | 功能范围、实现状态与产品验收 |
 | [架构边界](architecture.md) | 第一原则、平台原子能力清单、禁用词、完成标准 |
 | [交互简化](interaction.md) | 全产品任务流程原则、保存与恢复 |
 | [UI 标准](ui.md) | 视觉、组件、布局与交互状态；设计稿为 [统一 H5](../design/reference/keelune-review.html) |
