@@ -9,6 +9,25 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
+  test('字体族用到全部文字样式，含按钮', () {
+    final theme = keeluneTheme(
+      brightness: Brightness.light,
+      highContrast: false,
+      fontFamily: 'F',
+      fontFamilyFallback: const ['G'],
+    );
+    final styles = {
+      'bodyMedium': theme.textTheme.bodyMedium,
+      'labelLarge': theme.textTheme.labelLarge,
+      'filledButton': theme.filledButtonTheme.style!.textStyle!.resolve({}),
+      'textButton': theme.textButtonTheme.style!.textStyle!.resolve({}),
+    };
+    for (final MapEntry(key: name, value: s) in styles.entries) {
+      expect(s!.fontFamily, 'F', reason: name);
+      expect(s.fontFamilyFallback, ['G'], reason: name);
+    }
+  });
+
   const variants = {
     'light': (Brightness.light, false, KColors.light),
     'dark': (Brightness.dark, false, KColors.dark),

@@ -1,0 +1,191 @@
+// 评审截图（docs/dev/testing.md §2「评审截图」）。
+// 无窗口渲染欢迎页与解锁页各状态，PNG 写入 SHOTS_DIR，供对照 H5 人工评审。
+// 不做像素断言，不进 make test。只用合成数据。
+
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart'
+    show EventChannel, FontLoader, rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keelune/host/effect_host.dart';
+import 'package:keelune/pages/app_shell.dart';
+import 'package:keelune/platform/platform_channel.dart';
+import 'package:keelune/src/rust/api/session.dart';
+import 'package:keelune/src/rust/api/vault.dart';
+import 'package:keelune/src/rust/frb_generated.dart';
+import 'package:keelune/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _shotsDir = String.fromEnvironment('SHOTS_DIR');
+const _latin = String.fromEnvironment('FONT_LATIN');
+const _han = String.fromEnvironment('FONT_HAN');
+
+/// 只实现欢迎页与解锁页用到的调用；其余调用直接失败，便于发现遗漏。
+class _FakeApi implements RustLibApi {
+  List<RecentVaultView> recent = const [];
+  OpenErrorView? unlockError;
+
+  @override
+  List<RecentVaultView> crateApiVaultRecentVaults() => recent;
+
+  @override
+  ReplyView crateApiSessionUnlock({
+    required String reference,
+    required String secret,
+  }) => ReplyView(
+    effects: const [],
+    events: [EventView(kind: EventKind.unlockFailed, error: unlockError)],
+  );
+
+  @override
+  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) =>
+      const ReplyView(effects: [], events: []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('fake api: ${invocation.memberName}');
+}
+
+Future<void> _loadFile(String family, String path) async {
+  final bytes = Uint8List.fromList(File(path).readAsBytesSync());
+  await (FontLoader(
+    family,
+  )..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
+}
+
+Future<void> _loadFonts() async {
+  if (_latin.isEmpty || _han.isEmpty) {
+    throw StateError('FONT_LATIN / FONT_HAN 未设置；请用 make shots 运行。');
+  }
+  await _loadFile('ShotLatin', _latin);
+  await _loadFile('ShotHan', _han);
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+}
+
+ThemeData _theme(Brightness b, bool hc) => keeluneTheme(
+  brightness: b,
+  highContrast: hc,
+  fontFamily: 'ShotLatin',
+  fontFamilyFallback: const ['ShotHan'],
+);
+
+const _vault = RecentVaultView(
+  reference: 'ref-a',
+  displayName: 'Synthetic',
+  fileName: 'synthetic.kdbx',
+  directory: '~/Documents',
+  kdbxMinor: 1,
+  unavailable: false,
+);
+
+void main() {
+  final api = _FakeApi();
+  RustLib.initMock(api: api);
+
+  setUpAll(() async {
+    if (_shotsDir.isEmpty) throw StateError('SHOTS_DIR 未设置；请用 make shots 运行。');
+    Directory(_shotsDir).createSync(recursive: true);
+  });
+
+  Future<void> shot(
+    WidgetTester tester,
+    String name, {
+    required List<RecentVaultView> recent,
+    Future<void> Function(WidgetTester)? act,
+  }) async {
+    await tester.runAsync(_loadFonts);
+    // 无原生端：系统事件通道给一个不发事件的流。
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('keelune/platform/events'),
+      MockStreamHandler.inline(onListen: (_, _) {}),
+    );
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    for (final (variant, b, hc) in const [
+      ('light', Brightness.light, false),
+      ('dark', Brightness.dark, false),
+      ('hc-light', Brightness.light, true),
+    ]) {
+      api.recent = recent;
+      final key = GlobalKey();
+      const platform = PlatformChannel();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: _theme(b, hc),
+            home: AppShell(host: EffectHost(platform), platform: platform),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (act != null) await act(tester);
+      await tester.runAsync(() async {
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2);
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$_shotsDir/access-$name-$variant.png')
+            .writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+  }
+
+  testWidgets('welcome-empty', (t) => shot(t, 'welcome-empty', recent: []));
+
+  testWidgets(
+    'unlock',
+    (t) => shot(
+      t,
+      'unlock',
+      recent: const [
+        _vault,
+        RecentVaultView(
+          reference: 'ref-b',
+          fileName: 'team.kdbx',
+          directory: '~/Shared',
+          unavailable: false,
+        ),
+      ],
+    ),
+  );
+
+  testWidgets(
+    'unlock-wrong-password',
+    (t) => shot(
+      t,
+      'unlock-wrong-password',
+      recent: const [_vault],
+      act: (t) async {
+        api.unlockError = OpenErrorView.wrongPassword;
+        await t.enterText(find.byKey(const Key('password')), 'synthetic');
+        await t.tap(find.byKey(const Key('unlock')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
+  testWidgets(
+    'unlock-unavailable',
+    (t) => shot(
+      t,
+      'unlock-unavailable',
+      recent: const [
+        RecentVaultView(
+          reference: 'ref-a',
+          displayName: 'Synthetic',
+          fileName: 'synthetic.kdbx',
+          directory: '~/Documents',
+          unavailable: true,
+        ),
+      ],
+    ),
+  );
+}

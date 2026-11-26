@@ -6,7 +6,7 @@ DART ?= fenv exec dart
 DESKTOP := app
 MACOS_TARGET ?= 12.0
 
-.PHONY: quick check check-rust check-desktop check-tokens test test-rust test-desktop build-rust build-macos test-ui tokens frb
+.PHONY: quick check check-rust check-desktop check-tokens test test-rust test-desktop build-rust build-macos test-ui shots tokens frb
 
 # 迭代：与 check 相同，范围很小，全量检查即可。
 quick: check
@@ -21,7 +21,7 @@ check-rust:
 	cargo clippy $(CARGO_ARGS) --workspace --all-targets --locked -- -D warnings
 
 check-desktop:
-	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test integration_test
+	cd $(DESKTOP) && $(DART) format --output=none --set-exit-if-changed lib test test_shots integration_test
 	cd $(DESKTOP) && $(FLUTTER) analyze --fatal-infos
 
 test: test-rust test-desktop
@@ -49,6 +49,17 @@ build-rust:
 # 改了 Swift/Xcode 工程或要交付构建时运行。
 build-macos: build-rust
 	cd $(DESKTOP) && $(FLUTTER) build macos --debug
+
+# 评审截图：无窗口渲染 PNG 到 target/shots，不进 make test，仅 macOS（系统字体）。
+SHOTS_DIR ?= $(CURDIR)/target/shots
+SHOT_FONT_LATIN ?= /System/Library/Fonts/SFNS.ttf
+SHOT_FONT_HAN ?= $(firstword $(wildcard /System/Library/AssetsV2/com_apple_MobileAsset_Font*/*.asset/AssetData/PingFang.ttc))
+
+shots:
+	@test -n "$(SHOT_FONT_HAN)" || { echo "未找到 PingFang.ttc，请设置 SHOT_FONT_HAN"; exit 1; }
+	mkdir -p $(SHOTS_DIR)
+	cd $(DESKTOP) && $(FLUTTER) test test_shots --dart-define=SHOTS_DIR=$(SHOTS_DIR) --dart-define=FONT_LATIN=$(SHOT_FONT_LATIN) --dart-define=FONT_HAN=$(SHOT_FONT_HAN)
+	@echo "截图：$(SHOTS_DIR)"
 
 # 真实窗口验收（会弹出窗口并抢焦点）。
 SYNTHETIC_VAULT ?= $(CURDIR)/target/test-ui/synthetic.kdbx

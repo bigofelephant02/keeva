@@ -78,6 +78,9 @@ KColors keeluneColors({
 ThemeData keeluneTheme({
   required Brightness brightness,
   bool highContrast = false,
+  // 字体族：null 用平台默认（Apple 系统字体）。按平台选择由调用方决定。
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
 }) {
   final c = keeluneColors(brightness: brightness, highContrast: highContrast);
   final scheme = ColorScheme(
@@ -109,8 +112,14 @@ ThemeData keeluneTheme({
     scrim: const Color(0xFF000000),
   );
 
-  TextStyle t(double size, FontWeight weight, Color color) =>
-      TextStyle(fontSize: size, fontWeight: weight, color: color, height: 1.4);
+  TextStyle t(double size, FontWeight weight, Color color) => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    height: 1.4,
+  );
 
   final text = TextTheme(
     displaySmall: t(KType.display, KType.semibold, c.onSurface),
