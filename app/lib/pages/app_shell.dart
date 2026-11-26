@@ -277,6 +277,10 @@ class _AppShellState extends State<AppShell> {
     final theme = Theme.of(context);
     return MenuAnchor(
       alignmentOffset: const Offset(0, 4),
+      // H5 .popover 限高 350，放不下时在菜单内滚动，不上移遮挡标题。
+      style: const MenuStyle(
+        maximumSize: WidgetStatePropertyAll(Size(double.infinity, 350)),
+      ),
       menuChildren: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -300,6 +304,20 @@ class _AppShellState extends State<AppShell> {
                       message: '${v.directory}/${v.fileName}',
                       child: Text(name(v), overflow: TextOverflow.ellipsis),
                     ),
+                  ),
+                ),
+                // 产品清单 §2.3：ⓘ 显示文件名、目录和已知的 KDBX 版本。
+                Tooltip(
+                  key: Key('info-${v.reference}'),
+                  triggerMode: TooltipTriggerMode.tap,
+                  message: [
+                    v.fileName,
+                    v.directory,
+                    if (v.kdbxMinor != null) 'KDBX 4.${v.kdbxMinor}',
+                  ].join('\n'),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.info_outline, size: 18),
                   ),
                 ),
                 IconButton(

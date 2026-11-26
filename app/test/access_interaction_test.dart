@@ -131,6 +131,14 @@ void main() {
     expect(api.unlocked, ['a']);
   });
 
+  testWidgets('菜单每项给出 ⓘ 信息入口', (tester) async {
+    await pump(tester, [_v('a'), _v('b')]);
+    await tester.tap(find.byKey(const Key('vault-trigger')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('info-a')), findsOneWidget);
+    expect(find.byKey(const Key('info-b')), findsOneWidget);
+  });
+
   testWidgets('首次打开没有库：只给打开入口，不给解锁和选库', (tester) async {
     await pump(tester, const []);
     expect(find.byKey(const Key('open')), findsOneWidget);
