@@ -266,6 +266,31 @@ void main() {
     ),
   );
 
+  // H5 row-status：当前库为只读时，状态与勾选同时显示。
+  testWidgets(
+    'unlock-menu-current-read-only',
+    (t) => shot(
+      t,
+      'unlock-menu-current-read-only',
+      recent: [
+        const RecentVaultView(
+          reference: 'ref-r',
+          displayName: '个人密码库',
+          fileName: 'Personal-Archive.kdbx',
+          directory: '/Volumes/Backup',
+          kdbxMinor: 0,
+          unavailable: false,
+          readOnly: true,
+        ),
+        _vault,
+      ],
+      act: (t) async {
+        await t.tap(find.byKey(const Key('vault-trigger')));
+        await t.pumpAndSettle();
+      },
+    ),
+  );
+
   testWidgets(
     'create',
     (t) => shot(
