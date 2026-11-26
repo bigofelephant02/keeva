@@ -370,6 +370,18 @@ void main() {
     api.unlockError = OpenErrorView.wrongPassword;
   });
 
+  testWidgets('密码错误：原位报错，并单独给出密钥文件不支持的提示', (tester) async {
+    await pump(tester, [_v('a')]);
+    expect(find.byKey(const Key('key-file-hint')), findsNothing);
+    await tester.enterText(find.byKey(const Key('password')), 'x');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pump();
+    expect(find.byKey(const Key('key-file-hint')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('password')), 'y');
+    await tester.pump();
+    expect(find.byKey(const Key('key-file-hint')), findsNothing);
+  });
+
   testWidgets('最近列表头部显示个数', (tester) async {
     await pump(tester, [_v('a'), _v('b')]);
     await tester.tap(find.byKey(const Key('vault-trigger')));

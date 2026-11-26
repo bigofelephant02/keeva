@@ -23,16 +23,22 @@ void showToast(BuildContext context, String text) =>
         ),
       );
 
+/// H5 lost：解锁时当前库文件失效的浮动提示。
+const kLostText = '当前密码库已无法访问。';
+
+/// 产品清单 §2.4：Rust 不区分密钥文件库，密码错误时在字段下单独说明。
+const kKeyFileHint = '需要密钥文件的库暂不支持。';
+
 String errorText(OpenErrorView? e) => switch (e) {
-  OpenErrorView.wrongPassword => '密码错误，或文件已损坏。需要密钥文件的库暂不支持。',
-  OpenErrorView.notKdbx => '这不是 KDBX 文件。',
+  OpenErrorView.wrongPassword => '主密码不正确，请重试。',
+  OpenErrorView.notKdbx => '所选文件不是可读取的密码库。',
   OpenErrorView.unsupportedVersion => '只支持 KDBX 4.0 和 4.1。',
-  OpenErrorView.tooLarge => '文件太大。',
+  OpenErrorView.tooLarge => '所选密码库超过可处理的大小。',
   OpenErrorView.passwordTooLong => '密码太长。',
-  OpenErrorView.resourceLimit => '文件超出资源上限。',
-  OpenErrorView.corrupted => '文件已损坏。',
-  OpenErrorView.notFound => '找不到文件。',
-  OpenErrorView.permissionDenied => '没有访问权限。请重新选择文件。',
+  OpenErrorView.resourceLimit => '所选密码库超过可处理的大小。',
+  OpenErrorView.corrupted => '所选文件不是可读取的密码库。',
+  OpenErrorView.notFound => '找不到这个密码库文件。',
+  OpenErrorView.permissionDenied => '没有权限读取所选密码库。',
   OpenErrorView.busy => '正在解锁。',
   OpenErrorView.staleSession => '密码库已锁定。',
   OpenErrorView.noSuchItem => '条目不存在。',
@@ -68,6 +74,9 @@ class _AppShellState extends State<AppShell> {
   /// 启动恢复中：Rust 正在读预选库（§2.3，H5 loading）。
   bool _restoring = false;
   String? _passwordError;
+
+  /// 密码错误后显示密钥文件不支持的说明；重新输入即清除。
+  bool _keyFileHint = false;
 
   /// 新建表单显示中；_createError 为 Rust 返回的失败。
   bool _creating = false;
@@ -127,9 +136,10 @@ class _AppShellState extends State<AppShell> {
           // H5 lost：文件访问失效走浮动提示，Rust 已标不可用；其余错误原位提示。
           if (e.error == OpenErrorView.notFound ||
               e.error == OpenErrorView.permissionDenied) {
-            _toast(errorText(e.error));
+            _toast(kLostText);
           } else {
             _passwordError = errorText(e.error);
+            _keyFileHint = e.error == OpenErrorView.wrongPassword;
           }
         case EventKind.locked:
           _unlocked = false;
@@ -422,8 +432,26 @@ class _AppShellState extends State<AppShell> {
                 autofocus: true,
                 enabled: !_busy && !current.unavailable,
                 onSubmitted: (_) => _unlock(),
+                onChanged: (_) {
+                  if (_passwordError != null || _keyFileHint) {
+                    setState(() {
+                      _passwordError = null;
+                      _keyFileHint = false;
+                    });
+                  }
+                },
                 decoration: InputDecoration(errorText: _passwordError),
               ),
+              if (_keyFileHint) ...[
+                const SizedBox(height: 4),
+                Text(
+                  kKeyFileHint,
+                  key: const Key('key-file-hint'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               FilledButton(
                 key: const Key('unlock'),
