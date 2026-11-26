@@ -1,5 +1,5 @@
 /// User-facing text for system pickers. Owned by the UI; the platform only
-/// shows what it receives (architecture-boundaries.md: no platform copy).
+/// shows what it receives (docs/dev/architecture.md: no platform copy).
 abstract final class PickerPrompts {
   static const openVault = {'title': '打开密码库', 'message': '选择 KDBX 密码库。'};
   static const createVault = {

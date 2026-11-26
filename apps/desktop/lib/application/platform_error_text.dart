@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 
 /// User-facing text for platform errors. The platform reports a code and an
 /// optional structured `reason` in details; the UI owns every sentence
-/// (architecture-boundaries.md: the platform never generates user copy).
+/// (docs/dev/architecture.md: the platform never generates user copy).
 abstract final class PlatformErrorText {
   static const _byCode = <String, String>{
     'authorization': '请先授权编辑此密码库',

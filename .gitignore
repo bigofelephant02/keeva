@@ -31,5 +31,3 @@ __pycache__/
 # 宿主本机配置（不入库）
 .claude/settings.local.json
 .claude/*.local.*
-.codex/*.local.*
-.dsh/*.local.*

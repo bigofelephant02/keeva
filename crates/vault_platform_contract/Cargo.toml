@@ -6,7 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 # Platform-independent contract for atomic capabilities, plus a fake platform
-# that implements only the capability list (testing-rules.md §2, §6).
+# that implements only the capability list (docs/dev/testing.md §2, §6).
 # Test-only: never linked into a product build.
 
 [dependencies]

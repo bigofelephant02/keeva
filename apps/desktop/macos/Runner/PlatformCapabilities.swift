@@ -1,7 +1,7 @@
 import FlutterMacOS
 import Foundation
 
-/// macOS atomic capabilities (architecture-boundaries.md "能力清单"). One
+/// macOS atomic capabilities (docs/dev/architecture.md "能力清单"). One
 /// channel, one method per capability name, facts or a structured error only.
 /// Capabilities not yet migrated report FlutterMethodNotImplemented, which the
 /// UI turns into an explicit Unimplemented outcome (no substitute).

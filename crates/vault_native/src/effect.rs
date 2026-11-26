@@ -15,7 +15,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Atomic capabilities from architecture-boundaries.md "能力清单".
+/// Atomic capabilities from docs/dev/architecture.md "能力清单".
 /// Adding a variant requires updating that list first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

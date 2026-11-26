@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-/// Atomic OS capabilities (architecture-boundaries.md "能力清单").
+/// Atomic OS capabilities (docs/dev/architecture.md "能力清单").
 /// Names, arguments and results use system nouns only. Implementations hold
 /// system handles, never business state, and report facts unchanged.
 enum Capability {

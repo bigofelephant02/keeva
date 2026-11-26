@@ -1,4 +1,4 @@
-//! Platform contract (architecture-boundaries.md "完成标准" gates 2 and 3).
+//! Platform contract (docs/dev/architecture.md "完成标准" gates 2 and 3).
 //!
 //! [`Platform`] is the only surface a new platform implements: one call per
 //! atomic capability, returning facts or a structured error. [`drive`] is the

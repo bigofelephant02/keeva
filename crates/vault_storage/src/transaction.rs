@@ -233,10 +233,7 @@ impl<D: Directory> Transaction<D> {
     }
 
     /// Hook is fixture-only: tests inject errors or terminate the child at exact stages.
-    #[cfg(all(
-        unix,
-        any(test, feature = "dev-fixtures", feature = "acceptance-probe")
-    ))]
+    #[cfg(all(unix, any(test, feature = "dev-fixtures")))]
     pub fn commit_with_hook(
         &self,
         name: &str,

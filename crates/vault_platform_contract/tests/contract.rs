@@ -1,4 +1,4 @@
-//! Each test names the testing-rules.md §1 question it guards.
+//! Each test names the docs/dev/testing.md §1 question it guards.
 
 use serde_json::{Value, json};
 use vault_native::effect::{

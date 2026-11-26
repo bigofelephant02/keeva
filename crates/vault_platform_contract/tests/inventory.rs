@@ -1,4 +1,4 @@
-//! Inventory consistency (testing-rules.md §1 question 2; AGENTS.md "删除功能连同入口、绑定一起移除").
+//! Inventory consistency (docs/dev/testing.md §1 question 2; AGENTS.md "删除功能连同入口、绑定一起移除").
 //!
 //! Guards two drifts that compile cleanly but break the first principle:
 //! 1. The macOS host dispatches or emits a channel method that is not in the
