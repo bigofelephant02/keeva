@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+import 'api/session.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -67,7 +68,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -2129692067;
+  int get rustContentHash => 1487422553;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -79,7 +80,32 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
+  void crateApiSessionConfigure({
+    required BigInt idleMs,
+    required BigInt clipboardMs,
+  });
+
   String crateApiCoreVersion();
+
+  Future<EffectView> crateApiSessionEffectViewDefault();
+
+  ReplyView crateApiSessionLock();
+
+  Future<ReplyView> crateApiSessionReplyViewDefault();
+
+  ReplyView crateApiSessionReportActivity({required BigInt nowMs});
+
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeView outcome,
+    required BigInt nowMs,
+  });
+
+  SessionStatusView? crateApiSessionSessionStatus();
+
+  ReplyView crateApiSessionUnlock({
+    required String reference,
+    required String secret,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -91,12 +117,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
+  void crateApiSessionConfigure({
+    required BigInt idleMs,
+    required BigInt clipboardMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(idleMs, serializer);
+          sse_encode_u_64(clipboardMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionConfigureConstMeta,
+        argValues: [idleMs, clipboardMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionConfigureConstMeta => const TaskConstMeta(
+    debugName: "configure",
+    argNames: ["idleMs", "clipboardMs"],
+  );
+
+  @override
   String crateApiCoreVersion() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -112,6 +167,191 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiCoreVersionConstMeta =>
       const TaskConstMeta(debugName: "core_version", argNames: []);
 
+  @override
+  Future<EffectView> crateApiSessionEffectViewDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_effect_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionEffectViewDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionEffectViewDefaultConstMeta =>
+      const TaskConstMeta(debugName: "effect_view_default", argNames: []);
+
+  @override
+  ReplyView crateApiSessionLock() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionLockConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionLockConstMeta =>
+      const TaskConstMeta(debugName: "lock", argNames: []);
+
+  @override
+  Future<ReplyView> crateApiSessionReplyViewDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionReplyViewDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionReplyViewDefaultConstMeta =>
+      const TaskConstMeta(debugName: "reply_view_default", argNames: []);
+
+  @override
+  ReplyView crateApiSessionReportActivity({required BigInt nowMs}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionReportActivityConstMeta,
+        argValues: [nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionReportActivityConstMeta =>
+      const TaskConstMeta(debugName: "report_activity", argNames: ["nowMs"]);
+
+  @override
+  Future<ReplyView> crateApiSessionReportEffect({
+    required OutcomeView outcome,
+    required BigInt nowMs,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_box_autoadd_outcome_view(outcome, serializer);
+          sse_encode_u_64(nowMs, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionReportEffectConstMeta,
+        argValues: [outcome, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionReportEffectConstMeta =>
+      const TaskConstMeta(
+        debugName: "report_effect",
+        argNames: ["outcome", "nowMs"],
+      );
+
+  @override
+  SessionStatusView? crateApiSessionSessionStatus() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_session_status_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSessionSessionStatusConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionSessionStatusConstMeta =>
+      const TaskConstMeta(debugName: "session_status", argNames: []);
+
+  @override
+  ReplyView crateApiSessionUnlock({
+    required String reference,
+    required String secret,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(reference, serializer);
+          sse_encode_String(secret, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_reply_view,
+          decodeErrorData: sse_decode_open_error_view,
+        ),
+        constMeta: kCrateApiSessionUnlockConstMeta,
+        argValues: [reference, secret],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionUnlockConstMeta => const TaskConstMeta(
+    debugName: "unlock",
+    argNames: ["reference", "secret"],
+  );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -119,9 +359,212 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool dco_decode_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
+  EffectKind dco_decode_box_autoadd_effect_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_effect_kind(raw);
+  }
+
+  @protected
+  FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_file_error_view(raw);
+  }
+
+  @protected
+  OpenErrorView dco_decode_box_autoadd_open_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_open_error_view(raw);
+  }
+
+  @protected
+  OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_outcome_view(raw);
+  }
+
+  @protected
+  SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_session_status_view(raw);
+  }
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_u_64(raw);
+  }
+
+  @protected
+  EffectKind dco_decode_effect_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EffectKind.values[raw as int];
+  }
+
+  @protected
+  EffectView dco_decode_effect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return EffectView(
+      kind: dco_decode_opt_box_autoadd_effect_kind(arr[0]),
+      reference: dco_decode_String(arr[1]),
+      text: dco_decode_String(arr[2]),
+      owner: dco_decode_String(arr[3]),
+      token: dco_decode_u_64(arr[4]),
+      atMs: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  EventKind dco_decode_event_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EventKind.values[raw as int];
+  }
+
+  @protected
+  EventView dco_decode_event_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return EventView(
+      kind: dco_decode_event_kind(arr[0]),
+      error: dco_decode_opt_box_autoadd_open_error_view(arr[1]),
+    );
+  }
+
+  @protected
+  FileErrorView dco_decode_file_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return FileErrorView.values[raw as int];
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  List<EffectView> dco_decode_list_effect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_effect_view).toList();
+  }
+
+  @protected
+  List<EventView> dco_decode_list_event_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_event_view).toList();
+  }
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
+  }
+
+  @protected
+  OpenErrorView dco_decode_open_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return OpenErrorView.values[raw as int];
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  EffectKind? dco_decode_opt_box_autoadd_effect_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_effect_kind(raw);
+  }
+
+  @protected
+  FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_file_error_view(raw);
+  }
+
+  @protected
+  OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_open_error_view(raw);
+  }
+
+  @protected
+  SessionStatusView? dco_decode_opt_box_autoadd_session_status_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_session_status_view(raw);
+  }
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
+  }
+
+  @protected
+  OutcomeKind dco_decode_outcome_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return OutcomeKind.values[raw as int];
+  }
+
+  @protected
+  OutcomeView dco_decode_outcome_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return OutcomeView(
+      kind: dco_decode_outcome_kind(arr[0]),
+      token: dco_decode_u_64(arr[1]),
+      bytes: dco_decode_list_prim_u_8_strict(arr[2]),
+      error: dco_decode_opt_box_autoadd_file_error_view(arr[3]),
+      owner: dco_decode_opt_String(arr[4]),
+    );
+  }
+
+  @protected
+  ReplyView dco_decode_reply_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ReplyView(
+      effects: dco_decode_list_effect_view(arr[0]),
+      events: dco_decode_list_event_view(arr[1]),
+    );
+  }
+
+  @protected
+  SessionStatusView dco_decode_session_status_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return SessionStatusView(
+      reference: dco_decode_String(arr[0]),
+      unlocked: dco_decode_bool(arr[1]),
+      unlocking: dco_decode_bool(arr[2]),
+      lockAtMs: dco_decode_opt_box_autoadd_u_64(arr[3]),
+    );
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -144,10 +587,274 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool sse_decode_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  EffectKind sse_decode_box_autoadd_effect_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_effect_kind(deserializer));
+  }
+
+  @protected
+  FileErrorView sse_decode_box_autoadd_file_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_file_error_view(deserializer));
+  }
+
+  @protected
+  OpenErrorView sse_decode_box_autoadd_open_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_open_error_view(deserializer));
+  }
+
+  @protected
+  OutcomeView sse_decode_box_autoadd_outcome_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_outcome_view(deserializer));
+  }
+
+  @protected
+  SessionStatusView sse_decode_box_autoadd_session_status_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_session_status_view(deserializer));
+  }
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_64(deserializer));
+  }
+
+  @protected
+  EffectKind sse_decode_effect_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EffectKind.values[inner];
+  }
+
+  @protected
+  EffectView sse_decode_effect_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_opt_box_autoadd_effect_kind(deserializer);
+    var var_reference = sse_decode_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_owner = sse_decode_String(deserializer);
+    var var_token = sse_decode_u_64(deserializer);
+    var var_atMs = sse_decode_u_64(deserializer);
+    return EffectView(
+      kind: var_kind,
+      reference: var_reference,
+      text: var_text,
+      owner: var_owner,
+      token: var_token,
+      atMs: var_atMs,
+    );
+  }
+
+  @protected
+  EventKind sse_decode_event_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EventKind.values[inner];
+  }
+
+  @protected
+  EventView sse_decode_event_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_event_kind(deserializer);
+    var var_error = sse_decode_opt_box_autoadd_open_error_view(deserializer);
+    return EventView(kind: var_kind, error: var_error);
+  }
+
+  @protected
+  FileErrorView sse_decode_file_error_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return FileErrorView.values[inner];
+  }
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EffectView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_effect_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<EventView> sse_decode_list_event_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <EventView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_event_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  OpenErrorView sse_decode_open_error_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return OpenErrorView.values[inner];
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  EffectKind? sse_decode_opt_box_autoadd_effect_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_effect_kind(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  FileErrorView? sse_decode_opt_box_autoadd_file_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_file_error_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  OpenErrorView? sse_decode_opt_box_autoadd_open_error_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_open_error_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  SessionStatusView? sse_decode_opt_box_autoadd_session_status_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_session_status_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return OutcomeKind.values[inner];
+  }
+
+  @protected
+  OutcomeView sse_decode_outcome_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_outcome_kind(deserializer);
+    var var_token = sse_decode_u_64(deserializer);
+    var var_bytes = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_error = sse_decode_opt_box_autoadd_file_error_view(deserializer);
+    var var_owner = sse_decode_opt_String(deserializer);
+    return OutcomeView(
+      kind: var_kind,
+      token: var_token,
+      bytes: var_bytes,
+      error: var_error,
+      owner: var_owner,
+    );
+  }
+
+  @protected
+  ReplyView sse_decode_reply_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_effects = sse_decode_list_effect_view(deserializer);
+    var var_events = sse_decode_list_event_view(deserializer);
+    return ReplyView(effects: var_effects, events: var_events);
+  }
+
+  @protected
+  SessionStatusView sse_decode_session_status_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_reference = sse_decode_String(deserializer);
+    var var_unlocked = sse_decode_bool(deserializer);
+    var var_unlocking = sse_decode_bool(deserializer);
+    var var_lockAtMs = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return SessionStatusView(
+      reference: var_reference,
+      unlocked: var_unlocked,
+      unlocking: var_unlocking,
+      lockAtMs: var_lockAtMs,
+    );
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -162,21 +869,135 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
-  }
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
-  }
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
+  }
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_effect_kind(
+    EffectKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_effect_kind(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_file_error_view(
+    FileErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_file_error_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_open_error_view(
+    OpenErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_open_error_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_outcome_view(
+    OutcomeView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_outcome_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_session_status_view(
+    SessionStatusView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_session_status_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self, serializer);
+  }
+
+  @protected
+  void sse_encode_effect_kind(EffectKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_effect_view(EffectView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_effect_kind(self.kind, serializer);
+    sse_encode_String(self.reference, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_String(self.owner, serializer);
+    sse_encode_u_64(self.token, serializer);
+    sse_encode_u_64(self.atMs, serializer);
+  }
+
+  @protected
+  void sse_encode_event_kind(EventKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_event_view(EventView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_event_kind(self.kind, serializer);
+    sse_encode_opt_box_autoadd_open_error_view(self.error, serializer);
+  }
+
+  @protected
+  void sse_encode_file_error_view(
+    FileErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_list_effect_view(
+    List<EffectView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_effect_view(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_event_view(
+    List<EventView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_event_view(item, serializer);
+    }
   }
 
   @protected
@@ -190,6 +1011,128 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_open_error_view(
+    OpenErrorView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_effect_kind(
+    EffectKind? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_effect_kind(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_file_error_view(
+    FileErrorView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_file_error_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_open_error_view(
+    OpenErrorView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_open_error_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_session_status_view(
+    SessionStatusView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_session_status_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_outcome_kind(self.kind, serializer);
+    sse_encode_u_64(self.token, serializer);
+    sse_encode_list_prim_u_8_strict(self.bytes, serializer);
+    sse_encode_opt_box_autoadd_file_error_view(self.error, serializer);
+    sse_encode_opt_String(self.owner, serializer);
+  }
+
+  @protected
+  void sse_encode_reply_view(ReplyView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_effect_view(self.effects, serializer);
+    sse_encode_list_event_view(self.events, serializer);
+  }
+
+  @protected
+  void sse_encode_session_status_view(
+    SessionStatusView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.reference, serializer);
+    sse_encode_bool(self.unlocked, serializer);
+    sse_encode_bool(self.unlocking, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.lockAtMs, serializer);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
+  }
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self);
@@ -198,17 +1141,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
-  }
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
   }
 }

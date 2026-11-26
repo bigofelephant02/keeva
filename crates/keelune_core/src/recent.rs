@@ -1,0 +1,302 @@
+//! 最近列表（product.md §2.3）。只存文件引用与显示元数据，
+//! 不存密码、字段内容或库内容。按 reference 去重，最多 5 条，最新在前。
+
+use std::collections::HashSet;
+use std::fs;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+use serde::{Deserialize, Serialize};
+
+/// 最近列表的条目上限。
+pub const MAX_RECENT_VAULTS: usize = 5;
+
+const FILE_NAME: &str = "recent.json";
+const TEMP_NAME: &str = "recent.json.tmp";
+
+/// 最近列表中的一条记录。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecentVault {
+    /// 平台给出的不透明文件引用。Rust 只比较相等，不解析。
+    pub reference: String,
+    /// 库名；缺少时 UI 显示 `file_name`。
+    pub display_name: Option<String>,
+    pub file_name: String,
+    pub directory: String,
+    /// 已知的 KDBX 4 次版本号。
+    pub kdbx_minor: Option<u16>,
+    /// 文件失效时为 true；记录保留，允许重试。
+    pub unavailable: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    vaults: Vec<RecentVault>,
+}
+
+/// 线程安全的最近列表，持久化到 `dir/recent.json`。
+pub struct RecentVaults {
+    dir: PathBuf,
+    vaults: Mutex<Vec<RecentVault>>,
+}
+
+impl RecentVaults {
+    /// 读取 `dir/recent.json`。文件不存在时返回空列表；
+    /// 文件损坏时返回空列表，并让第二个值为 true。
+    pub fn load(dir: PathBuf) -> (Self, bool) {
+        let (vaults, corrupted) = match fs::read(dir.join(FILE_NAME)) {
+            Ok(bytes) => match serde_json::from_slice::<Stored>(&bytes) {
+                Ok(stored) => {
+                    let mut vaults = stored.vaults;
+                    let mut seen = HashSet::new();
+                    vaults.retain(|v| seen.insert(v.reference.clone()));
+                    vaults.truncate(MAX_RECENT_VAULTS);
+                    (vaults, false)
+                }
+                Err(_) => (Vec::new(), true),
+            },
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (Vec::new(), false),
+            Err(_) => (Vec::new(), true),
+        };
+        let recent = Self {
+            dir,
+            vaults: Mutex::new(vaults),
+        };
+        (recent, corrupted)
+    }
+
+    /// 当前列表，最新在前。
+    pub fn list(&self) -> Vec<RecentVault> {
+        self.lock().clone()
+    }
+
+    /// 把条目放到最前。返回被挤出的 reference，调用方须释放这些文件引用。
+    /// 写盘失败时内存列表仍已更新，下次写盘会补上。
+    pub fn record(&self, entry: RecentVault) -> io::Result<Vec<String>> {
+        let mut vaults = self.lock();
+        vaults.retain(|v| v.reference != entry.reference);
+        vaults.insert(0, entry);
+        let cut = MAX_RECENT_VAULTS.min(vaults.len());
+        let evicted = vaults.drain(cut..).map(|v| v.reference).collect();
+        self.save(&vaults)?;
+        Ok(evicted)
+    }
+
+    /// 删除一条记录。记录存在时返回 true。
+    pub fn forget(&self, reference: &str) -> io::Result<bool> {
+        let mut vaults = self.lock();
+        let before = vaults.len();
+        vaults.retain(|v| v.reference != reference);
+        if vaults.len() == before {
+            return Ok(false);
+        }
+        self.save(&vaults)?;
+        Ok(true)
+    }
+
+    /// 设置不可用标记。记录不存在时不做任何事。
+    pub fn mark_unavailable(&self, reference: &str, unavailable: bool) -> io::Result<()> {
+        let mut vaults = self.lock();
+        let Some(vault) = vaults.iter_mut().find(|v| v.reference == reference) else {
+            return Ok(());
+        };
+        if vault.unavailable == unavailable {
+            return Ok(());
+        }
+        vault.unavailable = unavailable;
+        self.save(&vaults)
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Vec<RecentVault>> {
+        // 每次修改后列表都完整，中毒后继续使用是安全的。
+        self.vaults.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 先写临时文件并 sync，再 rename 覆盖。
+    fn save(&self, vaults: &[RecentVault]) -> io::Result<()> {
+        fs::create_dir_all(&self.dir)?;
+        let stored = Stored {
+            vaults: vaults.to_vec(),
+        };
+        let bytes = serde_json::to_vec_pretty(&stored).map_err(io::Error::other)?;
+        let temp = self.dir.join(TEMP_NAME);
+        {
+            let mut file = fs::File::create(&temp)?;
+            file.write_all(&bytes)?;
+            file.sync_all()?;
+        }
+        fs::rename(&temp, self.dir.join(FILE_NAME))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ReadError, inspect_header};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn temp_dir() -> PathBuf {
+        static COUNTER: AtomicU32 = AtomicU32::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "keelune-recent-{}-{}-{nanos}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn vault(reference: &str) -> RecentVault {
+        RecentVault {
+            reference: reference.into(),
+            display_name: Some(format!("Synthetic {reference}")),
+            file_name: format!("{reference}.kdbx"),
+            directory: "/synthetic".into(),
+            kdbx_minor: Some(1),
+            unavailable: false,
+        }
+    }
+
+    fn references(recent: &RecentVaults) -> Vec<String> {
+        recent.list().into_iter().map(|v| v.reference).collect()
+    }
+
+    #[test]
+    fn missing_file_loads_empty_without_corruption() {
+        let dir = temp_dir();
+        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        assert!(recent.list().is_empty());
+        assert!(!corrupted);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn record_deduplicates_by_reference_and_moves_to_front() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        recent.record(vault("a")).unwrap();
+        recent.record(vault("b")).unwrap();
+        assert!(recent.record(vault("a")).unwrap().is_empty());
+        assert_eq!(references(&recent), ["a", "b"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn record_keeps_five_and_returns_evicted_reference() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        for r in ["1", "2", "3", "4", "5"] {
+            assert!(recent.record(vault(r)).unwrap().is_empty());
+        }
+        assert_eq!(recent.record(vault("6")).unwrap(), ["1"]);
+        assert_eq!(references(&recent), ["6", "5", "4", "3", "2"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn forget_removes_entry_and_persists() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        recent.record(vault("a")).unwrap();
+        recent.record(vault("b")).unwrap();
+        assert!(recent.forget("a").unwrap());
+        assert!(!recent.forget("a").unwrap());
+        assert_eq!(references(&recent), ["b"]);
+        let (reloaded, _) = RecentVaults::load(dir.clone());
+        assert_eq!(references(&reloaded), ["b"]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn mark_unavailable_persists_and_keeps_record() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        recent.record(vault("a")).unwrap();
+        recent.mark_unavailable("a", true).unwrap();
+        let (reloaded, _) = RecentVaults::load(dir.clone());
+        assert!(reloaded.list()[0].unavailable);
+        reloaded.mark_unavailable("a", false).unwrap();
+        assert!(!reloaded.list()[0].unavailable);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn corrupted_file_loads_empty_and_reports_corruption() {
+        let dir = temp_dir();
+        fs::write(dir.join(FILE_NAME), b"{ not json").unwrap();
+        let (recent, corrupted) = RecentVaults::load(dir.clone());
+        assert!(recent.list().is_empty());
+        assert!(corrupted);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reload_keeps_order_and_leaves_no_temp_file() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        for r in ["a", "b", "c"] {
+            recent.record(vault(r)).unwrap();
+        }
+        let (reloaded, corrupted) = RecentVaults::load(dir.clone());
+        assert!(!corrupted);
+        assert_eq!(reloaded.list(), recent.list());
+        assert_eq!(references(&reloaded), ["c", "b", "a"]);
+        assert!(!dir.join(TEMP_NAME).exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_records_stay_within_limit() {
+        let dir = temp_dir();
+        let (recent, _) = RecentVaults::load(dir.clone());
+        let recent = std::sync::Arc::new(recent);
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let recent = recent.clone();
+                std::thread::spawn(move || recent.record(vault(&i.to_string())).unwrap())
+            })
+            .collect();
+        let evicted: usize = handles.into_iter().map(|h| h.join().unwrap().len()).sum();
+        assert_eq!(recent.list().len(), MAX_RECENT_VAULTS);
+        assert_eq!(evicted, 8 - MAX_RECENT_VAULTS);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// 合成 KDBX 4 文件，低成本 KDF，只用于测试。
+    fn synthetic_kdbx() -> Vec<u8> {
+        let mut database = keepass::Database::new();
+        database.config.kdf_config = keepass::config::KdfConfig::Aes { rounds: 10 };
+        let mut bytes = vec![];
+        database
+            .save(
+                &mut bytes,
+                keepass::DatabaseKey::new().with_password("synthetic-fixture-only"),
+            )
+            .unwrap();
+        bytes
+    }
+
+    #[test]
+    fn inspect_header_returns_minor_version() {
+        let mut bytes = synthetic_kdbx();
+        // 字节 8..12：次版本号 u16 LE，主版本号 u16 LE。
+        bytes[8..12].copy_from_slice(&[1, 0, 4, 0]);
+        assert_eq!(inspect_header(&bytes), Ok(1));
+        bytes[8..12].copy_from_slice(&[0, 0, 4, 0]);
+        assert_eq!(inspect_header(&bytes), Ok(0));
+    }
+
+    #[test]
+    fn inspect_header_rejects_non_kdbx() {
+        assert_eq!(inspect_header(b"short"), Err(ReadError::NotKdbx));
+        assert_eq!(
+            inspect_header(b"this is plainly not a keepass file"),
+            Err(ReadError::NotKdbx)
+        );
+    }
+}

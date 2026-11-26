@@ -12,6 +12,8 @@ workspace = true
 keepass.workspace = true
 zeroize.workspace = true
 quick-xml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 keepass = { workspace = true, features = ["save_kdbx4"] }

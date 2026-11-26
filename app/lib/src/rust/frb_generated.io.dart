@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+import 'api/session.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,7 +26,90 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
+  EffectKind dco_decode_box_autoadd_effect_kind(dynamic raw);
+
+  @protected
+  FileErrorView dco_decode_box_autoadd_file_error_view(dynamic raw);
+
+  @protected
+  OpenErrorView dco_decode_box_autoadd_open_error_view(dynamic raw);
+
+  @protected
+  OutcomeView dco_decode_box_autoadd_outcome_view(dynamic raw);
+
+  @protected
+  SessionStatusView dco_decode_box_autoadd_session_status_view(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  EffectKind dco_decode_effect_kind(dynamic raw);
+
+  @protected
+  EffectView dco_decode_effect_view(dynamic raw);
+
+  @protected
+  EventKind dco_decode_event_kind(dynamic raw);
+
+  @protected
+  EventView dco_decode_event_view(dynamic raw);
+
+  @protected
+  FileErrorView dco_decode_file_error_view(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  List<EffectView> dco_decode_list_effect_view(dynamic raw);
+
+  @protected
+  List<EventView> dco_decode_list_event_view(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  OpenErrorView dco_decode_open_error_view(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  EffectKind? dco_decode_opt_box_autoadd_effect_kind(dynamic raw);
+
+  @protected
+  FileErrorView? dco_decode_opt_box_autoadd_file_error_view(dynamic raw);
+
+  @protected
+  OpenErrorView? dco_decode_opt_box_autoadd_open_error_view(dynamic raw);
+
+  @protected
+  SessionStatusView? dco_decode_opt_box_autoadd_session_status_view(
+    dynamic raw,
+  );
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
+
+  @protected
+  OutcomeKind dco_decode_outcome_kind(dynamic raw);
+
+  @protected
+  OutcomeView dco_decode_outcome_view(dynamic raw);
+
+  @protected
+  ReplyView dco_decode_reply_view(dynamic raw);
+
+  @protected
+  SessionStatusView dco_decode_session_status_view(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -37,7 +121,104 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  EffectKind sse_decode_box_autoadd_effect_kind(SseDeserializer deserializer);
+
+  @protected
+  FileErrorView sse_decode_box_autoadd_file_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  OpenErrorView sse_decode_box_autoadd_open_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  OutcomeView sse_decode_box_autoadd_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  SessionStatusView sse_decode_box_autoadd_session_status_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  EffectKind sse_decode_effect_kind(SseDeserializer deserializer);
+
+  @protected
+  EffectView sse_decode_effect_view(SseDeserializer deserializer);
+
+  @protected
+  EventKind sse_decode_event_kind(SseDeserializer deserializer);
+
+  @protected
+  EventView sse_decode_event_view(SseDeserializer deserializer);
+
+  @protected
+  FileErrorView sse_decode_file_error_view(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  List<EffectView> sse_decode_list_effect_view(SseDeserializer deserializer);
+
+  @protected
+  List<EventView> sse_decode_list_event_view(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  OpenErrorView sse_decode_open_error_view(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  EffectKind? sse_decode_opt_box_autoadd_effect_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FileErrorView? sse_decode_opt_box_autoadd_file_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  OpenErrorView? sse_decode_opt_box_autoadd_open_error_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SessionStatusView? sse_decode_opt_box_autoadd_session_status_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
+
+  @protected
+  OutcomeKind sse_decode_outcome_kind(SseDeserializer deserializer);
+
+  @protected
+  OutcomeView sse_decode_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  ReplyView sse_decode_reply_view(SseDeserializer deserializer);
+
+  @protected
+  SessionStatusView sse_decode_session_status_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -46,13 +227,73 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_effect_kind(
+    EffectKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_file_error_view(
+    FileErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_open_error_view(
+    OpenErrorView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_outcome_view(
+    OutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_session_status_view(
+    SessionStatusView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_effect_kind(EffectKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_effect_view(EffectView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_event_kind(EventKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_event_view(EventView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_file_error_view(FileErrorView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_effect_view(
+    List<EffectView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_event_view(
+    List<EventView> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -61,16 +302,61 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_open_error_view(OpenErrorView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_effect_kind(
+    EffectKind? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_file_error_view(
+    FileErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_open_error_view(
+    OpenErrorView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_session_status_view(
+    SessionStatusView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_outcome_kind(OutcomeKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_outcome_view(OutcomeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_reply_view(ReplyView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_session_status_view(
+    SessionStatusView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class

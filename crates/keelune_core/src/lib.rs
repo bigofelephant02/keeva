@@ -2,13 +2,17 @@
 //! 直接读写 keepass-rs 模型，未知字段原样保留；不依赖 UI 或平台类型。
 
 mod kdbx;
+mod recent;
 mod session;
+mod view;
 
-pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, read};
+pub use kdbx::{MAX_DATABASE_BYTES, MAX_PASSWORD_BYTES, ReadError, inspect_header, read};
+pub use recent::{MAX_RECENT_VAULTS, RecentVault, RecentVaults};
 pub use session::{
     Core, DEFAULT_CLIPBOARD_MS, DEFAULT_IDLE_MS, Effect, Event, FileError, OpenError, Outcome,
     Reply, SessionStatus, Token,
 };
+pub use view::{EntryDetail, EntrySummary, FieldView, GroupNode};
 pub use zeroize::Zeroizing;
 
 /// 核心 crate 版本，用于打通 UI → facade → core 调用链。

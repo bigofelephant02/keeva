@@ -91,14 +91,19 @@ pub fn read(encrypted: &[u8], password: &str) -> Result<Database, ReadError> {
     Database::parse_kdbx4_limited(encrypted, key, &limits).map_err(from_open_error)
 }
 
-fn check_version(encrypted: &[u8]) -> Result<(), ReadError> {
-    if encrypted.len() < 12 {
+/// 只检查格式头（不解密），返回 KDBX 4 的次版本号（0 或 1）。
+pub fn inspect_header(bytes: &[u8]) -> Result<u16, ReadError> {
+    if bytes.len() < 12 {
         return Err(ReadError::NotKdbx);
     }
-    match Database::get_version(&mut &encrypted[..]).map_err(from_open_error)? {
-        DatabaseVersion::KDB4(0 | 1) => Ok(()),
+    match Database::get_version(&mut &bytes[..]).map_err(from_open_error)? {
+        DatabaseVersion::KDB4(minor @ (0 | 1)) => Ok(minor),
         _ => Err(ReadError::UnsupportedVersion),
     }
+}
+
+fn check_version(encrypted: &[u8]) -> Result<(), ReadError> {
+    inspect_header(encrypted).map(|_| ())
 }
 
 fn to_open_error(error: CoreError) -> DatabaseOpenError {

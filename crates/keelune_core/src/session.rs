@@ -66,6 +66,8 @@ pub enum OpenError {
     StaleSession,
     /// 已有解锁进行中。
     Busy,
+    /// 条目、分组或字段不存在。
+    NoSuchItem,
 }
 
 /// 状态变化通知，UI 据此刷新。
