@@ -45,6 +45,23 @@ class PlatformChannel {
   Future<Uint8List> readFile(String reference) async => (await _methods
       .invokeMethod<Uint8List>('readFile', {'reference': reference}))!;
 
+  /// 系统保存面板；返回可读写引用。取消为 null。
+  Future<PickedFile?> pickSaveFile(String suggestedName) async {
+    final r = await _methods.invokeMapMethod<String, Object?>('pickSaveFile', {
+      'suggestedName': suggestedName,
+    });
+    return r == null
+        ? null
+        : PickedFile(r['reference']! as String, r['path']! as String);
+  }
+
+  /// 原子替换写入。失败时抛出 [PlatformException]，code 同 [readFile]。
+  Future<void> atomicReplace(String reference, Uint8List bytes) =>
+      _methods.invokeMethod<void>('atomicReplace', {
+        'reference': reference,
+        'bytes': bytes,
+      });
+
   /// 返回剪贴板所有权标识。
   Future<String> clipboardWrite(String text) async =>
       (await _methods.invokeMethod<String>('clipboardWrite', {'text': text}))!;

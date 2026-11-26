@@ -14,6 +14,8 @@ pub const CAPABILITIES: &[&str] = &[
     "readFile",
     "clipboardWrite",
     "clipboardClearIfOwner",
+    "pickSaveFile",
+    "atomicReplace",
 ];
 
 /// 选中文件：不透明引用与显示路径。
@@ -30,6 +32,10 @@ pub trait Platform {
     fn resolve_reference(&mut self, reference: &str) -> Result<(String, bool), FileError>;
     fn release_reference(&mut self, reference: &str);
     fn read_file(&mut self, reference: &str) -> Result<Vec<u8>, FileError>;
+    /// 系统保存面板；返回新签发的可写引用。取消为 None。
+    fn pick_save_file(&mut self, suggested_name: &str) -> Option<Picked>;
+    /// 先写同目录临时文件并 sync，再原子替换目标。
+    fn atomic_replace(&mut self, reference: &str, bytes: &[u8]) -> Result<(), FileError>;
     /// 返回系统剪贴板所有权标识；失败为 None。
     fn clipboard_write(&mut self, text: &str) -> Option<String>;
     fn clipboard_clear_if_owner(&mut self, owner: &str) -> bool;
@@ -62,6 +68,14 @@ pub fn drive(
                     platform.clipboard_clear_if_owner(&owner);
                 }
                 Effect::ReleaseReference { reference } => platform.release_reference(&reference),
+                Effect::WriteFile {
+                    reference,
+                    bytes,
+                    token,
+                } => {
+                    let result = platform.atomic_replace(&reference, &bytes);
+                    queue.push(core.report(Outcome::FileWritten { token, result }, now_ms));
+                }
                 Effect::WakeAt { at_ms } => wake = Some(at_ms),
             }
         }
@@ -80,6 +94,8 @@ pub struct FakePlatform {
     pub references: HashMap<String, String>,
     pub released: BTreeSet<String>,
     pub clipboard: Option<(String, String)>,
+    /// 为 true 时 atomic_replace 返回 PermissionDenied，不写入。
+    pub fail_writes: bool,
     next_id: u64,
 }
 
@@ -124,6 +140,26 @@ impl Platform for FakePlatform {
             .get(reference)
             .ok_or(FileError::PermissionDenied)?;
         self.files.get(path).cloned().ok_or(FileError::NotFound)
+    }
+
+    fn pick_save_file(&mut self, _suggested_name: &str) -> Option<Picked> {
+        let path = self.next_pick.take()?;
+        let reference = self.id("ref");
+        self.references.insert(reference.clone(), path.clone());
+        Some(Picked { reference, path })
+    }
+
+    fn atomic_replace(&mut self, reference: &str, bytes: &[u8]) -> Result<(), FileError> {
+        if self.fail_writes {
+            return Err(FileError::PermissionDenied);
+        }
+        let path = self
+            .references
+            .get(reference)
+            .ok_or(FileError::PermissionDenied)?
+            .clone();
+        self.files.insert(path, bytes.to_vec());
+        Ok(())
     }
 
     fn clipboard_write(&mut self, text: &str) -> Option<String> {

@@ -43,6 +43,12 @@ pub enum Effect {
     WakeAt { at_ms: u64 },
     /// 释放平台签发的文件引用；无回执。
     ReleaseReference { reference: String },
+    /// 原子替换写入文件引用（平台 atomicReplace）。
+    WriteFile {
+        reference: String,
+        bytes: Zeroizing<Vec<u8>>,
+        token: Token,
+    },
 }
 
 /// 宿主交回的平台结果。
@@ -55,6 +61,10 @@ pub enum Outcome {
     ClipboardWritten {
         token: Token,
         owner: Option<String>,
+    },
+    FileWritten {
+        token: Token,
+        result: Result<(), FileError>,
     },
     Woke,
 }
@@ -89,6 +99,8 @@ pub enum OpenError {
     Busy,
     /// 条目、分组或字段不存在。
     NoSuchItem,
+    /// 新建时主密码为空。
+    EmptyPassword,
 }
 
 /// 状态变化通知，UI 据此刷新。
@@ -103,6 +115,9 @@ pub enum Event {
     InspectFailed(OpenError),
     /// 最近列表写盘失败；内存列表已更新，下次写盘补上。
     RecentSaveFailed,
+    /// 新建的库已写盘并读回校验，已进入最近列表。
+    Created,
+    CreateFailed(OpenError),
 }
 
 /// 一次调用的结果：要执行的效果与发生的事件。
@@ -133,6 +148,16 @@ struct PendingInspect {
     path: String,
 }
 
+/// 新建：写盘后读回校验，两步都成功才进入最近列表（§2.1）。
+struct PendingCreate {
+    token: Token,
+    reference: String,
+    path: String,
+    name: String,
+    password: Zeroizing<String>,
+    written: bool,
+}
+
 struct Clip {
     token: Token,
     owner: Option<String>,
@@ -151,6 +176,7 @@ struct State {
     reference: Option<String>,
     pending: Option<PendingUnlock>,
     inspect: Option<PendingInspect>,
+    create: Option<PendingCreate>,
     unlocked: Option<Unlocked>,
     clip: Option<Clip>,
     idle_ms: u64,
@@ -301,6 +327,120 @@ impl Core {
         self.recent
             .get()
             .is_some_and(|r| r.list().iter().any(|v| v.reference == reference))
+    }
+
+    /// 新建密码库。`reference` 是平台 pickSaveFile 签发的引用，`path` 用于显示。
+    /// 返回 WriteFile 效果；写盘与读回都成功后发出 Created。
+    pub fn create_vault(&self, reference: &str, path: &str, name: &str, password: &str) -> Reply {
+        self.create_vault_with(reference, path, name, password, kdbx::default_kdf())
+    }
+
+    pub(crate) fn create_vault_with(
+        &self,
+        reference: &str,
+        path: &str,
+        name: &str,
+        password: &str,
+        kdf: keepass::config::KdfConfig,
+    ) -> Reply {
+        let mut reply = Reply::default();
+        let bytes = match kdbx::create_with(name, password, kdf) {
+            Ok(bytes) => Zeroizing::new(bytes),
+            Err(e) => {
+                reply.events.push(Event::CreateFailed(match e {
+                    kdbx::CreateError::EmptyPassword => OpenError::EmptyPassword,
+                    kdbx::CreateError::PasswordTooLong => {
+                        OpenError::Read(ReadError::PasswordTooLong)
+                    }
+                    kdbx::CreateError::Encode => OpenError::Io,
+                }));
+                return reply;
+            }
+        };
+        self.with(|s| {
+            let token = s.token();
+            reply.effects.push(Effect::WriteFile {
+                reference: reference.to_owned(),
+                bytes,
+                token,
+            });
+            s.create = Some(PendingCreate {
+                token,
+                reference: reference.to_owned(),
+                path: path.to_owned(),
+                name: name.trim().to_owned(),
+                password: Zeroizing::new(password.to_owned()),
+                written: false,
+            });
+        });
+        reply
+    }
+
+    fn finish_write(&self, token: Token, result: Result<(), FileError>) -> Reply {
+        let mut reply = Reply::default();
+        self.with(|s| {
+            if !s
+                .create
+                .as_ref()
+                .is_some_and(|p| p.token == token && !p.written)
+            {
+                return;
+            }
+            match result {
+                Ok(()) => {
+                    let token = s.token();
+                    let p = s.create.as_mut().expect("checked above");
+                    p.written = true;
+                    p.token = token;
+                    reply.effects.push(Effect::ReadFile {
+                        reference: p.reference.clone(),
+                        token,
+                    });
+                }
+                Err(e) => {
+                    s.create = None;
+                    reply.events.push(Event::CreateFailed(file_error(e)));
+                }
+            }
+        });
+        reply
+    }
+
+    fn finish_create(&self, p: PendingCreate, result: Result<Vec<u8>, FileError>) -> Reply {
+        let mut reply = Reply::default();
+        let checked = result.map_err(file_error).and_then(|bytes| {
+            let minor = kdbx::inspect_header(&bytes).map_err(OpenError::Read)?;
+            kdbx::read(&bytes, &p.password).map_err(OpenError::Read)?;
+            Ok(minor)
+        });
+        match checked {
+            Ok(minor) => {
+                reply.events.push(Event::Created);
+                if let Some(recent) = self.recent.get() {
+                    let path = Path::new(&p.path);
+                    let entry = RecentVault {
+                        reference: p.reference,
+                        display_name: (!p.name.is_empty()).then_some(p.name),
+                        file_name: path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        directory: path
+                            .parent()
+                            .map(|d| d.to_string_lossy().into_owned())
+                            .unwrap_or_default(),
+                        kdbx_minor: Some(minor),
+                        unavailable: false,
+                    };
+                    match recent.record(entry) {
+                        Ok(evicted) => self.release_unused(evicted, &mut reply),
+                        Err(_) => reply.events.push(Event::RecentSaveFailed),
+                    }
+                }
+            }
+            Err(e) => reply.events.push(Event::CreateFailed(e)),
+        }
+        reply
     }
 
     fn finish_inspect(&self, p: PendingInspect, result: Result<Vec<u8>, FileError>) -> Reply {
@@ -455,7 +595,17 @@ impl Core {
     pub fn report(&self, outcome: Outcome, now_ms: u64) -> Reply {
         let mut reply = Reply::default();
         match outcome {
+            Outcome::FileWritten { token, result } => {
+                return self.finish_write(token, result);
+            }
             Outcome::FileRead { token, result } => {
+                let create = self.with(|s| match &s.create {
+                    Some(p) if p.token == token && p.written => s.create.take(),
+                    _ => None,
+                });
+                if let Some(p) = create {
+                    return self.finish_create(p, result);
+                }
                 let inspect = self.with(|s| match &s.inspect {
                     Some(p) if p.token == token => s.inspect.take(),
                     _ => None,
@@ -594,6 +744,98 @@ pub(crate) mod tests {
             .save(&mut out, DatabaseKey::new().with_password(PASSWORD))
             .unwrap();
         out
+    }
+
+    fn written(reply: &Reply) -> (Token, Vec<u8>) {
+        match reply.effects.last() {
+            Some(Effect::WriteFile { token, bytes, .. }) => (*token, bytes.to_vec()),
+            other => panic!("expected WriteFile, got {other:?}"),
+        }
+    }
+
+    fn cheap_kdf() -> KdfConfig {
+        KdfConfig::Aes { rounds: 10 }
+    }
+
+    #[test]
+    fn create_writes_reads_back_then_records_recent() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        let reply = core.create_vault_with("ref-new", "/s/New.kdbx", "New", PASSWORD, cheap_kdf());
+        let (token, bytes) = written(&reply);
+        assert!(core.recent_vaults().is_empty(), "写盘前不进入最近列表");
+        let reply = core.report(
+            Outcome::FileWritten {
+                token,
+                result: Ok(()),
+            },
+            0,
+        );
+        let token = read_token(&reply);
+        assert!(core.recent_vaults().is_empty(), "读回校验前不进入最近列表");
+        let reply = core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(bytes),
+            },
+            0,
+        );
+        assert_eq!(reply.events, vec![Event::Created]);
+        let recent = core.recent_vaults();
+        assert_eq!(recent[0].reference, "ref-new");
+        assert_eq!(recent[0].display_name.as_deref(), Some("New"));
+        assert_eq!(recent[0].file_name, "New.kdbx");
+        assert_eq!(recent[0].directory, "/s");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn create_failures_report_and_leave_recent_untouched() {
+        let dir = crate::recent::tests::temp_dir();
+        let core = Core::new();
+        core.init(dir.clone());
+        let (token, _) =
+            written(&core.create_vault_with("r", "/s/A.kdbx", "A", PASSWORD, cheap_kdf()));
+        let reply = core.report(
+            Outcome::FileWritten {
+                token,
+                result: Err(FileError::PermissionDenied),
+            },
+            0,
+        );
+        assert_eq!(
+            reply.events,
+            vec![Event::CreateFailed(OpenError::PermissionDenied)]
+        );
+        let (token, _) =
+            written(&core.create_vault_with("r", "/s/A.kdbx", "A", PASSWORD, cheap_kdf()));
+        let token = read_token(&core.report(
+            Outcome::FileWritten {
+                token,
+                result: Ok(()),
+            },
+            0,
+        ));
+        let reply = core.report(
+            Outcome::FileRead {
+                token,
+                result: Ok(vec![0; 64]),
+            },
+            0,
+        );
+        assert!(matches!(
+            reply.events[..],
+            [Event::CreateFailed(OpenError::Read(_))]
+        ));
+        assert!(core.recent_vaults().is_empty());
+        let reply = core.create_vault_with("r", "/s/A.kdbx", "A", "", cheap_kdf());
+        assert!(reply.effects.is_empty());
+        assert_eq!(
+            reply.events,
+            vec![Event::CreateFailed(OpenError::EmptyPassword)]
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn read_token(reply: &Reply) -> Token {

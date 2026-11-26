@@ -3,7 +3,9 @@
 
 use std::sync::OnceLock;
 
-use keelune_core::{Core, Effect, Event, FileError, OpenError, Outcome, ReadError, Reply};
+use keelune_core::{
+    Core, Effect, Event, FileError, OpenError, Outcome, ReadError, Reply, Zeroizing,
+};
 
 pub(crate) fn core() -> &'static Core {
     static CORE: OnceLock<Core> = OnceLock::new();
@@ -28,6 +30,8 @@ pub enum OpenErrorView {
     Busy,
     /// id 不存在或在回收站中。
     NoSuchItem,
+    /// 新建时主密码为空。
+    EmptyPassword,
 }
 
 impl From<OpenError> for OpenErrorView {
@@ -48,6 +52,7 @@ impl From<OpenError> for OpenErrorView {
             OpenError::StaleSession => Self::StaleSession,
             OpenError::Busy => Self::Busy,
             OpenError::NoSuchItem => Self::NoSuchItem,
+            OpenError::EmptyPassword => Self::EmptyPassword,
             #[allow(unreachable_patterns)]
             _ => Self::Io,
         }
@@ -62,6 +67,8 @@ pub enum EffectKind {
     ClipboardClearIfOwner,
     WakeAt,
     ReleaseReference,
+    /// 原子替换写入：用 reference/bytes/token。
+    WriteFile,
 }
 
 /// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
@@ -74,6 +81,8 @@ pub struct EffectView {
     pub owner: String,
     pub token: u64,
     pub at_ms: u64,
+    /// 仅 WriteFile 有值。
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +94,8 @@ pub enum EventKind {
     Inspected,
     InspectFailed,
     RecentSaveFailed,
+    Created,
+    CreateFailed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +148,18 @@ impl From<Reply> for ReplyView {
                         reference,
                         ..Default::default()
                     },
+                    // 加密后的库字节，不含明文；跨 FFI 后由宿主原子写入。
+                    Effect::WriteFile {
+                        reference,
+                        bytes,
+                        token,
+                    } => EffectView {
+                        kind: Some(EffectKind::WriteFile),
+                        reference,
+                        token,
+                        bytes: bytes.to_vec(),
+                        ..Default::default()
+                    },
                 })
                 .collect(),
             events: r
@@ -151,6 +174,8 @@ impl From<Reply> for ReplyView {
                         Event::Inspected(m) => (EventKind::Inspected, None, Some(m)),
                         Event::InspectFailed(e) => (EventKind::InspectFailed, Some(e.into()), None),
                         Event::RecentSaveFailed => (EventKind::RecentSaveFailed, None, None),
+                        Event::Created => (EventKind::Created, None, None),
+                        Event::CreateFailed(e) => (EventKind::CreateFailed, Some(e.into()), None),
                     };
                     EventView {
                         kind,
@@ -178,6 +203,8 @@ pub enum OutcomeKind {
     FileFailed,
     ClipboardWritten,
     Woke,
+    FileWritten,
+    FileWriteFailed,
 }
 
 /// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
@@ -219,6 +246,24 @@ pub fn lock() -> ReplyView {
     core().lock().into()
 }
 
+fn file_error(error: Option<FileErrorView>) -> FileError {
+    match error.unwrap_or(FileErrorView::Io) {
+        FileErrorView::NotFound => FileError::NotFound,
+        FileErrorView::PermissionDenied => FileError::PermissionDenied,
+        // 超限由平台先判定；core 只区分可重试的 I/O 失败。
+        FileErrorView::Io | FileErrorView::TooLarge => FileError::Io,
+    }
+}
+
+/// 新建密码库（§2.1）。reference 来自 pickSaveFile。返回 WriteFile 效果；
+/// 写盘与读回校验经 report_effect 交回后发出 Created 或 CreateFailed。KDF 在这里计算，不是 sync。
+pub fn create_vault(reference: String, path: String, name: String, master: String) -> ReplyView {
+    let master = Zeroizing::new(master);
+    core()
+        .create_vault(&reference, &path, &name, &master)
+        .into()
+}
+
 /// 宿主把平台结果原样交回。KDF 在这里计算，所以不是 sync。
 pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
     let OutcomeView {
@@ -235,14 +280,17 @@ pub fn report_effect(outcome: OutcomeView, now_ms: u64) -> ReplyView {
         },
         OutcomeKind::FileFailed => Outcome::FileRead {
             token,
-            result: Err(match error.unwrap_or(FileErrorView::Io) {
-                FileErrorView::NotFound => FileError::NotFound,
-                FileErrorView::PermissionDenied => FileError::PermissionDenied,
-                // 超限由平台先判定；core 只区分可重试的 I/O 失败。
-                FileErrorView::Io | FileErrorView::TooLarge => FileError::Io,
-            }),
+            result: Err(file_error(error)),
         },
         OutcomeKind::ClipboardWritten => Outcome::ClipboardWritten { token, owner },
+        OutcomeKind::FileWritten => Outcome::FileWritten {
+            token,
+            result: Ok(()),
+        },
+        OutcomeKind::FileWriteFailed => Outcome::FileWritten {
+            token,
+            result: Err(file_error(error)),
+        },
         OutcomeKind::Woke => Outcome::Woke,
     };
     core().report(outcome, now_ms).into()

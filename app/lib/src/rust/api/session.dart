@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`
+// These functions are ignored because they are not marked as `pub`: `core`, `file_error`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// 设置自动锁定与剪贴板清除时长（毫秒）。
@@ -23,6 +23,20 @@ ReplyView unlock({required String reference, required String secret}) => RustLib
     .crateApiSessionUnlock(reference: reference, secret: secret);
 
 ReplyView lock() => RustLib.instance.api.crateApiSessionLock();
+
+/// 新建密码库（§2.1）。reference 来自 pickSaveFile。返回 WriteFile 效果；
+/// 写盘与读回校验经 report_effect 交回后发出 Created 或 CreateFailed。KDF 在这里计算，不是 sync。
+Future<ReplyView> createVault({
+  required String reference,
+  required String path,
+  required String name,
+  required String master,
+}) => RustLib.instance.api.crateApiSessionCreateVault(
+  reference: reference,
+  path: path,
+  name: name,
+  master: master,
+);
 
 /// 宿主把平台结果原样交回。KDF 在这里计算，所以不是 sync。
 Future<ReplyView> reportEffect({
@@ -54,6 +68,9 @@ enum EffectKind {
   clipboardClearIfOwner,
   wakeAt,
   releaseReference,
+
+  /// 原子替换写入：用 reference/bytes/token。
+  writeFile,
 }
 
 /// 字段按 kind 取用：ReadFile 用 reference/token，ReleaseReference 用 reference，ClipboardWrite 用 text/token，
@@ -66,6 +83,9 @@ class EffectView {
   final BigInt token;
   final BigInt atMs;
 
+  /// 仅 WriteFile 有值。
+  final Uint8List bytes;
+
   const EffectView({
     this.kind,
     required this.reference,
@@ -73,6 +93,7 @@ class EffectView {
     required this.owner,
     required this.token,
     required this.atMs,
+    required this.bytes,
   });
 
   static Future<EffectView> default_() =>
@@ -85,7 +106,8 @@ class EffectView {
       text.hashCode ^
       owner.hashCode ^
       token.hashCode ^
-      atMs.hashCode;
+      atMs.hashCode ^
+      bytes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -97,7 +119,8 @@ class EffectView {
           text == other.text &&
           owner == other.owner &&
           token == other.token &&
-          atMs == other.atMs;
+          atMs == other.atMs &&
+          bytes == other.bytes;
 }
 
 enum EventKind {
@@ -108,6 +131,8 @@ enum EventKind {
   inspected,
   inspectFailed,
   recentSaveFailed,
+  created,
+  createFailed,
 }
 
 class EventView {
@@ -156,9 +181,19 @@ enum OpenErrorView {
 
   /// id 不存在或在回收站中。
   noSuchItem,
+
+  /// 新建时主密码为空。
+  emptyPassword,
 }
 
-enum OutcomeKind { fileRead, fileFailed, clipboardWritten, woke }
+enum OutcomeKind {
+  fileRead,
+  fileFailed,
+  clipboardWritten,
+  woke,
+  fileWritten,
+  fileWriteFailed,
+}
 
 /// 宿主交回的平台结果。字段按 kind 取用：FileRead 用 token/bytes，
 /// FileFailed 用 token/error，ClipboardWritten 用 token/owner。

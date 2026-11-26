@@ -55,6 +55,17 @@ class TestPlatform implements PlatformChannel {
   }
 
   @override
+  Future<PickedFile?> pickSaveFile(String suggestedName) async =>
+      PickedFile('test-ref-${++_n}', '/synthetic/$suggestedName');
+
+  /// 验收项不覆盖新建；写入只记录，不改变 readFile 的合成库。
+  final written = <String>[];
+
+  @override
+  Future<void> atomicReplace(String reference, Uint8List bytes) async =>
+      written.add(reference);
+
+  @override
   Stream<String> systemEvents() => const Stream.empty();
 }
 

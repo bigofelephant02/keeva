@@ -63,6 +63,16 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
         let outcome = Self.readFile(data)
         DispatchQueue.main.async { result(outcome) }
       }
+    case "pickSaveFile":
+      pickSaveFile(name: args["suggestedName"] as? String ?? "", result)
+    case "atomicReplace":
+      guard let data = reference(args),
+            let bytes = (args["bytes"] as? FlutterStandardTypedData)?.data,
+            bytes.count <= Self.maxFileBytes else { return result(invalid()) }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let outcome = Self.atomicReplace(data, bytes)
+        DispatchQueue.main.async { result(outcome) }
+      }
     case "clipboardWrite":
       guard let text = args["text"] as? String else { return result(invalid()) }
       let board = NSPasteboard.general
@@ -110,6 +120,54 @@ final class PlatformChannel: NSObject, FlutterStreamHandler {
       panel.beginSheetModal(for: window, completionHandler: finish)
     } else {
       finish(panel.runModal())
+    }
+  }
+
+  /// 系统保存面板。目标须存在才能签发安全书签，先创建空文件（不覆盖已有内容），
+  /// 真正内容由 atomicReplace 写入。返回可读写引用。
+  private func pickSaveFile(name: String, _ result: @escaping FlutterResult) {
+    let panel = NSSavePanel()
+    panel.allowedFileTypes = ["kdbx"]
+    panel.nameFieldStringValue = name
+    panel.canCreateDirectories = true
+    let finish: (NSApplication.ModalResponse) -> Void = { response in
+      guard response == .OK, let url = panel.url else { return result(nil) }
+      if !FileManager.default.fileExists(atPath: url.path) {
+        guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
+          return result(FlutterError(code: "permissionDenied", message: nil, details: nil))
+        }
+      }
+      do {
+        let data = try url.bookmarkData(
+          options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        result(["reference": data.base64EncodedString(), "path": url.path])
+      } catch {
+        result(FlutterError(code: "permissionDenied", message: nil, details: nil))
+      }
+    }
+    if let window = window {
+      panel.beginSheetModal(for: window, completionHandler: finish)
+    } else {
+      finish(panel.runModal())
+    }
+  }
+
+  /// 同目录临时文件写入并 sync 后 rename 覆盖（Foundation .atomic）。
+  private static func atomicReplace(_ data: Data, _ bytes: Data) -> Any? {
+    var stale = false
+    guard let url = try? URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
+                             relativeTo: nil, bookmarkDataIsStale: &stale) else {
+      return FlutterError(code: "notFound", message: nil, details: nil)
+    }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    do {
+      try bytes.write(to: url, options: .atomic)
+      return nil
+    } catch let error as CocoaError where error.code == .fileWriteNoPermission {
+      return FlutterError(code: "permissionDenied", message: nil, details: nil)
+    } catch {
+      return FlutterError(code: "io", message: nil, details: nil)
     }
   }
 

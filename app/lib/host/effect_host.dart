@@ -69,6 +69,24 @@ class EffectHost {
           );
         }
         await run(await reportEffect(outcome: outcome, nowMs: _now()));
+      case EffectKind.writeFile:
+        OutcomeView outcome;
+        try {
+          await _platform.atomicReplace(e.reference, e.bytes);
+          outcome = OutcomeView(
+            kind: OutcomeKind.fileWritten,
+            token: e.token,
+            bytes: Uint8List(0),
+          );
+        } on PlatformException catch (x) {
+          outcome = OutcomeView(
+            kind: OutcomeKind.fileWriteFailed,
+            token: e.token,
+            bytes: Uint8List(0),
+            error: _fileError(x.code),
+          );
+        }
+        await run(await reportEffect(outcome: outcome, nowMs: _now()));
       case EffectKind.clipboardWrite:
         String? owner;
         try {

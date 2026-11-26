@@ -1,7 +1,7 @@
 // Flutter 交互测试（docs/dev/testing.md §2）：欢迎页与解锁页。
 // 只测 Flutter 负责的部分：给出哪些操作、提交哪个意图、焦点。不断言文案与布局。
 
-import 'package:flutter/services.dart' show EventChannel;
+import 'package:flutter/services.dart' show EventChannel, MethodChannel;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keelune/host/effect_host.dart';
 import 'package:keelune/pages/app_shell.dart';
@@ -18,6 +18,31 @@ class _FakeApi implements RustLibApi {
   String? startup;
   final List<String> unlocked = [];
   final List<String> forgotten = [];
+  final List<(String, String, String, String)> created = [];
+
+  @override
+  Future<ReplyView> crateApiSessionCreateVault({
+    required String reference,
+    required String path,
+    required String name,
+    required String master,
+  }) async {
+    created.add((reference, path, name, master));
+    recent = [
+      RecentVaultView(
+        reference: reference,
+        displayName: name,
+        fileName: 'New.kdbx',
+        directory: '/s',
+        unavailable: false,
+      ),
+      ...recent,
+    ];
+    return const ReplyView(
+      effects: [],
+      events: [EventView(kind: EventKind.created)],
+    );
+  }
 
   @override
   String? crateApiVaultStartupSelection() => startup;
@@ -78,7 +103,8 @@ void main() {
       ..recent = recent
       ..startup = recent.isEmpty ? null : recent.first.reference
       ..unlocked.clear()
-      ..forgotten.clear();
+      ..forgotten.clear()
+      ..created.clear();
     tester.binding.defaultBinaryMessenger.setMockStreamHandler(
       const EventChannel('keelune/platform/events'),
       MockStreamHandler.inline(onListen: (_, _) {}),
@@ -175,6 +201,62 @@ void main() {
     await tester.tap(find.byKey(const Key('unlock')));
     await tester.pumpAndSettle();
     expect(api.unlocked, ['b']);
+  });
+
+  void stubSavePanel(WidgetTester tester, String? path) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('keelune/platform'),
+      (call) async => call.method == 'pickSaveFile' && path != null
+          ? {'reference': 'ref-new', 'path': path}
+          : null,
+    );
+  }
+
+  Future<void> fillCreate(
+    WidgetTester tester, {
+    String confirm = 'pw',
+    bool acknowledge = true,
+    bool open = true,
+  }) async {
+    if (open) {
+      await tester.tap(find.byKey(const Key('create')));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(find.byKey(const Key('create-name')), 'New');
+    await tester.enterText(find.byKey(const Key('create-password')), 'pw');
+    await tester.enterText(find.byKey(const Key('create-confirm')), confirm);
+    if (acknowledge) await tester.tap(find.byKey(const Key('create-ack')));
+    await tester.tap(find.byKey(const Key('create-submit')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('新建：两次密码不一致或未确认无法找回时不提交', (tester) async {
+    await pump(tester, const []);
+    stubSavePanel(tester, '/s/New.kdbx');
+    await fillCreate(tester, confirm: 'other');
+    expect(api.created, isEmpty);
+    // 表单仍在，第一次已勾选「无法找回」；再点一次取消勾选，只改正确认密码。
+    await fillCreate(tester, acknowledge: true, open: false);
+    expect(api.created, isEmpty);
+  });
+
+  testWidgets('新建：取消保存面板不提交', (tester) async {
+    await pump(tester, const []);
+    stubSavePanel(tester, null);
+    await fillCreate(tester);
+    expect(api.created, isEmpty);
+  });
+
+  testWidgets('新建：选好位置后提交，成功后回到解锁并预选新库', (tester) async {
+    await pump(tester, const []);
+    stubSavePanel(tester, '/s/New.kdbx');
+    await fillCreate(tester);
+    expect(api.created, [('ref-new', '/s/New.kdbx', 'New', 'pw')]);
+    expect(find.byKey(const Key('create-submit')), findsNothing);
+    await tester.enterText(find.byKey(const Key('password')), 'pw');
+    await tester.tap(find.byKey(const Key('unlock')));
+    await tester.pumpAndSettle();
+    expect(api.unlocked, ['ref-new']);
   });
 
   testWidgets('首次打开没有库：只给打开入口，不给解锁和选库', (tester) async {

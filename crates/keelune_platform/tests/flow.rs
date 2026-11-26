@@ -307,3 +307,35 @@ fn missing_file_marks_recent_unavailable_and_lock_revokes_in_flight_unlock() {
     assert_eq!(events, vec![Event::Unlocked]);
     assert!(!core.recent_vaults()[0].unavailable);
 }
+
+#[test]
+fn create_writes_file_lists_it_and_unlocks_with_same_password() {
+    let (core, mut p) = setup();
+    p.next_pick = Some("/synthetic/New.kdbx".into());
+    let picked = p.pick_save_file("New.kdbx").unwrap();
+    let reply = core.create_vault(&picked.reference, &picked.path, "New", PASSWORD);
+    let (events, _) = drive(&core, &mut p, reply, 0);
+    assert_eq!(events, vec![Event::Created]);
+    assert!(p.files.contains_key("/synthetic/New.kdbx"));
+    let recent = core.recent_vaults();
+    assert_eq!(recent[0].display_name.as_deref(), Some("New"));
+    let reply = core.unlock(&picked.reference, PASSWORD).unwrap();
+    let (events, _) = drive(&core, &mut p, reply, 0);
+    assert_eq!(events, vec![Event::Unlocked]);
+}
+
+#[test]
+fn create_write_failure_leaves_no_file_and_no_recent() {
+    let (core, mut p) = setup();
+    p.next_pick = Some("/synthetic/New.kdbx".into());
+    let picked = p.pick_save_file("New.kdbx").unwrap();
+    p.fail_writes = true;
+    let reply = core.create_vault(&picked.reference, &picked.path, "New", PASSWORD);
+    let (events, _) = drive(&core, &mut p, reply, 0);
+    assert_eq!(
+        events,
+        vec![Event::CreateFailed(OpenError::PermissionDenied)]
+    );
+    assert!(!p.files.contains_key("/synthetic/New.kdbx"));
+    assert!(core.recent_vaults().is_empty());
+}

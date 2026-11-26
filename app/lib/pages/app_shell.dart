@@ -9,6 +9,7 @@ import '../host/effect_host.dart';
 import '../platform/platform_channel.dart';
 import '../src/rust/api/session.dart';
 import '../src/rust/api/vault.dart';
+import 'create_vault.dart';
 
 /// 共享浮动 Toast：限宽悬浮、替换上一条，不遮挡侧栏底部的锁定。
 void showToast(BuildContext context, String text) =>
@@ -35,6 +36,7 @@ String errorText(OpenErrorView? e) => switch (e) {
   OpenErrorView.busy => '正在解锁。',
   OpenErrorView.staleSession => '密码库已锁定。',
   OpenErrorView.noSuchItem => '条目不存在。',
+  OpenErrorView.emptyPassword => '请输入主密码。',
   OpenErrorView.io || null => '读取失败。',
 };
 
@@ -63,6 +65,10 @@ class _AppShellState extends State<AppShell> {
   bool _unlocked = false;
   bool _busy = false;
   String? _passwordError;
+
+  /// 新建表单显示中；_createError 为 Rust 返回的失败。
+  bool _creating = false;
+  String? _createError;
   final _password = TextEditingController();
 
   @override
@@ -102,6 +108,17 @@ class _AppShellState extends State<AppShell> {
           _toast('剪贴板已清除。');
         case EventKind.recentSaveFailed:
           _toast('最近列表未能保存。');
+        case EventKind.created:
+          _busy = false;
+          _creating = false;
+          _createError = null;
+          _selected = _recent.isEmpty ? _selected : _recent.first.reference;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _passwordFocus.requestFocus();
+          });
+        case EventKind.createFailed:
+          _busy = false;
+          _createError = errorText(e.error);
       }
     });
   }
@@ -174,7 +191,46 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  void _startCreate() => setState(() {
+    _creating = true;
+    _createError = null;
+  });
+
+  Future<void> _create(
+    String reference,
+    String path,
+    String name,
+    String master,
+  ) async {
+    setState(() {
+      _busy = true;
+      _createError = null;
+    });
+    await widget.host.run(
+      await createVault(
+        reference: reference,
+        path: path,
+        name: name,
+        master: master,
+      ),
+    );
+  }
+
   Widget _access(BuildContext context) {
+    if (_creating) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: CreateVaultForm(
+            platform: widget.platform,
+            busy: _busy,
+            error: _createError,
+            onSubmit: _create,
+            onCancel: () => setState(() => _creating = false),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     RecentVaultView? current;
     for (final v in _recent) {
@@ -221,11 +277,16 @@ class _AppShellState extends State<AppShell> {
                 _vaultMenu(context, null, name),
                 const SizedBox(height: 12),
               ],
-              // 阶段 1 不做新建，只给打开入口（2026-11-26 用户确认）。
               FilledButton(
                 key: const Key('open'),
                 onPressed: _open,
                 child: const Text('打开密码库'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                key: const Key('create'),
+                onPressed: _startCreate,
+                child: const Text('新建密码库'),
               ),
             ] else ...[
               const SizedBox(height: 12),
@@ -345,6 +406,12 @@ class _AppShellState extends State<AppShell> {
           leadingIcon: const Icon(Icons.folder_open_outlined),
           onPressed: _busy ? null : _open,
           child: const Text('打开其他密码库…'),
+        ),
+        MenuItemButton(
+          key: const Key('create-menu'),
+          leadingIcon: const Icon(Icons.add),
+          onPressed: _busy ? null : _startCreate,
+          child: const Text('新建密码库'),
         ),
       ],
       // 锚点占满表单宽度，菜单与 H5 一样从左缘展开、与表单同宽。
