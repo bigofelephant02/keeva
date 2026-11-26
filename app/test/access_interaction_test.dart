@@ -610,6 +610,16 @@ void main() {
     expect(h("info-b"), greaterThanOrEqualTo(44));
   });
 
+  testWidgets("窄屏 ≤560：表单左右留 16（H5 .window padding 32px 16px）", (tester) async {
+    tester.view.physicalSize = const Size(340, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester, [_v("a")]);
+    final r = tester.getRect(find.byKey(const Key("password")));
+    expect(r.left, greaterThanOrEqualTo(16));
+    expect(340 - r.right, greaterThanOrEqualTo(16));
+  });
+
   testWidgets("宽屏：密码框为 H5 桌面高度 42", (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
