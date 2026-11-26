@@ -93,3 +93,29 @@ Rust Domain/Application 依赖业务端口，具体 KDBX 库、FRB 与原生类�
 架构原则在迁移完成前同样适用。遇到已有例外，应在本轮交付中说明其范围，不能成为新功能复制旧路径的理由。新增平台只补能力，能力未实现时保留明确 TODO，不建立替代业务流程。
 
 实现变化通过 Git 追溯，独立验证报告只说明对应版本与场景。
+
+## 目录结构
+
+所有平台共用一个 Flutter 应用。加平台只增加 `app/<平台>/` 下的原子能力实现和能力清单条目，不复制流程，`crates/` 不按平台拆分。
+
+```
+keelune/
+├── Cargo.toml / Makefile / flutter_rust_bridge.yaml
+├── crates/
+│   ├── keelune_core/      # 业务规则、KDBX 读写、会话、epoch/generation
+│   ├── keelune_facade/    # UI 唯一入口（FRB），编为静态库
+│   └── keelune_platform/  # 能力清单、Platform trait、假平台、一致性测试（仅测试）
+├── app/                   # 唯一的 Flutter 应用
+│   ├── lib/               # 共享 UI；lib/src/rust 为 FRB 生成代码
+│   ├── macos/Runner/      # Swift 原子能力
+│   └── windows/ linux/ ios/ android/   # TODO：接入时新增
+├── vendor/keepass/        # keepass-rs 0.17.0 本地补丁版（资源上限解析）
+├── docs/ scripts/ tools/
+└── legacy/                # 旧实现，只读，迁完删除
+```
+
+## 运行流程
+
+1. `make build-<平台>` 先用 cargo 编 `keelune_facade` 库，再执行 `flutter build`。只执行 `flutter build` 不会重编 Rust。
+2. 平台宿主启动 Flutter 引擎。Dart 经 FRB 加载 Rust，调用 `init(app_data_dir)`。
+3. UI 提交意图，Rust 返回状态和效果指令。宿主执行指令，把结果和 token 经 `report_effect` 原样交回 Rust。
