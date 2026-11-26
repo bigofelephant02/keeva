@@ -23,7 +23,7 @@ void showToast(BuildContext context, String text) =>
       );
 
 String errorText(OpenErrorView? e) => switch (e) {
-  OpenErrorView.wrongPassword => '密码错误，或文件已损坏。',
+  OpenErrorView.wrongPassword => '密码错误，或文件已损坏。需要密钥文件的库暂不支持。',
   OpenErrorView.notKdbx => '这不是 KDBX 文件。',
   OpenErrorView.unsupportedVersion => '只支持 KDBX 4.0 和 4.1。',
   OpenErrorView.tooLarge => '文件太大。',
